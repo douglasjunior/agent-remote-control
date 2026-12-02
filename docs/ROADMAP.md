@@ -17,6 +17,8 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | [5](#stage-5-installer-for-non-developers) | Installer for non-developers | Future |
 | [6](#stage-6-publish) | Publish to the web | Future |
 
+Parallel work inside one project is planned on a git worktree per task, beside every stage: [One git worktree per task](task-worktrees.md).
+
 ## Stage 1: Monorepo and local web channel
 
 **Status: done.**
