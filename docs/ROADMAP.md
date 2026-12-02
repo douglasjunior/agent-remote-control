@@ -25,17 +25,17 @@ Removes the hardest onboarding step for non-developers, creating a Discord bot, 
 
 ### 1a. Monorepo
 
-The repository becomes a Yarn 4 workspaces monorepo. TypeScript, ESLint, Vitest, coverage and the conventions in `AGENTS.md` apply to every package, with shared base configs at the root.
+The repository is a pnpm workspaces monorepo. TypeScript, ESLint, Rstest, coverage and the conventions in `AGENTS.md` apply to every package, with shared base configs at the root.
 
 ```text
 agent-remote-control/
 ├── packages/
 │   ├── server/      # The current NestJS application (Discord, orchestrator, agents, workspace)
-│   ├── web/         # Browser interface: React + Vite + React Router + shadcn/ui + Tailwind
+│   ├── web/         # Browser interface: React + Rsbuild + React Router + shadcn/ui + Tailwind
 │   └── protocol/    # Message contract shared by server and web (types and runtime validation)
 ├── tsconfig.base.json
 ├── eslint.config.js
-├── vitest.config.ts   # Lists each package as a Vitest project
+├── rstest.config.ts   # Lists each package as an Rstest project
 └── package.json     # Workspaces and root scripts (ts, lint, test, build) that run across packages
 ```
 
@@ -49,7 +49,7 @@ Moving the server is a pure relocation: no behavior change, every test still gre
 
 **Transport port.** The `web` module depends on `IClientTransportPort`, which accepts client connections and exchanges `protocol` messages with them. The first adapter is a WebSocket server (`ws`) on the existing NestJS HTTP port (`PORT`, default `3000`), at `/ws`. Plain `ws` with JSON frames is chosen over Socket.IO because a WebRTC DataChannel carries the same frames, so the Stage 3 adapter implements the same port without touching the module.
 
-**Serving the interface.** The web package is a separate app: the Vite dev server or `vite preview` locally, proxying `/ws` to the server. In production the server itself serves the build from `WEB_STATIC_DIR` (the Docker image does), so the browser sees a single origin. The server prints its access token at startup and the interface asks for it on first use.
+**Serving the interface.** The web package is a separate app: the Rsbuild dev server or `rsbuild preview` locally, proxying `/ws` to the server. In production the server itself serves the build from `WEB_STATIC_DIR` (the Docker image does), so the browser sees a single origin. The server prints its access token at startup and the interface asks for it on first use.
 
 ## Stage 2: Simple mode
 
@@ -87,7 +87,7 @@ At startup the service prints its link:
 https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fingerprint>&token=<access token>
 ```
 
-- The **instance id** derives from a secret the service keeps, so only the holder of the secret registers that instance on the signaling server.
+- The **instance id** derives from the fingerprint of the DTLS certificate the service keeps, and the service registers by signing a challenge with that certificate's key, so only the holder of the key registers that instance on the signaling server.
 - The **fingerprint** pins the DTLS certificate the service keeps. The browser refuses an answer announcing another certificate, so neither the signaling server nor anyone else can impersonate the service, which matters because the service executes commands on the user's machine.
 - The fingerprint and the **access token** travel in the URL fragment (`#`), which the browser never sends to the server that hosts the page.
 
@@ -95,32 +95,38 @@ https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fi
 
 - **Pairing by QR code.** The service shows its link as a QR code, so a phone opens it without copying text.
 - **Signaling server limits.** Rate limits per address on `/signal/client`, so nobody exhausts the negotiation slots of a host.
+- **Several hosts.** The hosted web app lists the hosts the browser has opened, holds one connection per host and gathers their pending questions in one inbox, with no account and no change to the signaling server.
+- **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser.
+
+[Several hosts, push notifications and remote preview](hosts-push-and-preview.md) details both, with the spikes behind them.
 
 ## Stage 4: Remote preview over the DataChannel
 
 Shows the project preview of Stage 2 on a remote device.
+
+The preview runs only while the connection is direct: through the TURN relay a dev preview takes seconds per load and delays the whole conversation, so the web app shows no preview there. It loads on a separate origin, since it runs code the agents wrote next to the access token. [Several hosts, push notifications and remote preview](hosts-push-and-preview.md#3-live-preview) holds the design and the measurements.
 
 ### What a DataChannel can carry
 
 A DataChannel behaves like a peer-to-peer WebSocket: bidirectional messages, reliable and ordered by default. Differences that shape the design:
 
 - Large messages must be split into chunks (16–64 KB) and reassembled.
-- The sender must respect backpressure (`bufferedAmount`) or memory grows unbounded.
-- Several logical streams share one channel, so each frame carries a stream id.
+- The sender bounds what it has in flight with a window the receiver acknowledges; `bufferedAmount` alone lets the queues of the connection grow and delays every other channel.
+- The preview gets its own channel, `arc-preview`, beside `arc`, and each of its frames carries a request id.
 
 ### Tunneling the dev server
 
 Serving an `npm run dev` application through the channel is HTTP tunneling:
 
-1. The preview iframe loads from the PWA origin.
-2. A Service Worker intercepts every request coming from that iframe (routing by `clientId`, since dev servers request absolute paths such as `/@vite/client`) and forwards it as a frame: method, path, headers, body.
+1. The preview iframe loads from its own origin, a sibling subdomain of the hosted web app, so every request of that origin belongs to the dev server, absolute paths such as `/@vite/client` included.
+2. A Service Worker of that origin intercepts every request and hands it to the app page, which forwards it as a frame: method, path, headers, body.
 3. The service replays the request against the local dev server and streams the response back in chunks.
 
 ### Open problems
 
 - **Hot reload.** Service Workers do not intercept WebSocket connections. A script injected into the preview HTML replaces `window.WebSocket` with a shim that tunnels through the parent page and the DataChannel.
-- **Latency.** A Vite dev page issues hundreds of module requests on first load. A remote preview mode that serves a bundled build (`vite build --watch`) cuts that to a handful, trading instant hot reload for a fast first paint.
-- **Interim option.** Screenshots of the local preview sent over the channel.
+- **Latency.** A Vite dev page issues dozens to hundreds of module requests on first load, about ten round trips deep. A remote preview mode that serves a bundled build (`vite build --watch`) cuts that to a handful, trading instant hot reload for a fast first paint.
+- **Through the relay.** No preview: the relay carries the conversation alone.
 
 ## Stage 5: Installer for non-developers
 

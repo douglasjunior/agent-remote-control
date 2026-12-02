@@ -1,0 +1,10 @@
+{
+  "name": "multi-host-spike",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "node-datachannel": "^0.33.6",
+    "playwright": "^1.65.2"
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+  "connectMs": {
+    "A": 179,
+    "B": 149
+  },
+  "maxMessageSize": {
+    "A": 262144,
+    "B": 262144
+  },
+  "task1": {
+    "A": {
+      "n": 50,
+      "min": 0,
+      "median": 1,
+      "p95": 1,
+      "max": 1,
+      "mean": 0.76
+    },
+    "B": {
+      "n": 50,
+      "min": 0,
+      "median": 1,
+      "p95": 1,
+      "max": 1,
+      "mean": 0.74
+    }
+  },
+  "negotiationsBeforePreview": {
+    "A": 0,
+    "B": 0
+  },
+  "negotiationsAfterPreview": {
+    "A": 0,
+    "B": 0
+  },
+  "previewBinaryType": {
+    "A": "arraybuffer",
+    "B": "arraybuffer"
+  },
+  "hostStatsAfterPreview": {
+    "A": {
+      "name": "host-A",
+      "offers": 1,
+      "channels": {
+        "arc": 1,
+        "arc-preview": 1
+      },
+      "messagesIn": {
+        "arc": 50
+      },
+      "peers": 1
+    },
+    "B": {
+      "name": "host-B",
+      "offers": 1,
+      "channels": {
+        "arc": 1,
+        "arc-preview": 1
+      },
+      "messagesIn": {
+        "arc": 50
+      },
+      "peers": 1
+    }
+  },
+  "throughputDown": {
+    "16KB": {
+      "bytes": 52428800,
+      "ms": 1034,
+      "mbPerSec": 48.36,
+      "hostMs": 1033.21,
+      "hostMbPerSec": 48.39,
+      "hostFalseReturns": 3059
+    },
+    "64KB": {
+      "bytes": 52428800,
+      "ms": 977,
+      "mbPerSec": 51.18,
+      "hostMs": 975.06,
+      "hostMbPerSec": 51.28,
+      "hostFalseReturns": 783
+    },
+    "256KB": {
+      "bytes": 52428800,
+      "ms": 963,
+      "mbPerSec": 51.92,
+      "hostMs": 958.8,
+      "hostMbPerSec": 52.15,
+      "hostFalseReturns": 196
+    }
+  },
+  "throughputUp": {
+    "bytes": 10485760,
+    "messages": 160,
+    "ms": 161,
+    "hostMs": 160.65,
+    "mbPerSec": 62.11,
+    "hostMbPerSec": 62.25
+  },
+  "hol": {
+    "idle": {
+      "n": 50,
+      "min": 0,
+      "median": 1,
+      "p95": 1,
+      "max": 1,
+      "mean": 0.66
+    },
+    "duringDownload64KB": {
+      "download": {
+        "bytes": 52428800,
+        "ms": 983,
+        "hostMs": 981.9,
+        "hostFalseReturns": 771
+      },
+      "pingRttMs": {
+        "n": 20,
+        "min": 20,
+        "median": 28,
+        "p95": 66,
+        "max": 66,
+        "mean": 30.05
+      }
+    }
+  },
+  "isolation": {
+    "crashedConnectionStateAtEnd": "disconnected",
+    "crashedConnectionStates": [
+      "connecting",
+      "connected",
+      "disconnected"
+    ],
+    "crashedDetectedAfterMs": 5952,
+    "crashedPingError": "A ping 121 timed out",
+    "survivorConnectionState": "connected",
+    "survivorPingRttMs": {
+      "n": 100,
+      "min": 0,
+      "median": 1,
+      "p95": 2,
+      "max": 3,
+      "mean": 0.98
+    },
+    "survivorPingFailures": 0
+  },
+  "browserVersion": "27.2"
+}

@@ -1,0 +1,31 @@
+{
+ "url": "http://127.0.0.1:4411/",
+ "requests": 3,
+ "bodyBytes": 180932,
+ "gzipBytes": 59165,
+ "headerBytes": 461,
+ "localLoadMs": 514,
+ "resources": [
+  {
+   "url": "/",
+   "status": 200,
+   "bytes": 273,
+   "gzipBytes": 210,
+   "headerBytes": 152
+  },
+  {
+   "url": "/assets/index-Cs1XzKnx.css",
+   "status": 200,
+   "bytes": 67,
+   "gzipBytes": 85,
+   "headerBytes": 151
+  },
+  {
+   "url": "/assets/index-CtxLj_Is.js",
+   "status": 200,
+   "bytes": 180592,
+   "gzipBytes": 58870,
+   "headerBytes": 158
+  }
+ ]
+}
