@@ -77,15 +77,19 @@ WORKSPACE_DIR/
 1. **Prepare.** On the first delegation of a role that modifies files, the server creates the branch from the base
    the task names (the default branch otherwise), or reuses the branch when it exists, at its tip. A failure on one
    repository rolls back the worktrees and branches already created for the task.
-2. **Set up.** The server copies the git-ignored files the project lists (such as `.env`) and runs the project's setup
-   command (installing dependencies). Projects created from a template use the template's stack and setup; for any
+2. **Set up.** The server copies the git-ignored files the project lists (such as `.env` or
+   `.claude/settings.local.json`) and runs the project's setup command (installing dependencies). Projects created from a template use the template's stack and setup; for any
    other project the command comes from the project's settings, or from its lockfile when none is set. The server
    never assumes a package manager.
 3. **Work.** Every agent session of the task starts with the task folder as `cwd`. Before every `session/load` the
    server checks that the folder exists.
-4. **Release.** When the task is done or dropped, the server removes the worktrees without forcing, so uncommitted
-   work stops the removal and reaches the user, prunes stale entries and keeps the branch. A removed folder ends the
-   sessions that used it: the next delegation starts a new session.
+4. **Release.** When the task is done or dropped, the server removes the worktrees without forcing, inner ones first,
+   and stops at the first refusal, so uncommitted work stays and reaches the user. Removing a worktree that holds
+   others deletes their files with no check, even without `--force`, because the outer repository ignores them; the
+   order is what protects them. The server then prunes every clone it touched. A branch is deleted only once the
+   remote shows it merged: `git merge-base --is-ancestor` for a merge, `git cherry` for a squash, since
+   `git branch -d` compares with the clone's checkout. A removed folder ends the sessions that used it: the next
+   delegation starts a new session.
 
 Git operations on one clone run one at a time, fetch included, behind a lock per clone; the file lock of the storage
 module covers a second process on the same clone.
@@ -118,6 +122,8 @@ the user's home directory, which is the reason for the existence check before ev
 |---|---|---|
 | [`spikes/worktree-layout`](../spikes/worktree-layout/README.md) | Can a task folder mirror a project with nested clones, and stay safe for the clones? | Yes, in every layout tested |
 | [`spikes/worktree-agents`](../spikes/worktree-agents/README.md) | Do the agent CLIs work, commit and resume with a worktree as `cwd`? | Yes for all four; migration and removal differ |
+| [`spikes/worktree-remotes`](../spikes/worktree-remotes/README.md) | Push, `gh`, merged branches and removal of nested worktrees | Push and `gh` work from a task folder; inner worktrees go first |
+| [`spikes/cli-trust`](../spikes/cli-trust/README.md) | Do the CLIs trust a new folder and load what the repository ships? | Yes, with no prompt; Copilot skips project MCP servers |
 
 **Layout** (`spikes/worktree-layout`, git 2.54 on macOS):
 
@@ -144,15 +150,36 @@ presets of the server):
 | A session of the clone loaded with the worktree as `cwd` | Moves | Moves | Moves | Keeps the clone |
 | `session/load` after the worktree is removed | Refused | Runs in the home directory | Refused | Loads, tools fail |
 
-No CLI asked to trust the new directories with these presets; Copilot may still ask about hooks or skills a
-repository ships, which the spike did not exercise. Claude Code keeps one transcript folder per `cwd` under
-`~/.claude/projects/`, so every task folder adds one.
+### What a repository brings into a task folder
+
+With the server's permission presets no CLI asked to trust a new task folder and none wrote a trusted-folder entry
+in its global configuration (`spikes/cli-trust`):
+
+| | Hooks | Instructions | Skills | Project MCP servers |
+|---|---|---|---|---|
+| Claude Code | Run | Loaded | Loaded | Started, no approval asked |
+| Codex | Not observed | Loaded | Loaded | Started |
+| Copilot | Run | Loaded | Loaded | Skipped as untrusted, silently; started with `COPILOT_ALLOW_ALL=true` |
+| Antigravity | Run | Loaded | Loaded | Started |
+
+- The hooks of a repository run shell commands with no prompt. Agents already run with full autonomy, so this adds
+  no power, but the settings page says so next to adding a repository.
+- The server passes `COPILOT_ALLOW_ALL=true` to Copilot, so a project's MCP servers start; writing each task folder to
+  Copilot's trusted folders would grow that list by one entry per task.
+- Claude Code keeps one transcript folder per `cwd` under `~/.claude/projects/`, so every task folder adds one; it is
+  removed with the task once its session will not be resumed.
+
+**Remotes and removal** (`spikes/worktree-remotes`):
+
+- A task folder pushed its branch with upstream tracking to a bare remote, also from nested clones with remotes of
+  their own, while each clone kept its checkout.
+- `gh` run inside a worktree resolved the GitHub repository from its remote (read-only commands only).
+- After `fetch --prune`, a branch merged and deleted on the remote showed as `[gone]`.
 
 ## Still to verify
 
-- Real remotes: push and pull requests from a task folder.
-- Copilot trust prompts for repositories that ship hooks or skills.
-- Removing a worktree that holds other worktrees inside it, with uncommitted changes in the inner ones.
+- Opening a pull request from a task folder against a real repository.
+- Codex project hooks, which never ran in the spike, whether from a wrong format or a trust step not found.
 
 ## Delivery order
 

@@ -114,7 +114,7 @@ A DataChannel behaves like a peer-to-peer WebSocket: bidirectional messages, rel
 
 - Large messages must be split into chunks (16–64 KB) and reassembled.
 - The sender bounds what it has in flight with a window the receiver acknowledges; `bufferedAmount` alone lets the queues of the connection grow and delays every other channel.
-- The preview gets its own channel, `arc-preview`, beside `arc`, and each of its frames carries a request id.
+- The preview gets its own connection to the host, with a channel `arc-preview`, so a load never holds the messages of the conversation; each of its frames carries a request id.
 
 ### Tunneling the dev server
 
@@ -127,7 +127,7 @@ Serving an `npm run dev` application through the channel is HTTP tunneling:
 ### Open problems
 
 - **Hot reload.** Service Workers do not intercept WebSocket connections. A script injected into the preview HTML replaces `window.WebSocket` with a shim that tunnels through the parent page and the DataChannel.
-- **Latency.** A Vite dev page issues dozens to hundreds of module requests on first load, about ten round trips deep. A remote preview mode that serves a bundled build (`vite build --watch`) cuts that to a handful, trading instant hot reload for a fast first paint.
+- **Latency and loss.** A Vite dev page issues dozens to hundreds of module requests on first load, about ten round trips deep, and loss on a mobile network slows the data channel far more than TCP. A remote preview mode that serves a gzipped bundled build (`vite build --watch`) cuts that to a handful of requests, trading instant hot reload for a fast first paint.
 - **Through the relay.** No preview: the relay carries the conversation alone.
 
 ## Stage 5: Installer for non-developers

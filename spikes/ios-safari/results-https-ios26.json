@@ -1,0 +1,322 @@
+{
+ "tls_same": [
+  {
+   "t": 1796248426751,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+   "href": "https://app.127.0.0.1.nip.io:4700/case.html?run=tls_same-1796248426475&case=hmr&preview=https%3A%2F%2Fpreview.127.0.0.1.nip.io%3A4701&cookieDomain=127.0.0.1.nip.io",
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248426760,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248427003,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 249,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248427005,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "host",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248427025,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 3.0000000000000018,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248427086,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 80,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 8,
+    "maxBuffered": 245,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248427412,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 132
+    },
+    {
+     "ok": true,
+     "ms": 84
+    },
+    {
+     "ok": true,
+     "ms": 106
+    }
+   ]
+  },
+  {
+   "t": 1796248427415,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  }
+ ],
+ "tls_same-previewLog": [
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  }
+ ],
+ "hostIce": [
+  "state:connecting",
+  "ice:checking",
+  "local:a=candidate:3 1 UDP 2116025855 fdc8:879a:2680:736a:887:9c7c:4745:5e8f 62029 typ host",
+  "local:a=candidate:1 1 UDP 2114977791 192.168.68.34 62029 typ host",
+  "local:a=candidate:2 1 UDP 2114977535 192.168.64.1 62029 typ host",
+  "ice:connected",
+  "ice:completed",
+  "state:connected"
+ ],
+ "all": [
+  {
+   "t": 1796248426727,
+   "run": "tls_background-1796248378051",
+   "case": "background",
+   "stage": "visibility",
+   "seq": 16,
+   "state": "hidden"
+  },
+  {
+   "t": 1796248426751,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248426760,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248427003,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 249,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248427005,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "host",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248427025,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 3.0000000000000018,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248427086,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 80,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 8,
+    "maxBuffered": 245,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248427412,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 132
+    },
+    {
+     "ok": true,
+     "ms": 84
+    },
+    {
+     "ok": true,
+     "ms": 106
+    }
+   ]
+  },
+  {
+   "t": 1796248427415,
+   "run": "tls_same-1796248426475",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  }
+ ],
+ "hostStats": {
+  "reqs": 13,
+  "wsOpened": 1,
+  "labels": [
+   "arc",
+   "arc-preview"
+  ],
+  "previewLeaks": 0,
+  "bytesDown": 172639
+ }
+}

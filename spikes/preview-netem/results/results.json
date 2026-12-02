@@ -1,0 +1,2552 @@
+{
+  "env": {
+    "node": "v26.14.0",
+    "date": "2026-12-02T21:44:44.603Z",
+    "N": 3
+  },
+  "profiles": {
+    "none": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "wifi": [
+      20,
+      0,
+      50,
+      0
+    ],
+    "4g": [
+      60,
+      10,
+      20,
+      0.5
+    ],
+    "poor4g": [
+      150,
+      30,
+      5,
+      2
+    ],
+    "3g": [
+      300,
+      0,
+      1.5,
+      1
+    ]
+  },
+  "notes": [],
+  "data": {
+    "none": {
+      "calibration": {
+        "ping": "rtt min/avg/max/mdev = 0.042/0.085/0.113/0.023 ms",
+        "curl2MB": "0.020437s 102615452B/s"
+      },
+      "chromium": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 278,
+            "allMs": [
+              278,
+              279,
+              259
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 22,
+            "pingIdle": 1,
+            "pingLoadMedian": 2,
+            "pingLoadP95": 6,
+            "pingLoadMax": 6,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 278,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 22,
+                "pingIdle": 1,
+                "pingLoadMedian": 2,
+                "pingLoadP95": 4,
+                "pingLoadMax": 4,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 279,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 24,
+                "pingIdle": 1,
+                "pingLoadMedian": 2,
+                "pingLoadP95": 6,
+                "pingLoadMax": 6,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 259,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 22,
+                "pingIdle": 1,
+                "pingLoadMedian": 13,
+                "pingLoadP95": 13,
+                "pingLoadMax": 13,
+                "pingN": 2
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 102,
+            "allMs": [
+              102,
+              242,
+              96
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 14,
+            "pingIdle": 1,
+            "pingLoadMedian": 1,
+            "pingLoadP95": 1,
+            "pingLoadMax": 1,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 102,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 25,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 242,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 11,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 96,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 14,
+                "pingIdle": 2,
+                "pingLoadMedian": 2,
+                "pingLoadP95": 2,
+                "pingLoadMax": 2,
+                "pingN": 1
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 256,
+            "allMs": [
+              271,
+              242,
+              256
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 21,
+            "pingIdle": 1,
+            "pingLoadMedian": 3,
+            "pingLoadP95": 3,
+            "pingLoadMax": 3,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 271,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 28,
+                "pingIdle": 1,
+                "pingLoadMedian": 3,
+                "pingLoadP95": 3,
+                "pingLoadMax": 3,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 242,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 20,
+                "pingIdle": 1,
+                "pingLoadMedian": 11,
+                "pingLoadP95": 11,
+                "pingLoadMax": 11,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 256,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 21,
+                "pingIdle": 1,
+                "pingLoadMedian": 2,
+                "pingLoadP95": 2,
+                "pingLoadMax": 2,
+                "pingN": 2
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 92,
+            "allMs": [
+              96,
+              92,
+              85
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 14,
+            "pingIdle": 1,
+            "pingLoadMedian": 1,
+            "pingLoadP95": 1,
+            "pingLoadMax": 1,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 96,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 14,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 92,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 13,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 85,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 27,
+                "pingIdle": 1,
+                "pingLoadMedian": 0,
+                "pingLoadP95": 0,
+                "pingLoadMax": 0,
+                "pingN": 1
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 50,
+            "allMs": [
+              101,
+              46,
+              37,
+              50,
+              50
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 50,
+            "allMs": [
+              81,
+              49,
+              50,
+              56,
+              42
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 327,
+            "allMs": [
+              530,
+              277,
+              327
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 17,
+            "pingIdle": 1,
+            "pingLoadMedian": 5,
+            "pingLoadP95": 9,
+            "pingLoadMax": 9,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 530,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 17,
+                "pingIdle": 1,
+                "pingLoadMedian": 58,
+                "pingLoadP95": 243,
+                "pingLoadMax": 243,
+                "pingN": 5
+              },
+              {
+                "ok": true,
+                "ms": 277,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 11,
+                "pingIdle": 1,
+                "pingLoadMedian": 5,
+                "pingLoadP95": 9,
+                "pingLoadMax": 9,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 327,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 27,
+                "pingIdle": 1,
+                "pingLoadMedian": 3,
+                "pingLoadP95": 6,
+                "pingLoadMax": 6,
+                "pingN": 3
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 96,
+            "allMs": [
+              93,
+              97,
+              96
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 17,
+            "pingIdle": 1,
+            "pingLoadMedian": 1,
+            "pingLoadP95": 1,
+            "pingLoadMax": 1,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 93,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 17,
+                "pingIdle": 2,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 97,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 11,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 96,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 17,
+                "pingIdle": 1,
+                "pingLoadMedian": 4,
+                "pingLoadP95": 4,
+                "pingLoadMax": 4,
+                "pingN": 1
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 267,
+            "allMs": [
+              268,
+              267,
+              264
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 14,
+            "pingIdle": 1,
+            "pingLoadMedian": 7,
+            "pingLoadP95": 7,
+            "pingLoadMax": 7,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 268,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 18,
+                "pingIdle": 1,
+                "pingLoadMedian": 35,
+                "pingLoadP95": 35,
+                "pingLoadMax": 35,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 267,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 14,
+                "pingIdle": 1,
+                "pingLoadMedian": 7,
+                "pingLoadP95": 7,
+                "pingLoadMax": 7,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 264,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 8,
+                "pingIdle": 1,
+                "pingLoadMedian": 6,
+                "pingLoadP95": 6,
+                "pingLoadMax": 6,
+                "pingN": 2
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 95,
+            "allMs": [
+              79,
+              102,
+              95
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 13,
+            "pingIdle": 1,
+            "pingLoadMedian": 2,
+            "pingLoadP95": 2,
+            "pingLoadMax": 2,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 79,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 10,
+                "pingIdle": 1,
+                "pingLoadMedian": 2,
+                "pingLoadP95": 2,
+                "pingLoadMax": 2,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 102,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 17,
+                "pingIdle": 1,
+                "pingLoadMedian": 3,
+                "pingLoadP95": 3,
+                "pingLoadMax": 3,
+                "pingN": 1
+              },
+              {
+                "ok": true,
+                "ms": 95,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 13,
+                "pingIdle": 1,
+                "pingLoadMedian": 1,
+                "pingLoadP95": 1,
+                "pingLoadMax": 1,
+                "pingN": 1
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 51,
+            "allMs": [
+              59,
+              49,
+              49,
+              64,
+              51
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 49,
+            "allMs": [
+              43,
+              59,
+              48,
+              64,
+              49
+            ]
+          }
+        }
+      },
+      "tc": {
+        "host": "qdisc noqueue 0: root refcnt 2 \n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "browser": "qdisc noqueue 0: root refcnt 2 \n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n"
+      }
+    },
+    "wifi": {
+      "calibration": {
+        "ping": "rtt min/avg/max/mdev = 20.031/23.159/27.278/2.537 ms",
+        "curl2MB": "0.463154s 4527979B/s"
+      },
+      "chromium": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 1171,
+            "allMs": [
+              1164,
+              1171,
+              1174
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 61,
+            "pingIdle": 25,
+            "pingLoadMedian": 120,
+            "pingLoadP95": 229,
+            "pingLoadMax": 229,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 1164,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 56,
+                "pingIdle": 25,
+                "pingLoadMedian": 116,
+                "pingLoadP95": 224,
+                "pingLoadMax": 224,
+                "pingN": 11
+              },
+              {
+                "ok": true,
+                "ms": 1171,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 64,
+                "pingIdle": 26,
+                "pingLoadMedian": 127,
+                "pingLoadP95": 237,
+                "pingLoadMax": 237,
+                "pingN": 11
+              },
+              {
+                "ok": true,
+                "ms": 1174,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 61,
+                "pingIdle": 25,
+                "pingLoadMedian": 120,
+                "pingLoadP95": 229,
+                "pingLoadMax": 229,
+                "pingN": 11
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 338,
+            "allMs": [
+              338,
+              337,
+              338
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 62,
+            "pingIdle": 26,
+            "pingLoadMedian": 44,
+            "pingLoadP95": 46,
+            "pingLoadMax": 46,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 338,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 62,
+                "pingIdle": 26,
+                "pingLoadMedian": 44,
+                "pingLoadP95": 46,
+                "pingLoadMax": 46,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 337,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 58,
+                "pingIdle": 27,
+                "pingLoadMedian": 36,
+                "pingLoadP95": 44,
+                "pingLoadMax": 44,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 338,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 62,
+                "pingIdle": 24,
+                "pingLoadMedian": 44,
+                "pingLoadP95": 46,
+                "pingLoadMax": 46,
+                "pingN": 3
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 483,
+            "allMs": [
+              565,
+              480,
+              483
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 60,
+            "pingIdle": 23,
+            "pingLoadMedian": 30,
+            "pingLoadP95": 39,
+            "pingLoadMax": 39,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 565,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 59,
+                "pingIdle": 23,
+                "pingLoadMedian": 28,
+                "pingLoadP95": 48,
+                "pingLoadMax": 48,
+                "pingN": 5
+              },
+              {
+                "ok": true,
+                "ms": 480,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 60,
+                "pingIdle": 23,
+                "pingLoadMedian": 32,
+                "pingLoadP95": 35,
+                "pingLoadMax": 35,
+                "pingN": 4
+              },
+              {
+                "ok": true,
+                "ms": 483,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 63,
+                "pingIdle": 25,
+                "pingLoadMedian": 30,
+                "pingLoadP95": 39,
+                "pingLoadMax": 39,
+                "pingN": 4
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 302,
+            "allMs": [
+              318,
+              301,
+              302
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 61,
+            "pingIdle": 26,
+            "pingLoadMedian": 24,
+            "pingLoadP95": 70,
+            "pingLoadMax": 70,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 318,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 61,
+                "pingIdle": 26,
+                "pingLoadMedian": 24,
+                "pingLoadP95": 24,
+                "pingLoadMax": 24,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 301,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 63,
+                "pingIdle": 26,
+                "pingLoadMedian": 23,
+                "pingLoadP95": 70,
+                "pingLoadMax": 70,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 302,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 58,
+                "pingIdle": 26,
+                "pingLoadMedian": 75,
+                "pingLoadP95": 75,
+                "pingLoadMax": 75,
+                "pingN": 2
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 74,
+            "allMs": [
+              87,
+              69,
+              74,
+              74,
+              75
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 87,
+            "allMs": [
+              92,
+              87,
+              82,
+              75,
+              89
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 1184,
+            "allMs": [
+              1269,
+              1172,
+              1184
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 49,
+            "pingIdle": 25,
+            "pingLoadMedian": 133,
+            "pingLoadP95": 240,
+            "pingLoadMax": 240,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 1269,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 52,
+                "pingIdle": 24,
+                "pingLoadMedian": 133,
+                "pingLoadP95": 214,
+                "pingLoadMax": 214,
+                "pingN": 12
+              },
+              {
+                "ok": true,
+                "ms": 1172,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 49,
+                "pingIdle": 27,
+                "pingLoadMedian": 133,
+                "pingLoadP95": 240,
+                "pingLoadMax": 240,
+                "pingN": 11
+              },
+              {
+                "ok": true,
+                "ms": 1184,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 48,
+                "pingIdle": 25,
+                "pingLoadMedian": 132,
+                "pingLoadP95": 249,
+                "pingLoadMax": 249,
+                "pingN": 11
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 321,
+            "allMs": [
+              321,
+              327,
+              317
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 50,
+            "pingIdle": 25,
+            "pingLoadMedian": 23,
+            "pingLoadP95": 44,
+            "pingLoadMax": 44,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 321,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 50,
+                "pingIdle": 25,
+                "pingLoadMedian": 23,
+                "pingLoadP95": 44,
+                "pingLoadMax": 44,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 327,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 51,
+                "pingIdle": 24,
+                "pingLoadMedian": 28,
+                "pingLoadP95": 55,
+                "pingLoadMax": 55,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 317,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 49,
+                "pingIdle": 26,
+                "pingLoadMedian": 23,
+                "pingLoadP95": 44,
+                "pingLoadMax": 44,
+                "pingN": 3
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 549,
+            "allMs": [
+              549,
+              547,
+              556
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 49,
+            "pingIdle": 26,
+            "pingLoadMedian": 30,
+            "pingLoadP95": 57,
+            "pingLoadMax": 57,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 549,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 51,
+                "pingIdle": 26,
+                "pingLoadMedian": 30,
+                "pingLoadP95": 66,
+                "pingLoadMax": 66,
+                "pingN": 5
+              },
+              {
+                "ok": true,
+                "ms": 547,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 49,
+                "pingIdle": 26,
+                "pingLoadMedian": 29,
+                "pingLoadP95": 44,
+                "pingLoadMax": 44,
+                "pingN": 5
+              },
+              {
+                "ok": true,
+                "ms": 556,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 47,
+                "pingIdle": 26,
+                "pingLoadMedian": 45,
+                "pingLoadP95": 57,
+                "pingLoadMax": 57,
+                "pingN": 5
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 296,
+            "allMs": [
+              296,
+              291,
+              446
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 51,
+            "pingIdle": 25,
+            "pingLoadMedian": 44,
+            "pingLoadP95": 56,
+            "pingLoadMax": 56,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 296,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 53,
+                "pingIdle": 25,
+                "pingLoadMedian": 22,
+                "pingLoadP95": 56,
+                "pingLoadMax": 56,
+                "pingN": 3
+              },
+              {
+                "ok": true,
+                "ms": 291,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 51,
+                "pingIdle": 25,
+                "pingLoadMedian": 44,
+                "pingLoadP95": 44,
+                "pingLoadMax": 44,
+                "pingN": 2
+              },
+              {
+                "ok": true,
+                "ms": 446,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 47,
+                "pingIdle": 22,
+                "pingLoadMedian": 88,
+                "pingLoadP95": 187,
+                "pingLoadMax": 187,
+                "pingN": 4
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 84,
+            "allMs": [
+              79,
+              84,
+              87,
+              84,
+              78
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 101,
+            "allMs": [
+              126,
+              111,
+              101,
+              84,
+              72
+            ]
+          }
+        }
+      },
+      "tc": {
+        "host": "qdisc netem 1: root refcnt 3 limit 20000 delay 10ms\n Sent 57677392 bytes 52081 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 271b 4p requeues 0\nqdisc tbf 10: parent 1:1 rate 50Mbit burst 32Kb lat 250ms \n Sent 57677392 bytes 52081 pkt (dropped 0, overlimits 287682 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "browser": "qdisc netem 1: root refcnt 3 limit 20000 delay 10ms\n Sent 3310277 bytes 28723 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc tbf 10: parent 1:1 rate 50Mbit burst 32Kb lat 250ms \n Sent 3310277 bytes 28723 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n"
+      }
+    },
+    "4g": {
+      "calibration": {
+        "ping": "rtt min/avg/max/mdev = 52.095/69.404/85.336/11.348 ms",
+        "curl2MB": "1.345386s 1558773B/s"
+      },
+      "chromium": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 35821,
+            "allMs": [
+              37349,
+              34674,
+              35821
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 150,
+            "pingIdle": 67,
+            "pingLoadMedian": 10982,
+            "pingLoadP95": 21736,
+            "pingLoadMax": 23236,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 37349,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 150,
+                "pingIdle": 67,
+                "pingLoadMedian": 11785,
+                "pingLoadP95": 23168,
+                "pingLoadMax": 24770,
+                "pingN": 372
+              },
+              {
+                "ok": true,
+                "ms": 34674,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 143,
+                "pingIdle": 67,
+                "pingLoadMedian": 10278,
+                "pingLoadP95": 20485,
+                "pingLoadMax": 21979,
+                "pingN": 344
+              },
+              {
+                "ok": true,
+                "ms": 35821,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 153,
+                "pingIdle": 51,
+                "pingLoadMedian": 10982,
+                "pingLoadP95": 21736,
+                "pingLoadMax": 23236,
+                "pingN": 357
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 2619,
+            "allMs": [
+              2655,
+              2372,
+              2619
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 147,
+            "pingIdle": 68,
+            "pingLoadMedian": 762,
+            "pingLoadP95": 1593,
+            "pingLoadMax": 1661,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 2655,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 147,
+                "pingIdle": 55,
+                "pingLoadMedian": 816,
+                "pingLoadP95": 1621,
+                "pingLoadMax": 1718,
+                "pingN": 26
+              },
+              {
+                "ok": true,
+                "ms": 2372,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 157,
+                "pingIdle": 68,
+                "pingLoadMedian": 618,
+                "pingLoadP95": 1420,
+                "pingLoadMax": 1421,
+                "pingN": 23
+              },
+              {
+                "ok": true,
+                "ms": 2619,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 146,
+                "pingIdle": 68,
+                "pingLoadMedian": 762,
+                "pingLoadP95": 1593,
+                "pingLoadMax": 1661,
+                "pingN": 25
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 7135,
+            "allMs": [
+              7115,
+              7168,
+              7135
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 165,
+            "pingIdle": 67,
+            "pingLoadMedian": 420,
+            "pingLoadP95": 2652,
+            "pingLoadMax": 2934,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 7115,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 152,
+                "pingIdle": 67,
+                "pingLoadMedian": 445,
+                "pingLoadP95": 2652,
+                "pingLoadMax": 2952,
+                "pingN": 70
+              },
+              {
+                "ok": true,
+                "ms": 7168,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 165,
+                "pingIdle": 59,
+                "pingLoadMedian": 379,
+                "pingLoadP95": 1943,
+                "pingLoadMax": 2211,
+                "pingN": 71
+              },
+              {
+                "ok": true,
+                "ms": 7135,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 176,
+                "pingIdle": 69,
+                "pingLoadMedian": 420,
+                "pingLoadP95": 2658,
+                "pingLoadMax": 2934,
+                "pingN": 70
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 1249,
+            "allMs": [
+              1249,
+              1237,
+              1549
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 147,
+            "pingIdle": 63,
+            "pingLoadMedian": 201,
+            "pingLoadP95": 700,
+            "pingLoadMax": 700,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 1249,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 160,
+                "pingIdle": 63,
+                "pingLoadMedian": 201,
+                "pingLoadP95": 700,
+                "pingLoadMax": 700,
+                "pingN": 12
+              },
+              {
+                "ok": true,
+                "ms": 1237,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 147,
+                "pingIdle": 66,
+                "pingLoadMedian": 127,
+                "pingLoadP95": 631,
+                "pingLoadMax": 631,
+                "pingN": 12
+              },
+              {
+                "ok": true,
+                "ms": 1549,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 145,
+                "pingIdle": 58,
+                "pingLoadMedian": 283,
+                "pingLoadP95": 975,
+                "pingLoadMax": 975,
+                "pingN": 15
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 254,
+            "allMs": [
+              250,
+              254,
+              304,
+              315,
+              253
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 207,
+            "allMs": [
+              230,
+              277,
+              198,
+              202,
+              207
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 34225,
+            "allMs": [
+              33611,
+              34225,
+              34729
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 145,
+            "pingIdle": 67,
+            "pingLoadMedian": 10340,
+            "pingLoadP95": 19674,
+            "pingLoadMax": 21141,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 33611,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 234,
+                "pingIdle": 62,
+                "pingLoadMedian": 9661,
+                "pingLoadP95": 19032,
+                "pingLoadMax": 20486,
+                "pingN": 322
+              },
+              {
+                "ok": true,
+                "ms": 34225,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 134,
+                "pingIdle": 67,
+                "pingLoadMedian": 10340,
+                "pingLoadP95": 19674,
+                "pingLoadMax": 21141,
+                "pingN": 328
+              },
+              {
+                "ok": true,
+                "ms": 34729,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 145,
+                "pingIdle": 73,
+                "pingLoadMedian": 10580,
+                "pingLoadP95": 20174,
+                "pingLoadMax": 21630,
+                "pingN": 333
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 2692,
+            "allMs": [
+              3936,
+              2692,
+              2534
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 149,
+            "pingIdle": 66,
+            "pingLoadMedian": 627,
+            "pingLoadP95": 1628,
+            "pingLoadMax": 1718,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 3936,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 146,
+                "pingIdle": 71,
+                "pingLoadMedian": 262,
+                "pingLoadP95": 1628,
+                "pingLoadMax": 1718,
+                "pingN": 37
+              },
+              {
+                "ok": true,
+                "ms": 2692,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 149,
+                "pingIdle": 66,
+                "pingLoadMedian": 785,
+                "pingLoadP95": 1826,
+                "pingLoadMax": 1931,
+                "pingN": 25
+              },
+              {
+                "ok": true,
+                "ms": 2534,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 230,
+                "pingIdle": 66,
+                "pingLoadMedian": 627,
+                "pingLoadP95": 1562,
+                "pingLoadMax": 1668,
+                "pingN": 24
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 7504,
+            "allMs": [
+              7536,
+              7352,
+              7504
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 210,
+            "pingIdle": 64,
+            "pingLoadMedian": 450,
+            "pingLoadP95": 2649,
+            "pingLoadMax": 2960,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 7536,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 210,
+                "pingIdle": 60,
+                "pingLoadMedian": 435,
+                "pingLoadP95": 3011,
+                "pingLoadMax": 3300,
+                "pingN": 71
+              },
+              {
+                "ok": true,
+                "ms": 7352,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 157,
+                "pingIdle": 64,
+                "pingLoadMedian": 450,
+                "pingLoadP95": 1937,
+                "pingLoadMax": 2215,
+                "pingN": 70
+              },
+              {
+                "ok": true,
+                "ms": 7504,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 433,
+                "pingIdle": 70,
+                "pingLoadMedian": 467,
+                "pingLoadP95": 2649,
+                "pingLoadMax": 2960,
+                "pingN": 71
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 1330,
+            "allMs": [
+              1394,
+              1330,
+              1127
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 133,
+            "pingIdle": 60,
+            "pingLoadMedian": 161,
+            "pingLoadP95": 574,
+            "pingLoadMax": 574,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 1394,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 147,
+                "pingIdle": 60,
+                "pingLoadMedian": 68,
+                "pingLoadP95": 528,
+                "pingLoadMax": 528,
+                "pingN": 13
+              },
+              {
+                "ok": true,
+                "ms": 1330,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 133,
+                "pingIdle": 62,
+                "pingLoadMedian": 255,
+                "pingLoadP95": 769,
+                "pingLoadMax": 769,
+                "pingN": 11
+              },
+              {
+                "ok": true,
+                "ms": 1127,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 133,
+                "pingIdle": 59,
+                "pingLoadMedian": 161,
+                "pingLoadP95": 574,
+                "pingLoadMax": 574,
+                "pingN": 10
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 259,
+            "allMs": [
+              168,
+              311,
+              259,
+              256,
+              321
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 209,
+            "allMs": [
+              150,
+              219,
+              209,
+              208,
+              220
+            ]
+          }
+        }
+      },
+      "tc": {
+        "host": "qdisc netem 1: root refcnt 3 limit 20000 delay 30ms  10ms loss 0.5%\n Sent 59864231 bytes 57899 pkt (dropped 296, overlimits 0 requeues 0) \n backlog 287b 3p requeues 0\nqdisc tbf 10: parent 1:1 rate 20Mbit burst 32Kb lat 250ms \n Sent 59864231 bytes 57899 pkt (dropped 0, overlimits 2386 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "browser": "qdisc netem 1: root refcnt 3 limit 20000 delay 30ms  10ms loss 0.5%\n Sent 5138125 bytes 44973 pkt (dropped 239, overlimits 0 requeues 0) \n backlog 66b 1p requeues 0\nqdisc tbf 10: parent 1:1 rate 20Mbit burst 32Kb lat 250ms \n Sent 5138125 bytes 44973 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n"
+      }
+    },
+    "poor4g": {
+      "calibration": {
+        "ping": "rtt min/avg/max/mdev = 110.883/150.158/181.034/23.139 ms",
+        "curl2MB": "5.866356s 357488B/s"
+      },
+      "chromium": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 103407,
+            "allMs": [
+              100379,
+              110235,
+              103407
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 347,
+            "pingIdle": 163,
+            "pingLoadMedian": 70151,
+            "pingLoadP95": 87908,
+            "pingLoadMax": 90105,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 100379,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 384,
+                "pingIdle": 172,
+                "pingLoadMedian": 70151,
+                "pingLoadP95": 85473,
+                "pingLoadMax": 86974,
+                "pingN": 347
+              },
+              {
+                "ok": true,
+                "ms": 110235,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 342,
+                "pingIdle": 163,
+                "pingLoadMedian": 82456,
+                "pingLoadP95": 95942,
+                "pingLoadMax": 97248,
+                "pingN": 305
+              },
+              {
+                "ok": true,
+                "ms": 103407,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 347,
+                "pingIdle": 158,
+                "pingLoadMedian": 66008,
+                "pingLoadP95": 87908,
+                "pingLoadMax": 90105,
+                "pingN": 493
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 7727,
+            "allMs": [
+              6626,
+              7727,
+              8429
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 388,
+            "pingIdle": 143,
+            "pingLoadMedian": 2668,
+            "pingLoadP95": 5786,
+            "pingLoadMax": 6094,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 6626,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 388,
+                "pingIdle": 143,
+                "pingLoadMedian": 2136,
+                "pingLoadP95": 4636,
+                "pingLoadMax": 4935,
+                "pingN": 64
+              },
+              {
+                "ok": true,
+                "ms": 7727,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 341,
+                "pingIdle": 168,
+                "pingLoadMedian": 2736,
+                "pingLoadP95": 5786,
+                "pingLoadMax": 6094,
+                "pingN": 76
+              },
+              {
+                "ok": true,
+                "ms": 8429,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 434,
+                "pingIdle": 117,
+                "pingLoadMedian": 2668,
+                "pingLoadP95": 5967,
+                "pingLoadMax": 6267,
+                "pingN": 77
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 19548,
+            "allMs": [
+              19548,
+              16682,
+              21930
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 686,
+            "pingIdle": 195,
+            "pingLoadMedian": 2616,
+            "pingLoadP95": 8255,
+            "pingLoadMax": 9056,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 19548,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 686,
+                "pingIdle": 195,
+                "pingLoadMedian": 2871,
+                "pingLoadP95": 8255,
+                "pingLoadMax": 9056,
+                "pingN": 179
+              },
+              {
+                "ok": true,
+                "ms": 16682,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 335,
+                "pingIdle": 148,
+                "pingLoadMedian": 1533,
+                "pingLoadP95": 6265,
+                "pingLoadMax": 7072,
+                "pingN": 165
+              },
+              {
+                "ok": true,
+                "ms": 21930,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 1236,
+                "pingIdle": 458,
+                "pingLoadMedian": 2616,
+                "pingLoadP95": 8653,
+                "pingLoadMax": 9566,
+                "pingN": 217
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 2888,
+            "allMs": [
+              2888,
+              5555,
+              2543
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 417,
+            "pingIdle": 173,
+            "pingLoadMedian": 315,
+            "pingLoadP95": 1510,
+            "pingLoadMax": 1615,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 2888,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 489,
+                "pingIdle": 173,
+                "pingLoadMedian": 315,
+                "pingLoadP95": 1510,
+                "pingLoadMax": 1615,
+                "pingN": 27
+              },
+              {
+                "ok": true,
+                "ms": 5555,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 417,
+                "pingIdle": 165,
+                "pingLoadMedian": 1807,
+                "pingLoadP95": 4208,
+                "pingLoadMax": 4408,
+                "pingN": 54
+              },
+              {
+                "ok": true,
+                "ms": 2543,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 306,
+                "pingIdle": 174,
+                "pingLoadMedian": 296,
+                "pingLoadP95": 1304,
+                "pingLoadMax": 1403,
+                "pingN": 24
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 560,
+            "allMs": [
+              488,
+              1634,
+              458,
+              637,
+              560
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 447,
+            "allMs": [
+              1016,
+              447,
+              434,
+              976,
+              433
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 100036,
+            "allMs": [
+              108054,
+              99044,
+              100036
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 383,
+            "pingIdle": 146,
+            "pingLoadMedian": 62273,
+            "pingLoadP95": 83642,
+            "pingLoadMax": 85773,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 108054,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 383,
+                "pingIdle": 137,
+                "pingLoadMedian": 55087,
+                "pingLoadP95": 90484,
+                "pingLoadMax": 94227,
+                "pingN": 767
+              },
+              {
+                "ok": true,
+                "ms": 99044,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 318,
+                "pingIdle": 146,
+                "pingLoadMedian": 66303,
+                "pingLoadP95": 83642,
+                "pingLoadMax": 85308,
+                "pingN": 376
+              },
+              {
+                "ok": true,
+                "ms": 100036,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 388,
+                "pingIdle": 149,
+                "pingLoadMedian": 62273,
+                "pingLoadP95": 83590,
+                "pingLoadMax": 85773,
+                "pingN": 462
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 8077,
+            "allMs": [
+              8077,
+              8245,
+              7546
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 527,
+            "pingIdle": 166,
+            "pingLoadMedian": 2342,
+            "pingLoadP95": 5587,
+            "pingLoadMax": 5897,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 8077,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 309,
+                "pingIdle": 165,
+                "pingLoadMedian": 2024,
+                "pingLoadP95": 5218,
+                "pingLoadMax": 5530,
+                "pingN": 76
+              },
+              {
+                "ok": true,
+                "ms": 8245,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 1129,
+                "pingIdle": 166,
+                "pingLoadMedian": 2342,
+                "pingLoadP95": 5804,
+                "pingLoadMax": 6115,
+                "pingN": 78
+              },
+              {
+                "ok": true,
+                "ms": 7546,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 527,
+                "pingIdle": 192,
+                "pingLoadMedian": 2587,
+                "pingLoadP95": 5587,
+                "pingLoadMax": 5897,
+                "pingN": 71
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 21584,
+            "allMs": [
+              21139,
+              21922,
+              21584
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 388,
+            "pingIdle": 161,
+            "pingLoadMedian": 2704,
+            "pingLoadP95": 9227,
+            "pingLoadMax": 9843,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 21139,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 325,
+                "pingIdle": 169,
+                "pingLoadMedian": 2460,
+                "pingLoadP95": 9243,
+                "pingLoadMax": 9843,
+                "pingN": 201
+              },
+              {
+                "ok": true,
+                "ms": 21922,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 837,
+                "pingIdle": 161,
+                "pingLoadMedian": 2727,
+                "pingLoadP95": 9227,
+                "pingLoadMax": 10033,
+                "pingN": 199
+              },
+              {
+                "ok": true,
+                "ms": 21584,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 388,
+                "pingIdle": 138,
+                "pingLoadMedian": 2704,
+                "pingLoadP95": 8395,
+                "pingLoadMax": 9289,
+                "pingN": 206
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 2953,
+            "allMs": [
+              2948,
+              4855,
+              2953
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 373,
+            "pingIdle": 157,
+            "pingLoadMedian": 426,
+            "pingLoadP95": 1674,
+            "pingLoadMax": 1777,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 2948,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 373,
+                "pingIdle": 166,
+                "pingLoadMedian": 296,
+                "pingLoadP95": 1543,
+                "pingLoadMax": 1648,
+                "pingN": 27
+              },
+              {
+                "ok": true,
+                "ms": 4855,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 1551,
+                "pingIdle": 149,
+                "pingLoadMedian": 654,
+                "pingLoadP95": 2319,
+                "pingLoadMax": 2528,
+                "pingN": 45
+              },
+              {
+                "ok": true,
+                "ms": 2953,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 347,
+                "pingIdle": 157,
+                "pingLoadMedian": 426,
+                "pingLoadP95": 1674,
+                "pingLoadMax": 1777,
+                "pingN": 27
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 532,
+            "allMs": [
+              376,
+              864,
+              590,
+              532,
+              419
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 436,
+            "allMs": [
+              1021,
+              409,
+              436,
+              372,
+              511
+            ]
+          }
+        }
+      },
+      "tc": {
+        "host": "qdisc netem 1: root refcnt 3 limit 20000 delay 75ms  30ms loss 2%\n Sent 60480364 bytes 65052 pkt (dropped 1296, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc tbf 10: parent 1:1 rate 5Mbit burst 32Kb lat 250ms \n Sent 60480364 bytes 65052 pkt (dropped 0, overlimits 4112 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "browser": "qdisc netem 1: root refcnt 3 limit 20000 delay 75ms  30ms loss 2%\n Sent 6061040 bytes 53112 pkt (dropped 1096, overlimits 0 requeues 0) \n backlog 198b 3p requeues 0\nqdisc tbf 10: parent 1:1 rate 5Mbit burst 32Kb lat 250ms \n Sent 6061040 bytes 53112 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n"
+      }
+    },
+    "3g": {
+      "calibration": {
+        "ping": "rtt min/avg/max/mdev = 300.040/305.026/312.593/4.296 ms, pipe 2",
+        "curl2MB": "16.683722s 125700B/s"
+      },
+      "chromium": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 119385,
+            "allMs": [
+              104147,
+              131994,
+              119385
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 638,
+            "pingIdle": 306,
+            "pingLoadMedian": 66597,
+            "pingLoadP95": 100796,
+            "pingLoadMax": 104398,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 104147,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 1314,
+                "pingIdle": 302,
+                "pingLoadMedian": 69879,
+                "pingLoadP95": 87573,
+                "pingLoadMax": 89373,
+                "pingN": 397
+              },
+              {
+                "ok": true,
+                "ms": 131994,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 631,
+                "pingIdle": 306,
+                "pingLoadMedian": 54357,
+                "pingLoadP95": 117206,
+                "pingLoadMax": 117904,
+                "pingN": 169
+              },
+              {
+                "ok": true,
+                "ms": 119385,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 638,
+                "pingIdle": 306,
+                "pingLoadMedian": 66597,
+                "pingLoadP95": 100796,
+                "pingLoadMax": 104398,
+                "pingN": 769
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 5307,
+            "allMs": [
+              5307,
+              8669,
+              4366
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 640,
+            "pingIdle": 306,
+            "pingLoadMedian": 838,
+            "pingLoadP95": 2661,
+            "pingLoadMax": 2864,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 5307,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 640,
+                "pingIdle": 306,
+                "pingLoadMedian": 838,
+                "pingLoadP95": 2661,
+                "pingLoadMax": 2864,
+                "pingN": 50
+              },
+              {
+                "ok": true,
+                "ms": 8669,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 641,
+                "pingIdle": 305,
+                "pingLoadMedian": 2428,
+                "pingLoadP95": 5817,
+                "pingLoadMax": 6227,
+                "pingN": 83
+              },
+              {
+                "ok": true,
+                "ms": 4366,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 638,
+                "pingIdle": 309,
+                "pingLoadMedian": 308,
+                "pingLoadP95": 1720,
+                "pingLoadMax": 1822,
+                "pingN": 40
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 20018,
+            "allMs": [
+              20018,
+              18169,
+              20302
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 643,
+            "pingIdle": 304,
+            "pingLoadMedian": 2039,
+            "pingLoadP95": 8742,
+            "pingLoadMax": 9535,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 20018,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 649,
+                "pingIdle": 304,
+                "pingLoadMedian": 2039,
+                "pingLoadP95": 8952,
+                "pingLoadMax": 9861,
+                "pingN": 197
+              },
+              {
+                "ok": true,
+                "ms": 18169,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 643,
+                "pingIdle": 303,
+                "pingLoadMedian": 2141,
+                "pingLoadP95": 8742,
+                "pingLoadMax": 9535,
+                "pingN": 178
+              },
+              {
+                "ok": true,
+                "ms": 20302,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 642,
+                "pingIdle": 312,
+                "pingLoadMedian": 1812,
+                "pingLoadP95": 6213,
+                "pingLoadMax": 6915,
+                "pingN": 200
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 3478,
+            "allMs": [
+              3492,
+              3478,
+              3180
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 641,
+            "pingIdle": 308,
+            "pingLoadMedian": 306,
+            "pingLoadP95": 1043,
+            "pingLoadMax": 1141,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 3492,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 647,
+                "pingIdle": 308,
+                "pingLoadMedian": 306,
+                "pingLoadP95": 1043,
+                "pingLoadMax": 1141,
+                "pingN": 32
+              },
+              {
+                "ok": true,
+                "ms": 3478,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 641,
+                "pingIdle": 310,
+                "pingLoadMedian": 306,
+                "pingLoadP95": 1335,
+                "pingLoadMax": 1431,
+                "pingN": 31
+              },
+              {
+                "ok": true,
+                "ms": 3180,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 635,
+                "pingIdle": 308,
+                "pingLoadMedian": 308,
+                "pingLoadP95": 1033,
+                "pingLoadMax": 1128,
+                "pingN": 29
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 1122,
+            "allMs": [
+              1178,
+              1134,
+              1108,
+              799,
+              1122
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 797,
+            "allMs": [
+              2517,
+              805,
+              797,
+              485,
+              497
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "load": {
+          "dev gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 126541,
+            "allMs": [
+              91079,
+              128010,
+              126541
+            ],
+            "requests": 60,
+            "kbDown": 4863,
+            "bootMs": 624,
+            "pingIdle": 306,
+            "pingLoadMedian": 65638,
+            "pingLoadP95": 111148,
+            "pingLoadMax": 111979,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 91079,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 920,
+                "pingIdle": 306,
+                "pingLoadMedian": 37839,
+                "pingLoadP95": 72748,
+                "pingLoadMax": 73688,
+                "pingN": 233
+              },
+              {
+                "ok": true,
+                "ms": 128010,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 623,
+                "pingIdle": 307,
+                "pingLoadMedian": 91627,
+                "pingLoadP95": 111462,
+                "pingLoadMax": 113444,
+                "pingN": 428
+              },
+              {
+                "ok": true,
+                "ms": 126541,
+                "requests": 60,
+                "kbDown": 4863,
+                "bootMs": 624,
+                "pingIdle": 306,
+                "pingLoadMedian": 65638,
+                "pingLoadP95": 111148,
+                "pingLoadMax": 111979,
+                "pingN": 182
+              }
+            ]
+          },
+          "bundled gzip=0": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 6402,
+            "allMs": [
+              5339,
+              6402,
+              9141
+            ],
+            "requests": 2,
+            "kbDown": 284,
+            "bootMs": 1007,
+            "pingIdle": 304,
+            "pingLoadMedian": 406,
+            "pingLoadP95": 2827,
+            "pingLoadMax": 3036,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 5339,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 1007,
+                "pingIdle": 304,
+                "pingLoadMedian": 406,
+                "pingLoadP95": 1775,
+                "pingLoadMax": 1903,
+                "pingN": 48
+              },
+              {
+                "ok": true,
+                "ms": 6402,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 1742,
+                "pingIdle": 303,
+                "pingLoadMedian": 311,
+                "pingLoadP95": 2827,
+                "pingLoadMax": 3036,
+                "pingN": 59
+              },
+              {
+                "ok": true,
+                "ms": 9141,
+                "requests": 2,
+                "kbDown": 284,
+                "bootMs": 621,
+                "pingIdle": 313,
+                "pingLoadMedian": 2025,
+                "pingLoadP95": 5778,
+                "pingLoadMax": 6194,
+                "pingN": 85
+              }
+            ]
+          },
+          "dev gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 19826,
+            "allMs": [
+              19826,
+              19279,
+              29900
+            ],
+            "requests": 60,
+            "kbDown": 881,
+            "bootMs": 617,
+            "pingIdle": 304,
+            "pingLoadMedian": 2092,
+            "pingLoadP95": 7284,
+            "pingLoadMax": 8220,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 19826,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 612,
+                "pingIdle": 304,
+                "pingLoadMedian": 2092,
+                "pingLoadP95": 7073,
+                "pingLoadMax": 8010,
+                "pingN": 186
+              },
+              {
+                "ok": true,
+                "ms": 19279,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 620,
+                "pingIdle": 306,
+                "pingLoadMedian": 1630,
+                "pingLoadP95": 7284,
+                "pingLoadMax": 8220,
+                "pingN": 182
+              },
+              {
+                "ok": true,
+                "ms": 29900,
+                "requests": 60,
+                "kbDown": 881,
+                "bootMs": 617,
+                "pingIdle": 303,
+                "pingLoadMedian": 8225,
+                "pingLoadP95": 16303,
+                "pingLoadMax": 17455,
+                "pingN": 285
+              }
+            ]
+          },
+          "bundled gzip=1": {
+            "n": 3,
+            "ok": 3,
+            "medianMs": 3799,
+            "allMs": [
+              6029,
+              3799,
+              3130
+            ],
+            "requests": 2,
+            "kbDown": 91,
+            "bootMs": 617,
+            "pingIdle": 303,
+            "pingLoadMedian": 303,
+            "pingLoadP95": 1077,
+            "pingLoadMax": 1180,
+            "runs": [
+              {
+                "ok": true,
+                "ms": 6029,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 616,
+                "pingIdle": 303,
+                "pingLoadMedian": 490,
+                "pingLoadP95": 3088,
+                "pingLoadMax": 3297,
+                "pingN": 55
+              },
+              {
+                "ok": true,
+                "ms": 3799,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 1300,
+                "pingIdle": 302,
+                "pingLoadMedian": 303,
+                "pingLoadP95": 1077,
+                "pingLoadMax": 1180,
+                "pingN": 34
+              },
+              {
+                "ok": true,
+                "ms": 3130,
+                "requests": 2,
+                "kbDown": 91,
+                "bootMs": 617,
+                "pingIdle": 304,
+                "pingLoadMedian": 303,
+                "pingLoadP95": 1015,
+                "pingLoadMax": 1119,
+                "pingN": 27
+              }
+            ]
+          }
+        },
+        "hmr": {
+          "gzip=0": {
+            "medianMs": 1115,
+            "allMs": [
+              1116,
+              1412,
+              1115,
+              790,
+              1101
+            ]
+          },
+          "gzip=1": {
+            "medianMs": 492,
+            "allMs": [
+              504,
+              490,
+              492,
+              485,
+              496
+            ]
+          }
+        }
+      },
+      "tc": {
+        "host": "qdisc netem 1: root refcnt 3 limit 20000 delay 150ms loss 1%\n Sent 59464444 bytes 65590 pkt (dropped 727, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc tbf 10: parent 1:1 rate 1500Kbit burst 32Kb lat 250ms \n Sent 59464444 bytes 65590 pkt (dropped 57, overlimits 10539 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "browser": "qdisc netem 1: root refcnt 3 limit 20000 delay 150ms loss 1%\n Sent 5154864 bytes 45465 pkt (dropped 460, overlimits 0 requeues 0) \n backlog 132b 2p requeues 0\nqdisc tbf 10: parent 1:1 rate 1500Kbit burst 32Kb lat 250ms \n Sent 5154864 bytes 45465 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n"
+      }
+    }
+  }
+}

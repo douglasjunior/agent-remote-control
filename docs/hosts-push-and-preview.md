@@ -55,31 +55,44 @@ browser. No server of the project takes part.
 - Payloads carry ids and a type only ("question pending in conversation X"); the page fetches the content over the
   data channel when the user opens the notification. `topic` collapses repeats, `urgency: high` marks a question
   waiting for the user, and the TTL is minutes to hours.
-- The host prunes a subscription after repeated `404`/`410` answers over a grace period, since a fresh subscription
-  can answer `410` for a few seconds.
+- The host prunes a subscription after repeated `404`/`410` answers over a grace period, since a fresh FCM
+  subscription can answer `410` for a few seconds. A `401`/`403` means its own keys changed.
 - The host reaches the push services outbound: `fcm.googleapis.com` (and the Google host its endpoints name),
   `*.push.apple.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com`. The push service of the browser
   vendor sees the metadata of each push, never its content; the documentation says so.
 
-**Spike evidence** (`spikes/web-push`), with Playwright Chromium on macOS:
+**Spike evidence** (`spikes/web-push` and `spikes/push-browsers`), with Playwright Chromium and stock Firefox 161
+driven over WebDriver BiDi, on macOS:
 
-| Check | Result |
-|---|---|
-| Subscribe in headless Chromium | Fails (`push service not available`); headed works, so CI needs a headed browser or a stubbed `PushManager` |
-| Host send to service worker `push` event | 361–1355 ms, median about 1.1 s, with the page open and with every page closed |
-| Browser fully closed | Accepted (`201`), delivered 8.4–8.6 s after the browser started again |
-| Largest payload | 3993 bytes of plain text; one more byte answers `400` |
-| Wrong VAPID key / unsubscribed or tampered endpoint | `403` / `410` (eventually consistent right after `unsubscribe()`) |
-| Second key on one registration | `InvalidStateError` |
-| One registration per host scope | Each host got its own subscription and reached only its own service worker; the other host's key answered `403` |
+| Check | Chromium (FCM) | Firefox (Mozilla push service) |
+|---|---|---|
+| Subscribe headless | Fails (`push service not available`) | Works |
+| Host send to service worker `push` event, page open or every page closed | 361–1355 ms, median about 1.1 s | 274–517 ms, median about 0.35–0.39 s |
+| Browser fully closed | Accepted (`201`), delivered 8.4–8.6 s after the browser started again | Not tested |
+| Largest payload | 3993 bytes; one more answers `400` | 3993 bytes; one more answers `413` |
+| `urgency: very-low` | `400` | `201` |
+| Wrong VAPID key | `403` | `401` |
+| Unsubscribed / tampered endpoint | `410` (eventually consistent right after `unsubscribe()`), and a fresh subscription can answer `410` for a few seconds | `410` / `404` |
+| Second key on one registration | `InvalidStateError` | `InvalidStateError` |
+| One registration per host scope | Each host reached only its own service worker | Same |
+
+- Urgency stays within `high`, `normal` and `low`, which every push service accepts.
+- CI tests push with headed Chromium, headless Firefox or a stubbed `PushManager`.
+- Firefox under WebDriver BiDi leaves `dom.push.connection.enabled` off; a test profile turns it on.
 
 A page waiting for a registration whose scope does not control it waits on `registration.active`:
 `navigator.serviceWorker.ready` never resolves for that scope.
 
-**Not verified here:** Safari, Firefox and Edge, real devices, and delivery while the machine sleeps. From the WebKit
-documentation, macOS Safari 16 and later delivers Web Push to ordinary websites, while iOS and iPadOS 16.4 and later
-deliver it only to a web app added to the Home Screen, which needs a manifest with `display: standalone` and a
-permission request from a user gesture. The web app has no manifest yet; adding one is part of this work.
+**Safari on iOS.** In a Safari tab of the iOS Simulator, `PushManager` and `Notification` do not exist. From the
+WebKit documentation, iOS and iPadOS 16.4 and later deliver Web Push only to a web app added to the Home Screen,
+with a manifest of `display: standalone` and a permission request from a user gesture; macOS Safari 16 and later
+delivers it to ordinary websites. Adding to the Home Screen takes taps the Simulator cannot script, so
+`spikes/ios-safari/push` holds the page, the host and the steps for a real iPhone.
+
+**Manifest.** The web app has none yet. One manifest for the whole app (`id`, `scope` and `start_url` at `/`,
+`display: standalone`, icons of 192 and 512 px) passed Chromium's installability check with no error, and so did one
+per host under `/i/<instance id>/`. The app-wide one fits a single installed app that lists every host; the push
+service workers under `/push/<instance id>/` are independent of the manifest scope and control no page of the app.
 
 ## 3. Live preview
 
@@ -94,29 +107,35 @@ tunnel and comes before any remote preview.
 app shows no preview at all and says the network does not allow it; the conversation and the board keep working.
 
 ```text
-Preview iframe (preview origin)                 App page (app origin)                     Host
-  service worker ──MessageChannel──► relay ──postMessage──► RTCPeerConnection ═ arc-preview ═► dev server
-  WebSocket shim (HMR) ───────────────────────postMessage──►                  ═ arc-preview ═► HMR socket
+Preview iframe (preview origin)                 App page (app origin)                          Host
+  service worker ──MessageChannel──► relay ──postMessage──► preview RTCPeerConnection ═ arc-preview ═► dev server
+  WebSocket shim (HMR) ───────────────────────postMessage──►                           ═ arc-preview ═► HMR socket
+                                                            web channel RTCPeerConnection ═ arc ═► web channel
 ```
 
-- **Channel layout.** `arc` keeps carrying the web channel. The preview opens a second, binary channel
-  `arc-preview` on the same connection; data channels opened after the first one need no renegotiation. A third
-  channel for HMR traffic is worth measuring, so a large asset never delays an update.
+- **Connection layout.** `arc` keeps carrying the web channel on its own connection. The preview opens a second
+  `RTCPeerConnection` to the same host, with a binary channel `arc-preview`. Every channel of one connection shares
+  one SCTP association, and under loss or reordering a preview load held messages of the conversation for seconds;
+  a connection of its own keeps the conversation out of that queue. A second channel on the same connection opens
+  without renegotiation, which keeps it as a fallback if a second connection proves costly to set up.
 - **Framing.** Each frame is `type | request id | payload` (request, body, end, response head, response body, response
   end, error, cancel, ack and the WebSocket frames). Response bodies travel in 16–32 KB chunks.
 - **Flow control.** Every sender bounds what it has in flight with an application window acknowledged by the
-  receiver, per request, and keeps `bufferedAmount` under a low mark. `bufferedAmount` alone does not bound the
-  queue: control messages on `arc` wait behind everything already buffered for the same connection.
+  receiver, for the whole preview and not only per request, and keeps `bufferedAmount` under a low mark.
+  `bufferedAmount` alone does not bound the queue.
 - **Service worker.** The service worker of the preview origin answers every request of the iframe. It keeps no
   state: each request goes through a fresh `MessageChannel` to a relay page of its origin, which posts it to the app
   page, so a restarted worker loses nothing. It injects into HTML responses the script that replaces
   `window.WebSocket` with a shim tunnelled the same way, which keeps hot reload working. Hashed assets go to the
-  Cache API; the rest is revalidated with its ETag. Service worker code avoids `Blob.arrayBuffer()`, which throws
-  `NotFoundError` inside a WebKit service worker.
+  Cache API; the rest is revalidated with its ETag. Two engine quirks shape its code: `Blob.arrayBuffer()` throws
+  `NotFoundError` inside a WebKit service worker, and Safari keeps hidden clients of earlier page loads in
+  `clients.matchAll()`, so the worker relays through the last visible client, never the first one listed.
 - **Host side.** The host replays requests only against the project's dev server, rejects any path that does not
-  start with a single `/` or holds CR/LF, and compresses text responses (gzip or brotli).
+  start with a single `/` or holds CR/LF, and gzips text responses. A `Response` built by a service worker is not
+  decoded by the browser, so the worker inflates it with `DecompressionStream`.
 - **Modes.** The bundled mode (`vite build --watch` or the project's equivalent, served as static files) is the
-  default for remote devices; the dev mode with hot reload is an option the user turns on.
+  default for remote devices: about 1.3 s on 4G with gzip. The dev mode with hot reload is an option the user turns
+  on, suited to a good Wi-Fi network: on 4G a dev load takes seconds even gzipped.
 
 ### Isolation of the preview
 
@@ -143,9 +162,11 @@ care:
 - A page that failed a direct attempt takes the relay for the rest of its life, so a phone moving from Wi-Fi to a
   mobile network can switch to the relay mid-session; the preview closes with the same notice and the conversation
   goes on.
-- In the TURN spike, Docker's port forwarding made Chromium report the local candidate of a relayed pair as
-  `prflx` with an empty address. A `prflx` candidate with no public address counts as unknown, and a short
-  throughput probe when the preview opens settles it.
+- A `prflx` candidate with an empty address and no `relay` on either end counts as unknown, and unknown counts as
+  relayed until a throughput probe on the preview connection says otherwise (1 MiB took 25–36 ms direct and about
+  4 s relayed). Docker's port forwarding produced exactly that pair for a relayed connection in the TURN spike; behind
+  real NAT routers the current check was right in every case, so the guard is insurance. A candidate of type `host`
+  with an empty address is an mDNS name, not this case.
 
 ### Spike evidence
 
@@ -170,8 +191,42 @@ numbers cover latency only, with no bandwidth limit or loss.
 - Inside the preview, `parent.localStorage`, `parent.document` and `top.location` throw `SecurityError` in both
   engines, and the fake token stored by the app origin is invisible. Forged messages from the preview and from a
   foreign origin were dropped; paths such as `//evil` and `http://…` answered `400` without reaching the dev server.
-- A cross-site preview origin (`127.0.0.1` under a `localhost` app) also worked in both Playwright engines, but real
-  Safari with tracking prevention was not tried, which is one more reason for the sibling subdomain.
+- A cross-site preview origin (`127.0.0.1` under a `localhost` app) also worked in both Playwright engines.
+
+**Real networks** (`spikes/preview-netem`, the same app, the browser in its own network namespace shaped by `tc
+netem` and `tbf` on Linux, cold load, median of 3, Chromium / WebKit):
+
+| Profile | Dev | Bundled | Dev, gzip | Bundled, gzip | Hot reload |
+|---|---|---|---|---|---|
+| Good Wi-Fi: RTT 20 ms, 50 Mbit/s | 1.17 / 1.18 s | 0.34 / 0.32 s | 0.48 / 0.55 s | 0.30 s | about 80 ms |
+| 4G: RTT 60 ms ± 10, 20 Mbit/s, 0.5% loss | 35.8 / 34.2 s | 2.6 / 2.7 s | 7.1 / 7.5 s | 1.25 / 1.33 s | about 255 ms |
+| Poor 4G: RTT 150 ms ± 30, 5 Mbit/s, 2% loss | 103 / 100 s | 7.7 / 8.1 s | 19.5 / 21.6 s | 2.9 s | about 550 ms |
+| 3G: RTT 300 ms, 1.5 Mbit/s, 1% loss | 119 / 127 s | 5.3 / 6.4 s | 20 s | 3.5 / 3.8 s | about 1.1 s |
+
+- Loss and reordering, not bandwidth, drive the slow rows: SCTP takes reordered packets for lost ones. On 4G without
+  jitter a dev load took 18 s, and 3.6 s without jitter or loss; a TCP download over the same link degraded far less.
+  netem's jitter reorders more than real networks do, so the rows with jitter are a pessimistic bound.
+- During a dev load without gzip, pings on `arc` (same connection) took a median of 11 s on 4G and over a minute on
+  the poor profiles; with gzip, 0.4 s on 4G. Hence the separate connection for the preview.
+- The latency-only simulation above underestimated the cost three times on good Wi-Fi and by one to two orders of
+  magnitude on the lossy profiles.
+
+**Safari on iOS** (`spikes/ios-safari`, iOS 26.5 and 27.2 in the Simulator, HTTPS with a local CA installed in the
+Simulator only):
+
+- A sibling subdomain preview (same site) and a cross-site one both registered the service worker, rendered the
+  app through the tunnel and applied hot reload updates, with Safari's default cross-site tracking prevention.
+  Service worker registrations inside a cross-site iframe are partitioned by the top-level site, which the design
+  tolerates.
+- `parent.localStorage` and `parent.document` threw `SecurityError`; a cookie set on the shared parent domain was
+  visible to the same-site preview, as expected, hence no `Domain` cookies on the app origin.
+- The page, the data channel, the service worker and the tunnel survived Safari going to the background for 20 s and
+  90 s. The Simulator does not suspend Safari the way a phone does.
+
+**Relay detection** (`spikes/relay-detection`, browser and host on separate Docker networks behind their own NAT
+routers, coturn on a third network): the selected pair showed `relay` on the browser side when it relayed (UDP and
+TCP), `relay` on the remote side when only the host relayed (the local side was `prflx` with an empty address), and
+`host` when direct. The current check answered right in every case that connected.
 
 **Throughput** (`spikes/multi-host`, loopback, 50 MiB host to browser):
 
@@ -207,19 +262,21 @@ there entirely, screenshots included, so the relay carries the conversation alon
 | [`spikes/web-push`](../spikes/web-push/README.md) | Can the host send push notifications with no server of ours? | Yes in Chromium; one service worker registration per host |
 | [`spikes/remote-preview`](../spikes/remote-preview/README.md) | Does a dev server tunnelled over a direct data channel, with hot reload, work and stay isolated? | Yes in Chromium and WebKit; bundled mode for remote devices |
 | [`spikes/turn-relay`](../spikes/turn-relay/README.md) | Is the preview usable through the production TURN relay? | No; the preview is off over the relay |
+| [`spikes/preview-netem`](../spikes/preview-netem/README.md) | How does the preview behave with real latency, bandwidth and loss? | Bundled with gzip is usable from 4G up; dev mode only on good Wi-Fi |
+| [`spikes/ios-safari`](../spikes/ios-safari/README.md) | Does the preview design work in Safari on iOS? | Yes in the Simulator, same-site and cross-site |
+| [`spikes/relay-detection`](../spikes/relay-detection/README.md) | Does the relay check hold behind real NAT? | Yes; a guard for `prflx` with an empty address stays as insurance |
+| [`spikes/push-browsers`](../spikes/push-browsers/README.md) | Push on Firefox, and the web app manifest | Push works on Firefox like on Chromium; the manifest passes the installability check |
 
-Each folder holds the code, the command that runs it and the raw results. Every spike ran once per setting on one
-Mac, on loopback.
+Each folder holds the code, the command that runs it and the raw results. The spikes ran on one Mac, on loopback or
+inside Docker's Linux VM.
 
 ## Still to verify
 
-- **Real networks.** The preview numbers simulate latency only. Running `spikes/remote-preview` between two machines,
-  or under netem on Linux, gives bandwidth and loss as well.
-- **Safari on iOS.** The preview service worker under a sibling subdomain, and push from a web app on the Home
-  Screen, on a real iPhone.
-- **Push on other browsers and devices.** Firefox, Edge, Safari on macOS and Android, including delivery while the
-  machine sleeps.
-- **Relay detection behind a real NAT**, confirming that the selected pair shows `relay` outside Docker.
+- **Two real machines.** The preview over a real mobile network, which netem only approximates, and the cost of a
+  second `RTCPeerConnection` per host.
+- **A real iPhone.** The preview after the phone suspends Safari, and push from a web app on the Home Screen
+  (`spikes/ios-safari/push` holds the page, the host and the manual steps).
+- **Push elsewhere.** Edge, Safari on macOS and Android, including delivery while the machine sleeps.
 
 ## Delivery order
 
@@ -229,5 +286,5 @@ Mac, on loopback.
 | 2 | Home screen with the hosts of the browser and the "needs you" inbox | 1 |
 | 3 | Web app manifest and push sent by the host | 2 |
 | 4 | Local preview (Stage 2) | — |
-| 5 | Remote preview over a direct connection: `arc-preview`, preview origin, service worker, bundled mode, preview off over the relay | 4 |
-| 6 | Dev mode with hot reload on remote devices | 5 |
+| 5 | Remote preview over a direct connection: preview connection, preview origin, service worker, bundled mode with gzip, preview off over the relay | 4 |
+| 6 | Dev mode with hot reload on remote devices, for good networks | 5 |

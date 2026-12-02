@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><title>ARC push test</title></head>
+<body style="font:18px sans-serif;padding:16px"><h3>ARC push test</h3><pre id="o"></pre><button id="b" style="font-size:20px;padding:10px">Enable push</button>
+<script>
+const o = document.getElementById('o'); const log = (s) => { o.append(s + '\n'); fetch('/log', { method: 'POST', body: JSON.stringify({ at: Date.now(), s }) }).catch(() => {}); };
+const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
+log(JSON.stringify({ standalone: navigator.standalone, displayStandalone: matchMedia('(display-mode: standalone)').matches, secure: isSecureContext, sw: 'serviceWorker' in navigator, PushManager: 'PushManager' in window, Notification: typeof Notification === 'undefined' ? 'absent' : Notification.permission, ua: navigator.userAgent }));
+document.getElementById('b').onclick = async () => {
+  try {
+    const perm = await Notification.requestPermission(); log('permission ' + perm);
+    const reg = await navigator.serviceWorker.register('/sw.js'); while (!reg.active) await new Promise((r) => setTimeout(r, 50));
+    const key = await (await fetch('/vapid')).text();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    log('endpoint ' + new URL(sub.endpoint).host);
+    await fetch('/subscribe', { method: 'POST', body: JSON.stringify({ id: navigator.userAgent.slice(0, 40), sub: sub.toJSON() }) }); log('subscription sent to host');
+  } catch (e) { log('ERROR ' + e.name + ': ' + e.message); }
+};
+</script></body></html>
