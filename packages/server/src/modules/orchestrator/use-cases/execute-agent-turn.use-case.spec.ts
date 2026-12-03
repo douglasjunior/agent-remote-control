@@ -6328,9 +6328,9 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         await useCase.execute(turnRequest());
 
-        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/t-1-login-api' }]);
+        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/t-1-login-api-36524f' }]);
         expect(delegateStubPort.createSessionCalls).toEqual([`${FOLDER}/T-1`]);
-        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBe('feat/t-1-login-api');
+        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBe('feat/t-1-login-api-36524f');
       });
 
       it('should go on when the board cannot record the branch because the task is gone', async () => {
@@ -6398,7 +6398,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         await useCase.execute(turnRequest());
 
         expect(taskFolders.prepared).toEqual([
-          { conversationId: 'conv-1', name: 'T-1-design', projectName: 'my-app', branch: 'design/t-1-login-api' },
+          { conversationId: 'conv-1', name: 'T-1-design', projectName: 'my-app', branch: 'design/t-1-login-api-36524f' },
           { conversationId: 'conv-1', name: 'conversation', projectName: 'my-app', branch: 'arc/conv-1' },
         ]);
         expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBeNull();

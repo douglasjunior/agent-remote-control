@@ -49,9 +49,9 @@ export class TaskFolderPlannerService {
       return plan('conversation', `arc/${conversationId}`, false);
     }
     if (kind === 'design') {
-      return plan(`${artifact.id}-design`, buildBranchName('design', artifact.id, artifact.title), false);
+      return plan(`${artifact.id}-design`, buildBranchName('design', conversationId, artifact.id, artifact.title), false);
     }
-    const branch = artifact.branch ?? buildBranchName('feat', artifact.id, artifact.title);
+    const branch = artifact.branch ?? buildBranchName('feat', conversationId, artifact.id, artifact.title);
     return plan(artifact.id, branch, artifact.branch !== branch);
   }
 }

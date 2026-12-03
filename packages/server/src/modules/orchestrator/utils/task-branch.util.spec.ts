@@ -24,7 +24,12 @@ describe('task branch names', () => {
   });
 
   it('should name the branch after the artifact and its title', () => {
-    expect(buildBranchName('feat', 'T-3', 'Login API')).toBe('feat/t-3-login-api');
-    expect(buildBranchName('design', 'T-3', 'Login API')).toBe('design/t-3-login-api');
+    expect(buildBranchName('feat', 'conv-1', 'T-3', 'Login API')).toMatch(/^feat\/t-3-login-api-[0-9a-f]{6}$/);
+    expect(buildBranchName('design', 'conv-1', 'T-3', 'Login API')).toMatch(/^design\/t-3-login-api-[0-9a-f]{6}$/);
+  });
+
+  it('should tell apart the same task of two conversations', () => {
+    expect(buildBranchName('feat', 'conv-1', 'T-3', 'Login API')).not.toBe(buildBranchName('feat', 'conv-2', 'T-3', 'Login API'));
+    expect(buildBranchName('feat', 'conv-1', 'T-3', 'Login API')).toBe(buildBranchName('feat', 'conv-1', 'T-3', 'Login API'));
   });
 });

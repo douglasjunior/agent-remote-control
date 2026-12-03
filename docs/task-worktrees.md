@@ -33,7 +33,7 @@ branch in two worktrees, so the worktree follows the branch:
 | Work | Branch | Working tree |
 |---|---|---|
 | A task | The task's branch | The task's worktree, shared by every role that takes the task (developer, reviewer, QA) |
-| A prototype of the UX designer | `design/<artifact id>-<slug>` | Its own worktree |
+| A prototype of the UX designer | `design/<artifact id>-<slug>-<conversation tag>` | Its own worktree |
 | A delegation with no artifact | `arc/<conversation id>` | The conversation's worktree |
 | Repository administration (clone, fetch, merge into the default branch) | The default branch | The clone in `WORKSPACE_DIR`, by GIT_OPS only |
 
@@ -114,11 +114,11 @@ new task folder:
 - A set-up command or a copy that fails does not fail the task folder: the failure is logged and returned with the
   folder, which stays usable; the agent reads what the set-up reported at the start of its first prompt.
 
-Branches come from the task: the one recorded on it, else `feat/<task id>-<slug of its title>`, which the server
-records on the task when it prepares the folder. A delegation with no artifact uses `arc/<conversation id>`, and a
-prototype of the UX designer `design/<task id>-<slug>` in a folder named `<task id>-design`. A branch already
-checked out in another worktree (the same task id in two conversations) makes `git worktree add` refuse it, and the
-delegation fails with that message.
+Branches come from the task: the one recorded on it, else `feat/<task id>-<slug of its title>-<conversation tag>`,
+which the server records on the task when it prepares the folder. The tag is six hex characters of the SHA-256 of the
+conversation id: task ids restart in every conversation, and git refuses to check out one branch in two worktrees. A
+delegation with no artifact uses `arc/<conversation id>`, and a prototype of the UX designer
+`design/<task id>-<slug>-<conversation tag>` in a folder named `<task id>-design`.
 
 ## Agent sessions
 
