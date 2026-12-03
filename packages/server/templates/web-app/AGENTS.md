@@ -17,6 +17,13 @@ This is a web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 - `pnpm build`: type check and production build. Run it after every change and keep it passing.
 - `pnpm preview`: serve the production build.
 
+## Live preview
+
+The user watches this project in the preview panel beside the chat. The server starts the development server for that panel (`pnpm dev -- --host 127.0.0.1 --port <free port> --strictPort`), so the panel shows each saved change by hot reload within a second.
+
+- Do not start `pnpm dev` or `pnpm preview` yourself: they never exit and would block your turn. Check your work with `pnpm build`.
+- If the user says the preview is blank or shows an error, run `pnpm build` and fix what it reports.
+
 ## Where code goes
 
 - `src/App.tsx`: route table. Add new routes here, inside the layout route.

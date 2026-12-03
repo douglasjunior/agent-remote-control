@@ -3,8 +3,9 @@ name: preview
 description: >
   Live preview of a project: the preview module (PreviewSessionsService, the IPreviewProcessPort and IPreviewNetworkPort
   adapters, the start, get and stop use cases), the dev command it runs, readiness polling, the one preview per folder,
-  stopping on request, on idle and on shutdown, and the preview.* commands and events of the web channel. Use when
-  working with the dev server of a project, its port, or when a task folder needs a preview of its own.
+  stopping on request, on idle and on shutdown, the preview.* commands and events of the web channel, and the web
+  preview panel with its iframe. Use when working with the dev server of a project, its port, the preview panel, or when
+  a task folder needs a preview of its own.
 ---
 
 # Preview
@@ -61,4 +62,22 @@ worktree work calls it with `folder`.
   `WebPreviewService` also broadcasts `preview.state { project, status, url?, error?, logs?, devCommand }` to every
   connection on each change, so a second browser and the idle stop stay in sync. `preview.start` and `preview.stop`
   are logged by type, the command text never.
-- The preview URL is loopback, so only a page opened from this machine can show it.
+- The preview URL is loopback, so only a page opened from this machine can show it (see the web app below).
+
+## Web app
+
+- `PreviewPanel` (`components/preview/`) sits between the chat and the squad panel of a conversation, toggled by a
+  "Show preview" button of the conversation header (not on narrow screens) and remembered under `arc.previewPanelOpen`.
+  The project is picked among the `projects.list` of the board and remembered per browser (`arc.previewProject`); the
+  panel is fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
+- `usePreview(project, active)` sends `preview.get` when the panel opens, whenever the project or the connection changes
+  and every minute (`PREVIEW_POLL_MS`), keeps the last `preview.state` of each project, and takes a `preview.refused` of
+  its project as `refusal` until the next state arrives.
+- Running: an iframe of the URL with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the dev server
+  is another origin by port, so it cannot reach the app), a reload button (the iframe is remounted), an "Open preview in
+  a new tab" link and "Stop preview". Starting shows a spinner and "Stop preview". Stopped and failed show the "Dev
+  command" field, prefilled with the project's command, with its `{port}` hint, and "Start preview", which sends the
+  command only when the user changed it; failed also shows the error and the last log lines.
+- `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. Over WebRTC or the TURN relay (the `p2p` build), or on a
+  page opened from another address, the panel says "Preview is available on this computer; remote preview comes later."
+  and sends nothing. The local web app sets no Content-Security-Policy, so no `frame-src` is needed there.

@@ -42,6 +42,8 @@ packages/web/src/
 │   ├── artifacts/           # ArtifactBoard (list and kanban), ArtifactPane and ArtifactDetail, create dialog, properties, ProjectsSelect (the multi-select of projects), activity
 │   ├── skills/              # SkillList, SkillDetail, SkillRoles and the skill prompts
 │   ├── hosts/               # the hosts home: HostCard, NeedsYouInbox, host state, useHostConnections
+│   ├── preview/             # PreviewPanel (iframe of a project's dev server, local connection only) and usePreview
+│   ├── projects/            # NewProjectDialog and its button on the home screen
 │   ├── home/                # the home screen parts: RecentConversations, SquadPicker, the squad choice, the focus request paths
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
@@ -172,6 +174,7 @@ packages/web/src/
 
 Each area below has a reference with its components, states and exact texts. Read the reference before changing that area.
 
+- **Preview**: the "Show preview" panel beside the chat, over `preview.*`. Read the `preview` skill when touching `components/preview/`.
 - **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker, the "New project" button (`components/projects/`, see the `projects` skill) and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
 - **Hosts home**: `/` of the `p2p` build lists the hosts this browser opened, keeps one connection per host, shows each state and gathers their pending questions in one "Needs you" inbox. Read [references/hosts-home.md](references/hosts-home.md) when touching `pages/hosts-home-page.tsx`, `components/hosts/` or `connection/known-hosts.ts`.
 - **Conversation list**: rows ordered by recency, Rename and Archive through `conversation.rename`/`conversation.archive`, an "Archived (n)" group, in-place `TitleInput`. Read [references/conversation-list.md](references/conversation-list.md) when touching the list or renaming.

@@ -1,4 +1,4 @@
-import { PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
+import { MonitorPlay, PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -27,6 +27,7 @@ import { AnswerInputProvider } from './entries/answer-input.js';
 import { FeedList, type FeedHandle } from './entries/feed-list.js';
 import type { QuestionAnswer } from './entries/question-card.js';
 import { IconButton } from './icon-button.js';
+import { PreviewPanel } from './preview/preview-panel.js';
 import { SettingsSheet } from './settings-sheet.js';
 import { SquadPanel } from './squad/squad-panel.js';
 import { squadNeedsAttention, squadStatus } from './squad/squad-status.js';
@@ -38,6 +39,8 @@ import { TitleInput } from './title-input.js';
 const COMPACT_QUERY = '(max-width: 819px)';
 const SQUAD_PANEL_ID = 'squad-panel';
 const SQUAD_OPEN_KEY = 'arc.squadPanelOpen';
+const PREVIEW_PANEL_ID = 'preview-panel';
+const PREVIEW_OPEN_KEY = 'arc.previewPanelOpen';
 
 /**
  * The section of the conversation the route asks for: the chat, the mission board, one of its artifacts or the squad,
@@ -58,7 +61,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const { connection, status } = useConnection();
   const { state, renameConversation } = useConversations();
   const [renaming, setRenaming] = useState(false);
-  const { board } = useBoard(conversationId);
+  const { board, projects } = useBoard(conversationId);
   const openTasks = Object.values(board.byId).filter(artifact => artifact.type === 'task' && !isClosed(artifact.status)).length;
   const view = state.byId[conversationId] ?? emptyConversationView;
   const title = state.list.find(item => item.id === conversationId)?.title ?? 'Conversation';
@@ -71,6 +74,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const navigate = useNavigate();
   const compact = useMediaQuery(COMPACT_QUERY);
   const [panelOpen, setPanelOpen] = useStoredFlag(SQUAD_OPEN_KEY, true);
+  const [previewOpen, setPreviewOpen] = useStoredFlag(PREVIEW_OPEN_KEY, false);
   const squadPane = pane.kind === 'squad' && compact;
   const chatShown = pane.kind === 'chat' || (pane.kind === 'squad' && !compact);
   const [suggestion, setSuggestion] = useState({ text: initialPrompt, nonce: 0 });
@@ -205,6 +209,17 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       {!compact && (
         <IconButton
           variant="ghost"
+          label={previewOpen ? 'Hide preview' : 'Show preview'}
+          aria-expanded={previewOpen}
+          aria-controls={PREVIEW_PANEL_ID}
+          onClick={() => setPreviewOpen(!previewOpen)}
+        >
+          <MonitorPlay />
+        </IconButton>
+      )}
+      {!compact && (
+        <IconButton
+          variant="ghost"
           label={panelOpen ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
           aria-expanded={panelOpen}
           aria-controls={SQUAD_PANEL_ID}
@@ -289,6 +304,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               {header}
               {panes}
             </div>
+            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} projects={projects} />}
             <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
           </div>
         )}
