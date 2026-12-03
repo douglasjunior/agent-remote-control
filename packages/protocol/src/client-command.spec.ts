@@ -45,6 +45,7 @@ describe('parseClientCommand', () => {
     { type: 'artifact.update', conversationId: 'c', requestId: 'r', id: 'T-1', changes: { status: 'ready', parentId: null, refinement: { design: 'done' } } },
     { type: 'artifact.comment', conversationId: 'c', requestId: 'r', id: 'T-1', text: 'Looks good' },
     { type: 'artifact.delete', conversationId: 'c', requestId: 'r', id: 'T-1' },
+    { type: 'remote.link.get' },
     { type: 'quota.get' },
     { type: 'quota.get', refresh: true },
     { type: 'auth.status' },

@@ -59,7 +59,7 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   - **Agents**: the logins of the agent CLIs (see [agent-logins.md](agent-logins.md)) as a "Logins" block above the
     "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
-  - **Advanced**: allowed origins, remote access, session idle timeout, question timeout and log retention (the
+  - **Advanced**: allowed origins, remote access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`), session idle timeout, question timeout and log retention (the
     "Sessions and logs" group), shell commands, turn retry delays and delegation limits, speech-to-text.
 - One centered column (`max-w-3xl`), one `section` per group in the order its first setting arrives, titled from
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does

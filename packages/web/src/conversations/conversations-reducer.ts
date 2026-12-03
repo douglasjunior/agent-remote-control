@@ -182,6 +182,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'upload.failed':
     case 'models.list':
     case 'efforts.list':
+    case 'remote.link':
     case 'quota.report':
     case 'quota.failed':
     case 'auth.status':

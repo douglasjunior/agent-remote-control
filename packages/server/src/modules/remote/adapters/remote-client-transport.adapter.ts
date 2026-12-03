@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
 import type { IClientConnection, IClientTransportPort } from '../../web/ports/client-transport.port.js';
+import { MIN_REMOTE_TOKEN_LENGTH } from '../constants/remote-token.constant.js';
 import type { RemoteIdentity } from '../models/remote-identity.model.js';
 import { type IRemotePeer, IRemotePeerFactoryPort } from '../ports/remote-peer.port.js';
 import { ISignalingClientPort } from '../ports/signaling-client.port.js';
@@ -21,8 +22,6 @@ import { DataChannelClientConnection } from './data-channel-client-connection.js
 const MAX_NEGOTIATING_SESSIONS = 16;
 /** A session that opens no data channel in this time, counted from its acceptance, is dropped. */
 const NEGOTIATION_TIMEOUT_MS = 30_000;
-/** The generated token holds 32 characters; a shorter one is too easy to guess from the Internet. */
-const MIN_REMOTE_TOKEN_LENGTH = 32;
 /** After a rejected proof, its source's requests wait this long, doubled per rejection in a row, unchecked. */
 const REJECTION_BACKOFF_MS = 1_000;
 const MAX_REJECTION_BACKOFF_MS = 30_000;

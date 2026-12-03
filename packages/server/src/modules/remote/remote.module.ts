@@ -11,6 +11,7 @@ import { WsSignalingClientAdapter } from './adapters/ws-signaling-client.adapter
 import { IRemotePeerFactoryPort } from './ports/remote-peer.port.js';
 import { ISignalingClientPort } from './ports/signaling-client.port.js';
 import { RemoteIdentityService } from './services/remote-identity.service.js';
+import { RemoteLinkService } from './services/remote-link.service.js';
 
 
 @Module({
@@ -19,8 +20,9 @@ import { RemoteIdentityService } from './services/remote-identity.service.js';
     { provide: IRemotePeerFactoryPort, useClass: NodeDataChannelPeerAdapter },
     { provide: ISignalingClientPort, useClass: WsSignalingClientAdapter },
     RemoteIdentityService,
+    RemoteLinkService,
     RemoteClientTransportAdapter,
   ],
-  exports: [RemoteClientTransportAdapter, RemoteIdentityService],
+  exports: [RemoteClientTransportAdapter, RemoteIdentityService, RemoteLinkService],
 })
 export class RemoteModule {}

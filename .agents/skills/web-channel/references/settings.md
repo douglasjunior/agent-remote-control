@@ -8,6 +8,9 @@ language.
   `general`, kind `text`, source `saved` or `default`, default `English`; it lives with the preferences and has no
   environment variable, `envOnly: false`), then every catalog setting with `kind`, `group`, `apply`, `source`, `env`,
   `envOnly`, `value` and `defaultValue` (`options` for a `choice`). A secret carries only `value: { set }` and no default, never its value.
+- `remote.link.get` answers the requester with `remote.link { link }` (`RemoteLinkService.current()` of the remote module):
+  the remote link of this host, or `null` while remote access is off, `REMOTE_URL` is missing or untrusted, or the access
+  token holds fewer than 32 characters. The settings page asks again whenever the `settings` change.
 - `settings.set { requestId, changes }` takes the values by key, `USER_LANGUAGE` included. The language is checked with
   `userLanguageSchema` and every other value by `ChangeSettingsUseCase` against the catalog before anything is saved;
   then the settings are saved and the language stored (`setLanguage`). `settings.reset { requestId, keys }` removes the saved

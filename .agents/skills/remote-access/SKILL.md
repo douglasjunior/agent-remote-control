@@ -102,6 +102,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   instance id, and `signChallenge(nonce)`. The pair is created under the key's lock (`storage` module), so hosts that
   start together on one `DATA_DIR` create one, and again when either file is missing. The link stays the same across
   restarts.
+- `RemoteLinkService.current()` builds the remote link from the identity, `REMOTE_URL` and the access token, and is `null`
+  under the same conditions that keep the transport off (`MIN_REMOTE_TOKEN_LENGTH`). The `remote.link.get` command of
+  the web channel answers it, so the settings page shows the link as a QR code.
 - `ISignalingClientPort` → `WsSignalingClientAdapter`: answers each `host.challenge` with the registration the
   `register` option builds, reconnects with backoff from 1 s to 60 s, warns once while unreachable, drops a socket
   quiet for 70 s and stops for good on `4400`, `4403` or `4409`. A failing registration or signal handler is logged,
@@ -130,6 +133,8 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createAppConnection` reads the link:
   routes live under `/i/<instance id>`, the token and the fingerprint are kept per instance, a fingerprint that does
   not derive the instance id is ignored, and a page without them shows `RemoteLinkMissingPage`.
+- `RemotePairing` (Settings > Advanced, group `remote`) asks `remote.link.get` and draws the link with `qrcode.react` in the
+  page, behind a "Show QR code" button: the link holds the token, so it goes to no external service.
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),

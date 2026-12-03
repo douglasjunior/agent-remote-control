@@ -138,6 +138,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(true), botName: z.string(), guildName: z.string().optional() }),
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(false), error: z.string() }),
   ]),
+  /** Answers `remote.link.get`: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
+  z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
   z.object({
     type: z.literal('quota.report'),
     reports: z.array(agentQuotaReportSchema).readonly(),

@@ -92,6 +92,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('settings.reset'), requestId: z.string(), keys: z.array(z.string().max(64)).min(1) }),
   /** Tests a bot token typed in the form before it is saved (the saved one when absent), and the server id given. */
   z.object({ type: z.literal('settings.discord.test'), token: z.string().max(4096).optional(), guildId: z.string().max(64).optional() }),
+  /** Asks for the remote link of this host; `remote.link` answers. */
+  z.object({ type: z.literal('remote.link.get') }),
   z.object({ type: z.literal('quota.get'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.status'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.login'), agentId: z.string() }),

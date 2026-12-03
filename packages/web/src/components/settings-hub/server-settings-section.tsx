@@ -2,6 +2,7 @@ import type { SettingView } from '@agent-remote-control/protocol/settings';
 
 import { AgentLogins } from '../auth/agent-logins.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
+import { RemotePairing } from '../server-settings/remote-pairing.js';
 import { SettingField } from '../server-settings/setting-field.js';
 import { groupTitle } from '../server-settings/setting-texts.js';
 
@@ -55,6 +56,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
                   );
                 })}
                 {group === 'discord' && <DiscordConnectionTest state={discordTest} onTest={testDiscord} />}
+                {group === 'remote' && <RemotePairing refreshOn={views} />}
               </div>
             </section>
           ))}

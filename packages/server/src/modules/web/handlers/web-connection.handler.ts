@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
@@ -96,6 +97,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly settings: WebSettingsService,
     private readonly squads: WebSquadsService,
     private readonly applySquad: ApplyConversationSquadUseCase,
+    private readonly remoteLink: RemoteLinkService,
   ) {}
 
   onModuleInit(): void {
@@ -224,6 +226,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       }
       case 'squads.delete':
         this.reportFailure(connection, await this.squads.delete(command.id));
+        return;
+      case 'remote.link.get':
+        connection.send({ type: 'remote.link', link: await this.remoteLink.current() });
         return;
       case 'quota.get':
         return this.answerQuota(connection, command.refresh);

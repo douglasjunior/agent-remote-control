@@ -72,6 +72,12 @@ Every page goes out with a strict Content Security Policy, no framing and `index
 Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` serves the web app in `p2p` mode with
 `/signal` proxied to it; a server with `REMOTE_URL=http://localhost:5173` prints a link to that page.
 
+## Pairing a phone
+
+With remote access on, **Settings > Advanced > Remote access** of the local web app has a "Show QR code" button. The
+code holds the remote link, drawn by the web app in the page, so the link and the access token it carries reach no
+other service. Scanning it with the phone's camera opens the link, which signs the phone in and pins the host.
+
 ## coturn
 
 `deploy/coturn` builds coturn with `turnserver.conf` and an entrypoint that reads:

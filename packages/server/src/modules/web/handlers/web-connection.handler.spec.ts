@@ -1,4 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
@@ -8,7 +11,11 @@ import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
+import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
+import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
@@ -55,10 +62,12 @@ describe('WebConnectionHandler', () => {
   let connection: FakeClientConnection;
   let agentAuth: StubAgentAuthPort;
   let settings: ReturnType<typeof createWebSettings>;
+  let remoteDir: string;
 
   beforeEach(() => {
     rs.useFakeTimers();
     rs.stubEnv('WEB_ACCESS_TOKEN', 'secret');
+    remoteDir = mkdtempSync(join(tmpdir(), 'handler-remote-'));
     transport = new FakeClientTransport();
     harness = createWebHarness();
     skills = new StubAgentSkillsPort();
@@ -69,10 +78,16 @@ describe('WebConnectionHandler', () => {
     settings = createWebSettings(configuration, harness.registry);
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
+    const remoteIdentity = new RemoteIdentityService(
+      dataDirectoryAt(remoteDir),
+      createNodeLockedFiles(),
+      new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' }),
+    );
     handler = new WebConnectionHandler(
       transport,
       store,
-      new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake()),
+      accessToken,
       harness.registry,
       events,
       new ListConversationsUseCase(store),
@@ -102,6 +117,7 @@ describe('WebConnectionHandler', () => {
       settings.service,
       new WebSquadsService(configuration, harness.registry),
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
+      new RemoteLinkService(remoteIdentity, accessToken),
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -111,6 +127,7 @@ describe('WebConnectionHandler', () => {
   afterEach(() => {
     rs.useRealTimers();
     rs.unstubAllEnvs();
+    rmSync(remoteDir, { recursive: true, force: true });
   });
 
   it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
@@ -190,6 +207,18 @@ describe('WebConnectionHandler', () => {
 
     beforeEach(() => {
       connection.receive({ type: 'auth', token: 'secret' });
+    });
+
+    it('should answer remote.link.get with the link of this host, or null while the access token is too short for it', async () => {
+      connection.receive({ type: 'remote.link.get' });
+      await settle();
+      expect(sent()).toEqual([{ type: 'remote.link', link: null }]);
+
+      rs.stubEnv('WEB_ACCESS_TOKEN', 'a'.repeat(32));
+      connection.receive({ type: 'remote.link.get' });
+
+      await rs.waitFor(() => expect(sent()).toHaveLength(2));
+      expect(sent()[1]).toMatchObject({ type: 'remote.link', link: expect.stringMatching(/^https:\/\/arc\.example\.com\/i\/[0-9a-f]{20}#fp=.+&token=a{32}$/) });
     });
 
     it('should answer quota.get to the requester with the reports and their time', async () => {

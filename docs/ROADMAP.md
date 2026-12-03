@@ -95,7 +95,6 @@ https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fi
 
 ### Next steps
 
-- **Pairing by QR code.** The service shows its link as a QR code, so a phone opens it without copying text.
 - **Several hosts.** The hosted web app lists the hosts the browser has opened, holds one connection per host and gathers their pending questions in one inbox, with no account and no change to the signaling server.
 - **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser.
 
