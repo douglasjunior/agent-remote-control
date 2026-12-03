@@ -199,4 +199,70 @@ describe('WsSignalingTransportAdapter', () => {
     rs.advanceTimersByTime(25_000);
     expect(adapter['addresses'].size).toBe(0);
   });
+
+  describe('client sessions per window', () => {
+    const openClient = (forwardedFor?: string) => open('/signal/client', 'http://localhost:5173', forwardedFor);
+    const openAndClose = async (forwardedFor?: string) => {
+      const socket = openClient(forwardedFor);
+      const result = await outcome(socket);
+      if (result === 'open') {
+        const code = closed(socket);
+        socket.close();
+        await code;
+      }
+      return result;
+    };
+
+    it('should refuse the client sockets an address opens past its window, host sockets aside', async () => {
+      for (let index = 0; index < 20; index += 1) {
+        expect(await openAndClose()).toBe('open');
+      }
+
+      expect(await openAndClose()).toBe('http-429');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('signal_client_sessions_limited'));
+      expect(await outcome(open('/signal/host'))).toBe('open');
+    });
+
+    it('should count each address on its own behind the trusted proxies', async () => {
+      rs.stubEnv('P2P_TRUSTED_PROXY_HOPS', '1');
+      rs.stubEnv('P2P_CLIENT_SESSIONS_PER_WINDOW', '2');
+      await adapter.onModuleDestroy();
+      start();
+      await openAndClose('203.0.113.1');
+      await openAndClose('203.0.113.1');
+
+      expect(await openAndClose('203.0.113.1')).toBe('http-429');
+      expect(await openAndClose('203.0.113.2')).toBe('open');
+    });
+
+    it('should open the window again once the sessions age out, and forget the address then', async () => {
+      rs.stubEnv('P2P_CLIENT_SESSIONS_PER_WINDOW', '1');
+      rs.stubEnv('P2P_CLIENT_SESSION_WINDOW_SECONDS', '10');
+      rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      await adapter.onModuleDestroy();
+      start();
+      await openAndClose();
+      expect(await openAndClose()).toBe('http-429');
+
+      rs.advanceTimersByTime(5_000);
+      expect(await openAndClose()).toBe('http-429');
+      rs.advanceTimersByTime(5_000);
+      expect(await openAndClose()).toBe('open');
+
+      await rs.waitFor(() => expect([...adapter['addresses'].values()][0]?.sockets).toBe(0));
+      rs.advanceTimersByTime(25_000);
+      rs.advanceTimersByTime(25_000);
+      expect(adapter['addresses'].size).toBe(0);
+    });
+
+    it('should keep the defaults for a value that is not a positive integer', async () => {
+      rs.stubEnv('P2P_CLIENT_SESSIONS_PER_WINDOW', '0');
+      rs.stubEnv('P2P_CLIENT_SESSION_WINDOW_SECONDS', 'soon');
+      await adapter.onModuleDestroy();
+      start();
+
+      expect(adapter['clientSessionsPerWindow']).toBe(20);
+      expect(adapter['clientSessionWindowMs']).toBe(60_000);
+    });
+  });
 });

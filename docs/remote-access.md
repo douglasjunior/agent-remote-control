@@ -44,6 +44,8 @@ Two pieces run on a machine with a public address:
 | `P2P_ALLOWED_ORIGINS` | Extra browser origins (comma-separated) allowed to open `/signal/client` | *(same origin only)* |
 | `P2P_ALLOWED_INSTANCES` | Instance ids (comma-separated) this server introduces browsers to; any other host is refused | *(any instance)* |
 | `P2P_TRUSTED_PROXY_HOPS` | Proxies in front of the server, whose `X-Forwarded-For` entries give the client's address for the limits per address | `0` |
+| `P2P_CLIENT_SESSIONS_PER_WINDOW` | Browser sockets (`/signal/client`, one negotiation each) one address may open in a window | `20` |
+| `P2P_CLIENT_SESSION_WINDOW_SECONDS` | Length of that window | `60` |
 
 A browser gets the ICE servers, with a TURN credential, only once the host of its link accepted its proof of the
 access token; the host gets STUN only, since a relay on one side is enough. Each credential is
@@ -59,8 +61,9 @@ allocate once per TURN URL).
 `P2P_ALLOWED_INSTANCES` turns a public server into a private one: with it, nobody else can register a host and get
 relay credentials. A host prints its instance id in its remote link (`/i/<instance id>`).
 
-The server caps the sockets it holds (2 000 in all, 20 per address), the sockets an address opens in a burst and the
-messages each socket sends. Behind a proxy every socket comes from the proxy's address, so `P2P_TRUSTED_PROXY_HOPS`
+The server caps the sockets it holds (2 000 in all, 20 per address), the sockets an address opens in a burst, the
+browser sockets an address opens in a window (a refusal is a `429`, which keeps one address from filling the 16
+negotiation slots of a host) and the messages each socket sends. Behind a proxy every socket comes from the proxy's address, so `P2P_TRUSTED_PROXY_HOPS`
 must count the proxies that append to `X-Forwarded-For`: `1` behind CapRover, `2` with a CDN proxy in front of it.
 Each session request reaches the host with a keyed hash of the browser's address, so the host backs off the addresses
 that send wrong proofs, and only them, without learning the addresses.
