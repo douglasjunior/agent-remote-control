@@ -68,7 +68,8 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   minute while open), and when the server shuts down (`onModuleDestroy`).
 - `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
   group (`detached`), so `SIGTERM` to the negative pid reaches the package manager and the bundler under it, then
-  `SIGKILL` after 5 s. A `process.once('exit')` handler sends `SIGKILL` to the group when the server dies without
+  `SIGKILL` after 5 s. Every signal also goes to the groups its descendants started, read from `ps`: pnpm 12 runs its
+  script in a group of its own, so the bundler would outlive a package manager killed with `SIGKILL`. A `process.once('exit')` handler sends `SIGKILL` to the group when the server dies without
   running its shutdown hooks. Without process groups (Windows) it signals the child only. A build runs through it too,
   with `port: 0`, which it ignores.
 

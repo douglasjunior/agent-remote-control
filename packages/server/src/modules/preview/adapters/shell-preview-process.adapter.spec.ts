@@ -8,8 +8,16 @@ type FakeChild = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; pi
 let child: FakeChild;
 let childKills: string[];
 
+let processTable: string | Error;
+
 rs.mock('node:child_process', () => ({
   spawn: rs.fn(() => child),
+  execFileSync: rs.fn(() => {
+    if (processTable instanceof Error) {
+      throw processTable;
+    }
+    return processTable;
+  }),
 }));
 
 const { spawn } = await import('node:child_process');
@@ -22,6 +30,7 @@ describe('ShellPreviewProcessAdapter', () => {
 
   beforeEach(() => {
     childKills = [];
+    processTable = '';
     child = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
@@ -76,6 +85,52 @@ describe('ShellPreviewProcessAdapter', () => {
     child.emit('close', null);
 
     await expect(stopping).resolves.toBeUndefined();
+  });
+
+  it('should also signal the groups the descendants started, before the group of the shell, and only those', async () => {
+    processTable = [
+      ' 4321  100 4321',
+      ' 4322 4321 4321',
+      ' 4330 4322 4330',
+      ' 4331 4330 4330',
+      ' 4340 4331 4340',
+      ' 9000  100 9000',
+      'garbage',
+    ].join('\n');
+    const preview = adapter.start(OPTIONS);
+
+    const stopped = preview.stop();
+    child.emit('close', null);
+    await stopped;
+
+    expect(signals).toEqual([
+      { pid: -4330, signal: 'SIGTERM' },
+      { pid: -4340, signal: 'SIGTERM' },
+      { pid: -4321, signal: 'SIGTERM' },
+    ]);
+  });
+
+  it('should signal the group of the shell alone when the process table cannot be read, and skip a group already gone', async () => {
+    processTable = new Error('ps not found');
+    const preview = adapter.start(OPTIONS);
+
+    const stopped = preview.stop();
+    child.emit('close', null);
+    await stopped;
+
+    expect(signals).toEqual([{ pid: -4321, signal: 'SIGTERM' }]);
+
+    processTable = ' 4321 100 4321\n 4330 4321 4330';
+    rs.mocked(process.kill).mockImplementation(((pid: number) => {
+      if (pid === -4330) {
+        throw new Error('ESRCH');
+      }
+      return true;
+    }) as typeof process.kill);
+    const again = adapter.start(OPTIONS);
+    const stoppedAgain = again.stop();
+    child.emit('close', null);
+    await expect(stoppedAgain).resolves.toBeUndefined();
   });
 
   it('should kill the group when it ignores the first signal for too long', async () => {
