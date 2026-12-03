@@ -7,6 +7,7 @@ import { z } from 'zod';
  */
 export const PUSH_SERVICE_HOST_SUFFIXES = [
   'googleapis.com',
+  'google.com',
   'push.services.mozilla.com',
   'push.apple.com',
   'notify.windows.com',

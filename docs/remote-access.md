@@ -40,7 +40,7 @@ server nor any server of the project takes part. A host that sends push reaches,
 
 | Browser | Host called |
 |---|---|
-| Chrome, Edge, Brave, Opera | `fcm.googleapis.com` (and the other `*.googleapis.com` host the endpoint names) |
+| Chrome, Edge, Brave, Opera | `fcm.googleapis.com` (and the other `*.googleapis.com` or `*.google.com` host the endpoint names, such as `jmt17.google.com` in Chromium) |
 | Firefox | `updates.push.services.mozilla.com` |
 | Safari | `*.push.apple.com` |
 | Edge on Windows | `*.notify.windows.com` |

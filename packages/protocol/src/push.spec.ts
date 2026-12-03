@@ -4,6 +4,7 @@ import { isPushServiceUrl, pushPayloadSchema, pushSubscriptionSchema } from './p
 describe('isPushServiceUrl', () => {
   it.each([
     'https://fcm.googleapis.com/fcm/send/abc',
+    'https://jmt17.google.com/fcm/send/abc',
     'https://updates.push.services.mozilla.com/wpush/v2/abc',
     'https://web.push.apple.com/abc',
     'https://wns2-par02p.notify.windows.com/w/?token=abc',
@@ -15,6 +16,7 @@ describe('isPushServiceUrl', () => {
     'http://fcm.googleapis.com/fcm/send/abc',
     'https://evil.example/fcm.googleapis.com',
     'https://notgoogleapis.com/x',
+    'https://notgoogle.com/x',
     'https://localhost:3000/x',
     'not a url',
   ])('should refuse %s', (url) => {

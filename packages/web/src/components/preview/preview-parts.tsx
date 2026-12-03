@@ -75,7 +75,8 @@ export function CommandForm({ view, onStart }: {
       />
       <p className="text-xs text-muted-foreground">
         Runs in the project folder. Put
-        {'{port}'}
+        {' '}
+        <code>{'{port}'}</code>
         {' '}
         where the dev server takes its port, and make it listen on 127.0.0.1.
       </p>
