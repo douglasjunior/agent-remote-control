@@ -33,6 +33,11 @@ agent CLIs in and reports their login state for the channels. It covers the agen
   a plain file may hold the token. The login answers that question itself with `y` (`login.confirmAnswer`): without a
   system keychain, as in WSL and containers, the plain file under `~/.copilot/` (mode `600`) is the only place the token
   can go, and the user cannot be expected to know the answer. Without `script` in the `PATH` the CLI runs directly.
+  The BSD `script` of macOS takes the command as trailing words and fails with `tcgetattr/ioctl: Operation not supported
+  on socket` on the socket stdin Node gives a piped child, so on macOS bash runs it as
+  `exec script -qeF /dev/null "$@" < <(exec cat 2>/dev/null)`: the stdin becomes a pipe, and `exec` keeps the child PID,
+  exit code and signals those of `script`.
+- A failed login is logged as `login_failed: agent=<id> code=<exit code> reason=<reason>`.
 - A yes or no question of a CLI without `confirmAnswer` reaches the user as a `prompt`.
 - `LoginOutputParser` reads stdout and stderr and emits `url` (with `code` for device flows), `prompt` (Claude and
   Antigravity wait for a code pasted on stdin, and the prompt is emitted again whenever the CLI rejects a code) and, at

@@ -40,6 +40,8 @@ const BROWSER_OPENERS = [
 ] as const;
 
 const TERMINAL_WRAPPER = 'script';
+const MACOS_TERMINAL_SHELL = 'bash';
+const MACOS_TERMINAL_SCRIPT = 'exec script -qeF /dev/null "$@" < <(exec cat 2>/dev/null)';
 const OPENER_STUBS_DIRECTORY = 'arc-agent-auth-openers';
 const KILL_ESCALATION_MS = 3_000;
 const MAX_REASON_CHARS = 200;
@@ -218,8 +220,15 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
     return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
   }
 
-  /** `script` runs the command under a pseudo-terminal, which some CLIs need before they ask a question. */
+  /**
+   * `script` runs the command under a pseudo-terminal, which some CLIs need before they ask a question.
+   * The BSD `script` of macOS takes the command as trailing words and fails on a socket stdin (`tcgetattr`),
+   * which is what Node gives a piped child, so bash feeds it through a `cat` pipe and `exec`s into it.
+   */
   private inTerminal(binary: string, args: readonly string[]): [string, readonly string[]] {
+    if (process.platform === 'darwin') {
+      return [MACOS_TERMINAL_SHELL, ['-c', MACOS_TERMINAL_SCRIPT, TERMINAL_WRAPPER, binary, ...args]];
+    }
     const quoted = [binary, ...args].map(word => `'${word.replaceAll('\'', `'\\''`)}'`).join(' ');
     return [TERMINAL_WRAPPER, ['-qfec', quoted, '/dev/null']];
   }
@@ -259,6 +268,14 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
   }
 
   private async settle(agentId: string, login: ActiveLogin, code: number | null): Promise<AgentLoginEvent> {
+    const result = await this.resolveOutcome(agentId, login, code);
+    if (result.kind === 'failed') {
+      this.logger.warn(`login_failed: agent=${agentId} code=${String(code)} reason=${result.reason}`);
+    }
+    return result;
+  }
+
+  private async resolveOutcome(agentId: string, login: ActiveLogin, code: number | null): Promise<AgentLoginEvent> {
     if (login.cancelled) {
       return { kind: 'cancelled' };
     }
@@ -333,7 +350,11 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
       await this.raceAbort(this.openSession(port), signal);
       return { status: 'authenticated' };
     } catch (error) {
-      return { status: error instanceof AgentAuthRequiredError ? 'unauthenticated' : 'unknown' };
+      if (error instanceof AgentAuthRequiredError) {
+        return { status: 'unauthenticated' };
+      }
+      this.logger.warn(`status_failed: agent=${agentId} reason=${error instanceof Error ? error.message : String(error)}`);
+      return { status: 'unknown' };
     } finally {
       await port.closeSession().catch(() => undefined);
       await port.disconnect().catch(() => undefined);

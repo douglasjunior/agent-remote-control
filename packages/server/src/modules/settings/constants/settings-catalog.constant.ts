@@ -30,7 +30,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   LOG_RETENTION_DAYS: define('LOG_RETENTION_DAYS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 14 }),
   AGENT_AUTH_ENABLED: define('AGENT_AUTH_ENABLED', { kind: 'boolean', group: 'agents', apply: 'live', defaultValue: true }),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: define('AGENT_AUTH_LOGIN_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 900_000 }),
-  AGENT_AUTH_STATUS_TIMEOUT_MS: define('AGENT_AUTH_STATUS_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 10_000 }),
+  AGENT_AUTH_STATUS_TIMEOUT_MS: define('AGENT_AUTH_STATUS_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 30_000 }),
   SHELL_COMMAND_ENABLED: define('SHELL_COMMAND_ENABLED', { envOnly: true, kind: 'boolean', group: 'shell', apply: 'live', defaultValue: false }),
   SHELL_COMMAND_TIMEOUT_MS: define('SHELL_COMMAND_TIMEOUT_MS', { kind: 'integer', group: 'shell', apply: 'live', defaultValue: 60_000 }),
   SHELL_COMMAND_MAX_OUTPUT_CHARS: define('SHELL_COMMAND_MAX_OUTPUT_CHARS', { kind: 'integer', group: 'shell', apply: 'live', defaultValue: 8_000 }),
