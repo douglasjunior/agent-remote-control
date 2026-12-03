@@ -15,6 +15,7 @@ export default defineConfig([
     'packages/*/dist/',
     'packages/*/dist-p2p/',
     'packages/*/coverage/',
+    'packages/server/templates/',
     '**/.eslintcache/',
     '**/.tsbuildinfo/',
     'scripts/',

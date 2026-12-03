@@ -64,6 +64,7 @@ agent-remote-control/
 │       ├── tsconfig.build.json     # Build TypeScript configuration
 │       ├── rstest.config.ts        # Rstest project "server" (unit tests)
 │       ├── rstest.config.e2e.ts    # Rstest configuration for e2e tests
+│       ├── templates/              # Project templates that users start new projects from (web-app); outside the lint, type check and tests of the repository
 │       └── package.json            # Server dependencies and scripts
 ├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release
 ├── captain-definition-*            # CapRover definitions of the p2p-server and of the coturn TURN relay
