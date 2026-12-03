@@ -7,6 +7,7 @@ import { ARTIFACT_SECTION_TITLES } from '../../artifacts/constants/artifact-cata
 import type { ArtifactStatus } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { statusSetByUserWhileHeld } from '../../artifacts/utils/artifact-status.util.js';
+import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 import type { ActiveDelegation } from '../models/active-delegation.model.js';
 import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
@@ -15,6 +16,7 @@ import { DelegationControl, type DelegationEnd, type DelegationInstruction, type
 import { PendingRequestResults } from '../models/pending-request-results.model.js';
 import type { DelegationOutcome, RunningDelegations, StartedDelegation } from '../models/running-delegations.model.js';
 import type { SessionContext } from '../models/session-context.model.js';
+import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
 import type { AnswerDelivery, ValidatedDelegation } from '../models/validated-delegation.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
@@ -23,6 +25,7 @@ import { type AgentResultDetails, buildAgentResult } from '../prompts/agent-resu
 import { buildFeatureScopePrompt } from '../prompts/feature-scope.prompt.js';
 import { buildFollowUpPrompt, buildInstructionUpdatePrompt } from '../prompts/instruction-update.prompt.js';
 import { describeDelegation } from '../prompts/previous-turn.prompt.js';
+import { buildTaskFolderSetupNotice } from '../prompts/task-folder-notice.prompt.js';
 import { type AgentPrompt, type AgentPromptCost, AgentRoundService } from '../services/agent-round.service.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
@@ -118,6 +121,7 @@ export class RunDelegationUseCase {
     private readonly delegationStatus: DelegationStatusService,
     private readonly limits: DelegationLimitsConfigService,
     private readonly toolSessions: AgentToolSessionsService,
+    @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
   ) {}
 
   /**
@@ -375,7 +379,7 @@ export class RunDelegationUseCase {
   /** Registers the agent before releasing the role, so the next delegation to arrive finds it at work. */
   private async open(
     session: SessionContext,
-    { delegateToRole: role, projectName, taskSpec, summary, sessionMode, cwd, workId, firstPrompt, answerDelivery, artifactId, updates }: ValidatedDelegation,
+    { delegateToRole: role, projectName, taskSpec, summary, sessionMode, cwd, taskFolder, workId, firstPrompt, answerDelivery, artifactId, updates }: ValidatedDelegation,
     request: TurnRequest,
     round: number,
     conversationKey: string,
@@ -401,9 +405,29 @@ export class RunDelegationUseCase {
         return { outcome: Promise.resolve({ kind: 'result', block }) };
       }
       if (isCancelled()) {
-        await this.artifacts.release(request.conversationId, artifactId, delegationId, RELEASE_OUTCOMES.cancelled).catch((error: unknown) => {
-          this.logger.error(`[Artifact Release Failed] ${artifactId}: ${error instanceof Error ? error.message : String(error)}`);
+        await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'cancelled');
+        throw new PromptCancelledError();
+      }
+    }
+
+    let folderNotice: string | undefined;
+    if (taskFolder) {
+      try {
+        folderNotice = await this.prepareTaskFolder(taskFolder, artifactId, request.conversationId);
+      } catch (error) {
+        if (artifactId) {
+          await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'failed');
+        }
+        const block = this.formatFailedResult(session, round, role, projectName, error, {
+          artifactId,
+          artifactStatus: await this.artifactStatusOf(request.conversationId, artifactId),
         });
+        return { outcome: Promise.resolve({ kind: 'result', block }) };
+      }
+      if (isCancelled()) {
+        if (artifactId) {
+          await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'cancelled');
+        }
         throw new PromptCancelledError();
       }
     }
@@ -423,6 +447,7 @@ export class RunDelegationUseCase {
       },
       taskSpec,
       cwd,
+      ...(taskFolder ? { taskFolder: taskFolder.path } : {}),
       startedAt,
       agentPort,
       turn,
@@ -464,7 +489,7 @@ export class RunDelegationUseCase {
       request,
       round,
       taskSpec,
-      opening: opened => this.openingPrompt(opened, request.conversationId, { artifactId, taskSpec, firstPrompt }),
+      opening: opened => this.openingPrompt(opened, request.conversationId, { artifactId, taskSpec, firstPrompt }, folderNotice),
       ...(answerDelivery ? { answerDelivery } : {}),
       settle,
     };
@@ -747,6 +772,27 @@ export class RunDelegationUseCase {
     await agentPort.disconnect().catch(() => undefined);
   }
 
+  private async releaseArtifact(conversationId: string, artifactId: string, delegationId: string, end: DelegationEnd): Promise<void> {
+    await this.artifacts.release(conversationId, artifactId, delegationId, RELEASE_OUTCOMES[end]).catch((error: unknown) => {
+      this.logger.error(`[Artifact Release Failed] ${artifactId}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  /**
+   * Creates the task folder or completes it, and has the board record its branch on the task. What its set-up reported
+   * comes back for the agent to read first.
+   */
+  private async prepareTaskFolder(plan: TaskFolderPlan, artifactId: string | undefined, conversationId: string): Promise<string | undefined> {
+    const folder = await this.taskFolders.prepare(plan.request);
+    if (plan.recordsBranch && artifactId) {
+      const recorded = await this.artifacts.update(conversationId, artifactId, { branch: folder.branch }, { kind: 'system' });
+      if (!recorded.ok) {
+        this.logger.warn(`[Task Branch Not Recorded] ${artifactId}: ${recorded.error}`);
+      }
+    }
+    return folder.setupFailures.length > 0 ? buildTaskFolderSetupNotice(folder.setupFailures) : undefined;
+  }
+
   private async exclusive<T>(key: string, work: () => Promise<T>): Promise<T> {
     const previous = this.roleLocks.get(key) ?? Promise.resolve();
     const result = previous.then(work);
@@ -791,8 +837,9 @@ export class RunDelegationUseCase {
     opened: OpenedAgentSession,
     conversationId: string,
     { artifactId, taskSpec, firstPrompt }: Pick<ValidatedDelegation, 'artifactId' | 'taskSpec' | 'firstPrompt'>,
+    folderNotice?: string,
   ): Promise<string> {
-    const text = firstPrompt ?? taskSpec;
+    const text = [folderNotice, firstPrompt ?? taskSpec].filter(Boolean).join('\n\n');
     const newSession = opened.state === 'new';
     if (!artifactId || (firstPrompt !== undefined && !newSession)) {
       return text;

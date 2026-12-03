@@ -127,10 +127,15 @@ describe('initial-agents.constant', () => {
       expect(INITIAL_AGENT_DEFINITIONS.filter(def => def.delegation.asksUser).map(def => def.role)).toEqual(['PRODUCT_OWNER', 'UX_DESIGNER', 'TECH_LEAD', 'IT_SUPPORT']);
     });
 
-    it('should design in or out of a project as a writer, since the prototype changes the project folder', () => {
+    it('should work in the task folder the developer, the reviewer and the tester share', () => {
+      expect(['DEVELOPER', 'CODE_REVIEWER', 'QA'].map(role => definitionOf(role).delegation.worktree)).toEqual(['task', 'task', 'task']);
+      expect(definitionOf('GIT_OPS').delegation.worktree).toBeUndefined();
+    });
+
+    it('should design in or out of a project in a worktree of its own, since the prototype changes files', () => {
       const designer = definitionOf('UX_DESIGNER');
 
-      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design' });
+      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design', worktree: 'design' });
       expect(designer.artifacts).toEqual({
         scope: 'tree',
         sections: ['ux_design', 'flows', 'acceptance_criteria', 'open_questions', 'pending_decisions'],

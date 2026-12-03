@@ -39,6 +39,9 @@ const AGY_ARGS = ['acp', '--process-per-session', '--dangerously-skip-permission
 export class AntigravityAdapter extends AbstractAcpAdapter {
   readonly agentName = 'agy';
 
+  /** The worker of a session stays rooted where the session was created, whatever `session/load` says. */
+  override readonly keepsSessionDirectory: boolean = true;
+
   constructor(
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,

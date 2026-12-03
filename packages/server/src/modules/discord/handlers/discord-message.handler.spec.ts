@@ -138,6 +138,7 @@ class MockWorkspacePort implements IWorkspacePort {
   getBaseDirectory = rs.fn().mockReturnValue('/mock/workspace');
   resolveRepositoryPath = rs.fn();
   ensureDirectory = rs.fn().mockResolvedValue(undefined);
+  directoryExists = rs.fn().mockResolvedValue(true);
   listProjectFolders = rs.fn().mockResolvedValue([]);
   writeFile = rs.fn().mockResolvedValue(undefined);
   ensureSymlink = rs.fn().mockResolvedValue(undefined);

@@ -64,7 +64,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     description:
       'Expert UX/UI designer for visual interfaces: visual direction, design tokens, screens and flows, every interaction state, responsive layouts, accessibility, motion and copy. Delegate to it work with screens or interactions whose look and flow are not settled, after its business refinement and before its technical planning, or with a project folder to explore a visual direction. It reads the product sections of the artifact and the design system the project already has, asks the user about the visual direction when it is open, and builds a working prototype on a design/<artifact id>-<slug> branch that is never merged: in the project\'s own stack, or as a self-contained HTML page for a new idea. It writes the ux_design section of the artifact (the branch and how to open it, the screens, states and design decisions), complements its flows and acceptance criteria, and sets its design refinement done. It does not implement the production feature. It answers with the ids it changed, the prototype branch and what the caller must decide next.',
     buildSystemPrompt: (_team, agentInterface) => buildUxDesignerSystemPrompt(agentInterface),
-    delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design' },
+    delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design', worktree: 'design' },
     artifacts: UX_DESIGNER_ARTIFACT_ACCESS,
     buildReentryNote: buildUxDesignerReentryNote,
   },
@@ -90,6 +90,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       project: 'required',
       sessionMode: 'overridable',
       artifact: 'required',
+      worktree: 'task',
       statusFlow: {
         from: ['ready', 'in_progress', 'changes_requested'],
         start: 'in_progress',
@@ -111,6 +112,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       sessionMode: 'overridable',
       readOnly: true,
       artifact: 'required',
+      worktree: 'task',
       needsReviewableWork: true,
       statusFlow: {
         from: ['in_review'],
@@ -131,6 +133,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       project: 'required',
       sessionMode: 'overridable',
       artifact: 'required',
+      worktree: 'task',
       needsReviewableWork: true,
       statusFlow: {
         from: ['approved', 'in_testing'],

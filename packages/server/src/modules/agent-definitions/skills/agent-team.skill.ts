@@ -50,7 +50,15 @@ function formatArtifactUse(agent: AgentDefinition): string {
     : `May work on ${kind} of the board, then running in ${where}.${pullRequest}`;
 }
 
+const WORKTREE_ACCESS = {
+  task: 'Works in the folder of the task, a git worktree on the task\'s branch that its developer, reviewer and tester share, so the tasks of one project run side by side; only one of them works on a task at a time.',
+  design: 'Works in a git worktree of its own on a prototype branch (of the task, or of the conversation when there is none), so it runs beside the agents of other tasks. On a feature it works at the workspaces root and modifies the feature\'s project folders, where no other agent that modifies files may work at the same time.',
+} as const;
+
 function formatProjectAccess(agent: AgentDefinition): string {
+  if (agent.delegation.worktree) {
+    return WORKTREE_ACCESS[agent.delegation.worktree];
+  }
   return agent.delegation.readOnly
     ? 'Read-only, so it may work alongside an agent that modifies the same project.'
     : 'Modifies files, so no other agent that modifies files may work in the same project folder at the same time.';

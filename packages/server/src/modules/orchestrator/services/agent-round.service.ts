@@ -256,9 +256,10 @@ export class AgentRoundService {
     mcpServers: readonly AgentMcpServer[],
   ): Promise<OpenedAgentSession> {
     const latest = await this.findLatestSession(session);
-    const stored = sessionMode === 'new'
+    const found = sessionMode === 'new'
       ? undefined
       : latest.agentSessions.find(agentSession => this.isSameAgentSession(agentSession, key));
+    const stored = found && await this.canLoad(agentPort, workspacePath, found) ? found : undefined;
     const resumed = await this.resumeAgentSession(agentPort, workspacePath, stored?.sessionId, mcpServers);
     if (!resumed) {
       await this.workspacePort.ensureDirectory(workspacePath);
@@ -267,7 +268,12 @@ export class AgentRoundService {
     const unanswered = !resumed || stored?.unanswered === true;
     const { currentSessionId } = agentPort;
     if (currentSessionId && currentSessionId !== stored?.sessionId) {
-      await this.bindAgentSession(latest, { ...key, sessionId: currentSessionId, ...(unanswered && { unanswered }) });
+      await this.bindAgentSession(latest, {
+        ...key,
+        sessionId: currentSessionId,
+        ...(agentPort.keepsSessionDirectory && { cwd: workspacePath }),
+        ...(unanswered && { unanswered }),
+      });
     }
     if (unanswered) {
       this.unanswered.add(agentPort);
@@ -278,6 +284,23 @@ export class AgentRoundService {
       ...(stored?.workEndedAt && { workEndedAt: stored.workEndedAt }),
       ...(stored?.promptHash && { promptHash: stored.promptHash }),
     };
+  }
+
+  /**
+   * A stored session is not loaded when its folder is gone, since an agent may then carry on in the user's home
+   * directory without saying so, nor when the agent keeps the directory a session was created in and that is another
+   * one: the key then gets a new session.
+   */
+  private async canLoad(agentPort: IAgentPort, workspacePath: string, stored: AgentSession): Promise<boolean> {
+    if (!await this.workspacePort.directoryExists(workspacePath)) {
+      this.logger.log(`[Agent Session Not Resumed] AgentSession=${stored.sessionId}, the folder ${workspacePath} does not exist`);
+      return false;
+    }
+    if (agentPort.keepsSessionDirectory && stored.cwd !== workspacePath) {
+      this.logger.log(`[Agent Session Not Resumed] AgentSession=${stored.sessionId}, it was created in ${stored.cwd ?? 'another folder'} and the agent keeps it there`);
+      return false;
+    }
+    return true;
   }
 
   /**

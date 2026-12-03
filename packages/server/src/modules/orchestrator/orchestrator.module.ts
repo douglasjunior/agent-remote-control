@@ -51,6 +51,7 @@ import { QuestionParserService } from './services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from './services/question-timeout-config.service.js';
 import { ShellCommandConfigService } from './services/shell-command-config.service.js';
 import { SteeringSupportService } from './services/steering-support.service.js';
+import { TaskFolderPlannerService } from './services/task-folder-planner.service.js';
 import { TeamProfilesService } from './services/team-profiles.service.js';
 import { TurnRetryConfigService } from './services/turn-retry-config.service.js';
 import { TurnRetryService } from './services/turn-retry.service.js';
@@ -65,6 +66,7 @@ import { DeleteSquadUseCase } from './use-cases/delete-squad.use-case.js';
 import { ExecuteAgentTurnUseCase } from './use-cases/execute-agent-turn.use-case.js';
 import { GetAgentQuotaUseCase } from './use-cases/get-agent-quota.use-case.js';
 import { ListSquadsUseCase } from './use-cases/list-squads.use-case.js';
+import { ReleaseTaskFoldersUseCase } from './use-cases/release-task-folders.use-case.js';
 import { RestoreOpenWorkUseCase } from './use-cases/restore-open-work.use-case.js';
 import { RetryCeoRoundUseCase } from './use-cases/retry-ceo-round.use-case.js';
 import { RunAgentRequestsUseCase } from './use-cases/run-agent-requests.use-case.js';
@@ -134,6 +136,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     AgentToolCatalogService,
     AgentToolRequestService,
     RunAgentToolUseCase,
+    TaskFolderPlannerService,
     DelegationValidatorService,
     TeamProfilesService,
     AnswerAgentQuestionsUseCase,
@@ -143,6 +146,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     RunAgentRequestsUseCase,
     CancelAgentTurnUseCase,
     StopArtifactWorkUseCase,
+    ReleaseTaskFoldersUseCase,
     GetAgentQuotaUseCase,
     RunShellCommandUseCase,
     TranscribeAudioAttachmentsUseCase,

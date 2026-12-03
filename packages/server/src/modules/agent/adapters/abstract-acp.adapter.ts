@@ -108,6 +108,8 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
     return this.httpMcpSupported;
   }
 
+  readonly keepsSessionDirectory: boolean = false;
+
   constructor(preferredConfig: AgentConfig = {}) {
     this.preferredConfig = preferredConfig;
   }

@@ -19,6 +19,8 @@ export interface ActiveDelegation {
   /** The task as first delegated; the instructions sent since are in `control.updates`. */
   readonly taskSpec: string;
   readonly cwd: string;
+  /** The task folder the agent works in, which `cwd` is; absent when it works in the project folder. */
+  readonly taskFolder?: string;
   readonly startedAt: number;
   readonly agentPort: IAgentPort;
   readonly turn: ActiveTurn;

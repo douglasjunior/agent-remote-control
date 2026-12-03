@@ -37,6 +37,10 @@ export class LocalWorkspaceAdapter implements IWorkspacePort {
     await mkdir(target, { recursive: true });
   }
 
+  async directoryExists(path: string): Promise<boolean> {
+    return stat(resolve(path)).then(stats => stats.isDirectory(), () => false);
+  }
+
   async listProjectFolders(): Promise<readonly string[]> {
     try {
       const entries = await readdir(this.baseDirectory, { withFileTypes: true });

@@ -71,6 +71,7 @@ export class JsonSessionsImporterAdapter implements ILegacyJsonImporterPort {
           workEndedAt: session.workEndedAt ?? null,
           unanswered: session.unanswered ?? null,
           promptHash: null,
+          cwd: null,
         })));
         await this.insert(manager, SessionEntity, imported.map(([conversationId]) => ({ conversationId })));
         await this.insert(manager, AgentSessionEntity, rows);

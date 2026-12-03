@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isAbsolute } from 'node:path';
 
 import { CLOSED_ARTIFACT_STATUSES, FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
 import type { ValidatedDecision, ValidatedDelegation } from '../models/validated-delegation.model.js';
 import { type DelegationContract, IAgentRegistryPort } from '../ports/agent-registry.port.js';
@@ -15,6 +17,7 @@ import { type DelegationResult, DelegationDetectorService } from './delegation-d
 import { DelegationLimitsConfigService } from './delegation-limits-config.service.js';
 import { DelegationStatusService } from './delegation-status.service.js';
 import { SteeringSupportService } from './steering-support.service.js';
+import { TaskFolderPlannerService, type TaskFolderTarget } from './task-folder-planner.service.js';
 
 
 type Writer = { readonly role: string; readonly elsewhere: boolean; readonly inResponse?: boolean };
@@ -31,6 +34,7 @@ export class DelegationValidatorService {
     private readonly delegationStatus: DelegationStatusService,
     private readonly limits: DelegationLimitsConfigService,
     private readonly steeringSupport: SteeringSupportService,
+    private readonly taskFolderPlanner: TaskFolderPlannerService,
   ) {}
 
   /** Reads the CEO response and checks every delegation in it, so an invalid one goes back to the CEO before any agent starts. */
@@ -216,7 +220,27 @@ export class DelegationValidatorService {
       };
     }
 
-    return { ...delegation, cwd };
+    return this.withTaskFolder(delegation, cwd, request.conversationId);
+  }
+
+  /** The delegation runs in the task folder when its role works in one, and in the project folder otherwise. */
+  private async withTaskFolder(
+    delegation: DelegationResult,
+    projectPath: string,
+    conversationId: string,
+  ): Promise<ValidatedDelegation | { readonly reason: string }> {
+    let taskFolder: TaskFolderPlan | undefined;
+    try {
+      taskFolder = await this.taskFolderPlanner.plan(conversationId, delegation);
+    } catch (error) {
+      return { reason: `Cannot work out the task folder of ${delegation.delegateToRole}: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return taskFolder ? { ...delegation, cwd: taskFolder.path, taskFolder } : { ...delegation, cwd: projectPath };
+  }
+
+  /** The task folder a delegation restored after a restart runs in, `undefined` when it runs in the project folder. */
+  planTaskFolder(conversationId: string, target: TaskFolderTarget): Promise<TaskFolderPlan | undefined> {
+    return this.taskFolderPlanner.plan(conversationId, target);
   }
 
   /**
@@ -256,7 +280,7 @@ export class DelegationValidatorService {
       if (this.isReadOnly(delegation.delegateToRole)) {
         continue;
       }
-      for (const folder of await this.occupiedFolders(conversationKey, delegation)) {
+      for (const folder of await this.occupiedFolders(conversationKey, { ...delegation, taskFolder: delegation.taskFolder?.path })) {
         const other = writers.get(folder);
         if (other && (other.elsewhere || other.role !== delegation.delegateToRole)) {
           return this.describeConflict(delegation.delegateToRole, folder, other);
@@ -276,11 +300,14 @@ export class DelegationValidatorService {
     return `${role} cannot work in ${this.describeTarget(folder)} at the same time as ${description}: ${rule} Run them in sequence: delegate ${role} after the result of ${other.role}.`;
   }
 
-  /** The project folders an agent works in, `null` for the workspaces root. A feature's are read from the board as it stands, which may differ from when its agent started. */
+  /** The working trees an agent occupies: its task folder, else the project folders it works in, `null` for the workspaces root. A feature's are read from the board as it stands, which may differ from when its agent started. */
   private async occupiedFolders(
     conversationKey: string,
-    { artifactId, projectName }: { readonly artifactId?: string | null; readonly projectName?: string | null },
+    { artifactId, projectName, taskFolder }: { readonly artifactId?: string | null; readonly projectName?: string | null; readonly taskFolder?: string | null },
   ): Promise<readonly (string | null)[]> {
+    if (taskFolder) {
+      return [taskFolder];
+    }
     const artifact = artifactId ? await this.artifacts.get(conversationKey, artifactId) : undefined;
     return artifact?.type === 'feature' ? artifact.projectNames : [projectName ?? null];
   }
@@ -290,6 +317,9 @@ export class DelegationValidatorService {
   }
 
   private describeTarget(folder: string | null): string {
+    if (folder && isAbsolute(folder)) {
+      return `the task folder ${folder}`;
+    }
     return folder ? `project folder "${folder}"` : 'the workspaces root';
   }
 

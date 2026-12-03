@@ -67,6 +67,8 @@ describe('agent-team skill', () => {
       '- May work on a task or a feature of the board, then running in the project of a task, or from the workspaces root for a feature, where it changes files only in the feature\'s projects.',
     );
     expect(contentFor({ delegation: { readOnly: true } })).toContain('- Read-only, so it may work alongside an agent that modifies the same project.');
+    expect(contentFor({ delegation: { worktree: 'task' } })).toContain('- Works in the folder of the task, a git worktree on the task\'s branch that its developer, reviewer and tester share');
+    expect(contentFor({ delegation: { worktree: 'design', readOnly: true } })).toContain('- Works in a git worktree of its own on a prototype branch');
     expect(contentFor({ delegation: {}, defaultSessionMode: 'new' })).toContain('- Always runs in "new" session mode, so never set the session attribute.');
   });
 

@@ -2046,6 +2046,10 @@ describe('AbstractAcpAdapter', () => {
     });
   });
 
+  it('should load a session into the directory it is given unless the agent says otherwise', () => {
+    expect(new TestAcpAdapter().keepsSessionDirectory).toBe(false);
+  });
+
   describe('MCP servers', () => {
     it('should report no HTTP MCP support before connect() and when initialize does not advertise it', async () => {
       const adapter = new TestAcpAdapter();

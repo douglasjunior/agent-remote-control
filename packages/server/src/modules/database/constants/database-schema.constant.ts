@@ -34,6 +34,7 @@ import { AddAgentSessionPromptHash1795230000000 } from '../migrations/1795230000
 import { AddArtifactProjects1795240000000 } from '../migrations/1795240000000-add-artifact-projects.migration.js';
 import { KeyFeatureSessionsToRoot1795250000000 } from '../migrations/1795250000000-key-feature-sessions-to-root.migration.js';
 import { CreatePushSubscriptions1795260000000 } from '../migrations/1795260000000-create-push-subscriptions.migration.js';
+import { AddAgentSessionCwd1795270000000 } from '../migrations/1795270000000-add-agent-session-cwd.migration.js';
 
 
 /** Every entity of the database, whichever module owns it. */
@@ -44,4 +45,4 @@ export const DATABASE_ENTITIES = [
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, AddAgentSessionCwd1795270000000];

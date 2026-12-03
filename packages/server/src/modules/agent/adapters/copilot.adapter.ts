@@ -136,7 +136,7 @@ export class CopilotAdapter extends AbstractAcpAdapter {
     return this.processRunner.spawn('copilot', ['--acp', '--stdio'], {
       cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET, ...this.buildAgentEnv(cwd) },
+      env: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET, ...this.buildAgentEnv(cwd), COPILOT_ALLOW_ALL: 'true' },
     });
   }
 

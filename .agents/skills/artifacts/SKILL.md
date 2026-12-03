@@ -41,7 +41,8 @@ responses, and every channel (web today, Discord later) reads and changes it thr
   default, is the project folder itself; `repositories/api` is a nested clone), so a task that changes several
   repositories of its project has one pull request each. The path is normalized (`./api/` is `api`, empty is `.`) and
   cannot be absolute or climb out with `..` (`checkPullRequestRepository`). `branch` stays one name for the whole
-  task. A link is keyed by its URL, and an update without `repository` keeps the stored one.
+  task: the server records it on the task when it prepares the task folder of its first delegation to a role that
+  works in one (`feat/<id>-<slug of the title>` unless the task already has one), and the developer works on it. A link is keyed by its URL, and an update without `repository` keeps the stored one.
 - **Dependencies link siblings** (`ArtifactRulesService.checkDependencies`): a feature depends on other features, a
   task on other tasks of its feature, a standalone task on other standalone tasks; no cycles. A task moves to another
   feature (or out of one) only when no sibling it leaves behind depends on it (`checkDependents`), and its own

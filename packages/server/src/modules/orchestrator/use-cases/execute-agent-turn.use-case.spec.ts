@@ -12,6 +12,7 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import type { AgentSession } from '../models/agent-session.model.js';
 import type { AgentProfileSettings, AgentSettings } from '../models/agent-settings.model.js';
 import type { ConversationTurn } from '../models/conversation-turn.model.js';
@@ -50,6 +51,7 @@ import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from '../services/question-timeout-config.service.js';
 import { SteeringSupportService } from '../services/steering-support.service.js';
+import { TaskFolderPlannerService } from '../services/task-folder-planner.service.js';
 import { TeamProfilesService } from '../services/team-profiles.service.js';
 import { TurnRetryConfigService } from '../services/turn-retry-config.service.js';
 import { TurnRetryService } from '../services/turn-retry.service.js';
@@ -96,6 +98,7 @@ class StubWorkspacePort implements IWorkspacePort {
   getBaseDirectory = rs.fn().mockReturnValue('/mock/workspace');
   resolveRepositoryPath = rs.fn().mockReturnValue('/mock/workspace/my-app');
   ensureDirectory = rs.fn().mockResolvedValue(undefined);
+  directoryExists = rs.fn().mockResolvedValue(true);
   listProjectFolders = rs.fn().mockResolvedValue(['my-app', 'project-a', 'project-b']);
   writeFile = rs.fn().mockResolvedValue(undefined);
   ensureSymlink = rs.fn().mockResolvedValue(undefined);
@@ -152,6 +155,7 @@ describe('ExecuteAgentTurnUseCase', () => {
   let artifactStore: InMemoryArtifactStoreFake;
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
+  let taskFolders: StubTaskFoldersPort;
   let steeringSupport: SteeringSupportService;
 
   beforeEach(() => {
@@ -167,6 +171,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     preferencesStore.preferences = { language: 'English' };
     agentRegistry = new StubAgentRegistryPort();
     workspacePort = new StubWorkspacePort();
+    taskFolders = new StubTaskFoldersPort();
     delegationDetector = new DelegationDetectorService(new QuestionParserService());
 
     let createCount = 0;
@@ -203,7 +208,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       preferencesStore,
       fileSystem,
       delegationDetector,
-      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport),
+      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders)),
       runtime,
       new AgentProtocolService(),
       agentRound,
@@ -214,7 +219,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       audioTranscription,
       agentQuestions,
       runAgentRequests,
-      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions),
+      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders),
       new RetryCeoRoundUseCase(agentRegistry, turnRetry, new TurnRetryConfigService(new StubRuntimeSettings(() => ({ TURN_RETRY_BASE_DELAY_MS: retryPolicy.baseDelayMs, TURN_RETRY_MAX_DELAY_MS: retryPolicy.maxDelayMs, TURN_RETRY_MAX_TOTAL_MS: retryPolicy.maxTotalMs })))),
     );
   };
@@ -1736,6 +1741,53 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
       expect(stubAgentPort.promptCalls).toEqual([toCeo(`Mock system prompt.\n\n${idleTeam}${emptyBoard}Continue`)]);
       expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt }]);
+    });
+
+    it('should not load a stored session into a folder that does not exist, and start a new one in its place', async () => {
+      await persistedSession();
+      workspacePort.directoryExists.mockResolvedValue(false);
+      stubAgentPort.mockResponses = ['Fresh start.'];
+
+      await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+      expect(stubAgentPort.loadSessionCalls).toEqual([]);
+      expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
+      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt }]);
+    });
+
+    describe('an agent that keeps the directory a session was created in', () => {
+      beforeEach(() => {
+        stubAgentPort.keepsSessionDirectory = true;
+      });
+
+      it('should record the folder of a new session', async () => {
+        stubAgentPort.mockResponses = ['Hi.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+      });
+
+      it('should resume a session created in the folder it is asked for', async () => {
+        sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }] }));
+        stubAgentPort.mockResponses = ['Welcome back.'];
+
+        await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+        expect(stubAgentPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace', sessionId: 'conv-old' }]);
+        expect(stubAgentPort.createSessionCalls).toEqual([]);
+      });
+
+      it.each([['another folder', '/mock/workspace/my-app'], ['no recorded folder', undefined]])('should replace a session created in %s with a new one', async (_name, cwd) => {
+        sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...(cwd ? { cwd } : {}), ...mockPrompt }] }));
+        stubAgentPort.mockResponses = ['Fresh start.'];
+
+        await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+        expect(stubAgentPort.loadSessionCalls).toEqual([]);
+        expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
+        expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+      });
     });
 
     it('should persist the delegate session id alongside the CEO session id', async () => {
@@ -4637,6 +4689,17 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(developer.promptCalls[0]).not.toContain('[DELEGATED_ARTIFACT]');
       });
 
+      it('should resume restored work in the task folder its role works in', async () => {
+        agentRegistry.getDelegationContract.mockReturnValue({ project: 'required', artifact: 'required', asksUser: true, worktree: 'task' });
+        taskFolders.repositories['my-app'] = ['.'];
+        const { developer, work } = await interruptedOnTask();
+
+        await useCase.resume(work.id, turnRequest());
+
+        expect(developer.loadSessionCalls).toEqual([{ cwd: '/workspaces/.worktrees/conv-1/T-1', sessionId: 'session-1' }]);
+        expect(taskFolders.prepared.map(request => request.name)).toEqual(['T-1', 'T-1']);
+      });
+
       it('should bring the system prompt and the task again to restored work whose session showed no sign of its prompt', async () => {
         const { developer, work } = await interruptedOnTask(false);
 
@@ -6215,6 +6278,220 @@ describe('ExecuteAgentTurnUseCase', () => {
         const result = await useCase.execute(turnRequest());
 
         expect(result.status).toBe('completed');
+      });
+    });
+
+    describe('task folders', () => {
+      const FOLDER = '/workspaces/.worktrees/conv-1';
+      const delegateDeveloper = '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>';
+
+      beforeEach(() => {
+        contracts.DEVELOPER = { ...contracts.DEVELOPER!, worktree: 'task' };
+        contracts.UX_DESIGNER = { ...contracts.UX_DESIGNER!, worktree: 'design' };
+        taskFolders.repositories['my-app'] = ['.'];
+        seed({ id: 'T-1', title: 'Login API', status: 'ready' });
+      });
+
+      afterEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required' };
+        contracts.UX_DESIGNER = { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true };
+      });
+
+      const runningAt = (role: string, artifactId: string, cwd: string, taskFolder?: string, conversationKey = 'conv-1') => {
+        const delegationControl = control();
+        runtime.registerDelegation(conversationKey, {
+          delegationId: `${role}-${artifactId}`,
+          role,
+          roleName: role,
+          agentInfo: { roleName: role, agentName: 'stub' },
+          projectName: 'my-app',
+          artifactId,
+          summary: 'Summary',
+          taskSpec: 'Running task',
+          cwd,
+          ...(taskFolder ? { taskFolder } : {}),
+          startedAt: Date.now(),
+          agentPort: new StubAgentPort(),
+          turn: { cancel: rs.fn(async () => delegationControl.finish('replaced')) } as any,
+          control: delegationControl,
+          stop: rs.fn(),
+        });
+      };
+
+      it('should run the agent in the folder of its task on a branch named after the task, and record the branch on it', async () => {
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/t-1-login-api' }]);
+        expect(delegateStubPort.createSessionCalls).toEqual([`${FOLDER}/T-1`]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBe('feat/t-1-login-api');
+      });
+
+      it('should go on when the board cannot record the branch because the task is gone', async () => {
+        const prepare = taskFolders.prepare.bind(taskFolders);
+        taskFolders.prepare = async (request) => {
+          artifactStore.artifactsOf('conv-1').delete('T-1');
+          return prepare(request);
+        };
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toHaveLength(1);
+        expect(await artifacts.get('conv-1', 'T-1')).toBeUndefined();
+      });
+
+      it('should keep the branch the task already records, and prepare only the repositories of its pull requests', async () => {
+        taskFolders.repositories['my-app'] = ['.', 'repositories/api', 'repositories/web'];
+        seed({
+          id: 'T-1',
+          title: 'Login API',
+          status: 'changes_requested',
+          branch: 'feat/login',
+          pullRequests: [{ url: 'https://example.com/pr/1', repository: 'repositories/api', state: 'open', addedAt: '2026-01-01T00:00:00.000Z' }],
+        });
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Fixed.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/login', repositories: ['repositories/api'] }]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.history.filter(event => event.actor.kind === 'system')).toEqual([]);
+      });
+
+      it('should run in the project folder when the project holds no repository', async () => {
+        taskFolders.repositories['my-app'] = [];
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
+      });
+
+      it('should leave a feature at the workspaces root', async () => {
+        seed({ id: 'F-1', type: 'feature', projectNames: ['my-app'] });
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="F-1">Design F-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Designed.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace']);
+      });
+
+      it('should give the designer a prototype folder of its own for a task, and the conversation folder without one', async () => {
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="T-1">Design T-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Designed.'];
+        await useCase.execute(turnRequest());
+
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Exploring" project="my-app">Explore a look.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Explored.'];
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([
+          { conversationId: 'conv-1', name: 'T-1-design', projectName: 'my-app', branch: 'design/t-1-login-api' },
+          { conversationId: 'conv-1', name: 'conversation', projectName: 'my-app', branch: 'arc/conv-1' },
+        ]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBeNull();
+      });
+
+      it('should fail the delegation and free the task when the folder cannot be prepared', async () => {
+        taskFolders.failPrepare = new Error('Base branch "develop" does not exist in repository ".".');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.createSessionCalls).toEqual([]);
+        expect(stubAgentPort.promptCalls[1]).toContain('Base branch "develop" does not exist');
+        expect((await artifacts.get('conv-1', 'T-1'))?.assignee).toBeNull();
+      });
+
+      it('should fail a delegation without a task when its folder cannot be prepared', async () => {
+        taskFolders.failPrepare = new Error('worktree add failed');
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Exploring" project="my-app">Explore.</delegate>', 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain('worktree add failed');
+      });
+
+      it('should tell the agent what the set-up of its folder reported', async () => {
+        taskFolders.setupFailures = ['pnpm install --frozen-lockfile exited with 1: ERR'];
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.promptCalls[0]).toContain('[TASK_FOLDER]\nThe set-up of your task folder reported:\n- pnpm install --frozen-lockfile exited with 1: ERR');
+      });
+
+      it.each([true, false])('should stop a delegation cancelled while its folder is prepared before the agent starts (task: %s)', async (withTask) => {
+        const gate: { open?: () => void } = {};
+        const prepare = taskFolders.prepare.bind(taskFolders);
+        taskFolders.prepare = async (request) => {
+          await new Promise<void>((resolve) => {
+            gate.open = resolve;
+          });
+          return prepare(request);
+        };
+        stubAgentPort.mockResponses = [withTask ? delegateDeveloper : '<delegate role="UX_DESIGNER" summary="Exploring" project="my-app">Explore.</delegate>', 'Done.'];
+        const turn = useCase.execute(turnRequest());
+        await rs.waitFor(() => expect(gate.open).toBeDefined());
+
+        await runtime.cancel('conv-1');
+        gate.open?.();
+        await turn.catch(() => undefined);
+
+        expect(delegateStubPort.createSessionCalls).toEqual([]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.assignee).toBeNull();
+      });
+
+      it('should let an agent that works in a task folder run beside the agent of the project folder and the one of another task', async () => {
+        runningAt('UX_DESIGNER', 'T-9', `${FOLDER}/T-9`, `${FOLDER}/T-9`);
+        runningAt('GIT_OPS', 'T-8', '/mock/workspace/my-app');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+        expect(delegateStubPort.createSessionCalls).toEqual([`${FOLDER}/T-1`]);
+      });
+
+      it('should let the same task run in a folder of its own in two conversations', async () => {
+        runningAt('DEVELOPER', 'T-1', '/workspaces/.worktrees/conv-2/T-1', '/workspaces/.worktrees/conv-2/T-1', 'conv-2');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+      });
+
+      it('should refuse a second writer in a task folder that an agent already works in', async () => {
+        contracts.UX_DESIGNER = { project: 'required', artifact: 'required', worktree: 'task' };
+        runningAt('DEVELOPER', 'T-1', `${FOLDER}/T-1`, `${FOLDER}/T-1`);
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="T-1">Design T-1.</delegate>', 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(`UX_DESIGNER cannot work in the task folder ${FOLDER}/T-1 at the same time as DEVELOPER, which is already working there`);
+      });
+
+      it('should refuse the delegation when the task folder cannot be named', async () => {
+        taskFolders.resolvePath = () => {
+          throw new Error('Invalid task folder name: "../x"');
+        };
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain('Cannot work out the task folder of DEVELOPER: Invalid task folder name');
       });
     });
 

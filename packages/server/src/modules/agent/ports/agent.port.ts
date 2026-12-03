@@ -121,6 +121,8 @@ export interface IAgentPort {
   readonly supportsSteering: boolean;
   /** Whether the agent advertised HTTP MCP servers in `initialize`; `false` before `connect()`. */
   readonly supportsHttpMcp: boolean;
+  /** `loadSession` keeps the directory the session was created in and ignores the one it is given. */
+  readonly keepsSessionDirectory: boolean;
   getLastRoundUsage(): Promise<AgentUsage | undefined>;
   /** Resolves `undefined` when the agent does not expose quota or the query fails. */
   getQuota(): Promise<AgentQuota | undefined>;

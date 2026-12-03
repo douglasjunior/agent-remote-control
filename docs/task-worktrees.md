@@ -110,19 +110,31 @@ new task folder:
   implies (`pnpm install --frozen-lockfile`, `npm ci`, `yarn install`, `bun install --frozen-lockfile`, `uv sync`,
   `poetry install`, `bundle install`, `composer install`), and none when it has no lockfile.
 - A set-up command or a copy that fails does not fail the task folder: the failure is logged and returned with the
-  folder, which stays usable.
+  folder, which stays usable; the agent reads what the set-up reported at the start of its first prompt.
+
+Branches come from the task: the one recorded on it, else `feat/<task id>-<slug of its title>`, which the server
+records on the task when it prepares the folder. A delegation with no artifact uses `arc/<conversation id>`, and a
+prototype of the UX designer `design/<task id>-<slug>` in a folder named `<task id>-design`. A branch already
+checked out in another worktree (the same task id in two conversations) makes `git worktree add` refuse it, and the
+delegation fails with that message.
 
 ## Agent sessions
 
 Sessions already live per conversation, role, project and task, so the task folder becomes their `cwd` with no new
-key. Existing sessions, created in the project folder, move as follows:
+key. Which roles work in a task folder is part of their delegation contract (`worktree`): the developer, the code
+reviewer and QA share the folder of the task, the UX designer has a prototype folder of its own, and a feature, the
+roles that only plan, GIT_OPS and a project with no repository keep today's folders. Existing sessions, created in the
+project folder, move as follows:
 
 - Claude Code, Codex and Copilot take the new `cwd` on `session/load`.
-- Antigravity loads the session but keeps its original directory, so its existing sessions are replaced by new ones.
+- Antigravity loads the session but keeps its original directory (`IAgentPort.keepsSessionDirectory`), so the
+  binding records the folder a session was created in and a session created elsewhere, or with no folder recorded,
+  is replaced by a new one.
 
 A `session/load` into a directory that no longer exists fails for Claude Code (`-32602 cwd does not exist`) and
 Copilot (`-32603 … Directory does not exist`). Antigravity loads but every tool fails. Codex loads and quietly runs in
-the user's home directory, which is the reason for the existence check before every load.
+the user's home directory, which is the reason for the existence check before every load: with the folder gone, the
+server creates a new session in its place.
 
 ## Changes by module
 
@@ -182,8 +194,8 @@ in its global configuration (`spikes/cli-trust`):
 
 - The hooks of a repository run shell commands with no prompt. Agents already run with full autonomy, so this adds
   no power, but the settings page says so next to adding a repository.
-- The server passes `COPILOT_ALLOW_ALL=true` to Copilot, so a project's MCP servers start; writing each task folder to
-  Copilot's trusted folders would grow that list by one entry per task.
+- The server passes `COPILOT_ALLOW_ALL=true` to the Copilot process, so a project's MCP servers start; writing each
+  task folder to Copilot's trusted folders would grow that list by one entry per task.
 - Claude Code keeps one transcript folder per `cwd` under `~/.claude/projects/`, so every task folder adds one; it is
   removed with the task once its session will not be resumed.
 
@@ -196,6 +208,14 @@ in its global configuration (`spikes/cli-trust`):
 
 ## Still to verify
 
+- A task folder is released when its task is done or cancelled; the folders of a conversation that is deleted stay
+  until released by hand.
+- The task's base branch (`baseBranch` of the request) has no field on the board yet, so every new branch starts from
+  the branch the clone has checked out.
+- An agent that needs another repository of its project gets it from the next delegation, which prepares the
+  repositories of the task's pull requests; there is no request an agent can write to extend its folder at once.
+- Submodules are not initialised in a task folder.
+
 - Opening a pull request from a task folder against a real repository.
 - Codex project hooks, which never ran in the spike, whether from a wrong format or a trust step not found.
 
@@ -204,7 +224,7 @@ in its global configuration (`spikes/cli-trust`):
 | # | Delivers | State |
 |---|---|---|
 | 1 | Task folders: prepare, set-up command, release, lock per clone | Delivered (`ITaskFoldersPort` in the workspace module) |
-| 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Planned |
+| 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Delivered (planner and release of the orchestrator module, `AgentRoundService`) |
 | 3 | Prompts of QA, code reviewer and developer for the task folder | Planned |
 | 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Planned |
 | 5 | Optional setting for several developers at once | Planned |
