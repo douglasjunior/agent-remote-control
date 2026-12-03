@@ -167,7 +167,7 @@ It stores nothing: it has no database, it keeps the servers online and the conne
 
 ## 🔔 Push notifications
 
-A device can get a notification when an agent asks you a question or a turn ends, even with the page closed. Open **Settings > General** on the device and choose **Notify me on this device**: the browser asks for the permission and subscribes to the push service of its vendor. The server sends each push itself, signed with its own keys (kept in `DATA_DIR/push/vapid.json`); no server of this project takes part. A push carries only a type and a conversation id, so the push service of the vendor sees metadata and never content. Set `PUSH_ENABLED=false`, or turn it off in the settings, to send nothing. [Remote access](docs/remote-access.md#push-notifications) lists the hosts the server calls.
+A device can get a notification when an agent asks you a question, a turn ends, or an agent stops because it needs a login, hit its usage limit or failed, even with the page closed. Open **Settings > General** on the device and choose **Notify me on this device**: the browser asks for the permission and subscribes to the push service of its vendor. The server sends each push itself, signed with its own keys (kept in `DATA_DIR/push/vapid.json`); no server of this project takes part. A push carries only a type and a conversation id, so the push service of the vendor sees metadata and never content. Set `PUSH_ENABLED=false`, or turn it off in the settings, to send nothing. [Remote access](docs/remote-access.md#push-notifications) lists the hosts the server calls.
 
 ## 🤖 Supported Agents
 

@@ -56,6 +56,17 @@ describe('PushNotifierService', () => {
     expect(turn.topic).not.toBe(question.topic);
   });
 
+  it.each([
+    ['login', 'high', QUESTION_PUSH_TTL_SECONDS],
+    ['quota', 'high', QUESTION_PUSH_TTL_SECONDS],
+    ['failed', 'normal', TURN_PUSH_TTL_SECONDS],
+  ] as const)('should send an agent stopped for %s with %s urgency', async (type, urgency, ttlSeconds) => {
+    notifier.notify({ type, conversationId: 'web-1' });
+    await rs.waitFor(() => expect(sender.sent).toHaveLength(2));
+
+    expect(sender.sent[0].options).toMatchObject({ urgency, ttlSeconds });
+  });
+
   it('should give repeats for one conversation and type the same topic', async () => {
     notifier.notify({ type: 'question', conversationId: 'web-1' });
     notifier.notify({ type: 'question', conversationId: 'web-1' });

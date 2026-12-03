@@ -40,6 +40,7 @@ describe('pushSubscriptionSchema', () => {
 describe('pushPayloadSchema', () => {
   it('should carry a type and a conversation id only', () => {
     expect(pushPayloadSchema.parse({ type: 'question', conversationId: 'web-1', body: 'secret' })).toEqual({ type: 'question', conversationId: 'web-1' });
+    expect(pushPayloadSchema.parse({ type: 'quota', conversationId: 'web-1' })).toEqual({ type: 'quota', conversationId: 'web-1' });
     expect(pushPayloadSchema.safeParse({ type: 'other', conversationId: 'web-1' }).success).toBe(false);
   });
 });

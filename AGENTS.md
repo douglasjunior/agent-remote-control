@@ -32,7 +32,7 @@ agent-remote-control/
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
 │       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution shared by the modules that persist data or use the workspace
-│       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens or a turn ends
+│       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel

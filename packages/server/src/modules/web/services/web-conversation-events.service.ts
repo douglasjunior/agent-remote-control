@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common
 
 import type { InterruptedWork } from '../../orchestrator/models/open-work.model.js';
 import { IPushNotifierPort } from '../../push/ports/push-notifier.port.js';
+import { classifyAgentFailure } from '../../push/utils/agent-failure.util.js';
 import type { ConversationProfiles } from '../models/conversation-profiles.model.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
 
@@ -21,6 +22,8 @@ export class WebConversationEventsService implements OnModuleDestroy {
   private readonly drafts = new Map<string, string>();
   private readonly openQuestions = new Map<string, Map<string, QuestionEntry>>();
   private readonly openRetries = new Map<string, Map<string, RetryEntry>>();
+  /** Conversations whose turn already told the devices that an agent stopped, so its end sends nothing more. */
+  private readonly failureNotified = new Set<string>();
   private readonly liveDelegations = new Map<string, Set<string>>();
   private readonly publishing = new Map<string, Promise<void>>();
   private frozen = false;
@@ -47,11 +50,16 @@ export class WebConversationEventsService implements OnModuleDestroy {
       return Promise.resolve();
     }
     const asksUser = entry.type === 'question' && !entry.closed && !this.openQuestions.get(conversationId)?.has(entry.id);
+    const failure = this.failureOf(conversationId, entry);
     this.trackQuestion(conversationId, entry);
     this.trackRetry(conversationId, entry);
     this.trackDelegation(conversationId, entry);
     if (asksUser) {
       this.push.notify({ type: 'question', conversationId });
+    }
+    if (failure) {
+      this.failureNotified.add(conversationId);
+      this.push.notify({ type: failure, conversationId });
     }
     const published = (this.publishing.get(conversationId) ?? Promise.resolve()).then(() => this.place(conversationId, entry));
     this.publishing.set(conversationId, published);
@@ -144,7 +152,8 @@ export class WebConversationEventsService implements OnModuleDestroy {
     const previous = this.states.get(conversationId);
     this.states.set(conversationId, state);
     this.registry.broadcast({ type: 'conversation.state', conversationId, state });
-    if (state === 'idle' && previous !== undefined && previous !== 'idle' && !this.frozen && !this.hasOpenQuestion(conversationId)) {
+    const failureNotified = state === 'idle' && this.failureNotified.delete(conversationId);
+    if (state === 'idle' && previous !== undefined && previous !== 'idle' && !this.frozen && !this.hasOpenQuestion(conversationId) && !failureNotified) {
       this.push.notify({ type: 'turn', conversationId });
     }
   }
@@ -202,6 +211,18 @@ export class WebConversationEventsService implements OnModuleDestroy {
       live.delete(entry.delegationId);
     }
     this.liveDelegations.set(conversationId, live);
+  }
+
+  /**
+   * What an entry tells the user's devices about an agent that stopped: a retry that opens waits for a login or a usage
+   * limit only when its error says so, since the server retries other errors on its own; a failed response always.
+   */
+  private failureOf(conversationId: string, entry: ConversationEntry): 'login' | 'quota' | 'failed' | undefined {
+    if (entry.type === 'retry' && !entry.closed && !this.openRetries.get(conversationId)?.has(entry.id)) {
+      const kind = classifyAgentFailure(entry.errorMessage);
+      return kind === 'failed' ? undefined : kind;
+    }
+    return entry.type === 'agent_response' && entry.status === 'failed' ? classifyAgentFailure(entry.errorMessage ?? entry.response) : undefined;
   }
 
   private trackRetry(conversationId: string, entry: ConversationEntry): void {

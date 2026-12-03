@@ -34,7 +34,8 @@ export type PushSubscriptionJson = z.infer<typeof pushSubscriptionSchema>;
 
 /** What a push carries: a type and the conversation, never its content; the page fetches that over the data channel. */
 export const pushPayloadSchema = z.object({
-  type: z.enum(['question', 'turn']),
+  /** `login`, `quota` and `failed` tell why an agent stopped: it needs a login, it hit a usage limit, another error. */
+  type: z.enum(['question', 'turn', 'login', 'quota', 'failed']),
   conversationId: z.string().min(1).max(128),
 });
 export type PushPayload = z.infer<typeof pushPayloadSchema>;

@@ -67,6 +67,18 @@ describe('push service worker script', () => {
     ]);
   });
 
+  it.each([
+    ['login', 'An agent needs you to log in'],
+    ['quota', 'An agent hit its usage limit'],
+    ['failed', 'An agent stopped with an error'],
+  ])('should show why an agent stopped for a %s push', async (type, title) => {
+    const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`);
+
+    await dispatch('push', payload({ type, conversationId: 'web-3' }));
+
+    expect(shown[0]).toMatchObject({ title, options: { tag: `${type}:web-3` } });
+  });
+
   it('should show a finished turn', async () => {
     const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`);
 

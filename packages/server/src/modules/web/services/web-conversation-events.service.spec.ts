@@ -288,6 +288,45 @@ describe('WebConversationEventsService', () => {
       expect(push.notifications).toEqual([{ type: 'question', conversationId: 'web-1' }]);
     });
 
+    it.each([
+      ['a login', 'Not logged in. Please run /login', 'login'],
+      ['a usage limit', 'You have hit your usage limit', 'quota'],
+    ] as const)('should notify once when a retry waits for %s, and not again when the turn ends', async (_reason, errorMessage, type) => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      const retry: ConversationEntry = { id: 'r', at: entry.at, type: 'retry', roleName: 'CEO', errorMessage, attempt: 1, timeout: { expiresAt: 2, durationMs: 1 }, closed: false };
+      events.publishState('web-1', 'running');
+
+      await events.publishEntry('web-1', retry);
+      await events.publishEntry('web-1', { ...retry, attempt: 2 });
+      await events.publishEntry('web-1', { ...retry, closed: true });
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'running');
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type, conversationId: 'web-1' }, { type: 'turn', conversationId: 'web-1' }]);
+    });
+
+    it('should leave a retry of any other error to the automatic retry', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', { id: 'r', at: entry.at, type: 'retry', roleName: 'CEO', errorMessage: 'socket hang up', attempt: 1, timeout: { expiresAt: 2, durationMs: 1 }, closed: false });
+
+      expect(push.notifications).toEqual([]);
+    });
+
+    it('should notify a failed response by the reason of its error, or of its text when it has none', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      const failed: ConversationEntry = { id: 'f', at: entry.at, type: 'agent_response', status: 'failed', response: 'Rate limit exceeded' };
+
+      await events.publishEntry('web-1', failed);
+      await events.publishEntry('web-1', { ...failed, id: 'g', errorMessage: 'exited with code 1' });
+
+      expect(push.notifications).toEqual([{ type: 'quota', conversationId: 'web-1' }, { type: 'failed', conversationId: 'web-1' }]);
+    });
+
     it('should notify nothing while the server shuts down', async () => {
       const { events, store, push } = createWebHarness();
       store.seed('web-1');
