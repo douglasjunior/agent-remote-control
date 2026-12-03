@@ -93,6 +93,9 @@ describe('parseServerEvent', () => {
         { agent: { id: 'cursor', name: 'Cursor' }, status: 'unsupported' },
       ],
     },
+    { type: 'push.key', enabled: true, publicKey: 'BKey' },
+    { type: 'push.result', requestId: 'r', ok: true },
+    { type: 'push.result', requestId: 'r', ok: false, error: 'Unknown' },
     { type: 'quota.failed' },
     {
       type: 'auth.status',

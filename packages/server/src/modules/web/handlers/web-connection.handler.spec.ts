@@ -28,6 +28,7 @@ import { WebUploadSessionsService } from '../services/web-upload-sessions.servic
 import { configuredSettings } from '../testing/configured-settings.js';
 import { FakeClientConnection, FakeClientTransport } from '../testing/fake-client-connection.js';
 import { createWebHarness } from '../testing/web-harness.js';
+import { createWebPush } from '../testing/web-push.fixture.js';
 import { createWebSettings } from '../testing/web-settings.fixture.js';
 import { AnswerConversationQuestionUseCase } from '../use-cases/answer-conversation-question.use-case.js';
 import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-squad.use-case.js';
@@ -64,6 +65,7 @@ describe('WebConnectionHandler', () => {
   let agentAuth: StubAgentAuthPort;
   let settings: ReturnType<typeof createWebSettings>;
   let remoteDir: string;
+  let push: ReturnType<typeof createWebPush>;
 
   beforeEach(() => {
     rs.useFakeTimers();
@@ -77,6 +79,7 @@ describe('WebConnectionHandler', () => {
     const conversationUploads = new WebConversationUploadsService(workspace, uploads);
     agentAuth = new StubAgentAuthPort();
     settings = createWebSettings(configuration, harness.registry);
+    push = createWebPush();
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
@@ -120,6 +123,7 @@ describe('WebConnectionHandler', () => {
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
       new RemoteLinkService(remoteIdentity, accessToken),
       new ListPendingQuestionsUseCase(events, store),
+      push.service,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -463,6 +467,28 @@ describe('WebConnectionHandler', () => {
 
       expect(sent()).toEqual([{ type: 'settings.discord.test.result', ok: true, botName: 'arc-bot' }]);
       expect(settings.tester.tests).toEqual([{ token: 'typed', guildId: undefined }]);
+    });
+
+    it('should answer the push key, keep a device subscription and forget it, logging the commands by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/phone', keys: { p256dh: 'p', auth: 'secret-auth' } };
+
+      connection.receive({ type: 'push.key' });
+      await settle();
+      connection.receive({ type: 'push.subscribe', requestId: 'r1', subscription });
+      await settle();
+      expect(await push.store.list()).toEqual([subscription]);
+      connection.receive({ type: 'push.unsubscribe', requestId: 'r2', endpoint: subscription.endpoint });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'push.key', enabled: true, publicKey: expect.any(String) },
+        { type: 'push.result', requestId: 'r1', ok: true },
+        { type: 'push.result', requestId: 'r2', ok: true },
+      ]);
+      expect(await push.store.list()).toEqual([]);
+      expect(log).toHaveBeenCalledWith('[Command] push.subscribe');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('secret-auth');
     });
 
     it('should create, list, read, update, comment on and delete the artifacts of a conversation', async () => {

@@ -8,6 +8,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import { DiscordModule } from '../discord/discord.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { OrchestratorModule } from '../orchestrator/orchestrator.module.js';
+import { PushModule } from '../push/push.module.js';
 import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -30,6 +31,7 @@ import { WebConversationEventsService } from './services/web-conversation-events
 import { WebConversationTurnsService } from './services/web-conversation-turns.service.js';
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
+import { WebPushService } from './services/web-push.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -65,6 +67,7 @@ import { WebStaticModule } from './web-static.module.js';
     DiscordModule,
     LoggingModule,
     OrchestratorModule,
+    PushModule,
     RemoteModule,
     SettingsModule,
     WebStaticModule,
@@ -86,6 +89,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebSkillsService,
     WebSquadsService,
     WebSettingsService,
+    WebPushService,
     WebConnectionRegistryService,
     ConversationEntryService,
     WebConversationEventsService,

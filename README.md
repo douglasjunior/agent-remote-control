@@ -122,6 +122,7 @@ server {
 | `WEB_ALLOWED_ORIGINS` | Extra browser origins (comma-separated) allowed to open the WebSocket | *(same origin only)* |
 | `WEB_UPLOAD_MAX_MB` | Largest file a message from the web may attach, in MB (up to `1024`) | `10` |
 | `WEB_MAX_ATTACHMENTS` | Files a message from the web may attach (up to `100`) | `10` |
+| `PUSH_ENABLED` | Set to `false` to stop sending push notifications to the devices that subscribed (see [Push notifications](#-push-notifications)) | `true` |
 | `WEB_STATIC_DIR` | Directory with the built web app (`packages/web/dist`); the server serves it on `PORT`, at the same origin as `/ws`. The Docker image sets it | *(not served)* |
 
 ## 🛰️ Remote access
@@ -161,6 +162,10 @@ It stores nothing: it has no database, it keeps the servers online and the conne
 | `REMOTE_URL` | HTTPS URL of the signaling server that introduces browsers to this server and serves the web app of the link; plain HTTP only for `localhost` | *(required with remote access)* |
 
 [Self-hosting the signaling server and the TURN relay](docs/remote-access.md) covers `packages/p2p-server`, coturn and their deployment with CapRover.
+
+## 🔔 Push notifications
+
+A device can get a notification when an agent asks you a question or a turn ends, even with the page closed. Open **Settings > General** on the device and choose **Notify me on this device**: the browser asks for the permission and subscribes to the push service of its vendor. The server sends each push itself, signed with its own keys (kept in `DATA_DIR/push/vapid.json`); no server of this project takes part. A push carries only a type and a conversation id, so the push service of the vendor sees metadata and never content. Set `PUSH_ENABLED=false`, or turn it off in the settings, to send nothing. [Remote access](docs/remote-access.md#push-notifications) lists the hosts the server calls.
 
 ## 🤖 Supported Agents
 
@@ -340,6 +345,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `PORT` | Port for the NestJS HTTP server | Local machine configuration | `3000` | No |
 | `WEB_ENABLED` / `WEB_ACCESS_TOKEN` / `WEB_ALLOWED_ORIGINS` | Web interface settings; see [Web interface](#-web-interface) | Local machine configuration | `true` / *(generated)* / *(same origin only)* | `WEB_ALLOWED_ORIGINS`: Read-only |
 | `WEB_UPLOAD_MAX_MB` / `WEB_MAX_ATTACHMENTS` | Largest attachment (MB, up to `1024`) and attachments per message (up to `100`) of the web interface | Local machine configuration | `10` / `10` | Yes |
+| `PUSH_ENABLED` | Push notifications sent to the subscribed devices; see [Push notifications](#-push-notifications) | Local machine configuration | `true` | Yes |
 | `REMOTE_ENABLED` / `REMOTE_URL` | Remote access settings; see [Remote access](#️-remote-access) | Local machine configuration | `false` / *(required with remote access)* | `REMOTE_ENABLED`: Yes; `REMOTE_URL`: Read-only |
 
 ## 🐳 Docker

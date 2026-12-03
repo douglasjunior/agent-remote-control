@@ -143,6 +143,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
   /** Answers `remote.link.get`: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
   z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
+  /** Answers `push.key`; the key is empty while push is off, since the host sends nothing then. */
+  z.object({ type: z.literal('push.key'), enabled: z.boolean(), publicKey: z.string() }),
+  /** Answers the requester of `push.subscribe` and `push.unsubscribe`. */
+  z.discriminatedUnion('ok', [
+    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(true) }),
+    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+  ]),
   z.object({
     type: z.literal('quota.report'),
     reports: z.array(agentQuotaReportSchema).readonly(),

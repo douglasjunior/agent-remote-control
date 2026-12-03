@@ -55,6 +55,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
     description: 'How many files a message from the web may attach, up to 100.',
     unit: 'files',
   },
+  PUSH_ENABLED: {
+    label: 'Push notifications',
+    description: 'Send a notification to the devices that subscribed when an agent asks you a question or a turn ends. Turning it off sends nothing.',
+  },
   REMOTE_ENABLED: {
     label: 'Remote access',
     description: 'Reach this server from anywhere through the signaling server below. Turning it off drops the remote browsers.',

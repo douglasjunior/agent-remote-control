@@ -2,6 +2,7 @@ import { StubAgentConfigurationPort } from '../../orchestrator/testing/stub-agen
 import { StubAgentTurnPort } from '../../orchestrator/testing/stub-agent-turn.port.js';
 import { StubTurnRetryPort } from '../../orchestrator/testing/stub-turn-retry.port.js';
 import { StubUserQuestionPort } from '../../orchestrator/testing/stub-user-question.port.js';
+import { FakePushNotifier } from '../../push/testing/fake-push-notifier.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
@@ -19,7 +20,8 @@ import { FakeWorkspaceUpload } from './fake-workspace-upload.js';
 export function createWebHarness() {
   const store = new FakeConversationStore();
   const registry = new WebConnectionRegistryService();
-  const events = new WebConversationEventsService(store, registry, new ConversationEntryService());
+  const push = new FakePushNotifier();
+  const events = new WebConversationEventsService(store, registry, new ConversationEntryService(), push);
   const agentTurn = new StubAgentTurnPort();
   const configuration = new StubAgentConfigurationPort();
   const questions = new StubUserQuestionPort();
@@ -31,5 +33,5 @@ export function createWebHarness() {
   const uploads = new FakeWorkspaceUpload();
   const observer = new FakeClientConnection('observer');
   registry.register(observer);
-  return { store, registry, events, turns, agentTurn, configuration, questions, turnRetry, workspace, promptHistory, fileSearch, uploads, observer };
+  return { store, registry, events, push, turns, agentTurn, configuration, questions, turnRetry, workspace, promptHistory, fileSearch, uploads, observer };
 }

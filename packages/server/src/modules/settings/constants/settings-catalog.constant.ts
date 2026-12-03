@@ -23,6 +23,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   WEB_ALLOWED_ORIGINS: define('WEB_ALLOWED_ORIGINS', { envOnly: true, kind: 'text', group: 'web', apply: 'live', defaultValue: '' }),
   WEB_UPLOAD_MAX_MB: define('WEB_UPLOAD_MAX_MB', { kind: 'integer', group: 'web', apply: 'live', defaultValue: 10 }),
   WEB_MAX_ATTACHMENTS: define('WEB_MAX_ATTACHMENTS', { kind: 'integer', group: 'web', apply: 'live', defaultValue: 10 }),
+  PUSH_ENABLED: define('PUSH_ENABLED', { kind: 'boolean', group: 'web', apply: 'live', defaultValue: true }),
   REMOTE_ENABLED: define('REMOTE_ENABLED', { kind: 'boolean', group: 'remote', apply: 'live', defaultValue: false }),
   REMOTE_URL: define('REMOTE_URL', { envOnly: true, kind: 'text', group: 'remote', apply: 'live', defaultValue: '' }),
   SESSION_IDLE_TIMEOUT_MS: define('SESSION_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),

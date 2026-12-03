@@ -1,5 +1,6 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 
+import { FakePushNotifier } from '../../push/testing/fake-push-notifier.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 import { FakeConversationStore } from '../testing/fake-conversation-store.js';
 import { createWebHarness } from '../testing/web-harness.js';
@@ -57,7 +58,7 @@ describe('WebConversationEventsService', () => {
     const store = new FakeConversationStore();
     store.seed('web-1');
     rs.spyOn(store, 'upsertEntry').mockRejectedValueOnce(new Error('disk full'));
-    const events = new WebConversationEventsService(store, registry, new ConversationEntryService());
+    const events = new WebConversationEventsService(store, registry, new ConversationEntryService(), new FakePushNotifier());
 
     await expect(events.publishEntry('web-1', entry)).resolves.toBeUndefined();
     await events.publishEntry('web-1', { ...entry, id: 'e2' });
@@ -242,6 +243,61 @@ describe('WebConversationEventsService', () => {
       await events.closeOpenQuestions('other');
 
       expect(observer.sent).toEqual([]);
+    });
+  });
+
+  describe('push notifications', () => {
+    const question: ConversationEntry = { id: 'q', at: entry.at, type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Dev', text: 'Which?', options: [], number: 1, total: 1, closed: false };
+
+    it('should notify once for each question that opens, and not for the one that closes or an update of it', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', question);
+      await events.publishEntry('web-1', { ...question, text: 'Which one?' });
+      await events.publishEntry('web-1', { ...question, closed: true });
+      await events.publishEntry('web-1', { ...question, id: 'q2' });
+      await events.publishEntry('web-1', entry);
+
+      expect(push.notifications).toEqual([
+        { type: 'question', conversationId: 'web-1' },
+        { type: 'question', conversationId: 'web-1' },
+      ]);
+    });
+
+    it('should notify when a turn ends, not when the conversation was already idle', () => {
+      const { events, push } = createWebHarness();
+
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'queued');
+      events.publishState('web-1', 'running');
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type: 'turn', conversationId: 'web-1' }]);
+    });
+
+    it('should leave a turn that ends with a question open to the question notification', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      events.publishState('web-1', 'running');
+      await events.publishEntry('web-1', question);
+
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type: 'question', conversationId: 'web-1' }]);
+    });
+
+    it('should notify nothing while the server shuts down', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      events.publishState('web-1', 'running');
+      events.onModuleDestroy();
+
+      events.publishState('web-1', 'idle');
+      await events.publishEntry('web-1', question);
+
+      expect(push.notifications).toEqual([]);
     });
   });
 

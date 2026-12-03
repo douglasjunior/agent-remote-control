@@ -3,6 +3,7 @@ import type { ConversationEntry } from '@agent-remote-control/protocol/conversat
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 
 import type { InterruptedWork } from '../../orchestrator/models/open-work.model.js';
+import { IPushNotifierPort } from '../../push/ports/push-notifier.port.js';
 import type { ConversationProfiles } from '../models/conversation-profiles.model.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
 
@@ -28,6 +29,7 @@ export class WebConversationEventsService implements OnModuleDestroy {
     @Inject(IConversationStorePort) private readonly store: IConversationStorePort,
     private readonly registry: WebConnectionRegistryService,
     private readonly entries: ConversationEntryService,
+    @Inject(IPushNotifierPort) private readonly push: IPushNotifierPort,
   ) {}
 
   /** Shutting down stops the turns: what they report on the way out is not what happened to the conversation. */
@@ -44,9 +46,13 @@ export class WebConversationEventsService implements OnModuleDestroy {
     if (this.frozen) {
       return Promise.resolve();
     }
+    const asksUser = entry.type === 'question' && !entry.closed && !this.openQuestions.get(conversationId)?.has(entry.id);
     this.trackQuestion(conversationId, entry);
     this.trackRetry(conversationId, entry);
     this.trackDelegation(conversationId, entry);
+    if (asksUser) {
+      this.push.notify({ type: 'question', conversationId });
+    }
     const published = (this.publishing.get(conversationId) ?? Promise.resolve()).then(() => this.place(conversationId, entry));
     this.publishing.set(conversationId, published);
     void published.then(() => {
@@ -135,8 +141,12 @@ export class WebConversationEventsService implements OnModuleDestroy {
       this.publishDraft(conversationId, '');
       this.liveDelegations.delete(conversationId);
     }
+    const previous = this.states.get(conversationId);
     this.states.set(conversationId, state);
     this.registry.broadcast({ type: 'conversation.state', conversationId, state });
+    if (state === 'idle' && previous !== undefined && previous !== 'idle' && !this.frozen && !this.hasOpenQuestion(conversationId)) {
+      this.push.notify({ type: 'turn', conversationId });
+    }
   }
 
   stateOf(conversationId: string): ConversationState {

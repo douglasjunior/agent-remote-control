@@ -140,6 +140,7 @@ Each area has a reference with the exact commands, events, limits and edge cases
 - **Settings**: `settings.get`, `settings.set`, `settings.reset` over the runtime settings and the user language,
   the `remote.link.get` query, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
   `{ set }`. Read [references/settings.md](references/settings.md).
+- **Push**: `push.key`, `push.subscribe` and `push.unsubscribe` through `WebPushService`, answered with `push.key` and `push.result`; `subscribe` is logged by type only (the subscription holds the device's keys). Read the [push-notifications](../push-notifications/SKILL.md) skill.
 - **Composer**: `prompts.history`, the per-connection `files.search` session for `@` mentions and the framed
   `upload.*` protocol into `.arc-uploads/<conversationId>/`. Read [references/composer-commands.md](references/composer-commands.md).
 

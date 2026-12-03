@@ -185,6 +185,8 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'remote.link':
     case 'questions.pending':
     case 'quota.report':
+    case 'push.key':
+    case 'push.result':
     case 'quota.failed':
     case 'auth.status':
     case 'auth.status.failed':

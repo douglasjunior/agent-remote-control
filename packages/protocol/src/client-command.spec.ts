@@ -47,6 +47,9 @@ describe('parseClientCommand', () => {
     { type: 'artifact.delete', conversationId: 'c', requestId: 'r', id: 'T-1' },
     { type: 'questions.pending' },
     { type: 'remote.link.get' },
+    { type: 'push.key' },
+    { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k', auth: 'a' } } },
+    { type: 'push.unsubscribe', requestId: 'r', endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
     { type: 'quota.get' },
     { type: 'quota.get', refresh: true },
     { type: 'auth.status' },
@@ -133,6 +136,7 @@ describe('parseClientCommand', () => {
     ['blank text answer', { type: 'question.answer', conversationId: 'c', answer: { kind: 'text', text: '  ' } }],
     ['unknown answer kind', { type: 'question.answer', conversationId: 'c', answer: { kind: 'voice' } }],
     ['retry.now without a conversation', { type: 'retry.now' }],
+    ['push.subscribe of an unknown push host', { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://evil.example/x', keys: { p256dh: 'k', auth: 'a' } } }],
     ['null', null],
     ['string', 'auth'],
   ])('should reject %s', (_label, data) => {

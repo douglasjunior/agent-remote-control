@@ -14,6 +14,7 @@ import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPushService } from '../services/web-push.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -58,6 +59,8 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'squads.save',
   'squads.delete',
   'squads.apply',
+  'push.subscribe',
+  'push.unsubscribe',
 ]);
 
 @Injectable()
@@ -100,6 +103,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly applySquad: ApplyConversationSquadUseCase,
     private readonly remoteLink: RemoteLinkService,
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
+    private readonly push: WebPushService,
   ) {}
 
   onModuleInit(): void {
@@ -234,6 +238,15 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       case 'remote.link.get':
         connection.send({ type: 'remote.link', link: await this.remoteLink.current() });
+        return;
+      case 'push.key':
+        connection.send(await this.push.key());
+        return;
+      case 'push.subscribe':
+        connection.send(await this.push.subscribe(command.requestId, command.subscription));
+        return;
+      case 'push.unsubscribe':
+        connection.send(await this.push.unsubscribe(command.requestId, command.endpoint));
         return;
       case 'quota.get':
         return this.answerQuota(connection, command.refresh);

@@ -13,6 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
+import { pushSubscriptionSchema } from './push.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
 
 
@@ -96,6 +97,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('questions.pending') }),
   /** Asks for the remote link of this host; `remote.link` answers. */
   z.object({ type: z.literal('remote.link.get') }),
+  /** Asks for the VAPID public key a device subscribes to push with, and whether the host sends push at all. */
+  z.object({ type: z.literal('push.key') }),
+  /** Registers the device's push subscription, replacing the one it had; the page sends it on every connection. */
+  z.object({ type: z.literal('push.subscribe'), requestId: z.string(), subscription: pushSubscriptionSchema }),
+  z.object({ type: z.literal('push.unsubscribe'), requestId: z.string(), endpoint: z.string().max(2048) }),
   z.object({ type: z.literal('quota.get'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.status'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.login'), agentId: z.string() }),

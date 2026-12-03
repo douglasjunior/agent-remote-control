@@ -35,6 +35,7 @@ export const SETTING_SCHEMAS = {
   WEB_ALLOWED_ORIGINS: origins,
   WEB_UPLOAD_MAX_MB: positiveInteger.max(MAX_UPLOAD_MB, `Use at most ${MAX_UPLOAD_MB}`),
   WEB_MAX_ATTACHMENTS: positiveInteger.max(MAX_ATTACHMENTS, `Use at most ${MAX_ATTACHMENTS}`),
+  PUSH_ENABLED: z.boolean(),
   REMOTE_ENABLED: z.boolean(),
   REMOTE_URL: z.string().trim().refine(
     text => text === '' || trustedSignalingBaseUrl(text) !== null,
