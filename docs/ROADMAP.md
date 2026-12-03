@@ -97,7 +97,7 @@ https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fi
 
 ### Next steps
 
-- **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser. Built: the host's VAPID keys and subscription store, pushes for questions, finished turns and agents that stop for a login, a usage limit or an error, one service worker per host, the web app manifest. Still to do: checking Safari on iOS (a Home Screen web app), Edge, Safari on macOS and Android on real devices.
+- **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser. Built: the host's VAPID keys and subscription store, pushes for questions, finished turns and agents that stop for a CLI that cannot start, a login, a usage limit or an error, one service worker per host, the web app manifest. Still to do: checking Safari on iOS (a Home Screen web app), Edge, Safari on macOS and Android on real devices.
 
 [Several hosts, push notifications and remote preview](hosts-push-and-preview.md) details them, with the spikes behind them.
 

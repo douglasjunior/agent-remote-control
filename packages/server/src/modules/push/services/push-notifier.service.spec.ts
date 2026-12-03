@@ -57,6 +57,7 @@ describe('PushNotifierService', () => {
   });
 
   it.each([
+    ['setup', 'high', QUESTION_PUSH_TTL_SECONDS],
     ['login', 'high', QUESTION_PUSH_TTL_SECONDS],
     ['quota', 'high', QUESTION_PUSH_TTL_SECONDS],
     ['failed', 'normal', TURN_PUSH_TTL_SECONDS],

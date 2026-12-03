@@ -68,6 +68,7 @@ describe('push service worker script', () => {
   });
 
   it.each([
+    ['setup', 'An agent cannot start'],
     ['login', 'An agent needs you to log in'],
     ['quota', 'An agent hit its usage limit'],
     ['failed', 'An agent stopped with an error'],

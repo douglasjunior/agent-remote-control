@@ -30,7 +30,7 @@ server of the project takes part. The push service sees metadata only: a payload
   endpoint (one per device), `failure_count` and `failing_since`. `save` upserts and clears the failures;
   `recordFailure` counts in one `SqliteTransactionService.run`.
 - `PushNotifierService` (`IPushNotifierPort`) sends to every subscription when `PUSH_ENABLED` is on. A question, a
-  `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
+  `setup`, a `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
   characters of the base64url SHA-256 of `<type>:<conversation id>`, so repeats collapse at the push service. A `2xx`
   clears the failures; `404`/`410` count one failure and the subscription is removed once it has `PRUNE_AFTER_FAILURES`
   failures spread over `PRUNE_GRACE_MS` (a fresh FCM subscription can answer `410` for a few seconds); `401`/`403` are
@@ -38,7 +38,7 @@ server of the project takes part. The push service sees metadata only: a payload
   `push_not_sent` warning. Logs name the push service's host, never the endpoint, which is a capability to push to the
   device.
 - Triggers: `WebConversationEventsService` notifies `question` when a question opens (once per question id) and `turn`
-  when a conversation goes from `queued`/`running` to `idle` with no question open. It also notifies when an agent stops: `login` or `quota` (`high`, 4 hours) when a retry waits on an error that names a lost login or a usage limit (`classifyAgentFailure` in the push module; other errors the server retries on its own), and the same or `failed` (`normal`, 1 hour) for a failed response; a turn that already sent one of these sends no `turn` push when it ends.
+  when a conversation goes from `queued`/`running` to `idle` with no question open. It also notifies when an agent stops: `setup`, `login` or `quota` (`high`, 4 hours) when a retry waits on an error that names a CLI that cannot start, a lost login or a usage limit (`classifyAgentFailure` in the push module; other errors the server retries on its own), and the same or `failed` (`normal`, 1 hour) for a failed response; a turn that already sent one of these sends no `turn` push when it ends.
 - The three use cases (`GetPushConfigUseCase`, `RegisterPushSubscriptionUseCase`, `RemovePushSubscriptionUseCase`)
   serve `WebPushService` of the web module. Without `PUSH_ENABLED` the key is empty (no pair is created) and a
   subscription is refused.

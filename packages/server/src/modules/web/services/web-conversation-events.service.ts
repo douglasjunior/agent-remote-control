@@ -214,10 +214,10 @@ export class WebConversationEventsService implements OnModuleDestroy {
   }
 
   /**
-   * What an entry tells the user's devices about an agent that stopped: a retry that opens waits for a login or a usage
-   * limit only when its error says so, since the server retries other errors on its own; a failed response always.
+   * What an entry tells the user's devices about an agent that stopped: a retry that opens waits for the user only when
+   * its error names a CLI that cannot start, a login or a usage limit, since the server retries other errors on its own; a failed response always.
    */
-  private failureOf(conversationId: string, entry: ConversationEntry): 'login' | 'quota' | 'failed' | undefined {
+  private failureOf(conversationId: string, entry: ConversationEntry): 'setup' | 'login' | 'quota' | 'failed' | undefined {
     if (entry.type === 'retry' && !entry.closed && !this.openRetries.get(conversationId)?.has(entry.id)) {
       const kind = classifyAgentFailure(entry.errorMessage);
       return kind === 'failed' ? undefined : kind;

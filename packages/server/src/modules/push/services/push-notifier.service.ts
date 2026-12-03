@@ -13,8 +13,8 @@ import { IPushSubscriptionStorePort } from '../ports/push-subscription-store.por
 const TOPIC_LENGTH = 32;
 
 /**
- * Sends a push to every subscribed device. A question waiting for the user, and an agent that waits for a login or for
- * its usage limit, are `high` urgency, so the device wakes for them; a finished or failed turn is `normal`. Repeats for one conversation share a topic and collapse at the push service.
+ * Sends a push to every subscribed device. A question waiting for the user, and an agent that waits for its CLI, a
+ * login or its usage limit, are `high` urgency, so the device wakes for them; a finished or failed turn is `normal`. Repeats for one conversation share a topic and collapse at the push service.
  */
 @Injectable()
 export class PushNotifierService implements IPushNotifierPort {
@@ -43,7 +43,7 @@ export class PushNotifierService implements IPushNotifierPort {
 
   private optionsFor({ type, conversationId }: PushPayload): PushSendOptions {
     const topic = createHash('sha256').update(`${type}:${conversationId}`).digest('base64url').slice(0, TOPIC_LENGTH);
-    return type === 'question' || type === 'login' || type === 'quota'
+    return type === 'question' || type === 'setup' || type === 'login' || type === 'quota'
       ? { ttlSeconds: QUESTION_PUSH_TTL_SECONDS, urgency: 'high', topic }
       : { ttlSeconds: TURN_PUSH_TTL_SECONDS, urgency: 'normal', topic };
   }

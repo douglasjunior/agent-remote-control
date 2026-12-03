@@ -289,6 +289,7 @@ describe('WebConversationEventsService', () => {
     });
 
     it.each([
+      ['a CLI that cannot start', 'The agy agent CLI was not found in PATH (spawn agy ENOENT).', 'setup'],
       ['a login', 'Not logged in. Please run /login', 'login'],
       ['a usage limit', 'You have hit your usage limit', 'quota'],
     ] as const)('should notify once when a retry waits for %s, and not again when the turn ends', async (_reason, errorMessage, type) => {

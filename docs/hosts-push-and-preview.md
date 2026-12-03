@@ -75,7 +75,7 @@ browser. No server of the project takes part.
   opens and a `turn` push (`normal`, 1 hour) when a conversation goes idle with no question open; the topic is a hash
   of the type and the conversation id. A subscription goes after 3 answers of `404`/`410` over at least 10 minutes; a
   `401`/`403` is logged as the host's own keys problem. `PUSH_ENABLED` (default on, editable from the web) turns it off.
-  The host also pushes when an agent stops: `login` or `quota` (`high`, 4 hours) when a retry waits on an error that names a lost login or a usage limit (`classifyAgentFailure` in the push module; other errors the server retries on its own), and the same or `failed` (`normal`, 1 hour) for a failed response; a turn that already sent one of these sends no `turn` push when it ends.
+  The host also pushes when an agent stops: `setup`, `login` or `quota` (`high`, 4 hours) when a retry waits on an error that names a CLI that cannot start, a lost login or a usage limit (`classifyAgentFailure` in the push module; other errors the server retries on its own), and the same or `failed` (`normal`, 1 hour) for a failed response; a turn that already sent one of these sends no `turn` push when it ends.
 - **Page** (`packages/web`): `public/push-sw.js` registered once per host with the scope `/push/<instance id>/`
   (`/push/local/` when the server serves the page itself), answered with `Service-Worker-Allowed: /push/` by the
   p2p-server, the server and the Rsbuild servers. "Notify me on this device" in Settings > General asks for the
