@@ -14,8 +14,9 @@ import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
-import { WebPushService } from '../services/web-push.service.js';
+import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
+import { WebPushService } from '../services/web-push.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -63,6 +64,8 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'push.subscribe',
   'push.unsubscribe',
   'project.create',
+  'preview.start',
+  'preview.stop',
 ]);
 
 @Injectable()
@@ -107,6 +110,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
     private readonly push: WebPushService,
     private readonly projects: WebProjectsService,
+    private readonly previews: WebPreviewService,
   ) {}
 
   onModuleInit(): void {
@@ -206,6 +210,10 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       case 'project.create':
         return this.projects.create(connection, command);
+      case 'preview.get':
+      case 'preview.start':
+      case 'preview.stop':
+        return this.previews.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;

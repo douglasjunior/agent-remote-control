@@ -44,6 +44,8 @@ export const SETTING_SCHEMAS = {
   SESSION_IDLE_TIMEOUT_MS: positiveDuration,
   QUESTION_TIMEOUT_MS: nonNegativeDuration,
   LOG_RETENTION_DAYS: positiveInteger,
+  /** `0` keeps a preview running until someone stops it. */
+  PREVIEW_IDLE_TIMEOUT_MS: nonNegativeDuration,
   AGENT_AUTH_ENABLED: z.boolean(),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: positiveDuration,
   AGENT_AUTH_STATUS_TIMEOUT_MS: positiveDuration,

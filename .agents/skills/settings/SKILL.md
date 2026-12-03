@@ -59,7 +59,7 @@ Every module that reads a setting imports `SettingsModule`.
 - Read a setting where the value is used, never in a constructor or a field, so a saved change applies to the next
   use: the config services (`QuestionTimeoutConfigService`, `TurnRetryConfigService`, `DelegationLimitsConfigService`,
   `ShellCommandConfigService` (`DelegationLimitsConfigService` also reads `PARALLEL_DEVELOPERS`), `AgentAuthConfigService`, `ArtifactLimitsConfigService`), `WhisperCppAdapter`,
-  `ConversationRuntimeService` (each idle period), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
+  `ConversationRuntimeService` (each idle period), `PreviewSessionsService` (each idle timer), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
   (each new day's file), `RemoteIdentityService` and `DiscordClientService`. Never read `process.env` for a catalog key.
 
 ## Changes

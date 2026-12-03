@@ -29,6 +29,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   SESSION_IDLE_TIMEOUT_MS: define('SESSION_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),
   QUESTION_TIMEOUT_MS: define('QUESTION_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 300_000 }),
   LOG_RETENTION_DAYS: define('LOG_RETENTION_DAYS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 14 }),
+  PREVIEW_IDLE_TIMEOUT_MS: define('PREVIEW_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),
   AGENT_AUTH_ENABLED: define('AGENT_AUTH_ENABLED', { kind: 'boolean', group: 'agents', apply: 'live', defaultValue: true }),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: define('AGENT_AUTH_LOGIN_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 900_000 }),
   AGENT_AUTH_STATUS_TIMEOUT_MS: define('AGENT_AUTH_STATUS_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 10_000 }),

@@ -57,7 +57,7 @@ keeps what the server needs to run a project, by folder name: `get(project)` (bo
 
 - `setupCommand` is what a task folder runs to become ready to work in; the task-folder work reads it here, never a
   package manager guessed from a lockfile.
-- `devCommand` is what the preview runs; `{port}` stands for the port it picks. Only a template or the user sets it.
+- `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. Only a template or the user sets it.
 - The module exports `IProjectSettingsPort`, so the preview and the worktree work import `ProjectsModule`.
 
 ## Web channel and web app

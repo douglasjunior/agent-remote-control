@@ -9,6 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
+import { previewStatusSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -110,6 +111,22 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(true), project: z.string(), setupError: z.string().optional() }),
     z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
   ]),
+  /**
+   * The state of a project's preview, answering `preview.get` and `preview.start` and broadcast on every change. `url`
+   * is set while it runs, `error` and the last `logs` when it failed; `devCommand` is the command the project starts
+   * with, `null` while none is set.
+   */
+  z.object({
+    type: z.literal('preview.state'),
+    project: z.string(),
+    status: previewStatusSchema,
+    url: z.string().optional(),
+    error: z.string().optional(),
+    logs: z.array(z.string()).optional(),
+    devCommand: z.string().nullable(),
+  }),
+  /** Answers `preview.start` when the preview cannot start at all: an unknown project or no dev command. */
+  z.object({ type: z.literal('preview.refused'), project: z.string(), reason: z.string() }),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */

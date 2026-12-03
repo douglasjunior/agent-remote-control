@@ -11,11 +11,17 @@ import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
+import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
+import { StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
+import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
+import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
+import { StopPreviewUseCase } from '../../preview/use-cases/stop-preview.use-case.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
-import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
@@ -24,6 +30,7 @@ import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -91,6 +98,17 @@ describe('WebConnectionHandler', () => {
       createNodeLockedFiles(),
       new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' }),
     );
+    const projectSettings = new StubProjectSettingsPort();
+    const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubRuntimeSettings());
+    const previewTargets = new PreviewTargetService(workspace, projectSettings);
+    const previews = new WebPreviewService(
+      new GetPreviewUseCase(previewTargets, previewSessions),
+      new StartPreviewUseCase(previewTargets, previewSessions),
+      new StopPreviewUseCase(previewTargets, previewSessions),
+      previewSessions,
+      projectSettings,
+      harness.registry,
+    );
     handler = new WebConnectionHandler(
       transport,
       store,
@@ -132,6 +150,7 @@ describe('WebConnectionHandler', () => {
         workspace,
         harness.registry,
       ),
+      previews,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -400,6 +419,23 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([
         { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
         { type: 'projects.list', projects: [] },
+      ]);
+    });
+
+    it('should answer preview commands, refusing an unknown project', async () => {
+      harness.workspace.folders = ['shop'];
+
+      connection.receive({ type: 'preview.get', project: 'shop' });
+      await settle();
+      connection.receive({ type: 'preview.stop', project: 'missing' });
+      await settle();
+      connection.receive({ type: 'preview.start', project: 'shop' });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'preview.state', project: 'shop', status: 'stopped', devCommand: null },
+        { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
+        { type: 'preview.refused', project: 'shop', reason: expect.stringContaining('no dev command') },
       ]);
     });
 

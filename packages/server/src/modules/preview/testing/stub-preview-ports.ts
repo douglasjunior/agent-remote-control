@@ -1,0 +1,61 @@
+import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
+import type { IPreviewProcess, IPreviewProcessPort, PreviewProcessOptions } from '../ports/preview-process.port.js';
+
+
+export class StubPreviewProcess implements IPreviewProcess {
+  stopped = false;
+  private readonly outputListeners: ((text: string) => void)[] = [];
+  private readonly exitListeners: ((code: number | null) => void)[] = [];
+
+  constructor(readonly options: PreviewProcessOptions) {}
+
+  onOutput(listener: (text: string) => void): void {
+    this.outputListeners.push(listener);
+  }
+
+  onExit(listener: (code: number | null) => void): void {
+    this.exitListeners.push(listener);
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+  }
+
+  print(text: string): void {
+    this.outputListeners.forEach(listener => listener(text));
+  }
+
+  exit(code: number | null): void {
+    this.exitListeners.forEach(listener => listener(code));
+  }
+}
+
+export class StubPreviewProcessPort implements IPreviewProcessPort {
+  readonly started: StubPreviewProcess[] = [];
+
+  start(options: PreviewProcessOptions): IPreviewProcess {
+    const process = new StubPreviewProcess(options);
+    this.started.push(process);
+    return process;
+  }
+}
+
+export class StubPreviewNetworkPort implements IPreviewNetworkPort {
+  nextPort = 5200;
+  listening = new Set<number>();
+  findError: Error | null = null;
+  /** When set, `findFreePort` waits for it, so a spec can act while the port is still being found. */
+  holdFind: Promise<void> | null = null;
+
+  async findFreePort(): Promise<number> {
+    await this.holdFind;
+    if (this.findError) {
+      throw this.findError;
+    }
+    return this.nextPort++;
+  }
+
+  async isListening(port: number): Promise<boolean> {
+    return this.listening.has(port);
+  }
+}

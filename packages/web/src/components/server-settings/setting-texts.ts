@@ -75,6 +75,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
     label: 'Question timeout',
     description: 'How long a question waits for you before its recommended answer is taken. 0 waits for good.',
   },
+  PREVIEW_IDLE_TIMEOUT_MS: {
+    label: 'Preview idle timeout',
+    description: 'How long a project preview keeps running once nobody has it open. 0 keeps it until you stop it.',
+  },
   LOG_RETENTION_DAYS: { label: 'Log retention', description: 'How long the log files are kept.', unit: 'days' },
   AGENT_AUTH_ENABLED: {
     label: 'Agent login',
