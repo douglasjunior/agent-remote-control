@@ -72,6 +72,13 @@ Every page goes out with a strict Content Security Policy, no framing and `index
 Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` serves the web app in `p2p` mode with
 `/signal` proxied to it; a server with `REMOTE_URL=http://localhost:5173` prints a link to that page.
 
+## Several hosts in one browser
+
+The hosted web app at `/` lists every host this browser opened, each with its state (online, online through a relay,
+offline, or what it needs), and one "Needs you" inbox with the questions agents of any host wait on you for. A host
+appears the first time its link is opened; "Rename" gives it a name and "Remove" makes the browser forget it. The list
+lives in the browser, so the signaling server learns nothing about it.
+
 ## Pairing a phone
 
 With remote access on, **Settings > Advanced > Remote access** of the local web app has a "Show QR code" button. The

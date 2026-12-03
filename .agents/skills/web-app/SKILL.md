@@ -26,11 +26,11 @@ app. It talks to the server only through `@agent-remote-control/protocol`, over 
 packages/web/src/
 ├── main.tsx                 # bootstrap: ConnectionProvider + RouterProvider
 ├── router.tsx               # route table (`routes`) and the browser router
-├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, AccessTokenStore, context
+├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
 ├── theme/                   # ThemeProvider and useTheme (light, dark, system)
-├── pages/                   # route-level screens
+├── pages/                   # route-level screens and HostsHomePage, the home of the p2p build
 ├── test/                    # FakeServerConnection, renderApp, feed providers, fixtures
 ├── components/              # app components; components/ui is vendored shadcn
 │   ├── agent/               # AgentMark: the round lens with an animated glyph per role
@@ -39,6 +39,7 @@ packages/web/src/
 │   ├── auth/                # AgentAuthProvider (state and toasts), AgentLogins (Agents section), AgentLoginCard, useAgentAuthStatus
 │   ├── artifacts/           # ArtifactBoard (list and kanban), ArtifactPane and ArtifactDetail, create dialog, properties, ProjectsSelect (the multi-select of projects), activity
 │   ├── skills/              # SkillList, SkillDetail, SkillRoles and the skill prompts
+│   ├── hosts/               # the hosts home: HostCard, NeedsYouInbox, host state, useHostConnections
 │   ├── home/                # the home screen parts: RecentConversations, SquadPicker, the squad choice, the focus request paths
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
@@ -89,6 +90,7 @@ packages/web/src/
   `/i/<instance id>`, fingerprint from the `fp` fragment parameter, kept as `arc.remote.<id>.fingerprint`, and ignored,
   from the link or from storage, unless it derives the instance id), uses the
   router basename `/i/<instance id>` and a token store per instance, and renders `RemoteLinkMissingPage` without a link.
+  Without an instance in the path the `p2p` build renders `HostsHomePage` instead (see the hosts home below).
   The `server` target reaches the server that serves the page over WebSocket. `rsbuild.config.ts` defines
   `import.meta.env.ARC_TARGET` from the env mode, because `--env-mode` leaves `import.meta.env.MODE` untouched.
 - `ConnectionProvider` owns the token state and the connection lifecycle: it asks the connection for the token
@@ -165,6 +167,7 @@ packages/web/src/
 Each area below has a reference with its components, states and exact texts. Read the reference before changing that area.
 
 - **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
+- **Hosts home**: `/` of the `p2p` build lists the hosts this browser opened, keeps one connection per host, shows each state and gathers their pending questions in one "Needs you" inbox. Read [references/hosts-home.md](references/hosts-home.md) when touching `pages/hosts-home-page.tsx`, `components/hosts/` or `connection/known-hosts.ts`.
 - **Conversation list**: rows ordered by recency, Rename and Archive through `conversation.rename`/`conversation.archive`, an "Archived (n)" group, in-place `TitleInput`. Read [references/conversation-list.md](references/conversation-list.md) when touching the list or renaming.
 - **Feed**: how each entry type renders, questions and the open question, the virtualized `FeedList` with stick-to-end and "Go to question", the streaming draft and the "Working…" indicator. Read [references/conversation-feed.md](references/conversation-feed.md) when touching `components/entries/`, question cards or feed scrolling.
 - **Composer**: disabled until `open` and `configured`, Stop sends `turn.cancel`, prompt history, `@` file mentions, chunked attachments, voice recording, and the answer input of the question card. Read [references/composer.md](references/composer.md) when touching `components/prompt-input/` or the composer.

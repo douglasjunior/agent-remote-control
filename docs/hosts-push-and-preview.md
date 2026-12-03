@@ -28,11 +28,16 @@ p2p-server does not change and no account exists.
 - The hosted web app already stores the access token (`arc.accessToken.<instance id>`) and the pinned fingerprint
   (`arc.remote.<instance id>.fingerprint`) of every host it opened. The host list is those entries, plus a name the
   user gives each host.
-- A home screen lists the hosts, opens one `RTCPeerConnection` per host and shows their state, and a single "needs
-  you" inbox gathers the pending questions of every host. Opening a conversation keeps the current routes under
-  `/i/<instance id>/`.
-- The list belongs to one browser. A phone adds a host by scanning the QR code the host shows (the pairing step of
-  Stage 3), so moving between devices needs no server.
+- The home screen is the hosted web app at `/`. It lists the hosts, opens one `RTCPeerConnection` per host and shows
+  their state (connecting, online, online through a relay, offline, or what the host needs: a new sign-in, an update,
+  a trusted certificate), and a single "Needs you" inbox gathers the pending questions of every host. A host answers
+  the `questions.pending` command with every open question of every conversation and the web app asks again whenever
+  a question entry is published, so no polling runs. Opening a host or a conversation is a link to
+  `/i/<instance id>/` or `/i/<instance id>/c/<conversation id>`, which loads the app of that host with its current
+  routes; only the home screen holds several connections.
+- The list belongs to one browser: a name per host is kept next to its token and fingerprint
+  (`arc.remote.<instance id>.name`), and removing a host forgets all three. A phone adds a host by scanning the QR code
+  the host shows (Settings, Advanced, Remote access), so moving between devices needs no server.
 - Each connection counts against the TURN quota of its own instance, so several hosts do not compete for one quota.
 
 **Spike evidence** (`spikes/multi-host`): one page held connections to two host processes at once in Chromium and

@@ -63,6 +63,9 @@ export function ConnectionBadge({ status, transport }: {
           <PopoverDescription>{description}</PopoverDescription>
         </PopoverHeader>
         {note && <p className="text-sm text-destructive">{note}</p>}
+        {transport !== 'websocket' && (
+          <a href="/" className="text-sm font-medium underline underline-offset-4">All your computers</a>
+        )}
       </PopoverContent>
     </Popover>
   );

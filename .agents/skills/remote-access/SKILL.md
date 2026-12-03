@@ -133,6 +133,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createAppConnection` reads the link:
   routes live under `/i/<instance id>`, the token and the fingerprint are kept per instance, a fingerprint that does
   not derive the instance id is ignored, and a page without them shows `RemoteLinkMissingPage`.
+- `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from
+  `arc.accessToken.<id>`, `arc.remote.<id>.fingerprint` and the name in `arc.remote.<id>.name`), one `WebRtcServerConnection`
+  per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
 - `RemotePairing` (Settings > Advanced, group `remote`) asks `remote.link.get` and draws the link with `qrcode.react` in the
   page, behind a "Show QR code" button: the link holds the token, so it goes to no external service.
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
