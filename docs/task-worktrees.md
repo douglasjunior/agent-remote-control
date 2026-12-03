@@ -8,16 +8,14 @@ agent CLIs before this plan was written.
 
 Every agent of a project works in the same folder, `WORKSPACE_DIR/<project>`, which is the clone itself. The
 orchestrator guards it with one rule, `findParallelConflict` in `delegation-validator.service.ts`: only one agent that
-modifies files works in a project folder at a time. That rule has three effects:
+modifies files works in a project folder at a time, across every conversation. That rule has two effects:
 
 - **The pipeline stalls.** The CEO is told to move tasks in parallel ("refine one while another is developed and a
-  third is reviewed"), but QA modifies files, so it never runs beside a developer of the same project.
+  third is reviewed"), but QA modifies files, so it never runs beside a developer of the same project, and a second
+  conversation on the project waits for the first.
 - **QA and review work around the shared tree.** QA notes the branch checked out, switches to the task's branch,
   refuses to switch when the tree has uncommitted changes, and switches back at the end. The code reviewer never runs
   tests, builds or linters, because another agent may be working in the folder.
-- **Conversations are not guarded from each other.** The rule reads the active delegations of one conversation
-  (`getActiveDelegations(conversationKey)`), so two conversations on the same project may have two writers in one
-  working tree, each switching branches under the other.
 
 ## Reference: how Orca does it
 
@@ -42,8 +40,8 @@ branch in two worktrees, so the worktree follows the branch:
 - **The clones stay where they are**, on their default branch, and no other agent works in them. A fetch in the clone
   serves every worktree, since they share its `.git`.
 - **The rule of one writer per folder applies per working tree.** Developer, reviewer and QA of one task still take
-  turns, because an artifact is with one agent at a time. Different tasks of one project run side by side, and two
-  conversations never share a working tree.
+  turns, because an artifact is with one agent at a time. Different tasks of one project run side by side, in one
+  conversation or in several.
 - **Parallelism stays where it is.** A conversation still runs one agent per role, so worktrees add no agent and no
   token: they let different roles work on different tasks at once. Several developers at once is a separate setting,
   off by default, since every extra agent costs tokens and merge conflicts.
@@ -110,7 +108,7 @@ the user's home directory, which is the reason for the existence check before ev
 
 - **workspace**: a port that prepares, extends and releases the task folder, with an adapter running `git worktree`.
 - **orchestrator**: `resolveDelegationFolder` resolves the task folder; `findParallelConflict` counts writers per
-  working tree across conversations; sessions check their folder before loading.
+  working tree; sessions check their folder before loading.
 - **agent-definitions**: QA tests in the task folder with no branch switching; the code reviewer runs the project's
   tests and builds there; the developer works on the branch already checked out.
 - **artifacts**: a task's `branch` is set when its folder is prepared.
@@ -185,9 +183,8 @@ in its global configuration (`spikes/cli-trust`):
 
 | # | Delivers |
 |---|---|
-| 1 | Writers counted across conversations in `findParallelConflict`, which closes the gap of two conversations in one working tree on its own |
-| 2 | Task folders: prepare, set-up command, release, lock per clone |
-| 3 | Sessions in the task folder, existence check, replacement of Antigravity sessions |
-| 4 | Prompts of QA, code reviewer and developer for the task folder |
-| 5 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) |
-| 6 | Optional setting for several developers at once |
+| 1 | Task folders: prepare, set-up command, release, lock per clone |
+| 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions |
+| 3 | Prompts of QA, code reviewer and developer for the task folder |
+| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) |
+| 5 | Optional setting for several developers at once |

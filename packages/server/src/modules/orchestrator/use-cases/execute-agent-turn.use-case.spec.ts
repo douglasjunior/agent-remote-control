@@ -6100,7 +6100,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     });
 
     describe('one agent that modifies files per project folder', () => {
-      const runningIn = (role: string, projectName: string | null, artifactId: string | null = null) => {
+      const runningIn = (role: string, projectName: string | null, artifactId: string | null = null, conversationKey = 'conv-1') => {
         const delegationControl = control();
         const running = {
           delegationId: `${role}-${artifactId ?? projectName}`,
@@ -6118,7 +6118,7 @@ describe('ExecuteAgentTurnUseCase', () => {
           control: delegationControl,
           stop: rs.fn(),
         };
-        runtime.registerDelegation('conv-1', running);
+        runtime.registerDelegation(conversationKey, running);
         return running;
       };
       const conflict = (role: string, folder: string, other: string) => `${role} cannot work in project folder "${folder}" at the same time as ${other}`;
@@ -6128,6 +6128,31 @@ describe('ExecuteAgentTurnUseCase', () => {
           { id: 'F-1', type: 'feature', projectNames: ['my-app', 'project-b'] },
           { id: 'T-1', parentId: 'F-1', projectName: 'project-b' },
         );
+      });
+
+      it.each(['DEVELOPER', 'GIT_OPS'])('should refuse a writer while %s of another conversation modifies the same project', async (role) => {
+        runningIn(role, 'project-b', 'T-9', 'conv-2');
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(`${conflict('DEVELOPER', 'project-b', role)} of another conversation, which is already working there`);
+        expect(stubAgentPort.promptCalls[1]).toContain('Tell the user the folder is busy in another conversation');
+      });
+
+      it('should let a writer work beside a read-only agent or a writer of another project in another conversation', async () => {
+        agentRegistry.getDelegationContract.mockImplementation((role: string) => ({
+          project: 'optional',
+          sessionMode: 'overridable',
+          ...(role === 'CODE_REVIEWER' ? { readOnly: true } : {}),
+        }) as DelegationContract);
+        runningIn('CODE_REVIEWER', 'project-b', 'T-8', 'conv-2');
+        runningIn('DEVELOPER', 'my-app', 'T-9', 'conv-3');
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Done.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1] ?? '').not.toContain('cannot work in');
       });
 
       it('should refuse a feature to a writer while another agent modifies one of its projects', async () => {

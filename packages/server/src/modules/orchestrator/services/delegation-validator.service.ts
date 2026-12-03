@@ -17,6 +17,8 @@ import { DelegationStatusService } from './delegation-status.service.js';
 import { SteeringSupportService } from './steering-support.service.js';
 
 
+type Writer = { readonly role: string; readonly elsewhere: boolean; readonly inResponse?: boolean };
+
 /** Checks the delegations of a CEO response against the team, the board, the workspace and the agents already running. */
 @Injectable()
 export class DelegationValidatorService {
@@ -219,11 +221,11 @@ export class DelegationValidatorService {
 
   /**
    * A conversation runs one agent per role, so a role appears once per response, and a delegation to a role already
-   * working goes to that agent or runs after or in place of its work, never beside it. Agents of different roles that
-   * modify files would overwrite each other's work in the same project folder, so each folder has one such agent: a
-   * task's agent occupies its project, a feature's agent every project of the feature, and an agent without either the
-   * workspaces root. An agent at work keeps its folders until it ends, even when a delegation interrupts it, since the
-   * other delegations of the response start while it stops.
+   * working goes to that agent or runs after or in place of its work, never beside it. Agents that modify files would
+   * overwrite each other's work in the same project folder, so each folder has one such agent across every
+   * conversation: a task's agent occupies its project, a feature's agent every project of the feature, and an agent
+   * without either the workspaces root. An agent at work keeps its folders until it ends, even when a delegation
+   * interrupts it, since the other delegations of the response start while it stops.
    */
   private async findParallelConflict(delegations: readonly ValidatedDelegation[], conversationKey: string): Promise<string | undefined> {
     const roles = new Set<string>();
@@ -241,11 +243,11 @@ export class DelegationValidatorService {
       }
     }
 
-    const writers = new Map<string | null, { readonly role: string; readonly description: string }>();
-    for (const active of this.conversationRuntime.getActiveDelegations(conversationKey)) {
-      if (!this.isReadOnly(active.role)) {
-        for (const folder of await this.occupiedFolders(conversationKey, active)) {
-          writers.set(folder, { role: active.role.toUpperCase(), description: `${active.role}, which is already working there` });
+    const writers = new Map<string | null, Writer>();
+    for (const { conversationKey: owner, delegation } of this.conversationRuntime.getAllActiveDelegations()) {
+      if (!this.isReadOnly(delegation.role)) {
+        for (const folder of await this.occupiedFolders(owner, delegation)) {
+          writers.set(folder, { role: delegation.role.toUpperCase(), elsewhere: owner !== conversationKey });
         }
       }
     }
@@ -256,13 +258,22 @@ export class DelegationValidatorService {
       }
       for (const folder of await this.occupiedFolders(conversationKey, delegation)) {
         const other = writers.get(folder);
-        if (other && other.role !== delegation.delegateToRole) {
-          return `${delegation.delegateToRole} cannot work in ${this.describeTarget(folder)} at the same time as ${other.description}: only one agent that modifies files may work in a folder at a time. Run them in sequence: delegate ${delegation.delegateToRole} after the result of ${other.role}.`;
+        if (other && (other.elsewhere || other.role !== delegation.delegateToRole)) {
+          return this.describeConflict(delegation.delegateToRole, folder, other);
         }
-        writers.set(folder, { role: delegation.delegateToRole, description: delegation.delegateToRole });
+        writers.set(folder, { role: delegation.delegateToRole, elsewhere: false, inResponse: true });
       }
     }
     return undefined;
+  }
+
+  private describeConflict(role: string, folder: string | null, other: Writer): string {
+    const rule = 'only one agent that modifies files may work in a folder at a time.';
+    if (other.elsewhere) {
+      return `${role} cannot work in ${this.describeTarget(folder)} at the same time as ${other.role} of another conversation, which is already working there: ${rule} Tell the user the folder is busy in another conversation and delegate ${role} once that work ends.`;
+    }
+    const description = other.inResponse ? other.role : `${other.role}, which is already working there`;
+    return `${role} cannot work in ${this.describeTarget(folder)} at the same time as ${description}: ${rule} Run them in sequence: delegate ${role} after the result of ${other.role}.`;
   }
 
   /** The project folders an agent works in, `null` for the workspaces root. A feature's are read from the board as it stands, which may differ from when its agent started. */

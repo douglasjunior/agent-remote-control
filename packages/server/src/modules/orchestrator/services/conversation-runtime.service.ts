@@ -198,6 +198,12 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
     return runtime ? Array.from(runtime.activeDelegations.values()) : [];
   }
 
+  /** The delegations at work in every conversation, with the conversation of each. */
+  getAllActiveDelegations(): readonly { readonly conversationKey: string; readonly delegation: ActiveDelegation }[] {
+    return Array.from(this.runtimes, ([conversationKey, runtime]) =>
+      Array.from(runtime.activeDelegations.values(), delegation => ({ conversationKey, delegation }))).flat();
+  }
+
   findActiveDelegation(conversationKey: string, role: string): ActiveDelegation | undefined {
     return this.runtimes.get(conversationKey)?.activeDelegations.get(this.delegationKey(role));
   }
