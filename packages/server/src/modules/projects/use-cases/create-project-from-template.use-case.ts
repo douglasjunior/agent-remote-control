@@ -49,7 +49,12 @@ export class CreateProjectFromTemplateUseCase {
     }
     try {
       await this.repository.initialize(directory);
-      await this.settings.save(project, { setupCommand: template.setupCommand, devCommand: template.devCommand });
+      await this.settings.save(project, {
+        setupCommand: template.setupCommand,
+        devCommand: template.devCommand,
+        buildCommand: template.buildCommand,
+        outputDir: template.outputDir,
+      });
     } catch (error) {
       await this.templates.discard(directory);
       return { ok: false, error: `The project could not be created: ${errorMessage(error)}` };

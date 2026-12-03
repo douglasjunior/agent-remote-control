@@ -12,4 +12,10 @@ export class ProjectSettingsEntity {
 
   @Column({ name: 'dev_command', type: 'text', nullable: true })
   devCommand: string | null;
+
+  @Column({ name: 'build_command', type: 'text', nullable: true })
+  buildCommand: string | null;
+
+  @Column({ name: 'output_dir', type: 'text', nullable: true })
+  outputDir: string | null;
 }

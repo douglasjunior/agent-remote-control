@@ -44,7 +44,7 @@ describe('the preview use cases', () => {
       const outcome = await start.execute({ project: 'notes', command: 'npm run dev -- --port {port}' });
 
       expect(outcome).toMatchObject({ ok: true, view: { devCommand: 'npm run dev -- --port {port}' } });
-      expect(await projectSettings.get('notes')).toEqual({ setupCommand: null, devCommand: 'npm run dev -- --port {port}' });
+      expect(await projectSettings.get('notes')).toEqual({ setupCommand: null, devCommand: 'npm run dev -- --port {port}', buildCommand: null, outputDir: null });
       expect(processes.started[0].options.command).toBe('npm run dev -- --port 5200');
     });
 

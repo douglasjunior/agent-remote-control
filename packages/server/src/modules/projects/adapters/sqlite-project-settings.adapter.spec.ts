@@ -20,7 +20,7 @@ describe('SqliteProjectSettingsAdapter', () => {
   });
 
   it('should know no command of an unknown project', async () => {
-    await expect(store.get('shop')).resolves.toEqual({ setupCommand: null, devCommand: null });
+    await expect(store.get('shop')).resolves.toEqual({ setupCommand: null, devCommand: null, buildCommand: null, outputDir: null });
   });
 
   it('should save the commands and change one without touching the other', async () => {
@@ -29,15 +29,22 @@ describe('SqliteProjectSettingsAdapter', () => {
     await store.save('shop', { setupCommand: null });
     await store.save('blog', { devCommand: 'npm run dev' });
 
-    await expect(store.get('shop')).resolves.toEqual({ setupCommand: null, devCommand: 'pnpm start' });
-    await expect(store.get('blog')).resolves.toEqual({ setupCommand: null, devCommand: 'npm run dev' });
+    await expect(store.get('shop')).resolves.toEqual({ setupCommand: null, devCommand: 'pnpm start', buildCommand: null, outputDir: null });
+    await expect(store.get('blog')).resolves.toEqual({ setupCommand: null, devCommand: 'npm run dev', buildCommand: null, outputDir: null });
   });
 
   it('should start a project with one command only', async () => {
     await store.save('site', { devCommand: 'pnpm dev' });
     await store.save('docs', { setupCommand: 'npm ci' });
 
-    await expect(store.get('site')).resolves.toEqual({ setupCommand: null, devCommand: 'pnpm dev' });
-    await expect(store.get('docs')).resolves.toEqual({ setupCommand: 'npm ci', devCommand: null });
+    await expect(store.get('site')).resolves.toEqual({ setupCommand: null, devCommand: 'pnpm dev', buildCommand: null, outputDir: null });
+    await expect(store.get('docs')).resolves.toEqual({ setupCommand: 'npm ci', devCommand: null, buildCommand: null, outputDir: null });
+  });
+
+  it('should save the build command and output folder and change them apart from the others', async () => {
+    await store.save('shop', { devCommand: 'pnpm dev', buildCommand: 'pnpm build', outputDir: 'dist' });
+    await store.save('shop', { outputDir: 'build' });
+
+    await expect(store.get('shop')).resolves.toEqual({ setupCommand: null, devCommand: 'pnpm dev', buildCommand: 'pnpm build', outputDir: 'build' });
   });
 });

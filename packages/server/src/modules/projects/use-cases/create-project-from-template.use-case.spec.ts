@@ -31,6 +31,8 @@ describe('CreateProjectFromTemplateUseCase', () => {
     expect(await settings.get('my-shop')).toEqual({
       setupCommand: PROJECT_TEMPLATES['web-app'].setupCommand,
       devCommand: PROJECT_TEMPLATES['web-app'].devCommand,
+      buildCommand: 'pnpm build',
+      outputDir: 'dist',
     });
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
   });

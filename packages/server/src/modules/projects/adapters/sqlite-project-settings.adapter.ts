@@ -8,10 +8,11 @@ import type { IProjectSettingsPort } from '../ports/project-settings.port.js';
 
 
 const UPSERT_PROJECT_SETTINGS = `
-  INSERT INTO "project_settings" ("project", "setup_command", "dev_command") VALUES (?, ?, ?)
-  ON CONFLICT ("project") DO UPDATE SET "setup_command" = excluded."setup_command", "dev_command" = excluded."dev_command"`;
+  INSERT INTO "project_settings" ("project", "setup_command", "dev_command", "build_command", "output_dir") VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT ("project") DO UPDATE SET "setup_command" = excluded."setup_command", "dev_command" = excluded."dev_command",
+    "build_command" = excluded."build_command", "output_dir" = excluded."output_dir"`;
 
-type SettingsRow = { setup_command: string | null; dev_command: string | null };
+type SettingsRow = { setup_command: string | null; dev_command: string | null; build_command: string | null; output_dir: string | null };
 
 @Injectable()
 export class SqliteProjectSettingsAdapter implements IProjectSettingsPort {
@@ -23,15 +24,22 @@ export class SqliteProjectSettingsAdapter implements IProjectSettingsPort {
 
   async get(project: string): Promise<ProjectSettings> {
     const row = await this.rows.findOneBy({ project });
-    return row === null ? EMPTY_PROJECT_SETTINGS : { setupCommand: row.setupCommand, devCommand: row.devCommand };
+    return row === null
+      ? EMPTY_PROJECT_SETTINGS
+      : { setupCommand: row.setupCommand, devCommand: row.devCommand, buildCommand: row.buildCommand, outputDir: row.outputDir };
   }
 
   async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
     await this.transactions.run((statements) => {
-      const current = statements.get<SettingsRow>('SELECT "setup_command", "dev_command" FROM "project_settings" WHERE "project" = ?', project);
-      const setupCommand = change.setupCommand === undefined ? current?.setup_command ?? null : change.setupCommand;
-      const devCommand = change.devCommand === undefined ? current?.dev_command ?? null : change.devCommand;
-      statements.run(UPSERT_PROJECT_SETTINGS, project, setupCommand, devCommand);
+      const current = statements.get<SettingsRow>('SELECT "setup_command", "dev_command", "build_command", "output_dir" FROM "project_settings" WHERE "project" = ?', project);
+      statements.run(
+        UPSERT_PROJECT_SETTINGS,
+        project,
+        change.setupCommand === undefined ? current?.setup_command ?? null : change.setupCommand,
+        change.devCommand === undefined ? current?.dev_command ?? null : change.devCommand,
+        change.buildCommand === undefined ? current?.build_command ?? null : change.buildCommand,
+        change.outputDir === undefined ? current?.output_dir ?? null : change.outputDir,
+      );
     });
   }
 }

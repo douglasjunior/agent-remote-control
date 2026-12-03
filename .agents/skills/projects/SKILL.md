@@ -21,8 +21,8 @@ uses for it (`projects.list`, an artifact's `projectName`).
 ## Templates
 
 - `PROJECT_TEMPLATES` (`constants/project-templates.constant.ts`) is keyed by `PROJECT_TEMPLATE_IDS` of the protocol
-  (`project.ts`) and gives each template its `folder`, `setupCommand` and `devCommand`. `web-app` sets `pnpm install`
-  and `pnpm dev -- --host 127.0.0.1 --port {port} --strictPort`.
+  (`project.ts`) and gives each template its `folder`, `setupCommand`, `devCommand`, `buildCommand` and `outputDir`. `web-app` sets
+  `pnpm install`, `pnpm dev -- --host 127.0.0.1 --port {port} --strictPort`, `pnpm build` and `dist`.
 - `LocalProjectTemplatesAdapter` (`IProjectTemplatesPort`) resolves `packages/server/templates` four levels above
   itself, which is the same place from `src/` and from the built `dist/`, where the Docker image copies the
   templates beside `dist`. It copies without `node_modules`, `dist`, `.git` and `*.tsbuildinfo`, and refuses a file that
@@ -51,13 +51,15 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 
 ## Project settings
 
-`IProjectSettingsPort` (`SqliteProjectSettingsAdapter`, table `project_settings`: `project`, `setup_command`, `dev_command`)
-keeps what the server needs to run a project, by folder name: `get(project)` (both `null` when unknown) and
+`IProjectSettingsPort` (`SqliteProjectSettingsAdapter`, table `project_settings`: `project`, `setup_command`, `dev_command`,
+`build_command`, `output_dir`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
 `save(project, change)`, which changes only the fields given in one `SqliteTransactionService.run`.
 
 - `setupCommand` is what a task folder runs to become ready to work in; the task-folder work reads it here, never a
   package manager guessed from a lockfile.
 - `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. Only a template or the user sets it.
+- `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to the project, that the
+  build writes. A template sets both; for any other project the user gives them.
 - The module exports `IProjectSettingsPort`, so the preview and the worktree work import `ProjectsModule`.
 
 ## Web channel and web app

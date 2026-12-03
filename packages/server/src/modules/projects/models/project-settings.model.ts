@@ -4,6 +4,10 @@ export type ProjectSettings = {
   readonly setupCommand: string | null;
   /** Starts the dev server of the preview; `{port}` stands for the port the preview picks. */
   readonly devCommand: string | null;
+  /** Builds the project for the bundled preview. */
+  readonly buildCommand: string | null;
+  /** The folder the build writes the files the bundled preview serves, relative to the project folder. */
+  readonly outputDir: string | null;
 };
 
-export const EMPTY_PROJECT_SETTINGS: ProjectSettings = { setupCommand: null, devCommand: null };
+export const EMPTY_PROJECT_SETTINGS: ProjectSettings = { setupCommand: null, devCommand: null, buildCommand: null, outputDir: null };
