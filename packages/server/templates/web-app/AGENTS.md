@@ -15,6 +15,7 @@ This is a web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 - `pnpm install`: install dependencies.
 - `pnpm dev -- --port 5173 --strictPort`: development server. Add `--host` to expose it on the network.
 - `pnpm build`: type check and production build. Run it after every change and keep it passing.
+- `pnpm test`: run the Vitest test suite once.
 - `pnpm preview`: serve the production build.
 
 ## Live preview

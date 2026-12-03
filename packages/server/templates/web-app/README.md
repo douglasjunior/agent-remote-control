@@ -1,6 +1,6 @@
 # Web App
 
-A starter web app built with Vite, React, TypeScript, React Router, Tailwind CSS and shadcn/ui.
+A starter web app built with Vite, React, TypeScript, React Router, Tailwind CSS, shadcn/ui and Vitest.
 
 ## Getting started
 
@@ -12,6 +12,7 @@ A starter web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 
 - `pnpm dev`: development server. Extra options are passed to Vite, for example `pnpm dev -- --port 5173 --strictPort`.
 - `pnpm build`: type check and production build in `dist/`.
+- `pnpm test`: run the Vitest tests.
 - `pnpm preview`: serve the production build locally.
 
 ## Project structure
