@@ -36,7 +36,7 @@ agent-remote-control/
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
-│       │   │   └── workspace/              # Workspace directory and manifest
+│       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │
 │       │   │   Internal folders of a module (each module uses only the ones it needs):
 │       │   │       ├── adapters/           # Secondary/technology adapters (*.adapter.ts)

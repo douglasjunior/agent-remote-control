@@ -92,6 +92,26 @@ WORKSPACE_DIR/
 Git operations on one clone run one at a time, fetch included, behind a lock per clone; the file lock of the storage
 module covers a second process on the same clone.
 
+### What a project configures
+
+A project lists what its task folders need in `.arc/project.json` in the project folder, read from there for every
+new task folder:
+
+```json
+{
+  "copy": [".env", ".claude/settings.local.json"],
+  "setup": "make deps"
+}
+```
+
+- `copy`: git-ignored paths, relative to the project folder, copied into a new task folder when they exist. A path
+  that leaves the project folder is ignored.
+- `setup`: a command run once in a new task folder. Without it, each new worktree runs the command its lockfile
+  implies (`pnpm install --frozen-lockfile`, `npm ci`, `yarn install`, `bun install --frozen-lockfile`, `uv sync`,
+  `poetry install`, `bundle install`, `composer install`), and none when it has no lockfile.
+- A set-up command or a copy that fails does not fail the task folder: the failure is logged and returned with the
+  folder, which stays usable.
+
 ## Agent sessions
 
 Sessions already live per conversation, role, project and task, so the task folder becomes their `cwd` with no new
@@ -181,10 +201,10 @@ in its global configuration (`spikes/cli-trust`):
 
 ## Delivery order
 
-| # | Delivers |
-|---|---|
-| 1 | Task folders: prepare, set-up command, release, lock per clone |
-| 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions |
-| 3 | Prompts of QA, code reviewer and developer for the task folder |
-| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) |
-| 5 | Optional setting for several developers at once |
+| # | Delivers | State |
+|---|---|---|
+| 1 | Task folders: prepare, set-up command, release, lock per clone | Delivered (`ITaskFoldersPort` in the workspace module) |
+| 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Planned |
+| 3 | Prompts of QA, code reviewer and developer for the task folder | Planned |
+| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Planned |
+| 5 | Optional setting for several developers at once | Planned |

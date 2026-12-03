@@ -1,17 +1,23 @@
 import { Module } from '@nestjs/common';
 
 import { PathsModule } from '../paths/paths.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 
+import { GitTaskFoldersAdapter } from './adapters/git-task-folders.adapter.js';
 import { LocalWorkspaceFileSearchAdapter } from './adapters/local-workspace-file-search.adapter.js';
 import { LocalWorkspaceUploadAdapter } from './adapters/local-workspace-upload.adapter.js';
 import { LocalWorkspaceAdapter } from './adapters/local-workspace.adapter.js';
+import { NodeWorkspaceCommandAdapter } from './adapters/node-workspace-command.adapter.js';
+import { ITaskFoldersPort } from './ports/task-folders.port.js';
+import { IWorkspaceCommandPort } from './ports/workspace-command.port.js';
 import { IWorkspaceFileSearchPort } from './ports/workspace-file-search.port.js';
 import { IWorkspaceUploadPort } from './ports/workspace-upload.port.js';
 import { IWorkspacePort } from './ports/workspace.port.js';
+import { ProjectTaskFolderConfigService } from './services/project-task-folder-config.service.js';
 
 
 @Module({
-  imports: [PathsModule],
+  imports: [PathsModule, StorageModule],
   providers: [
     {
       provide: IWorkspacePort,
@@ -25,7 +31,16 @@ import { IWorkspacePort } from './ports/workspace.port.js';
       provide: IWorkspaceUploadPort,
       useClass: LocalWorkspaceUploadAdapter,
     },
+    {
+      provide: IWorkspaceCommandPort,
+      useClass: NodeWorkspaceCommandAdapter,
+    },
+    {
+      provide: ITaskFoldersPort,
+      useClass: GitTaskFoldersAdapter,
+    },
+    ProjectTaskFolderConfigService,
   ],
-  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort],
+  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort, ITaskFoldersPort],
 })
 export class WorkspaceModule {}
