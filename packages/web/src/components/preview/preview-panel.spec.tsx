@@ -17,7 +17,20 @@ const URL = 'http://127.0.0.1:5200';
 type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
 
 function state(change: Partial<PreviewState> = {}): ServerEvent {
-  return { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, devCommand: DEV_COMMAND, buildCommand: null, outputDir: null, ...change };
+  return {
+    type: 'preview.state',
+    project: 'shop',
+    mode: 'dev',
+    status: 'stopped',
+    revision: 0,
+    setupCommand: null,
+    devCommand: DEV_COMMAND,
+    buildCommand: null,
+    outputDir: null,
+    workingDir: null,
+    recordedBy: null,
+    ...change,
+  };
 }
 
 async function openPanel(projects: string[] = ['shop', 'blog']) {
@@ -81,14 +94,41 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', command: `${DEV_COMMAND} --open` }]);
   });
 
-  it('should show the dev server starting, with a way to stop it', async () => {
+  it('should show the dev server starting, or installing dependencies during setup, with a way to stop it', async () => {
     const { user, app, panel } = await openPanel();
 
-    act(() => app.connection.emitEvent(state({ status: 'starting' })));
+    act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'setup' })));
+    expect(within(panel).getByRole('status')).toHaveTextContent('Installing dependencies…');
+
+    act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'start' })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
     await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
 
     expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', mode: 'dev' }]);
+  });
+
+  it('should show who last changed the commands, the working directory and send a changed or cleared setup command', async () => {
+    const { user, app, panel } = await openPanel();
+
+    act(() => app.connection.emitEvent(state({ setupCommand: 'pnpm install', workingDir: 'apps/web', recordedBy: 'template' })));
+    expect(within(panel).getByText('Last changed by the project template')).toBeInTheDocument();
+    expect(within(panel).getByText(/Runs in apps\/web/)).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Setup command (optional)')).toHaveValue('pnpm install');
+
+    await user.clear(within(panel).getByLabelText('Setup command (optional)'));
+    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
+    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', setupCommand: null }]);
+
+    act(() => app.connection.emitEvent(state({ recordedBy: 'user' })));
+    expect(within(panel).getByText('Last changed by you')).toBeInTheDocument();
+
+    act(() => app.connection.emitEvent(state({ recordedBy: 'Git Ops Agent' })));
+    expect(within(panel).getByText('Last changed by Git Ops Agent')).toBeInTheDocument();
+
+    await user.type(within(panel).getByLabelText('Setup command (optional)'), 'npm ci');
+    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
+
+    expect(sentOf(app, 'preview.start').at(-1)).toEqual({ type: 'preview.start', project: 'shop', mode: 'dev', setupCommand: 'npm ci' });
   });
 
   it('should show the running dev server in a sandboxed frame, reload it and open it in a new tab', async () => {

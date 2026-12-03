@@ -82,6 +82,7 @@ export type AgentRole =
   - `refines`: a `RefinementKind` of the artifacts module's `REFINEMENT_KINDS`, the refinement the role settles on the artifacts it is delegated: `'business'` (PRODUCT_OWNER), `'design'` (UX_DESIGNER) or `'technical'` (TECH_LEAD), one role per kind;
   - `statusFlow`: how a delegation moves the status of its task (below); absent, a delegation leaves the status alone;
 - `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
+- `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setCommands` for GIT_OPS, DEVELOPER and IT_SUPPORT) granting `project_create` and `project_set_commands`;
 - `writesSkills`: when `true` (the CEO), the role lists every skill, reads any of them and writes the user's skills;
 - `buildReentryNote(agentInterface)`: optional note put before the prompt that resumes a session the agent already has, never in a new or live session (written with the `buildReentryNote` of `prompts/reentry-note.prompt.ts`, below);
 - `systemPromptEveryTurn`: when `true` (the CEO), the system prompt accompanies every user message, so the agent does without a re-entry note.
@@ -242,8 +243,7 @@ definition, without editing the CEO's prompt.
 
 The prompts live in `packages/server/src/modules/agent-definitions/prompts/`, one `<role>.prompt.ts` per role exporting
 `build<Role>SystemPrompt(agentInterface)` and `build<Role>ReentryNote(agentInterface)` (the CEO exports
-`buildCeoSystemPrompt(team, agentInterface)` and has no note; IT_SUPPORT, which works off the board, exports one
-`IT_SUPPORT_SYSTEM_PROMPT` for both interfaces). Each prompt composes the shared blocks above that apply to the role; what each one prescribes is in the role's
+`buildCeoSystemPrompt(team, agentInterface)` and has no note). Each prompt composes the shared blocks above that apply to the role; what each one prescribes is in the role's
 reference file (table under "Functional Roles").
 
 ## Registry Service (`AgentRegistryService`)

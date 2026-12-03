@@ -4,6 +4,9 @@ import { describe, expect, it, rs } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
@@ -15,7 +18,7 @@ import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 const CONVERSATION = 'c1';
 const held = { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'dev-1', since: ARTIFACT_AT };
 
-function setup() {
+function setup(initialProjects: string[] = ['shop']) {
   const artifacts = createArtifactsService({
     conversationId: CONVERSATION,
     initial: [
@@ -25,14 +28,21 @@ function setup() {
       buildArtifact({ id: 'T-3', title: 'Docs' }),
     ],
   });
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService());
-  return { useCase, artifacts };
+  const workspace = new StubWorkspacePort(initialProjects);
+  const projectSettings = new StubProjectSettingsPort();
+  const projectSetup = new StubProjectSetupPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup);
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
+  return { useCase, artifacts, workspace, projectSettings, projectSetup };
 }
 
 function setupSkills() {
   const skills = new StubAgentSkillsPort();
   const artifacts = createArtifactsService({ conversationId: CONVERSATION });
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort([]);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
   return { useCase, skills };
 }
 
@@ -237,10 +247,11 @@ describe('RunAgentRequestsUseCase', () => {
     });
 
     it('should refuse refinement states from an agent that cannot set them, keeping the ref in the result', async () => {
-      const { artifacts } = setup();
+      const { artifacts, workspace, projectSettings } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService());
+      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -444,6 +455,73 @@ describe('RunAgentRequestsUseCase', () => {
       expect(created).toContain('<request_result request="skill_write" name="electron-testing" status="ok">\nCreated skill "electron-testing" for QA. Agents of those roles see it in their skill catalog from their next delegation');
       expect(updated).toContain('Updated skill "electron-testing" for QA.');
       expect(refused).toContain('<request_result request="skill_write" name="electron-testing" status="error">\nYou cannot write skills.');
+    });
+  });
+
+  describe('projects', () => {
+    it('should create a project from a template without running setup, and refuse unauthorized roles or invalid names', async () => {
+      const { useCase, projectSetup } = setup(['existing']);
+
+      const created = (await useCase.execute([{ kind: 'project_create', name: 'My Shop', template: 'web-app' }], as('CEO'))).text;
+      const duplicate = (await useCase.execute([{ kind: 'project_create', name: 'existing', template: 'web-app' }], as('GIT_OPS'))).text;
+      const refused = (await useCase.execute([{ kind: 'project_create', name: 'Blog', template: 'web-app' }], as('DEVELOPER'))).text;
+
+      expect(created).toContain('<request_result request="project_create" name="my-shop" status="ok">\nCreated project "my-shop" from template "web-app".');
+      expect(projectSetup.runs).toHaveLength(0);
+      expect(duplicate).toContain('<request_result request="project_create" name="existing" status="error">\nA project named "existing" already exists');
+      expect(refused).toContain('<request_result request="project_create" name="Blog" status="error">\nYou cannot create projects from a template.');
+    });
+
+    it('should record project commands, clear with null, normalize "." and refuse invalid inputs', async () => {
+      const { useCase, projectSettings } = setup(['shop']);
+
+      const ok = (await useCase.execute([
+        {
+          kind: 'project_set_commands',
+          project: 'shop',
+          setupCommand: 'pnpm install',
+          devCommand: 'pnpm dev -- --port {port}',
+          buildCommand: 'pnpm build',
+          outputDir: 'dist',
+          workingDir: 'apps/web',
+        },
+      ], as('GIT_OPS', { roleName: 'Git Ops Agent' }))).text;
+      expect(ok).toContain('<request_result request="project_set_commands" name="shop" status="ok">\nRecorded commands for project "shop".');
+      expect(await projectSettings.get('shop')).toEqual({
+        setupCommand: 'pnpm install',
+        devCommand: 'pnpm dev -- --port {port}',
+        buildCommand: 'pnpm build',
+        outputDir: 'dist',
+        workingDir: 'apps/web',
+        recordedBy: 'Git Ops Agent',
+      });
+
+      await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: null, workingDir: '.' }], as('DEVELOPER', { roleName: 'Developer Agent' }));
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: null, workingDir: null, recordedBy: 'Developer Agent' });
+
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: 'npm i' }], as('CODE_REVIEWER'))).text)
+        .toContain('You cannot set project commands.');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'missing', setupCommand: 'npm i' }], as('GIT_OPS'))).text)
+        .toContain('Unknown project "missing".');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', devCommand: '   ' }], as('GIT_OPS'))).text)
+        .toContain('Invalid dev_command:');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', devCommand: 'pnpm dev' }], as('GIT_OPS'))).text)
+        .toContain('Invalid dev_command: include {port}');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', workingDir: '../web' }], as('GIT_OPS'))).text)
+        .toContain('Invalid working_dir:');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop' }], as('GIT_OPS'))).text)
+        .toContain('Provide at least one command or folder to record.');
+    });
+
+    it('should carry out project_set_commands with an answer without prompting again', async () => {
+      const { useCase, projectSettings } = setup(['shop']);
+      const runAgent = rs.fn(async () => 'Never.');
+
+      const resolved = await useCase.resolve('Cloned.\n<project_set_commands project="shop" setup_command="npm ci"/>', runAgent, as('GIT_OPS', { roleName: 'Git Ops Agent' }), () => false, () => undefined);
+
+      expect(runAgent).not.toHaveBeenCalled();
+      expect(resolved.response).toBe('Cloned.');
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: 'npm ci', recordedBy: 'Git Ops Agent' });
     });
   });
 });

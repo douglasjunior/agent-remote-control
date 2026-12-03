@@ -6,6 +6,7 @@ import { ArtifactsModule } from '../artifacts/artifacts.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { PathsModule } from '../paths/paths.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
 import { StorageModule } from '../storage/storage.module.js';
@@ -87,6 +88,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     DatabaseModule,
     LoggingModule,
     PathsModule,
+    ProjectsModule,
     SettingsModule,
     SpeechToTextModule,
     StorageModule,

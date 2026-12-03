@@ -12,9 +12,12 @@ export type PreviewTarget = {
   readonly task?: PreviewTask;
   /** Where the preview runs: the project folder, or the folder of the task. */
   readonly folder: string;
+  readonly setupCommand: string | null;
   readonly devCommand: string | null;
   readonly buildCommand: string | null;
   readonly outputDir: string | null;
+  readonly workingDir: string | null;
+  readonly recordedBy: string | null;
 };
 
 export type PreviewTargetOutcome =
@@ -46,8 +49,11 @@ export class PreviewTargetService {
     if (!folder.ok) {
       return folder;
     }
-    const { devCommand, buildCommand, outputDir } = await this.projectSettings.get(project);
-    return { ok: true, target: { project, ...(task !== undefined && { task }), folder: folder.folder, devCommand, buildCommand, outputDir } };
+    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy } = await this.projectSettings.get(project);
+    return {
+      ok: true,
+      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy },
+    };
   }
 
   /** The ids of the tasks of the conversation whose folder exists, which are the ones a preview can show. */
@@ -61,7 +67,10 @@ export class PreviewTargetService {
     return ids;
   }
 
-  async saveCommands(project: string, change: { devCommand?: string; buildCommand?: string; outputDir?: string }): Promise<void> {
+  async saveCommands(
+    project: string,
+    change: { setupCommand?: string | null; devCommand?: string; buildCommand?: string; outputDir?: string; workingDir?: string | null; recordedBy?: string },
+  ): Promise<void> {
     await this.projectSettings.save(project, change);
   }
 

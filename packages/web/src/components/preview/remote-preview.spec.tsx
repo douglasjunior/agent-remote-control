@@ -23,7 +23,20 @@ const HOST = 'preview.example.com';
 const BUILD = 'pnpm build';
 
 function state(change: Partial<PreviewState> = {}): ServerEvent {
-  return { type: 'preview.state', project: 'shop', mode: 'bundled', status: 'stopped', revision: 0, devCommand: 'pnpm dev --port {port}', buildCommand: BUILD, outputDir: 'dist', ...change };
+  return {
+    type: 'preview.state',
+    project: 'shop',
+    mode: 'bundled',
+    status: 'stopped',
+    revision: 0,
+    setupCommand: null,
+    devCommand: 'pnpm dev --port {port}',
+    buildCommand: BUILD,
+    outputDir: 'dist',
+    workingDir: null,
+    recordedBy: null,
+    ...change,
+  };
 }
 
 const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -114,17 +127,21 @@ describe('RemotePreview', () => {
       expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'bundled' }]);
     });
 
-    it('should send the build command and output folder the user changed', async () => {
+    it('should send the build command, setup command (or null to clear) and output folder the user changed, and show workingDir', async () => {
       const { user, app, panel } = await openRemote();
-      act(() => app.connection.emitEvent(state({ buildCommand: null, outputDir: null })));
+      act(() => app.connection.emitEvent(state({ setupCommand: 'pnpm install', buildCommand: null, outputDir: null, workingDir: 'apps/web', recordedBy: 'Developer Agent' })));
       const start = within(panel).getByRole('button', { name: 'Build and start preview' });
 
+      expect(within(panel).getByText('Last changed by Developer Agent')).toBeInTheDocument();
+      expect(within(panel).getByText(/Runs in apps\/web/)).toBeInTheDocument();
+
+      await user.clear(within(panel).getByLabelText('Setup command (optional)'));
       await user.type(within(panel).getByLabelText('Build command'), 'npm run build');
       await user.clear(within(panel).getByLabelText('Output folder'));
       await user.type(within(panel).getByLabelText('Output folder'), 'out');
       await user.click(start);
 
-      expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'bundled', buildCommand: 'npm run build', outputDir: 'out' }]);
+      expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'bundled', setupCommand: null, buildCommand: 'npm run build', outputDir: 'out' }]);
     });
 
     it('should not start a build without a command or a folder', async () => {
@@ -149,11 +166,13 @@ describe('RemotePreview', () => {
       expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('no build command');
     });
 
-    it('should say the project is building', async () => {
+    it('should say the project is building or installing dependencies', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ status: 'starting' })));
+      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'setup' })));
+      expect(within(panel).getByRole('status')).toHaveTextContent('Installing dependencies…');
 
+      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'build' })));
       expect(within(panel).getByRole('status')).toHaveTextContent('Building the project…');
     });
 

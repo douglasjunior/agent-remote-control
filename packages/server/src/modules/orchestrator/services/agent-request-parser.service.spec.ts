@@ -243,4 +243,53 @@ describe('AgentRequestParserService', () => {
       'Unknown attribute "by" in <artifact_comment id="T-1" by="me">. Use only "id".',
     );
   });
+
+  it('should parse project_create and project_set_commands tags', () => {
+    expect(parser.parse('<project_create name="My App"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'project_create', name: 'My App', template: 'web-app' }],
+      rest: '',
+      raw: ['<project_create name="My App"/>'],
+    });
+    expect(parser.parse('<project_create name="Shop" template="web-app"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'project_create', name: 'Shop', template: 'web-app' }],
+      rest: '',
+      raw: ['<project_create name="Shop" template="web-app"/>'],
+    });
+    expect(parser.parse('<project_create/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: '<project_create> needs a name attribute.' }],
+    });
+    expect(parser.parse('<project_create name="Shop" template="blog"/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: 'Unknown template "blog". Use one of: web-app.' }],
+    });
+    expect(parser.parse('<project_set_commands project="shop" setup_command="pnpm install" dev_command="pnpm dev -- --port {port}" build_command="none" output_dir="dist" working_dir="apps/web"/>')).toEqual({
+      kind: 'requests',
+      requests: [
+        {
+          kind: 'project_set_commands',
+          project: 'shop',
+          setupCommand: 'pnpm install',
+          devCommand: 'pnpm dev -- --port {port}',
+          buildCommand: null,
+          outputDir: 'dist',
+          workingDir: 'apps/web',
+        },
+      ],
+      rest: '',
+      raw: ['<project_set_commands project="shop" setup_command="pnpm install" dev_command="pnpm dev -- --port {port}" build_command="none" output_dir="dist" working_dir="apps/web"/>'],
+    });
+    expect(parser.parse('<project_set_commands project="shop"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'project_set_commands', project: 'shop' }],
+      rest: '',
+      raw: ['<project_set_commands project="shop"/>'],
+    });
+    expect(parser.parse('<project_set_commands/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: '<project_set_commands> needs a project attribute.' }],
+    });
+  });
 });

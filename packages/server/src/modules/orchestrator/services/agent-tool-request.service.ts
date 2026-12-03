@@ -1,3 +1,4 @@
+import { PROJECT_TEMPLATE_IDS } from '@agent-remote-control/protocol/project';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -18,6 +19,7 @@ import type {
 import type { AgentToolName } from '../constants/agent-tools.constant.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
+import { readProjectCommandFields } from '../utils/project-commands.util.js';
 
 
 type Args = Readonly<Record<string, unknown>>;
@@ -55,6 +57,10 @@ export class AgentToolRequestService {
         return this.skillRead(args);
       case 'skill_list':
         return { kind: 'skill_list' };
+      case 'project_create':
+        return this.projectCreate(args);
+      case 'project_set_commands':
+        return this.projectSetCommands(args);
       default:
         return this.skillWrite(args);
     }
@@ -132,6 +138,18 @@ export class AgentToolRequestService {
       throw new InvalidArgument('skill_write needs a name, a description, the roles that read the skill and its content.');
     }
     return { kind: 'skill_write', name, description, roles, content };
+  }
+
+  private projectCreate(args: Args): AgentRequest {
+    const name = this.required(args, 'name').trim();
+    const rawTemplate = this.optional(args, 'template')?.trim();
+    const template = rawTemplate ? this.oneOf(rawTemplate, PROJECT_TEMPLATE_IDS, 'template') : PROJECT_TEMPLATE_IDS[0];
+    return { kind: 'project_create', name, template };
+  }
+
+  private projectSetCommands(args: Args): AgentRequest {
+    const project = this.required(args, 'project').trim();
+    return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => this.optional(args, key)) };
   }
 
   private commonFields(args: Args): {

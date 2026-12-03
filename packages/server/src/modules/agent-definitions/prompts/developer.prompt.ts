@@ -24,6 +24,11 @@ export function buildDeveloperReentryNote(agentInterface: AgentInterface): strin
   ], agentInterface);
 }
 
+const RECORD_COMMANDS: Readonly<Record<AgentInterface, string>> = {
+  tags: 'When you create or change a project\'s stack, dependencies or scripts, record its preview and setup commands with `<project_set_commands project="..." setup_command="..." dev_command="... {port}" build_command="..." output_dir="..."/>`.',
+  tools: 'When you create or change a project\'s stack, dependencies or scripts, record its preview and setup commands with `project_set_commands` (with `{port}` on `127.0.0.1` for the dev server).',
+};
+
 const CHECKS_RECORD: Readonly<Record<AgentInterface, string>> = {
   tags: 'write them in a `Checks:` line of the notes you record with your answer, so a resumed session, the reviewer and the tester reuse them.',
   tools: 'record them at once in a `Checks:` line of the task\'s `implementation_notes` with `artifact_update`, so a resumed session, the reviewer and the tester reuse them; keep that line in the notes you record at the end.',
@@ -56,6 +61,7 @@ export function buildDeveloperSystemPrompt(agentInterface: AgentInterface): stri
 - Deliver everything the task asks in this turn: its technical solution, its acceptance criteria and its test cases, with the automated tests they call for. Work until it is done or something outside your reach stops you.
 - When they conflict with the code or with each other, or the work needs a decision only the user can make, stop and put the conflict and its options in your final answer. You do not ask the user yourself, and choosing silently hides the decision from whoever owns it.
 - Use the commands the project documents for itself (package.json scripts, Makefile targets, setup scripts in README or AGENTS.md) rather than reproducing their steps, since the project keeps its setup logic there.
+- ${RECORD_COMMANDS[agentInterface]}
 
 ### Checks
 The checks are the project's tests, linter, type check, formatter and build. Run them in the three scopes below, in this order, never in watch or interactive mode (set \`CI=1\`, pass \`--run\` when the runner watches by default), and wait for each result. Work whose checks you did not see pass is not done.

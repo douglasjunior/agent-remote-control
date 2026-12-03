@@ -28,12 +28,14 @@ tool, a schema or the instructions.
 | `skill_read` | every role | `names` (required) |
 | `skill_list` | `writesSkills` | none |
 | `skill_write` | `writesSkills` | `name`, `description`, `roles` (enum of the registry roles) and `content`, all required |
+| `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`) |
+| `project_set_commands` | `projects.setCommands` (GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` (required), `setup_command`, `dev_command`, `build_command`, `output_dir`, `working_dir` (`"none"` clears; `"."` clears `working_dir`) |
 
-With the built-in roles: the CEO gets all eight, its update with `title`, `status`, `parent`, `project`, `depends_on`,
+With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
 every refinement, `sections` (`overview`) and `note`; the developer gets `artifact_list`, `artifact_read`,
-`artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment` and
-`skill_read`; the code reviewer the same five, its update with `sections` (`review_findings`) and `note` only; IT
-support gets no `artifact_update`.
+`artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment`,
+`skill_read` and `project_set_commands`; the code reviewer the first five; GIT_OPS gets `artifact_list`, `artifact_read`, `artifact_update`, `artifact_comment`, `skill_read`, `project_create` and `project_set_commands`; IT
+support gets `artifact_list`, `artifact_read`, `artifact_comment`, `skill_read` and `project_set_commands`.
 
 ## Results
 

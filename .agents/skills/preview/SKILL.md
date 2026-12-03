@@ -32,16 +32,17 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 ## Starting
 
-- `StartPreviewUseCase.execute({ project, task?, mode?, command?, buildCommand?, outputDir?, rebuild? })` resolves the
-  target, saves the commands given as the project's settings (`IProjectSettingsPort`, see the `projects` skill) and
-  starts. `mode` is `dev` when left out.
+- `StartPreviewUseCase.execute({ project, task?, mode?, setupCommand?, command?, buildCommand?, outputDir?, workingDir?, rebuild? })` resolves the
+  target, saves any commands given as the project's settings with `recordedBy: 'user'` (`IProjectSettingsPort`, see the `projects` skill; `setupCommand: null` clears a saved setup command) and
+  starts in `runFolder` (`join(target.folder, workingDir)` when `workingDir` is set). `mode` is `dev` when left out.
+- When `setupCommand` is set (and not a `rebuild` on an already running bundled preview), `PreviewSessionsService` runs it first (`status: 'starting'`, `phase: 'setup'`) in `runFolder` before starting the dev server (`phase: 'start'`) or running the build (`phase: 'build'`). Concurrent starts sharing the same `runFolder` (such as `dev` and `bundled`) serialize on the active setup in that folder rather than spawning two installs at once.
 - `dev` runs the project's `devCommand` and refuses without one ("This project has no dev command yet"): the server
   never guesses a package manager. `{port}` in the command is replaced by the port picked; `HOST=127.0.0.1`, `PORT`,
   `BROWSER=none` and `NO_COLOR` are set too. The web app template passes `--host 127.0.0.1 --port {port} --strictPort`.
   The dev server is reached only on `127.0.0.1` (`PREVIEW_HOST`): a command that binds another interface times out.
 - `bundled` runs the project's `buildCommand` (refused without one) and serves the files it writes in `outputDir`
-  (`dist` when none is set), relative to the folder. A rebuild (`rebuild: true`, from `preview.rebuild`) runs the build
-  again for a running bundled preview.
+  (`dist` when none is set), relative to `runFolder`. A rebuild (`rebuild: true`, from `preview.rebuild`) runs the build
+  again for a running bundled preview without re-running `setupCommand`.
 
 ## States (`PreviewSessionsService`)
 
@@ -76,10 +77,10 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 ## Web channel
 
 - Commands: `preview.get`, `preview.start`, `preview.stop`, each `{ project, task?, mode? }` (`start` also takes
-  `command`, `buildCommand`, `outputDir`), `preview.rebuild { project, task? }` and `preview.targets { conversationId }`.
+  `setupCommand` including `null` to clear, `command`, `buildCommand`, `outputDir`, `workingDir`), `preview.rebuild { project, task? }` and `preview.targets { conversationId }`.
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }` or
   `preview.targets { conversationId, taskIds }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
-  mode, status, url?, revision, error?, logs?, devCommand, buildCommand, outputDir }` to every connection on each
+  mode, status, phase?, url?, revision, error?, logs?, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }` to every connection on each
   change, so a second browser and the idle stop stay in sync. The log line of `preview.start`, `preview.stop` and
   `preview.rebuild` is the type only, never the command text.
 - A dev preview's URL is loopback, so only a page opened from this machine shows it directly.
@@ -98,9 +99,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   `rebuild` send the matching commands.
 - Running: an iframe of the URL with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the dev server
   is another origin by port, so it cannot reach the app), a reload button (the iframe is remounted), an "Open preview in
-  a new tab" link and "Stop preview". Starting shows a spinner and "Stop preview". Stopped and failed show the "Dev
-  command" field, prefilled with the project's command, with its `{port}` hint, and "Start preview", which sends the
-  command only when the user changed it; failed also shows the error and the last log lines.
+  a new tab" link and "Stop preview". Starting shows a spinner ("Installing dependencies…" when `phase === 'setup'`, else "Starting the dev server…" or "Building the project…") and "Stop preview". Stopped and failed show who last changed the commands (`Last changed by …` from `recordedBy`), an optional "Setup command (optional)" field (clearing a saved value sends `setupCommand: null`), and the "Dev command" field (with `workingDir` in the hint when set), prefilled with the project's commands, with its `{port}` hint, and "Start preview", which sends changed commands only; failed also shows the error and the last log lines.
 - `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. The panel picks by transport: a WebSocket page on
   this machine shows `LocalPreview` (the iframe above; the local web app sets no Content-Security-Policy, so no
   `frame-src` is needed there); a WebRTC connection shows `RemotePreview`; a relayed one (`turn`) shows "Preview needs a

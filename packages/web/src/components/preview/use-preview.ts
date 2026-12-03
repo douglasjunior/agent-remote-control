@@ -14,7 +14,13 @@ export type PreviewView = Omit<PreviewStateEvent, 'type' | 'project' | 'task' | 
 export type PreviewTarget = { readonly project: string; readonly task?: PreviewTask };
 
 /** What a start can set besides the target: the commands a project runs with, kept by the server for it. */
-export type PreviewStartOptions = { readonly command?: string; readonly buildCommand?: string; readonly outputDir?: string };
+export type PreviewStartOptions = {
+  readonly setupCommand?: string | null;
+  readonly command?: string;
+  readonly buildCommand?: string;
+  readonly outputDir?: string;
+  readonly workingDir?: string;
+};
 
 /** How often the panel asks about the preview, which keeps the server from stopping it as idle. */
 export const PREVIEW_POLL_MS = 60_000;

@@ -3,6 +3,9 @@ import { describe, expect, it } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 import { RunAgentRequestsUseCase } from '../use-cases/run-agent-requests.use-case.js';
@@ -21,7 +24,19 @@ function setup() {
   const registry = new AgentRegistryService();
   const skills = new StubAgentSkillsPort();
   const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService());
-  const requests = new RunAgentRequestsUseCase(createArtifactsService({ conversationId: 'c1' }).service, registry, new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort(['my-app']);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const requests = new RunAgentRequestsUseCase(
+    createArtifactsService({ conversationId: 'c1' }).service,
+    registry,
+    new ArtifactPromptFormatterService(),
+    skills,
+    new AgentRequestParserService(),
+    projects,
+    projectSettings,
+    workspace,
+  );
   const service = new AgentToolsService(
     toolSessions,
     new AgentToolCatalogService(registry, skills),

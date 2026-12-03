@@ -55,6 +55,11 @@ export interface ArtifactAccess {
   readonly fields: readonly ArtifactField[];
 }
 
+export interface ProjectAccess {
+  readonly create?: true;
+  readonly setCommands?: true;
+}
+
 export interface IAgentRegistryPort {
   getSystemPrompt(agentRole: string, agentInterface: AgentInterface): string;
   getDefaultModel(agentRole: string): string | undefined;
@@ -66,6 +71,7 @@ export interface IAgentRegistryPort {
   getDelegationContract(agentRole: string): DelegationContract;
   /** Read-only access to tasks for an unknown role. */
   getArtifactAccess(agentRole: string): ArtifactAccess;
+  getProjectAccess(agentRole: string): ProjectAccess;
   /** What the agent reads first in a prompt to a session it resumes, whose instructions may have been compacted away; empty for none. */
   getReentryNote(agentRole: string, agentInterface: AgentInterface): string;
   isSystemPromptEveryTurn(agentRole: string): boolean;

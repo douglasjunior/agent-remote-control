@@ -12,6 +12,13 @@ export const MAX_OUTPUT_DIR_LENGTH = 200;
 export const outputDirInputSchema = z.string().trim().min(1).max(MAX_OUTPUT_DIR_LENGTH)
   .refine(path => !path.startsWith('/') && !path.split(/[\\/]/).includes('..'), 'The output folder must be inside the project');
 
+/** A subfolder inside the project, relative to it, where the project's commands run. */
+export const workingDirInputSchema = z.string().trim().min(1).max(MAX_OUTPUT_DIR_LENGTH)
+  .refine(path => !path.startsWith('/') && !path.split(/[\\/]/).includes('..'), 'The working folder must be inside the project');
+
+export const previewPhaseSchema = z.enum(['setup', 'start', 'build']);
+export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
+
 /**
  * `dev` runs the dev server and shows it; `bundled` runs the build of the project and serves its output, which is what
  * a remote device loads.

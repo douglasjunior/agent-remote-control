@@ -3,7 +3,7 @@ import { buildCeoSystemPrompt } from '../prompts/ceo.prompt.js';
 import { buildCodeReviewerReentryNote, buildCodeReviewerSystemPrompt } from '../prompts/code-reviewer.prompt.js';
 import { buildDeveloperReentryNote, buildDeveloperSystemPrompt } from '../prompts/developer.prompt.js';
 import { buildGitOpsReentryNote, buildGitOpsSystemPrompt } from '../prompts/git-ops.prompt.js';
-import { buildItSupportReentryNote, IT_SUPPORT_SYSTEM_PROMPT } from '../prompts/it-support.prompt.js';
+import { buildItSupportReentryNote, buildItSupportSystemPrompt } from '../prompts/it-support.prompt.js';
 import { buildProductOwnerReentryNote, buildProductOwnerSystemPrompt } from '../prompts/product-owner.prompt.js';
 import { buildQaReentryNote, buildQaSystemPrompt } from '../prompts/qa.prompt.js';
 import { buildTechLeadReentryNote, buildTechLeadSystemPrompt } from '../prompts/tech-lead.prompt.js';
@@ -33,6 +33,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     systemPromptEveryTurn: true,
     delegation: {},
     artifacts: CEO_ARTIFACT_ACCESS,
+    projects: { create: true },
     writesSkills: true,
   },
   {
@@ -44,6 +45,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     buildSystemPrompt: (_team, agentInterface) => buildGitOpsSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional' },
     artifacts: GIT_OPS_ARTIFACT_ACCESS,
+    projects: { create: true, setCommands: true },
     buildReentryNote: buildGitOpsReentryNote,
   },
   {
@@ -99,6 +101,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       },
     },
     artifacts: DEVELOPER_ARTIFACT_ACCESS,
+    projects: { setCommands: true },
     buildReentryNote: buildDeveloperReentryNote,
   },
   {
@@ -151,9 +154,10 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     summary: 'Sets up and fixes the machine the agents run on, only on the user\'s decision.',
     description:
       'IT support and system administration for the machine the agents run on, Windows, Linux or macOS: installing programs, SDKs and runtimes, operating system settings, environment variables, and fixing the environment, such as starting Docker or another service a project needs. It investigates the environment first, read-only, then asks the user to approve a plain-language plan and changes nothing before the approval. Never delegate to it on your own: suggest it to the user with a question and delegate only when the user agrees or asks for it explicitly. Delegate to it without a project folder for work on the machine, or with one for an environment problem of that project.',
-    buildSystemPrompt: () => IT_SUPPORT_SYSTEM_PROMPT,
+    buildSystemPrompt: (_team, agentInterface) => buildItSupportSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', asksUser: true, userInitiatedOnly: true },
     artifacts: IT_SUPPORT_ARTIFACT_ACCESS,
+    projects: { setCommands: true },
     buildReentryNote: buildItSupportReentryNote,
   },
 ];

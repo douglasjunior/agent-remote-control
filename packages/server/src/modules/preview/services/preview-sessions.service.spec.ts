@@ -45,7 +45,7 @@ describe('PreviewSessionsService', () => {
   it('should start the command in the folder on a free port and report it starting', async () => {
     const state = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
-    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'starting' });
+    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'starting', phase: 'start' });
     expect(processes.started).toHaveLength(1);
     expect(processes.started[0].options).toEqual({ directory: FOLDER, command: 'pnpm dev -- --host 127.0.0.1 --port 5200 --strictPort', port: 5200 });
   });
@@ -279,7 +279,7 @@ describe('PreviewSessionsService', () => {
       await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
       const state = await service.start({ folder: TASK_FOLDER, project: 'shop', task: TASK, command: COMMAND });
 
-      expect(state).toEqual({ folder: TASK_FOLDER, project: 'shop', task: TASK, mode: 'dev', revision: 0, status: 'starting' });
+      expect(state).toEqual({ folder: TASK_FOLDER, project: 'shop', task: TASK, mode: 'dev', revision: 0, status: 'starting', phase: 'start' });
       expect(processes.started.map(process => process.options.port)).toEqual([5200, 5201]);
       expect(service.state(TASK_FOLDER, 'shop', 'dev', TASK).task).toEqual(TASK);
     });
@@ -407,6 +407,172 @@ describe('PreviewSessionsService', () => {
 
       expect(service.state(FOLDER, 'shop', 'bundled').status).toBe('stopped');
       expect(service.bundleDirectory(FOLDER)).toBeUndefined();
+    });
+  });
+
+  describe('setup command and working folder', () => {
+    it('should run the setup command in runFolder before starting the dev server', async () => {
+      network.listening.add(5200);
+      const state = await service.start({ folder: FOLDER, runFolder: `${FOLDER}/apps/web`, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+
+      expect(state).toMatchObject({ status: 'starting', phase: 'setup' });
+      expect(processes.started[0].options).toEqual({ directory: `${FOLDER}/apps/web`, command: 'pnpm install', port: 0 });
+      processes.started[0].print('installed');
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(2);
+      expect(processes.started[1].options).toEqual({ directory: `${FOLDER}/apps/web`, command: 'pnpm dev -- --host 127.0.0.1 --port 5200 --strictPort', port: 5200 });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+    });
+
+    it('should run the setup command before building a bundled preview', async () => {
+      bundles.entries.add(`${FOLDER}/apps/web/dist`);
+      await service.start({ folder: FOLDER, runFolder: `${FOLDER}/apps/web`, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled', outputDir: 'dist' });
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'starting', phase: 'setup' });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'starting', phase: 'build' });
+      processes.started[1].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'running', revision: 1 });
+    });
+
+    it('should fail when the setup command exits non-zero or without a code', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].print('ERR_PNPM');
+      processes.started[0].exit(1);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', error: 'The setup command stopped with exit code 1', logs: ['ERR_PNPM'] });
+
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[1].exit(null);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', error: 'The setup command stopped' });
+    });
+
+    it('should fail and stop the process when the setup command times out', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+
+      await rs.advanceTimersByTimeAsync(BUILD_TIMEOUT_MS);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', error: 'The setup command did not end within 10 minutes' });
+      expect(processes.started[0].stopped).toBe(true);
+    });
+
+    it('should not start the dev server if stopped while setup runs', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+
+      await service.stop(FOLDER, 'shop');
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(1);
+      expect(service.state(FOLDER, 'shop').status).toBe('stopped');
+    });
+
+    it('should fail cleanly when processes.start throws during setup or build and allow a later start', async () => {
+      const startSpy = rs.spyOn(processes, 'start');
+      startSpy.mockImplementationOnce(() => {
+        throw new Error('spawn failed');
+      });
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', error: 'The preview could not start: spawn failed' });
+
+      startSpy.mockImplementationOnce(() => {
+        throw 'spawn denied';
+      });
+      await service.start({ folder: FOLDER, project: 'shop', command: 'pnpm build', mode: 'bundled' });
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'failed', error: 'The preview could not start: spawn denied' });
+
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'starting', phase: 'setup' });
+    });
+
+    it('should serialize concurrent setups for the same runFolder across dev and bundled modes', async () => {
+      network.listening.add(5200);
+      bundles.entries.add(`${FOLDER}/dist`);
+
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
+
+      expect(processes.started).toHaveLength(1);
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(3);
+      expect(service.state(FOLDER, 'shop', 'dev')).toMatchObject({ status: 'running' });
+      processes.started.find(process => process.options.command === 'pnpm build')!.exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'running', revision: 1 });
+    });
+
+    it('should fail waiting sessions when the shared setup fails', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
+
+      processes.started[0].print('install error');
+      processes.started[0].exit(1);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop', 'dev')).toMatchObject({ status: 'failed', error: 'The setup command stopped with exit code 1', logs: ['install error'] });
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'failed', error: 'The setup command stopped with exit code 1', logs: ['install error'] });
+    });
+
+    it('should let a waiting session run setup itself if the first session is stopped, and ignore a stopped waiter', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
+
+      await service.stop(FOLDER, 'shop', 'dev');
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(2);
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'starting', phase: 'setup' });
+
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      await service.stop(FOLDER, 'shop', 'dev');
+      processes.started[1].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(service.state(FOLDER, 'shop', 'dev').status).toBe('stopped');
+    });
+
+    it('should wait for the stopping setup process to finish before a waiting session starts its own setup', async () => {
+      let releaseStop!: () => void;
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      processes.started[0].stop = () => new Promise<void>((resolve) => {
+        releaseStop = resolve;
+      });
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
+
+      const stopping = service.stop(FOLDER, 'shop', 'dev');
+      await rs.advanceTimersByTimeAsync(0);
+      expect(processes.started).toHaveLength(1);
+
+      releaseStop();
+      await stopping;
+      await rs.advanceTimersByTimeAsync(0);
+      expect(processes.started).toHaveLength(2);
+    });
+
+    it('should not call stop on a setup process that already exited', async () => {
+      let releasePort!: (port: number) => void;
+      rs.spyOn(network, 'findFreePort').mockImplementationOnce(() => new Promise((resolve) => {
+        releasePort = resolve;
+      }));
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      await service.stop(FOLDER, 'shop', 'dev');
+      releasePort(5200);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started[0].stopped).toBe(false);
     });
   });
 });

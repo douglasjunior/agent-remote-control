@@ -5,6 +5,9 @@ import { AgentRegistryService } from '../../agent-definitions/services/agent-reg
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
@@ -35,7 +38,10 @@ function setup() {
   skills.skills = { DEVELOPER: [{ name: 'git-flow', description: 'Branches.', content: 'Branch from main.' }] };
   skills.listing = [{ name: 'git-flow', description: 'Branches.', roles: ['DEVELOPER'], builtIn: true }];
   skills.writers = ['CEO'];
-  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort(['my-app']);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
   const toolSessions = createServedToolSessions();
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
@@ -219,5 +225,44 @@ describe('RunAgentToolUseCase', () => {
     expect(logs).toContain('[Agent Tool Call] Conversation=c1, Role=DEVELOPER, Tool=artifact_update, Failed=true');
     expect(warn).toHaveBeenCalledWith('[Agent Request Failed] Role=DEVELOPER, Request=update, Id=T-9, Reason="Unknown artifact "T-9"."');
     rs.restoreAllMocks();
+  });
+
+  it('should run project_create and project_set_commands tools', async () => {
+    const { useCase, open } = setup();
+    const { credential: ceo } = open({ role: 'CEO', roleName: 'CEO', conversationId: CONVERSATION });
+    const { credential: gitOps } = open({ role: 'GIT_OPS', roleName: 'Git Ops Agent', conversationId: CONVERSATION });
+
+    await expect(useCase.execute(ceo, 'project_create', { name: 'New Shop' })).resolves.toEqual({
+      status: 'done',
+      text: 'Created project "new-shop" from template "web-app".',
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'project_create', { name: 'Another', template: 'web-app' })).resolves.toEqual({
+      status: 'done',
+      text: 'Created project "another" from template "web-app".',
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'project_create', { name: 'Bad', template: 'blog' })).resolves.toEqual({
+      status: 'done',
+      text: 'Unknown template "blog". Use one of: web-app. (in project_create)',
+      isError: true,
+    });
+    await expect(useCase.execute(gitOps, 'project_set_commands', {
+      project: 'my-app',
+      setup_command: 'pnpm install',
+      dev_command: 'pnpm dev -- --port {port}',
+      build_command: 'none',
+      output_dir: 'dist',
+      working_dir: 'apps/web',
+    })).resolves.toEqual({
+      status: 'done',
+      text: 'Recorded commands for project "my-app".',
+      isError: false,
+    });
+    await expect(useCase.execute(gitOps, 'project_set_commands', { project: 'my-app' })).resolves.toEqual({
+      status: 'done',
+      text: 'Provide at least one command or folder to record.',
+      isError: true,
+    });
   });
 });

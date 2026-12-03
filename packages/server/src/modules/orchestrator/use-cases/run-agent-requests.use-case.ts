@@ -1,9 +1,14 @@
+import { devCommandInputSchema, outputDirInputSchema, workingDirInputSchema } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
+import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { ResolvedResponse } from '../models/pending-request-results.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
@@ -39,7 +44,7 @@ const READ_RESPONSE_NOTE = `Your last response read from the board or the skills
 const CREATE_RESPONSE_NOTE = `Your last response created artifacts, whose ids are in these results, so it was not taken as your final answer. Go on with your work with those ids, ${WHOLE_ANSWER}`;
 const REQUESTS_ONLY_NOTE = 'Your last response had only requests, so it was not taken as your final answer. Go on with your work, then write your whole final answer, opened the way your instructions say.';
 /** Requests whose results the agent has no need to read, so they are carried out with the final answer they go with. */
-const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write'];
+const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write', 'project_set_commands'];
 
 /** The agent that creates an artifact says what it is, whatever sections its role writes afterwards. */
 const CREATOR_SECTION: ArtifactSection = 'overview';
@@ -64,6 +69,9 @@ export class RunAgentRequestsUseCase {
     private readonly formatter: ArtifactPromptFormatterService,
     @Inject(IAgentSkillsPort) private readonly skills: IAgentSkillsPort,
     private readonly requestParser: AgentRequestParserService,
+    private readonly projects: CreateProjectFromTemplateUseCase,
+    @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
+    @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
   ) {}
 
   /**
@@ -178,6 +186,10 @@ export class RunAgentRequestsUseCase {
         return this.listSkills(requester);
       case 'skill_write':
         return this.writeSkill(request, requester);
+      case 'project_create':
+        return this.createProject(request, requester);
+      case 'project_set_commands':
+        return this.setProjectCommands(request, requester);
       default:
         return this.comment(request, requester, access);
     }
@@ -222,6 +234,66 @@ export class RunAgentRequestsUseCase {
     }
     const action = result.created ? 'Created' : 'Updated';
     return { request: 'skill_write', name, created: result.created, body: `${action} skill "${name}" for ${roles.join(', ')}. Agents of those roles see it in their skill catalog from their next delegation, and its content applies the next time it is read.` };
+  }
+
+  private async createProject({ name, template }: Extract<AgentRequest, { kind: 'project_create' }>, { role }: AgentRequester): Promise<Result> {
+    if (!this.agentRegistry.getProjectAccess(role).create) {
+      return { request: 'project_create', name, failed: true, body: 'You cannot create projects from a template.' };
+    }
+    const result = await this.projects.execute({ name, template, runSetup: false });
+    return result.ok
+      ? { request: 'project_create', name: result.project, body: `Created project "${result.project}" from template "${template}".` }
+      : { request: 'project_create', name, failed: true, body: result.error };
+  }
+
+  private async setProjectCommands(request: Extract<AgentRequest, { kind: 'project_set_commands' }>, { role, roleName }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_set_commands', name: request.project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setCommands) {
+      return fail('You cannot set project commands.');
+    }
+    if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
+      return fail(`Unknown project "${request.project}".`);
+    }
+    const change: { -readonly [K in keyof ProjectSettings]?: ProjectSettings[K] } = {};
+    const fields = [
+      ['setup_command', 'setupCommand', request.setupCommand, devCommandInputSchema],
+      ['dev_command', 'devCommand', request.devCommand, devCommandInputSchema],
+      ['build_command', 'buildCommand', request.buildCommand, devCommandInputSchema],
+      ['output_dir', 'outputDir', request.outputDir, outputDirInputSchema],
+    ] as const;
+    for (const [label, key, raw, schema] of fields) {
+      if (raw === undefined) {
+        continue;
+      }
+      if (raw === null) {
+        change[key] = null;
+        continue;
+      }
+      const parsed = schema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(`Invalid ${label}: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
+      }
+      change[key] = parsed.data;
+    }
+    if (typeof change.devCommand === 'string' && !change.devCommand.includes('{port}')) {
+      return fail('Invalid dev_command: include {port} where the dev server takes its port (listening on 127.0.0.1).');
+    }
+    if (request.workingDir !== undefined) {
+      if (request.workingDir === null || request.workingDir === '.') {
+        change.workingDir = null;
+      } else {
+        const parsed = workingDirInputSchema.safeParse(request.workingDir);
+        if (!parsed.success) {
+          return fail(`Invalid working_dir: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
+        }
+        change.workingDir = parsed.data;
+      }
+    }
+    if (Object.keys(change).length === 0) {
+      return fail('Provide at least one command or folder to record.');
+    }
+    await this.projectSettings.save(request.project, { ...change, recordedBy: roleName });
+    return { request: 'project_set_commands', name: request.project, body: `Recorded commands for project "${request.project}".` };
   }
 
   private async list(request: Extract<AgentRequest, { kind: 'list' }>, { conversationId }: AgentRequester, access: ArtifactAccess, refs: Map<string, string>): Promise<Result> {

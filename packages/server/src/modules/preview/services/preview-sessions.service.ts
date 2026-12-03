@@ -16,8 +16,15 @@ const LOG_LINES_KEPT = 30;
 const LOG_LINES_SHOWN = 20;
 const ANSI_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
 
+type SetupOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly stopped: true }
+  | { readonly ok: false; readonly stopped?: false; readonly error: string; readonly logs: readonly string[] };
+
 type Session = {
   readonly folder: string;
+  /** The folder where commands run (`folder`, or a subfolder when `workingDir` is set). */
+  readonly runFolder: string;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
@@ -30,18 +37,24 @@ type Session = {
   logs: string[];
   idleTimer?: ReturnType<typeof setTimeout>;
   buildTimer?: ReturnType<typeof setTimeout>;
+  /** Resolves an active setup promise early when `stop` ends the session. */
+  cancelSetup?: () => void;
   /** Set once the session stopped or failed, so a late exit or poll changes nothing. */
   ended: boolean;
 };
 
 export type PreviewStartRequest = {
   readonly folder: string;
+  /** Subfolder of `folder` where commands execute; defaults to `folder`. */
+  readonly runFolder?: string;
   readonly project: string;
   readonly task?: PreviewTask;
+  /** Run before starting or building when non-empty. */
+  readonly setupCommand?: string | null;
   /** The dev command of a dev preview, the build command of a bundled one. */
   readonly command: string;
   readonly mode?: PreviewMode;
-  /** The folder a bundled preview serves after the build, relative to `folder`. */
+  /** The folder a bundled preview serves after the build, relative to `runFolder`. */
   readonly outputDir?: string;
   /** Builds a running bundled preview again, which is how its files catch up with the changes made since the last build. */
   readonly rebuild?: boolean;
@@ -56,6 +69,7 @@ export type PreviewStartRequest = {
 export class PreviewSessionsService implements OnModuleDestroy {
   private readonly logger = new Logger(PreviewSessionsService.name);
   private readonly sessions = new Map<string, Session>();
+  private readonly activeSetups = new Map<string, Promise<SetupOutcome>>();
   private readonly listeners = new Set<(state: PreviewState) => void>();
 
   constructor(
@@ -100,7 +114,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   }
 
   /** Starts the preview unless one already starts or runs for the folder; returns the state right after. */
-  async start({ folder, project, task, command, mode = 'dev', outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
+  async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
     const current = this.sessions.get(key(folder, mode));
     if (current?.state.status === 'running' && mode === 'bundled' && rebuild) {
       this.build(current, command);
@@ -111,32 +125,132 @@ export class PreviewSessionsService implements OnModuleDestroy {
       return current.state;
     }
 
+    const hasSetup = setupCommand !== undefined && setupCommand !== null && setupCommand.trim() !== '';
+    const initialPhase = hasSetup ? 'setup' : (mode === 'bundled' ? 'build' : 'start');
     const session: Session = {
       folder,
+      runFolder,
       project,
       task,
       mode,
-      state: { ...stoppedState(folder, project, mode, task), status: 'starting' },
+      state: { ...stoppedState(folder, project, mode, task), status: 'starting', phase: initialPhase },
       logs: [],
       ended: false,
     };
     this.sessions.set(key(folder, mode), session);
-    this.publish(session, session.state);
     if (mode === 'bundled') {
-      session.bundleDirectory = join(folder, outputDir ?? 'dist');
-      this.build(session, command);
+      session.bundleDirectory = join(runFolder, outputDir ?? 'dist');
+    }
+    if (hasSetup) {
+      this.publish(session, session.state);
+      void this.coordinateSetup(session, setupCommand, command);
       return session.state;
+    }
+    this.publish(session, session.state);
+    await this.startTargetPhase(session, command);
+    return session.state;
+  }
+
+  private async coordinateSetup(session: Session, setupCommand: string, command: string): Promise<void> {
+    const existing = this.activeSetups.get(session.runFolder);
+    if (existing) {
+      const outcome = await existing;
+      if (session.ended) {
+        return;
+      }
+      if (outcome.ok) {
+        await this.startTargetPhase(session, command);
+        return;
+      }
+      if (outcome.stopped) {
+        await this.coordinateSetup(session, setupCommand, command);
+        return;
+      }
+      session.logs = [...outcome.logs];
+      this.fail(session, outcome.error);
+      return;
+    }
+    const setupPromise = this.runSetup(session, setupCommand);
+    this.activeSetups.set(session.runFolder, setupPromise);
+    const outcome = await setupPromise;
+    if (this.activeSetups.get(session.runFolder) === setupPromise) {
+      this.activeSetups.delete(session.runFolder);
+    }
+    if (session.ended || !outcome.ok) {
+      return;
+    }
+    await this.startTargetPhase(session, command);
+  }
+
+  private async startTargetPhase(session: Session, command: string): Promise<void> {
+    if (session.mode === 'bundled') {
+      this.build(session, command);
+      return;
+    }
+    if (session.state.phase !== 'start') {
+      this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'start' });
     }
     try {
       const port = await this.network.findFreePort();
       if (session.ended) {
-        return session.state;
+        return;
       }
       this.spawn(session, port, command);
     } catch (error) {
       this.fail(session, `The preview could not start: ${error instanceof Error ? error.message : String(error)}`);
     }
-    return session.state;
+  }
+
+  private runSetup(session: Session, command: string): Promise<SetupOutcome> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (outcome: SetupOutcome) => {
+        if (!settled) {
+          settled = true;
+          session.cancelSetup = undefined;
+          resolve(outcome);
+        }
+      };
+      session.cancelSetup = () => finish({ ok: false, stopped: true });
+      let process: IPreviewProcess;
+      try {
+        process = this.processes.start({ directory: session.runFolder, command, port: 0 });
+      } catch (error) {
+        const message = `The preview could not start: ${error instanceof Error ? error.message : String(error)}`;
+        this.fail(session, message);
+        finish({ ok: false, error: message, logs: [] });
+        return;
+      }
+      session.process = process;
+      process.onOutput(text => this.remember(session, text));
+      session.buildTimer = setTimeout(() => {
+        if (!session.ended && session.process === process) {
+          const message = `The setup command did not end within ${BUILD_TIMEOUT_MS / 60_000} minutes`;
+          const logs = session.logs.slice(-LOG_LINES_SHOWN);
+          this.fail(session, message);
+          void process.stop();
+          finish({ ok: false, error: message, logs });
+        }
+      }, BUILD_TIMEOUT_MS);
+      session.buildTimer.unref();
+      process.onExit((code) => {
+        clearTimeout(session.buildTimer);
+        if (session.process === process) {
+          session.process = undefined;
+        }
+        if (session.ended) {
+          return;
+        }
+        if (code !== 0) {
+          const message = `The setup command stopped${code === null ? '' : ` with exit code ${code}`}`;
+          const logs = session.logs.slice(-LOG_LINES_SHOWN);
+          this.fail(session, message);
+          finish({ ok: false, error: message, logs });
+          return;
+        }
+        finish({ ok: true });
+      });
+    });
   }
 
   /** Stops the preview of the folder, if any, and returns the stopped state. */
@@ -151,12 +265,16 @@ export class PreviewSessionsService implements OnModuleDestroy {
     this.sessions.delete(key(folder, mode));
     const stopped = stoppedState(folder, session.project, mode, session.task);
     this.publish(session, stopped);
-    await session.process?.stop();
+    try {
+      await session.process?.stop();
+    } finally {
+      session.cancelSetup?.();
+    }
     return stopped;
   }
 
   private spawn(session: Session, port: number, command: string): void {
-    const process = this.processes.start({ directory: session.folder, command: command.replaceAll('{port}', String(port)), port });
+    const process = this.processes.start({ directory: session.runFolder, command: command.replaceAll('{port}', String(port)), port });
     session.process = process;
     session.port = port;
     process.onOutput(text => this.remember(session, text));
@@ -173,8 +291,14 @@ export class PreviewSessionsService implements OnModuleDestroy {
   private build(session: Session, command: string): void {
     session.logs = [];
     clearTimeout(session.idleTimer);
-    this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', revision: session.state.revision });
-    const process = this.processes.start({ directory: session.folder, command, port: 0 });
+    this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'build', revision: session.state.revision });
+    let process: IPreviewProcess;
+    try {
+      process = this.processes.start({ directory: session.runFolder, command, port: 0 });
+    } catch (error) {
+      this.fail(session, `The preview could not start: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
     session.process = process;
     process.onOutput(text => this.remember(session, text));
     session.buildTimer = setTimeout(() => {
@@ -216,7 +340,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
       }
       if (await this.network.isListening(port)) {
         if (!session.ended) {
-          this.publish(session, { ...session.state, status: 'running', url: `http://${PREVIEW_HOST}:${port}` });
+          this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', url: `http://${PREVIEW_HOST}:${port}` });
           this.scheduleIdleStop(session);
         }
         return;

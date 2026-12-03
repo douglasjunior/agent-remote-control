@@ -33,8 +33,17 @@ describe('CreateProjectFromTemplateUseCase', () => {
       devCommand: PROJECT_TEMPLATES['web-app'].devCommand,
       buildCommand: 'pnpm build',
       outputDir: 'dist',
+      workingDir: null,
+      recordedBy: 'template',
     });
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
+  });
+
+  it('should skip running setup when runSetup is false', async () => {
+    const result = await useCase.execute({ template: 'web-app', name: 'My Shop', runSetup: false });
+
+    expect(result).toEqual({ ok: true, project: 'my-shop' });
+    expect(setup.runs).toHaveLength(0);
   });
 
   it('should refuse a name without letters or numbers', async () => {

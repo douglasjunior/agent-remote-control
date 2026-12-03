@@ -31,7 +31,7 @@ export class CreateProjectFromTemplateUseCase {
     @Inject(IProjectSetupPort) private readonly setup: IProjectSetupPort,
   ) {}
 
-  async execute(input: { readonly template: ProjectTemplateId; readonly name: string }): Promise<CreateProjectResult> {
+  async execute(input: { readonly template: ProjectTemplateId; readonly name: string; readonly runSetup?: boolean }): Promise<CreateProjectResult> {
     const project = projectSlug(input.name);
     if (project === null) {
       return { ok: false, error: 'Use letters or numbers in the project name' };
@@ -54,6 +54,8 @@ export class CreateProjectFromTemplateUseCase {
         devCommand: template.devCommand,
         buildCommand: template.buildCommand,
         outputDir: template.outputDir,
+        workingDir: null,
+        recordedBy: 'template',
       });
     } catch (error) {
       await this.templates.discard(directory);
@@ -61,6 +63,9 @@ export class CreateProjectFromTemplateUseCase {
     }
     this.logger.log(`[Project Created] ${project} from ${template.id}`);
 
+    if (input.runSetup === false) {
+      return { ok: true, project };
+    }
     const installed = await this.setup.run(directory, template.setupCommand);
     return installed.ok ? { ok: true, project } : { ok: true, project, setupError: installed.output };
   }

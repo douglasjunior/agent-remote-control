@@ -141,9 +141,9 @@ starts the next turn:
 
 ### Agent Tools over MCP
 
-An agent whose CLI takes a Streamable HTTP MCP server (`IAgentPort.supportsHttpMcp`) also gets the eight requests as
+An agent whose CLI takes a Streamable HTTP MCP server (`IAgentPort.supportsHttpMcp`) also gets the board, skill and project requests as
 tools it calls during its turn, with the same names: `artifact_list`, `artifact_read`, `artifact_create`,
-`artifact_update`, `artifact_comment`, `skill_read`, `skill_list`, `skill_write`. The tags keep working for every
+`artifact_update`, `artifact_comment`, `skill_read`, `skill_list`, `skill_write`, `project_create` and `project_set_commands`. The tags keep working for every
 agent, the ones with tools included: a resumed session may have been taught only the tags, and every response still
 goes through `RunAgentRequestsUseCase.resolve`.
 

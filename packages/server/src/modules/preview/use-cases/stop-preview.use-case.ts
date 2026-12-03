@@ -20,6 +20,17 @@ export class StopPreviewUseCase {
     }
     const { target } = resolved;
     const state = await this.sessions.stop(target.folder, target.project, input.mode ?? 'dev', target.task);
-    return { ok: true, view: { ...state, devCommand: target.devCommand, buildCommand: target.buildCommand, outputDir: target.outputDir } };
+    return {
+      ok: true,
+      view: {
+        ...state,
+        setupCommand: target.setupCommand,
+        devCommand: target.devCommand,
+        buildCommand: target.buildCommand,
+        outputDir: target.outputDir,
+        workingDir: target.workingDir,
+        recordedBy: target.recordedBy,
+      },
+    };
   }
 }

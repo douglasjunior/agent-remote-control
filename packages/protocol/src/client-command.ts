@@ -13,7 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
-import { devCommandInputSchema, outputDirInputSchema, previewModeSchema, previewTaskSchema } from './preview.js';
+import { devCommandInputSchema, outputDirInputSchema, previewModeSchema, previewTaskSchema, workingDirInputSchema } from './preview.js';
 import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -85,9 +85,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     project: z.string().min(1),
     task: previewTaskSchema.optional(),
     mode: previewModeSchema.optional(),
+    setupCommand: devCommandInputSchema.nullable().optional(),
     command: devCommandInputSchema.optional(),
     buildCommand: devCommandInputSchema.optional(),
     outputDir: outputDirInputSchema.optional(),
+    workingDir: workingDirInputSchema.optional(),
   }),
   z.object({ type: z.literal('preview.stop'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
   /** Builds a bundled preview again, which is how its page shows the changes made since the last build. */

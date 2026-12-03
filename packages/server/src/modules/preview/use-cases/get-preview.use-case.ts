@@ -24,7 +24,15 @@ export class GetPreviewUseCase {
     this.sessions.touch(target.folder, mode);
     return {
       ok: true,
-      view: { ...this.sessions.state(target.folder, target.project, mode, target.task), devCommand: target.devCommand, buildCommand: target.buildCommand, outputDir: target.outputDir },
+      view: {
+        ...this.sessions.state(target.folder, target.project, mode, target.task),
+        setupCommand: target.setupCommand,
+        devCommand: target.devCommand,
+        buildCommand: target.buildCommand,
+        outputDir: target.outputDir,
+        workingDir: target.workingDir,
+        recordedBy: target.recordedBy,
+      },
     };
   }
 }

@@ -1,3 +1,4 @@
+import { PROJECT_TEMPLATE_IDS } from '@agent-remote-control/protocol/project';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -19,6 +20,7 @@ import type {
 } from '../../artifacts/models/artifact.model.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
+import { readProjectCommandFields } from '../utils/project-commands.util.js';
 import { type CodeSpan, findCodeSpans, isInCode, parseTagAttributes, readTagBody, type TagAttributes } from '../utils/protocol-tag.util.js';
 
 
@@ -30,7 +32,7 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
 
@@ -45,6 +47,8 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   skill_read: ['name'],
   skill_list: [],
   skill_write: ['name', 'roles', 'description'],
+  project_create: ['name', 'template'],
+  project_set_commands: ['project', 'setup_command', 'dev_command', 'build_command', 'output_dir', 'working_dir'],
 };
 const BODY_TAGS: readonly string[] = ['artifact_create', 'artifact_update', 'artifact_comment', 'skill_write'];
 
@@ -119,6 +123,10 @@ export class AgentRequestParserService {
         return { kind: 'skill_list' };
       case 'skill_write':
         return this.readSkillWrite(attributes, content);
+      case 'project_create':
+        return this.readProjectCreate(attributes);
+      case 'project_set_commands':
+        return this.readProjectSetCommands(attributes);
       default:
         return this.readComment(attributes, content);
     }
@@ -226,6 +234,27 @@ export class AgentRequestParserService {
       return { fail: '<skill_write> needs a name, a description and the roles that read the skill, as in <skill_write name="electron-testing" roles="QA" description="...">.' };
     }
     return text ? { kind: 'skill_write', name, description, roles, content: text } : { fail: `<skill_write name="${name}"> has no content.` };
+  }
+
+  private readProjectCreate(attributes: TagAttributes): AgentRequest | Fail {
+    const name = attributes.get('name')?.trim() ?? '';
+    if (!name) {
+      return { fail: '<project_create> needs a name attribute.' };
+    }
+    const rawTemplate = attributes.get('template')?.trim() || PROJECT_TEMPLATE_IDS[0];
+    const template = this.oneOf(rawTemplate, PROJECT_TEMPLATE_IDS);
+    if (!template) {
+      return { fail: `Unknown template "${rawTemplate}". Use one of: ${PROJECT_TEMPLATE_IDS.join(', ')}.` };
+    }
+    return { kind: 'project_create', name, template };
+  }
+
+  private readProjectSetCommands(attributes: TagAttributes): AgentRequest | Fail {
+    const project = attributes.get('project')?.trim() ?? '';
+    if (!project) {
+      return { fail: '<project_set_commands> needs a project attribute.' };
+    }
+    return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => attributes.get(key)) };
   }
 
   private readComment(attributes: TagAttributes, content: string): AgentRequest | Fail {

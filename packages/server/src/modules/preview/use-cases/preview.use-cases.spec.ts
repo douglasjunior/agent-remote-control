@@ -20,7 +20,20 @@ describe('the preview use cases', () => {
 
       expect(outcome).toEqual({
         ok: true,
-        view: { folder: '/workspaces/shop', project: 'shop', mode: 'dev', revision: 0, status: 'starting', devCommand: DEV_COMMAND, buildCommand: null, outputDir: null },
+        view: {
+          folder: '/workspaces/shop',
+          project: 'shop',
+          mode: 'dev',
+          revision: 0,
+          status: 'starting',
+          phase: 'start',
+          setupCommand: null,
+          devCommand: DEV_COMMAND,
+          buildCommand: null,
+          outputDir: null,
+          workingDir: null,
+          recordedBy: null,
+        },
       });
       expect(kit.processes.started[0].options).toMatchObject({ directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200' });
     });
@@ -28,9 +41,46 @@ describe('the preview use cases', () => {
     it('should keep a dev command the user gives and run it', async () => {
       const outcome = await kit.start.execute({ project: 'notes', command: 'npm run dev -- --port {port}' });
 
-      expect(outcome).toMatchObject({ ok: true, view: { devCommand: 'npm run dev -- --port {port}' } });
-      expect(await kit.projectSettings.get('notes')).toEqual({ setupCommand: null, devCommand: 'npm run dev -- --port {port}', buildCommand: null, outputDir: null });
+      expect(outcome).toMatchObject({ ok: true, view: { devCommand: 'npm run dev -- --port {port}', recordedBy: 'user' } });
+      expect(await kit.projectSettings.get('notes')).toEqual({
+        setupCommand: null,
+        devCommand: 'npm run dev -- --port {port}',
+        buildCommand: null,
+        outputDir: null,
+        workingDir: null,
+        recordedBy: 'user',
+      });
       expect(kit.processes.started[0].options.command).toBe('npm run dev -- --port 5200');
+    });
+
+    it('should run setupCommand in workingDir when configured', async () => {
+      await kit.projectSettings.save('shop', {
+        setupCommand: 'pnpm install',
+        devCommand: DEV_COMMAND,
+        workingDir: 'apps/web',
+        recordedBy: 'Git Ops Agent',
+      });
+
+      const outcome = await kit.start.execute({ project: 'shop' });
+
+      expect(outcome).toMatchObject({ ok: true, view: { phase: 'setup', setupCommand: 'pnpm install', workingDir: 'apps/web', recordedBy: 'Git Ops Agent' } });
+      expect(kit.processes.started[0].options).toEqual({ directory: '/workspaces/shop/apps/web', command: 'pnpm install', port: 0 });
+    });
+
+    it('should normalize workingDir "." to null when saving from user start', async () => {
+      await kit.start.execute({ project: 'notes', setupCommand: 'npm ci', command: DEV_COMMAND, workingDir: '.' });
+
+      expect(await kit.projectSettings.get('notes')).toMatchObject({ setupCommand: 'npm ci', workingDir: null, recordedBy: 'user' });
+    });
+
+    it('should clear setupCommand when null is passed', async () => {
+      await kit.projectSettings.save('notes', { setupCommand: 'pnpm install', devCommand: DEV_COMMAND });
+
+      const outcome = await kit.start.execute({ project: 'notes', setupCommand: null });
+
+      expect(outcome).toMatchObject({ ok: true, view: { setupCommand: null, phase: 'start', recordedBy: 'user' } });
+      expect(await kit.projectSettings.get('notes')).toMatchObject({ setupCommand: null, recordedBy: 'user' });
+      expect(kit.processes.started[0].options.command).toBe('pnpm dev -- --port 5200');
     });
 
     it('should start in the folder of a task of the project, which the server resolves', async () => {
@@ -111,16 +161,20 @@ describe('the preview use cases', () => {
       await expect(kit.start.execute({ project: 'notes', mode: 'bundled' })).resolves.toEqual({ ok: false, error: expect.stringContaining('no build command') });
     });
 
-    it('should build a running bundled preview again on a rebuild', async () => {
+    it('should build a running bundled preview again on a rebuild without re-running setup, and run setup when not running', async () => {
       kit.bundles.entries.add('/workspaces/shop/dist');
-      await kit.projectSettings.save('shop', { buildCommand: 'pnpm build' });
-      await kit.start.execute({ project: 'shop', mode: 'bundled' });
+      await kit.projectSettings.save('shop', { setupCommand: 'pnpm install', buildCommand: 'pnpm build' });
+      await kit.start.execute({ project: 'shop', mode: 'bundled', rebuild: true });
+      expect(kit.processes.started[0].options.command).toBe('pnpm install');
       kit.processes.started[0].exit(0);
+      await rs.waitFor(() => expect(kit.processes.started).toHaveLength(2));
+      kit.processes.started[1].exit(0);
       await rs.waitFor(() => expect(kit.sessions.state('/workspaces/shop', 'shop', 'bundled').status).toBe('running'));
 
       await kit.start.execute({ project: 'shop', mode: 'bundled', rebuild: true });
 
-      expect(kit.processes.started).toHaveLength(2);
+      expect(kit.processes.started).toHaveLength(3);
+      expect(kit.processes.started[2].options.command).toBe('pnpm build');
     });
   });
 
@@ -130,7 +184,19 @@ describe('the preview use cases', () => {
 
       await expect(kit.get.execute({ project: 'shop' })).resolves.toEqual({
         ok: true,
-        view: { folder: '/workspaces/shop', project: 'shop', mode: 'dev', revision: 0, status: 'stopped', devCommand: DEV_COMMAND, buildCommand: 'pnpm build', outputDir: 'dist' },
+        view: {
+          folder: '/workspaces/shop',
+          project: 'shop',
+          mode: 'dev',
+          revision: 0,
+          status: 'stopped',
+          setupCommand: null,
+          devCommand: DEV_COMMAND,
+          buildCommand: 'pnpm build',
+          outputDir: 'dist',
+          workingDir: null,
+          recordedBy: null,
+        },
       });
     });
 

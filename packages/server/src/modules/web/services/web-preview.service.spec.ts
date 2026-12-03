@@ -34,7 +34,21 @@ describe('WebPreviewService', () => {
   it('should answer a get with the state of the project', async () => {
     await service.handle(requester, { type: 'preview.get', project: 'shop' });
 
-    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'stopped', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null }]);
+    expect(requester.sent).toEqual([
+      {
+        type: 'preview.state',
+        project: 'shop',
+        status: 'stopped',
+        setupCommand: null,
+        devCommand: DEV_COMMAND,
+        mode: 'dev',
+        revision: 0,
+        buildCommand: null,
+        outputDir: null,
+        workingDir: null,
+        recordedBy: null,
+      },
+    ]);
     expect(other.sent).toEqual([]);
   });
 
@@ -42,8 +56,22 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(1));
 
-    expect(other.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null }]);
-    expect(requester.sent).toContainEqual({ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null });
+    const expected = {
+      type: 'preview.state',
+      project: 'shop',
+      status: 'starting',
+      phase: 'start',
+      setupCommand: null,
+      devCommand: DEV_COMMAND,
+      mode: 'dev',
+      revision: 0,
+      buildCommand: null,
+      outputDir: null,
+      workingDir: null,
+      recordedBy: null,
+    };
+    expect(other.sent).toEqual([expected]);
+    expect(requester.sent).toContainEqual(expected);
   });
 
   it('should tell every connection what failed, with the output', async () => {
@@ -58,11 +86,14 @@ describe('WebPreviewService', () => {
       status: 'failed',
       error: 'The dev server stopped with exit code 2 before the preview was ready',
       logs: ['boom'],
+      setupCommand: null,
       devCommand: DEV_COMMAND,
       mode: 'dev',
       revision: 0,
       buildCommand: null,
       outputDir: null,
+      workingDir: null,
+      recordedBy: null,
     });
   });
 

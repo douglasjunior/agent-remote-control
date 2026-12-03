@@ -5,6 +5,7 @@ import type {
   ArtifactAccess,
   DelegationContract,
   IAgentRegistryPort,
+  ProjectAccess,
 } from '../../orchestrator/ports/agent-registry.port.js';
 import { INITIAL_AGENT_DEFINITIONS } from '../constants/initial-agents.constant.js';
 import type { AgentDefinition } from '../models/agent-definition.model.js';
@@ -57,6 +58,10 @@ export class AgentRegistryService implements IAgentRegistryPort {
 
   getArtifactAccess(agentRole: string): ArtifactAccess {
     return this.getDefinition(agentRole)?.artifacts ?? READ_TASKS_ONLY;
+  }
+
+  getProjectAccess(agentRole: string): ProjectAccess {
+    return this.getDefinition(agentRole)?.projects ?? {};
   }
 
   getReentryNote(agentRole: string, agentInterface: AgentInterface): string {

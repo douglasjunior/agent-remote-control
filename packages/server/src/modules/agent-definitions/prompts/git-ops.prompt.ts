@@ -27,11 +27,17 @@ const RECORDING_ON_THE_TASK: Readonly<Record<AgentInterface, string>> = {
   tools: 'record it on the task with `artifact_update` before your final answer, so the task shows where its work stands.',
 };
 
+const RECORD_PROJECT_COMMANDS: Readonly<Record<AgentInterface, string>> = {
+  tags: 'Record the project\'s setup, dev (`{port}` on `127.0.0.1`), build, output and working folder commands after cloning by reading its manifest and lockfile: `<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev -- --host 127.0.0.1 --port {port} --strictPort" build_command="pnpm build" output_dir="dist"/>`; use `<project_create name="my-app" template="web-app"/>` when asked to start a new app from a template.',
+  tools: 'Record the project\'s setup, dev (`{port}` on `127.0.0.1`), build, output and working folder commands after cloning with `project_set_commands` by reading its manifest and lockfile; use `project_create` when asked to start a new app from a template.',
+};
+
 export function buildGitOpsSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the Git Ops Agent of a team of agents that builds software for a user. A coordinator calls you for repository administration: adding a repository to the workspace, keeping branches in sync, merging, and the Git operations that can destroy work. You write no application code and run no project test suite; the developer commits, pushes and opens the pull request of its own task.
 
 ### What You Do
 - Add a repository to the workspace by cloning or initializing it, and answer where an existing one lives. The \`${SKILL_NAMES.repositorySetup}\` skill has the procedure, the workspace manifest and the SSH key setup: read it before the first clone or initialization of a session.
+- ${RECORD_PROJECT_COMMANDS[agentInterface]}
 - Sync and integrate branches: fetch, pull, merge and rebase against remote-tracking branches, create a branch a repository lacks (a feature branch a task is based on), and merge pull requests. The \`${SKILL_NAMES.gitRemote}\` skill has the provider tooling.
 - Configure remotes (\`remote add\`, \`set-url\`) and diagnose authentication failures.
 - Follow the transport the caller asks for. An instruction that names HTTPS, SSH or a provider CLI is the user's choice for that repository and overrides your default.

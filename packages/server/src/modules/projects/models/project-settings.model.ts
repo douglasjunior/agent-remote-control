@@ -8,6 +8,17 @@ export type ProjectSettings = {
   readonly buildCommand: string | null;
   /** The folder the build writes the files the bundled preview serves, relative to the project folder. */
   readonly outputDir: string | null;
+  /** The subfolder of the project where the commands run, relative to the project folder; `null` for the root. */
+  readonly workingDir: string | null;
+  /** Who recorded the commands (`template`, `user`, or an agent role name). */
+  readonly recordedBy: string | null;
 };
 
-export const EMPTY_PROJECT_SETTINGS: ProjectSettings = { setupCommand: null, devCommand: null, buildCommand: null, outputDir: null };
+export const EMPTY_PROJECT_SETTINGS: ProjectSettings = {
+  setupCommand: null,
+  devCommand: null,
+  buildCommand: null,
+  outputDir: null,
+  workingDir: null,
+  recordedBy: null,
+};

@@ -44,27 +44,55 @@ export function FailureAlert({ view, what }: { readonly view: PreviewView | null
   );
 }
 
+function recordedLabel(recordedBy: string): string {
+  if (recordedBy === 'template') {
+    return 'Last changed by the project template';
+  }
+  return recordedBy === 'user' ? 'Last changed by you' : `Last changed by ${recordedBy}`;
+}
+
+function RecordedBy({ view }: { readonly view: PreviewView | null }) {
+  return view?.recordedBy ? <p className="text-xs text-muted-foreground">{recordedLabel(view.recordedBy)}</p> : null;
+}
+
 /** The dev command of the project, which the preview runs with `{port}` replaced by the port it picks. */
 export function CommandForm({ view, onStart }: {
   readonly view: PreviewView | null;
-  readonly onStart: (command?: string) => void;
+  readonly onStart: (options: { setupCommand?: string | null; command?: string }) => void;
 }) {
   const saved = view?.devCommand ?? '';
+  const savedSetup = view?.setupCommand ?? '';
   const [draft, setDraft] = useState(saved);
-  const [seen, setSeen] = useState(saved);
-  if (saved !== seen) {
-    setSeen(saved);
+  const [setup, setSetup] = useState(savedSetup);
+  const [seen, setSeen] = useState(`${saved}\n${savedSetup}`);
+  if (`${saved}\n${savedSetup}` !== seen) {
+    setSeen(`${saved}\n${savedSetup}`);
     setDraft(saved);
+    setSetup(savedSetup);
   }
   const command = draft.trim();
+  const setupCommand = setup.trim();
+  const location = view?.workingDir ? `Runs in ${view.workingDir}` : 'Runs in the project folder';
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onStart(command !== saved ? command : undefined);
+    onStart({
+      ...(setupCommand !== savedSetup && { setupCommand: setupCommand === '' ? null : setupCommand }),
+      ...(command !== saved && { command }),
+    });
   };
 
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-2">
+      <RecordedBy view={view} />
+      <Label htmlFor="preview-dev-setup-command" className="text-xs text-muted-foreground">Setup command (optional)</Label>
+      <Input
+        id="preview-dev-setup-command"
+        value={setup}
+        onChange={event => setSetup(event.target.value)}
+        placeholder="pnpm install"
+        className="font-mono text-xs"
+      />
       <Label htmlFor="preview-command" className="text-xs text-muted-foreground">Dev command</Label>
       <Input
         id="preview-command"
@@ -74,7 +102,8 @@ export function CommandForm({ view, onStart }: {
         className="font-mono text-xs"
       />
       <p className="text-xs text-muted-foreground">
-        Runs in the project folder. Put
+        {location}
+        . Put
         {' '}
         <code>{'{port}'}</code>
         {' '}
@@ -88,24 +117,30 @@ export function CommandForm({ view, onStart }: {
 /** The build command of the project and the folder it writes, which the bundled preview builds and serves. */
 export function BuildForm({ view, onStart }: {
   readonly view: PreviewView | null;
-  readonly onStart: (options: { buildCommand?: string; outputDir?: string }) => void;
+  readonly onStart: (options: { setupCommand?: string | null; buildCommand?: string; outputDir?: string }) => void;
 }) {
+  const savedSetup = view?.setupCommand ?? '';
   const savedCommand = view?.buildCommand ?? '';
   const savedOutput = view?.outputDir ?? 'dist';
+  const [setup, setSetup] = useState(savedSetup);
   const [command, setCommand] = useState(savedCommand);
   const [output, setOutput] = useState(savedOutput);
-  const [seen, setSeen] = useState(`${savedCommand}\n${savedOutput}`);
-  if (seen !== `${savedCommand}\n${savedOutput}`) {
-    setSeen(`${savedCommand}\n${savedOutput}`);
+  const [seen, setSeen] = useState(`${savedSetup}\n${savedCommand}\n${savedOutput}`);
+  if (seen !== `${savedSetup}\n${savedCommand}\n${savedOutput}`) {
+    setSeen(`${savedSetup}\n${savedCommand}\n${savedOutput}`);
+    setSetup(savedSetup);
     setCommand(savedCommand);
     setOutput(savedOutput);
   }
+  const setupCommand = setup.trim();
   const buildCommand = command.trim();
   const outputDir = output.trim();
+  const location = view?.workingDir ? `Runs in ${view.workingDir}` : 'Runs in the project folder';
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onStart({
+      ...(setupCommand !== savedSetup && { setupCommand: setupCommand === '' ? null : setupCommand }),
       ...(buildCommand !== savedCommand && { buildCommand }),
       ...(outputDir !== (view?.outputDir ?? '') && outputDir !== '' && { outputDir }),
     });
@@ -113,6 +148,15 @@ export function BuildForm({ view, onStart }: {
 
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-2">
+      <RecordedBy view={view} />
+      <Label htmlFor="preview-build-setup-command" className="text-xs text-muted-foreground">Setup command (optional)</Label>
+      <Input
+        id="preview-build-setup-command"
+        value={setup}
+        onChange={event => setSetup(event.target.value)}
+        placeholder="pnpm install"
+        className="font-mono text-xs"
+      />
       <Label htmlFor="preview-build-command" className="text-xs text-muted-foreground">Build command</Label>
       <Input
         id="preview-build-command"
@@ -129,7 +173,10 @@ export function BuildForm({ view, onStart }: {
         placeholder="dist"
         className="font-mono text-xs"
       />
-      <p className="text-xs text-muted-foreground">Runs in the project folder; the folder it writes holds the page the preview shows.</p>
+      <p className="text-xs text-muted-foreground">
+        {location}
+        ; the folder it writes holds the page the preview shows.
+      </p>
       <Button type="submit" disabled={buildCommand === '' || outputDir === ''}>Build and start preview</Button>
     </form>
   );

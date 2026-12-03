@@ -32,7 +32,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
 
 ## Creation
 
-`CreateProjectFromTemplateUseCase.execute({ template, name })`:
+`CreateProjectFromTemplateUseCase.execute({ template, name, runSetup? })`:
 
 1. The folder name is `projectSlug(name)` (lower case, accents removed, anything else a single dash); a name with no
    letter or number, or a folder that `listProjectFolders` already shows, is refused.
@@ -42,8 +42,8 @@ uses for it (`projects.list`, an artifact's `projectName`).
    local identity (`Agent Remote Control`, an `.invalid` address) only for the `user.name` or `user.email` git does not
    already have, and commits everything once with `commit.gpgsign` off. The commit or the settings write failing
    removes the folder.
-4. The project settings are saved with the template's commands.
-5. `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder, with `CI=true`
+4. The project settings are saved with the template's commands (`workingDir: null`, `recordedBy: 'template'`).
+5. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder, with `CI=true`
    and a 10 minute limit. A failure does not remove the project: the result is `{ ok: true, project, setupError }` with the
    end of the output, and the command stays in the settings to run again.
 
@@ -52,15 +52,16 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 ## Project settings
 
 `IProjectSettingsPort` (`SqliteProjectSettingsAdapter`, table `project_settings`: `project`, `setup_command`, `dev_command`,
-`build_command`, `output_dir`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
+`build_command`, `output_dir`, `working_dir`, `recorded_by`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
 `save(project, change)`, which changes only the fields given in one `SqliteTransactionService.run`.
 
-- `setupCommand` is what a task folder runs to become ready to work in; the task-folder work reads it here, never a
+- `setupCommand` is what the preview runs before starting/building and what a task folder runs to become ready to work in; the task-folder work reads it here, never a
   package manager guessed from a lockfile.
-- `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. Only a template or the user sets it.
-- `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to the project, that the
-  build writes. A template sets both; for any other project the user gives them.
-- The module exports `IProjectSettingsPort`, so the preview and the worktree work import `ProjectsModule`.
+- `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. A template, the user, or an agent with `setCommands` sets it.
+- `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to `workingDir` (or the project root), that the
+  build writes. A template, the user, or an agent with `setCommands` sets them.
+- `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `recordedBy` tracks who set them (`template`, `user`, or the agent role name).
+- The module exports `IProjectSettingsPort` and `CreateProjectFromTemplateUseCase`, so the preview, orchestrator and worktree work import `ProjectsModule`.
 
 ## Web channel and web app
 

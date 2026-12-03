@@ -18,4 +18,10 @@ export class ProjectSettingsEntity {
 
   @Column({ name: 'output_dir', type: 'text', nullable: true })
   outputDir: string | null;
+
+  @Column({ name: 'working_dir', type: 'text', nullable: true })
+  workingDir: string | null;
+
+  @Column({ name: 'recorded_by', type: 'text', nullable: true })
+  recordedBy: string | null;
 }

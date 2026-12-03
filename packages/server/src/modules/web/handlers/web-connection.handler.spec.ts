@@ -427,7 +427,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([
-        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, devCommand: null, buildCommand: null, outputDir: null },
+        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, setupCommand: null, devCommand: null, buildCommand: null, outputDir: null, workingDir: null, recordedBy: null },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: expect.stringContaining('no dev command') },
       ]);

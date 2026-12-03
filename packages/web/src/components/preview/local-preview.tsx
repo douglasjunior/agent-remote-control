@@ -65,14 +65,14 @@ export function LocalPreview({ id, conversationId, projects, tasks }: {
       {choice !== null && status === 'starting' && (
         <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-          Starting the dev server…
+          {view?.phase === 'setup' ? 'Installing dependencies…' : 'Starting the dev server…'}
         </div>
       )}
       {choice !== null && !live && (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           {status === 'failed' && <FailureAlert view={view} what="dev server" />}
           {refusal !== null && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
-          <CommandForm key={choice.value} view={view} onStart={command => start(command === undefined ? {} : { command })} />
+          <CommandForm key={choice.value} view={view} onStart={start} />
         </div>
       )}
     </Shell>

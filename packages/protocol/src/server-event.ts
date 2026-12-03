@@ -9,7 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewStatusSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewPhaseSchema, previewStatusSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -124,13 +124,17 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     task: previewTaskSchema.optional(),
     mode: previewModeSchema,
     status: previewStatusSchema,
+    phase: previewPhaseSchema.optional(),
     url: z.string().optional(),
     revision: z.number().int().nonnegative(),
     error: z.string().optional(),
     logs: z.array(z.string()).optional(),
+    setupCommand: z.string().nullable(),
     devCommand: z.string().nullable(),
     buildCommand: z.string().nullable(),
     outputDir: z.string().nullable(),
+    workingDir: z.string().nullable(),
+    recordedBy: z.string().nullable(),
   }),
   /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
   z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),

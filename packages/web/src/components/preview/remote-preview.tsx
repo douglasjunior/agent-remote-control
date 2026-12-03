@@ -62,7 +62,7 @@ export function RemotePreview({ id, conversationId, projects, tasks }: {
       {host.status === 'ready' && host.host !== null && choice === null && <Notice>There is no project yet. Create one from the home screen to preview it here.</Notice>}
       {host.status === 'ready' && host.host !== null && choice !== null && (
         <>
-          {starting && <Loading text={mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…'} />}
+          {starting && <Loading text={view?.phase === 'setup' ? 'Installing dependencies…' : mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…'} />}
           {running && (
             <RemoteFrame
               key={choice.value + mode}
@@ -80,7 +80,7 @@ export function RemotePreview({ id, conversationId, projects, tasks }: {
               {refusal !== null && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
               {mode === 'bundled'
                 ? <BuildForm key={choice.value} view={view} onStart={start} />
-                : <CommandForm key={choice.value} view={view} onStart={command => start(command === undefined ? {} : { command })} />}
+                : <CommandForm key={choice.value} view={view} onStart={start} />}
             </div>
           )}
         </>

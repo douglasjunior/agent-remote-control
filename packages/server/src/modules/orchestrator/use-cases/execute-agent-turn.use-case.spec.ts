@@ -9,6 +9,8 @@ import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import type { InMemoryArtifactStoreFake } from '../../artifacts/testing/in-memory-artifact-store.fake.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
@@ -25,6 +27,7 @@ import {
   type ArtifactAccess,
   type DelegationContract,
   IAgentRegistryPort,
+  type ProjectAccess,
 } from '../ports/agent-registry.port.js';
 import { buildBoardCheckPrompt } from '../prompts/board.prompt.js';
 import { buildPreviousTurnPrompt } from '../prompts/previous-turn.prompt.js';
@@ -91,6 +94,7 @@ class StubAgentRegistryPort implements IAgentRegistryPort {
   );
 
   getArtifactAccess = rs.fn((_role: string): ArtifactAccess => ({ scope: 'task', sections: [], fields: [] }));
+  getProjectAccess = rs.fn((_role: string): ProjectAccess => ({}));
   getReentryNote = rs.fn().mockReturnValue('');
   isSystemPromptEveryTurn = rs.fn().mockReturnValue(false);
 }
@@ -198,7 +202,9 @@ describe('ExecuteAgentTurnUseCase', () => {
     ({ service: artifacts, store: artifactStore } = createArtifactsService({ conversationId: 'conv-1' }));
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
-    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService());
+    const projectSettings = new StubProjectSettingsPort();
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort);
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);
     const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);

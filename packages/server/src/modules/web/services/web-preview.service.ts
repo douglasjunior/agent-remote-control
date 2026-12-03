@@ -69,8 +69,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
 
   private async broadcast(state: PreviewState): Promise<void> {
     try {
-      const { devCommand, buildCommand, outputDir } = await this.projectSettings.get(state.project);
-      this.registry.broadcast(toEvent({ ...state, devCommand, buildCommand, outputDir }));
+      const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy } = await this.projectSettings.get(state.project);
+      this.registry.broadcast(toEvent({ ...state, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }));
     } catch (error) {
       this.logger.error(`preview_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -95,12 +95,16 @@ function toEvent(view: PreviewView): ServerEvent {
     ...(view.task !== undefined && { task: view.task }),
     mode: view.mode,
     status: view.status,
+    ...(view.phase !== undefined && { phase: view.phase }),
     ...(view.url !== undefined && { url: view.url }),
     revision: view.revision,
     ...(view.error !== undefined && { error: view.error }),
     ...(view.logs !== undefined && { logs: [...view.logs] }),
+    setupCommand: view.setupCommand,
     devCommand: view.devCommand,
     buildCommand: view.buildCommand,
     outputDir: view.outputDir,
+    workingDir: view.workingDir,
+    recordedBy: view.recordedBy,
   };
 }
