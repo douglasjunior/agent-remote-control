@@ -79,6 +79,18 @@ describe('WebAppModule', () => {
     expect(asset.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('should let the push worker take a scope under /push/ and never serve it stale', async () => {
+    rs.stubEnv('P2P_WEB_DIR', webDir);
+    writeFileSync(join(webDir, 'push-sw.js'), 'self.skipWaiting();');
+    const server = await startApp();
+
+    const worker = await request(server).get('/push-sw.js');
+    const asset = await request(server).get('/assets/app.js');
+
+    expect(worker.headers).toMatchObject({ 'service-worker-allowed': '/push/', 'cache-control': 'no-cache' });
+    expect(asset.headers['service-worker-allowed']).toBeUndefined();
+  });
+
   it('should allow no inline script when the web app is not served', async () => {
     rs.stubEnv('P2P_WEB_DIR', '');
     const server = await startApp();

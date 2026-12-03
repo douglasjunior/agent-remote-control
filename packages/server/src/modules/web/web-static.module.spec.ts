@@ -64,6 +64,17 @@ describe('WebStaticModule', () => {
     expect(response.text).toBe('<html>arc</html>');
   });
 
+  it('should let the push worker take a scope under /push/ and never serve it stale', async () => {
+    writeFileSync(join(webDir, 'push-sw.js'), 'self.skipWaiting();');
+    const server = await startApp();
+
+    const worker = await request(server).get('/push-sw.js');
+    const asset = await request(server).get('/assets/app.js');
+
+    expect(worker.headers).toMatchObject({ 'service-worker-allowed': '/push/', 'cache-control': 'no-cache' });
+    expect(asset.headers['service-worker-allowed']).toBeUndefined();
+  });
+
   it('should leave the server routes to Nest', async () => {
     const server = await startApp();
 

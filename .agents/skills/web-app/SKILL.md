@@ -29,6 +29,7 @@ packages/web/src/
 ├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
+├── push/                    # push notifications of this device: the worker scope and registration, the subscription to the host's key, usePushNotifications
 ├── theme/                   # ThemeProvider and useTheme (light, dark, system)
 ├── pages/                   # route-level screens and HostsHomePage, the home of the p2p build
 ├── test/                    # FakeServerConnection, renderApp, feed providers, fixtures
@@ -36,6 +37,7 @@ packages/web/src/
 │   ├── agent/               # AgentMark: the round lens with an animated glyph per role
 │   ├── squad/               # SquadPanel (right panel), Station, spine and motion hooks, squad status
 │   ├── usage/               # UsageIndicator (header), UsagePanel, useAgentQuota, quota levels
+│   ├── push/                # PushNotificationsControl, the "Notify me on this device" button of the General section
 │   ├── auth/                # AgentAuthProvider (state and toasts), AgentLogins (Agents section), AgentLoginCard, useAgentAuthStatus
 │   ├── artifacts/           # ArtifactBoard (list and kanban), ArtifactPane and ArtifactDetail, create dialog, properties, ProjectsSelect (the multi-select of projects), activity
 │   ├── skills/              # SkillList, SkillDetail, SkillRoles and the skill prompts
@@ -105,6 +107,10 @@ packages/web/src/
   `token` fragment parameter into storage; `takeFragmentParam` removes the parameter it reads with
   `history.replaceState` and keeps the others. Every storage access is wrapped in `try/catch`.
 - Rsbuild proxies `/ws` and `/health` to the server in `dev` and `preview` with `changeOrigin: false` (Rsbuild defaults it to `true`), so the server's origin check sees a same-origin request; the target port is the `PORT` of the root `.env` (default `3000`). In the `p2p` env mode it proxies `/signal` to the p2p-server on port 3100 instead. nginx proxies the same path in production.
+
+## Static files and push
+
+`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker. Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 

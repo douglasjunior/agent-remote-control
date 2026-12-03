@@ -55,7 +55,7 @@ the drafts, the saving state and the Discord test above the sections, so a draft
 
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`), then `GROUP_SECTIONS` (`discord`, `agents`), and
   anything else, including a group a newer server adds, goes to `advanced`.
-  - **General**: the language.
+  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language and `PUSH_ENABLED`.
   - **Agents**: the logins of the agent CLIs (see [agent-logins.md](agent-logins.md)) as a "Logins" block above the
     "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
