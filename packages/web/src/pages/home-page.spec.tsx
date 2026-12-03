@@ -219,7 +219,7 @@ describe('HomePage', () => {
         conversations: [
           conversation('c1', 'First', hoursAgo(3)),
           conversation('arch', 'Archived one', hoursAgo(4), AT),
-          ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7'].map(id => conversation(id, `Title ${id}`, hoursAgo(5))),
+          ...['c2', 'c3', 'c4', 'c5', 'c6', 'c7'].map((id, index) => conversation(id, `Title ${id}`, hoursAgo(5 + index))),
         ],
       });
 
