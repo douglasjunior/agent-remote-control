@@ -2,9 +2,9 @@ import { Logger } from '@nestjs/common';
 
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import type { PreviewState } from '../models/preview-state.model.js';
-import { StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
+import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 
-import { PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
+import { BUILD_TIMEOUT_MS, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -13,6 +13,7 @@ const COMMAND = 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort';
 describe('PreviewSessionsService', () => {
   let processes: StubPreviewProcessPort;
   let network: StubPreviewNetworkPort;
+  let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
   let service: PreviewSessionsService;
   let changes: PreviewState[];
@@ -21,8 +22,9 @@ describe('PreviewSessionsService', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     processes = new StubPreviewProcessPort();
     network = new StubPreviewNetworkPort();
+    bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: 10_000 });
-    service = new PreviewSessionsService(processes, network, settings);
+    service = new PreviewSessionsService(processes, network, bundles, settings);
     changes = [];
     service.onChange(state => changes.push(state));
   });
@@ -36,54 +38,58 @@ describe('PreviewSessionsService', () => {
 
   async function startRunning(): Promise<void> {
     network.listening.add(5200);
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     await rs.advanceTimersByTimeAsync(0);
   }
 
   it('should start the command in the folder on a free port and report it starting', async () => {
-    const state = await service.start(FOLDER, 'shop', COMMAND);
+    const state = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
-    expect(state).toEqual({ folder: FOLDER, project: 'shop', status: 'starting' });
+    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'starting' });
     expect(processes.started).toHaveLength(1);
     expect(processes.started[0].options).toEqual({ directory: FOLDER, command: 'pnpm dev -- --host 127.0.0.1 --port 5200 --strictPort', port: 5200 });
   });
 
   it('should report it running at its loopback URL once the port answers', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
     expect(service.state(FOLDER, 'shop').status).toBe('starting');
 
     network.listening.add(5200);
     await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
 
-    expect(service.state(FOLDER, 'shop')).toEqual({ folder: FOLDER, project: 'shop', status: 'running', url: 'http://127.0.0.1:5200' });
+    expect(service.state(FOLDER, 'shop')).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'running', url: 'http://127.0.0.1:5200' });
     expect(statuses()).toEqual(['starting', 'running']);
+    expect(service.devPort(FOLDER)).toBe(5200);
+    expect(service.bundleDirectory(FOLDER)).toBeUndefined();
   });
 
   it('should keep one preview per folder and answer a second start with the one it has', async () => {
     await startRunning();
 
-    const again = await service.start(FOLDER, 'shop', COMMAND);
+    const again = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     expect(again.status).toBe('running');
     expect(processes.started).toHaveLength(1);
   });
 
   it('should run the previews of two folders side by side on their own ports', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
-    await service.start('/workspaces/blog', 'blog', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    await service.start({ folder: '/workspaces/blog', project: 'blog', command: COMMAND });
 
     expect(processes.started.map(process => process.options.port)).toEqual([5200, 5201]);
   });
 
   it('should fail with the last lines of the output when the process ends before it answers', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     processes.started[0].print('\u001B[31merror\u001B[0m: port in use\r\nretrying\n');
 
     processes.started[0].exit(1);
 
     expect(service.state(FOLDER, 'shop')).toEqual({
       folder: FOLDER,
+      mode: 'dev',
+      revision: 0,
       project: 'shop',
       status: 'failed',
       error: 'The dev server stopped with exit code 1 before the preview was ready',
@@ -92,7 +98,7 @@ describe('PreviewSessionsService', () => {
   });
 
   it('should keep only the last twenty lines of a long output', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     processes.started[0].print(Array.from({ length: 50 }, (_, index) => `line ${index}`).join('\n'));
 
     processes.started[0].exit(null);
@@ -112,7 +118,7 @@ describe('PreviewSessionsService', () => {
   });
 
   it('should fail and stop the process when the port never answers', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     await rs.advanceTimersByTimeAsync(START_TIMEOUT_MS + READY_POLL_INTERVAL_MS);
 
@@ -123,7 +129,7 @@ describe('PreviewSessionsService', () => {
   it('should fail when no port can be found', async () => {
     network.findError = new Error('no port');
 
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', error: 'The preview could not start: no port' });
     expect(processes.started).toHaveLength(0);
@@ -132,16 +138,16 @@ describe('PreviewSessionsService', () => {
   it('should describe a failure that is not an error', async () => {
     network.findError = 'denied' as unknown as Error;
 
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     expect(service.state(FOLDER, 'shop').error).toBe('The preview could not start: denied');
   });
 
   it('should start again after a failure', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     processes.started[0].exit(1);
 
-    const state = await service.start(FOLDER, 'shop', COMMAND);
+    const state = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     expect(state.status).toBe('starting');
     expect(processes.started).toHaveLength(2);
@@ -152,14 +158,14 @@ describe('PreviewSessionsService', () => {
 
     const state = await service.stop(FOLDER, 'shop');
 
-    expect(state).toEqual({ folder: FOLDER, project: 'shop', status: 'stopped' });
+    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped' });
     expect(processes.started[0].stopped).toBe(true);
     expect(service.state(FOLDER, 'shop').status).toBe('stopped');
     expect(statuses()).toEqual(['starting', 'running', 'stopped']);
   });
 
   it('should answer a stop of a folder without a preview as stopped, saying nothing', async () => {
-    await expect(service.stop(FOLDER, 'shop')).resolves.toEqual({ folder: FOLDER, project: 'shop', status: 'stopped' });
+    await expect(service.stop(FOLDER, 'shop')).resolves.toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped' });
     expect(changes).toEqual([]);
   });
 
@@ -177,7 +183,7 @@ describe('PreviewSessionsService', () => {
     network.holdFind = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const starting = service.start(FOLDER, 'shop', COMMAND);
+    const starting = service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     await service.stop(FOLDER, 'shop');
     release();
@@ -188,7 +194,7 @@ describe('PreviewSessionsService', () => {
   });
 
   it('should not report running for a preview stopped while the port was being probed', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     await service.stop(FOLDER, 'shop');
     network.listening.add(5200);
@@ -229,7 +235,7 @@ describe('PreviewSessionsService', () => {
 
   it('should ignore a touch of a preview that is not running', async () => {
     service.touch(FOLDER);
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     service.touch(FOLDER);
 
@@ -237,8 +243,8 @@ describe('PreviewSessionsService', () => {
   });
 
   it('should stop every preview when the server shuts down', async () => {
-    await service.start(FOLDER, 'shop', COMMAND);
-    await service.start('/workspaces/blog', 'blog', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    await service.start({ folder: '/workspaces/blog', project: 'blog', command: COMMAND });
 
     await service.onModuleDestroy();
 
@@ -257,12 +263,150 @@ describe('PreviewSessionsService', () => {
     const heard: string[] = [];
     const leave = service.onChange(state => heard.push(state.status));
 
-    await service.start(FOLDER, 'shop', COMMAND);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     leave();
     await service.stop(FOLDER, 'shop');
 
     expect(heard).toEqual(['starting']);
     expect(statuses()).toEqual(['starting', 'stopped']);
     expect(error).toHaveBeenCalledWith('preview_listener_failed: boom');
+  });
+  describe('a task folder', () => {
+    const TASK = { conversationId: 'web-1', taskId: 'T-3' };
+    const TASK_FOLDER = '/workspaces/.worktrees/web-1/T-3';
+
+    it('should run beside the project folder and carry its task', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+      const state = await service.start({ folder: TASK_FOLDER, project: 'shop', task: TASK, command: COMMAND });
+
+      expect(state).toEqual({ folder: TASK_FOLDER, project: 'shop', task: TASK, mode: 'dev', revision: 0, status: 'starting' });
+      expect(processes.started.map(process => process.options.port)).toEqual([5200, 5201]);
+      expect(service.state(TASK_FOLDER, 'shop', 'dev', TASK).task).toEqual(TASK);
+    });
+
+    it('should answer a stop with the task it was started for', async () => {
+      await service.start({ folder: TASK_FOLDER, project: 'shop', task: TASK, command: COMMAND });
+
+      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK)).resolves.toMatchObject({ task: TASK, status: 'stopped' });
+      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK)).resolves.toMatchObject({ task: TASK, status: 'stopped' });
+    });
+  });
+
+  describe('a bundled preview', () => {
+    const BUILD = 'pnpm build';
+    const DIST = `${FOLDER}/dist`;
+    const request = { folder: FOLDER, project: 'shop', command: BUILD, mode: 'bundled', outputDir: 'dist' } as const;
+
+    it('should run the build and report it running with its first revision once it wrote the entry page', async () => {
+      bundles.entries.add(DIST);
+
+      const state = await service.start(request);
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(state.status).toBe('starting');
+      expect(processes.started[0].options).toMatchObject({ directory: FOLDER, command: BUILD });
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ mode: 'bundled', status: 'running', revision: 1 });
+      expect(service.bundleDirectory(FOLDER)).toBe(DIST);
+      expect(service.devPort(FOLDER)).toBeUndefined();
+    });
+
+    it('should keep a dev preview and a bundled one of the same folder apart', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+      await service.start(request);
+
+      expect(processes.started).toHaveLength(2);
+      expect(service.state(FOLDER, 'shop', 'dev').mode).toBe('dev');
+      expect(service.state(FOLDER, 'shop', 'bundled').mode).toBe('bundled');
+    });
+
+    it('should fail with the output when the build fails', async () => {
+      await service.start(request);
+      processes.started[0].print('error TS2322');
+      processes.started[0].exit(2);
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'failed', error: 'The build stopped with exit code 2', logs: ['error TS2322'] });
+    });
+
+    it('should fail when a signal ended the build', async () => {
+      await service.start(request);
+      processes.started[0].exit(null);
+
+      expect(service.state(FOLDER, 'shop', 'bundled').error).toBe('The build stopped');
+    });
+
+    it('should fail when the build wrote no entry page', async () => {
+      await service.start(request);
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'failed', error: `The build wrote no index.html in ${DIST}` });
+    });
+
+    it('should fail and stop a build that does not end in time', async () => {
+      await service.start(request);
+
+      await rs.advanceTimersByTimeAsync(BUILD_TIMEOUT_MS);
+
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'failed', error: 'The build did not end within 10 minutes' });
+      expect(processes.started[0].stopped).toBe(true);
+    });
+
+    it('should build again on a rebuild and count another revision', async () => {
+      bundles.entries.add(DIST);
+      await service.start(request);
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      const state = await service.start({ ...request, rebuild: true });
+      expect(state.status).toBe('starting');
+      expect(state.revision).toBe(1);
+      processes.started[1].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(2);
+      expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'running', revision: 2 });
+      expect(service.bundleDirectory(FOLDER)).toBe(DIST);
+    });
+
+    it('should not start a second build while one runs, even on a rebuild', async () => {
+      await service.start(request);
+      await service.start({ ...request, rebuild: true });
+
+      expect(processes.started).toHaveLength(1);
+    });
+
+    it('should ignore a build that ends after the preview stopped', async () => {
+      bundles.entries.add(DIST);
+      await service.start(request);
+      await service.stop(FOLDER, 'shop', 'bundled');
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop', 'bundled').status).toBe('stopped');
+    });
+
+    it('should ignore the end of a build whose preview stopped while the entry page was checked', async () => {
+      bundles.entries.add(DIST);
+      await service.start(request);
+      processes.started[0].exit(0);
+      await service.stop(FOLDER, 'shop', 'bundled');
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(changes.map(state => state.status)).toEqual(['starting', 'starting', 'stopped']);
+    });
+
+    it('should serve from the folder given when no output folder is set, and stop when idle', async () => {
+      bundles.entries.add(DIST);
+      await service.start({ folder: FOLDER, project: 'shop', command: BUILD, mode: 'bundled' });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(service.bundleDirectory(FOLDER)).toBe(DIST);
+
+      await rs.advanceTimersByTimeAsync(10_000);
+
+      expect(service.state(FOLDER, 'shop', 'bundled').status).toBe('stopped');
+      expect(service.bundleDirectory(FOLDER)).toBeUndefined();
+    });
   });
 });

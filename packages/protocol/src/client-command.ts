@@ -13,7 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
-import { devCommandInputSchema } from './preview.js';
+import { devCommandInputSchema, outputDirInputSchema, previewModeSchema, previewTaskSchema } from './preview.js';
 import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -71,11 +71,29 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('projects.list') }),
   /** Creates a project folder in the workspace from a template; the answer is a `project.result`, and a `projects.list` goes to every connection. */
   z.object({ type: z.literal('project.create'), requestId: z.string(), template: projectTemplateIdSchema, name: projectNameInputSchema }),
-  /** Asks for the state of the project's preview; the server also takes it as a sign that someone is still looking. */
-  z.object({ type: z.literal('preview.get'), project: z.string().min(1) }),
-  /** Starts the project's dev server; `command` is the dev command the user sets (`{port}` stands for the port), kept for the project. */
-  z.object({ type: z.literal('preview.start'), project: z.string().min(1), command: devCommandInputSchema.optional() }),
-  z.object({ type: z.literal('preview.stop'), project: z.string().min(1) }),
+  /**
+   * Asks for the state of a preview and takes it as a sign that someone is still looking. The preview is of the project
+   * folder, or of the folder of `task` when given; `mode` is `dev` when left out.
+   */
+  z.object({ type: z.literal('preview.get'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  /**
+   * Starts a preview. `command` is the dev command the user sets (`{port}` stands for the port); `buildCommand` and
+   * `outputDir` are what a bundled preview builds and serves. Each is kept for the project.
+   */
+  z.object({
+    type: z.literal('preview.start'),
+    project: z.string().min(1),
+    task: previewTaskSchema.optional(),
+    mode: previewModeSchema.optional(),
+    command: devCommandInputSchema.optional(),
+    buildCommand: devCommandInputSchema.optional(),
+    outputDir: outputDirInputSchema.optional(),
+  }),
+  z.object({ type: z.literal('preview.stop'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  /** Builds a bundled preview again, which is how its page shows the changes made since the last build. */
+  z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional() }),
+  /** Asks which tasks of the conversation have a folder to preview. */
+  z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),

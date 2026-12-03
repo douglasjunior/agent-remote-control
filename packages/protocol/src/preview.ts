@@ -6,3 +6,19 @@ export const devCommandInputSchema = z.string().trim().min(1).max(MAX_DEV_COMMAN
 
 export const previewStatusSchema = z.enum(['stopped', 'starting', 'running', 'failed']);
 export type PreviewStatus = z.infer<typeof previewStatusSchema>;
+
+export const MAX_OUTPUT_DIR_LENGTH = 200;
+/** A folder inside the project, relative to it, where a build writes the files the preview serves. */
+export const outputDirInputSchema = z.string().trim().min(1).max(MAX_OUTPUT_DIR_LENGTH)
+  .refine(path => !path.startsWith('/') && !path.split(/[\\/]/).includes('..'), 'The output folder must be inside the project');
+
+/**
+ * `dev` runs the dev server and shows it; `bundled` runs the build of the project and serves its output, which is what
+ * a remote device loads.
+ */
+export const previewModeSchema = z.enum(['dev', 'bundled']);
+export type PreviewMode = z.infer<typeof previewModeSchema>;
+
+/** A task folder of a conversation, which the server resolves itself: a client never names a path. */
+export const previewTaskSchema = z.object({ conversationId: z.string().min(1), taskId: z.string().min(1) });
+export type PreviewTask = z.infer<typeof previewTaskSchema>;

@@ -11,12 +11,7 @@ import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
-import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
-import { StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
-import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
-import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
-import { StopPreviewUseCase } from '../../preview/use-cases/stop-preview.use-case.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
@@ -98,15 +93,14 @@ describe('WebConnectionHandler', () => {
       createNodeLockedFiles(),
       new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' }),
     );
-    const projectSettings = new StubProjectSettingsPort();
-    const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubRuntimeSettings());
-    const previewTargets = new PreviewTargetService(workspace, projectSettings);
+    const previewKit = createPreviewKit();
     const previews = new WebPreviewService(
-      new GetPreviewUseCase(previewTargets, previewSessions),
-      new StartPreviewUseCase(previewTargets, previewSessions),
-      new StopPreviewUseCase(previewTargets, previewSessions),
-      previewSessions,
-      projectSettings,
+      previewKit.get,
+      previewKit.start,
+      previewKit.stop,
+      previewKit.listTasks,
+      previewKit.sessions,
+      previewKit.projectSettings,
       harness.registry,
     );
     handler = new WebConnectionHandler(
@@ -433,7 +427,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([
-        { type: 'preview.state', project: 'shop', status: 'stopped', devCommand: null },
+        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, devCommand: null, buildCommand: null, outputDir: null },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: expect.stringContaining('no dev command') },
       ]);

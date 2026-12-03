@@ -1,14 +1,6 @@
 import { Logger } from '@nestjs/common';
 
-import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
-import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
-import { StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
-import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
-import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
-import { StopPreviewUseCase } from '../../preview/use-cases/stop-preview.use-case.js';
-import { StubProjectSettingsPort } from '../../projects/testing/stub-project-ports.js';
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
+import { createPreviewKit, PREVIEW_CONVERSATION } from '../../preview/testing/create-preview-kit.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
@@ -18,33 +10,20 @@ import { WebPreviewService } from './web-preview.service.js';
 const DEV_COMMAND = 'pnpm dev -- --port {port}';
 
 describe('WebPreviewService', () => {
-  let processes: StubPreviewProcessPort;
-  let network: StubPreviewNetworkPort;
+  let kit: ReturnType<typeof createPreviewKit>;
   let requester: FakeClientConnection;
   let other: FakeClientConnection;
-  let projectSettings: StubProjectSettingsPort;
   let service: WebPreviewService;
 
   beforeEach(async () => {
-    processes = new StubPreviewProcessPort();
-    network = new StubPreviewNetworkPort();
+    kit = createPreviewKit(['shop']);
     const registry = new WebConnectionRegistryService();
     requester = new FakeClientConnection('requester');
     other = new FakeClientConnection('other');
     registry.register(requester);
     registry.register(other);
-    projectSettings = new StubProjectSettingsPort();
-    await projectSettings.save('shop', { devCommand: DEV_COMMAND });
-    const sessions = new PreviewSessionsService(processes, network, new StubRuntimeSettings());
-    const targets = new PreviewTargetService(new StubWorkspacePort(['shop']), projectSettings);
-    service = new WebPreviewService(
-      new GetPreviewUseCase(targets, sessions),
-      new StartPreviewUseCase(targets, sessions),
-      new StopPreviewUseCase(targets, sessions),
-      sessions,
-      projectSettings,
-      registry,
-    );
+    await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.sessions, kit.projectSettings, registry);
     service.onModuleInit();
   });
 
@@ -55,7 +34,7 @@ describe('WebPreviewService', () => {
   it('should answer a get with the state of the project', async () => {
     await service.handle(requester, { type: 'preview.get', project: 'shop' });
 
-    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'stopped', devCommand: DEV_COMMAND }]);
+    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'stopped', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null }]);
     expect(other.sent).toEqual([]);
   });
 
@@ -63,14 +42,14 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(1));
 
-    expect(other.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND }]);
-    expect(requester.sent).toContainEqual({ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND });
+    expect(other.sent).toEqual([{ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null }]);
+    expect(requester.sent).toContainEqual({ type: 'preview.state', project: 'shop', status: 'starting', devCommand: DEV_COMMAND, mode: 'dev', revision: 0, buildCommand: null, outputDir: null });
   });
 
   it('should tell every connection what failed, with the output', async () => {
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
-    processes.started[0].print('boom');
-    processes.started[0].exit(2);
+    kit.processes.started[0].print('boom');
+    kit.processes.started[0].exit(2);
     await rs.waitFor(() => expect(other.sent).toHaveLength(2));
 
     expect(other.sent[1]).toEqual({
@@ -80,11 +59,15 @@ describe('WebPreviewService', () => {
       error: 'The dev server stopped with exit code 2 before the preview was ready',
       logs: ['boom'],
       devCommand: DEV_COMMAND,
+      mode: 'dev',
+      revision: 0,
+      buildCommand: null,
+      outputDir: null,
     });
   });
 
   it('should tell every connection the URL once the dev server answers, and when it is stopped', async () => {
-    network.listening.add(5200);
+    kit.network.listening.add(5200);
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
@@ -106,15 +89,40 @@ describe('WebPreviewService', () => {
     const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(1));
-    const get = rs.spyOn(projectSettings, 'get').mockRejectedValueOnce(new Error('database is locked'));
+    const get = rs.spyOn(kit.projectSettings, 'get').mockRejectedValueOnce(new Error('database is locked'));
 
-    processes.started[0].exit(1);
+    kit.processes.started[0].exit(1);
     await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_broadcast_failed: database is locked'));
     await service.handle(requester, { type: 'preview.start', project: 'shop' });
     get.mockRejectedValueOnce('locked');
-    processes.started[1].exit(1);
+    kit.processes.started[1].exit(1);
     await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_broadcast_failed: locked'));
 
     expect(other.sent.filter(event => event.type === 'preview.state' && event.status === 'failed')).toEqual([]);
+  });
+
+  it('should answer a task preview command with the task, and refuse one without a folder', async () => {
+    const task = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };
+
+    await service.handle(requester, { type: 'preview.get', project: 'shop', task });
+    await service.handle(requester, { type: 'preview.start', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev' });
+
+    expect(requester.sent[0]).toMatchObject({ type: 'preview.state', project: 'shop', task, status: 'stopped' });
+    expect(requester.sent[1]).toEqual({ type: 'preview.refused', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev', reason: expect.stringContaining('no folder yet') });
+  });
+
+  it('should build a bundled preview on a rebuild, and refuse a rebuild with no build command', async () => {
+    await service.handle(requester, { type: 'preview.rebuild', project: 'shop' });
+    await kit.projectSettings.save('shop', { buildCommand: 'pnpm build' });
+    await service.handle(requester, { type: 'preview.rebuild', project: 'shop' });
+
+    expect(requester.sent[0]).toMatchObject({ type: 'preview.refused', mode: 'bundled' });
+    expect(requester.sent[1]).toMatchObject({ type: 'preview.state', mode: 'bundled', status: 'starting', buildCommand: 'pnpm build' });
+  });
+
+  it('should list the tasks of a conversation that have a folder', async () => {
+    await service.handle(requester, { type: 'preview.targets', conversationId: PREVIEW_CONVERSATION });
+
+    expect(requester.sent).toEqual([{ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: ['T-1'] }]);
   });
 });

@@ -1,3 +1,4 @@
+import type { IPreviewBundlePort, PreviewBundleFile } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort, PreviewProcessOptions } from '../ports/preview-process.port.js';
 
@@ -57,5 +58,20 @@ export class StubPreviewNetworkPort implements IPreviewNetworkPort {
 
   async isListening(port: number): Promise<boolean> {
     return this.listening.has(port);
+  }
+}
+
+export class StubPreviewBundlePort implements IPreviewBundlePort {
+  /** The directories that hold an entry page. */
+  readonly entries = new Set<string>();
+  /** The files by `directory` + URL path, as in `/workspaces/shop/dist/assets/app.js`. */
+  readonly files = new Map<string, PreviewBundleFile>();
+
+  async hasEntry(directory: string): Promise<boolean> {
+    return this.entries.has(directory);
+  }
+
+  async read(directory: string, urlPath: string): Promise<PreviewBundleFile | null> {
+    return this.files.get(`${directory}${urlPath}`) ?? null;
   }
 }

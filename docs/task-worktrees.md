@@ -228,5 +228,5 @@ in its global configuration (`spikes/cli-trust`):
 | 1 | Task folders: prepare, set-up command, release, lock per clone | Delivered (`ITaskFoldersPort` in the workspace module) |
 | 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Delivered (planner and release of the orchestrator module, `AgentRoundService`) |
 | 3 | Prompts of QA, code reviewer and developer for the task folder | Delivered (the UX designer prompt still describes creating its own branch, which works in its folder) |
-| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Delivered separately |
+| 4 | Preview of each task from its own folder (see [live preview](hosts-push-and-preview.md#3-live-preview)) | Delivered (the `preview` module resolves a task through `ITaskFoldersPort`; the preview panel offers the project and the tasks whose folder exists) |
 | 5 | Optional setting for several developers at once | Delivered (`PARALLEL_DEVELOPERS`, off by default) |

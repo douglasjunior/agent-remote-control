@@ -1,3 +1,4 @@
+import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Injectable } from '@nestjs/common';
 
 import type { PreviewOutcome } from '../models/preview-view.model.js';
@@ -5,9 +6,22 @@ import { PreviewSessionsService } from '../services/preview-sessions.service.js'
 import { PreviewTargetService } from '../services/preview-target.service.js';
 
 
+export const DEFAULT_OUTPUT_DIR = 'dist';
+
+export type StartPreviewInput = {
+  readonly project: string;
+  readonly task?: PreviewTask;
+  readonly mode?: PreviewMode;
+  readonly command?: string;
+  readonly buildCommand?: string;
+  readonly outputDir?: string;
+  /** Builds a running bundled preview again. */
+  readonly rebuild?: boolean;
+};
+
 /**
- * Starts the dev server of a project. A project runs only the dev command it has: a template's, or one the user gives
- * here, which is kept for the project. A package manager is never guessed.
+ * Starts the preview of a project folder or of a task folder. A project runs only the commands it has: a template's, or
+ * the ones the user gives here, which are kept for the project. A package manager is never guessed.
  */
 @Injectable()
 export class StartPreviewUseCase {
@@ -16,19 +30,39 @@ export class StartPreviewUseCase {
     private readonly sessions: PreviewSessionsService,
   ) {}
 
-  async execute(input: { readonly project: string; readonly folder?: string; readonly command?: string }): Promise<PreviewOutcome> {
-    const target = await this.targets.resolve(input.project, input.folder);
-    if (target === null) {
-      return { ok: false, error: `Unknown project "${input.project}"` };
+  async execute(input: StartPreviewInput): Promise<PreviewOutcome> {
+    const resolved = await this.targets.resolve(input.project, input.task);
+    if (!resolved.ok) {
+      return resolved;
     }
-    if (input.command !== undefined) {
-      await this.targets.saveDevCommand(target.project, input.command);
-    }
+    const { target } = resolved;
+    const mode = input.mode ?? 'dev';
+    await this.targets.saveCommands(target.project, {
+      ...(input.command !== undefined && { devCommand: input.command }),
+      ...(input.buildCommand !== undefined && { buildCommand: input.buildCommand }),
+      ...(input.outputDir !== undefined && { outputDir: input.outputDir }),
+    });
     const devCommand = input.command ?? target.devCommand;
-    if (devCommand === null) {
-      return { ok: false, error: 'This project has no dev command yet. Give the command that starts its dev server, with {port} where the port goes.' };
+    const buildCommand = input.buildCommand ?? target.buildCommand;
+    const outputDir = input.outputDir ?? target.outputDir;
+    const command = mode === 'dev' ? devCommand : buildCommand;
+    if (command === null) {
+      return {
+        ok: false,
+        error: mode === 'dev'
+          ? 'This project has no dev command yet. Give the command that starts its dev server, with {port} where the port goes.'
+          : 'This project has no build command yet. Give the command that builds it and the folder the build writes.',
+      };
     }
-    const state = await this.sessions.start(target.folder, target.project, devCommand);
-    return { ok: true, view: { ...state, devCommand } };
+    const state = await this.sessions.start({
+      folder: target.folder,
+      project: target.project,
+      task: target.task,
+      command,
+      mode,
+      outputDir: outputDir ?? DEFAULT_OUTPUT_DIR,
+      rebuild: input.rebuild,
+    });
+    return { ok: true, view: { ...state, devCommand, buildCommand, outputDir } };
   }
 }

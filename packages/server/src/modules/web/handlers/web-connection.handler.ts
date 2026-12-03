@@ -66,6 +66,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'project.create',
   'preview.start',
   'preview.stop',
+  'preview.rebuild',
 ]);
 
 @Injectable()
@@ -213,6 +214,8 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'preview.get':
       case 'preview.start':
       case 'preview.stop':
+      case 'preview.rebuild':
+      case 'preview.targets':
         return this.previews.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });

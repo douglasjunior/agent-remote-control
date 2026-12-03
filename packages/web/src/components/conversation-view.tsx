@@ -62,6 +62,10 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const { state, renameConversation } = useConversations();
   const [renaming, setRenaming] = useState(false);
   const { board, projects } = useBoard(conversationId);
+  const previewTasks = useMemo(
+    () => Object.values(board.byId).flatMap(artifact => artifact.type === 'task' && artifact.projectName !== null ? [{ id: artifact.id, title: artifact.title, projectName: artifact.projectName }] : []),
+    [board.byId],
+  );
   const openTasks = Object.values(board.byId).filter(artifact => artifact.type === 'task' && !isClosed(artifact.status)).length;
   const view = state.byId[conversationId] ?? emptyConversationView;
   const title = state.list.find(item => item.id === conversationId)?.title ?? 'Conversation';
@@ -304,7 +308,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               {header}
               {panes}
             </div>
-            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} projects={projects} />}
+            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} />}
             <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
           </div>
         )}

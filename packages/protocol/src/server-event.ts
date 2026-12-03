@@ -9,7 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewStatusSchema } from './preview.js';
+import { previewModeSchema, previewStatusSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -112,21 +112,30 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
   ]),
   /**
-   * The state of a project's preview, answering `preview.get` and `preview.start` and broadcast on every change. `url`
-   * is set while it runs, `error` and the last `logs` when it failed; `devCommand` is the command the project starts
-   * with, `null` while none is set.
+   * The state of a preview, answering `preview.get`, `preview.start` and `preview.rebuild` and broadcast on every
+   * change. `task` is set for the folder of a task. `url` is set while a dev preview runs; a bundled one has none, since
+   * its page is served through the preview connection, and counts its builds in `revision`. `error` and the last `logs`
+   * come with a failure. `devCommand`, `buildCommand` and `outputDir` are what the project starts and builds with,
+   * `null` while none is set.
    */
   z.object({
     type: z.literal('preview.state'),
     project: z.string(),
+    task: previewTaskSchema.optional(),
+    mode: previewModeSchema,
     status: previewStatusSchema,
     url: z.string().optional(),
+    revision: z.number().int().nonnegative(),
     error: z.string().optional(),
     logs: z.array(z.string()).optional(),
     devCommand: z.string().nullable(),
+    buildCommand: z.string().nullable(),
+    outputDir: z.string().nullable(),
   }),
-  /** Answers `preview.start` when the preview cannot start at all: an unknown project or no dev command. */
-  z.object({ type: z.literal('preview.refused'), project: z.string(), reason: z.string() }),
+  /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
+  z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),
+  /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
+  z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */

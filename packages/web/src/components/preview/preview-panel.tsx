@@ -1,5 +1,5 @@
 import { ExternalLink, Loader2, RotateCw, Square } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { isLocalPage } from '../../lib/is-local-page.js';
@@ -9,27 +9,33 @@ import { Button, buttonVariants } from '../ui/button.js';
 import { Input } from '../ui/input.js';
 import { Label } from '../ui/label.js';
 
-import { usePreview, type PreviewView } from './use-preview.js';
+import { usePreview, usePreviewTasks, type PreviewTarget, type PreviewView } from './use-preview.js';
 
 
-const PROJECT_KEY = 'arc.previewProject';
+const TARGET_KEY = 'arc.previewTarget';
+const TASK_SEPARATOR = '#';
 export const REMOTE_NOTICE = 'Preview is available on this computer; remote preview comes later.';
 
-function readProject(): string {
+function readTarget(): string {
   try {
-    return localStorage.getItem(PROJECT_KEY) ?? '';
+    return localStorage.getItem(TARGET_KEY) ?? '';
   } catch {
     return '';
   }
 }
 
-function rememberProject(project: string): void {
+function rememberTarget(value: string): void {
   try {
-    localStorage.setItem(PROJECT_KEY, project);
+    localStorage.setItem(TARGET_KEY, value);
   } catch {
     // Storage can be blocked; the choice then lasts until reload.
   }
 }
+
+/** A task of the conversation's board a preview may show once it has a folder. */
+export type PreviewTaskOption = { readonly id: string; readonly title: string; readonly projectName: string };
+
+type TargetChoice = { readonly value: string; readonly label: string; readonly target: PreviewTarget };
 
 function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
   return (
@@ -83,11 +89,28 @@ function CommandForm({ view, onStart }: {
   );
 }
 
-function LocalPreview({ id, projects }: { readonly id: string; readonly projects: readonly string[] }) {
-  const [stored, setStored] = useState(readProject);
+function LocalPreview({ id, conversationId, projects, tasks }: {
+  readonly id: string;
+  readonly conversationId: string;
+  readonly projects: readonly string[];
+  readonly tasks: readonly PreviewTaskOption[];
+}) {
+  const [stored, setStored] = useState(readTarget);
   const [frame, setFrame] = useState(0);
-  const project = projects.includes(stored) ? stored : projects[0] ?? null;
-  const { view, refusal, start, stop } = usePreview(project, true);
+  const folderTaskIds = usePreviewTasks(conversationId, true, tasks.map(task => task.id).join(','));
+  const choices = useMemo<readonly TargetChoice[]>(() => [
+    ...projects.map(project => ({ value: project, label: project, target: { project } })),
+    ...tasks
+      .filter(task => folderTaskIds.includes(task.id) && projects.includes(task.projectName))
+      .map(task => ({
+        value: `${task.projectName}${TASK_SEPARATOR}${task.id}`,
+        label: `${task.projectName} · ${task.id} ${task.title}`,
+        target: { project: task.projectName, task: { conversationId, taskId: task.id } },
+      })),
+  ], [projects, tasks, folderTaskIds, conversationId]);
+  const choice = choices.find(candidate => candidate.value === stored) ?? choices[0] ?? null;
+  const project = choice?.target.project ?? null;
+  const { view, refusal, start, stop } = usePreview(choice?.target ?? null, 'dev', true);
   const status = view?.status ?? 'stopped';
   const live = status === 'starting' || status === 'running';
 
@@ -95,17 +118,17 @@ function LocalPreview({ id, projects }: { readonly id: string; readonly projects
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
         <h2 className="font-heading text-sm font-semibold">Preview</h2>
-        {project !== null && (
+        {choice !== null && (
           <ChoiceSelect
             label="Preview project"
             size="sm"
-            value={project}
-            choices={projects.map(name => ({ value: name, label: name }))}
-            onChange={(name) => {
-              setStored(name);
-              rememberProject(name);
+            value={choice.value}
+            choices={choices}
+            onChange={(value) => {
+              setStored(value);
+              rememberTarget(value);
             }}
-            className="max-w-40"
+            className="max-w-56"
           />
         )}
         <div className="ml-auto flex items-center gap-1">
@@ -138,7 +161,7 @@ function LocalPreview({ id, projects }: { readonly id: string; readonly projects
         <iframe
           key={`${view.url}:${frame}`}
           src={view.url}
-          title={`Preview of ${project}`}
+          title={`Preview of ${choice?.label}`}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           className="min-h-0 flex-1 bg-white"
         />
@@ -160,19 +183,24 @@ function LocalPreview({ id, projects }: { readonly id: string; readonly projects
             </div>
           )}
           {refusal !== null && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
-          <CommandForm key={project} view={view} onStart={start} />
+          <CommandForm key={choice?.value} view={view} onStart={command => start(command === undefined ? {} : { command })} />
         </div>
       )}
     </Shell>
   );
 }
 
-/** The dev server of a project beside the chat; it needs a page opened on the machine that runs it. */
-export function PreviewPanel({ id, projects }: { readonly id: string; readonly projects: readonly string[] }) {
+/** The dev server of a project or of one of its task folders beside the chat; it needs a page opened on the machine that runs it. */
+export function PreviewPanel({ id, conversationId, projects, tasks }: {
+  readonly id: string;
+  readonly conversationId: string;
+  readonly projects: readonly string[];
+  readonly tasks: readonly PreviewTaskOption[];
+}) {
   const { transport } = useConnection();
 
   return transport === 'websocket' && isLocalPage()
-    ? <LocalPreview id={id} projects={projects} />
+    ? <LocalPreview id={id} conversationId={conversationId} projects={projects} tasks={tasks} />
     : (
       <Shell id={id}>
         <div className="flex min-h-[52px] items-center border-b px-3 py-2">

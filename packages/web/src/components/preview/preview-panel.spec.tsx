@@ -3,6 +3,7 @@ import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { summary } from '../../test/artifact-fixtures.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { REMOTE_NOTICE } from './preview-panel.js';
@@ -15,7 +16,7 @@ const URL = 'http://127.0.0.1:5200';
 type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
 
 function state(change: Partial<PreviewState> = {}): ServerEvent {
-  return { type: 'preview.state', project: 'shop', status: 'stopped', devCommand: DEV_COMMAND, ...change };
+  return { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, devCommand: DEV_COMMAND, buildCommand: null, outputDir: null, ...change };
 }
 
 async function openPanel(projects: string[] = ['shop', 'blog']) {
@@ -47,14 +48,14 @@ describe('PreviewPanel', () => {
 
   it('should ask about the first project and offer to start it with its dev command', async () => {
     const { user, app, panel } = await openPanel();
-    expect(sentOf(app, 'preview.get')).toEqual([{ type: 'preview.get', project: 'shop' }]);
+    expect(sentOf(app, 'preview.get')).toEqual([{ type: 'preview.get', project: 'shop', mode: 'dev' }]);
 
     act(() => app.connection.emitEvent(state()));
     const command = within(panel).getByLabelText('Dev command');
     expect(command).toHaveValue(DEV_COMMAND);
     await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop' }]);
+    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev' }]);
   });
 
   it('should need a dev command for a project that has none, and send it with the start', async () => {
@@ -66,7 +67,7 @@ describe('PreviewPanel', () => {
     await user.type(within(panel).getByLabelText('Dev command'), '  npm run dev -- --port {{port} ');
     await user.click(start);
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', command: 'npm run dev -- --port {port}' }]);
+    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', command: 'npm run dev -- --port {port}' }]);
   });
 
   it('should send a command the user changed and keep the one the project has otherwise', async () => {
@@ -76,7 +77,7 @@ describe('PreviewPanel', () => {
     await user.type(within(panel).getByLabelText('Dev command'), ' --open');
     await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', command: `${DEV_COMMAND} --open` }]);
+    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', command: `${DEV_COMMAND} --open` }]);
   });
 
   it('should show the dev server starting, with a way to stop it', async () => {
@@ -86,7 +87,7 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
     await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
 
-    expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop' }]);
+    expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', mode: 'dev' }]);
   });
 
   it('should show the running dev server in a sandboxed frame, reload it and open it in a new tab', async () => {
@@ -155,18 +156,18 @@ describe('PreviewPanel', () => {
     await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
     await user.click(await screen.findByRole('option', { name: 'blog' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog' });
-    expect(localStorage.getItem('arc.previewProject')).toBe('blog');
+    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+    expect(localStorage.getItem('arc.previewTarget')).toBe('blog');
   });
 
   it('should start on the project remembered from the last visit', async () => {
     const user = userEvent.setup();
     const app = openConversation();
-    localStorage.setItem('arc.previewProject', 'blog');
+    localStorage.setItem('arc.previewTarget', 'blog');
     act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] }));
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog' });
+    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
   });
 
   it('should work when the browser blocks storage', async () => {
@@ -184,7 +185,7 @@ describe('PreviewPanel', () => {
     await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
     await user.click(await screen.findByRole('option', { name: 'blog' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog' });
+    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
     rs.restoreAllMocks();
   });
 
@@ -235,6 +236,68 @@ describe('PreviewPanel', () => {
     } finally {
       rs.stubGlobal('location', original);
     }
+  });
+
+  describe('task folders', () => {
+    const TASK = { conversationId: 'c1', taskId: 'T-3' };
+
+    async function openWithTasks() {
+      const user = userEvent.setup();
+      const app = openConversation();
+      act(() => {
+        app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+        app.connection.emitEvent({
+          type: 'artifacts.list',
+          conversationId: 'c1',
+          artifacts: [summary({ id: 'T-3', title: 'Cart', projectName: 'shop' }), summary({ id: 'T-4', title: 'No folder', projectName: 'shop' })],
+        });
+      });
+      await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+      const panel = await screen.findByRole('complementary', { name: 'Preview' });
+      return { user, app, panel };
+    }
+
+    it('should ask which tasks have a folder and offer only those, beside the projects', async () => {
+      const { user, app, panel } = await openWithTasks();
+      expect(sentOf(app, 'preview.targets')).toContainEqual({ type: 'preview.targets', conversationId: 'c1' });
+
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+
+      expect(await screen.findByRole('option', { name: 'shop · T-3 Cart' })).toBeInTheDocument();
+      expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['shop', 'blog', 'shop · T-3 Cart']);
+    });
+
+    it('should preview the folder of a task, with its own state', async () => {
+      const { user, app, panel } = await openWithTasks();
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      act(() => app.connection.emitEvent(state({ status: 'running', url: URL })));
+
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
+
+      expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'shop', task: TASK, mode: 'dev' });
+      expect(within(panel).queryByTitle(/Preview of/)).not.toBeInTheDocument();
+      act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', url: 'http://127.0.0.1:5300' })));
+      expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', 'http://127.0.0.1:5300');
+      expect(localStorage.getItem('arc.previewTarget')).toBe('shop#T-3');
+      await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
+      expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', task: TASK, mode: 'dev' }]);
+    });
+
+    it('should show the refusal of a task preview only on that task', async () => {
+      const { user, app, panel } = await openWithTasks();
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
+
+      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', reason: 'for the project' }));
+      expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', task: TASK, reason: 'for the task' }));
+      expect(within(panel).getByRole('alert')).toHaveTextContent('for the task');
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'other', taskIds: [] }));
+      expect(within(panel).getByRole('alert')).toBeInTheDocument();
+    });
   });
 
   it('should ask again when the connection comes back', async () => {
