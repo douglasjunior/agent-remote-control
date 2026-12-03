@@ -56,6 +56,7 @@ export const SETTING_SCHEMAS = {
   ARTIFACT_MAX_DELEGATIONS: nonNegativeInteger,
   DELEGATION_SPEC_MAX_CHARS: nonNegativeInteger,
   AGENT_RESULT_MAX_CHARS: nonNegativeInteger,
+  PARALLEL_DEVELOPERS: z.boolean(),
   STT_PROVIDER: z.enum(['whisper-cpp', 'none']),
   STT_MODEL: z.string().trim().regex(/^[\w.-]+$/, 'Use a model name such as small or large-v3'),
   STT_MODEL_PATH: z.string().trim(),

@@ -31,7 +31,7 @@ ${agent.description}
 
 - Delegate as ${formatDelegationForms(agent)}.
 - ${formatSessionMode(agent)}
-- ${formatProjectAccess(agent)}
+- ${formatProjectAccess(agent)}${formatParallelTasks(agent)}
 - ${formatArtifactUse(agent)}
 - ${formatUserQuestions(agent)}${formatUserDecision(agent)}`)
     .join('\n\n');
@@ -54,6 +54,12 @@ const WORKTREE_ACCESS = {
   task: 'Works in the folder of the task, a git worktree on the task\'s branch that its developer, reviewer and tester share, so the tasks of one project run side by side; only one of them works on a task at a time.',
   design: 'Works in a git worktree of its own on a prototype branch (of the task, or of the conversation when there is none), so it runs beside the agents of other tasks. On a feature it works at the workspaces root and modifies the feature\'s project folders, where no other agent that modifies files may work at the same time.',
 } as const;
+
+function formatParallelTasks(agent: AgentDefinition): string {
+  return agent.delegation.parallelTasks
+    ? '\n- One agent works at a time, unless the user turned on several developers at once: then the tasks of different artifacts may each have one, and a delegation to a task that already has one reaches that agent.'
+    : '';
+}
 
 function formatProjectAccess(agent: AgentDefinition): string {
   if (agent.delegation.worktree) {

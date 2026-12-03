@@ -45,6 +45,7 @@ import { CeoBoardService } from '../services/ceo-board.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { DelegationDetectorService } from '../services/delegation-detector.service.js';
 import { DelegationLimitsConfigService } from '../services/delegation-limits-config.service.js';
+import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
 import { DelegationValidatorService } from '../services/delegation-validator.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
@@ -156,12 +157,14 @@ describe('ExecuteAgentTurnUseCase', () => {
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
   let taskFolders: StubTaskFoldersPort;
+  let parallelDevelopers: boolean;
   let steeringSupport: SteeringSupportService;
 
   beforeEach(() => {
     retryPolicy = { baseDelayMs: 0, maxDelayMs: 0, maxTotalMs: 0 };
     maxSpecChars = 600;
     maxResultChars = 2000;
+    parallelDevelopers = false;
     stubAgentPort = new StubAgentPort();
     delegateStubPort = new StubAgentPort();
     sessionStore = new InMemorySessionStoreFake();
@@ -201,14 +204,15 @@ describe('ExecuteAgentTurnUseCase', () => {
     const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);
     const agentQuestions = new AnswerAgentQuestionsUseCase(agentRegistry, artifacts, questionParser, questionQueue, openWork, audioTranscription);
     const delegationStatus = new DelegationStatusService(artifacts, agentRegistry);
-    const limits = new DelegationLimitsConfigService(new StubRuntimeSettings(() => ({ DELEGATION_SPEC_MAX_CHARS: maxSpecChars, AGENT_RESULT_MAX_CHARS: maxResultChars })));
+    const limits = new DelegationLimitsConfigService(new StubRuntimeSettings(() => ({ DELEGATION_SPEC_MAX_CHARS: maxSpecChars, AGENT_RESULT_MAX_CHARS: maxResultChars, PARALLEL_DEVELOPERS: parallelDevelopers })));
+    const slots = new DelegationSlotService(agentRegistry, limits);
     useCase = new ExecuteAgentTurnUseCase(
       factory,
       agentRegistry,
       preferencesStore,
       fileSystem,
       delegationDetector,
-      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders)),
+      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders), slots),
       runtime,
       new AgentProtocolService(),
       agentRound,
@@ -219,7 +223,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       audioTranscription,
       agentQuestions,
       runAgentRequests,
-      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders),
+      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders, slots),
       new RetryCeoRoundUseCase(agentRegistry, turnRetry, new TurnRetryConfigService(new StubRuntimeSettings(() => ({ TURN_RETRY_BASE_DELAY_MS: retryPolicy.baseDelayMs, TURN_RETRY_MAX_DELAY_MS: retryPolicy.maxDelayMs, TURN_RETRY_MAX_TOTAL_MS: retryPolicy.maxTotalMs })))),
     );
   };
@@ -6492,6 +6496,89 @@ describe('ExecuteAgentTurnUseCase', () => {
         await useCase.execute(turnRequest());
 
         expect(stubAgentPort.promptCalls[1]).toContain('Cannot work out the task folder of DEVELOPER: Invalid task folder name');
+      });
+    });
+
+    describe('several developers at once', () => {
+      const delegateBoth = '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate><delegate role="DEVELOPER" summary="Building" artifact="T-2">Implement T-2.</delegate>';
+      const duplicateRole = 'DEVELOPER appears more than once. A conversation runs one agent per role: merge those tasks into a single delegation.';
+      let developers: StubAgentPort[];
+
+      beforeEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required', worktree: 'task', parallelTasks: true };
+        taskFolders.repositories['my-app'] = ['.'];
+        developers = [new StubAgentPort(), new StubAgentPort()];
+        let created = 0;
+        wire(new StubAgentPortFactory(() => (created++ === 0 ? stubAgentPort : developers.shift()!)));
+        seed({ id: 'T-1', title: 'Login', status: 'ready' }, { id: 'T-2', title: 'Logout', status: 'ready' });
+      });
+
+      afterEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required' };
+        parallelDevelopers = false;
+      });
+
+      it('should keep one developer per role while the setting is off', async () => {
+        stubAgentPort.mockResponses = [delegateBoth, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(duplicateRole);
+      });
+
+      it('should run a developer on each task at once, each in its own task folder, when the setting is on', async () => {
+        parallelDevelopers = true;
+        const [first, second] = developers as [StubAgentPort, StubAgentPort];
+        const working: string[] = [];
+        let releaseBoth!: () => void;
+        const bothWorking = new Promise<void>((resolve) => {
+          releaseBoth = resolve;
+        });
+        for (const [port, name] of [[first, 'T-1'], [second, 'T-2']] as const) {
+          const original = port.prompt.bind(port);
+          port.prompt = async function* (text: string) {
+            working.push(name);
+            if (working.length === 2) {
+              releaseBoth();
+            }
+            await bothWorking;
+            yield* original(text);
+          };
+          port.mockResponses = [`${name} built.`];
+        }
+        stubAgentPort.mockResponses = [delegateBoth, 'Both done.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.response).toBe('Both done.');
+        expect(working.sort()).toEqual(['T-1', 'T-2']);
+        expect(first.createSessionCalls).toEqual([`${'/workspaces/.worktrees/conv-1'}/T-1`]);
+        expect(second.createSessionCalls).toEqual([`${'/workspaces/.worktrees/conv-1'}/T-2`]);
+        expect(taskFolders.prepared.map(request => request.name).sort()).toEqual(['T-1', 'T-2']);
+      });
+
+      it('should still send an instruction on a task to the developer already working on it', async () => {
+        parallelDevelopers = true;
+        const [first] = developers as [StubAgentPort];
+        first.supportsSteering = true;
+        const gate: { open?: () => void } = {};
+        const original = first.prompt.bind(first);
+        first.prompt = async function* (text: string) {
+          await new Promise<void>((resolve) => {
+            gate.open = resolve;
+          });
+          yield* original(text);
+        };
+        first.mockResponses = ['Built.'];
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Waiting.'];
+        const turn = useCase.execute(turnRequest());
+        await rs.waitFor(() => expect(gate.open).toBeDefined());
+
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER:T-1')?.artifactId).toBe('T-1');
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER:T-2')).toBeUndefined();
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER')).toBeUndefined();
+        gate.open?.();
+        await turn;
       });
     });
 

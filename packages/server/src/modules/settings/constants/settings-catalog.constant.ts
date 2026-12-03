@@ -41,6 +41,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   ARTIFACT_MAX_DELEGATIONS: define('ARTIFACT_MAX_DELEGATIONS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 25 }),
   DELEGATION_SPEC_MAX_CHARS: define('DELEGATION_SPEC_MAX_CHARS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 600 }),
   AGENT_RESULT_MAX_CHARS: define('AGENT_RESULT_MAX_CHARS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 2_000 }),
+  PARALLEL_DEVELOPERS: define('PARALLEL_DEVELOPERS', { kind: 'boolean', group: 'turns', apply: 'live', defaultValue: false }),
   /** The speech-to-text module picks its adapter once, when the server starts. */
   STT_PROVIDER: define('STT_PROVIDER', {
     kind: 'choice',

@@ -121,6 +121,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
     description: 'The longest result that reaches the CEO whole once its task moved on. 0 turns the cut off.',
     unit: 'characters',
   },
+  PARALLEL_DEVELOPERS: {
+    label: 'Several developers at once',
+    description: 'Lets the CEO run a developer on each of several tasks at the same time, every one in its own task folder. Each extra developer costs tokens and can conflict with the others when it merges, so it is off by default.',
+  },
   STT_PROVIDER: {
     label: 'Provider',
     description: 'whisper-cpp transcribes audio on the CPU; none hands the audio to the agent as a file.',

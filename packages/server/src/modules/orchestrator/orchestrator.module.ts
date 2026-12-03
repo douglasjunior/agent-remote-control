@@ -44,6 +44,7 @@ import { CeoBoardService } from './services/ceo-board.service.js';
 import { ConversationRuntimeService } from './services/conversation-runtime.service.js';
 import { DelegationDetectorService } from './services/delegation-detector.service.js';
 import { DelegationLimitsConfigService } from './services/delegation-limits-config.service.js';
+import { DelegationSlotService } from './services/delegation-slot.service.js';
 import { DelegationStatusService } from './services/delegation-status.service.js';
 import { DelegationValidatorService } from './services/delegation-validator.service.js';
 import { OpenWorkService } from './services/open-work.service.js';
@@ -118,6 +119,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     CeoBoardService,
     DelegationDetectorService,
     DelegationLimitsConfigService,
+    DelegationSlotService,
     DelegationStatusService,
     AgentProtocolService,
     ArtifactPromptFormatterService,

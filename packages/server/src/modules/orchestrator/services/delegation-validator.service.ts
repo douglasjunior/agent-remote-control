@@ -15,6 +15,7 @@ import { startsNewTaskSession } from '../utils/delegation-session.util.js';
 import { ConversationRuntimeService } from './conversation-runtime.service.js';
 import { type DelegationResult, DelegationDetectorService } from './delegation-detector.service.js';
 import { DelegationLimitsConfigService } from './delegation-limits-config.service.js';
+import { DelegationSlotService } from './delegation-slot.service.js';
 import { DelegationStatusService } from './delegation-status.service.js';
 import { SteeringSupportService } from './steering-support.service.js';
 import { TaskFolderPlannerService, type TaskFolderTarget } from './task-folder-planner.service.js';
@@ -35,6 +36,7 @@ export class DelegationValidatorService {
     private readonly limits: DelegationLimitsConfigService,
     private readonly steeringSupport: SteeringSupportService,
     private readonly taskFolderPlanner: TaskFolderPlannerService,
+    private readonly slots: DelegationSlotService,
   ) {}
 
   /** Reads the CEO response and checks every delegation in it, so an invalid one goes back to the CEO before any agent starts. */
@@ -161,7 +163,7 @@ export class DelegationValidatorService {
    */
   private redirects(conversationId: string, delegation: DelegationResult): boolean {
     return !startsNewTaskSession(delegation)
-      && this.conversationRuntime.findActiveDelegation(conversationId, delegation.delegateToRole)?.artifactId === delegation.artifactId;
+      && this.conversationRuntime.findActiveDelegation(conversationId, this.slots.slotOf(delegation.delegateToRole, delegation.artifactId))?.artifactId === delegation.artifactId;
   }
 
   /**
@@ -170,7 +172,7 @@ export class DelegationValidatorService {
    * session for the task cannot join the running prompt, so it needs `on_busy` as other work does.
    */
   private checkBusyRole(delegation: DelegationResult, conversationId: string): string | undefined {
-    const active = this.conversationRuntime.findActiveDelegation(conversationId, delegation.delegateToRole);
+    const active = this.conversationRuntime.findActiveDelegation(conversationId, this.slots.slotOf(delegation.delegateToRole, delegation.artifactId));
     if (!active || delegation.onBusy) {
       return undefined;
     }
@@ -252,16 +254,16 @@ export class DelegationValidatorService {
    * interrupts it, since the other delegations of the response start while it stops.
    */
   private async findParallelConflict(delegations: readonly ValidatedDelegation[], conversationKey: string): Promise<string | undefined> {
-    const roles = new Set<string>();
+    const slots = new Set<string>();
     const artifacts = new Set<string>();
     for (const { delegateToRole, artifactId } of delegations) {
-      if (roles.has(delegateToRole)) {
+      if (slots.has(this.slots.slotOf(delegateToRole, artifactId))) {
         return `${delegateToRole} appears more than once. A conversation runs one agent per role: merge those tasks into a single delegation.`;
       }
       if (artifactId && artifacts.has(artifactId)) {
         return `${artifactId} appears in more than one delegation. An artifact is with one agent at a time: delegate it to one agent and the next one after its result.`;
       }
-      roles.add(delegateToRole);
+      slots.add(this.slots.slotOf(delegateToRole, artifactId));
       if (artifactId) {
         artifacts.add(artifactId);
       }

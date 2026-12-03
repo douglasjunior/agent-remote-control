@@ -91,6 +91,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       sessionMode: 'overridable',
       artifact: 'required',
       worktree: 'task',
+      parallelTasks: true,
       statusFlow: {
         from: ['ready', 'in_progress', 'changes_requested'],
         start: 'in_progress',

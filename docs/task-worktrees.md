@@ -44,7 +44,9 @@ branch in two worktrees, so the worktree follows the branch:
   conversation or in several.
 - **Parallelism stays where it is.** A conversation still runs one agent per role, so worktrees add no agent and no
   token: they let different roles work on different tasks at once. Several developers at once is a separate setting,
-  off by default, since every extra agent costs tokens and merge conflicts.
+  off by default (`PARALLEL_DEVELOPERS`), since every extra agent costs tokens and merge conflicts. With it on, the
+  conversation keeps one developer per task, each in the folder of its task, and a delegation on a task that already
+  has a developer reaches that agent.
 - **Features** keep running at the workspaces root with read access to the clones; the roles that take features
   plan, and the ones that change files work on tasks.
 
@@ -227,4 +229,4 @@ in its global configuration (`spikes/cli-trust`):
 | 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Delivered (planner and release of the orchestrator module, `AgentRoundService`) |
 | 3 | Prompts of QA, code reviewer and developer for the task folder | Delivered (the UX designer prompt still describes creating its own branch, which works in its folder) |
 | 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Delivered separately |
-| 5 | Optional setting for several developers at once | Planned |
+| 5 | Optional setting for several developers at once | Delivered (`PARALLEL_DEVELOPERS`, off by default) |

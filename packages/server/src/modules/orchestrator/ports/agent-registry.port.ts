@@ -27,6 +27,8 @@ export interface DelegationContract {
   readonly artifact?: 'required' | 'optional';
   /** The delegated artifact must already have work to inspect: a linked pull request or a recorded branch. */
   readonly needsReviewableWork?: true;
+  /** Several agents of the role may work at once, one on each task, when the user turns on `PARALLEL_DEVELOPERS`; without it, one agent per role. */
+  readonly parallelTasks?: true;
   /** The agent asks the user directly; without it, a decision it needs comes back in its result. */
   readonly asksUser?: true;
   /** The CEO may delegate to the agent only in a turn that answers the user's message or answers, never on its own after an agent result. */

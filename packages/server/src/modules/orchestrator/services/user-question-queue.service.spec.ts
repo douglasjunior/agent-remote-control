@@ -139,6 +139,33 @@ describe('UserQuestionQueueService', () => {
     expect(leadNotify).toHaveBeenCalledWith({ asker: LEAD, question: CHOICE, number: 1, total: 1, waitingAskers: 0 });
   });
 
+  it('should tell the agents of one role that work on different tasks apart', async () => {
+    const first: QuestionAsker = { role: 'DEVELOPER', roleName: 'Developer', projectName: 'my-app', artifactId: 'T-1' };
+    const second: QuestionAsker = { ...first, artifactId: 'T-2' };
+    const rejected = rs.fn();
+    const discarded = rs.fn();
+    void queue.ask('conv-1', first, '', [OPEN], questionListener()).catch(rejected);
+    void queue.ask('conv-1', second, '', [OPEN], questionListener()).catch(discarded);
+
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app', 'T-2')).toBe(true);
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app', 'T-3')).toBe(false);
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app', null)).toBe(false);
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app')).toBe(true);
+
+    queue.discard('conv-1', 'DEVELOPER', 'my-app', 'T-2');
+
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app', 'T-2')).toBe(false);
+    expect(queue.isWaiting('conv-1', 'DEVELOPER', 'my-app', 'T-1')).toBe(true);
+    expect(rejected).not.toHaveBeenCalled();
+    await rs.waitFor(() => expect(discarded).toHaveBeenCalledTimes(1));
+  });
+
+  it('should match an asker restored without its task whichever task the caller names', () => {
+    void queue.ask('conv-1', LEAD, '', [OPEN], questionListener());
+
+    expect(queue.isWaiting('conv-1', 'TECH_LEAD', 'my-app', 'T-1')).toBe(true);
+  });
+
   it('should discard a request waiting behind another without showing anything', async () => {
     const ownerNotify = rs.fn();
     void queue.ask('conv-1', OWNER, '', [OPEN], questionListener({ asked: ownerNotify }));

@@ -90,8 +90,9 @@ export class UserQuestionQueueService {
     return (this.queues.get(conversationKey)?.length ?? 0) > 0;
   }
 
-  isWaiting(conversationKey: string, role: string, projectName: string | null): boolean {
-    return (this.queues.get(conversationKey) ?? []).some(request => this.isAsker(request, role, projectName));
+  /** `artifactId` tells apart the agents of one role that work on several tasks at once; left out, it matches any. */
+  isWaiting(conversationKey: string, role: string, projectName: string | null, artifactId?: string | null): boolean {
+    return (this.queues.get(conversationKey) ?? []).some(request => this.isAsker(request, role, projectName, artifactId));
   }
 
   /**
@@ -129,9 +130,9 @@ export class UserQuestionQueueService {
   }
 
   /** Drops the questions of an agent that is being replaced, rejecting its wait with a cancellation. */
-  discard(conversationKey: string, role: string, projectName: string | null): void {
+  discard(conversationKey: string, role: string, projectName: string | null, artifactId?: string | null): void {
     const queue = this.queues.get(conversationKey);
-    const index = queue?.findIndex(request => this.isAsker(request, role, projectName)) ?? -1;
+    const index = queue?.findIndex(request => this.isAsker(request, role, projectName, artifactId)) ?? -1;
     if (!queue || index < 0) {
       return;
     }
@@ -237,8 +238,9 @@ export class UserQuestionQueueService {
     };
   }
 
-  private isAsker(request: QuestionRequest, role: string, projectName: string | null): boolean {
-    return request.asker.role === role && request.asker.projectName === projectName;
+  private isAsker(request: QuestionRequest, role: string, projectName: string | null, artifactId?: string | null): boolean {
+    const sameTask = artifactId === undefined || request.asker.artifactId === undefined || request.asker.artifactId === (artifactId ?? undefined);
+    return request.asker.role === role && request.asker.projectName === projectName && sameTask;
   }
 
   private cleanUp(conversationKey: string, queue: readonly QuestionRequest[]): void {

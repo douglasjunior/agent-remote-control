@@ -42,21 +42,24 @@ export class TeamProfilesService {
       if (role === request.agentRole) {
         continue;
       }
-      const delegation = delegations.find(active => active.role === role);
-      const { agentName, modelName, effortName } = delegation?.agentInfo ?? this.describeProfile(settings, role);
-      const profile = `Agent: ${agentName}, Model: ${modelName ?? UNSET_LABEL}, Effort: ${effortName ?? UNSET_LABEL}`;
-      if (!delegation) {
+      const working = delegations.filter(active => active.role === role);
+      if (working.length === 0) {
+        const { agentName, modelName, effortName } = this.describeProfile(settings, role);
+        const profile = `Agent: ${agentName}, Model: ${modelName ?? UNSET_LABEL}, Effort: ${effortName ?? UNSET_LABEL}`;
         lines.push(`- ${role}: ${profile}, Status: idle`);
         signature.push(`${role}\u0000${profile}\u0000idle`);
-        continue;
       }
-      const waiting = this.questionQueue.isWaiting(conversationKey, role, delegation.projectName) ? 'yes' : 'no';
-      const artifact = delegation.artifactId ? `Artifact: ${delegation.artifactId}, ` : '';
-      const queued = delegation.control.queued > 0 ? `Queued: ${delegation.control.queued}, ` : '';
-      const steering = this.describeSteering(delegation.agentPort.agentName);
-      const work = `Project: ${delegation.projectName ?? 'none'}, ${artifact}Waiting for user: ${waiting}, Steering: ${steering}, ${queued}Summary: "${delegation.summary}"`;
-      lines.push(`- ${role}: ${profile}, Status: working, Running: ${this.formatElapsed(Date.now() - delegation.startedAt)}, ${work}`);
-      signature.push(`${role}\u0000${profile}\u0000working\u0000${work}`);
+      for (const delegation of working) {
+        const { agentName, modelName, effortName } = delegation.agentInfo;
+        const profile = `Agent: ${agentName}, Model: ${modelName ?? UNSET_LABEL}, Effort: ${effortName ?? UNSET_LABEL}`;
+        const waiting = this.questionQueue.isWaiting(conversationKey, role, delegation.projectName, delegation.artifactId) ? 'yes' : 'no';
+        const artifact = delegation.artifactId ? `Artifact: ${delegation.artifactId}, ` : '';
+        const queued = delegation.control.queued > 0 ? `Queued: ${delegation.control.queued}, ` : '';
+        const steering = this.describeSteering(delegation.agentPort.agentName);
+        const work = `Project: ${delegation.projectName ?? 'none'}, ${artifact}Waiting for user: ${waiting}, Steering: ${steering}, ${queued}Summary: "${delegation.summary}"`;
+        lines.push(`- ${role}: ${profile}, Status: working, Running: ${this.formatElapsed(Date.now() - delegation.startedAt)}, ${work}`);
+        signature.push(`${role}\u0000${profile}\u0000working\u0000${work}`);
+      }
     }
     return { text: `[TEAM_PROFILES]\n${lines.join('\n')}\n`, signature: signature.join('\u0001') };
   }

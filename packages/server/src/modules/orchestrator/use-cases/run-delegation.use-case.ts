@@ -31,6 +31,7 @@ import { AgentToolSessionsService } from '../services/agent-tool-sessions.servic
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { DelegationLimitsConfigService } from '../services/delegation-limits-config.service.js';
+import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
@@ -122,6 +123,7 @@ export class RunDelegationUseCase {
     private readonly limits: DelegationLimitsConfigService,
     private readonly toolSessions: AgentToolSessionsService,
     @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
+    private readonly slots: DelegationSlotService,
   ) {}
 
   /**
@@ -176,8 +178,9 @@ export class RunDelegationUseCase {
   ): Promise<DelegationOutcome> {
     let waited = false;
     for (;;) {
-      const arrival = await this.exclusive(`${conversationKey}\u0000${delegation.delegateToRole}`, async (): Promise<Arrival> => {
-        const busy = this.conversationRuntime.findActiveDelegation(conversationKey, delegation.delegateToRole);
+      const slot = this.slots.slotOf(delegation.delegateToRole, delegation.artifactId);
+      const arrival = await this.exclusive(`${conversationKey}\u0000${slot}`, async (): Promise<Arrival> => {
+        const busy = this.conversationRuntime.findActiveDelegation(conversationKey, slot);
         if (!busy) {
           return { kind: 'done', ...await this.open(session, delegation, request, round, conversationKey, setCancel, isCancelled) };
         }
@@ -272,8 +275,8 @@ export class RunDelegationUseCase {
     if (!busy.control.keep(instruction, true)) {
       return false;
     }
-    if (this.questionQueue.isWaiting(conversationKey, busy.role, busy.projectName)) {
-      this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    if (this.questionQueue.isWaiting(conversationKey, busy.role, busy.projectName, busy.artifactId)) {
+      this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     } else {
       void busy.agentPort.cancel().catch(() => undefined);
     }
@@ -310,7 +313,7 @@ export class RunDelegationUseCase {
   private async replace(busy: ActiveDelegation, conversationKey: string): Promise<void> {
     this.logger.log(`[Delegation Interrupted] Role=${busy.role}, ending its current work for other work`);
     this.replacedDelegations.add(busy);
-    this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     await busy.turn.cancel();
     await busy.control.ended;
     this.conversationRuntime.addAgentReceipt(conversationKey, buildAgentResult(busy.role, busy.projectName ?? undefined, buildAgentReceipt('replaced'), {
@@ -386,7 +389,8 @@ export class RunDelegationUseCase {
     setCancel: SetCancel,
     isCancelled: IsCancelled,
   ): Promise<{ readonly outcome: Promise<DelegationOutcome> }> {
-    await this.replaceInterruptedWork(conversationKey, role, workId);
+    const slot = this.slots.slotOf(role, artifactId);
+    await this.replaceInterruptedWork(conversationKey, slot, workId);
 
     const delegationId = workId ?? randomUUID();
     const roleName = this.agentRegistry.getDisplayName(role);
@@ -438,6 +442,7 @@ export class RunDelegationUseCase {
     const live: LiveDelegation = {
       delegationId,
       role,
+      slot,
       roleName,
       agentInfo,
       projectName: projectName ?? null,
@@ -459,7 +464,7 @@ export class RunDelegationUseCase {
       ...(request.resumable ? { openWorkId: delegationId } : {}),
       stop: async (reason: string) => {
         live.stopReason = reason;
-        this.questionQueue.discard(conversationKey, role, projectName ?? null);
+        this.questionQueue.discard(conversationKey, role, projectName ?? null, artifactId ?? null);
         await turn.cancel();
       },
     };
@@ -740,7 +745,7 @@ export class RunDelegationUseCase {
   }
 
   private async cancelLive(busy: ActiveDelegation, conversationKey: string): Promise<void> {
-    this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     await busy.turn.cancel();
   }
 
@@ -867,11 +872,11 @@ export class RunDelegationUseCase {
     return `${response.slice(0, maxChars).trimEnd()}\n\n[The rest of this result, ${response.length - maxChars} characters, was left out. The full report is on ${where}.]`;
   }
 
-  /** A new delegation of a role takes the place of whatever a restart left stopped for it. */
-  private async replaceInterruptedWork(conversationKey: string, role: string, keptWorkId: string | undefined): Promise<void> {
+  /** A new delegation takes the place of whatever a restart left stopped under its slot. */
+  private async replaceInterruptedWork(conversationKey: string, slot: string, keptWorkId: string | undefined): Promise<void> {
     for (const work of this.openWork.interrupted(conversationKey)) {
-      if (work.role === role && work.id !== keptWorkId) {
-        this.questionQueue.discard(conversationKey, role, work.projectName);
+      if (this.slots.slotOf(work.role, work.artifactId) === slot && work.id !== keptWorkId) {
+        this.questionQueue.discard(conversationKey, work.role, work.projectName, work.artifactId ?? null);
         await this.openWork.close(conversationKey, work.id);
       }
     }
