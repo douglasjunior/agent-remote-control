@@ -9,6 +9,7 @@ class FakeNativeChannel {
   open = true;
   buffered = 0;
   readonly sent: string[] = [];
+  readonly sentBinary: Buffer[] = [];
   closed = false;
   readonly callbacks: Record<string, Callback> = {};
   threshold?: number;
@@ -17,6 +18,7 @@ class FakeNativeChannel {
   isOpen = () => this.open;
   bufferedAmount = () => this.buffered;
   sendMessage = (text: string) => this.sent.push(text);
+  sendMessageBinary = (buffer: Buffer) => this.sentBinary.push(buffer);
   close = () => {
     this.closed = true;
   };
@@ -42,6 +44,7 @@ class FakeNativePeer {
   static instances: FakeNativePeer[] = [];
   readonly callbacks: Record<string, Callback> = {};
   remote?: [string, string];
+  pair: { local: { type: string }; remote: { type: string } } | null = null;
   readonly candidates: [string, string][] = [];
   closed = false;
 
@@ -53,6 +56,7 @@ class FakeNativePeer {
     this.remote = [sdp, type];
   };
 
+  getSelectedCandidatePair = () => this.pair;
   addRemoteCandidate = (candidate: string, mid: string) => this.candidates.push([candidate, mid]);
   close = () => {
     this.closed = true;
@@ -180,7 +184,6 @@ describe('NodeDataChannelPeerAdapter', () => {
     const unsubscribe = channel.onMessage(text => received.push(text));
 
     nativeChannel.emit('message', 'text');
-    nativeChannel.emit('message', Buffer.from('buffer'));
     unsubscribe();
     nativeChannel.emit('message', 'late');
     channel.send('sent');
@@ -188,8 +191,41 @@ describe('NodeDataChannelPeerAdapter', () => {
     channel.send('dropped');
 
     expect(channel.label).toBe('arc');
-    expect(received).toEqual(['text', 'buffer']);
+    expect(received).toEqual(['text']);
     expect(nativeChannel.sent).toEqual(['sent']);
+  });
+
+  it('should exchange binary messages apart from text, from a buffer or an array buffer', () => {
+    const { channel, nativeChannel } = openChannel();
+    const text: string[] = [];
+    const received: number[][] = [];
+    channel.onMessage(message => text.push(message));
+    const unsubscribe = channel.onBinary(bytes => received.push([...bytes]));
+
+    nativeChannel.emit('message', Buffer.from([1, 2, 3]).subarray(1));
+    nativeChannel.emit('message', new Uint8Array([4, 5]).buffer);
+    unsubscribe();
+    nativeChannel.emit('message', Buffer.from([6]));
+    channel.sendBinary(new Uint8Array([7, 8]));
+    nativeChannel.open = false;
+    channel.sendBinary(new Uint8Array([9]));
+
+    expect(received).toEqual([[2, 3], [4, 5]]);
+    expect(text).toEqual([]);
+    expect([...nativeChannel.sentBinary[0]]).toEqual([7, 8]);
+    expect(nativeChannel.sentBinary).toHaveLength(1);
+  });
+
+  it('should tell whether a relay carries the connection from the selected pair', () => {
+    const { peer, native } = create();
+
+    expect(peer.isRelayed()).toBeUndefined();
+    native.pair = { local: { type: 'host' }, remote: { type: 'srflx' } };
+    expect(peer.isRelayed()).toBe(false);
+    native.pair = { local: { type: 'host' }, remote: { type: 'relay' } };
+    expect(peer.isRelayed()).toBe(true);
+    native.pair = { local: { type: 'relay' }, remote: { type: 'host' } };
+    expect(peer.isRelayed()).toBe(true);
   });
 
   it('should report the close of the channel until unsubscribed', () => {

@@ -103,3 +103,32 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. Over WebRTC or the TURN relay (the `p2p` build), or on a
   page opened from another address, the panel says "Preview is available on this computer; remote preview comes later."
   and sends nothing. The local web app sets no Content-Security-Policy, so no `frame-src` is needed there.
+
+## Preview connection (host side)
+
+A remote browser loads a preview through a second WebRTC connection to this host, apart from the web channel's, with a data
+channel `arc-preview` that carries binary frames (`packages/protocol/src/preview-frames.ts`: `type | request id | payload`).
+
+- The remote module accepts the channel on the same signaling sessions as `arc` (same access token proof, same pinned
+  certificate): `RemoteClientTransportAdapter` hands an `arc-preview` channel to `onPreviewConnection`, and
+  `RemotePreviewTransportAdapter` exposes it as `IPreviewTransportPort`. `IRemotePeer.isRelayed()` reads the selected
+  candidate pair of libdatachannel: `true` when either end is a `relay` candidate.
+- `PreviewTunnelService` starts one `PreviewTunnelSession` per connection. The first frame (`target`: project, task?,
+  mode) names the preview, which `PreviewTargetService` resolves; the session answers `ready` only when that preview runs.
+  A connection that `isRelayed()` is refused (`error` 403, "Preview needs a direct connection") at the target and on
+  every request. The session only ever reaches the folder of the resolved target and, in dev mode, its loopback port.
+- Requests are `request`, `requestBody`, `requestEnd`; answers `response` (status, headers, `encoding` `identity` or
+  `gzip`), `responseBody` in chunks of at most `PREVIEW_CHUNK_BYTES` (32 KB) and `responseEnd`. A path must start with a
+  single `/` and hold no control character (`isSafeRequestPath`), otherwise `error` 400.
+- Flow control: each side bounds the body bytes it has sent and not seen acknowledged to `PREVIEW_WINDOW_BYTES` (256 KB)
+  for the whole connection (`PreviewSendWindow`), and acknowledges what it consumes in steps of 32 KB
+  (`PreviewAckCounter`, `ack` frames with request id 0).
+- Bundled mode serves the files of `IPreviewBundlePort.read` (`/` is `index.html`), `GET` and `HEAD` only, with an
+  `etag` (an `If-None-Match` that matches gets 304) and gzip for text of 1 KB or more. Dev mode forwards through
+  `IPreviewUpstreamPort` (`NodePreviewUpstreamAdapter`: `node:http` to `127.0.0.1:<port>`, `ws` for sockets) with its own
+  `Host` and an uncompressed answer, and gzips text answers; a redirect to the dev server's address stays relative.
+- `/__arc/probe` answers 1 MiB of zeros from the host, which the web app times to tell a direct connection from a relay
+  it could not detect.
+- Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),
+  at most 16 per connection; at most 64 requests at once, request bodies up to 8 MiB.
+- Every request counts as someone looking (`PreviewSessionsService.touch`), so a preview in use never stops as idle.

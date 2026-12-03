@@ -1,4 +1,5 @@
 import { sdpFingerprint } from '@agent-remote-control/protocol/fingerprint';
+import { PREVIEW_CHANNEL_LABEL } from '@agent-remote-control/protocol/preview-frames';
 import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-version';
 import { buildRemoteLink } from '@agent-remote-control/protocol/remote-link';
 import { sessionProofMessage } from '@agent-remote-control/protocol/session-proof';
@@ -7,6 +8,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
+import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
 import type { IClientConnection, IClientTransportPort } from '../../web/ports/client-transport.port.js';
 import { MIN_REMOTE_TOKEN_LENGTH } from '../constants/remote-token.constant.js';
@@ -16,6 +18,7 @@ import { ISignalingClientPort } from '../ports/signaling-client.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
 
 import { DataChannelClientConnection } from './data-channel-client-connection.js';
+import { DataChannelPreviewConnection } from './data-channel-preview-connection.js';
 
 
 /** Sessions negotiating at once; the signaling server allows as many per instance. */
@@ -51,6 +54,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   /** Its context stays out of the log files, since the link carries the access token. */
   private readonly linkLogger = new Logger('RemoteAccessLink');
   private readonly listeners = new Set<(connection: IClientConnection) => void>();
+  private readonly previewListeners = new Set<(connection: IPreviewConnection) => void>();
   private readonly sessions = new Map<string, RemoteSession>();
   /** By the source the signaling server gives each request, which stands for the browser's address. */
   private readonly rejections = new Map<string, Rejections>();
@@ -71,6 +75,15 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   onConnection(listener: (connection: IClientConnection) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * The preview connections: the same sessions, proven with the same access token and certificate, whose data channel is
+   * `arc-preview` instead of `arc`, so a preview never shares an SCTP association with the conversation.
+   */
+  onPreviewConnection(listener: (connection: IPreviewConnection) => void): () => void {
+    this.previewListeners.add(listener);
+    return () => this.previewListeners.delete(listener);
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -232,12 +245,18 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
     peer.onCandidate((candidate, mid) => this.signaling.send({ type: 'host.candidate', sessionId, candidate, mid }));
     peer.onEnd(() => this.end(sessionId));
     peer.onChannel((channel) => {
-      if (session.connected || channel.label !== DATA_CHANNEL_LABEL) {
+      if (session.connected || (channel.label !== DATA_CHANNEL_LABEL && channel.label !== PREVIEW_CHANNEL_LABEL)) {
         channel.close();
         return;
       }
       session.connected = true;
       clearTimeout(session.timer);
+      if (channel.label === PREVIEW_CHANNEL_LABEL) {
+        const preview = new DataChannelPreviewConnection(channel, peer);
+        preview.onClose(() => this.end(sessionId));
+        this.previewListeners.forEach(listener => listener(preview));
+        return;
+      }
       const connection = new DataChannelClientConnection(channel);
       connection.onClose(() => this.end(sessionId));
       this.listeners.forEach(listener => listener(connection));

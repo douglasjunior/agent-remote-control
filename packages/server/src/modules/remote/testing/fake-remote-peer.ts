@@ -3,8 +3,10 @@ import type { IRemoteChannel, IRemotePeer, IRemotePeerFactoryPort, RemotePeerOpt
 
 export class FakeRemoteChannel implements IRemoteChannel {
   readonly sent: string[] = [];
+  readonly sentBinary: Uint8Array[] = [];
   closed = false;
   private readonly messageListeners = new Set<(text: string) => void>();
+  private readonly binaryListeners = new Set<(bytes: Uint8Array) => void>();
   private readonly closeListeners = new Set<() => void>();
 
   constructor(readonly label = 'arc') {}
@@ -16,6 +18,19 @@ export class FakeRemoteChannel implements IRemoteChannel {
   onMessage(listener: (text: string) => void): () => void {
     this.messageListeners.add(listener);
     return () => this.messageListeners.delete(listener);
+  }
+
+  sendBinary(bytes: Uint8Array): void {
+    this.sentBinary.push(bytes);
+  }
+
+  onBinary(listener: (bytes: Uint8Array) => void): () => void {
+    this.binaryListeners.add(listener);
+    return () => this.binaryListeners.delete(listener);
+  }
+
+  receiveBinary(bytes: Uint8Array): void {
+    this.binaryListeners.forEach(listener => listener(bytes));
   }
 
   onClose(listener: () => void): () => void {
@@ -41,6 +56,7 @@ export class FakeRemotePeer implements IRemotePeer {
   readonly candidates: [string, string][] = [];
   closed = false;
   failAnswer = false;
+  relayed: boolean | undefined = false;
   private answerListener?: (sdp: string) => void;
   private candidateListener?: (candidate: string, mid: string) => void;
   private channelListener?: (channel: IRemoteChannel) => void;
@@ -60,6 +76,10 @@ export class FakeRemotePeer implements IRemotePeer {
       throw new Error('Invalid candidate format');
     }
     this.candidates.push([candidate, mid]);
+  }
+
+  isRelayed(): boolean | undefined {
+    return this.relayed;
   }
 
   onAnswer(listener: (sdp: string) => void): void {

@@ -48,6 +48,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - `data-channel-frames.ts`: every data channel message, both ways, goes as frames `<index>/<count>\n<payload>` of at
   most 16 000 UTF-16 units (`toFrames`), never splitting a surrogate pair. `FrameAssembler(maxLength)` joins them and
   reports `invalid` for a missing header, a frame out of order or a message over the limit.
+- `preview-frames.ts`: the binary frames of the preview connection, a second peer connection per preview with the data
+  channel `arc-preview`, served by the host over the same signaling sessions (the `preview` skill describes them). The
+  host takes a channel with that label as a preview connection, not as the web channel.
 
 ## Signaling server (`packages/p2p-server`)
 

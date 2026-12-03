@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
@@ -375,6 +376,33 @@ describe('RemoteClientTransportAdapter', () => {
     expect(other.closed).toBe(true);
     expect(second.closed).toBe(true);
     expect(connections).toHaveLength(1);
+  });
+
+  it('should hand an arc-preview channel to the preview, not to the web channel, and close the peer when it closes', () => {
+    const previews: IPreviewConnection[] = [];
+    transport.onPreviewConnection(connection => previews.push(connection));
+    const peer = negotiate();
+    peer.relayed = true;
+    const channel = new FakeRemoteChannel('arc-preview');
+    peer.emitChannel(channel);
+    previews[0].sendFrame(new Uint8Array([1, 2]));
+    channel.emitClose();
+
+    expect(connections).toHaveLength(0);
+    expect(previews).toHaveLength(1);
+    expect(previews[0].isRelayed()).toBe(true);
+    expect(channel.sentBinary).toEqual([new Uint8Array([1, 2])]);
+    expect(peer.closed).toBe(true);
+  });
+
+  it('should stop telling a preview listener that left', () => {
+    const previews: IPreviewConnection[] = [];
+    const unsubscribe = transport.onPreviewConnection(connection => previews.push(connection));
+    unsubscribe();
+
+    negotiate().emitChannel(new FakeRemoteChannel('arc-preview'));
+
+    expect(previews).toHaveLength(0);
   });
 
   it('should drop a negotiation the browser left or that ended', () => {
