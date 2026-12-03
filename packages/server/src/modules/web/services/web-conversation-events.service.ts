@@ -98,6 +98,11 @@ export class WebConversationEventsService implements OnModuleDestroy {
     return this.liveDelegations.get(conversationId) ?? new Set();
   }
 
+  /** The questions waiting for an answer in every conversation, whichever conversation asked. */
+  pendingQuestions(): readonly { readonly conversationId: string; readonly entry: QuestionEntry }[] {
+    return [...this.openQuestions].flatMap(([conversationId, open]) => [...open.values()].map(entry => ({ conversationId, entry })));
+  }
+
   hasOpenQuestion(conversationId: string): boolean {
     return (this.openQuestions.get(conversationId)?.size ?? 0) > 0;
   }

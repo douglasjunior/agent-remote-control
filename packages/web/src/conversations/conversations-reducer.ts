@@ -183,6 +183,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'models.list':
     case 'efforts.list':
     case 'remote.link':
+    case 'questions.pending':
     case 'quota.report':
     case 'quota.failed':
     case 'auth.status':

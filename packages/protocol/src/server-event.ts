@@ -8,6 +8,7 @@ import { artifactDetailSchema, artifactSummarySchema } from './artifact.js';
 import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
+import { pendingQuestionSchema } from './pending-question.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -138,6 +139,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(true), botName: z.string(), guildName: z.string().optional() }),
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(false), error: z.string() }),
   ]),
+  /** Answers `questions.pending`, oldest first. */
+  z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
   /** Answers `remote.link.get`: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
   z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
   z.object({

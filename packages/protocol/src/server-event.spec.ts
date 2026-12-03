@@ -106,6 +106,11 @@ describe('parseServerEvent', () => {
     { type: 'auth.status.failed' },
     { type: 'remote.link', link: 'https://p2p.example.com/i/abc#fp=x&token=y' },
     { type: 'remote.link', link: null },
+    { type: 'questions.pending', questions: [] },
+    {
+      type: 'questions.pending',
+      questions: [{ conversationId: 'c', conversationTitle: 'Login', entryId: 'q1', askerRoleName: 'Developer', projectName: 'web', text: 'Which branch?', askedAt: at }],
+    },
     { type: 'auth.login', agentId: 'codex', event: { kind: 'url', url: 'https://auth.openai.com/codex/device', code: 'ABCD-12345' } },
     { type: 'auth.login', agentId: 'claude', event: { kind: 'url', url: 'https://claude.com/oauth' } },
     { type: 'auth.login', agentId: 'claude', event: { kind: 'prompt', hint: 'Paste code here >' } },

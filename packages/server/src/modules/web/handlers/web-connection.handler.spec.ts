@@ -39,6 +39,7 @@ import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-pr
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
 import { ListConversationsUseCase } from '../use-cases/list-conversations.use-case.js';
 import { ListEarlierConversationEntriesUseCase } from '../use-cases/list-earlier-conversation-entries.use-case.js';
+import { ListPendingQuestionsUseCase } from '../use-cases/list-pending-questions.use-case.js';
 import { ListPromptHistoryUseCase } from '../use-cases/list-prompt-history.use-case.js';
 import { RenameConversationUseCase } from '../use-cases/rename-conversation.use-case.js';
 import { ResumeConversationWorkUseCase } from '../use-cases/resume-conversation-work.use-case.js';
@@ -118,6 +119,7 @@ describe('WebConnectionHandler', () => {
       new WebSquadsService(configuration, harness.registry),
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
       new RemoteLinkService(remoteIdentity, accessToken),
+      new ListPendingQuestionsUseCase(events, store),
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -207,6 +209,25 @@ describe('WebConnectionHandler', () => {
 
     beforeEach(() => {
       connection.receive({ type: 'auth', token: 'secret' });
+    });
+
+    it('should answer questions.pending with the questions waiting in every conversation', async () => {
+      harness.store.seed('web-1');
+      await harness.events.publishEntry('web-1', {
+        id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
+        text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
+      });
+      connection.sent.length = 2;
+
+      connection.receive({ type: 'questions.pending' });
+      await settle();
+
+      expect(sent()).toEqual([
+        {
+          type: 'questions.pending',
+          questions: [expect.objectContaining({ conversationId: 'web-1', entryId: 'q1', text: 'Which branch?', askerRoleName: 'Developer' })],
+        },
+      ]);
     });
 
     it('should answer remote.link.get with the link of this host, or null while the access token is too short for it', async () => {

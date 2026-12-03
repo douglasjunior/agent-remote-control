@@ -29,6 +29,7 @@ import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-pr
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
 import { ListConversationsUseCase } from '../use-cases/list-conversations.use-case.js';
 import { ListEarlierConversationEntriesUseCase } from '../use-cases/list-earlier-conversation-entries.use-case.js';
+import { ListPendingQuestionsUseCase } from '../use-cases/list-pending-questions.use-case.js';
 import { ListPromptHistoryUseCase } from '../use-cases/list-prompt-history.use-case.js';
 import { RenameConversationUseCase } from '../use-cases/rename-conversation.use-case.js';
 import { ResumeConversationWorkUseCase } from '../use-cases/resume-conversation-work.use-case.js';
@@ -98,6 +99,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly squads: WebSquadsService,
     private readonly applySquad: ApplyConversationSquadUseCase,
     private readonly remoteLink: RemoteLinkService,
+    private readonly pendingQuestions: ListPendingQuestionsUseCase,
   ) {}
 
   onModuleInit(): void {
@@ -226,6 +228,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       }
       case 'squads.delete':
         this.reportFailure(connection, await this.squads.delete(command.id));
+        return;
+      case 'questions.pending':
+        connection.send({ type: 'questions.pending', questions: [...await this.pendingQuestions.execute()] });
         return;
       case 'remote.link.get':
         connection.send({ type: 'remote.link', link: await this.remoteLink.current() });

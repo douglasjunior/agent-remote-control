@@ -134,6 +134,9 @@ Each area has a reference with the exact commands, events, limits and edge cases
   `profiles.set`, `squads.list`, `squads.save`, `squads.delete`, `squads.apply`), the cached `quota.get` and `auth.status` queries that answer `quota.failed`/`auth.status.failed`
   (never `error`), and the CLI login (`auth.login`, `auth.input`, `auth.cancel`) broadcast to every connection.
   Read [references/agents.md](references/agents.md).
+- **Pending questions**: `questions.pending` answers the requester with `questions.pending { questions }`, every open
+  question of every conversation (`ListPendingQuestionsUseCase` over `WebConversationEventsService.pendingQuestions()`
+  and the conversation titles), the oldest first. The hosts home of the web app gathers them across hosts.
 - **Settings**: `settings.get`, `settings.set`, `settings.reset` over the runtime settings and the user language,
   the `remote.link.get` query, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
   `{ set }`. Read [references/settings.md](references/settings.md).
