@@ -53,9 +53,15 @@ function addRemote(clone: string, bare: string): void {
 class RecordingCommands implements IWorkspaceCommandPort {
   readonly shell: { cwd: string; command: string }[] = [];
   exitCode = 0;
+  /** Git commands, by their first arguments, that fail instead of running. */
+  failing: string[] = [];
   private readonly real = new NodeWorkspaceCommandAdapter();
 
-  run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
+  async run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
+    const line = args.join(' ');
+    if (this.failing.some(prefix => line.startsWith(prefix))) {
+      return { exitCode: 1, output: `${prefix(line)} failed` };
+    }
     return this.real.run(cwd, command, args, options);
   }
 
@@ -63,6 +69,10 @@ class RecordingCommands implements IWorkspaceCommandPort {
     this.shell.push({ cwd, command });
     return { exitCode: this.exitCode, output: this.exitCode === 0 ? '' : 'install failed' };
   }
+}
+
+function prefix(line: string): string {
+  return line.split(' ').slice(0, 2).join(' ');
 }
 
 describe('GitTaskFoldersAdapter', () => {
@@ -240,6 +250,16 @@ describe('GitTaskFoldersAdapter', () => {
       expect(git(project('shop'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
     });
 
+    it('should release a folder when pruning the clone fails', async () => {
+      const folder = await adapter.prepare(request());
+      commands.failing = ['worktree prune'];
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released.released).toBe(true);
+      expect(existsSync(folder.path)).toBe(false);
+    });
+
     it('should never force the removal of a worktree with uncommitted work', async () => {
       const folder = await adapter.prepare(request());
       writeFileSync(join(folder.path, 'unsaved.txt'), 'work');
@@ -389,6 +409,15 @@ describe('GitTaskFoldersAdapter', () => {
       expect(await adapter.exists('c1', 'T-3')).toBe(false);
       expect(branches(project('shop/repositories/api'))).toEqual(['develop', 'main']);
       expect(git(project('shop/repositories/api'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
+    });
+
+    it('should report the failure of the repository even when the rollback cannot remove a worktree or its branch', async () => {
+      git(project('shop/repositories/api'), 'branch', 'develop');
+      commands.failing = ['worktree remove', 'branch -D'];
+
+      await expect(adapter.prepare(request({ baseBranch: 'develop' }))).rejects.toThrow('does not exist in repository "repositories/web"');
+
+      expect(branches(project('shop/repositories/api'))).toContain('feat/t-3-login');
     });
 
     it('should keep a folder that already existed when an extension fails', async () => {

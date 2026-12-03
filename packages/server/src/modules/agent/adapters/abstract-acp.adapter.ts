@@ -450,7 +450,7 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
     this.logger.debug(`prompt_round_start: ${this.currentSessionId}`);
 
     let forced = false;
-    let resolveForce: () => void = () => undefined;
+    let resolveForce!: () => void;
     const forcePromise = new Promise<void>((resolve) => {
       resolveForce = resolve;
     });

@@ -433,7 +433,7 @@ export class DiscordMessageHandler implements OnModuleInit {
       await delegationChain;
       await throttler.flush();
       throttler.destroy();
-      await Promise.all(Array.from(toolMessages.values()).map(p => p.catch(() => undefined)));
+      await Promise.allSettled(toolMessages.values());
 
       await this.sendTurnResult(targetChannel, conversationId, result, delivery);
     } catch (error) {

@@ -57,11 +57,11 @@ export class WebRtcServerConnection extends ChannelServerConnection {
       direct = false;
     }, {
       onOpen: handlers.onOpen,
-      onMessage: () => undefined,
-      onProgress: () => undefined,
+      onMessage: ignore,
+      onProgress: ignore,
       onBinary: handlers.onFrame,
       onClose: reason => handlers.onClose(reason === 'closed' && !direct ? 'direct' : reason),
-      onTransport: () => undefined,
+      onTransport: ignore,
       onPath: handlers.onPath,
     }, PREVIEW_CHANNEL_LABEL);
     return { send: frame => channel.sendBinary(frame), close: () => channel.close() };
@@ -70,6 +70,11 @@ export class WebRtcServerConnection extends ChannelServerConnection {
 
 /** What the selected candidate pair says about the path: through a relay, direct, or something the page cannot tell. */
 export type PathKind = 'relay' | 'direct' | 'unknown';
+
+/** Stands in for the events of the preview channel that carry nothing for it. */
+function ignore(): undefined {
+  return undefined;
+}
 
 /** The servers without their TURN URLs. */
 function withoutRelay(servers: IceServer[]): IceServer[] {

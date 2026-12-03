@@ -29,10 +29,16 @@ type QuestionRequest = {
   readonly countdown: Countdown;
 };
 
+/** Stands in for the callbacks of a restored request, which nothing waits on. */
+function ignore(): undefined {
+  return undefined;
+}
+
 /**
  * Questions agents ask the user, one at a time and in the order the agents asked them. While a conversation has
  * questions waiting, every message the user sends there is an answer.
  */
+
 @Injectable()
 export class UserQuestionQueueService {
   private readonly logger = new Logger(UserQuestionQueueService.name);
@@ -76,7 +82,7 @@ export class UserQuestionQueueService {
     answersChanged: (answers: readonly AnsweredQuestion[]) => void,
   ): void {
     const queue = this.queues.get(conversationKey) ?? [];
-    queue.push({ asker, message, questions, answers: [...answers], listener: { asked: () => undefined, timedOut: () => undefined, answersChanged }, restoredWorkId: workId, resolve: () => undefined, reject: () => undefined, countdown: new Countdown() });
+    queue.push({ asker, message, questions, answers: [...answers], listener: { asked: ignore, timedOut: ignore, answersChanged }, restoredWorkId: workId, resolve: ignore, reject: ignore, countdown: new Countdown() });
     this.queues.set(conversationKey, queue);
     this.logger.log(`[Questions Restored] Conversation=${conversationKey}, Role=${asker.role}, Questions=${questions.length}, Answered=${answers.length}`);
   }

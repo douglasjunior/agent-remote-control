@@ -191,7 +191,7 @@ describe('AgentAuthProvider', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(screen.getAllByText('Checking the code…')).toHaveLength(2));
 
-    const checking = screen.getAllByText('Checking the code…').map(node => node.closest('li')).find(item => item !== null);
+    const checking = screen.getAllByText('Checking the code…').map(node => node.closest<HTMLElement>('[data-sonner-toast]')).find(item => item !== null);
     await user.click(within(checking!).getByRole('button', { name: 'Cancel' }));
 
     expect(sentOfType(connection, 'auth.cancel')).toEqual([{ type: 'auth.cancel', agentId: 'claude' }]);

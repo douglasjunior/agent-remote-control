@@ -40,7 +40,7 @@ export class LocalWorkspaceUploadAdapter implements IWorkspaceUploadPort {
         }
       },
       abort: async () => {
-        await handle.close().catch(() => undefined);
+        await handle.close();
         await unlink(temporaryPath).catch(() => undefined);
       },
     };

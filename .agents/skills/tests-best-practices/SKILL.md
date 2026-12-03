@@ -231,7 +231,10 @@ macrotask. Pick the replacement by what the test is waiting for:
 
 ## Coverage targets
 
-The operational target is **100% coverage of executable lines** of production code.
+The operational target is **100% coverage of executable lines** of production code. `pnpm test:cov` runs from the
+root, so the `coverage.exclude` of `rstest.config.ts` at the root is the list that applies: specs, `testing/` folders,
+the web app's `src/test/`, `src/main.tsx` and the vendored `src/components/ui/`. A no-op callback no code path calls
+is shared (one `ignore` function returning `undefined`) with one that runs, or left out, rather than excluded.
 
 For each use case, adapter or service, ensure tests for:
 1. The happy path;

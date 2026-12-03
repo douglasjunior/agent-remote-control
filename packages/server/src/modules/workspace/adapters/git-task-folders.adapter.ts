@@ -246,7 +246,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
       }
     } else {
       for (const { destination } of created) {
-        const files = new Set(await readdir(destination).catch(() => []));
+        const files = new Set(await readdir(destination));
         const command = inferSetupCommand(files);
         if (command) {
           commands.push({ cwd: destination, command });
