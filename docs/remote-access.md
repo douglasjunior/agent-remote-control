@@ -31,6 +31,25 @@ Two pieces run on a machine with a public address:
   page that sends the token elsewhere. That is why remote access is off by default: turning it on trusts the operator of
   `REMOTE_URL`, and self-hosting this server removes that trust.
 
+## Push notifications
+
+A host with push on (`PUSH_ENABLED`, the default) sends a notification to the devices that subscribed when an agent
+asks a question or a turn ends, even while no page is open. The host calls the push service of the user's browser
+itself, outbound over HTTPS, signed with its own VAPID keys (`DATA_DIR/push/vapid.json`); neither the signaling
+server nor any server of the project takes part. A host that sends push reaches, by the browser the device uses:
+
+| Browser | Host called |
+|---|---|
+| Chrome, Edge, Brave, Opera | `fcm.googleapis.com` (and the other `*.googleapis.com` host the endpoint names) |
+| Firefox | `updates.push.services.mozilla.com` |
+| Safari | `*.push.apple.com` |
+| Edge on Windows | `*.notify.windows.com` |
+
+A firewall that blocks these hosts stops the notifications and nothing else. A push carries a type and a conversation
+id, and is encrypted for the device, so the push service sees metadata only: which device, when and how large. The
+service worker of the page (`/push-sw.js`) is served by the same server as the page and registers with the scope
+`/push/<instance id>/`, so a reverse proxy in front of the p2p-server must pass the `Service-Worker-Allowed` header.
+
 ## p2p-server
 
 | Variable | Description | Default |

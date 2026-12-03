@@ -66,6 +66,26 @@ browser. No server of the project takes part.
   `*.push.apple.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com`. The push service of the browser
   vendor sees the metadata of each push, never its content; the documentation says so.
 
+**What exists.**
+
+- **Host** (`packages/server/src/modules/push`): the key pair in `DATA_DIR/push/vapid.json` with the project's URL as
+  `sub`, one SQLite row per device subscription, and the `push.key`, `push.subscribe` and `push.unsubscribe` commands.
+  A device can only register an endpoint of a known push service (Google, Mozilla, Apple, Windows), so a subscription
+  cannot make the host call another URL. The host sends a `question` push (`urgency: high`, TTL 4 hours) when a question
+  opens and a `turn` push (`normal`, 1 hour) when a conversation goes idle with no question open; the topic is a hash
+  of the type and the conversation id. A subscription goes after 3 answers of `404`/`410` over at least 10 minutes; a
+  `401`/`403` is logged as the host's own keys problem. `PUSH_ENABLED` (default on, editable from the web) turns it off.
+  Pushes for an agent that needs a login or hit its quota are still to do.
+- **Page** (`packages/web`): `public/push-sw.js` registered once per host with the scope `/push/<instance id>/`
+  (`/push/local/` when the server serves the page itself), answered with `Service-Worker-Allowed: /push/` by the
+  p2p-server, the server and the Rsbuild servers. "Notify me on this device" in Settings > General asks for the
+  permission from the click, waits on `registration.active`, subscribes with the host's key and sends the
+  subscription; the page sends it again every time the connection opens and when the worker reports
+  `pushsubscriptionchange`. The worker shows the title and body of the type (English, like the rest of the interface)
+  and opens `/i/<instance id>/c/<conversation id>` (`/c/<conversation id>` locally) on click.
+- **Manifest**: `public/manifest.webmanifest` with icons of 192 and 512 px, linked from `index.html`, and the CSP of the
+  p2p-server allowing `manifest-src` and `worker-src` from its own origin.
+
 **Spike evidence** (`spikes/web-push` and `spikes/push-browsers`), with Playwright Chromium and stock Firefox 161
 driven over WebDriver BiDi, on macOS:
 
@@ -94,7 +114,7 @@ with a manifest of `display: standalone` and a permission request from a user ge
 delivers it to ordinary websites. Adding to the Home Screen takes taps the Simulator cannot script, so
 `spikes/ios-safari/push` holds the page, the host and the steps for a real iPhone.
 
-**Manifest.** The web app has none yet. One manifest for the whole app (`id`, `scope` and `start_url` at `/`,
+**Manifest.** One manifest for the whole app (`id`, `scope` and `start_url` at `/`,
 `display: standalone`, icons of 192 and 512 px) passed Chromium's installability check with no error, and so did one
 per host under `/i/<instance id>/`. The app-wide one fits a single installed app that lists every host; the push
 service workers under `/push/<instance id>/` are independent of the manifest scope and control no page of the app.
@@ -279,9 +299,11 @@ inside Docker's Linux VM.
 
 - **Two real machines.** The preview over a real mobile network, which netem only approximates, and the cost of a
   second `RTCPeerConnection` per host.
-- **A real iPhone.** The preview after the phone suspends Safari, and push from a web app on the Home Screen
-  (`spikes/ios-safari/push` holds the page, the host and the manual steps).
-- **Push elsewhere.** Edge, Safari on macOS and Android, including delivery while the machine sleeps.
+- **A real iPhone.** The preview after the phone suspends Safari, and push from a web app on the Home Screen: the
+  implementation has not run on iOS (`spikes/ios-safari/push` holds the page, the host and the manual steps).
+- **Push elsewhere.** The implementation was tested with stubs and the spikes ran in Chromium and Firefox; Edge, Safari
+  on macOS and Android, including delivery while the machine sleeps, are still to verify.
+- **Push for logins and quota.** The triggers cover questions and finished turns only.
 
 ## Delivery order
 
