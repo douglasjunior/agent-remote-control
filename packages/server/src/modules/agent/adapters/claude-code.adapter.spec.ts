@@ -289,6 +289,32 @@ What's contributing to your usage?
         expect(buckets?.[0]?.resetTime).toBe('2026-10-31T04:05:00.000Z');
       });
 
+      it('should parse dated resets separated by "at"', async () => {
+        const buckets = await bucketsOf(
+          [
+            'Current session: 21% used · resets Dec 3 at 7:29pm (America/Sao_Paulo)',
+            'Current week (all models): 100% used · resets Dec 3 at 7pm (America/Sao_Paulo)',
+          ].join('\n'),
+        );
+
+        expect(buckets).toEqual([
+          {
+            id: 'current-session',
+            name: 'Current session',
+            window: '5h',
+            remainingFraction: 0.79,
+            resetTime: '2026-12-03T22:29:00.000Z',
+          },
+          {
+            id: 'current-week-all-models',
+            name: 'Current week (all models)',
+            window: '7d',
+            remainingFraction: 0,
+            resetTime: '2026-12-03T22:00:00.000Z',
+          },
+        ]);
+      });
+
       it('should roll a past date over to the next year', async () => {
         const buckets = await bucketsOf('Current week (Opus): 10% used · resets Jan 2, 12:00pm (UTC)');
 

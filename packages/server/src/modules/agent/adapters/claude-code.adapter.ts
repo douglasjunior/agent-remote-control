@@ -16,7 +16,7 @@ import {
 const CLAUDE_AGENT_ACP_ENTRY = '@agentclientprotocol/claude-agent-acp/dist/index.js';
 
 const USAGE_LIMIT_LINE = /^(.+?):\s*(\d+(?:\.\d+)?)%\s+used(?:\s*·\s*resets\s+(.+?))?\s*$/;
-const USAGE_RESET_TIME = /^(?:([A-Z][a-z]{2})\s+(\d{1,2}),\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*\(([^)]+)\)$/i;
+const USAGE_RESET_TIME = /^(?:([A-Z][a-z]{2})\s+(\d{1,2})(?:,\s*|\s+at\s+))?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*\(([^)]+)\)$/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY_MS = 86_400_000;
 
@@ -96,8 +96,9 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   }
 
   /**
-   * `/usage` prints resets as `Oct 30, 11:29pm (America/Sao_Paulo)`, or just `11:29pm (America/Sao_Paulo)` for the
-   * current day, always without a year. Resolves to the first matching instant that is not in the past.
+   * `/usage` prints resets as `Oct 30 at 11:29pm (America/Sao_Paulo)`, `Oct 30, 11:29pm (America/Sao_Paulo)`,
+   * or `11:29pm (America/Sao_Paulo)` for the current day, always without a year. Resolves to the first
+   * matching instant that is not in the past.
    */
   private parseResetTime(text: string, now: Date): string | undefined {
     const match = USAGE_RESET_TIME.exec(text.trim());
