@@ -9,4 +9,5 @@
   - `artifact.update` replaces the sections it carries.
   - The artifact mutations are logged by type.
 - `onModuleInit` subscribes to `IArtifactsPort.onChange` and broadcasts `artifact.updated { conversationId, artifact }` (a summary; a client showing the detail asks for it again) and `artifact.deleted` to every connection, whoever made the change, for web conversations only (`IConversationStorePort.exists`).
+- `project.create` and its answers are described by the `projects` skill.
 - `projects.list` answers the project folders of the workspace (`IWorkspacePort.listProjectFolders`), the values an artifact's project takes.

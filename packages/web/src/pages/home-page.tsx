@@ -7,6 +7,7 @@ import { homeFocusRequest } from '../components/home/home-paths.js';
 import { RecentConversations } from '../components/home/recent-conversations.js';
 import { CUSTOM_SQUAD, resolveSquad } from '../components/home/squad-choice.js';
 import { SquadPicker } from '../components/home/squad-picker.js';
+import { NewProjectButton } from '../components/projects/new-project-button.js';
 import { PromptInput } from '../components/prompt-input/prompt-input.js';
 import { usePromptInput } from '../components/prompt-input/use-prompt-input.js';
 import { useSquads } from '../components/squads/use-squads.js';
@@ -73,6 +74,7 @@ export function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {squads !== null && squads.length > 0 && <SquadPicker squads={squads} value={squadId} onChange={setChoice} />}
+            <NewProjectButton />
             <p className="text-xs text-muted-foreground @md:ml-auto">Attachments and audio are available once the conversation starts.</p>
           </div>
         </div>

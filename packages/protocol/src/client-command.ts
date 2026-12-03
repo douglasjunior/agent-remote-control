@@ -14,6 +14,7 @@ import {
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
 import { pushSubscriptionSchema } from './push.js';
+import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
 
 
@@ -67,6 +68,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('files.close'), requestId: z.string() }),
   z.object({ type: z.literal('agents.list') }),
   z.object({ type: z.literal('projects.list') }),
+  /** Creates a project folder in the workspace from a template; the answer is a `project.result`, and a `projects.list` goes to every connection. */
+  z.object({ type: z.literal('project.create'), requestId: z.string(), template: projectTemplateIdSchema, name: projectNameInputSchema }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),

@@ -9,6 +9,7 @@ import { DiscordModule } from '../discord/discord.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { OrchestratorModule } from '../orchestrator/orchestrator.module.js';
 import { PushModule } from '../push/push.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -32,6 +33,7 @@ import { WebConversationTurnsService } from './services/web-conversation-turns.s
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
 import { WebPushService } from './services/web-push.service.js';
+import { WebProjectsService } from './services/web-projects.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -68,6 +70,7 @@ import { WebStaticModule } from './web-static.module.js';
     LoggingModule,
     OrchestratorModule,
     PushModule,
+    ProjectsModule,
     RemoteModule,
     SettingsModule,
     WebStaticModule,
@@ -86,6 +89,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebAgentQuotaService,
     WebAgentAuthService,
     WebArtifactsService,
+    WebProjectsService,
     WebSkillsService,
     WebSquadsService,
     WebSettingsService,

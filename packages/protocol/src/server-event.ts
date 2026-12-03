@@ -105,6 +105,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agents.list'), agents: z.array(agentOptionSchema) }),
   /** The project folders of the workspace, the values an artifact's project takes. */
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
+  /** Answers the requester of `project.create`; `setupError` is the end of the output of the setup command when it failed and the project exists anyway. */
+  z.discriminatedUnion('ok', [
+    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(true), project: z.string(), setupError: z.string().optional() }),
+    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+  ]),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */

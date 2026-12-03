@@ -1,0 +1,37 @@
+import { Injectable } from '@nestjs/common';
+import { DataSource, type Repository } from 'typeorm';
+
+import { SqliteTransactionService } from '../../database/services/sqlite-transaction.service.js';
+import { ProjectSettingsEntity } from '../entities/project-settings.entity.js';
+import { EMPTY_PROJECT_SETTINGS, type ProjectSettings } from '../models/project-settings.model.js';
+import type { IProjectSettingsPort } from '../ports/project-settings.port.js';
+
+
+const UPSERT_PROJECT_SETTINGS = `
+  INSERT INTO "project_settings" ("project", "setup_command", "dev_command") VALUES (?, ?, ?)
+  ON CONFLICT ("project") DO UPDATE SET "setup_command" = excluded."setup_command", "dev_command" = excluded."dev_command"`;
+
+type SettingsRow = { setup_command: string | null; dev_command: string | null };
+
+@Injectable()
+export class SqliteProjectSettingsAdapter implements IProjectSettingsPort {
+  private readonly rows: Repository<ProjectSettingsEntity>;
+
+  constructor(dataSource: DataSource, private readonly transactions: SqliteTransactionService) {
+    this.rows = dataSource.getRepository(ProjectSettingsEntity);
+  }
+
+  async get(project: string): Promise<ProjectSettings> {
+    const row = await this.rows.findOneBy({ project });
+    return row === null ? EMPTY_PROJECT_SETTINGS : { setupCommand: row.setupCommand, devCommand: row.devCommand };
+  }
+
+  async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
+    await this.transactions.run((statements) => {
+      const current = statements.get<SettingsRow>('SELECT "setup_command", "dev_command" FROM "project_settings" WHERE "project" = ?', project);
+      const setupCommand = change.setupCommand === undefined ? current?.setup_command ?? null : change.setupCommand;
+      const devCommand = change.devCommand === undefined ? current?.dev_command ?? null : change.devCommand;
+      statements.run(UPSERT_PROJECT_SETTINGS, project, setupCommand, devCommand);
+    });
+  }
+}

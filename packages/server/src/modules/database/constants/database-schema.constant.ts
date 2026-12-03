@@ -15,6 +15,7 @@ import { PreferencesEntity } from '../../orchestrator/entities/preferences.entit
 import { SessionEntity } from '../../orchestrator/entities/session.entity.js';
 import { SquadProfileEntity } from '../../orchestrator/entities/squad-profile.entity.js';
 import { SquadEntity } from '../../orchestrator/entities/squad.entity.js';
+import { ProjectSettingsEntity } from '../../projects/entities/project-settings.entity.js';
 import { PushSubscriptionEntity } from '../../push/entities/push-subscription.entity.js';
 import { SettingEntity } from '../../settings/entities/setting.entity.js';
 import { ConversationEntryEntity } from '../../web/entities/conversation-entry.entity.js';
@@ -34,6 +35,7 @@ import { AddAgentSessionPromptHash1795230000000 } from '../migrations/1795230000
 import { AddArtifactProjects1795240000000 } from '../migrations/1795240000000-add-artifact-projects.migration.js';
 import { KeyFeatureSessionsToRoot1795250000000 } from '../migrations/1795250000000-key-feature-sessions-to-root.migration.js';
 import { CreatePushSubscriptions1795260000000 } from '../migrations/1795260000000-create-push-subscriptions.migration.js';
+import { CreateProjectSettings1795263000000 } from '../migrations/1795263000000-create-project-settings.migration.js';
 import { AddAgentSessionCwd1795270000000 } from '../migrations/1795270000000-add-agent-session-cwd.migration.js';
 
 
@@ -41,8 +43,8 @@ import { AddAgentSessionCwd1795270000000 } from '../migrations/1795270000000-add
 export const DATABASE_ENTITIES = [
   LegacyImportEntity, ConversationEntity, ConversationEntryEntity, PromptHistoryEntity, SettingEntity, PreferencesEntity, AgentSettingsEntity, AgentProfileEntity, SquadEntity, SquadProfileEntity,
   ArtifactEntity, ArtifactRefinementEntity, ArtifactSectionEntity, ArtifactDependencyEntity, ArtifactProjectEntity, ArtifactPullRequestEntity, ArtifactHistoryEntity,
-  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity, PushSubscriptionEntity,
+  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity, PushSubscriptionEntity, ProjectSettingsEntity,
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, AddAgentSessionCwd1795270000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000];

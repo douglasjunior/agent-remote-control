@@ -172,7 +172,7 @@ packages/web/src/
 
 Each area below has a reference with its components, states and exact texts. Read the reference before changing that area.
 
-- **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
+- **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker, the "New project" button (`components/projects/`, see the `projects` skill) and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
 - **Hosts home**: `/` of the `p2p` build lists the hosts this browser opened, keeps one connection per host, shows each state and gathers their pending questions in one "Needs you" inbox. Read [references/hosts-home.md](references/hosts-home.md) when touching `pages/hosts-home-page.tsx`, `components/hosts/` or `connection/known-hosts.ts`.
 - **Conversation list**: rows ordered by recency, Rename and Archive through `conversation.rename`/`conversation.archive`, an "Archived (n)" group, in-place `TitleInput`. Read [references/conversation-list.md](references/conversation-list.md) when touching the list or renaming.
 - **Feed**: how each entry type renders, questions and the open question, the virtualized `FeedList` with stick-to-end and "Go to question", the streaming draft and the "Working…" indicator. Read [references/conversation-feed.md](references/conversation-feed.md) when touching `components/entries/`, question cards or feed scrolling.

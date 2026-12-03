@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+
+import { DatabaseModule } from '../database/database.module.js';
+import { WorkspaceModule } from '../workspace/workspace.module.js';
+
+import { GitProjectRepositoryAdapter } from './adapters/git-project-repository.adapter.js';
+import { LocalProjectTemplatesAdapter } from './adapters/local-project-templates.adapter.js';
+import { ShellProjectSetupAdapter } from './adapters/shell-project-setup.adapter.js';
+import { SqliteProjectSettingsAdapter } from './adapters/sqlite-project-settings.adapter.js';
+import { IProjectRepositoryPort } from './ports/project-repository.port.js';
+import { IProjectSettingsPort } from './ports/project-settings.port.js';
+import { IProjectSetupPort } from './ports/project-setup.port.js';
+import { IProjectTemplatesPort } from './ports/project-templates.port.js';
+import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-from-template.use-case.js';
+
+
+@Module({
+  imports: [DatabaseModule, WorkspaceModule],
+  providers: [
+    { provide: IProjectTemplatesPort, useClass: LocalProjectTemplatesAdapter },
+    { provide: IProjectRepositoryPort, useClass: GitProjectRepositoryAdapter },
+    { provide: IProjectSetupPort, useClass: ShellProjectSetupAdapter },
+    { provide: IProjectSettingsPort, useClass: SqliteProjectSettingsAdapter },
+    CreateProjectFromTemplateUseCase,
+  ],
+  exports: [IProjectSettingsPort, CreateProjectFromTemplateUseCase],
+})
+export class ProjectsModule {}

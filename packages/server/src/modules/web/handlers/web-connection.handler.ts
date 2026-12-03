@@ -15,6 +15,7 @@ import { WebConnectionRegistryService } from '../services/web-connection-registr
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPushService } from '../services/web-push.service.js';
+import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -61,6 +62,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'squads.apply',
   'push.subscribe',
   'push.unsubscribe',
+  'project.create',
 ]);
 
 @Injectable()
@@ -104,6 +106,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly remoteLink: RemoteLinkService,
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
     private readonly push: WebPushService,
+    private readonly projects: WebProjectsService,
   ) {}
 
   onModuleInit(): void {
@@ -201,6 +204,8 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'projects.list':
         connection.send({ type: 'projects.list', projects: [...await this.workspace.listProjectFolders()] });
         return;
+      case 'project.create':
+        return this.projects.create(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;

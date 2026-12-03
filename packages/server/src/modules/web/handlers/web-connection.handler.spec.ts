@@ -14,6 +14,8 @@ import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
@@ -22,6 +24,7 @@ import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
@@ -124,6 +127,11 @@ describe('WebConnectionHandler', () => {
       new RemoteLinkService(remoteIdentity, accessToken),
       new ListPendingQuestionsUseCase(events, store),
       push.service,
+      new WebProjectsService(
+        new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), new StubProjectSettingsPort(), new StubProjectSetupPort()),
+        workspace,
+        harness.registry,
+      ),
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -383,6 +391,16 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([{ type: 'projects.list', projects: ['shop', 'web'] }]);
+    });
+
+    it('should create a project from a template and answer the requester', async () => {
+      connection.receive({ type: 'project.create', requestId: 'r', template: 'web-app', name: 'Shop' });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
+        { type: 'projects.list', projects: [] },
+      ]);
     });
 
     it('should list the skills and read one, or tell that no skill has the name', async () => {
