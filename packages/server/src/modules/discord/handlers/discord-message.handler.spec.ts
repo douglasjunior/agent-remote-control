@@ -540,6 +540,65 @@ describe('DiscordMessageHandler', () => {
       expect(thoughtMsg!.delete).toHaveBeenCalled();
     });
 
+    it('should drop a removed thought even when its message cannot be deleted', async () => {
+      const sentMessages: {
+        content: string;
+        edit: ReturnType<typeof rs.fn>;
+        delete: ReturnType<typeof rs.fn>;
+      }[] = [];
+      const mockThread = {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        ownerId: 'bot-123',
+        isDMBased: rs.fn().mockReturnValue(false),
+        isThread: rs.fn().mockReturnValue(true),
+        send: rs.fn().mockImplementation(async (content: string) => {
+          const sent = {
+            content,
+            edit: rs.fn().mockResolvedValue(undefined),
+            delete: rs.fn().mockRejectedValue(new Error('gone')),
+          };
+          sentMessages.push(sent);
+          return sent;
+        }),
+      } as unknown as ThreadChannel;
+      const message = {
+        author: { bot: false, id: 'user-42' },
+        channelId: 'channel-1',
+        cleanContent: 'Hi',
+        content: 'Hi',
+        mentions: { has: rs.fn().mockReturnValue(false) },
+        channel: mockThread,
+      } as unknown as Message;
+
+      rs.spyOn(agentTurn, 'executeTurn').mockImplementation(async (req) => {
+        req.onActivity?.({ kind: 'thought', id: 't1', text: 'Draft' }, 'CEO');
+        await rs.advanceTimersByTimeAsync(1500);
+        req.onActivity?.({ kind: 'tool', toolCallId: 'c1', title: 'ls', status: 'in_progress' }, 'CEO');
+        req.onActivity?.({
+          kind: 'tool',
+          toolCallId: 'c1',
+          title: 'ls',
+          status: 'completed',
+          details: 'file1.txt',
+        }, 'CEO');
+        req.onActivity?.({ kind: 'thought', id: 't1', text: 'Draft', removed: true }, 'CEO');
+        req.onActivity?.({ kind: 'cancelled', id: 'x' }, 'CEO');
+        return agentTurn.turnResult;
+      });
+
+      await handler.handleMessage(message);
+      await rs.runAllTimersAsync();
+
+      const toolMsg = sentMessages.find(m => typeof m.content === 'string' && m.content.includes('Running'));
+      expect(toolMsg).toBeDefined();
+      expect(toolMsg!.edit).toHaveBeenCalledWith('✅ **Completed**: `ls`\n```\nfile1.txt\n```');
+
+      const thoughtMsg = sentMessages.find(m => typeof m.content === 'string' && m.content.includes('Draft'));
+      expect(thoughtMsg).toBeDefined();
+      expect(thoughtMsg!.delete).toHaveBeenCalled();
+    });
+
     it('should post each skill an agent reads or writes, going on when the message fails', async () => {
       let sends = 0;
       const posted: string[] = [];
@@ -790,6 +849,47 @@ describe('DiscordMessageHandler', () => {
       await rs.runAllTimersAsync();
 
       expect(send).toHaveBeenLastCalledWith('Done.');
+    });
+
+    it('should go on when the initial progress message cannot be deleted', async () => {
+      const deleteFn = rs.fn().mockRejectedValue(new Error('gone'));
+      const send = rs.fn().mockImplementation(async (content: string) => ({
+        content,
+        edit: rs.fn().mockResolvedValue(undefined),
+        delete: deleteFn,
+      }));
+      const mockThread = {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        ownerId: 'bot-123',
+        isDMBased: rs.fn().mockReturnValue(false),
+        isThread: rs.fn().mockReturnValue(true),
+        send,
+      } as unknown as ThreadChannel;
+      const message = {
+        author: { bot: false, id: 'user-42' },
+        channelId: 'channel-1',
+        content: 'Hi',
+        mentions: { has: rs.fn().mockReturnValue(false) },
+        channel: mockThread,
+      } as unknown as Message;
+
+      agentTurn.executeTurn = async (request: TurnRequest) => {
+        request.onActivity?.({ kind: 'thought', id: 't1', text: 'Thinking' }, 'CEO');
+        request.onDelegation?.({
+          delegationId: 'dl-1', round: 1,
+          role: 'DEVELOPER',
+          roleName: 'Developer',
+          taskSpec: 'Do the work', summary: 'Doing the work',
+          phase: 'started',
+        });
+        return { response: 'Done.', status: 'completed' };
+      };
+
+      await handler.handleMessage(message);
+      await rs.runAllTimersAsync();
+
+      expect(deleteFn).toHaveBeenCalledTimes(1);
     });
 
     it('should delete initial progress message only once when onActivity and onDelegation fire concurrently', async () => {
@@ -1179,6 +1279,58 @@ describe('DiscordMessageHandler', () => {
       content: 'thinking slow',
       edit: rs.fn().mockResolvedValue(undefined),
       delete: rs.fn().mockResolvedValue(undefined),
+    };
+
+    let sendCalls = 0;
+    const mockThread = {
+      id: 'thread-1',
+      parentId: 'channel-1',
+      ownerId: 'bot-123',
+      isDMBased: rs.fn().mockReturnValue(false),
+      isThread: rs.fn().mockReturnValue(true),
+      send: rs.fn().mockImplementation(async () => {
+        sendCalls++;
+        if (sendCalls === 1) {
+          return { delete: rs.fn().mockResolvedValue(undefined) };
+        }
+        return sendDeferred;
+      }),
+    } as unknown as ThreadChannel;
+
+    const message = {
+      author: { bot: false, id: 'user-42' },
+      channelId: 'channel-1',
+      cleanContent: 'Race condition',
+      content: 'Race condition',
+      mentions: { has: rs.fn().mockReturnValue(false) },
+      channel: mockThread,
+    } as unknown as Message;
+
+    rs.spyOn(agentTurn, 'executeTurn').mockImplementation(async (req) => {
+      req.onActivity?.({ kind: 'thought', id: 't1', text: 'thinking slow' }, 'CEO');
+      await rs.advanceTimersByTimeAsync(1500);
+      req.onActivity?.({ kind: 'thought', id: 't1', text: 'thinking slow', removed: true }, 'CEO');
+      resolveSend(mockDeletedMsg);
+      await sendDeferred;
+      return agentTurn.turnResult;
+    });
+
+    await handler.handleMessage(message);
+    await rs.runAllTimersAsync();
+
+    expect(mockDeletedMsg.delete).toHaveBeenCalled();
+  });
+
+  it('should clean up in-flight thought message even when its deletion fails', async () => {
+    let resolveSend!: (msg: unknown) => void;
+    const sendDeferred = new Promise((resolve) => {
+      resolveSend = resolve;
+    });
+
+    const mockDeletedMsg = {
+      content: 'thinking slow',
+      edit: rs.fn().mockResolvedValue(undefined),
+      delete: rs.fn().mockRejectedValue(new Error('gone')),
     };
 
     let sendCalls = 0;

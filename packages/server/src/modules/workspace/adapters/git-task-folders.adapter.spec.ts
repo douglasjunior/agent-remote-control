@@ -310,6 +310,16 @@ describe('GitTaskFoldersAdapter', () => {
       expect(branches(project('shop'))).toContain('feat/t-3-login');
     });
 
+    it('should delete a merged branch while the clone sits on a detached head', async () => {
+      addRemote(project('shop'), join(base, 'remote.git'));
+      await adapter.prepare(request());
+      git(project('shop'), 'checkout', '-q', '--detach');
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released.deletedBranches).toEqual(['feat/t-3-login']);
+    });
+
     it('should keep a folder whose repository is gone', async () => {
       const folder = await adapter.prepare(request());
       rmSync(project('shop'), { recursive: true, force: true });
@@ -423,6 +433,14 @@ describe('GitTaskFoldersAdapter', () => {
       await adapter.prepare(request({ name: 'T-4', branch: 'feat/t-4' }));
 
       expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8').match(/repositories\/api/g)).toHaveLength(1);
+    });
+
+    it('should create the exclusions when the clone has no exclude file yet', async () => {
+      rmSync(join(project('shop'), '.git', 'info', 'exclude'));
+
+      await adapter.prepare(request());
+
+      expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8')).toBe('/repositories/api\n');
     });
 
     it('should create the outer worktree first when only the inner repository is asked for', async () => {

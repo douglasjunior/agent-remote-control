@@ -308,6 +308,14 @@ describe('UserQuestionQueueService', () => {
       expect(queue.hasPending('conv-1')).toBe(true);
     });
 
+    it('should show a restored request after the question before it is answered', async () => {
+      void queue.ask('conv-1', LEAD, '', [RECOMMENDED], questionListener());
+      queue.restore('conv-1', 'work-1', OWNER, { message: '', questions: [RECOMMENDED], answers: [] }, rs.fn());
+
+      expect(queue.submit('conv-1', { kind: 'option', optionIndex: 1 })).toMatchObject({ kind: 'answered', asker: LEAD });
+      expect(queue.current('conv-1')).toMatchObject({ asker: OWNER });
+    });
+
     it('should never time out when the timeout is disabled', () => {
       timeoutMs = 0;
       void queue.ask('conv-1', OWNER, '', [RECOMMENDED], questionListener());

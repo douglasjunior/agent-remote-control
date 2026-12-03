@@ -320,6 +320,17 @@ describe('RemoteClientTransportAdapter', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^remote_signal_failed: session\.(candidate|offer): /));
   });
 
+  it('should stop handing connections to a listener that unsubscribed', () => {
+    const handed: unknown[] = [];
+    const unsubscribe = transport.onConnection(connection => handed.push(connection));
+    unsubscribe();
+
+    negotiate().emitChannel(new FakeRemoteChannel());
+
+    expect(handed).toHaveLength(0);
+    expect(connections).toHaveLength(1);
+  });
+
   it('should hand the data channel to the web channel and keep it when the browser leaves the signaling server', () => {
     const peer = negotiate();
     const channel = new FakeRemoteChannel();

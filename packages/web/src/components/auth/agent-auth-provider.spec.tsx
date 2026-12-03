@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
@@ -176,6 +176,23 @@ describe('AgentAuthProvider', () => {
     emitLogin(connection, 'claude', { kind: 'prompt', hint: 'Paste code here >' });
 
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(sentOfType(connection, 'auth.cancel')).toEqual([{ type: 'auth.cancel', agentId: 'claude' }]);
+  });
+
+  it('should cancel a login that is checking its code from its toast', async () => {
+    const { connection } = renderApp();
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth' });
+    emitLogin(connection, 'claude', { kind: 'prompt', hint: 'Paste code here >' });
+    await enterCode(connection, user);
+    await user.type(await screen.findByLabelText('Paste the code the browser shows'), 'abc#def');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getAllByText('Checking the code…')).toHaveLength(2));
+
+    const checking = screen.getAllByText('Checking the code…').map(node => node.closest('li')).find(item => item !== null);
+    await user.click(within(checking!).getByRole('button', { name: 'Cancel' }));
 
     expect(sentOfType(connection, 'auth.cancel')).toEqual([{ type: 'auth.cancel', agentId: 'claude' }]);
   });

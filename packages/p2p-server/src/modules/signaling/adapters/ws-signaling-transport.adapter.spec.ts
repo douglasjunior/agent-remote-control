@@ -134,6 +134,21 @@ describe('WsSignalingTransportAdapter', () => {
     expect(await outcome(open('/signal/host'))).toBe('open');
   });
 
+  it('should stop notifying a close listener of a host after it unsubscribes', async () => {
+    const socket = open('/signal/host');
+    await outcome(socket);
+    const host = hosts[0]!;
+    let closes = 0;
+    const unsubscribe = host.onClose(() => closes++);
+    const serverClosed = new Promise<void>(done => host.onClose(done));
+    unsubscribe();
+
+    socket.close();
+    await serverClosed;
+
+    expect(closes).toBe(0);
+  });
+
   it('should close a socket that sends more messages than its rate allows', async () => {
     const client = open('/signal/client', 'http://localhost:5173');
     await outcome(client);
