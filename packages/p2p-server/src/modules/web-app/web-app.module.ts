@@ -7,9 +7,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
+import { previewOriginConfig, previewOriginMiddleware } from './preview-origin.js';
+
 
 /** Routes the server answers itself; every other GET falls back to the web app's `index.html`. */
-const SERVER_ROUTES = ['/health', SIGNALING_HOST_PATH, SIGNALING_CLIENT_PATH];
+const SERVER_ROUTES = ['/health', '/preview-config', SIGNALING_HOST_PATH, SIGNALING_CLIENT_PATH];
 /** The push service worker registers with a scope under `/push/`, wider than the folder its script sits in. */
 const PUSH_WORKER_FILE = 'push-sw.js';
 const PUSH_WORKER_SCOPE = '/push/';
@@ -67,6 +69,7 @@ function inlineScriptHashes(directory: string | undefined): string[] {
 })
 export class WebAppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
+    const preview = previewOriginConfig();
     const headers = helmet({
       contentSecurityPolicy: {
         useDefaults: false,
@@ -82,6 +85,7 @@ export class WebAppModule implements NestModule {
           connectSrc: ['\'self\''],
           objectSrc: ['\'none\''],
           baseUri: ['\'none\''],
+          frameSrc: preview ? [`${new URL(preview.appOrigin).protocol}//*.${preview.host}`] : ['\'none\''],
           formAction: ['\'none\''],
           frameAncestors: ['\'none\''],
         },
@@ -89,7 +93,7 @@ export class WebAppModule implements NestModule {
       strictTransportSecurity: false,
     });
     consumer
-      .apply(headers, (_request: Request, response: Response, next: NextFunction) => {
+      .apply(...(preview ? [previewOriginMiddleware(webDirectory(), preview)] : []), headers, (_request: Request, response: Response, next: NextFunction) => {
         response.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
         next();
       })

@@ -93,6 +93,12 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   the hashes of the inline scripts of the served `index.html`, inline styles, `data:`/`blob:` images and media),
   `frame-ancestors 'none'` and a `Permissions-Policy` that keeps only the microphone; `index.html` is `no-store`. HSTS
   belongs to the proxy that terminates TLS. State lives in memory only; `PORT` defaults to `3100`.
+- Preview origin (`preview-origin.ts`): with `P2P_PREVIEW_HOST` and `P2P_APP_ORIGIN` set, a request whose `Host` is a
+  subdomain of the preview host (the port ignored) never reaches the web app: `previewOriginMiddleware` answers only
+  `/__arc/{sw,relay,boot,shim}.js` and the `relay.html` and `boot.html` pages from the `preview/` folder of the web build
+  (with `__ARC_APP_ORIGIN__` replaced by `P2P_APP_ORIGIN`), the boot page for any navigation and 404 otherwise, always with
+  `Content-Security-Policy: frame-ancestors <P2P_APP_ORIGIN>`; `sw.js` adds `Service-Worker-Allowed: /`. The app's CSP gets
+  `frame-src <scheme>//*.<P2P_PREVIEW_HOST>`, and `GET /preview-config` answers `{ host }` (`null` when off).
 
 ## Host (`packages/server/src/modules/remote`)
 

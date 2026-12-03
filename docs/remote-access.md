@@ -60,6 +60,8 @@ service worker of the page (`/push-sw.js`) is served by the same server as the p
 | `P2P_TURN_URLS` | TURN URLs (comma-separated), such as `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp` | *(no relay)* |
 | `P2P_TURN_SECRET` | Secret shared with coturn (`TURN_SECRET`); TURN is off without it | *(no relay)* |
 | `P2P_TURN_TTL_SECONDS` | Window of the TURN credentials: each one lasts until the end of the window after the one it was issued in | `3600` |
+| `P2P_PREVIEW_HOST` | Domain whose subdomains show previews (`preview.example.com`); with its port when it is not the default one. Needs a wildcard DNS record and certificate, see [Remote preview](#remote-preview) | *(no remote preview)* |
+| `P2P_APP_ORIGIN` | Origin of the web app (`https://arc.example.com`), the only one that may frame a preview and talk to it | *(no remote preview)* |
 | `P2P_ALLOWED_ORIGINS` | Extra browser origins (comma-separated) allowed to open `/signal/client` | *(same origin only)* |
 | `P2P_ALLOWED_INSTANCES` | Instance ids (comma-separated) this server introduces browsers to; any other host is refused | *(any instance)* |
 | `P2P_TRUSTED_PROXY_HOPS` | Proxies in front of the server, whose `X-Forwarded-For` entries give the client's address for the limits per address | `0` |
@@ -90,6 +92,29 @@ Every page goes out with a strict Content Security Policy, no framing and `index
 
 Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` serves the web app in `p2p` mode with
 `/signal` proxied to it; a server with `REMOTE_URL=http://localhost:5173` prints a link to that page.
+
+## Remote preview
+
+A remote browser shows the preview of a project through its own WebRTC connection to the host (see
+[the design](hosts-push-and-preview.md#3-live-preview)). The page of the preview runs code the agents wrote, so it loads
+from an origin of its own, a subdomain of `P2P_PREVIEW_HOST`, served by this same server:
+
+- Every preview takes its own subdomain (`<random id>.preview.example.com`), because a service worker and the storage of a
+  page belong to one origin: two previews at once, or a preview next to the app, never share them. It needs a wildcard
+  DNS record (`*.preview.example.com`) pointing at the server, and a certificate that covers the wildcard.
+- The preview origin answers only the boot page, the relay page and the scripts of its service worker, with
+  `Content-Security-Policy: frame-ancestors <P2P_APP_ORIGIN>`. The web app gets `frame-src https://*.<P2P_PREVIEW_HOST>`.
+  The app sets no cookie with a `Domain`, and the access token stays in its `localStorage`.
+- Both variables are needed: without either, the server serves no preview origin and the web app says that remote preview
+  is not set up (`GET /preview-config` tells it which domain, if any).
+
+On CapRover, add the wildcard to the signaling app: **Enable HTTPS** for `*.preview.example.com` needs a wildcard
+certificate (CapRover issues one only through a DNS challenge of your provider, so use a certificate you provide, or a CDN
+proxy such as Cloudflare in front of it), and the app's **HTTP Settings** accept the extra domain as the same app. Set
+`P2P_PREVIEW_HOST=preview.example.com` and `P2P_APP_ORIGIN=https://arc.example.com`.
+
+Locally, `*.localhost` resolves to the machine in Chromium, so `P2P_PREVIEW_HOST=preview.localhost:3100`,
+`P2P_APP_ORIGIN=http://localhost:3100` and `PORT=3100` show previews on one server with no DNS.
 
 ## Several hosts in one browser
 
