@@ -123,8 +123,25 @@ service workers under `/push/<instance id>/` are independent of the manifest sco
 
 ### Local first
 
-Stage 2 shows the project's dev server in an iframe on the same machine (`http://localhost:<port>`). It needs no
-tunnel and comes before any remote preview.
+Stage 2 shows the project's dev server in an iframe on the same machine. It needs no tunnel and comes before any
+remote preview. **Delivered.**
+
+- **Server.** The `preview` module starts the dev server of a folder (the project folder today, a task folder when
+  the worktree work passes one) as a shell command in its own process group, on a free port it finds on `127.0.0.1`.
+  A template project runs `pnpm dev -- --host 127.0.0.1 --port <port> --strictPort`; any other project runs only the
+  dev command the user gave, with `{port}` where the port goes, and is refused without one: no package manager is
+  guessed. It polls the port every 500 ms for up to 60 s, keeps one preview per folder and reports `starting`,
+  `running` with its URL, `failed` with the last output lines, or `stopped` to every web connection.
+- **Stops.** On request, after `PREVIEW_IDLE_TIMEOUT_MS` (30 minutes by default) without the web app asking about
+  it (an open panel asks every minute), and when the server shuts down, which signals the whole process group.
+- **Web app.** A panel beside the chat (a button in the conversation header) holds an iframe with
+  `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` and reload, open in a new tab and stop
+  buttons. The dev server is another origin by port, so it cannot read the storage of the app. The local web app sets
+  no Content-Security-Policy, so no `frame-src` is needed there. The panel works only for a page opened on
+  `localhost`, `127.0.0.1` or `[::1]` over the local connection; over the `p2p` build it says that the preview is on
+  this computer and remote preview comes later.
+- **Template.** The `AGENTS.md` of the web app template tells the agents that the server runs the dev server and that
+  they check their work with `pnpm build`.
 
 ### Remote preview over a direct connection
 

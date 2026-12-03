@@ -11,7 +11,7 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | Stage | Delivers | Status |
 |---|---|---|
 | [1](#stage-1-monorepo-and-local-web-channel) | Monorepo and local web channel | Done |
-| [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | Planned |
+| [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | In progress |
 | [3](#stage-3-peer-to-peer-remote-access) | Peer-to-peer remote access | In progress |
 | [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Planned |
 | [5](#stage-5-installer-for-non-developers) | Installer for non-developers | Future |
@@ -55,10 +55,12 @@ Moving the server is a pure relocation: no behavior change, every test still gre
 
 ## Stage 2: Simple mode
 
+**Status: in progress.** Projects from a template and the local live preview are delivered; versions and human-readable progress are planned.
+
 The experience for people who do not program. Access is local: the browser on the same machine, while the Discord channel keeps working remotely for chat.
 
-- **Projects.** The user creates a *project* from a template ("personal website", "online store", "landing page") instead of pointing at a repository.
-- **Live preview.** A use case starts the project's dev server (`npm run dev`), detects its port and the interface shows it in an iframe beside the chat.
+- **Projects.** The user creates a *project* from a template instead of pointing at a repository. **Delivered:** the "New project" button of the home screen creates a project from the "Web app" template (Vite, React, React Router, Tailwind CSS and shadcn/ui, in `packages/server/templates/web-app`): the server copies it into `WORKSPACE_DIR/<name>`, starts a repository on `main` with a first commit, runs `pnpm install` and keeps the setup and dev commands of the project for the preview and for the task folders (see the `projects` skill). **Planned:** the other templates ("personal website", "online store", "landing page").
+- **Live preview.** **Delivered:** the preview panel beside the chat starts the dev server of a project (the template's command, or a dev command the user sets for any other project) on a free port of `127.0.0.1`, detects when it answers and shows it in an iframe with reload, open in a new tab and stop; it stops after an idle timeout (`PREVIEW_IDLE_TIMEOUT_MS`) and when the server stops. It works for the local connection only; the remote connection says that the preview is on this computer ([Local first](hosts-push-and-preview.md#local-first)).
 - **Versions.** Git runs underneath; the interface shows a timeline such as "Go back to yesterday's version".
 - **Human-readable progress.** Activity reads as steps ("Creating the contact page…"). The raw reasoning and tool calls stay available inside a collapsible section for those who want them.
 - **Validation.** Two or three people who do not program try this stage before the work on peer-to-peer access starts.
