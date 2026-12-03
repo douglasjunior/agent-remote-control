@@ -12,6 +12,10 @@ export const PREVIEW_WINDOW_BYTES = 256 * 1024;
 /** The receiver acknowledges the bytes it consumed in steps of at least this many. */
 export const PREVIEW_ACK_STEP_BYTES = 32 * 1024;
 
+/** A path the host answers itself with `PREVIEW_PROBE_BYTES` of zeros, which tells how fast the connection to the host is. */
+export const PREVIEW_PROBE_PATH = '/__arc/probe';
+export const PREVIEW_PROBE_BYTES = 1024 * 1024;
+
 export const PREVIEW_FRAME_TYPES = {
   /** Browser to host, once, with request id 0: which preview this connection serves. */
   target: 1,

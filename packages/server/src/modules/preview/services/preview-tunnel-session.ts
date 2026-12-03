@@ -5,6 +5,8 @@ import {
   encodePreviewFrame,
   parsePreviewPayload,
   PREVIEW_CHUNK_BYTES,
+  PREVIEW_PROBE_BYTES,
+  PREVIEW_PROBE_PATH,
   PREVIEW_FRAME_TYPES,
   PreviewAckCounter,
   type PreviewFrame,
@@ -39,9 +41,6 @@ import type { PreviewSessionsService } from './preview-sessions.service.js';
 import type { PreviewTargetService } from './preview-target.service.js';
 
 
-/** A path the host answers itself with `PROBE_BYTES` of zeros, which tells the browser how fast the connection is. */
-export const PREVIEW_PROBE_PATH = '/__arc/probe';
-export const PROBE_BYTES = 1024 * 1024;
 export const MAX_CONCURRENT_REQUESTS = 64;
 export const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 export const MAX_SOCKETS = 16;
@@ -226,7 +225,7 @@ export class PreviewTunnelSession {
       const target = this.target!;
       this.dependencies.sessions.touch(target.folder, target.mode);
       if (head.path === PREVIEW_PROBE_PATH) {
-        await this.respond(requestId, { status: 200, statusText: 'OK', headers: [['content-type', 'application/octet-stream']], encoding: 'identity' }, new Uint8Array(PROBE_BYTES), controller);
+        await this.respond(requestId, { status: 200, statusText: 'OK', headers: [['content-type', 'application/octet-stream']], encoding: 'identity' }, new Uint8Array(PREVIEW_PROBE_BYTES), controller);
         return;
       }
       const served = this.servedFrom(target);

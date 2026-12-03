@@ -112,7 +112,7 @@ packages/web/src/
 
 ## Static files and push
 
-`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker. Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
+`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the pages and scripts the p2p-server serves on a preview origin (see the `preview` skill). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 
@@ -174,7 +174,7 @@ packages/web/src/
 
 Each area below has a reference with its components, states and exact texts. Read the reference before changing that area.
 
-- **Preview**: the "Show preview" panel beside the chat, over `preview.*`. Read the `preview` skill when touching `components/preview/`.
+- **Preview**: the "Show preview" panel beside the chat, over `preview.*`, local or through a direct connection to the host (`src/preview/`: tunnel client, bridge; `public/preview/`: the scripts of the preview origin). Read the `preview` skill when touching `components/preview/` or `src/preview/`.
 - **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker, the "New project" button (`components/projects/`, see the `projects` skill) and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
 - **Hosts home**: `/` of the `p2p` build lists the hosts this browser opened, keeps one connection per host, shows each state and gathers their pending questions in one "Needs you" inbox. Read [references/hosts-home.md](references/hosts-home.md) when touching `pages/hosts-home-page.tsx`, `components/hosts/` or `connection/known-hosts.ts`.
 - **Conversation list**: rows ordered by recency, Rename and Archive through `conversation.rename`/`conversation.archive`, an "Archived (n)" group, in-place `TitleInput`. Read [references/conversation-list.md](references/conversation-list.md) when touching the list or renaming.

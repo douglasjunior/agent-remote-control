@@ -1,5 +1,6 @@
 import { FrameAssembler, toFrames } from '@agent-remote-control/protocol/data-channel-frames';
 import { sdpFingerprint } from '@agent-remote-control/protocol/fingerprint';
+import { PREVIEW_CHANNEL_LABEL } from '@agent-remote-control/protocol/preview-frames';
 import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-version';
 import { sessionProof } from '@agent-remote-control/protocol/session-proof';
 import {
@@ -14,6 +15,7 @@ import {
 import type { AccessTokenStore } from './access-token-store.js';
 import { ChannelServerConnection, type ChannelCloseReason, type ChannelHandlers, type ServerChannel } from './channel-server-connection.js';
 import type { RemoteLink } from './remote-link.js';
+import type { IPreviewChannel, PreviewChannelHandlers } from './server-connection.js';
 
 
 /** A page of a conversation history arrives as one event, so a message from the host may be large. */
@@ -43,7 +45,31 @@ export class WebRtcServerConnection extends ChannelServerConnection {
       this.relay = true;
     }, handlers);
   }
+
+  /**
+   * A connection of its own to the same host for one preview, with the data channel `arc-preview`: a preview load never
+   * holds back the messages of the conversation, which share one SCTP association with anything on the same connection.
+   * It never takes the TURN relay: a preview over the relay would crowd out everybody who needs it for their conversation.
+   */
+  openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
+    let direct = true;
+    const channel = new PeerChannel(this.link, this.tokens.read() ?? '', false, () => {
+      direct = false;
+    }, {
+      onOpen: handlers.onOpen,
+      onMessage: () => undefined,
+      onProgress: () => undefined,
+      onBinary: handlers.onFrame,
+      onClose: reason => handlers.onClose(reason === 'closed' && !direct ? 'direct' : reason),
+      onTransport: () => undefined,
+      onPath: handlers.onPath,
+    }, PREVIEW_CHANNEL_LABEL);
+    return { send: frame => channel.sendBinary(frame), close: () => channel.close() };
+  }
 }
+
+/** What the selected candidate pair says about the path: through a relay, direct, or something the page cannot tell. */
+export type PathKind = 'relay' | 'direct' | 'unknown';
 
 /** The servers without their TURN URLs. */
 function withoutRelay(servers: IceServer[]): IceServer[] {
@@ -57,6 +83,13 @@ function withoutRelay(servers: IceServer[]): IceServer[] {
  * accepts the proof, the offer made with that certificate and the ICE servers that came with the acceptance, without
  * the TURN ones unless `relay`. An attempt without them that does not connect reports `onDirectFailed`.
  */
+type PeerChannelHandlers = ChannelHandlers & {
+  /** A binary message, which only the preview channel carries. */
+  readonly onBinary?: (data: ArrayBuffer) => void;
+  /** What the selected pair says once the channel opens. */
+  readonly onPath?: (path: PathKind) => void;
+};
+
 class PeerChannel implements ServerChannel {
   private readonly signaling: WebSocket;
   private readonly assembler = new FrameAssembler(MAX_EVENT_LENGTH);
@@ -71,7 +104,8 @@ class PeerChannel implements ServerChannel {
     private readonly token: string,
     private readonly relay: boolean,
     private readonly onDirectFailed: () => void,
-    private readonly handlers: ChannelHandlers,
+    private readonly handlers: PeerChannelHandlers,
+    private readonly label: string = DATA_CHANNEL_LABEL,
   ) {
     const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
     this.signaling = new WebSocket(`${protocol}://${location.host}${SIGNALING_CLIENT_PATH}`);
@@ -86,6 +120,12 @@ class PeerChannel implements ServerChannel {
 
   send(text: string): void {
     toFrames(text).forEach(frame => this.dataChannel?.send(frame));
+  }
+
+  sendBinary(bytes: Uint8Array): void {
+    if (this.dataChannel?.readyState === 'open') {
+      this.dataChannel.send(bytes as Uint8Array<ArrayBuffer>);
+    }
   }
 
   close(): void {
@@ -158,7 +198,8 @@ class PeerChannel implements ServerChannel {
       return;
     }
     const peer = new RTCPeerConnection({ iceServers: this.relay ? iceServers : withoutRelay(iceServers), certificates: [this.certificate!] });
-    const channel = peer.createDataChannel(DATA_CHANNEL_LABEL);
+    const channel = peer.createDataChannel(this.label);
+    channel.binaryType = 'arraybuffer';
     this.peer = peer;
     this.dataChannel = channel;
     peer.onicecandidate = ({ candidate }) => {
@@ -182,7 +223,7 @@ class PeerChannel implements ServerChannel {
       this.handlers.onOpen();
       void this.reportTransport(peer);
     };
-    channel.onmessage = message => this.receive(String(message.data));
+    channel.onmessage = message => (typeof message.data === 'string' ? this.receive(message.data) : this.handlers.onBinary?.(message.data as ArrayBuffer));
     channel.onclose = () => this.fail('closed');
     const description = await peer.createOffer();
     await peer.setLocalDescription(description);
@@ -232,11 +273,9 @@ class PeerChannel implements ServerChannel {
 
   /** A relayed candidate on either end of the selected pair means a TURN server carries the traffic. */
   private async reportTransport(peer: RTCPeerConnection): Promise<void> {
-    const stats = await peer.getStats();
-    const pair = selectedCandidatePair(stats);
-    const relayed = [pair?.localCandidateId, pair?.remoteCandidateId]
-      .some(id => id !== undefined && (stats.get(id) as { candidateType?: string } | undefined)?.candidateType === 'relay');
-    this.handlers.onTransport(relayed ? 'turn' : 'webrtc');
+    const path = classifyPath(await peer.getStats());
+    this.handlers.onTransport(path === 'relay' ? 'turn' : 'webrtc');
+    this.handlers.onPath?.(path);
   }
 
   private signal(signal: ClientSignal): void {
@@ -267,6 +306,22 @@ class PeerChannel implements ServerChannel {
 }
 
 type CandidatePair = { readonly localCandidateId?: string; readonly remoteCandidateId?: string };
+type CandidateStats = { readonly candidateType?: string; readonly address?: string; readonly ip?: string };
+
+/**
+ * `relay` when either end of the selected pair is a relayed candidate. A `prflx` candidate with no address, and no
+ * `relay` on either end, is `unknown`: Docker's port forwarding gave exactly that pair for a relayed connection, which
+ * `host` and `srflx` pairs never do, so the page does not call it direct before something measures it.
+ */
+export function classifyPath(stats: RTCStatsReport): PathKind {
+  const pair = selectedCandidatePair(stats);
+  const candidates = [pair?.localCandidateId, pair?.remoteCandidateId]
+    .map(id => (id === undefined ? undefined : stats.get(id) as CandidateStats | undefined));
+  if (candidates.some(candidate => candidate?.candidateType === 'relay')) {
+    return 'relay';
+  }
+  return candidates.some(candidate => candidate?.candidateType === 'prflx' && !(candidate.address ?? candidate.ip)) ? 'unknown' : 'direct';
+}
 
 /** The pair the transport selected (Chromium, Safari) or the one flagged `selected` (Firefox). */
 function selectedCandidatePair(stats: RTCStatsReport): CandidatePair | undefined {

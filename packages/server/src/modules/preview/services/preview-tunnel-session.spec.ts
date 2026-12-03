@@ -2,6 +2,8 @@ import {
   encodePreviewAck,
   encodePreviewFrame,
   PREVIEW_CHUNK_BYTES,
+  PREVIEW_PROBE_BYTES as PROBE_BYTES,
+  PREVIEW_PROBE_PATH,
   PREVIEW_FRAME_TYPES as FRAME,
   PREVIEW_WINDOW_BYTES,
   type PreviewResponseFrame,
@@ -11,7 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { createPreviewKit } from '../testing/create-preview-kit.js';
 import { bytesOf, StubPreviewConnection, StubPreviewUpstream } from '../testing/stub-preview-tunnel.js';
 
-import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PREVIEW_PROBE_PATH, PreviewTunnelSession, PROBE_BYTES } from './preview-tunnel-session.js';
+import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PreviewTunnelSession } from './preview-tunnel-session.js';
 
 
 const DIST = '/workspaces/shop/dist';

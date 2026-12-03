@@ -100,9 +100,41 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   a new tab" link and "Stop preview". Starting shows a spinner and "Stop preview". Stopped and failed show the "Dev
   command" field, prefilled with the project's command, with its `{port}` hint, and "Start preview", which sends the
   command only when the user changed it; failed also shows the error and the last log lines.
-- `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. Over WebRTC or the TURN relay (the `p2p` build), or on a
-  page opened from another address, the panel says "Preview is available on this computer; remote preview comes later."
-  and sends nothing. The local web app sets no Content-Security-Policy, so no `frame-src` is needed there.
+- `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. The panel picks by transport: a WebSocket page on
+  this machine shows `LocalPreview` (the iframe above; the local web app sets no Content-Security-Policy, so no
+  `frame-src` is needed there); a WebRTC connection shows `RemotePreview`; a relayed one (`turn`) shows "Preview needs a
+  direct connection" and opens no preview connection; any other page says the preview opens on the computer that runs
+  the server or over a direct remote connection.
+
+## Remote preview (web app)
+
+- `RemotePreview` asks `GET /preview-config` (`usePreviewHost`) which domain shows previews; `null` or a failure
+  shows why. It works in bundled mode and in dev mode behind the "Live reload" switch, each with its own state and form:
+  `BuildForm` (build command and output folder, "Build and start preview") or `CommandForm`. "Refresh preview" sends
+  `preview.rebuild`; a new `revision` remounts the frame.
+- A running preview mounts `RemoteFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
+  has it: a second `PeerChannel`, label `arc-preview`, never taking the TURN relay), builds a `PreviewTunnelClient` over it
+  (`useRemotePreview`) and shows two iframes of a fresh subdomain `<random id>.<host>`: `/__arc/relay.html` (hidden) and,
+  once it reports `relay.ready`, `/` with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`.
+- `PreviewBridge` is the only listener of the preview's messages: it accepts a message only from the preview origin and
+  from the relay frame (`relay.ready`, `request`, `cancel`) or the visible frame (`socket.*`), checks every field, and
+  forwards to the tunnel. A preview cannot send web channel commands.
+- The relay check: `classifyPath(stats)` in `webrtc-server-connection.ts` says `relay` when either end of the selected pair
+  is a `relay` candidate and `unknown` for a `prflx` candidate with no address and no relay. `relay` ends the preview with
+  the direct-connection notice; `unknown` is decided by a probe (`PreviewTunnelClient.probe`, 1 MiB from
+  `/__arc/probe`, more than `PROBE_LIMIT_MS` = 1 s counts as relayed). The host refuses a relayed preview connection too,
+  and a host refusal with status 403 shows the same notice. A preview that cannot find a direct path in 8 s does the
+  same, and the preview never uses TURN.
+- The scripts of the preview origin are plain files in `packages/web/public/preview/` (`boot`, `relay`, `sw`, `shim`),
+  served by the p2p-server on preview subdomains with `__ARC_APP_ORIGIN__` replaced by `P2P_APP_ORIGIN`:
+  - `sw.js` answers every request of the origin (except `/__arc/*`) through a fresh `MessageChannel` to the relay page
+    (the last visible client of `clients.matchAll()`, skipping one that does not acknowledge within 1.5 s), inflates gzip
+    with `DecompressionStream`, injects the shim into HTML, adds `frame-ancestors` to navigations, keeps files with an
+    `ETag` in the Cache API (a file with a content hash in its name is served without asking) and reads a request body
+    from the request, never from a `Blob`, which throws in WebKit.
+  - `relay.js` passes requests to its parent page and answers to the worker; `boot.js` registers the worker and loads
+    the address again once; `shim.js` replaces `window.WebSocket` for the page's own host with a socket tunnelled through
+    the parent page.
 
 ## Preview connection (host side)
 

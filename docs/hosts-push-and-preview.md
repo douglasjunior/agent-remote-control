@@ -140,12 +140,14 @@ remote preview. **Delivered.**
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` and reload, open in a new tab and stop
   buttons. The dev server is another origin by port, so it cannot read the storage of the app. The local web app sets
   no Content-Security-Policy, so no `frame-src` is needed there. The panel works only for a page opened on
-  `localhost`, `127.0.0.1` or `[::1]` over the local connection; over the `p2p` build it says that the preview is on
-  this computer and remote preview comes later.
+  `localhost`, `127.0.0.1` or `[::1]` over the local connection; over the `p2p` build it takes the remote path below.
 - **Template.** The `AGENTS.md` of the web app template tells the agents that the server runs the dev server and that
   they check their work with `pnpm build`.
 
 ### Remote preview over a direct connection
+
+**Delivered.** The pieces below describe what runs; the spike evidence further down measured the design before it was
+built. What differs from the spikes is listed after the bullets.
 
 **Decision:** the remote preview runs only while the connection to the host is direct. Over the TURN relay the web
 app shows no preview at all and says the network does not allow it; the conversation and the board keep working.
@@ -177,9 +179,19 @@ Preview iframe (preview origin)                 App page (app origin)           
 - **Host side.** The host replays requests only against the project's dev server, rejects any path that does not
   start with a single `/` or holds CR/LF, and gzips text responses. A `Response` built by a service worker is not
   decoded by the browser, so the worker inflates it with `DecompressionStream`.
+- **Delivered shape.** The preview connection opens from the app page through the same signaling session as the web
+  channel (same access token proof, same pinned certificate) and its channel label `arc-preview` tells the host which one
+  it is. Frames are `type | request id | payload` in `packages/protocol/src/preview-frames.ts`; bodies travel in chunks of
+  32 KB under a window of 256 KB, acknowledged every 32 KB for the whole connection. A preview takes a subdomain of its
+  own (`<id>.<P2P_PREVIEW_HOST>`) with two frames: a hidden relay page and the visible page. The web app asks the host
+  to build or run a preview with `preview.start` (`mode` `bundled` or `dev`), reads `preview.state`, and shows the
+  preview once the host serves the target and the path is direct.
 - **Modes.** The bundled mode (`vite build --watch` or the project's equivalent, served as static files) is the
   default for remote devices: about 1.3 s on 4G with gzip. The dev mode with hot reload is an option the user turns
-  on, suited to a good Wi-Fi network: on 4G a dev load takes seconds even gzipped.
+  on, suited to a good Wi-Fi network: on 4G a dev load takes seconds even gzipped. The panel offers it as the "Live reload"
+  switch. The host builds with the project's build command (`pnpm build` for a template) and serves the folder it writes
+  (`dist`), both kept in the project's settings; a Refresh button builds again. A rebuild on every file change is not
+  delivered.
 
 ### Isolation of the preview
 
@@ -332,5 +344,5 @@ inside Docker's Linux VM.
 | 2 | Home screen with the hosts of the browser and the "needs you" inbox | 1 |
 | 3 | Web app manifest and push sent by the host | 2 |
 | 4 | Local preview (Stage 2) | — |
-| 5 | Remote preview over a direct connection: preview connection, preview origin, service worker, bundled mode with gzip, preview off over the relay | 4 |
-| 6 | Dev mode with hot reload on remote devices, for good networks | 5 |
+| 5 | Remote preview over a direct connection: preview connection, preview origin, service worker, bundled mode with gzip, preview off over the relay (**delivered**) | 4 |
+| 6 | Dev mode with hot reload on remote devices, for good networks (**delivered**) | 5 |

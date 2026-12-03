@@ -13,7 +13,7 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | [1](#stage-1-monorepo-and-local-web-channel) | Monorepo and local web channel | Done |
 | [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | In progress |
 | [3](#stage-3-peer-to-peer-remote-access) | Peer-to-peer remote access | In progress |
-| [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Planned |
+| [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Delivered |
 | [5](#stage-5-installer-for-non-developers) | Installer for non-developers | Future |
 | [6](#stage-6-publish) | Publish to the web | Future |
 
@@ -103,7 +103,7 @@ https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fi
 
 ## Stage 4: Remote preview over the DataChannel
 
-Shows the project preview of Stage 2 on a remote device.
+Shows the project preview of Stage 2 on a remote device. **Delivered:** the preview of a project or of a task folder loads through a connection of its own to the host, bundled by default (the host builds the project and serves its output, gzipped) or with the dev server and hot reload when the user turns on live reload, and shows nothing over the TURN relay. Rebuilding on file changes is not delivered: the Refresh button rebuilds on request. [Remote access](remote-access.md#remote-preview) tells how to set up the preview origin.
 
 The preview runs only while the connection is direct: through the TURN relay a dev preview takes seconds per load and delays the whole conversation, so the web app shows no preview there. It loads on a separate origin, since it runs code the agents wrote next to the access token. [Several hosts, push notifications and remote preview](hosts-push-and-preview.md#3-live-preview) holds the design and the measurements.
 

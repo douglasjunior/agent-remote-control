@@ -7,6 +7,7 @@ import { summary } from '../../test/artifact-fixtures.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { REMOTE_NOTICE } from './preview-panel.js';
+import { DIRECT_NOTICE } from './remote-frame.js';
 import { PREVIEW_POLL_MS } from './use-preview.js';
 
 
@@ -209,15 +210,16 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.get')).toHaveLength(0);
   });
 
-  it('should only say the preview is on this computer when the connection is remote', async () => {
+  it('should say no preview needs a direct connection when a relay carries the connection, and ask nothing', async () => {
     const user = userEvent.setup();
     const app = openConversation();
     act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop'] }));
-    act(() => app.connection.emitTransport('webrtc'));
+    act(() => app.connection.emitTransport('turn'));
 
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-    expect(await screen.findByText(REMOTE_NOTICE)).toBeInTheDocument();
+    expect(await screen.findByText(DIRECT_NOTICE)).toBeInTheDocument();
+    expect(app.connection.previewChannels).toHaveLength(0);
     expect(sentOf(app, 'preview.get')).toHaveLength(0);
     expect(screen.queryByTitle('Preview of shop')).not.toBeInTheDocument();
   });
