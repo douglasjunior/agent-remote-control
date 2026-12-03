@@ -11,7 +11,7 @@ describe('AgentAuthConfigService', () => {
 
     expect(config.isEnabled()).toBe(true);
     expect(config.getLoginTimeoutMs()).toBe(900_000);
-    expect(config.getStatusTimeoutMs()).toBe(10_000);
+    expect(config.getStatusTimeoutMs()).toBe(30_000);
   });
 
   it('should read the flag and the timeouts from the settings', () => {

@@ -223,13 +223,38 @@ describe('CliAgentAuthAdapter', () => {
     });
 
     describe('terminal logins', () => {
-      it('should run the Copilot login under script with every word quoted', async () => {
+      const realPlatform = process.platform;
+      const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform });
+
+      afterEach(() => {
+        setPlatform(realPlatform);
+      });
+
+      it('should run the Copilot login under the util-linux script with every word quoted', async () => {
+        setPlatform('linux');
         const { adapter, runner, fileSystem, record } = setup();
         fileSystem.addBinary('copilot').addBinary('script');
 
         adapter.startLogin('copilot', record);
         await rs.waitFor(() => expect(runner.spawns[0]?.command).toBe('script'));
         expect(runner.spawns[0]?.args).toEqual(['-qfec', '\'copilot\' \'login\' \'--device-code\'', '/dev/null']);
+      });
+
+      it('should run the Copilot login under the BSD script of macOS fed through a pipe', async () => {
+        setPlatform('darwin');
+        const { adapter, runner, fileSystem, record } = setup();
+        fileSystem.addBinary('copilot').addBinary('script');
+
+        adapter.startLogin('copilot', record);
+        await rs.waitFor(() => expect(runner.spawns[0]?.command).toBe('bash'));
+        expect(runner.spawns[0]?.args).toEqual([
+          '-c',
+          'exec script -qeF /dev/null "$@" < <(exec cat 2>/dev/null)',
+          'script',
+          'copilot',
+          'login',
+          '--device-code',
+        ]);
       });
 
       it('should run the CLI directly when script is not installed', async () => {
