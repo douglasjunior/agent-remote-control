@@ -9,5 +9,6 @@ export default defineConfig({
     // Coverage measures production code. It runs from the root, which reads only this list, matched against each
     // file's path inside its project.
     exclude: ['**/*.spec.{ts,tsx}', 'src/**/testing/**', 'src/components/ui/**', 'src/main.tsx', 'src/test/**'],
+    thresholds: { lines: 100, statements: 100, functions: 100 },
   },
 });

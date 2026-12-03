@@ -131,7 +131,7 @@ All commands run from the repository root and apply to every package in `package
 - Linter: `pnpm lint`
 - Code formatting via ESLint: `pnpm format` (or `pnpm lint:fix`)
 - Run unit tests: `pnpm test` (`TEST_LOGS=true pnpm test` also prints the server's Nest logs)
-- Test coverage: `pnpm test:cov`
+- Test coverage: `pnpm test:cov`, which fails below 100% of the lines, statements and functions of production code (the thresholds and exclusions of the root `rstest.config.ts`)
 - End-to-end (e2e) tests: `pnpm test:e2e`
 
 ## Mandatory Rules for AI Agents
@@ -148,5 +148,5 @@ All commands run from the repository root and apply to every package in `package
 5. **No obvious comments**: Do not repeat what the code, typing or signature already says.
 6. **Stubs and fakes for internal dependencies**: Isolate internal `packages/server/src/` dependencies by injecting stubs in the constructor or overriding providers in the testing module (`createTestingModule` from `test/testing-module.ts`); `rs.mock` is reserved for external I/O boundaries.
 7. **Pruning pass before finishing**: Check comments and text introduced in the diff and remove any noise before submitting.
-8. **Mandatory type checking, lint and tests on every change**: Any code change in the project requires running `pnpm ts`, `pnpm lint` and `pnpm test` (plus `pnpm test:e2e` when touching entry points). `CONTRIBUTING.md` lists every check a pull request must pass. Code formatting is the sole responsibility of ESLint (`pnpm format`). No delivery can be completed with TypeScript errors, lint errors or test failures.
+8. **Mandatory type checking, lint and tests on every change**: Any code change in the project requires running `pnpm ts`, `pnpm lint` and `pnpm test:cov`, which fails below 100% of the lines, statements and functions of production code (plus `pnpm test:e2e` when touching entry points). `CONTRIBUTING.md` lists every check a pull request must pass. Code formatting is the sole responsibility of ESLint (`pnpm format`). No delivery can be completed with TypeScript errors, lint errors or test failures.
 9. **Skills in sync with the code**: Every change to a port contract, public signature, lifecycle or rule described in a skill updates the skill in the same commit. Before finishing, compare the skills of the touched module against the `git diff`.

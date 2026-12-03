@@ -26,5 +26,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm ts
       - run: pnpm lint
-      - run: pnpm test
+      - run: pnpm test:cov
       - run: pnpm test:e2e
