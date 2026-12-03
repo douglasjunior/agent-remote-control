@@ -1,21 +1,21 @@
 # One git worktree per task
 
-Design for running the agents of a task in a working tree of their own, so several tasks of one project move at
-the same time without sharing files. The [spikes](#spike-results) under `spikes/` checked the git mechanics and the
-agent CLIs before this plan was written.
+The agents of a task run in a working tree of their own, so several tasks of one project move at the same time
+without sharing files. The [spikes](#spike-results) under `spikes/` checked the git mechanics and the agent CLIs
+before the design was written.
 
-## The problem today
+## The problem it solves
 
-Every agent of a project works in the same folder, `WORKSPACE_DIR/<project>`, which is the clone itself. The
-orchestrator guards it with one rule, `findParallelConflict` in `delegation-validator.service.ts`: only one agent that
-modifies files works in a project folder at a time, across every conversation. That rule has two effects:
+Agents that share the project folder, `WORKSPACE_DIR/<project>`, which is the clone itself, are guarded by one rule,
+`findParallelConflict` in `delegation-validator.service.ts`: only one agent that modifies files works in a folder at
+a time, across every conversation. That rule has two effects:
 
 - **The pipeline stalls.** The CEO is told to move tasks in parallel ("refine one while another is developed and a
-  third is reviewed"), but QA modifies files, so it never runs beside a developer of the same project, and a second
-  conversation on the project waits for the first.
-- **QA and review work around the shared tree.** QA notes the branch checked out, switches to the task's branch,
-  refuses to switch when the tree has uncommitted changes, and switches back at the end. The code reviewer never runs
-  tests, builds or linters, because another agent may be working in the folder.
+  third is reviewed"), but QA modifies files, so it would never run beside a developer of the same project, and a
+  second conversation on the project would wait for the first.
+- **QA and review work around the shared tree.** QA would have to note the branch checked out, switch to the task's
+  branch, refuse to switch over uncommitted changes and switch back, and the code reviewer could not run tests,
+  builds or linters, because another agent may be working in the folder.
 
 ## Reference: how Orca does it
 
@@ -225,6 +225,6 @@ in its global configuration (`spikes/cli-trust`):
 |---|---|---|
 | 1 | Task folders: prepare, set-up command, release, lock per clone | Delivered (`ITaskFoldersPort` in the workspace module) |
 | 2 | Sessions in the task folder, existence check, replacement of Antigravity sessions | Delivered (planner and release of the orchestrator module, `AgentRoundService`) |
-| 3 | Prompts of QA, code reviewer and developer for the task folder | Planned |
-| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Planned |
+| 3 | Prompts of QA, code reviewer and developer for the task folder | Delivered (the UX designer prompt still describes creating its own branch, which works in its folder) |
+| 4 | Preview of each task from its own folder (see [remote preview](hosts-push-and-preview.md#3-live-preview)) | Delivered separately |
 | 5 | Optional setting for several developers at once | Planned |

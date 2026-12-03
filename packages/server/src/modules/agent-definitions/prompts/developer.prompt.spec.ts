@@ -74,20 +74,20 @@ describe('developer.prompt', () => {
   });
 
   describe('git', () => {
-    it('should work on the branch of the task, naming a new one after the project convention', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('work on the branch of the task');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`<type>/<task id>-<short-slug>`');
+    it('should work in the task folder on the branch already checked out, creating and switching none', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('You work in the task folder: a git worktree of each repository the task touches, at the same relative path as in the project, with the branch of the task already checked out');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('create no branch, never check another one out');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('The clones in the project folder are not yours; do not change them.');
     });
 
-    it('should work in each git repository of its project the task needs, with a pull request recorded for each', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Your project folder may hold several git repositories (nested clones): work in whichever the task needs. In each, work on the branch of the task');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('the same name in every repository');
+    it('should work in each git repository of its folder the task needs, with a pull request recorded for each', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('In each repository with a remote, push the branch of the task and open its pull request');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('recording each with its `repository`');
     });
 
-    it('should answer INCOMPLETE when the named base branch is missing instead of creating it', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A named base the repository lacks (a feature branch) is created by whoever the workflow says, not by you: answer `INCOMPLETE` naming that step.');
+    it('should answer INCOMPLETE naming a repository the task needs that its folder lacks, and work in the project folder of a project without a repository', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A repository the task needs that is not in your folder: answer `INCOMPLETE` naming it.');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A project that is not a git repository has no task folder and you work in its folder itself.');
     });
 
     it('should commit in atomic commits that follow the project convention, keeping secrets out', () => {

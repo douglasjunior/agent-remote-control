@@ -105,7 +105,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     name: 'Code Reviewer Agent',
     summary: 'Independent review of the work on a task, its pull request or its branch.',
     description:
-      'Senior code reviewer for rigorous, unbiased review of the work on a task: its open pull request, or its branch reviewed locally when there is none. It judges the change against the task, the project conventions, security checklists, and functional correctness, and never runs the project or its tests: it reads the results of the pull request pipeline. It records its findings on the task, publishes them on the pull request when there is one, and answers with the verdict, APPROVED or CHANGES_REQUESTED. Its first review of a task starts without any memory of the implementation; a later review of the same task continues from its own earlier findings.',
+      'Senior code reviewer for rigorous, unbiased review of the work on a task: its open pull request, or its branch reviewed locally when there is none. It judges the change against the task, the project conventions, security checklists, and functional correctness. It works in the task folder it shares with the developer and the tester, where it runs the project\'s tests and builds, and it reads the results of the pull request pipeline. It records its findings on the task, publishes them on the pull request when there is one, and answers with the verdict, APPROVED or CHANGES_REQUESTED. Its first review of a task starts without any memory of the implementation; a later review of the same task continues from its own earlier findings.',
     buildSystemPrompt: (_team, agentInterface) => buildCodeReviewerSystemPrompt(agentInterface),
     delegation: {
       project: 'required',

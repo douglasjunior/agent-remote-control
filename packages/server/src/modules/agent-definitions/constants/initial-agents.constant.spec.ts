@@ -270,11 +270,11 @@ describe('initial-agents.constant', () => {
       expect(description).toContain('merges pull requests');
     });
 
-    it('should describe CODE_REVIEWER as reviewing the work of a task without running the project', () => {
+    it('should describe CODE_REVIEWER as reviewing the work of a task and running its checks in the task folder', () => {
       const description = definitionOf('CODE_REVIEWER').description;
 
       expect(description).toContain('its open pull request, or its branch reviewed locally when there is none');
-      expect(description).toContain('never runs the project or its tests');
+      expect(description).toContain('where it runs the project\'s tests and builds, and it reads the results of the pull request pipeline');
     });
 
     it('should tell the CEO the verdicts each pipeline agent answers with', () => {

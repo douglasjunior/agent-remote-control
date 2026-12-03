@@ -24,10 +24,14 @@ describe('qa.prompt', () => {
       expect(QA_SYSTEM_PROMPT).toContain('Its acceptance criteria and test cases are your test plan');
     });
 
-    it('should test the branch of the task without switching over uncommitted changes', () => {
-      expect(QA_SYSTEM_PROMPT).toContain('Test the branch of the task in each repository of the project that has it.');
-      expect(QA_SYSTEM_PROMPT).toContain('switch to the task\'s branch');
-      expect(QA_SYSTEM_PROMPT).toContain('When the working tree has uncommitted changes, do not switch');
+    it('should test in the task folder, on the branch already checked out, without switching branches', () => {
+      expect(QA_SYSTEM_PROMPT).toContain('You work in the task folder: a git worktree of each repository of the task, with the task\'s branch already checked out.');
+      expect(QA_SYSTEM_PROMPT).toContain('never switch branches or check out another one');
+      expect(QA_SYSTEM_PROMPT).not.toContain('switch back');
+    });
+
+    it('should say when the folder holds changes it did not make or lacks the work of the task', () => {
+      expect(QA_SYSTEM_PROMPT).toContain('when the folder holds uncommitted changes you did not make, or lacks the work the task records, say so in your final answer');
     });
 
     it('should read the skills of the kind of application, with running-the-app among them', () => {

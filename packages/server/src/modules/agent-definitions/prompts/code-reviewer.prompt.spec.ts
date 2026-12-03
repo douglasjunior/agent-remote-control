@@ -23,7 +23,7 @@ describe('code-reviewer.prompt', () => {
     it('should review the branch locally against its base when the task links no open pull request', () => {
       expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('**Local review**: when the task links no open pull request, review its branch in each repository that has it against its base');
       expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('`git diff <base>...<branch>`');
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('you do not check out, commit, merge, reset or switch branches');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('Your folder is a working tree on that branch, so you do not check out, commit, merge, reset or switch branches.');
     });
 
     it('should judge the change against the task and the conventions of the project', () => {
@@ -37,14 +37,22 @@ describe('code-reviewer.prompt', () => {
   });
 
   describe('the pipeline', () => {
-    it('should never run the project and rely on the checks of the pipeline', () => {
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('You do not run the project, its tests, builds or linters');
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('read the status and the results of its checks');
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A failing check is a finding');
+    it('should run the tests and builds of the project in the task folder, leaving it as it found it', () => {
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('You work in the task folder: a git worktree of each repository of the task, on the task\'s branch');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('Run the project\'s tests and builds there');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(`the \`${SKILL_NAMES.runningChecks}\` skill`);
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('revert what a build or test changed in tracked files, never commit or push, and change no source file');
     });
 
-    it('should state in the verdict that a local review ran nothing', () => {
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A local review has no pipeline: state in your verdict that nothing was run.');
+    it('should report a check it ran that fails on the change, and leave out one that fails on the base branch too', () => {
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A check you ran that fails on the change is a finding');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A failure that also happens on the base branch is not the change\'s');
+    });
+
+    it('should read the checks of the pipeline of a pull request, and say in a local verdict that the checks are its own', () => {
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('read the status and the results of the pipeline\'s checks');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A failing check is a finding');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('A local review has no pipeline: state in your verdict that the checks are the ones you ran.');
     });
   });
 
@@ -105,7 +113,7 @@ describe('code-reviewer.prompt', () => {
     });
 
     it('should carry the read-only rule, the findings record and the verdict words', () => {
-      expect(CODE_REVIEWER_REENTRY_NOTE).toContain('without running the project and without changing any file');
+      expect(CODE_REVIEWER_REENTRY_NOTE).toContain('in the task folder you work in, where you run the project\'s tests and builds');
       expect(CODE_REVIEWER_REENTRY_NOTE).toContain('Replace the `review_findings` section');
       expect(CODE_REVIEWER_REENTRY_NOTE).toContain('written exactly as shown, in English: APPROVED or CHANGES_REQUESTED');
     });
