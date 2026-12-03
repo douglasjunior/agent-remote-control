@@ -65,6 +65,8 @@ describe('WebAppModule', () => {
 
     expect(page.headers['content-security-policy']).toContain(`script-src 'self' 'sha256-${hash}'`);
     expect(page.headers['content-security-policy']).toContain('frame-ancestors \'none\'');
+    expect(page.headers['content-security-policy']).toContain('manifest-src \'self\'');
+    expect(page.headers['content-security-policy']).toContain('worker-src \'self\'');
     expect(page.headers).toMatchObject({
       'cache-control': 'no-store',
       'x-frame-options': 'SAMEORIGIN',

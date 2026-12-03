@@ -70,6 +70,8 @@ export class WebAppModule implements NestModule {
           imgSrc: ['\'self\'', 'data:', 'blob:'],
           mediaSrc: ['\'self\'', 'blob:'],
           fontSrc: ['\'self\'', 'data:'],
+          manifestSrc: ['\'self\''],
+          workerSrc: ['\'self\''],
           connectSrc: ['\'self\''],
           objectSrc: ['\'none\''],
           baseUri: ['\'none\''],
