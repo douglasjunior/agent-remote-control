@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { randomId } from '../../lib/random-id.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 import { Input } from '../ui/input.js';
@@ -57,7 +58,7 @@ export function NewProjectDialog({ open, onOpenChange }: {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pending.current = requestId;
     setCreating(true);
     setError(null);

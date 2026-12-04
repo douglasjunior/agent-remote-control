@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConnection } from '../connection/connection-context.js';
 import type { IServerConnection } from '../connection/server-connection.js';
+import { randomId } from '../lib/random-id.js';
 
 import { findPushRegistration, isPushSupported, pushHostId, registerPushWorker, SUBSCRIPTION_CHANGED, subscribeToHost } from './push-worker.js';
 
@@ -56,7 +57,7 @@ function sendSubscription(connection: IServerConnection, subscription: PushSubsc
   }
   return askResult(connection, {
     type: 'push.subscribe',
-    requestId: crypto.randomUUID(),
+    requestId: randomId(),
     subscription: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } },
   });
 }
@@ -151,7 +152,7 @@ export function usePushNotifications() {
     const subscription = await (await findPushRegistration(hostId))?.pushManager.getSubscription();
     try {
       if (subscription) {
-        await askResult(connection, { type: 'push.unsubscribe', requestId: crypto.randomUUID(), endpoint: subscription.endpoint });
+        await askResult(connection, { type: 'push.unsubscribe', requestId: randomId(), endpoint: subscription.endpoint });
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));

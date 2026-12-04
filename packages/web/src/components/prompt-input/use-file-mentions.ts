@@ -2,6 +2,7 @@ import type { FocusEvent, KeyboardEvent, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import type { IServerConnection } from '../../connection/server-connection.js';
+import { randomId } from '../../lib/random-id.js';
 
 
 export const MENTION_DEBOUNCE_MS = 200;
@@ -95,7 +96,7 @@ export function useFileMentions({ connection, value, onValueChange, placeCaret }
     if (!isActive) {
       return;
     }
-    const id = crypto.randomUUID();
+    const id = randomId();
     requestId.current = id;
     const unsubscribe = connection.onEvent((event) => {
       if (event.type === 'files.results' && event.requestId === id) {

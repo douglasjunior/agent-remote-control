@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { useConversations } from '../../conversations/conversations-context.js';
+import { randomId } from '../../lib/random-id.js';
 import { cn } from '../../lib/utils.js';
 import { SkillDetail } from '../skills/skill-detail.js';
 import { SkillList } from '../skills/skill-list.js';
@@ -54,7 +55,7 @@ export function SkillsSection() {
   }), [connection, skillName, navigate, location]);
 
   const deleteSkill = (name: string) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pendingDeletes.current.set(requestId, name);
     connection.send({ type: 'skill.delete', requestId, name });
   };

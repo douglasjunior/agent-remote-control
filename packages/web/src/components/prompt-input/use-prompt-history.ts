@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { IServerConnection } from '../../connection/server-connection.js';
+import { randomId } from '../../lib/random-id.js';
 
 
 export const HISTORY_REQUEST_TIMEOUT_MS = 5_000;
@@ -29,7 +30,7 @@ function positionOf(navigation: Navigation | null): PromptHistoryPosition | null
 
 function requestPrompts(connection: IServerConnection): Promise<readonly string[]> {
   return new Promise((resolve, reject) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     const finish = (settle: () => void) => {
       clearTimeout(timer);
       unsubscribe();

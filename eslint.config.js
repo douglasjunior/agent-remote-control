@@ -135,6 +135,13 @@ export default defineConfig([
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': ['error'],
+      'no-restricted-properties': [
+        'error', {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'crypto.randomUUID exists only in secure contexts, and the web app also runs over plain HTTP on a local network: use randomId from lib/random-id.',
+        },
+      ],
     },
   },
   {

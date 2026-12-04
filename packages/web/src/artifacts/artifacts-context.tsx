@@ -6,6 +6,7 @@ import {
 import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
+import { randomId } from '../lib/random-id.js';
 
 import { artifactsReducer, initialArtifactsState, type ArtifactsState } from './artifacts-reducer.js';
 
@@ -55,7 +56,7 @@ export function ArtifactsProvider({ children }: { readonly children: ReactNode }
   }, [connection, status]);
 
   const mutate = useCallback((command: MutationCommand) => new Promise<MutationResult>((resolve) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pending.current.set(requestId, (result) => {
       if (!result.ok) {
         toast.error(result.error);
