@@ -234,23 +234,33 @@ describe('PreviewSessionsService', () => {
   it('should stop the process and report it stopped', async () => {
     await startRunning();
 
-    const state = await service.stop(FOLDER, 'shop');
+    const state = await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
 
-    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped' });
+    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped', reason: 'idle' });
     expect(processes.started[0].stopped).toBe(true);
     expect(service.state(FOLDER, 'shop').status).toBe('stopped');
     expect(statuses()).toEqual(['starting', 'running', 'stopped']);
   });
 
   it('should answer a stop of a folder without a preview as stopped, saying nothing', async () => {
-    await expect(service.stop(FOLDER, 'shop')).resolves.toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped' });
+    await expect(service.stop(FOLDER, 'shop', 'dev', undefined, 'idle')).resolves.toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped', reason: 'not-started' });
     expect(changes).toEqual([]);
+  });
+
+  it('should say why each stop happened: idle, shutdown with the server, or released with the task folder', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'released');
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    await service.onModuleDestroy();
+
+    expect(changes.filter(state => state.status === 'stopped').map(state => state.status === 'stopped' && state.reason)).toEqual(['released', 'shutdown']);
+    expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'stopped', reason: 'not-started' });
   });
 
   it('should not report a failure for the exit its own stop caused', async () => {
     await startRunning();
 
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     processes.started[0].exit(null);
 
     expect(statuses()).toEqual(['starting', 'running', 'stopped']);
@@ -263,7 +273,7 @@ describe('PreviewSessionsService', () => {
     });
     const starting = service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     release();
     await starting;
 
@@ -274,7 +284,7 @@ describe('PreviewSessionsService', () => {
   it('should not report running for a preview stopped while the port was being probed', async () => {
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     network.listening.add(5200);
     await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
 
@@ -287,6 +297,7 @@ describe('PreviewSessionsService', () => {
     await rs.advanceTimersByTimeAsync(10_000);
 
     expect(service.state(FOLDER, 'shop').status).toBe('stopped');
+    expect(changes.at(-1)).toMatchObject({ status: 'stopped', reason: 'idle' });
     expect(processes.started[0].stopped).toBe(true);
   });
 
@@ -337,7 +348,7 @@ describe('PreviewSessionsService', () => {
     const state = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
     expect(service.isClosing).toBe(true);
-    expect(state.status).toBe('stopped');
+    expect(state).toMatchObject({ status: 'stopped', reason: 'shutdown' });
     expect(processes.started).toHaveLength(0);
   });
 
@@ -354,7 +365,7 @@ describe('PreviewSessionsService', () => {
 
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     leave();
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
 
     expect(heard).toEqual(['starting']);
     expect(statuses()).toEqual(['starting', 'stopped']);
@@ -376,8 +387,8 @@ describe('PreviewSessionsService', () => {
     it('should answer a stop with the task it was started for', async () => {
       await service.start({ folder: TASK_FOLDER, project: 'shop', task: TASK, command: COMMAND });
 
-      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK)).resolves.toMatchObject({ task: TASK, status: 'stopped' });
-      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK)).resolves.toMatchObject({ task: TASK, status: 'stopped' });
+      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK, 'idle')).resolves.toMatchObject({ task: TASK, status: 'stopped' });
+      await expect(service.stop(TASK_FOLDER, 'shop', 'dev', TASK, 'idle')).resolves.toMatchObject({ task: TASK, status: 'stopped' });
     });
   });
 
@@ -468,7 +479,7 @@ describe('PreviewSessionsService', () => {
     it('should ignore a build that ends after the preview stopped', async () => {
       bundles.entries.add(DIST);
       await service.start(request);
-      await service.stop(FOLDER, 'shop', 'bundled');
+      await service.stop(FOLDER, 'shop', 'bundled', undefined, 'idle');
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
@@ -479,7 +490,7 @@ describe('PreviewSessionsService', () => {
       bundles.entries.add(DIST);
       await service.start(request);
       processes.started[0].exit(0);
-      await service.stop(FOLDER, 'shop', 'bundled');
+      await service.stop(FOLDER, 'shop', 'bundled', undefined, 'idle');
       await rs.advanceTimersByTimeAsync(0);
 
       expect(changes.map(state => state.status)).toEqual(['starting', 'starting', 'stopped']);
@@ -557,7 +568,7 @@ describe('PreviewSessionsService', () => {
     it('should not start the dev server if stopped while setup runs', async () => {
       await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
@@ -617,14 +628,14 @@ describe('PreviewSessionsService', () => {
       await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
       await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
 
-      await service.stop(FOLDER, 'shop', 'dev');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       await rs.advanceTimersByTimeAsync(0);
 
       expect(processes.started).toHaveLength(2);
       expect(service.state(FOLDER, 'shop', 'bundled')).toMatchObject({ status: 'starting', phase: 'setup' });
 
       await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, mode: 'dev' });
-      await service.stop(FOLDER, 'shop', 'dev');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       processes.started[1].exit(0);
       await rs.advanceTimersByTimeAsync(0);
       expect(service.state(FOLDER, 'shop', 'dev').status).toBe('stopped');
@@ -638,7 +649,7 @@ describe('PreviewSessionsService', () => {
       });
       await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
 
-      const stopping = service.stop(FOLDER, 'shop', 'dev');
+      const stopping = service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       await rs.advanceTimersByTimeAsync(0);
       expect(processes.started).toHaveLength(1);
 
@@ -657,7 +668,7 @@ describe('PreviewSessionsService', () => {
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
-      await service.stop(FOLDER, 'shop', 'dev');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       releasePort(5200);
       await rs.advanceTimersByTimeAsync(0);
 
@@ -704,7 +715,7 @@ describe('PreviewSessionsService', () => {
       expect(processes.started[4].options.port).toBe(5200);
       expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       expect(folderWatch.watchers[0].closed).toBe(true);
     });
 
@@ -744,7 +755,7 @@ describe('PreviewSessionsService', () => {
       folderWatch.trigger(FOLDER);
       await rs.advanceTimersByTimeAsync(0);
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       releaseStop();
       await rs.advanceTimersByTimeAsync(0);
       expect(processes.started).toHaveLength(4);
@@ -788,7 +799,7 @@ describe('PreviewSessionsService', () => {
       await rs.advanceTimersByTimeAsync(0);
       expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running' });
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       expect(folderWatch.watchers.every(watcher => watcher.closed)).toBe(true);
     });
 
@@ -818,7 +829,7 @@ describe('PreviewSessionsService', () => {
       }));
 
       const starting = service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       releaseInitial('fp-1');
       await starting;
       expect(processes.started).toHaveLength(0);
@@ -831,7 +842,7 @@ describe('PreviewSessionsService', () => {
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       releasePostSetup('fp-1');
       await rs.advanceTimersByTimeAsync(0);
 
@@ -849,7 +860,7 @@ describe('PreviewSessionsService', () => {
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
-      await service.stop(FOLDER, 'shop');
+      await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
       capturedCallback?.(['package.json']);
       await rs.advanceTimersByTimeAsync(0);
 
@@ -888,7 +899,7 @@ describe('PreviewSessionsService', () => {
     await rs.advanceTimersByTimeAsync(2_000);
     expect(service.state(FOLDER, 'shop').status).toBe('running');
 
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     expect(proxies.started[0]!.closed).toBe(true);
     expect(service.issueProxyTicket(FOLDER, '192.168.0.2')).toBeUndefined();
 
@@ -918,7 +929,7 @@ describe('PreviewSessionsService', () => {
     network.listening.add(5200);
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
     await rs.advanceTimersByTimeAsync(0);
-    await service.stop(FOLDER, 'shop');
+    await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     release();
     await rs.advanceTimersByTimeAsync(0);
 

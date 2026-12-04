@@ -8,6 +8,7 @@ import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
 import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
+import { TaskFoldersChangeNotifierService } from '../services/task-folders-change-notifier.service.js';
 
 import { GitTaskFoldersAdapter } from './git-task-folders.adapter.js';
 import { LocalWorkspaceAdapter } from './local-workspace.adapter.js';
@@ -79,6 +80,7 @@ describe('GitTaskFoldersAdapter', () => {
   let base: string;
   let commands: RecordingCommands;
   let adapter: GitTaskFoldersAdapter;
+  let changes: { conversationId: string; taskId: string; change: string }[];
 
   const project = (name: string) => join(base, name);
   const request = (overrides: Partial<Parameters<GitTaskFoldersAdapter['prepare']>[0]> = {}) => ({
@@ -89,7 +91,10 @@ describe('GitTaskFoldersAdapter', () => {
     base = realpathSync(mkdtempSync(join(tmpdir(), 'arc-task-folders-')));
     commands = new RecordingCommands();
     const workspace = new LocalWorkspaceAdapter(workspaceDirectoryAt(base));
-    adapter = new GitTaskFoldersAdapter(workspace, commands, new NodeFileLockAdapter(), new ProjectTaskFolderConfigService());
+    const notifier = new TaskFoldersChangeNotifierService();
+    changes = [];
+    notifier.onChange(change => void changes.push(change));
+    adapter = new GitTaskFoldersAdapter(workspace, commands, new NodeFileLockAdapter(), new ProjectTaskFolderConfigService(), notifier);
   });
 
   afterEach(() => {
@@ -157,6 +162,20 @@ describe('GitTaskFoldersAdapter', () => {
       expect(readFileSync(join(first.path, 'wip.txt'), 'utf8')).toBe('work');
     });
 
+    it('should tell when a folder is created, not when a prepared one is prepared again', async () => {
+      await adapter.prepare(request());
+      await adapter.prepare(request());
+
+      await rs.waitFor(() => expect(changes).toHaveLength(1));
+      expect(changes).toEqual([{ conversationId: 'c1', taskId: 'T-3', change: 'created' }]);
+    });
+
+    it('should tell nothing for a folder that a failed preparation rolled back', async () => {
+      await expect(adapter.prepare(request({ branch: 'not a branch' }))).rejects.toThrow();
+
+      expect(changes).toEqual([]);
+    });
+
     it('should refuse a repository the project does not have', async () => {
       await expect(adapter.prepare(request({ repositories: ['other'] }))).rejects.toThrow('"other" is not a git repository of project folder "shop"');
     });
@@ -218,6 +237,23 @@ describe('GitTaskFoldersAdapter', () => {
       expect(existsSync(join(base, '.worktrees'))).toBe(true);
       expect(branches(project('shop'))).toContain('feat/t-3-login');
       expect(git(project('shop'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
+    });
+
+    it('should tell when a folder goes away, and nothing when it stays or was never there', async () => {
+      await adapter.prepare(request());
+      await rs.waitFor(() => expect(changes).toHaveLength(1));
+      commands.failing = ['status --porcelain'];
+      await adapter.release('c1', 'T-3');
+      commands.failing = [];
+      await adapter.release('c1', 'T-9');
+      expect(changes).toHaveLength(1);
+
+      await adapter.release('c1', 'T-3');
+
+      await rs.waitFor(() => expect(changes).toHaveLength(2));
+      expect(changes[1]).toEqual({ conversationId: 'c1', taskId: 'T-3', change: 'released' });
+      await adapter.release('c1', 'T-3');
+      expect(changes).toHaveLength(2);
     });
 
     it('should release a folder when pruning the clone fails', async () => {

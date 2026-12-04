@@ -97,7 +97,7 @@ describe('ShowPreviewUseCase', () => {
     const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
     await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
 
-    await kit.sessions.stop('/workspaces/shop', 'shop');
+    await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
 
     await expect(pending).resolves.toEqual({ ok: false, error: 'The preview stopped before it was ready.' });
   });

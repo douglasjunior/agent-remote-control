@@ -1,7 +1,7 @@
-import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewPhase, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
 
 
-type PreviewStateBase = {
+export type PreviewStateBase = {
   readonly folder: string;
   /** The project the folder belongs to, which names the preview for the channels. */
   readonly project: string;
@@ -12,7 +12,7 @@ type PreviewStateBase = {
   readonly revision: number;
 };
 
-export type StoppedPreviewState = PreviewStateBase & { readonly status: 'stopped' };
+export type StoppedPreviewState = PreviewStateBase & { readonly status: 'stopped'; readonly reason: PreviewStopReason };
 
 /** What a preview is doing now. A failure carries the step that failed, its error and the end of its output. */
 export type PreviewState =

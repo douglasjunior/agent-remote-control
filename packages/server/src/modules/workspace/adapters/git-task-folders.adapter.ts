@@ -4,6 +4,7 @@ import { dirname, join, relative, sep } from 'node:path';
 
 import { IFileLockPort } from '../../storage/ports/file-lock.port.js';
 import type { TaskFolder, TaskFolderRelease, TaskFolderRequest } from '../models/task-folder.model.js';
+import { ITaskFoldersChangeNotifierPort } from '../ports/task-folders-change-notifier.port.js';
 import { ITaskFoldersPort } from '../ports/task-folders.port.js';
 import { IWorkspaceCommandPort } from '../ports/workspace-command.port.js';
 import { IWorkspacePort } from '../ports/workspace.port.js';
@@ -46,6 +47,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
     @Inject(IWorkspaceCommandPort) private readonly commands: IWorkspaceCommandPort,
     @Inject(IFileLockPort) private readonly lock: IFileLockPort,
     private readonly projectConfig: ProjectTaskFolderConfigService,
+    @Inject(ITaskFoldersChangeNotifierPort) private readonly changes: ITaskFoldersChangeNotifierPort,
   ) {}
 
   resolvePath(conversationId: string, name: string): string {
@@ -83,6 +85,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
 
   async release(conversationId: string, name: string): Promise<TaskFolderRelease> {
     const root = this.resolvePath(conversationId, name);
+    const existed = await this.isDirectory(root);
     const kept: string[] = [];
     const removed = new Map<string, Set<string>>();
     for (const worktree of await this.findWorktrees(root)) {
@@ -111,6 +114,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
     if (kept.length === 0) {
       await rm(root, { recursive: true, force: true });
       await rmdir(dirname(root)).catch(() => undefined);
+      if (existed) {
+        this.changes.notify({ conversationId, taskId: name, change: 'released' });
+      }
     }
     return { released: kept.length === 0, kept, deletedBranches };
   }
@@ -141,6 +147,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
       if (await this.isWorktree(repository === '.' ? root : join(root, repository))) {
         present.push(repository);
       }
+    }
+    if (!rootExisted) {
+      this.changes.notify({ conversationId: request.conversationId, taskId: request.name, change: 'created' });
     }
     return { path: root, branch: request.branch, repositories: present, setupFailures };
   }

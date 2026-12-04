@@ -20,6 +20,7 @@ import { RemoteLinkService } from '../../remote/services/remote-link.service.js'
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
@@ -104,6 +105,7 @@ describe('WebConnectionHandler', () => {
       previewKit.projectSettings,
       harness.registry,
       previewKit.focusNotifier,
+      new TaskFoldersChangeNotifierService(),
     );
     const projectNotifier = new StubProjectsChangeNotifierPort();
     const webProjects = new WebProjectsService(
@@ -433,7 +435,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([
-        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, configured: false },
+        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', reason: 'not-started', revision: 0, configured: false },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR },
       ]);

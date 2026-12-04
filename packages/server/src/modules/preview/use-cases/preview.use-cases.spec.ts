@@ -55,17 +55,17 @@ describe('the preview use cases', () => {
       expect(kit.processes.started[0].options.port).toBe(5200);
       expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
 
-      await kit.sessions.stop('/workspaces/shop', 'shop');
+      await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[1].options.port).toBe(5200);
 
-      await kit.sessions.stop('/workspaces/shop', 'shop');
+      await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
       kit.network.takenPorts.add(5200);
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[2].options.port).toBe(5201);
       expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
 
-      await kit.sessions.stop('/workspaces/shop', 'shop');
+      await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
       kit.network.takenPorts.delete(5200);
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[3].options.port).toBe(5200);
@@ -188,7 +188,7 @@ describe('the preview use cases', () => {
     it('should describe a project that has no command as stopped and not configured, without starting anything', async () => {
       await expect(kit.open.execute({ project: 'shop' })).resolves.toEqual({
         ok: true,
-        view: { folder: '/workspaces/shop', project: 'shop', mode: 'dev', revision: 0, status: 'stopped', configured: false },
+        view: { folder: '/workspaces/shop', project: 'shop', mode: 'dev', revision: 0, status: 'stopped', reason: 'not-started', configured: false },
       });
       await expect(kit.open.execute({ project: 'shop', mode: 'bundled' })).resolves.toMatchObject({ ok: true, view: { configured: false } });
       expect(kit.processes.started).toHaveLength(0);
@@ -206,7 +206,7 @@ describe('the preview use cases', () => {
     it('should open it again after the server stopped it, which a restart does too', async () => {
       await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
       await kit.open.execute({ project: 'shop' });
-      await kit.sessions.stop('/workspaces/shop', 'shop');
+      await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
 
       await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'starting' } });
 

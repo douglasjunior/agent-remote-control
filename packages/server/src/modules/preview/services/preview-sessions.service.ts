@@ -1,10 +1,10 @@
-import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewPhase, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { join } from 'node:path';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
-import type { PreviewState, StoppedPreviewState } from '../models/preview-state.model.js';
+import type { PreviewState, PreviewStateBase, StoppedPreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
@@ -116,7 +116,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.closing = true;
-    await Promise.all([...this.sessions.values()].map(session => this.stop(session.folder, '', session.mode)));
+    await Promise.all([...this.sessions.values()].map(session => this.stop(session.folder, '', session.mode, undefined, 'shutdown')));
   }
 
   /** Whether the server is shutting down, which no preview may start in. */
@@ -131,7 +131,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   }
 
   state(folder: string, project: string, mode: PreviewMode = 'dev', task?: PreviewTask): PreviewState {
-    return this.sessions.get(key(folder, mode))?.state ?? stoppedState(folder, project, mode, task);
+    return this.sessions.get(key(folder, mode))?.state ?? stoppedState(folder, project, mode, 'not-started', task);
   }
 
   /** Where the dev server of the folder listens, while it runs. */
@@ -173,7 +173,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   /** Starts the preview unless one already starts or runs for the folder; returns the state right after. */
   async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', preferredPort, onPortAllocated, outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
     if (this.closing) {
-      return stoppedState(folder, project, mode, task);
+      return stoppedState(folder, project, mode, 'shutdown', task);
     }
     const current = this.sessions.get(key(folder, mode));
     if (current?.state.status === 'running' && mode === 'bundled' && rebuild) {
@@ -193,7 +193,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
       project,
       task,
       mode,
-      state: { ...stoppedState(folder, project, mode, task), status: 'starting', phase: initialPhase },
+      state: { ...baseState(folder, project, mode, task), status: 'starting', phase: initialPhase },
       step: initialPhase,
       logs: [],
       logBytes: 0,
@@ -353,7 +353,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
           return;
         }
         this.clearLogs(session);
-        this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'setup' });
+        this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'setup' });
         await this.coordinateSetup(session, session.setupCommand, session.command, nextFingerprint);
       } while (!session.ended && session.pendingDepCheck);
     } catch (error) {
@@ -373,7 +373,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
     }
     this.clearLogs(session);
     if (session.step !== 'start') {
-      this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'start' });
+      this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'start' });
     }
     try {
       const port = await this.network.findFreePort(session.preferredPort ?? undefined);
@@ -446,11 +446,11 @@ export class PreviewSessionsService implements OnModuleDestroy {
     });
   }
 
-  /** Stops the preview of the folder, if any, and returns the stopped state. */
-  async stop(folder: string, project: string, mode: PreviewMode = 'dev', task?: PreviewTask): Promise<PreviewState> {
+  /** Stops the preview of the folder, if any, and returns the stopped state, which says `reason`. */
+  async stop(folder: string, project: string, mode: PreviewMode, task: PreviewTask | undefined, reason: Exclude<PreviewStopReason, 'not-started'>): Promise<PreviewState> {
     const session = this.sessions.get(key(folder, mode));
     if (!session) {
-      return stoppedState(folder, project, mode, task);
+      return stoppedState(folder, project, mode, 'not-started', task);
     }
     session.ended = true;
     session.stopWatching?.();
@@ -458,7 +458,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
     clearTimeout(session.idleTimer);
     clearTimeout(session.buildTimer);
     this.sessions.delete(key(folder, mode));
-    const stopped = stoppedState(folder, session.project, mode, session.task);
+    const stopped = stoppedState(folder, session.project, mode, reason, session.task);
     this.publish(session, stopped);
     const proxy = session.proxy;
     session.proxy = undefined;
@@ -488,7 +488,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   private build(session: Session, command: string): void {
     this.clearLogs(session);
     clearTimeout(session.idleTimer);
-    this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'build', revision: session.state.revision });
+    this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'build', revision: session.state.revision });
     let process: IPreviewProcess;
     try {
       process = this.processes.start({ directory: session.runFolder, command, port: 0 });
@@ -526,7 +526,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
       this.fail(session, `The build wrote no index.html in ${session.bundleDirectory}`);
       return;
     }
-    this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', revision: session.state.revision + 1 });
+    this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'running', revision: session.state.revision + 1 });
     this.scheduleIdleStop(session);
   }
 
@@ -557,7 +557,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
             return;
           }
           session.proxy = proxy;
-          this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', proxyPort: proxy.port });
+          this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'running', proxyPort: proxy.port });
           this.scheduleIdleStop(session);
         }
         return;
@@ -581,7 +581,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
     void proxy?.close();
     this.logger.warn(`[Preview Failed] ${session.project}: ${error}`);
     this.publish(session, {
-      ...stoppedState(session.folder, session.project, session.mode, session.task),
+      ...baseState(session.folder, session.project, session.mode, session.task),
       status: 'failed',
       revision: session.state.revision,
       phase: session.step,
@@ -621,7 +621,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
     if (idleMs > 0) {
       session.idleTimer = setTimeout(() => {
         this.logger.log(`[Preview Stopped] ${session.project}: idle`);
-        void this.stop(session.folder, session.project, session.mode);
+        void this.stop(session.folder, session.project, session.mode, session.task, 'idle');
       }, idleMs);
       session.idleTimer.unref();
     }
@@ -656,6 +656,10 @@ function key(folder: string, mode: PreviewMode): string {
   return `${mode}:${folder}`;
 }
 
-function stoppedState(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): StoppedPreviewState {
-  return { folder, project, ...(task !== undefined && { task }), mode, status: 'stopped', revision: 0 };
+function baseState(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): PreviewStateBase {
+  return { folder, project, ...(task !== undefined && { task }), mode, revision: 0 };
+}
+
+function stoppedState(folder: string, project: string, mode: PreviewMode, reason: PreviewStopReason, task?: PreviewTask): StoppedPreviewState {
+  return { ...baseState(folder, project, mode, task), status: 'stopped', reason };
 }

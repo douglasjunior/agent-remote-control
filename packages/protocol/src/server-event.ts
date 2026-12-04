@@ -9,7 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewPhaseSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -123,13 +123,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /**
    * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
    * change. `task` is set for the folder of a task. `configured` tells whether the project has recorded the command this
-   * `mode` needs (the dev command, or the build command). While `starting`, `phase` is the step running; a `running` dev preview
+   * `mode` needs (the dev command, or the build command). A `stopped` preview says why in `reason`; while `starting`, `phase` is the step running; a `running` dev preview
    * has a `proxyPort`; a bundled one has none, since its page is served through the preview connection, and counts its
    * builds in `revision`. A `failed` preview carries the `phase` that failed, its `error` and the end of
    * the step's output in `logs`, which `logsCut` marks as shortened.
    */
   z.discriminatedUnion('status', [
-    previewStateBase.extend({ status: z.literal('stopped') }),
+    previewStateBase.extend({ status: z.literal('stopped'), reason: previewStopReasonSchema }),
     previewStateBase.extend({ status: z.literal('starting'), phase: previewPhaseSchema }),
     previewStateBase.extend({ status: z.literal('running'), proxyPort: z.number().int().positive().optional() }),
     previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), logs: z.array(z.string()), logsCut: z.boolean() }),

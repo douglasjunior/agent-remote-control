@@ -21,6 +21,7 @@ import { PreviewFocusNotifierService } from './services/preview-focus-notifier.s
 import { PreviewSessionsService } from './services/preview-sessions.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
+import { ReleasedTaskPreviewsService } from './services/released-task-previews.service.js';
 import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
@@ -38,6 +39,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     PreviewSessionsService,
+    ReleasedTaskPreviewsService,
     PreviewTunnelService,
     PreviewTargetService,
     StartPreviewUseCase,

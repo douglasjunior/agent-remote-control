@@ -276,7 +276,7 @@ describe('PreviewTunnelSession', () => {
     });
 
     it('should tell the browser when the preview stopped running', async () => {
-      await kit.sessions.stop('/workspaces/shop', 'shop', 'bundled');
+      await kit.sessions.stop('/workspaces/shop', 'shop', 'bundled', undefined, 'idle');
 
       request(1, '/');
 

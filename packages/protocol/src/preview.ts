@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 
+/**
+ * Why a preview is stopped: `not-started` when nothing has run (or it was never asked for), `idle` after nobody looked
+ * at it for a while, `shutdown` with the server, `released` with the task folder it ran in.
+ */
+export const previewStopReasonSchema = z.enum(['not-started', 'idle', 'shutdown', 'released']);
+export type PreviewStopReason = z.infer<typeof previewStopReasonSchema>;
+
 export const previewPhaseSchema = z.enum(['setup', 'start', 'build']);
 export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
 

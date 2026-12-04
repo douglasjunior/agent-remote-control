@@ -26,6 +26,7 @@ function state(change: Record<string, unknown> = {}): ServerEvent {
     project: 'shop',
     mode: 'bundled',
     status: 'stopped',
+    reason: 'not-started',
     revision: 0,
     configured: true,
     ...change,
@@ -238,12 +239,12 @@ describe('TunnelPreview', () => {
       expect(origin).not.toBe('https://evil.example.com');
     });
 
-    it('should end the connection when the server reports the preview stopped, and open it again', async () => {
+    it('should end the connection when the server stopped the preview as idle, and open it again', async () => {
       const { app } = await openRemote();
       const channel = await connect(app);
       const opens = sentOf(app, 'preview.open').length;
 
-      act(() => app.connection.emitEvent(state({ status: 'stopped' })));
+      act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
 
       expect(channel.closed).toBe(true);
       expect(sentOf(app, 'preview.open')).toHaveLength(opens + 1);

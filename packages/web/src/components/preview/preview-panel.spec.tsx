@@ -1,6 +1,6 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
@@ -20,6 +20,7 @@ function state(change: Record<string, unknown> = {}): ServerEvent {
     project: 'shop',
     mode: 'dev',
     status: 'stopped',
+    reason: 'not-started',
     revision: 0,
     configured: true,
     ...change,
@@ -117,10 +118,11 @@ describe('PreviewPanel', () => {
     act(() => app.connection.emitStatus('open'));
     expect(sentOf(app, 'preview.open')).toHaveLength(2);
 
-    act(() => app.connection.emitEvent(state({ status: 'stopped' })));
+    act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
     expect(sentOf(app, 'preview.open')).toHaveLength(3);
 
-    act(() => app.connection.emitEvent(state({ status: 'stopped', configured: false })));
+    act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle', configured: false })));
+    act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'shutdown' })));
     expect(sentOf(app, 'preview.open')).toHaveLength(3);
   });
 
@@ -130,7 +132,7 @@ describe('PreviewPanel', () => {
     act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'setup' })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Installing dependencies…');
 
-    act(() => app.connection.emitEvent(state({ status: 'stopped' })));
+    act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
   });
 
@@ -457,6 +459,83 @@ describe('PreviewPanel', () => {
       expect(screen.getByText('Your app')).toBeInTheDocument();
       expect(screen.getByText('Changes in progress')).toBeInTheDocument();
       expect(screen.getByRole('option', { name: 'T-3 Cart' })).toHaveAttribute('title', 'shop · T-3 Cart');
+    });
+
+    it('should ask which folders exist once, again after a reconnection, and follow the list the server pushes', async () => {
+      const { user, app, panel } = await openWithTasks();
+      expect(sentOf(app, 'preview.targets')).toHaveLength(1);
+
+      act(() => app.connection.emitStatus('connecting'));
+      act(() => app.connection.emitStatus('open'));
+      expect(sentOf(app, 'preview.targets')).toHaveLength(2);
+
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      expect(await screen.findByRole('option', { name: 'T-3 Cart' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: [] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      await screen.findAllByRole('option');
+      expect(screen.queryByRole('option', { name: 'T-3 Cart' })).not.toBeInTheDocument();
+      expect(sentOf(app, 'preview.targets')).toHaveLength(2);
+    });
+
+    it('should move to the project of a task folder that is released, and remember it', async () => {
+      const { user, app, panel } = await openWithTasks();
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
+      expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
+
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: [] }));
+
+      await waitFor(() => expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop'));
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev' });
+      expect(within(panel).getByRole('combobox', { name: 'Preview project' })).toHaveTextContent('shop');
+    });
+
+    it('should leave a task folder the server stopped as released at once, without opening it again', async () => {
+      const { user, app, panel } = await openWithTasks();
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+      await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
+      const opens = sentOf(app, 'preview.open').length;
+
+      act(() => app.connection.emitEvent(state({ task: TASK, status: 'stopped', reason: 'released' })));
+
+      await waitFor(() => expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop'));
+      const after = sentOf(app, 'preview.open').slice(opens);
+      expect(after).toEqual([{ type: 'preview.open', project: 'shop', mode: 'dev' }]);
+    });
+
+    it('should keep a remembered task folder until the server has said which folders exist', async () => {
+      const user = userEvent.setup();
+      const app = openConversation();
+      localStorage.setItem('arc.previewTarget.c1', 'shop#T-3');
+      act(() => {
+        app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+        app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-3', title: 'Cart', projectName: 'shop' })] });
+      });
+      await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+
+      expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
+      act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+      expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', task: TASK, mode: 'dev' });
+    });
+
+    it('should fall back to the conversation project when the remembered one is gone', async () => {
+      const user = userEvent.setup();
+      const app = openConversation();
+      localStorage.setItem('arc.previewTarget.c1', 'removed#T-9');
+      act(() => {
+        app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+        app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-1', title: 'Setup', projectName: 'blog' })] });
+      });
+      await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+
+      expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'blog', mode: 'dev' });
     });
 
     it('should preview the folder of a task, with its own state', async () => {

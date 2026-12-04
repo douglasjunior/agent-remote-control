@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../../preview/testing/create-preview-kit.js';
+import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
@@ -14,6 +15,7 @@ describe('WebPreviewService', () => {
   let requester: FakeClientConnection;
   let other: FakeClientConnection;
   let service: WebPreviewService;
+  let folderChanges: TaskFoldersChangeNotifierService;
 
   beforeEach(async () => {
     kit = createPreviewKit(['shop', 'notes']);
@@ -23,7 +25,8 @@ describe('WebPreviewService', () => {
     registry.register(requester);
     registry.register(other);
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
-    service = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
+    folderChanges = new TaskFoldersChangeNotifierService();
+    service = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier, folderChanges);
     service.onModuleInit();
   });
 
@@ -34,7 +37,7 @@ describe('WebPreviewService', () => {
   it('should answer an open of a project with no command as not configured, and start nothing', async () => {
     await service.handle(requester, { type: 'preview.open', project: 'notes' });
 
-    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'notes', status: 'stopped', configured: false, mode: 'dev', revision: 0 }]);
+    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'notes', status: 'stopped', reason: 'not-started', configured: false, mode: 'dev', revision: 0 }]);
     expect(kit.processes.started).toHaveLength(0);
   });
 
@@ -89,11 +92,11 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
-    await kit.sessions.stop('/workspaces/shop', 'shop');
+    await kit.sessions.stop('/workspaces/shop', 'shop', 'dev', undefined, 'idle');
     await rs.waitFor(() => expect(other.sent).toHaveLength(3));
 
     expect(other.sent[1]).toMatchObject({ status: 'running', proxyPort: 5201 });
-    expect(other.sent[2]).toMatchObject({ status: 'stopped' });
+    expect(other.sent[2]).toMatchObject({ status: 'stopped', reason: 'idle' });
   });
 
   it('should tell every connection when the commands of a project change, so open panels open it', async () => {
@@ -105,6 +108,21 @@ describe('WebPreviewService', () => {
     service.onModuleDestroy();
     await kit.projectSettings.save('notes', { buildCommand: 'pnpm build' });
     expect(other.sent).toHaveLength(1);
+  });
+
+  it('should tell every connection the task folders of a conversation when one is created or released', async () => {
+    folderChanges.notify({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1', change: 'released' });
+
+    await rs.waitFor(() => expect(other.sent).toEqual([{ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: ['T-1'] }]));
+
+    kit.taskFolders.existing.clear();
+    folderChanges.notify({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1', change: 'released' });
+    await rs.waitFor(() => expect(other.sent).toHaveLength(2));
+    expect(other.sent[1]).toEqual({ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: [] });
+
+    service.onModuleDestroy();
+    folderChanges.notify({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1', change: 'created' });
+    expect(other.sent).toHaveLength(2);
   });
 
   it('should refuse a command for an unknown project, to the requester only', async () => {

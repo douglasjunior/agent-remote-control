@@ -29,6 +29,11 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   task" or "has no folder yet". A task folder mirrors its project, so the project's commands run in it unchanged.
 - `PreviewTargetService.resolveTask(conversationId, taskId)` resolves a task of the conversation to its project and task folder without requiring the caller to name the project.
 - `ListPreviewTasksUseCase` answers `preview.targets` with the ids of the conversation's tasks whose folder exists.
+- The workspace module owns the news of task folders: `GitTaskFoldersAdapter` calls `ITaskFoldersChangeNotifierPort.notify({ conversationId, taskId, change })`
+  with `created` when a folder appears (not when an existing one is completed) and `released` when a release removed one
+  that existed (not when it kept it). `ReleasedTaskPreviewsService` (preview) stops the dev and bundled sessions of a
+  released folder through `PreviewSessionsService.stop`, so nothing keeps running in a folder that is gone, and
+  `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, timeoutMs?, signal? })` resolves the target, starts its dev preview, waits until it is running or fails (up to `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify` when running or still starting after timeout so open web pages of that conversation open the preview panel on that target.
 - Previews of different folders run at once, each on its own port.
 
@@ -81,8 +86,10 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   port never answered, no port could be found, or the build failed. `phase` (the step that failed), `error` and the end
   of that step's output travel with it: `logs` holds the tail within `LOG_BYTES_KEPT` (64 KiB, ANSI sequences removed),
   and `logsCut` marks that earlier output was dropped. Each phase keeps its own log: the setup output is cleared when the dev server starts, and a single line over the cap keeps its end by bytes, on a character boundary. A failed session stays until a retry.
-- `stopped`: no session. `stop` ends the process, removes the session and publishes `stopped`; only the idle stop and the
-  shutdown call it.
+- `stopped`: no session, and it says why in `reason`: `not-started` for a folder with no session, `idle` after the idle stop,
+  `shutdown` with the server (a start during shutdown answers it too) and `released` with its task folder. `stop(folder,
+  project, mode, task, reason)` ends the process, removes the session and publishes `stopped` with the reason; only the
+  idle stop, the shutdown and `ReleasedTaskPreviewsService` call it.
 - `devPort(folder)` and `bundleDirectory(folder)` tell where a running preview is served from. `onChange(listener)`
   hears every change; a throwing listener is logged and the others still run.
 - `LocalPreviewBundleAdapter` (`IPreviewBundlePort`) reads files of the output folder only: `/` and a path ending in `/`
@@ -110,7 +117,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }`,
   `preview.targets { conversationId, taskIds }` or `preview.ticket { project, task?, port, ticket }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
-  mode, revision, configured, status }` plus the fields of the status (a union on `status`: `starting` has `phase`,
+  mode, revision, configured, status }` plus the fields of the status (a union on `status`: `stopped` has `reason`, `starting` has `phase`,
   `running` an optional `proxyPort`, `failed` has `phase`, `error`, `logs` and `logsCut`) to every connection on each
   change, so a second browser and the idle stop stay in sync; `configured` is decided by the server from the recorded
   commands. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.open`, `preview.retry` and
@@ -130,16 +137,16 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - `PreviewPanel` (`components/preview/`) sits between the chat and the squad panel of a conversation, toggled by a
   "Show preview" button of the conversation header (not on narrow screens) and remembered under `arc.previewPanelOpen`.
   Its select (`Preview project`) offers every project of the board and, after them, the tasks of the conversation whose
-  folder exists (`usePreviewTasks`: `preview.targets` on open and whenever the board's tasks change). `TargetSelect`
+  folder exists (`usePreviewTasks`: `preview.targets` once on open and on every reconnection, then the lists the server pushes when a folder is created or released; `preview.focus` adds its task meanwhile, and a task folder reported `stopped` as `released` leaves the list at once). `TargetSelect`
   groups them as "Your app" (the projects) and "Changes in progress" (the task folders, listed as `<task id> <title>`),
   cuts a long name before the check mark and shows the full label (`<project> · <task id> <title>`) as the title. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
-  `<project>` or `<project>#<task id>`); without a remembered choice, it picks the conversation's own project from its
+  `<project>` or `<project>#<task id>`), and a remembered task folder that the server's list no longer has resolves to its project, which is remembered in its place (`resolveChoice`: the choice, else its project, else the conversation's own project, else "No app yet"; a task folder is judged only after the first list has arrived, which is what a reload with a folder released while the page was closed needs); without a remembered choice, it picks the conversation's own project from its
   board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
   project yet. On `preview.focus` for the active conversation, the panel opens and selects the target. The panel is
   fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
 - `usePreview(target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the mode or the
   connection changes (a reconnection after a restart of the server included), and every minute (`PREVIEW_POLL_MS`); its
-  event listener sends one more when the server reports its own target `stopped` while configured. It keeps the last `preview.state` of every target and
+  event listener sends one more when its own target is reported `stopped` with reason `idle` while configured; `shutdown` waits for the reconnection and `released` is not opened again. It keeps the last `preview.state` of every target and
   mode, takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives, and offers `retry`
   (`preview.retry`) and `rebuild`; a `preview.commands` of its project opens the preview again at once. There is no start or stop button: a set-up preview is always open.
 - `PreviewBody` renders every state but the running one, the same for both panels: checking ("Checking the preview…"

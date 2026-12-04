@@ -51,6 +51,18 @@ export function defaultConversationProject(artifacts: readonly ArtifactSummary[]
   return null;
 }
 
+/**
+ * The remembered choice, or what replaces it once it is no longer valid: the project of a task folder that is gone, else
+ * the conversation's own project, else `null`.
+ */
+function resolveChoice(stored: string, choices: readonly TargetChoice[], defaultProject: string | null): TargetChoice | null {
+  const project = stored.split(TASK_SEPARATOR)[0];
+  return choices.find(candidate => candidate.value === stored)
+    ?? choices.find(candidate => candidate.value === project)
+    ?? (defaultProject === null ? undefined : choices.find(candidate => candidate.value === defaultProject))
+    ?? null;
+}
+
 /** A task of the conversation's board a preview may show once it has a folder. */
 export type PreviewTaskOption = { readonly id: string; readonly title: string; readonly projectName: string };
 
@@ -80,11 +92,10 @@ export function useTargetChoices(
     if (event.type === 'preview.focus' && event.conversationId === conversationId) {
       const value = previewTargetValue(event.target);
       setStored(value);
-      rememberPreviewTarget(conversationId, value);
     }
   }), [connection, conversationId]);
 
-  const folderTaskIds = usePreviewTasks(conversationId, true, tasks.map(task => task.id).join(','));
+  const { taskIds: folderTaskIds, loaded: tasksLoaded } = usePreviewTasks(conversationId, true);
   const choices = useMemo<readonly TargetChoice[]>(() => [
     ...projects.map(project => ({ value: project, label: project, name: project, group: 'project' as const, target: { project } })),
     ...tasks
@@ -98,13 +109,21 @@ export function useTargetChoices(
       })),
   ], [projects, tasks, folderTaskIds, conversationId]);
 
-  const choice = choices.find(candidate => candidate.value === stored)
-    ?? (defaultProject !== null ? choices.find(candidate => candidate.value === defaultProject) : undefined)
-    ?? null;
+  const choice = resolveChoice(stored, choices, defaultProject);
+
+  const storedTaskId = stored.split(TASK_SEPARATOR)[1];
+  if (tasksLoaded && storedTaskId !== undefined && !folderTaskIds.includes(storedTaskId) && choice !== null) {
+    setStored(choice.value);
+  }
+
+  useEffect(() => {
+    if (stored !== '') {
+      rememberPreviewTarget(conversationId, stored);
+    }
+  }, [conversationId, stored]);
 
   const select = (value: string) => {
     setStored(value);
-    rememberPreviewTarget(conversationId, value);
   };
   return { choices, choice, select };
 }
