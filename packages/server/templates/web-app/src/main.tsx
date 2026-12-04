@@ -5,6 +5,10 @@ import { HashRouter } from 'react-router';
 import { App } from '@/App';
 import '@/index.css';
 
+if (import.meta.env.DEV) {
+  void import('react-grab');
+}
+
 const rootElement = document.getElementById('root');
 
 if (!rootElement) {

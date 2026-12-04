@@ -8,6 +8,7 @@ This is a web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 - React Router in hash mode (`HashRouter` in `src/main.tsx`), so pages work on any static host and under any sub path.
 - Tailwind CSS v4 through `@tailwindcss/vite`. Theme tokens live in `src/index.css`.
 - shadcn/ui components in `src/components/ui`.
+- React Grab, loaded by `src/main.tsx` only in development (`import.meta.env.DEV`), so the user can point at an element in the preview and copy its component and source file into the chat. Keep that import and keep it out of production code.
 - pnpm. Dependencies are pinned to exact versions (`.npmrc` sets `save-exact=true`).
 
 ## Commands

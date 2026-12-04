@@ -8,6 +8,8 @@ A starter web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 2. Install the dependencies with `pnpm install`.
 3. Start the development server with `pnpm dev` and open http://localhost:5173.
 
+In development the page loads [React Grab](https://github.com/aidenybai/react-grab): hover an element and press Cmd+C (Ctrl+C on Windows and Linux) to copy its component, source file and HTML for a coding agent. Production builds leave it out.
+
 ## Scripts
 
 - `pnpm dev`: development server. Extra options are passed to Vite, for example `pnpm dev -- --port 5173 --strictPort`.

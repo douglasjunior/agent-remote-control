@@ -22,6 +22,6 @@ export const PROJECT_TEMPLATES: Readonly<Record<ProjectTemplateId, ProjectTempla
     devCommand: 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort',
     buildCommand: 'pnpm build',
     outputDir: 'dist',
-    description: 'Working Vite, React 19, TypeScript, React Router, Tailwind CSS, shadcn/ui and Vitest app skeleton (pnpm dev, pnpm build, pnpm test); setup, dev and build commands are recorded.',
+    description: 'Working Vite, React 19, TypeScript, React Router, Tailwind CSS, shadcn/ui and Vitest app skeleton with React Grab in development (pnpm dev, pnpm build, pnpm test); setup, dev and build commands are recorded.',
   },
 };
