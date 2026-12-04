@@ -53,8 +53,11 @@ server of the project takes part. The push service sees metadata only: a payload
 
 ## Page (`packages/web`)
 
-- `public/manifest.webmanifest` (`id`, `scope` and `start_url` at `/`, `display: standalone`, icons of 192 and 512 px)
-  is linked from `index.html`; the CSP of the p2p-server allows `manifest-src` and `worker-src` from `'self'`.
+- `public/manifest.webmanifest` (`id`, `scope` and `start_url` at `/`, `display: standalone`, icons of 192 and 512 px
+  and a maskable one of 512 px) is linked from `index.html`; the CSP of the p2p-server allows `manifest-src` and `worker-src` from `'self'`.
+- The icons are drawn in `public/icons/icon.svg` (the favicon and the `any` icons) and `icon-maskable.svg` (full bleed, the
+  mark inside the maskable safe zone, also the Apple touch icon). Change the SVG, then run `pnpm --filter
+  @agent-remote-control/web icons`, which renders the PNGs with `@resvg/resvg-js`; commit both.
 - `public/push-sw.js` is one script registered once per host with the scope `/push/<instance id>/` (`/push/local/` for
   a build that serves the page itself). The servers answer it with `Service-Worker-Allowed: /push/`, so the scope can
   be wider than the script's directory. Each host has its own registration because a registration holds one

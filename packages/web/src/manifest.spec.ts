@@ -11,10 +11,17 @@ describe('web app manifest', () => {
     expect(manifest).toMatchObject({ id: '/', scope: '/', start_url: '/', display: 'standalone' });
   });
 
-  it('should list icons of 192 and 512 px that exist', () => {
-    expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual(['192x192', '512x512']);
+  it('should list existing icons of 192 and 512 px and a maskable one', () => {
+    expect(manifest.icons.map((icon: { sizes: string; purpose: string }) => `${icon.sizes} ${icon.purpose}`)).toEqual(['192x192 any', '512x512 any', '512x512 maskable']);
     for (const icon of manifest.icons) {
       expect(existsSync(resolve(root, `public${icon.src}`))).toBe(true);
+    }
+  });
+
+  it('should link the icons that index.html names', () => {
+    const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+    for (const [, href] of html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="([^"]+)"/g)) {
+      expect(existsSync(resolve(root, `public${href}`))).toBe(true);
     }
   });
 
