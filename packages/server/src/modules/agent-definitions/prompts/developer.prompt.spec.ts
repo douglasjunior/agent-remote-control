@@ -122,7 +122,7 @@ describe('developer.prompt', () => {
     it('should start the answer with DONE, TOO_BIG or INCOMPLETE on a line of its own', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('Start your answer with the verdict on a line of its own, written exactly as shown here, in English whatever the language of the rest');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, its checks passed, and any required push is done.');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`TOO_BIG` (Quick Lane only)');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`TOO_BIG` (Direct Change only)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`INCOMPLETE`: only when something outside your reach stops you');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('work you can still do yourself is not a reason to stop');
     });
@@ -146,19 +146,21 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
     });
 
-    it('should carry the Full Lane and Quick Lane rules with the verdict words', () => {
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Full Lane (`Lane: full`): finish on its branch in the task folder');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Quick Lane (`Lane: quick`): work directly in the project folder on its default branch');
+    it('should carry the Full Flow and Direct Change rules with the verdict words', () => {
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Full Flow (`Flow: full`, task inside a feature): finish on its branch in the task folder');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Direct Change (`Flow: direct change`, standalone task): work directly in the project folder on its default branch');
       expect(DEVELOPER_REENTRY_NOTE).toContain('run scoped checks while working and full checks of affected packages before the verdict (commands in `Checks:`)');
       expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task in the same final response as your answer');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Quick Lane) TOO_BIG');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
     });
 
-    it('should include the Quick Lane section in the system prompt', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Quick Lane');
+    it('should include the Direct Change section in the system prompt', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Direct Change (Standalone Task)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('revert your own edits so `git status` is clean, and answer `TOO_BIG`');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('commit on the current branch with a message that names the task id');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('Never leave uncommitted changes');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A standalone task never has a branch or pull request, so record none on the task either (the board refuses them).');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('without creating or recording a branch or pull request');
     });
   });
 
@@ -197,7 +199,7 @@ describe('developer.prompt', () => {
       expect(note).toContain('the tools of the `arc` MCP server');
       expect(note).toContain('Record your work on the task with `artifact_update`, then write your answer');
       expect(note).toContain('(commands in `Checks:`)');
-      expect(note).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Quick Lane) TOO_BIG');
+      expect(note).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
       expect(note).not.toContain('<skill_read');
     });
   });

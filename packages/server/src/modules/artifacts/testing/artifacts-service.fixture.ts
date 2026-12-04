@@ -8,6 +8,7 @@ import { ArtifactHistoryService } from '../services/artifact-history.service.js'
 import { ArtifactLimitsConfigService } from '../services/artifact-limits-config.service.js';
 import { ArtifactRulesService } from '../services/artifact-rules.service.js';
 import { ArtifactsService } from '../services/artifacts.service.js';
+import { TaskFlowService } from '../services/task-flow.service.js';
 import { AssignArtifactUseCase } from '../use-cases/assign-artifact.use-case.js';
 import { CommentOnArtifactUseCase } from '../use-cases/comment-on-artifact.use-case.js';
 import { CreateArtifactUseCase } from '../use-cases/create-artifact.use-case.js';
@@ -19,10 +20,10 @@ import { InMemoryArtifactStoreFake } from './in-memory-artifact-store.fake.js';
 
 
 /** The real artifacts port over an in-memory store, for consumers that test against the board's actual rules. */
-export function createArtifactsService(options: { readonly initial?: readonly Artifact[]; readonly conversationId?: string; readonly folders?: readonly string[] } = {}) {
+export function createArtifactsService(options: { readonly initial?: readonly Artifact[]; readonly conversationId?: string; readonly folders?: readonly string[]; readonly taskFolders?: StubTaskFoldersPort } = {}) {
   const store = new InMemoryArtifactStoreFake(options.initial ?? [], options.conversationId);
   const workspace = new StubWorkspacePort(options.folders ?? ['shop', 'web', 'my-app']);
-  const taskFolders = new StubTaskFoldersPort();
+  const taskFolders = options.taskFolders ?? new StubTaskFoldersPort();
   const rules = new ArtifactRulesService();
   const history = new ArtifactHistoryService();
   const events = new ArtifactEventsService();
@@ -30,7 +31,7 @@ export function createArtifactsService(options: { readonly initial?: readonly Ar
   const service = new ArtifactsService(
     store,
     new CreateArtifactUseCase(store, workspace, rules, history, events, derivation),
-    new UpdateArtifactUseCase(store, workspace, taskFolders, rules, history, events, derivation),
+    new UpdateArtifactUseCase(store, workspace, rules, history, events, derivation, new TaskFlowService(taskFolders)),
     new CommentOnArtifactUseCase(store, history, events),
     new DeleteArtifactUseCase(store, history, events, derivation),
     new AssignArtifactUseCase(store, history, events, new ArtifactLimitsConfigService(new StubRuntimeSettings())),

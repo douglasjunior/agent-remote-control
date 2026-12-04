@@ -54,14 +54,14 @@ export function PullRequestChip({ artifact }: { readonly artifact: ArtifactSumma
   );
 }
 
-export function QuickLaneChip({ artifact }: { readonly artifact: ArtifactSummary }) {
-  if (artifact.type !== 'task' || artifact.lane !== 'quick') {
+export function DirectChangeChip({ artifact }: { readonly artifact: ArtifactSummary }) {
+  if (artifact.flow !== 'direct') {
     return null;
   }
   return (
     <span className={cn(CHIP, 'bg-muted/70 text-foreground')}>
       <Zap aria-hidden className="size-3" />
-      Quick change
+      Direct change
     </span>
   );
 }

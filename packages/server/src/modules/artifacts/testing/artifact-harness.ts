@@ -1,9 +1,11 @@
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { Artifact, ArtifactChangeEvent } from '../models/artifact.model.js';
 import { ArtifactDerivationService } from '../services/artifact-derivation.service.js';
 import { ArtifactEventsService } from '../services/artifact-events.service.js';
 import { ArtifactHistoryService } from '../services/artifact-history.service.js';
 import { ArtifactRulesService } from '../services/artifact-rules.service.js';
+import { TaskFlowService } from '../services/task-flow.service.js';
 
 import { InMemoryArtifactStoreFake } from './in-memory-artifact-store.fake.js';
 
@@ -17,5 +19,6 @@ export function createArtifactHarness(initial: readonly Artifact[] = []) {
   const workspace = new StubWorkspacePort(['shop', 'web']);
   const rules = new ArtifactRulesService();
   const history = new ArtifactHistoryService();
-  return { store, events, published, workspace, rules, history, derivation: new ArtifactDerivationService(rules, history) };
+  const taskFolders = new StubTaskFoldersPort();
+  return { store, events, published, workspace, rules, history, taskFolders, taskFlow: new TaskFlowService(taskFolders), derivation: new ArtifactDerivationService(rules, history) };
 }

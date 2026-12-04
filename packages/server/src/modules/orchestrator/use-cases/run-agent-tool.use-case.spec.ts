@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
@@ -10,6 +11,7 @@ import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPor
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
@@ -24,7 +26,7 @@ import { StubAgentPort } from '../testing/stub-agent.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunAgentToolUseCase } from './run-agent-tool.use-case.js';
-import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 const CONVERSATION = 'c1';
@@ -37,7 +39,7 @@ function setup() {
       buildArtifact({ id: 'F-1', type: 'feature', title: 'Checkout' }),
       buildArtifact({ id: 'T-1', title: 'API', parentId: 'F-1', assignee: held }),
       buildArtifact({ id: 'T-2', title: 'Cart', parentId: 'F-1', status: 'done' }),
-      buildArtifact({ id: 'T-3', title: 'Docs' }),
+      buildArtifact({ id: 'T-3', title: 'Docs', parentId: 'F-1' }),
     ],
   });
   const skills = new StubAgentSkillsPort();
@@ -61,7 +63,8 @@ function setup() {
     projectSettings,
     workspace,
     previewKit.show,
-    new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime),
+    new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
+    new TaskFlowService(new StubTaskFoldersPort()),
   );
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
@@ -125,7 +128,7 @@ describe('RunAgentToolUseCase', () => {
     ['another task than the delegated one', developer, 'artifact_update', { id: 'T-2', branch: 'x' }, '<artifact_update id="T-2" branch="x"/>', true],
     ['a task another agent holds', as('CEO'), 'artifact_update', { id: 'T-1', title: 'New' }, '<artifact_update id="T-1" title="New"/>', true],
     ['the frozen status', as('CEO'), 'artifact_update', { id: 'T-3', status: 'frozen' }, '<artifact_update id="T-3" status="frozen"/>', true],
-    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], parent: 'none', technical_refinement: 'pending' }, '<artifact_update id="T-3" status="blocked" depends_on="none" parent="none" technical_refinement="pending"/>', false],
+    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], technical_refinement: 'pending' }, '<artifact_update id="T-3" status="blocked" depends_on="none" technical_refinement="pending"/>', false],
     ['a comment', reviewer, 'artifact_comment', { id: 't-1', text: ' Looks fine. ' }, '<artifact_comment id="T-1">Looks fine.</artifact_comment>', false],
     ['a comment on an unknown artifact', reviewer, 'artifact_comment', { id: 'T-9', text: 'x' }, '<artifact_comment id="T-9">x</artifact_comment>', true],
     ['a skill of the role', developer, 'skill_read', { names: ['git-flow'] }, '<skill_read name="git-flow"/>', false],
@@ -299,14 +302,14 @@ describe('RunAgentToolUseCase', () => {
       text: 'Unknown task "T-99"',
       isError: true,
     });
-    await expect(useCase.execute(ceo, 'artifact_create', { type: 'task', title: 'Quick tweak', project: 'my-app', lane: 'quick' })).resolves.toEqual({
+    await expect(useCase.execute(ceo, 'artifact_create', { type: 'task', title: 'Color tweak', project: 'my-app' })).resolves.toEqual({
       status: 'done',
-      text: expect.stringContaining('Created task T-4 "Quick tweak"'),
+      text: expect.stringContaining('Created task T-4 "Color tweak"'),
       isError: false,
     });
     await expect(useCase.execute(ceo, 'task_undo', { task: 'T-4' })).resolves.toEqual({
       status: 'done',
-      text: 'T-4 has no recorded quick-lane work to undo.',
+      text: 'T-4 has nothing to undo.',
       isError: true,
     });
   });

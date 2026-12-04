@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { PreviewFocusNotifierService } from '../../preview/services/preview-focus-notifier.service.js';
@@ -28,7 +29,7 @@ import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
-import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 const CONVERSATION = 'c1';
@@ -58,9 +59,9 @@ function setup(initialProjects: string[] = ['shop']) {
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), previewFocus);
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
-  const undoQuickTask = new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime);
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoQuickTask);
-  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview, projectGit, undoQuickTask };
+  const undoDirectChange = new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime);
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(taskFolders));
+  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview, projectGit, undoDirectChange };
 }
 
 function setupSkills() {
@@ -74,7 +75,7 @@ function setupSkills() {
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime));
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()));
   return { useCase, skills };
 }
 
@@ -174,7 +175,7 @@ describe('RunAgentRequestsUseCase', () => {
       '<request_result request="list" status="ok">',
       '- F-1 [feature] "Checkout" · status: ready · projects: shop · refinement: business done, design done, technical done',
       '- T-1 [task] "API" · status: ready · project: shop · parent: F-1 · refinement: business done, design done, technical done · with: DEVELOPER',
-      '- T-3 [task] "Docs" · status: ready · project: shop · refinement: business done, design done, technical done',
+      '- T-3 [task] "Docs" · status: ready · flow: direct change · project: shop · refinement: business done, design done, technical done',
       '</request_result>',
       '</request_results>',
       'Some requests failed, for the reasons above. Before writing them again, check their grammar in your skills (the [SKILLS] list of your instructions).',
@@ -279,11 +280,11 @@ describe('RunAgentRequestsUseCase', () => {
     });
 
     it('should refuse refinement states from an agent that cannot set them, keeping the ref in the result', async () => {
-      const { artifacts, workspace, projectSettings, showPreview, undoQuickTask } = setup();
+      const { artifacts, workspace, projectSettings, showPreview, undoDirectChange } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
       const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoQuickTask);
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -600,22 +601,13 @@ describe('RunAgentRequestsUseCase', () => {
       expect(result).toContain('The preview of shop is still starting; it is shown to the user and will appear when ready.');
     });
 
-    it('should let CEO create/update lane and run task_undo, while refusing non-CEO roles', async () => {
+    it('should let CEO run task_undo on a standalone direct-change task, while refusing non-CEO roles', async () => {
       const { useCase, artifacts, projectGit } = setup(['shop']);
 
-      const created = (await useCase.execute([{ kind: 'create', type: 'task', title: 'Color', project: 'shop', lane: 'quick', sections: [] }], as('CEO'))).text;
+      const created = (await useCase.execute([{ kind: 'create', type: 'task', title: 'Color', project: 'shop', sections: [] }], as('CEO'))).text;
       expect(created).toContain('id="T-4" status="ok"');
-      expect((await artifacts.service.get(CONVERSATION, 'T-4'))?.lane).toBe('quick');
 
-      const forbiddenCreate = (await useCase.execute([{ kind: 'create', type: 'task', title: 'X', project: 'shop', lane: 'quick', sections: [] }], as('TECH_LEAD'))).text;
-      expect(forbiddenCreate).toContain('You cannot set the lane.');
-
-      const switched = (await useCase.execute([update('T-4', { lane: 'full' })], as('CEO'))).text;
-      expect(switched).toContain('status="ok"');
-      expect((await artifacts.service.get(CONVERSATION, 'T-4'))?.lane).toBe('full');
-
-      await useCase.execute([update('T-4', { lane: 'quick' })], as('CEO'));
-      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'done', quickCommits: ['abc1234'] }, { kind: 'system' });
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'done', directCommits: ['abc1234'] }, { kind: 'system' });
 
       const forbiddenUndo = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('DEVELOPER'))).text;
       expect(forbiddenUndo).toContain('You cannot undo tasks.');
@@ -626,12 +618,12 @@ describe('RunAgentRequestsUseCase', () => {
       const undoAgain = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
       expect(undoAgain).toContain('status="error">\nT-4 is already cancelled.');
 
-      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', quickClaim: { baseHead: 'base1' }, quickCommits: [] }, { kind: 'system' });
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', directClaim: { baseHead: 'base1' }, directCommits: [] }, { kind: 'system' });
       projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
       const discarded = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
       expect(discarded).toContain('Undid T-4 (discarded uncommitted changes left in the folder) in project "shop" and marked it cancelled.');
 
-      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', quickClaim: { baseHead: 'base1' }, quickCommits: [] }, { kind: 'system' });
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', directClaim: { baseHead: 'base1' }, directCommits: [] }, { kind: 'system' });
       projectGit.stashPushResult = 'stash7654321';
       projectGit.stashDropError = new Error('drop locked');
       const withLeftover = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;

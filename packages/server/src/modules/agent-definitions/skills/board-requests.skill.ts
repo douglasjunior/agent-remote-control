@@ -6,7 +6,6 @@ import {
   FROZEN_STATUS,
   REFINEMENT_KINDS,
   REFINEMENT_STATES,
-  TASK_LANES,
 } from '../../artifacts/constants/artifact-catalog.constant.js';
 import { AGENT_TOOLS_SERVER_NAME } from '../../orchestrator/constants/agent-tools.constant.js';
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
@@ -19,7 +18,6 @@ const STATUS_RULE = 'the server sets the status a delegation or a verdict leaves
 
 const FIELD_ATTRIBUTES: Readonly<Record<ArtifactField, string>> = {
   title: 'title="..."',
-  lane: `lane="${TASK_LANES.join('|')}" (for tasks, full by default; cannot change while in progress)`,
   parent: 'parent="F-1" (or "none")',
   project: 'project="<project-folder>" for a task, projects="<project-folder>,<project-folder>" for a feature',
   depends_on: 'depends_on="T-1,T-2" (or "none")',

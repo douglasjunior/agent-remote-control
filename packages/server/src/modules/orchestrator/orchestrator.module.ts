@@ -49,10 +49,10 @@ import { DelegationLimitsConfigService } from './services/delegation-limits-conf
 import { DelegationSlotService } from './services/delegation-slot.service.js';
 import { DelegationStatusService } from './services/delegation-status.service.js';
 import { DelegationValidatorService } from './services/delegation-validator.service.js';
+import { DirectChangeService } from './services/direct-change.service.js';
 import { OpenWorkService } from './services/open-work.service.js';
 import { QuestionParserService } from './services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from './services/question-timeout-config.service.js';
-import { QuickLaneService } from './services/quick-lane.service.js';
 import { ShellCommandConfigService } from './services/shell-command-config.service.js';
 import { SteeringSupportService } from './services/steering-support.service.js';
 import { TaskFolderPlannerService } from './services/task-folder-planner.service.js';
@@ -80,7 +80,7 @@ import { RunShellCommandUseCase } from './use-cases/run-shell-command.use-case.j
 import { SaveSquadUseCase } from './use-cases/save-squad.use-case.js';
 import { StopArtifactWorkUseCase } from './use-cases/stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-attachments.use-case.js';
-import { UndoQuickTaskUseCase } from './use-cases/undo-quick-task.use-case.js';
+import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case.js';
 
 
 @Module({
@@ -132,7 +132,7 @@ import { UndoQuickTaskUseCase } from './use-cases/undo-quick-task.use-case.js';
     AgentRequestParserService,
     QuestionParserService,
     QuestionTimeoutConfigService,
-    QuickLaneService,
+    DirectChangeService,
     TurnRetryConfigService,
     TurnRetryService,
     ShellCommandConfigService,
@@ -156,7 +156,7 @@ import { UndoQuickTaskUseCase } from './use-cases/undo-quick-task.use-case.js';
     CancelAgentTurnUseCase,
     StopArtifactWorkUseCase,
     ReleaseTaskFoldersUseCase,
-    UndoQuickTaskUseCase,
+    UndoDirectChangeUseCase,
     GetAgentQuotaUseCase,
     RunShellCommandUseCase,
     TranscribeAudioAttachmentsUseCase,

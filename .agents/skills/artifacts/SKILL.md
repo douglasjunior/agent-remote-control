@@ -49,9 +49,10 @@ responses, and every channel (web today, Discord later) reads and changes it thr
   dependencies must fit the new place. Listings show the dependencies still open as `waiting on`.
 - **Fields**: `title`, `status` (`backlog`, `ready`, `in_progress`, `in_review`, `changes_requested`, `approved`,
   `in_testing`, `tested`, `done`, `blocked`, `frozen`, `cancelled`; `done` and `cancelled` are closed; `tested` is a task
-  that passed its practical test and waits for the merge), `lane` (`full` | `quick`, default `full`; tasks only; `full -> quick` only while `backlog` or `ready` with no branch, pull requests or task folder; `quick -> full` only while not `in_progress`, with no `quickCommits`, and without a `quickClaim`), `refinement` (one state per kind of `REFINEMENT_KINDS`:
-  `business`, `design`, `technical`, each `pending`, `done` or `skipped`), `dependsOn`, `assignee`, `branch`, `quickClaim` (`{ baseHead }` persisted atomically via `IArtifactsPort.claimQuickProject` when a quick task holds its project folder; only the `system` actor may set `quickClaim` directly; blocks project changes and agent status/lane changes until released, while a `user` status or lane change explicitly releases `quickClaim` with history), `quickCommits` (recorded commits for a quick task, server-side only),
+  that passed its practical test and waits for the merge), `refinement` (one state per kind of `REFINEMENT_KINDS`:
+  `business`, `design`, `technical`, each `pending`, `done` or `skipped`), `dependsOn`, `assignee`, `branch`, `directClaim` (`{ baseHead }` persisted atomically via `IArtifactsPort.claimDirectProject` when a direct-change task holds its project folder; only the `system` actor may set `directClaim` directly; blocks project changes and agent status/parent changes until released, while a `user` status or parent change explicitly releases `directClaim` with history), `directCommits` (recorded commits for a direct-change task, server-side only),
   `pullRequests` (`url`, `title?`, `repository`, `state` `open|merged|closed`, upserted by URL), `sections` and `history`.
+- **Direct change vs full flow**: the board structure decides. `TaskFlowService` (`services/task-flow.service.ts`) is the only place that answers `'direct'` or `'full'` (`flowOf`, `flowsOf`), and the web summary carries it as `flow`: a standalone task (`parentId === null`) with a project and no `branch`, pull request or task folder (`ITaskFoldersPort.exists`) is a direct change, anything else runs the full flow. Only a full-flow task receives a `branch` or a pull request: `UpdateArtifactUseCase` asks the flow owner (the flow the task will have after the change) and `ArtifactRulesService.checkGitRecordAllowed` refuses it for a direct change, for every actor, while a legacy standalone task that keeps the full flow records them normally. A parent change is refused for every actor while an agent holds the task (`assignee`), and a task leaves its feature only while `backlog` or `ready` and without a branch or pull requests (`checkLeavingFeature`). `directCommits` and `directClaim` are not part of the flow: `task_undo` reverts what a task claims or recorded, whatever its flow now is.
 - **Sections** (`ARTIFACT_SECTIONS`, titles in `ARTIFACT_SECTION_TITLES`): `overview`, `user_stories`, `scope`,
   `business_rules`, `flows`, `acceptance_criteria`, `test_cases`, `glossary`, `pending_decisions`,
   `open_questions`, `ux_design`, `technical_solution`, `implementation_notes`, `review_findings`, `test_report`. A section is Markdown; an
@@ -127,11 +128,11 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
 
 - **Requests** go inside the final response and are read by `AgentRequestParserService`, ignoring Markdown code
   and the body of `<delegate>` tags: `<artifact_list type status parent project/>`, `<artifact_read id="T-1,T-2" tree="true"/>`,
-  `<artifact_create type title lane project projects parent depends_on ref <kind>_refinement>` with
-  `<section name>` children, `<artifact_update id title lane status parent project projects depends_on branch note
+  `<artifact_create type title project projects parent depends_on ref <kind>_refinement>` with
+  `<section name>` children, `<artifact_update id title status parent project projects depends_on branch note
   <kind>_refinement>` (one `<kind>_refinement` attribute per refinement kind: `business_refinement`,
   `design_refinement`, `technical_refinement`) with `<section name mode="replace|append">` and
-  `<pull_request url title repository state/>` children, `<artifact_comment id>text</artifact_comment>`, and `<task_undo task="T-1"/>` (CEO only, reverts/discards a `done` or unfinished quick task). `none` clears
+  `<pull_request url title repository state/>` children, `<artifact_comment id>text</artifact_comment>`, and `<task_undo task="T-1"/>` (CEO only, reverts/discards a task that holds a direct-change claim or recorded direct-change commits). `none` clears
   `parent`, `depends_on` and `branch`; `ref` names an artifact created earlier in the same response. `project` is the project of a task and
   `projects="a,b"` the projects of a feature (the tools take `project` and `projects: string[]`, both under the `project`
   field of the role); the items of the `pull_requests` tool take `repository` too.
@@ -150,9 +151,9 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
   messages, one request per call. The tags keep working alongside.
 - **Access** (`ArtifactAccess` from `IAgentRegistryPort.getArtifactAccess`, declared per definition in
   `agent-definitions/constants/artifact-access.constant.ts`): `scope` `board` (CEO: lists everything, reads one
-  artifact at a time, changes status, `lane` and refinements of a held artifact, and has `undo: true` for `task_undo`), `tree` (Product Owner, UX/UI Designer and Tech Lead:
+  artifact at a time, changes status, parent and refinements of a held artifact, and has `undo: true` for `task_undo`), `tree` (Product Owner, UX/UI Designer and Tech Lead:
   `tree="true"` reads, writes any artifact nobody else holds) or `task` (Developer, Git Ops, Code Reviewer, QA: lists and
-  reads tasks only, writes only the task it holds); `create`; `undo`; writable `sections`; writable `fields` (`title`, `lane`,
+  reads tasks only, writes only the task it holds); `create`; `undo`; writable `sections`; writable `fields` (`title`,
   `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). Comments need only read access.
   An unknown role reads tasks only.
 - **Delegation**: `<delegate ... artifact="T-1">` (contract `artifact: 'required' | 'optional'`, plus `needsReviewableWork`)

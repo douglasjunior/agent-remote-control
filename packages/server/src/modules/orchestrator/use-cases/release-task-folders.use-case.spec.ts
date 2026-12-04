@@ -94,7 +94,7 @@ describe('ReleaseTaskFoldersUseCase', () => {
     expect(taskFolders.released).toEqual([]);
   });
 
-  it('should decide release by whether the task folder exists, regardless of lane', async () => {
+  it('should decide release by whether the task folder exists, regardless of the flow', async () => {
     taskFolders.existing.clear();
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
     await useCase.settled();
@@ -102,7 +102,6 @@ describe('ReleaseTaskFoldersUseCase', () => {
 
     taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-1'));
     await artifacts.update(CONVERSATION, 'T-1', { status: 'ready' }, USER);
-    await artifacts.update(CONVERSATION, 'T-1', { lane: 'quick' }, USER);
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
     await useCase.settled();
 

@@ -5,16 +5,16 @@ import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { IProjectGitPort } from '../../workspace/ports/project-git.port.js';
 import type { DelegationEnd } from '../models/delegation-control.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
-import { checkQuickProjectGitState } from '../utils/quick-lane-git.util.js';
+import { checkDirectChangeGitState } from '../utils/direct-change-git.util.js';
 
 
-export type QuickLaneIssue =
+export type DirectChangeIssue =
   | { readonly kind: 'uncommitted_changes'; readonly projectName: string }
   | { readonly kind: 'wrong_branch'; readonly projectName: string; readonly expectedBranch: string; readonly actualBranch: string | null }
   | { readonly kind: 'git_error'; readonly projectName: string; readonly message: string }
   | { readonly kind: 'commits_remaining'; readonly projectName: string };
 
-export type QuickLaneStart = {
+export type DirectChangeStart = {
   readonly projectName: string;
   readonly conversationId: string;
   readonly taskId: string;
@@ -23,16 +23,16 @@ export type QuickLaneStart = {
   readonly baseHead: string;
 };
 
-export type QuickLanePreflightResult =
+export type DirectChangePreflightResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: string };
 
-export type QuickLaneBeginResult =
-  | { readonly ok: true; readonly start: QuickLaneStart }
+export type DirectChangeBeginResult =
+  | { readonly ok: true; readonly start: DirectChangeStart }
   | { readonly ok: false; readonly reason: string };
 
-export type QuickLaneEndResult = {
-  readonly issue?: QuickLaneIssue;
+export type DirectChangeEndResult = {
+  readonly issue?: DirectChangeIssue;
   readonly effectiveVerdict?: string;
 };
 
@@ -41,32 +41,32 @@ type ReadyGitCheck =
   | { readonly ok: false; readonly reason: string };
 
 @Injectable()
-export class QuickLaneService {
+export class DirectChangeService {
   constructor(
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(IProjectGitPort) private readonly projectGit: IProjectGitPort,
     @Inject(IAgentRegistryPort) private readonly agentRegistry: IAgentRegistryPort,
   ) {}
 
-  async preflight(conversationId: string, taskId: string, projectName: string): Promise<QuickLanePreflightResult> {
+  async preflight(conversationId: string, taskId: string, projectName: string): Promise<DirectChangePreflightResult> {
     const check = await this.checkGitState(conversationId, taskId, projectName);
     if (!check.ok) {
       return check;
     }
-    const holder = await this.artifacts.findQuickProjectClaim(projectName);
+    const holder = await this.artifacts.findDirectProjectClaim(projectName);
     if (holder && (holder.conversationId !== conversationId || holder.taskId !== taskId)) {
       return { ok: false, reason: this.claimConflictReason(holder.taskId, projectName, taskId) };
     }
     return { ok: true };
   }
 
-  async begin(conversationId: string, taskId: string, projectName: string, role: string): Promise<QuickLaneBeginResult> {
+  async begin(conversationId: string, taskId: string, projectName: string, role: string): Promise<DirectChangeBeginResult> {
     const check = await this.checkGitState(conversationId, taskId, projectName);
     if (!check.ok) {
       return check;
     }
 
-    const claimed = await this.artifacts.claimQuickProject(conversationId, taskId, projectName, check.head);
+    const claimed = await this.artifacts.claimDirectProject(conversationId, taskId, projectName, check.head);
     if (!claimed.ok) {
       return { ok: false, reason: this.claimConflictReason(claimed.holder.taskId, projectName, taskId) };
     }
@@ -85,11 +85,11 @@ export class QuickLaneService {
   }
 
   async settle(
-    start: QuickLaneStart,
+    start: DirectChangeStart,
     { outcome, rawVerdict }: { readonly outcome: DelegationEnd; readonly rawVerdict?: string },
-  ): Promise<QuickLaneEndResult> {
+  ): Promise<DirectChangeEndResult> {
     const { projectName, conversationId, taskId, role, branch, baseHead } = start;
-    const flow = this.agentRegistry.getDelegationContract(role).quickStatusFlow;
+    const flow = this.agentRegistry.getDelegationContract(role).directStatusFlow;
     const incompleteVerdict = flow?.incomplete;
     const doneVerdict = flow
       ? Object.entries(flow.verdicts).find(([, status]) => status === 'done')?.[0]
@@ -103,17 +103,17 @@ export class QuickLaneService {
     );
 
     const state = await this.projectGit.inspect(projectName);
-    let issue: QuickLaneIssue | undefined;
+    let issue: DirectChangeIssue | undefined;
     if (state.kind !== 'ready' || state.branch !== branch) {
       issue = { kind: 'wrong_branch', projectName, expectedBranch: branch, actualBranch: state.kind === 'ready' ? state.branch : null };
     }
 
-    let quickCommits: readonly string[] = (await this.artifacts.get(conversationId, taskId))?.quickCommits ?? [];
+    let directCommits: readonly string[] = (await this.artifacts.get(conversationId, taskId))?.directCommits ?? [];
     try {
       const commitsRecorded = await this.projectGit.listCommitsSince(projectName, baseHead);
       if (commitsRecorded.length > 0) {
-        quickCommits = [...new Set([...quickCommits, ...commitsRecorded])];
-        await this.artifacts.update(conversationId, taskId, { quickCommits }, SYSTEM_ACTOR);
+        directCommits = [...new Set([...directCommits, ...commitsRecorded])];
+        await this.artifacts.update(conversationId, taskId, { directCommits }, SYSTEM_ACTOR);
       }
     } catch (error) {
       if (!issue) {
@@ -124,7 +124,7 @@ export class QuickLaneService {
     if (!issue && state.kind === 'ready' && state.dirty) {
       issue = { kind: 'uncommitted_changes', projectName };
     }
-    if (!issue && outcome === 'finished' && rawVerdict && retreatVerdicts.has(rawVerdict) && quickCommits.length > 0) {
+    if (!issue && outcome === 'finished' && rawVerdict && retreatVerdicts.has(rawVerdict) && directCommits.length > 0) {
       issue = { kind: 'commits_remaining', projectName };
     }
 
@@ -132,26 +132,26 @@ export class QuickLaneService {
       return { issue, ...(incompleteVerdict ? { effectiveVerdict: incompleteVerdict } : {}) };
     }
     if (outcome === 'finished' && rawVerdict && (rawVerdict === doneVerdict || retreatVerdicts.has(rawVerdict))) {
-      await this.artifacts.update(conversationId, taskId, { quickClaim: null }, SYSTEM_ACTOR);
+      await this.artifacts.update(conversationId, taskId, { directClaim: null }, SYSTEM_ACTOR);
       return { effectiveVerdict: rawVerdict };
     }
     return rawVerdict ? { effectiveVerdict: rawVerdict } : {};
   }
 
   private async checkGitState(conversationId: string, taskId: string, projectName: string): Promise<ReadyGitCheck> {
-    const check = checkQuickProjectGitState(await this.projectGit.inspect(projectName), projectName, taskId, 'run in the quick lane');
+    const check = checkDirectChangeGitState(await this.projectGit.inspect(projectName), projectName, taskId, 'run as a direct change');
     if (!check.ok) {
       return check;
     }
 
     const artifact = await this.artifacts.get(conversationId, taskId);
-    if (!artifact?.quickClaim && check.dirty) {
-      return { ok: false, reason: `Project folder "${projectName}" has uncommitted changes, so quick task ${taskId} cannot start there. Commit or discard those changes first.` };
+    if (!artifact?.directClaim && check.dirty) {
+      return { ok: false, reason: `Project folder "${projectName}" has uncommitted changes, so direct change ${taskId} cannot start there. Commit or discard those changes first.` };
     }
     return { ok: true, branch: check.branch, head: check.head };
   }
 
   private claimConflictReason(holderTaskId: string, projectName: string, taskId: string): string {
-    return `Another quick task (${holderTaskId}) already holds project folder "${projectName}": only one quick task may run in a project folder at a time. Wait for it to finish or undo it before delegating ${taskId}.`;
+    return `Another direct change (${holderTaskId}) already holds project folder "${projectName}": only one direct change may run in a project folder at a time. Wait for it to finish or undo it before delegating ${taskId}.`;
   }
 }

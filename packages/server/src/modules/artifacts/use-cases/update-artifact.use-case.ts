@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { DEFAULT_PULL_REQUEST_REPOSITORY, REFINEMENT_KINDS } from '../constants/artifact-catalog.constant.js';
 import type {
@@ -19,6 +18,7 @@ import { ArtifactDerivationService } from '../services/artifact-derivation.servi
 import { ArtifactEventsService } from '../services/artifact-events.service.js';
 import { ArtifactHistoryService } from '../services/artifact-history.service.js';
 import { ArtifactRulesService } from '../services/artifact-rules.service.js';
+import { type TaskFlow, TaskFlowService } from '../services/task-flow.service.js';
 
 
 type Draft = { -readonly [K in keyof Artifact]: Artifact[K] };
@@ -36,16 +36,16 @@ export class UpdateArtifactUseCase {
   constructor(
     @Inject(IArtifactStorePort) private readonly store: IArtifactStorePort,
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
-    @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
     private readonly rules: ArtifactRulesService,
     private readonly history: ArtifactHistoryService,
     private readonly events: ArtifactEventsService,
     private readonly derivation: ArtifactDerivationService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   async execute(conversationId: string, id: string, changes: ArtifactChanges, actor: ArtifactActor): Promise<ArtifactOutcome & { readonly changed?: boolean }> {
     const folders = changes.projectName === undefined && changes.projectNames === undefined ? [] : await this.workspace.listProjectFolders();
-    const hasTaskFolder = changes.lane === 'quick' ? await this.taskFolders.exists(conversationId, id) : false;
+    const gitFlow = await this.flowOfGitRecords(conversationId, id, changes);
     const outcome = await this.store.transaction(conversationId, (transaction): UpdateOutcome => {
       const current = transaction.find(id);
       if (!current) {
@@ -53,8 +53,8 @@ export class UpdateArtifactUseCase {
       }
       const draft: Draft = { ...current };
       const recorded: ArtifactFieldChange[] = [];
-      const error = this.applyFields(transaction, draft, changes, recorded, folders, hasTaskFolder, actor)
-        ?? this.applyPullRequests(draft, changes.pullRequests ?? [], recorded);
+      const error = this.applyFields(transaction, draft, changes, recorded, folders, actor, gitFlow)
+        ?? this.applyPullRequests(draft, changes.pullRequests ?? [], recorded, gitFlow);
       this.applySections(draft, changes.sections ?? [], recorded);
       if (error) {
         return { ok: false as const, error };
@@ -84,25 +84,34 @@ export class UpdateArtifactUseCase {
     return result;
   }
 
+  /** The flow the task will have once the change is applied, asked only when the change records a branch or a pull request. */
+  private async flowOfGitRecords(conversationId: string, id: string, changes: ArtifactChanges): Promise<TaskFlow | undefined> {
+    if (changes.branch === undefined && !changes.pullRequests?.length) {
+      return undefined;
+    }
+    const current = await this.store.find(conversationId, id);
+    return current ? this.taskFlow.flowOf(conversationId, { ...current, parentId: changes.parentId === undefined ? current.parentId : changes.parentId }) : undefined;
+  }
+
   private applyFields(
     transaction: ArtifactTransaction,
     draft: Draft,
     changes: ArtifactChanges,
     recorded: ArtifactFieldChange[],
     folders: readonly string[],
-    hasTaskFolder: boolean,
     actor: ArtifactActor,
+    gitFlow: TaskFlow | undefined,
   ): string | undefined {
     const originalParentId = draft.parentId;
-    if (changes.quickClaim !== undefined) {
+    if (changes.directClaim !== undefined) {
       if (actor.kind !== 'system') {
-        return 'Only the server can change a quick-lane project claim directly.';
+        return 'Only the server can change a direct-change project claim directly.';
       }
-      const currentHead = draft.quickClaim?.baseHead ?? NONE;
-      const nextHead = changes.quickClaim?.baseHead ?? NONE;
+      const currentHead = draft.directClaim?.baseHead ?? NONE;
+      const nextHead = changes.directClaim?.baseHead ?? NONE;
       if (currentHead !== nextHead) {
-        recorded.push({ field: 'quick_claim', from: currentHead, to: nextHead });
-        draft.quickClaim = changes.quickClaim;
+        recorded.push({ field: 'direct_claim', from: currentHead, to: nextHead });
+        draft.directClaim = changes.directClaim;
       }
     }
     if (changes.title !== undefined && changes.title.trim() !== draft.title) {
@@ -115,10 +124,10 @@ export class UpdateArtifactUseCase {
       draft.title = title;
     }
     if (changes.status !== undefined && changes.status !== draft.status) {
-      if (draft.quickClaim !== null) {
+      if (draft.directClaim !== null) {
         if (actor.kind === 'user') {
-          recorded.push({ field: 'quick_claim', from: draft.quickClaim.baseHead, to: NONE });
-          draft.quickClaim = null;
+          recorded.push({ field: 'direct_claim', from: draft.directClaim.baseHead, to: NONE });
+          draft.directClaim = null;
         } else if (actor.kind !== 'system') {
           return this.claimGateError(draft, 'status');
         }
@@ -126,43 +135,20 @@ export class UpdateArtifactUseCase {
       recorded.push({ field: 'status', from: draft.status, to: changes.status });
       draft.status = changes.status;
     }
-    if (changes.lane !== undefined) {
-      if (draft.type !== 'task') {
-        return 'Only tasks have a lane.';
-      }
-      if (changes.lane !== draft.lane) {
-        if (draft.quickClaim !== null) {
-          if (actor.kind === 'user') {
-            recorded.push({ field: 'quick_claim', from: draft.quickClaim.baseHead, to: NONE });
-            draft.quickClaim = null;
-          } else {
-            return this.claimGateError(draft, 'lane');
-          }
-        }
-        if (draft.assignee !== null) {
-          return 'Cannot change the lane while an agent is working on the task.';
-        }
-        if (changes.lane === 'quick') {
-          if (draft.status !== 'backlog' && draft.status !== 'ready') {
-            return 'A task can switch to the quick lane only while it is in backlog or ready.';
-          }
-          if (draft.branch !== null || draft.pullRequests.length > 0 || hasTaskFolder) {
-            return 'Cannot switch to the quick lane: this task already has a branch, pull request, or task folder.';
-          }
-        } else {
-          if (draft.status === 'in_progress') {
-            return 'Cannot change the lane while the task is in progress.';
-          }
-          if (draft.quickCommits.length > 0) {
-            return 'Cannot switch to the full lane: this quick task already has recorded commits.';
-          }
-        }
-        recorded.push({ field: 'lane', from: draft.lane, to: changes.lane });
-        draft.lane = changes.lane;
-      }
-    }
     if (changes.parentId !== undefined && changes.parentId !== draft.parentId) {
-      const error = this.rules.checkParent(transaction, draft.type, changes.parentId);
+      if (draft.assignee !== null) {
+        return `${draft.id} is with ${draft.assignee.roleName}, so it cannot move to another feature now: stop the agent first.`;
+      }
+      if (draft.directClaim !== null) {
+        if (actor.kind === 'user') {
+          recorded.push({ field: 'direct_claim', from: draft.directClaim.baseHead, to: NONE });
+          draft.directClaim = null;
+        } else {
+          return this.claimGateError(draft, 'parent');
+        }
+      }
+      const error = this.rules.checkParent(transaction, draft.type, changes.parentId)
+        ?? (draft.type === 'task' && changes.parentId === null ? this.rules.checkLeavingFeature(draft) : undefined);
       if (error) {
         return error;
       }
@@ -196,15 +182,19 @@ export class UpdateArtifactUseCase {
     if (changes.branch !== undefined) {
       const branch = changes.branch?.trim() || null;
       if (branch !== draft.branch) {
+        const error = branch === null || !gitFlow ? undefined : this.rules.checkGitRecordAllowed(draft.id, gitFlow);
+        if (error) {
+          return error;
+        }
         recorded.push({ field: 'branch', from: draft.branch ?? NONE, to: branch ?? NONE });
         draft.branch = branch;
       }
     }
-    if (changes.quickCommits !== undefined) {
-      const commits = [...new Set(changes.quickCommits)];
-      if (commits.join(',') !== draft.quickCommits.join(',')) {
-        recorded.push({ field: 'quick_commits', from: draft.quickCommits.join(', ') || NONE, to: commits.join(', ') || NONE });
-        draft.quickCommits = commits;
+    if (changes.directCommits !== undefined) {
+      const commits = [...new Set(changes.directCommits)];
+      if (commits.join(',') !== draft.directCommits.join(',')) {
+        recorded.push({ field: 'direct_commits', from: draft.directCommits.join(', ') || NONE, to: commits.join(', ') || NONE });
+        draft.directCommits = commits;
       }
     }
     return undefined;
@@ -241,7 +231,7 @@ export class UpdateArtifactUseCase {
     }
     const projectName = changes.projectName?.trim();
     if (projectName !== undefined && projectName !== draft.projectName) {
-      if (draft.quickClaim !== null) {
+      if (draft.directClaim !== null) {
         return this.claimGateError(draft, 'project');
       }
       const error = this.rules.checkProject(projectName, folders);
@@ -257,7 +247,7 @@ export class UpdateArtifactUseCase {
       : undefined;
   }
 
-  private claimGateError(draft: Draft, field: 'status' | 'lane' | 'project'): string {
+  private claimGateError(draft: Draft, field: 'status' | 'parent' | 'project'): string {
     return `Cannot change the ${field} of ${draft.id} while it holds project folder "${draft.projectName}": send it back to the Developer or undo it.`;
   }
 
@@ -280,7 +270,7 @@ export class UpdateArtifactUseCase {
     draft.sections = sections;
   }
 
-  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[]): string | undefined {
+  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[], gitFlow: TaskFlow | undefined): string | undefined {
     const pullRequests: PullRequestLink[] = [...draft.pullRequests];
     for (const link of links) {
       const url = link.url.trim();
@@ -303,6 +293,12 @@ export class UpdateArtifactUseCase {
         state: link.state ?? previous?.state ?? 'open',
         addedAt: previous?.addedAt ?? this.history.now(),
       };
+      if (!previous && gitFlow) {
+        const standaloneError = this.rules.checkGitRecordAllowed(draft.id, gitFlow);
+        if (standaloneError) {
+          return standaloneError;
+        }
+      }
       if (previous && previous.state === updated.state && previous.title === updated.title && previous.repository === updated.repository) {
         continue;
       }

@@ -42,6 +42,7 @@ import { AddProjectCommandMetadata1795290000000 } from '../migrations/1795290000
 import { AddProjectPreviewPort1795300000000 } from '../migrations/1795300000000-add-project-preview-port.migration.js';
 import { DropProjectRecordedBy1795310000000 } from '../migrations/1795310000000-drop-project-recorded-by.migration.js';
 import { AddArtifactQuickLane1795320000000 } from '../migrations/1795320000000-add-artifact-quick-lane.migration.js';
+import { DropArtifactLane1795330000000 } from '../migrations/1795330000000-drop-artifact-lane.migration.js';
 
 
 /** Every entity of the database, whichever module owns it. */
@@ -52,4 +53,4 @@ export const DATABASE_ENTITIES = [
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000];

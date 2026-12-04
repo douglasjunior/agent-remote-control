@@ -99,7 +99,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
         start: 'in_progress',
         verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' },
       },
-      quickStatusFlow: {
+      directStatusFlow: {
         from: ['ready', 'in_progress'],
         start: 'in_progress',
         incomplete: 'INCOMPLETE',

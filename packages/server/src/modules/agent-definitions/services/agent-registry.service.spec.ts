@@ -242,7 +242,7 @@ describe('AgentRegistryService', () => {
 
       expect(service.getReentryNote('developer', 'tags')).toBe(noteUpper);
       expect(noteUpper).toContain('as the Developer Agent');
-      expect(noteUpper).toContain('DONE, INCOMPLETE, or (for Quick Lane) TOO_BIG');
+      expect(noteUpper).toContain('DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
     });
 
     it('should build the note for the interface of the session', () => {

@@ -14,7 +14,7 @@ import {
 } from '../ui/dropdown-menu.js';
 
 import { ArtifactAssignee } from './artifact-assignee.js';
-import { ProjectChip, PullRequestChip, QuickLaneChip, WaitingChip } from './artifact-indicators.js';
+import { DirectChangeChip, ProjectChip, PullRequestChip, WaitingChip } from './artifact-indicators.js';
 import { ArtifactStopWorkDialog } from './artifact-stop-work-dialog.js';
 import { ArtifactUnfreezeDialog } from './artifact-unfreeze-dialog.js';
 
@@ -146,7 +146,7 @@ function KanbanCard({ conversationId, artifact, artifacts, byId, onMove, onUnfre
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <ProjectChip projectNames={artifact.projectNames} />
-        <QuickLaneChip artifact={artifact} />
+        <DirectChangeChip artifact={artifact} />
         <WaitingChip artifact={artifact} byId={byId} />
         <PullRequestChip artifact={artifact} />
         {artifact.assignee && <ArtifactAssignee assignee={artifact.assignee} className="ml-auto" />}

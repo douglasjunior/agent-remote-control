@@ -31,35 +31,35 @@ describe('agent-result.prompt', () => {
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', { verdict: 'DONE' })).toBe('<agent_result role="DEVELOPER" project="shop">\nDONE\n</agent_result>');
   });
 
-  it('should render structured quickLaneIssue details inside the result', () => {
+  it('should render structured directChangeIssue details inside the result', () => {
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
-      quickLaneIssue: { kind: 'uncommitted_changes', projectName: 'shop' },
+      directChangeIssue: { kind: 'uncommitted_changes', projectName: 'shop' },
     })).toContain('Project "shop" still has uncommitted changes, so the task is incomplete.');
 
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
-      quickLaneIssue: { kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: 'feat/x' },
+      directChangeIssue: { kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: 'feat/x' },
     })).toContain('Project "shop" is on branch "feat/x" instead of "main", so the task is incomplete.');
 
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
-      quickLaneIssue: { kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: null },
+      directChangeIssue: { kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: null },
     })).toContain('Project "shop" is on detached HEAD instead of "main", so the task is incomplete.');
 
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
-      quickLaneIssue: { kind: 'git_error', projectName: 'shop', message: 'git failed' },
+      directChangeIssue: { kind: 'git_error', projectName: 'shop', message: 'git failed' },
     })).toContain('Could not verify the commits in project "shop" (git failed), so the task is incomplete.');
 
     expect(buildAgentResult('DEVELOPER', 'shop', 'TOO_BIG', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
-      quickLaneIssue: { kind: 'commits_remaining', projectName: 'shop' },
+      directChangeIssue: { kind: 'commits_remaining', projectName: 'shop' },
     })).toContain('Project "shop" still has commits recorded for this task, so it cannot be switched away.');
   });
 });

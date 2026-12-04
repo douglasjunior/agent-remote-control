@@ -59,6 +59,7 @@ ${CWD_BOUNDARY_INSTRUCTIONS}
 ### Working on a Task
 - When you were delegated a task, its content opens your prompt in a \`[DELEGATED_ARTIFACT]\` block, with its branch and the pull requests linked on it.
 - Merging a task's pull requests: merge each into the branch it targets. A merge into the repository's default branch is the user's decision, so do it only when the instruction says the user approved it.
+- A standalone task (no parent feature) is a direct change worked on the project's default branch: it never has a branch or a pull request, so create or record none for it and merge nothing of it.
 - When you merge or close a pull request of the task, or create or rename its branch, ${RECORDING_ON_THE_TASK[agentInterface]}
 
 ${buildArtifactProtocolBrief(GIT_OPS_ARTIFACT_ACCESS, agentInterface)}

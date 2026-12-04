@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { ARTIFACT_SECTION_TITLES, ARTIFACT_SECTIONS, CLOSED_ARTIFACT_STATUSES, DEFAULT_PULL_REQUEST_REPOSITORY, REFINEMENT_KINDS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactHistoryEvent, ArtifactSection } from '../../artifacts/models/artifact.model.js';
+import type { TaskFlows } from '../../artifacts/services/task-flow.service.js';
 import { lastStatusChange } from '../../artifacts/utils/artifact-status.util.js';
 import { formatWordList } from '../utils/word-list.util.js';
 
@@ -9,13 +10,13 @@ import { formatWordList } from '../utils/word-list.util.js';
 /** Renders artifacts as the Markdown agents read: the lines of a listing, the full content of one artifact and what changed on it. */
 @Injectable()
 export class ArtifactPromptFormatterService {
-  /** `all` is the whole board, which names the parents and dependencies the line points to. */
-  summaryLine(artifact: Artifact, all: readonly Artifact[]): string {
+  /** `all` is the whole board, which names the parents and dependencies the line points to, and `flows` how each of its tasks runs. */
+  summaryLine(artifact: Artifact, all: readonly Artifact[], flows: TaskFlows): string {
     const waitingOn = this.waitingOn(artifact, all);
     const parts = [
       `- ${artifact.id} [${artifact.type}] "${artifact.title}"`,
       `status: ${artifact.status}`,
-      ...(artifact.type === 'task' && artifact.lane === 'quick' ? ['lane: quick'] : []),
+      ...(flows.get(artifact.id) === 'direct' ? ['flow: direct change'] : []),
       this.projectLabel(artifact, 'project'),
       ...(artifact.parentId ? [`parent: ${artifact.parentId}`] : []),
       ...(artifact.dependsOn.length > 0 ? [`depends on: ${artifact.dependsOn.map(id => `${id} (${this.find(all, id)?.status ?? 'deleted'})`).join(', ')}`] : []),
@@ -27,8 +28,8 @@ export class ArtifactPromptFormatterService {
     return parts.join(' · ');
   }
 
-  list(artifacts: readonly Artifact[], all: readonly Artifact[]): string {
-    return artifacts.length === 0 ? 'No artifact matches.' : artifacts.map(artifact => this.summaryLine(artifact, all)).join('\n');
+  list(artifacts: readonly Artifact[], all: readonly Artifact[], flows: TaskFlows): string {
+    return artifacts.length === 0 ? 'No artifact matches.' : artifacts.map(artifact => this.summaryLine(artifact, all, flows)).join('\n');
   }
 
   /**
@@ -36,7 +37,7 @@ export class ArtifactPromptFormatterService {
    * first, then tasks, in id order), then the `ready` tasks by feature and the `backlog` tasks with the refinement each
    * still owes.
    */
-  digest(all: readonly Artifact[]): string {
+  digest(all: readonly Artifact[], flows: TaskFlows): string {
     const open = all.filter(artifact => !CLOSED_ARTIFACT_STATUSES.includes(artifact.status)).sort((a, b) => this.compareIds(a, b));
     const tasksIn = (...statuses: readonly string[]) => open.filter(artifact => artifact.type === 'task' && statuses.includes(artifact.status));
     const ready = tasksIn('ready');
@@ -45,7 +46,7 @@ export class ArtifactPromptFormatterService {
     const underway = open.filter(artifact => artifact.type === 'task' && !['ready', 'backlog'].includes(artifact.status));
     const lines = [
       ...features.map(feature => this.featureDigestLine(feature)),
-      ...underway.map(task => this.taskDigestLine(task, all)),
+      ...underway.map(task => this.taskDigestLine(task, all, flows)),
       ...(ready.length > 0 ? [`Ready: ${this.readyGroups(ready)}`] : []),
       ...(backlog.length > 0 ? [`Backlog: ${backlog.map(task => this.backlogEntry(task)).join('; ')}`] : []),
     ];
@@ -53,12 +54,12 @@ export class ArtifactPromptFormatterService {
   }
 
   /** With `tree`, every descendant follows in full, depth first; without it, the direct children are listed. */
-  detail(artifact: Artifact, all: readonly Artifact[], tree = false): string {
-    const own = this.render(artifact, all, !tree);
+  detail(artifact: Artifact, all: readonly Artifact[], flows: TaskFlows, tree = false): string {
+    const own = this.render(artifact, all, flows, !tree);
     if (!tree) {
       return own;
     }
-    return [own, ...this.descendants(artifact.id, all).map(descendant => this.render(descendant, all, false))].join('\n\n---\n\n');
+    return [own, ...this.descendants(artifact.id, all).map(descendant => this.render(descendant, all, flows, false))].join('\n\n---\n\n');
   }
 
   /**
@@ -66,7 +67,7 @@ export class ArtifactPromptFormatterService {
    * worked on it until then, or, `received`, for an agent still at work that was last sent it then. Events at that very
    * moment count, so a change is never left out.
    */
-  changesSince(artifact: Artifact, all: readonly Artifact[], since: string, lastSeen: 'worked' | 'received' = 'worked'): string {
+  changesSince(artifact: Artifact, all: readonly Artifact[], flows: TaskFlows, since: string, lastSeen: 'worked' | 'received' = 'worked'): string {
     const recent = artifact.history.filter(event => event.at >= since);
     const changedSections = new Set(recent.flatMap(event => (event.changes ?? []).map(change => change.field)));
     const sections = ARTIFACT_SECTIONS
@@ -78,7 +79,7 @@ export class ArtifactPromptFormatterService {
       `# ${artifact.id} · ${artifact.title}`,
       [
         this.statusFact(artifact),
-        ...(artifact.type === 'task' ? [this.laneFact(artifact)] : []),
+        ...(artifact.type === 'task' ? [this.flowFact(artifact, flows)] : []),
         this.dependenciesFact(artifact, all),
         this.refinementFact(artifact),
         this.holderFact(artifact),
@@ -93,13 +94,13 @@ export class ArtifactPromptFormatterService {
     ].join('\n\n');
   }
 
-  private render(artifact: Artifact, all: readonly Artifact[], withChildren: boolean): string {
+  private render(artifact: Artifact, all: readonly Artifact[], flows: TaskFlows, withChildren: boolean): string {
     const children = all.filter(other => other.parentId === artifact.id);
     const blocks = all.filter(other => other.dependsOn.includes(artifact.id));
     const facts = [
       `- Type: ${artifact.type}`,
       this.statusFact(artifact),
-      ...(artifact.type === 'task' ? [this.laneFact(artifact)] : []),
+      ...(artifact.type === 'task' ? [this.flowFact(artifact, flows)] : []),
       `- ${this.projectLabel(artifact, 'Project')}`,
       `- Parent: ${this.ancestry(artifact, all)}`,
       this.dependenciesFact(artifact, all),
@@ -107,9 +108,9 @@ export class ArtifactPromptFormatterService {
       this.refinementFact(artifact),
       this.holderFact(artifact),
       this.branchFact(artifact),
-      ...(artifact.quickCommits.length > 0 ? [`- Quick commits: ${artifact.quickCommits.join(', ')}`] : []),
+      ...(artifact.directCommits.length > 0 ? [`- Direct commits: ${artifact.directCommits.join(', ')}`] : []),
       this.pullRequestsFact(artifact),
-      ...(withChildren && children.length > 0 ? [`- Children:\n${children.map(child => `  ${this.summaryLine(child, all)}`).join('\n')}`] : []),
+      ...(withChildren && children.length > 0 ? [`- Children:\n${children.map(child => `  ${this.summaryLine(child, all, flows)}`).join('\n')}`] : []),
     ];
     const sections = ARTIFACT_SECTIONS
       .filter(section => artifact.sections[section])
@@ -138,8 +139,8 @@ export class ArtifactPromptFormatterService {
     return `- Status: ${artifact.status}${lastStatusChange(artifact)?.event.actor.kind === 'user' ? ', set by the user' : ''}`;
   }
 
-  private laneFact(artifact: Artifact): string {
-    return `- Lane: ${artifact.lane}`;
+  private flowFact(artifact: Artifact, flows: TaskFlows): string {
+    return `- Flow: ${flows.get(artifact.id) === 'direct' ? 'direct change' : 'full'}`;
   }
 
   private dependenciesFact(artifact: Artifact, all: readonly Artifact[]): string {
@@ -176,12 +177,12 @@ export class ArtifactPromptFormatterService {
   }
 
   /** A task names its feature, when it has one, and its own project. */
-  private taskDigestLine(task: Artifact, all: readonly Artifact[]): string {
+  private taskDigestLine(task: Artifact, all: readonly Artifact[], flows: TaskFlows): string {
     const waitingOn = this.waitingOn(task, all);
     return [
       `- ${task.id} [task] "${task.title}"`,
       `status: ${task.status}`,
-      ...(task.lane === 'quick' ? ['lane: quick'] : []),
+      ...(flows.get(task.id) === 'direct' ? ['flow: direct change'] : []),
       ...(task.parentId ? [`feature: ${task.parentId}`] : []),
       this.projectLabel(task, 'project'),
       ...(task.assignee ? [`with: ${task.assignee.role}`] : []),

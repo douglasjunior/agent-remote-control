@@ -81,8 +81,8 @@ export type AgentRole =
   - `userInitiatedOnly: true` (IT_SUPPORT): the CEO delegates to the agent only in a turn that answers the user's message or answers, after suggesting it to the user with a `<question>`;
   - `refines`: a `RefinementKind` of the artifacts module's `REFINEMENT_KINDS`, the refinement the role settles on the artifacts it is delegated: `'business'` (PRODUCT_OWNER), `'design'` (UX_DESIGNER) or `'technical'` (TECH_LEAD), one role per kind;
   - `statusFlow`: how a delegation moves the status of its task (below); absent, a delegation leaves the status alone;
-  - `quickStatusFlow`: `QuickDelegationStatusFlow` used when the delegated task has `lane: 'quick'` (DEVELOPER: `from` `ready`, `in_progress`, `start` `in_progress`, `incomplete: 'INCOMPLETE'`, `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`);
-- `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, `undo` (CEO only, granting `task_undo`), the writable `sections` and the writable `fields` (`title`, `lane`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
+  - `directStatusFlow`: `DirectDelegationStatusFlow` used when the delegated task runs as a direct change (`TaskFlowService.flowOf` answers `'direct'`) (DEVELOPER: `from` `ready`, `in_progress`, `start` `in_progress`, `incomplete: 'INCOMPLETE'`, `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`);
+- `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, `undo` (CEO only, granting `task_undo`), the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
 - `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setCommands` for CEO, GIT_OPS, DEVELOPER and IT_SUPPORT; `showPreview` for CEO) granting `project_create`, `project_set_commands` and `preview_show`;
 - `writesSkills`: when `true` (the CEO), the role lists every skill, reads any of them and writes the user's skills;
 - `buildReentryNote(agentInterface)`: optional note put before the prompt that resumes a session the agent already has, never in a new or live session (written with the `buildReentryNote` of `prompts/reentry-note.prompt.ts`, below);
@@ -94,7 +94,7 @@ export type AgentRole =
 
 | Role | `from` | `start` | Verdicts |
 |---|---|---|---|
-| `DEVELOPER` | `ready`, `in_progress`, `changes_requested` | `in_progress` | `DONE` → `in_review`, `INCOMPLETE` → `in_progress` (quick lane: `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`) |
+| `DEVELOPER` | `ready`, `in_progress`, `changes_requested` | `in_progress` | `DONE` → `in_review`, `INCOMPLETE` → `in_progress` (direct change: `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`) |
 | `CODE_REVIEWER` | `in_review` | none | `APPROVED` → `approved`, `CHANGES_REQUESTED` → `changes_requested` |
 | `QA` | `approved`, `in_testing` | `in_testing` | `PASSED` → `tested`, `FAILED` → `changes_requested`, `BLOCKED` → `in_testing` |
 

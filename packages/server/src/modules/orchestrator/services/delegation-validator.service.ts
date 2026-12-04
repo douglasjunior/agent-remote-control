@@ -4,6 +4,7 @@ import { isAbsolute } from 'node:path';
 import { CLOSED_ARTIFACT_STATUSES, FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService, type TaskFlow } from '../../artifacts/services/task-flow.service.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
@@ -17,10 +18,13 @@ import { type DelegationResult, DelegationDetectorService } from './delegation-d
 import { DelegationLimitsConfigService } from './delegation-limits-config.service.js';
 import { DelegationSlotService } from './delegation-slot.service.js';
 import { DelegationStatusService } from './delegation-status.service.js';
-import { QuickLaneService } from './quick-lane.service.js';
+import { DirectChangeService } from './direct-change.service.js';
 import { SteeringSupportService } from './steering-support.service.js';
 import { TaskFolderPlannerService, type TaskFolderTarget } from './task-folder-planner.service.js';
 
+
+/** The artifact a delegation names, with how its task runs. */
+type BoardTarget = { readonly artifact: Artifact; readonly flow: TaskFlow };
 
 type Writer = { readonly role: string; readonly slot: string; readonly elsewhere: boolean; readonly inResponse?: boolean };
 
@@ -38,7 +42,8 @@ export class DelegationValidatorService {
     private readonly steeringSupport: SteeringSupportService,
     private readonly taskFolderPlanner: TaskFolderPlannerService,
     private readonly slots: DelegationSlotService,
-    private readonly quickLane: QuickLaneService,
+    private readonly directChange: DirectChangeService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   /** Reads the CEO response and checks every delegation in it, so an invalid one goes back to the CEO before any agent starts. */
@@ -78,7 +83,8 @@ export class DelegationValidatorService {
     if (contract.userInitiatedOnly && !userInitiated) {
       return { reason: `${delegateToRole} is delegated to only on the user's decision. Suggest it to the user with a <question> and delegate only after the user agrees or asks for it explicitly.` };
     }
-    const withArtifact = await this.applyArtifact(delegation, contract, request.conversationId);
+    const target = await this.findBoardTarget(request.conversationId, delegation.artifactId);
+    const withArtifact = await this.applyArtifact(delegation, contract, request.conversationId, target);
     if ('reason' in withArtifact) {
       return withArtifact;
     }
@@ -86,7 +92,12 @@ export class DelegationValidatorService {
     if (violation) {
       return { reason: violation };
     }
-    return this.resolveDelegationFolder(withArtifact, request);
+    return this.resolveDelegationFolder(withArtifact, request, target?.flow);
+  }
+
+  private async findBoardTarget(conversationId: string, artifactId: string | undefined): Promise<BoardTarget | undefined> {
+    const artifact = artifactId ? await this.artifacts.get(conversationId, artifactId) : undefined;
+    return artifact ? { artifact, flow: await this.taskFlow.flowOf(conversationId, artifact) } : undefined;
   }
 
   /**
@@ -101,6 +112,7 @@ export class DelegationValidatorService {
     delegation: DelegationResult,
     contract: DelegationContract,
     conversationId: string,
+    target: BoardTarget | undefined,
   ): Promise<DelegationResult | { readonly reason: string }> {
     const { delegateToRole: role, artifactId, projectName } = delegation;
     if (!artifactId) {
@@ -111,10 +123,10 @@ export class DelegationValidatorService {
     if (!contract.artifact) {
       return { reason: `Role "${role}" does not take an artifact. Leave the artifact attribute out.` };
     }
-    const artifact = await this.artifacts.get(conversationId, artifactId);
-    if (!artifact) {
+    if (!target) {
       return { reason: `Unknown artifact "${artifactId}". List the artifacts of the board to find the right id, or create it first.` };
     }
+    const { artifact, flow } = target;
     if (this.agentRegistry.getArtifactAccess(role).scope === 'task' && artifact.type !== 'task') {
       return { reason: `${role} works on tasks only, and ${artifactId} is a ${artifact.type}. Delegate one of its tasks.` };
     }
@@ -124,14 +136,14 @@ export class DelegationValidatorService {
     if (CLOSED_ARTIFACT_STATUSES.includes(artifact.status)) {
       return { reason: `${artifactId} is ${artifact.status}. Set its status back to an open one before delegating work on it.` };
     }
-    if (artifact.type === 'task' && artifact.lane === 'quick' && !contract.quickStatusFlow) {
+    if (flow === 'direct' && !contract.directStatusFlow) {
       return {
         reason: contract.refines
-          ? `${artifactId} is a quick task and needs no ${contract.refines} refinement. Delegate it directly to the developer, or switch ${artifactId} to the full lane if it needs planning.`
-          : `${artifactId} is a quick task, so ${role} does not work on it. Switch ${artifactId} to the full lane or create a separate review task.`,
+          ? `${artifactId} is a standalone direct-change task and needs no ${contract.refines} refinement. Delegate it directly to the developer, or move ${artifactId} into a feature if it needs planning.`
+          : `${artifactId} is a standalone direct-change task, so ${role} does not work on it. Move ${artifactId} into a feature or create a separate review task.`,
       };
     }
-    const outOfOrder = this.delegationStatus.refusal(role, artifact);
+    const outOfOrder = this.delegationStatus.refusal(role, artifact, flow);
     if (outOfOrder) {
       return { reason: outOfOrder };
     }
@@ -215,6 +227,7 @@ export class DelegationValidatorService {
   private async resolveDelegationFolder(
     delegation: DelegationResult,
     request: TurnRequest,
+    flow: TaskFlow | undefined,
   ): Promise<ValidatedDelegation | { readonly reason: string }> {
     const { projectName } = delegation;
 
@@ -240,9 +253,8 @@ export class DelegationValidatorService {
     if (!delegation.artifactId || this.redirects(request.conversationId, delegation)) {
       return this.withTaskFolder(delegation, cwd, request.conversationId);
     }
-    const artifact = await this.artifacts.get(request.conversationId, delegation.artifactId);
-    if (artifact?.type === 'task' && artifact.lane === 'quick') {
-      const preflight = await this.quickLane.preflight(request.conversationId, delegation.artifactId, projectName);
+    if (flow === 'direct') {
+      const preflight = await this.directChange.preflight(request.conversationId, delegation.artifactId, projectName);
       if (!preflight.ok) {
         return { reason: preflight.reason };
       }

@@ -4,15 +4,15 @@ import { SYSTEM_ACTOR } from '../../artifacts/constants/artifact-catalog.constan
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { IProjectGitPort } from '../../workspace/ports/project-git.port.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
-import { checkQuickProjectGitState } from '../utils/quick-lane-git.util.js';
+import { checkDirectChangeGitState } from '../utils/direct-change-git.util.js';
 
 
-export type UndoQuickTaskInput = {
+export type UndoDirectChangeInput = {
   readonly conversationId: string;
   readonly taskId: string;
 };
 
-export type UndoQuickTaskResult =
+export type UndoDirectChangeResult =
   | {
     readonly ok: true;
     readonly projectName: string;
@@ -23,8 +23,8 @@ export type UndoQuickTaskResult =
   | { readonly ok: false; readonly error: string };
 
 @Injectable()
-export class UndoQuickTaskUseCase {
-  private readonly logger = new Logger(UndoQuickTaskUseCase.name);
+export class UndoDirectChangeUseCase {
+  private readonly logger = new Logger(UndoDirectChangeUseCase.name);
 
   constructor(
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
@@ -32,7 +32,7 @@ export class UndoQuickTaskUseCase {
     private readonly conversationRuntime: ConversationRuntimeService,
   ) {}
 
-  async execute({ conversationId, taskId }: UndoQuickTaskInput): Promise<UndoQuickTaskResult> {
+  async execute({ conversationId, taskId }: UndoDirectChangeInput): Promise<UndoDirectChangeResult> {
     const artifact = await this.artifacts.get(conversationId, taskId);
     if (!artifact) {
       return { ok: false, error: `Unknown artifact "${taskId}".` };
@@ -40,18 +40,15 @@ export class UndoQuickTaskUseCase {
     if (artifact.type !== 'task') {
       return { ok: false, error: `${taskId} is a ${artifact.type}, not a task.` };
     }
-    if (artifact.lane !== 'quick') {
-      return { ok: false, error: `${taskId} is not a quick task.` };
+    if (!artifact.projectName) {
+      return { ok: false, error: `${taskId} has no project.` };
     }
     if (artifact.status === 'cancelled') {
       return { ok: false, error: `${taskId} is already cancelled.` };
     }
-    if (!artifact.projectName) {
-      return { ok: false, error: `${taskId} has no project.` };
-    }
-    const hadClaim = artifact.quickClaim !== null;
-    if (!hadClaim && (artifact.status !== 'done' || artifact.quickCommits.length === 0)) {
-      return { ok: false, error: `${taskId} has no recorded quick-lane work to undo.` };
+    const hadClaim = artifact.directClaim !== null;
+    if (!hadClaim && artifact.directCommits.length === 0) {
+      return { ok: false, error: `${taskId} has nothing to undo.` };
     }
 
     const projectName = artifact.projectName;
@@ -60,7 +57,7 @@ export class UndoQuickTaskUseCase {
       return { ok: false, error: `Cannot undo ${taskId} while ${running.artifactId ?? running.role} is running in project "${projectName}".` };
     }
 
-    const gitCheck = checkQuickProjectGitState(await this.projectGit.inspect(projectName), projectName, taskId, 'be undone');
+    const gitCheck = checkDirectChangeGitState(await this.projectGit.inspect(projectName), projectName, taskId, 'be undone');
     if (!gitCheck.ok) {
       return { ok: false, error: gitCheck.reason };
     }
@@ -68,7 +65,7 @@ export class UndoQuickTaskUseCase {
       return { ok: false, error: `Project folder "${projectName}" has uncommitted changes. Commit or discard them before undoing ${taskId}.` };
     }
 
-    const claimed = await this.artifacts.claimQuickProject(conversationId, taskId, projectName, gitCheck.head);
+    const claimed = await this.artifacts.claimDirectProject(conversationId, taskId, projectName, gitCheck.head);
     if (!claimed.ok) {
       return { ok: false, error: `Cannot undo ${taskId} while ${claimed.holder.taskId} holds project folder "${projectName}".` };
     }
@@ -94,7 +91,7 @@ export class UndoQuickTaskUseCase {
 
     try {
       const pendingCommits: string[] = [];
-      for (const commit of artifact.quickCommits) {
+      for (const commit of artifact.directCommits) {
         if (!(await this.projectGit.isAncestor(projectName, commit))) {
           return { ok: false, error: `Cannot undo ${taskId}: commit ${commit.slice(0, 7)} is no longer on the current branch history.` };
         }
@@ -123,7 +120,7 @@ export class UndoQuickTaskUseCase {
       const updated = await this.artifacts.update(
         conversationId,
         taskId,
-        { status: 'cancelled', quickCommits: [], quickClaim: null, note: 'reverted' },
+        { status: 'cancelled', directCommits: [], directClaim: null, note: 'reverted' },
         SYSTEM_ACTOR,
       );
       if (!updated.ok) {
@@ -163,8 +160,8 @@ export class UndoQuickTaskUseCase {
       if (tookClaim && !keepClaim) {
         try {
           const current = await this.artifacts.get(conversationId, taskId);
-          if (current !== undefined && current.quickClaim !== null) {
-            await this.artifacts.update(conversationId, taskId, { quickClaim: null }, SYSTEM_ACTOR);
+          if (current !== undefined && current.directClaim !== null) {
+            await this.artifacts.update(conversationId, taskId, { directClaim: null }, SYSTEM_ACTOR);
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

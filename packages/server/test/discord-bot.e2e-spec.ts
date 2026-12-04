@@ -449,7 +449,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
     mkdirSync(join(workspaceDir, 'my-app'), { recursive: true });
     const ceo = new ScriptedAgentFake([
       '<skill_read name="artifact-board"/>',
-      '<artifact_create type="task" title="Login screen" project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped"><section name="overview">Add login to my-app.</section></artifact_create>',
+      '<artifact_create type="feature" title="Auth" projects="my-app" ref="f"/>\n<artifact_create type="task" title="Login screen" parent="f" project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped"><section name="overview">Add login to my-app.</section></artifact_create>',
       'On it.\n<artifact_update id="T-1" status="in_progress"/>\n<delegate role="DEVELOPER" summary="Doing the work" artifact="T-1">\nImplement T-1.\n</delegate>',
       '<artifact_update id="T-1" status="done"/>',
       'Login delivered.',
@@ -520,9 +520,12 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
     expect(threadMessages).toContain('↩️ **Developer Agent finished** in project `my-app` on `T-1` — the CEO is reviewing the result.');
     expect(threadMessages).toContain(`Login delivered.\n${FOOTER}`);
     expect(await app.get(DataSource).query(
-      'SELECT "id", "status", "branch", "assignee_role", "project_name" FROM "artifact" WHERE "conversation_id" = ?',
+      'SELECT "id", "status", "branch", "assignee_role", "project_name" FROM "artifact" WHERE "conversation_id" = ? ORDER BY "position"',
       ['channel-delegation:thread-delegation'],
-    )).toEqual([{ id: 'T-1', status: 'done', branch: 'feat/t-1-login', assignee_role: null, project_name: 'my-app' }]);
+    )).toEqual([
+      { id: 'F-1', status: 'done', branch: null, assignee_role: null, project_name: null },
+      { id: 'T-1', status: 'done', branch: 'feat/t-1-login', assignee_role: null, project_name: 'my-app' },
+    ]);
 
     await app.close();
   });

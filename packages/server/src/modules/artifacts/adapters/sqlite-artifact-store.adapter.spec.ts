@@ -138,46 +138,46 @@ describe('SqliteArtifactStoreAdapter', () => {
     expect(warn).toHaveBeenCalledWith(`artifacts_invalid_row: F-1 of ${CONVERSATION}`);
   });
 
-  it('should persist lane, quickClaim and quickCommits, and throw when quick_commits is corrupt', async () => {
-    const quick = buildArtifact({ id: 'T-1', lane: 'quick', quickClaim: { baseHead: 'base123' }, quickCommits: ['abc1234', 'def5678'] });
-    await store.transaction(CONVERSATION, transaction => transaction.save(quick));
+  it('should persist directClaim and directCommits, and throw when quick_commits is corrupt', async () => {
+    const direct = buildArtifact({ id: 'T-1', directClaim: { baseHead: 'base123' }, directCommits: ['abc1234', 'def5678'] });
+    await store.transaction(CONVERSATION, transaction => transaction.save(direct));
 
-    expect(await store.find(CONVERSATION, 'T-1')).toEqual(quick);
+    expect(await store.find(CONVERSATION, 'T-1')).toEqual(direct);
 
     await dataSource.query('UPDATE "artifact" SET "quick_commits" = ? WHERE "id" = ?', ['{broken', 'T-1']);
     await expect(store.find(CONVERSATION, 'T-1')).rejects.toThrow();
 
     await dataSource.query('UPDATE "artifact" SET "quick_commits" = ? WHERE "id" = ?', ['[123]', 'T-1']);
-    await expect(store.find(CONVERSATION, 'T-1')).rejects.toThrow('Invalid quick_commits array');
+    await expect(store.find(CONVERSATION, 'T-1')).rejects.toThrow('Invalid direct commits array');
   });
 
   it('should atomically claim a project folder across conversations and be idempotent for the holder', async () => {
-    const t1 = buildArtifact({ id: 'T-1', lane: 'quick', projectName: 'shop' });
-    const t2 = buildArtifact({ id: 'T-1', lane: 'quick', projectName: 'shop' });
+    const t1 = buildArtifact({ id: 'T-1', projectName: 'shop' });
+    const t2 = buildArtifact({ id: 'T-1', projectName: 'shop' });
     await store.transaction('conv-1', transaction => transaction.save(t1));
     await store.transaction('conv-2', transaction => transaction.save(t2));
 
-    expect(await store.findQuickProjectClaim('shop')).toBeUndefined();
+    expect(await store.findDirectProjectClaim('shop')).toBeUndefined();
 
-    expect(await store.claimQuickProject('conv-1', 'T-1', 'shop', 'head-1')).toEqual({
+    expect(await store.claimDirectProject('conv-1', 'T-1', 'shop', 'head-1')).toEqual({
       ok: true,
       claim: { baseHead: 'head-1' },
       alreadyHeld: false,
     });
 
-    expect(await store.findQuickProjectClaim('shop')).toEqual({
+    expect(await store.findDirectProjectClaim('shop')).toEqual({
       conversationId: 'conv-1',
       taskId: 'T-1',
       baseHead: 'head-1',
     });
 
-    expect(await store.claimQuickProject('conv-1', 'T-1', 'shop', 'head-2')).toEqual({
+    expect(await store.claimDirectProject('conv-1', 'T-1', 'shop', 'head-2')).toEqual({
       ok: true,
       claim: { baseHead: 'head-1' },
       alreadyHeld: true,
     });
 
-    expect(await store.claimQuickProject('conv-2', 'T-1', 'shop', 'head-2')).toEqual({
+    expect(await store.claimDirectProject('conv-2', 'T-1', 'shop', 'head-2')).toEqual({
       ok: false,
       holder: { conversationId: 'conv-1', taskId: 'T-1', baseHead: 'head-1' },
     });

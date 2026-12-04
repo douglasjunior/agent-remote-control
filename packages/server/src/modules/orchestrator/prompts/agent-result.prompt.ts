@@ -1,6 +1,6 @@
 import { UNSET_LABEL } from '../constants/unset-label.constant.js';
 import type { TurnAgentInfo } from '../models/turn-agent-info.model.js';
-import type { QuickLaneIssue } from '../services/quick-lane.service.js';
+import type { DirectChangeIssue } from '../services/direct-change.service.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
 
@@ -19,11 +19,11 @@ export type AgentResultDetails = {
   readonly artifactStatus?: string;
   /** The user set that status while the agent worked, which makes it their decision. */
   readonly artifactStatusByUser?: boolean;
-  /** Structured server-side issue on a quick-lane delegation (uncommitted changes, branch drift, or git error). */
-  readonly quickLaneIssue?: QuickLaneIssue;
+  /** Structured server-side issue on a direct-change delegation (uncommitted changes, branch drift, or git error). */
+  readonly directChangeIssue?: DirectChangeIssue;
 };
 
-function formatQuickLaneIssue(issue: QuickLaneIssue): string {
+function formatDirectChangeIssue(issue: DirectChangeIssue): string {
   switch (issue.kind) {
     case 'uncommitted_changes':
       return `Project "${issue.projectName}" still has uncommitted changes, so the task is incomplete. Send the Developer back to finish or revert them, or undo the task.`;
@@ -52,8 +52,8 @@ export function buildAgentResult(
     ? ` agent="${escapeTagAttribute(agentInfo.agentName)}" model="${escapeTagAttribute(agentInfo.modelName ?? UNSET_LABEL)}" effort="${escapeTagAttribute(agentInfo.effortName ?? UNSET_LABEL)}"`
     : '';
   const status = details.status ? ` status="${details.status}"` : '';
-  const content = details.quickLaneIssue
-    ? [body, formatQuickLaneIssue(details.quickLaneIssue)].filter(Boolean).join('\n\n')
+  const content = details.directChangeIssue
+    ? [body, formatDirectChangeIssue(details.directChangeIssue)].filter(Boolean).join('\n\n')
     : body;
   return `<agent_result role="${role}"${project}${artifact}${config}${status}>\n${content}\n</agent_result>`;
 }

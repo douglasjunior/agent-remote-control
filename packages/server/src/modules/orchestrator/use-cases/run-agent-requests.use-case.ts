@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
 import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
@@ -21,7 +22,7 @@ import { ArtifactPromptFormatterService } from '../services/artifact-prompt-form
 import { previewForLog } from '../utils/log-preview.util.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
-import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 type Result = {
@@ -77,7 +78,8 @@ export class RunAgentRequestsUseCase {
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
     private readonly showPreview: ShowPreviewUseCase,
-    private readonly undoQuickTask: UndoQuickTaskUseCase,
+    private readonly undoDirectChange: UndoDirectChangeUseCase,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   /**
@@ -342,7 +344,7 @@ export class RunAgentRequestsUseCase {
     if (!access.undo) {
       return { request: 'task_undo', id: request.task, failed: true, body: 'You cannot undo tasks.' };
     }
-    const outcome = await this.undoQuickTask.execute({
+    const outcome = await this.undoDirectChange.execute({
       conversationId: requester.conversationId,
       taskId: request.task,
     });
@@ -377,7 +379,7 @@ export class RunAgentRequestsUseCase {
       ...(request.project ? { projectName: request.project } : {}),
     });
     const all = await this.artifacts.list(conversationId, { statuses: 'all' });
-    return { request: 'list', body: this.formatter.list(listed, all) };
+    return { request: 'list', body: this.formatter.list(listed, all, await this.taskFlow.flowsOf(conversationId, all)) };
   }
 
   private async read(request: Extract<AgentRequest, { kind: 'read' }>, { conversationId }: AgentRequester, access: ArtifactAccess): Promise<Result> {
@@ -385,6 +387,7 @@ export class RunAgentRequestsUseCase {
       return { request: 'read', id: request.ids.join(','), failed: true, body: 'Reading a whole feature with its tasks is reserved to the agents that manage the board. Read the artifacts one at a time.' };
     }
     const all = await this.artifacts.list(conversationId, { statuses: 'all' });
+    const flows = await this.taskFlow.flowsOf(conversationId, all);
     const bodies: string[] = [];
     for (const id of request.ids) {
       const artifact = all.find(candidate => candidate.id === id);
@@ -392,7 +395,7 @@ export class RunAgentRequestsUseCase {
       if (refusal) {
         return { request: 'read', id: request.ids.join(','), failed: true, body: refusal };
       }
-      bodies.push(this.formatter.detail(artifact!, all, request.tree));
+      bodies.push(this.formatter.detail(artifact!, all, flows, request.tree));
     }
     return { request: 'read', id: request.ids.join(','), body: bodies.join('\n\n---\n\n') };
   }
@@ -411,13 +414,9 @@ export class RunAgentRequestsUseCase {
     if (request.refinement && !access.fields.includes('refinement')) {
       return fail('You cannot set the refinement states.');
     }
-    if (request.lane !== undefined && !access.fields.includes('lane')) {
-      return fail('You cannot set the lane.');
-    }
     const outcome = await this.artifacts.create(requester.conversationId, {
       type: request.type,
       title: request.title,
-      ...(request.lane !== undefined ? { lane: request.lane } : {}),
       ...(request.parent !== undefined ? { parentId: request.parent === null ? null : this.resolveRef(request.parent, refs) } : {}),
       ...(request.project ? { projectName: request.project } : {}),
       ...(request.projects ? { projectNames: request.projects } : {}),
@@ -455,7 +454,6 @@ export class RunAgentRequestsUseCase {
     const changes: ArtifactChanges = {
       ...(request.title !== undefined ? { title: request.title } : {}),
       ...(request.status !== undefined ? { status: request.status } : {}),
-      ...(request.lane !== undefined ? { lane: request.lane } : {}),
       ...(request.parent !== undefined ? { parentId: request.parent === null ? null : this.resolveRef(request.parent, refs) } : {}),
       ...(request.project ? { projectName: request.project } : {}),
       ...(request.projects ? { projectNames: request.projects } : {}),
@@ -536,7 +534,6 @@ export class RunAgentRequestsUseCase {
     const present: readonly [boolean, ArtifactField][] = [
       [request.title !== undefined, 'title'],
       [request.status !== undefined, 'status'],
-      [request.lane !== undefined, 'lane'],
       [request.parent !== undefined, 'parent'],
       [request.project !== undefined || request.projects !== undefined, 'project'],
       [request.dependsOn !== undefined, 'depends_on'],

@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { REFINEMENT_KINDS, SYSTEM_ACTOR } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactStatus } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import type { TaskFlow } from '../../artifacts/services/task-flow.service.js';
 import { type DelegationStatusFlow, IAgentRegistryPort } from '../ports/agent-registry.port.js';
 import { formatWordList } from '../utils/word-list.util.js';
 
@@ -28,8 +29,8 @@ export class DelegationStatusService {
   ) {}
 
   /** Why delegating `artifact` to `role` is out of order, or `undefined` when its status fits the role or the role takes no status flow. */
-  refusal(role: string, artifact: Artifact): string | undefined {
-    const flow = this.flowOf(role, artifact);
+  refusal(role: string, artifact: Artifact, taskFlow: TaskFlow): string | undefined {
+    const flow = this.statusFlowOf(role, taskFlow);
     if (!flow || artifact.type !== 'task' || flow.from.includes(artifact.status)) {
       return undefined;
     }
@@ -47,9 +48,9 @@ export class DelegationStatusService {
    * delegation works in: `undefined` when the role takes no status flow, the artifact is not a task, or the task sits
    * in a status the role does not take (restored work skips the validator, and the task may have moved meanwhile).
    */
-  async start(conversationId: string, artifactId: string, role: string): Promise<ArtifactStatus | undefined> {
+  async start(conversationId: string, artifactId: string, role: string, taskFlow: TaskFlow): Promise<ArtifactStatus | undefined> {
     const artifact = await this.artifacts.get(conversationId, artifactId);
-    const flow = this.flowOf(role, artifact);
+    const flow = this.statusFlowOf(role, taskFlow);
     if (!flow || artifact?.type !== 'task') {
       return undefined;
     }
@@ -64,9 +65,8 @@ export class DelegationStatusService {
     return started ? flow.start : artifact.status;
   }
 
-  async parseVerdict(conversationId: string, artifactId: string, role: string, response: string): Promise<string | undefined> {
-    const artifact = await this.artifacts.get(conversationId, artifactId);
-    const flow = this.flowOf(role, artifact);
+  parseVerdict(role: string, response: string, taskFlow: TaskFlow): string | undefined {
+    const flow = this.statusFlowOf(role, taskFlow);
     return flow ? this.findVerdict(flow, response) : undefined;
   }
 
@@ -81,11 +81,12 @@ export class DelegationStatusService {
     artifactId: string,
     role: string,
     response: string,
+    taskFlow: TaskFlow,
     workingStatus: ArtifactStatus | undefined,
     overrideVerdict?: string,
   ): Promise<DelegationVerdict | undefined> {
     const artifact = await this.artifacts.get(conversationId, artifactId);
-    const flow = this.flowOf(role, artifact);
+    const flow = this.statusFlowOf(role, taskFlow);
     const verdict = overrideVerdict ?? (flow ? this.findVerdict(flow, response) : undefined);
     if (!flow || !verdict || !(verdict in flow.verdicts)) {
       return undefined;
@@ -98,9 +99,9 @@ export class DelegationStatusService {
     return { verdict, closesStep };
   }
 
-  private flowOf(role: string, artifact?: Artifact): DelegationStatusFlow | undefined {
+  private statusFlowOf(role: string, taskFlow: TaskFlow): DelegationStatusFlow | undefined {
     const contract = this.agentRegistry.getDelegationContract(role);
-    return artifact?.type === 'task' && artifact.lane === 'quick' ? contract.quickStatusFlow : contract.statusFlow;
+    return taskFlow === 'direct' ? contract.directStatusFlow : contract.statusFlow;
   }
 
   private async setStatus(conversationId: string, artifactId: string, status: ArtifactStatus, note: string): Promise<boolean> {

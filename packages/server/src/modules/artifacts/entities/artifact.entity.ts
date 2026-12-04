@@ -26,9 +26,6 @@ export class ArtifactEntity {
   @Column({ type: 'text' })
   status: string;
 
-  @Column({ type: 'text', default: 'full' })
-  lane: string;
-
   @Column({ name: 'parent_id', type: 'text', nullable: true })
   parentId: string | null;
 
@@ -53,10 +50,10 @@ export class ArtifactEntity {
   branch: string | null;
 
   @Column({ name: 'quick_claim_base_head', type: 'text', nullable: true })
-  quickClaimBaseHead: string | null;
+  directClaimBaseHead: string | null;
 
   @Column({ name: 'quick_commits', type: 'text', default: '[]' })
-  quickCommits: string;
+  directCommits: string;
 
   @Column({ name: 'created_at', type: 'text' })
   createdAt: string;

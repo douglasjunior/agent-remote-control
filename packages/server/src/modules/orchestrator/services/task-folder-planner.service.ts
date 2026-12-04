@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
@@ -25,6 +26,7 @@ export class TaskFolderPlannerService {
     @Inject(IAgentRegistryPort) private readonly agentRegistry: IAgentRegistryPort,
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   async plan(conversationId: string, { delegateToRole, projectName, artifactId }: TaskFolderTarget): Promise<TaskFolderPlan | undefined> {
@@ -33,7 +35,7 @@ export class TaskFolderPlannerService {
     }
     const available = await this.taskFolders.listRepositories(projectName);
     const artifact = await this.artifacts.get(conversationId, artifactId);
-    if (available.length === 0 || artifact?.type !== 'task' || artifact.lane === 'quick') {
+    if (available.length === 0 || artifact?.type !== 'task' || await this.taskFlow.flowOf(conversationId, artifact) === 'direct') {
       return undefined;
     }
     const touched = [...new Set(artifact.pullRequests.map(link => link.repository))].filter(repository => available.includes(repository));

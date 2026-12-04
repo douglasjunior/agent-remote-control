@@ -14,10 +14,10 @@ import { ConversationRuntimeService } from '../services/conversation-runtime.ser
 import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
-import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
-function setup(initial = [buildArtifact({ id: 'T-1', lane: 'quick', status: 'done', projectName: 'shop', quickCommits: ['c1', 'c2'] })]) {
+function setup(initial = [buildArtifact({ id: 'T-1', status: 'done', projectName: 'shop', directCommits: ['c1', 'c2'] })]) {
   const { service: artifacts } = createArtifactsService({ conversationId: 'c1', initial });
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(
@@ -25,12 +25,12 @@ function setup(initial = [buildArtifact({ id: 'T-1', lane: 'quick', status: 'don
     new AgentToolSessionsService(new AgentToolsConfigService()),
     new StubRuntimeSettings(),
   );
-  const useCase = new UndoQuickTaskUseCase(artifacts, projectGit, runtime);
+  const useCase = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
   return { useCase, artifacts, projectGit, runtime };
 }
 
-describe('UndoQuickTaskUseCase', () => {
-  it('should undo a done quick task in one atomic update clearing quickCommits and claim', async () => {
+describe('UndoDirectChangeUseCase', () => {
+  it('should undo a done direct change in one atomic update clearing directCommits and claim', async () => {
     const { useCase, artifacts, projectGit } = setup();
 
     const result = await useCase.execute({ conversationId: 'c1', taskId: 'T-1' });
@@ -39,15 +39,27 @@ describe('UndoQuickTaskUseCase', () => {
     expect(projectGit.revertCalls).toEqual([{ projectName: 'shop', commits: ['c1', 'c2'] }]);
     const task = await artifacts.get('c1', 'T-1');
     expect(task?.status).toBe('cancelled');
-    expect(task?.quickCommits).toEqual([]);
-    expect(task?.quickClaim).toBeNull();
+    expect(task?.directCommits).toEqual([]);
+    expect(task?.directClaim).toBeNull();
     expect(task?.history.at(-1)?.text).toBe('reverted');
+  });
+
+  it('should undo the recorded commits of a done direct change that was moved into a feature', async () => {
+    const { useCase, artifacts, projectGit } = setup([
+      buildArtifact({ id: 'F-1', type: 'feature', status: 'in_progress' }),
+      buildArtifact({ id: 'T-1', parentId: 'F-1', status: 'done', projectName: 'shop', directCommits: ['c1'] }),
+    ]);
+
+    await expect(useCase.execute({ conversationId: 'c1', taskId: 'T-1' })).resolves.toEqual({ ok: true, projectName: 'shop', commitCount: 1, discardedChanges: false });
+
+    expect(projectGit.revertCalls).toEqual([{ projectName: 'shop', commits: ['c1'] }]);
+    expect((await artifacts.get('c1', 'T-1'))?.status).toBe('cancelled');
   });
 
   it('should stash with a unique message by SHA, revert, drop by SHA, and release claim on a claimed task', async () => {
     const { useCase, artifacts, projectGit } = setup([
-      buildArtifact({ id: 'T-1', lane: 'quick', status: 'in_progress', projectName: 'shop', quickClaim: { baseHead: 'base' }, quickCommits: ['c1'] }),
-      buildArtifact({ id: 'T-2', lane: 'quick', status: 'in_progress', projectName: 'shop', quickClaim: { baseHead: 'base' }, quickCommits: [] }),
+      buildArtifact({ id: 'T-1', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' }, directCommits: ['c1'] }),
+      buildArtifact({ id: 'T-2', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' }, directCommits: [] }),
     ]);
     projectGit.state = { kind: 'ready', head: 'abcdef1234', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
     projectGit.stashPushResult = 'stash1234567';
@@ -60,16 +72,16 @@ describe('UndoQuickTaskUseCase', () => {
     expect(projectGit.droppedStashes).toEqual([{ projectName: 'shop', stashSha: 'stash1234567' }]);
     expect(projectGit.poppedStashes).toEqual([]);
     expect(projectGit.revertCalls).toEqual([{ projectName: 'shop', commits: ['c1'] }]);
-    expect((await artifacts.get('c1', 'T-1'))?.quickClaim).toBeNull();
+    expect((await artifacts.get('c1', 'T-1'))?.directClaim).toBeNull();
 
     projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: false };
     const cleanClaimed = await useCase.execute({ conversationId: 'c1', taskId: 'T-2' });
     expect(cleanClaimed).toEqual({ ok: true, projectName: 'shop', commitCount: 0, discardedChanges: false });
-    expect((await artifacts.get('c1', 'T-2'))?.quickClaim).toBeNull();
+    expect((await artifacts.get('c1', 'T-2'))?.directClaim).toBeNull();
   });
 
   it('should keep claim and stash on post-revert update failure, and skip already-reverted commits on retry', async () => {
-    const { useCase, artifacts, projectGit } = setup([buildArtifact({ id: 'T-1', lane: 'quick', status: 'done', projectName: 'shop', quickCommits: ['c1', 'c2'] })]);
+    const { useCase, artifacts, projectGit } = setup([buildArtifact({ id: 'T-1', status: 'done', projectName: 'shop', directCommits: ['c1', 'c2'] })]);
 
     rs.spyOn(artifacts, 'update').mockResolvedValueOnce({ ok: false, error: 'db busy' });
     const first = await useCase.execute({ conversationId: 'c1', taskId: 'T-1' });
@@ -79,7 +91,7 @@ describe('UndoQuickTaskUseCase', () => {
     });
     expect(projectGit.revertCalls).toEqual([{ projectName: 'shop', commits: ['c1', 'c2'] }]);
     // Claim taken by undo is kept so no other task runs while board update is pending
-    expect((await artifacts.get('c1', 'T-1'))?.quickClaim).not.toBeNull();
+    expect((await artifacts.get('c1', 'T-1'))?.directClaim).not.toBeNull();
 
     // Retry: c1 and c2 are already reverted on HEAD -> skip revertCommits and complete board update
     projectGit.revertedCommits.add('c1');
@@ -89,13 +101,13 @@ describe('UndoQuickTaskUseCase', () => {
     expect(projectGit.revertCalls).toHaveLength(1);
     const task = await artifacts.get('c1', 'T-1');
     expect(task?.status).toBe('cancelled');
-    expect(task?.quickCommits).toEqual([]);
-    expect(task?.quickClaim).toBeNull();
+    expect(task?.directCommits).toEqual([]);
+    expect(task?.directClaim).toBeNull();
   });
 
   it('should pop stash on revert conflict, keep stash on post-revert update fail, and return ok with leftoverStash on drop fail', async () => {
     const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { useCase, artifacts, projectGit } = setup([buildArtifact({ id: 'T-1', lane: 'quick', status: 'in_progress', projectName: 'shop', quickClaim: { baseHead: 'base' }, quickCommits: ['c1'] })]);
+    const { useCase, artifacts, projectGit } = setup([buildArtifact({ id: 'T-1', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' }, directCommits: ['c1'] })]);
     projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
     projectGit.stashPushResult = 'stash1234567';
     projectGit.revertResult = { ok: false, error: 'CONFLICT in src/App.tsx' };
@@ -104,7 +116,7 @@ describe('UndoQuickTaskUseCase', () => {
     expect(conflict).toEqual({ ok: false, error: 'Could not revert T-1 cleanly: CONFLICT in src/App.tsx' });
     expect(projectGit.poppedStashes).toEqual([{ projectName: 'shop', stashSha: 'stash1234567' }]);
     expect(projectGit.droppedStashes).toEqual([]);
-    expect((await artifacts.get('c1', 'T-1'))?.quickClaim).toEqual({ baseHead: 'base' });
+    expect((await artifacts.get('c1', 'T-1'))?.directClaim).toEqual({ baseHead: 'base' });
 
     projectGit.revertResult = { ok: true };
     rs.spyOn(artifacts, 'update').mockResolvedValueOnce({ ok: false, error: 'update failed' });
@@ -131,8 +143,8 @@ describe('UndoQuickTaskUseCase', () => {
   it('should log without masking if stashPop fails on throw, and guard deleted task or failed release in finally', async () => {
     const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { useCase, artifacts, projectGit } = setup([
-      buildArtifact({ id: 'T-1', lane: 'quick', status: 'in_progress', projectName: 'shop', quickClaim: { baseHead: 'base' }, quickCommits: ['c1'] }),
-      buildArtifact({ id: 'T-2', lane: 'quick', status: 'done', projectName: 'shop', quickCommits: ['c2'] }),
+      buildArtifact({ id: 'T-1', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' }, directCommits: ['c1'] }),
+      buildArtifact({ id: 'T-2', status: 'done', projectName: 'shop', directCommits: ['c2'] }),
     ]);
     projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
     projectGit.stashPushResult = 'stash1234567';
@@ -142,7 +154,7 @@ describe('UndoQuickTaskUseCase', () => {
     await expect(useCase.execute({ conversationId: 'c1', taskId: 'T-1' })).rejects.toThrow('boom');
     expect(warn).toHaveBeenCalledWith('Failed to restore stash stash12 for T-1: pop failed');
 
-    await artifacts.update('c1', 'T-1', { quickClaim: null }, { kind: 'system' });
+    await artifacts.update('c1', 'T-1', { directClaim: null }, { kind: 'system' });
     projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: false };
     const origGet = artifacts.get.bind(artifacts);
     let getCount = 0;
@@ -158,7 +170,7 @@ describe('UndoQuickTaskUseCase', () => {
 
     rs.restoreAllMocks();
     const warn2 = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    await artifacts.update('c1', 'T-2', { quickClaim: null }, { kind: 'system' });
+    await artifacts.update('c1', 'T-2', { directClaim: null }, { kind: 'system' });
     rs.spyOn(artifacts, 'update').mockRejectedValueOnce(new Error('db locked'));
     await useCase.execute({ conversationId: 'c1', taskId: 'T-2' });
     expect(warn2).toHaveBeenCalledWith('Failed to release undo claim for T-2: db locked');
@@ -168,18 +180,18 @@ describe('UndoQuickTaskUseCase', () => {
   it('should reject invalid targets, active delegations, git preflight failures, and claim conflicts', async () => {
     const { useCase, artifacts, projectGit, runtime } = setup([
       buildArtifact({ id: 'F-1', type: 'feature', status: 'done' }),
-      buildArtifact({ id: 'T-2', lane: 'full', status: 'done', quickCommits: ['c1'] }),
-      buildArtifact({ id: 'T-3', lane: 'quick', status: 'cancelled', quickCommits: ['c1'] }),
-      buildArtifact({ id: 'T-4', lane: 'quick', status: 'done', quickCommits: [] }),
-      buildArtifact({ id: 'T-1', lane: 'quick', status: 'done', projectName: 'shop', quickCommits: ['abc12345'] }),
-      buildArtifact({ id: 'T-6', lane: 'quick', status: 'in_progress', projectName: 'shop', quickClaim: { baseHead: 'base' } }),
+      buildArtifact({ id: 'T-2', parentId: 'F-1', status: 'done', projectName: 'shop', directCommits: [] }),
+      buildArtifact({ id: 'T-3', status: 'cancelled', projectName: 'shop', directCommits: ['c1'] }),
+      buildArtifact({ id: 'T-4', status: 'done', projectName: 'shop', directCommits: [] }),
+      buildArtifact({ id: 'T-1', status: 'done', projectName: 'shop', directCommits: ['abc12345'] }),
+      buildArtifact({ id: 'T-6', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' } }),
     ]);
 
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-99' })).toEqual({ ok: false, error: 'Unknown artifact "T-99".' });
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'F-1' })).toEqual({ ok: false, error: 'F-1 is a feature, not a task.' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toEqual({ ok: false, error: 'T-2 is not a quick task.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toEqual({ ok: false, error: 'T-2 has nothing to undo.' });
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-3' })).toEqual({ ok: false, error: 'T-3 is already cancelled.' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-4' })).toEqual({ ok: false, error: 'T-4 has no recorded quick-lane work to undo.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-4' })).toEqual({ ok: false, error: 'T-4 has nothing to undo.' });
 
     const port = new StubAgentPort();
     const active: ActiveDelegation = {
@@ -240,7 +252,7 @@ describe('UndoQuickTaskUseCase', () => {
       error: 'Cannot undo T-1 while T-6 holds project folder "shop".',
     });
 
-    await artifacts.update('c1', 'T-6', { quickClaim: null }, { kind: 'system' });
+    await artifacts.update('c1', 'T-6', { directClaim: null }, { kind: 'system' });
     projectGit.nonAncestors.add('abc12345');
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' })).toEqual({
       ok: false,
@@ -255,7 +267,7 @@ describe('UndoQuickTaskUseCase', () => {
     });
 
     projectGit.mergeCommits.clear();
-    rs.spyOn(artifacts, 'get').mockResolvedValueOnce({ ...buildArtifact({ id: 'T-1', lane: 'quick', status: 'done', quickCommits: ['c1'] }), projectName: null });
+    rs.spyOn(artifacts, 'get').mockResolvedValueOnce({ ...buildArtifact({ id: 'T-1', status: 'done', directCommits: ['c1'] }), projectName: null });
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
       .toEqual({ ok: false, error: 'T-1 has no project.' });
   });

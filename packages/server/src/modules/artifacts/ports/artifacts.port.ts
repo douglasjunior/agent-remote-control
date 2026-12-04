@@ -10,7 +10,7 @@ import type {
   CreateArtifactInput,
 } from '../models/artifact.model.js';
 
-import type { QuickProjectClaimHolder, QuickProjectClaimResult } from './artifact-store.port.js';
+import type { DirectProjectClaimHolder, DirectProjectClaimResult } from './artifact-store.port.js';
 
 
 /**
@@ -31,10 +31,10 @@ export interface IArtifactsPort {
   assign(conversationId: string, id: string, assignee: Omit<ArtifactAssignee, 'since'>): Promise<ArtifactOutcome>;
   /** Frees the artifact when that delegation still holds it; `outcome` tells how the work ended. */
   release(conversationId: string, id: string, delegationId: string, outcome: string): Promise<void>;
-  /** Returns the current quick-lane claim holder for `projectName`, if any. */
-  findQuickProjectClaim(projectName: string): Promise<QuickProjectClaimHolder | undefined>;
-  /** Atomically claims `projectName` for a quick task if no other task holds it. */
-  claimQuickProject(conversationId: string, taskId: string, projectName: string, baseHead: string): Promise<QuickProjectClaimResult>;
+  /** Returns the current direct-change claim holder for `projectName`, if any. */
+  findDirectProjectClaim(projectName: string): Promise<DirectProjectClaimHolder | undefined>;
+  /** Atomically claims `projectName` for a direct change if no other task holds it. */
+  claimDirectProject(conversationId: string, taskId: string, projectName: string, baseHead: string): Promise<DirectProjectClaimResult>;
   onChange(listener: (event: ArtifactChangeEvent) => void): () => void;
 }
 

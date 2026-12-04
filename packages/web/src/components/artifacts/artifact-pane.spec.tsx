@@ -331,13 +331,14 @@ describe('ArtifactPane', () => {
     expect(screen.getByText('No tasks yet.')).toBeInTheDocument();
   });
 
-  it('should show the Quick change badge in the header of a quick task and in feature child rows', () => {
-    const quickTask = summary({ id: 'T-1', title: 'Color tweak', parentId: 'F-1', lane: 'quick' });
-    openArtifact(detail({ ...quickTask, sections: {} }), [feature, quickTask]);
-    expect(screen.getByText('Quick change')).toBeInTheDocument();
+  it('should show the Direct change badge in the header of a standalone task with a project, and not on a task inside a feature', () => {
+    const directTask = summary({ id: 'T-1', title: 'Color tweak', parentId: null, projectName: 'shop', flow: 'direct' });
+    openArtifact(detail({ ...directTask, sections: {} }), [feature, directTask]);
+    expect(screen.getByText('Direct change')).toBeInTheDocument();
 
-    openArtifact(detail({ ...feature, sections: {} }), [feature, quickTask]);
+    const featureTask = summary({ id: 'T-2', title: 'Feature work', parentId: 'F-1', projectName: 'shop' });
+    openArtifact(detail({ ...feature, sections: {} }), [feature, featureTask]);
     const tasks = screen.getByRole('region', { name: 'Tasks' });
-    expect(within(tasks).getByText('Quick change')).toBeInTheDocument();
+    expect(within(tasks).queryByText('Direct change')).not.toBeInTheDocument();
   });
 });

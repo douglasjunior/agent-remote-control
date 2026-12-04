@@ -8,10 +8,9 @@ export const ARTIFACT_TYPES = ['feature', 'task'] as const;
 export const artifactTypeSchema = z.enum(ARTIFACT_TYPES);
 export type ArtifactType = z.infer<typeof artifactTypeSchema>;
 
-export const TASK_LANES = ['full', 'quick'] as const;
-export const DEFAULT_TASK_LANE = 'full' as const;
-export const taskLaneSchema = z.enum(TASK_LANES);
-export type TaskLane = z.infer<typeof taskLaneSchema>;
+export const TASK_FLOWS = ['direct', 'full'] as const;
+export const taskFlowSchema = z.enum(TASK_FLOWS);
+export type TaskFlow = z.infer<typeof taskFlowSchema>;
 
 export const ARTIFACT_STATUSES = [
   'backlog',
@@ -116,12 +115,12 @@ export const artifactHistoryEventSchema = z.object({
 });
 export type ArtifactHistoryEvent = z.infer<typeof artifactHistoryEventSchema>;
 
-export const artifactSummarySchema = z.object({
+/** What the board stores of an artifact; the server adds its `flow` when it sends one. */
+export const artifactFieldsSchema = z.object({
   id: z.string(),
   type: artifactTypeSchema,
   title: z.string(),
   status: artifactStatusSchema,
-  lane: taskLaneSchema,
   parentId: z.string().nullable(),
   /** The one project folder of the workspace root a task works in, always one of its feature's `projectNames`; `null` for a feature. */
   projectName: z.string().nullable(),
@@ -136,15 +135,23 @@ export const artifactSummarySchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
+
+export const artifactSummarySchema = artifactFieldsSchema.extend({
+  /** How the server runs a task: `direct` is a change made in the project folder, `full` has its own folder, review and merge; a feature is `full`. */
+  flow: taskFlowSchema,
+});
 export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
 
 export const artifactSectionsSchema = z.partialRecord(artifactSectionSchema, z.string());
 export type ArtifactSections = z.infer<typeof artifactSectionsSchema>;
 
-export const artifactDetailSchema = artifactSummarySchema.extend({
+const artifactContentShape = {
   sections: artifactSectionsSchema,
   history: z.array(artifactHistoryEventSchema),
-});
+};
+
+export const artifactRecordSchema = artifactFieldsSchema.extend(artifactContentShape);
+export const artifactDetailSchema = artifactSummarySchema.extend(artifactContentShape);
 export type ArtifactDetail = z.infer<typeof artifactDetailSchema>;
 
 const titleSchema = z.string().trim().min(1).max(MAX_ARTIFACT_TITLE_LENGTH);
@@ -153,7 +160,6 @@ const sectionsInputSchema = z.partialRecord(artifactSectionSchema, z.string().ma
 export const artifactCreateInputSchema = z.object({
   type: artifactTypeSchema,
   title: titleSchema,
-  lane: taskLaneSchema.optional(),
   parentId: z.string().nullable().optional(),
   /** The project of a task; a task under a feature may leave it out only when the feature has a single project. */
   projectName: z.string().optional(),
@@ -169,7 +175,6 @@ export type ArtifactCreateInput = z.infer<typeof artifactCreateInputSchema>;
 export const artifactUpdateInputSchema = z.object({
   title: titleSchema.optional(),
   status: artifactStatusSchema.optional(),
-  lane: taskLaneSchema.optional(),
   parentId: z.string().nullable().optional(),
   /** Moves a task to another project of its feature. */
   projectName: z.string().optional(),

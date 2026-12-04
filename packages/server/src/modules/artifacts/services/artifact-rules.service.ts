@@ -4,6 +4,8 @@ import { ACTIVE_TASK_STATUSES, ARTIFACT_PARENT_TYPES, CLOSED_ARTIFACT_STATUSES, 
 import type { Artifact, ArtifactRefinement, ArtifactStatus, ArtifactType } from '../models/artifact.model.js';
 import type { ArtifactTransaction } from '../ports/artifact-store.port.js';
 
+import type { TaskFlow } from './task-flow.service.js';
+
 
 const MAX_TITLE_LENGTH = 200;
 const PULL_REQUEST_URL = /^https?:\/\/\S+$/;
@@ -139,6 +141,23 @@ export class ArtifactRulesService {
     }
     const used = [...new Set(stranded.map(task => task.projectName!))];
     return `${feature.id} still has tasks in ${this.quoted(used)} (${stranded.map(task => task.id).join(', ')}), so it keeps ${used.length === 1 ? 'that project' : 'those projects'}: move the tasks to another project of the feature first.`;
+  }
+
+  /** A branch and pull requests belong to the full flow: a direct change is worked on the default branch. */
+  checkGitRecordAllowed(id: string, flow: TaskFlow): string | undefined {
+    return flow === 'direct'
+      ? `${id} is a standalone task: it is worked directly on the project's default branch. Do not create or record a branch or pull request for it; commit on the default branch.`
+      : undefined;
+  }
+
+  /** A task leaves its feature only before work starts, and without the branch or pull requests that belong to the feature. */
+  checkLeavingFeature(task: Artifact): string | undefined {
+    if (!['backlog', 'ready'].includes(task.status)) {
+      return `${task.id} is ${task.status}: a task leaves its feature only while it is backlog or ready.`;
+    }
+    return task.branch !== null || task.pullRequests.length > 0
+      ? `${task.id} has a branch or pull requests, which belong to a task inside a feature, so it stays in its feature.`
+      : undefined;
   }
 
   checkPullRequestUrl(url: string): string | undefined {

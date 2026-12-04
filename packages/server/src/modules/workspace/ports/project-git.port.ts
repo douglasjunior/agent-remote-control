@@ -13,7 +13,7 @@ export type GitRevertResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: string };
 
-/** Inspects a project folder's git repository and reverts or cleans quick-task changes. */
+/** Inspects a project folder's git repository and reverts or cleans direct-change changes. */
 export interface IProjectGitPort {
   inspect(projectName: string): Promise<ProjectGitState>;
   listCommitsSince(projectName: string, sinceHead: string | null): Promise<readonly string[]>;

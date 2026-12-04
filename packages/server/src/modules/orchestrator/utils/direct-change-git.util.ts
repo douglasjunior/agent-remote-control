@@ -1,16 +1,16 @@
 import type { ProjectGitState } from '../../workspace/ports/project-git.port.js';
 
 
-export type QuickProjectGitCheck =
+export type DirectChangeGitCheck =
   | { readonly ok: true; readonly branch: string; readonly head: string; readonly dirty: boolean }
   | { readonly ok: false; readonly reason: string };
 
-export function checkQuickProjectGitState(
+export function checkDirectChangeGitState(
   state: ProjectGitState,
   projectName: string,
   taskId: string,
   action: string,
-): QuickProjectGitCheck {
+): DirectChangeGitCheck {
   if (state.kind === 'not_a_repo') {
     return { ok: false, reason: `Project folder "${projectName}" is not a git repository, so ${taskId} cannot ${action}.` };
   }

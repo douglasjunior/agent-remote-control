@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
@@ -21,6 +22,7 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
@@ -140,7 +142,7 @@ describe('WebConnectionHandler', () => {
       new WebAgentQuotaService(agentTurn),
       new WebAgentAuthService(agentAuth, harness.registry),
       logContext,
-      new WebArtifactsService(createArtifactsService({ conversationId: 'web-1' }).service, store, harness.registry),
+      new WebArtifactsService(createArtifactsService({ conversationId: 'web-1' }).service, store, harness.registry, new TaskFlowService(new StubTaskFoldersPort())),
       workspace,
       new RenameConversationUseCase(store, events),
       new ArchiveConversationUseCase(store, events),

@@ -8,7 +8,6 @@ import {
   PULL_REQUEST_STATES,
   REFINEMENT_KINDS,
   REFINEMENT_STATES,
-  TASK_LANES,
 } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type {
   ArtifactRefinement,
@@ -16,7 +15,6 @@ import type {
   RefinementKind,
   RefinementState,
   SectionChange,
-  TaskLane,
 } from '../../artifacts/models/artifact.model.js';
 import type { AgentToolName } from '../constants/agent-tools.constant.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
@@ -170,15 +168,12 @@ export class AgentToolRequestService {
   }
 
   private commonFields(args: Args): {
-    readonly lane?: TaskLane;
     readonly parent?: string | null;
     readonly project?: string;
     readonly projects?: readonly string[];
     readonly dependsOn?: readonly string[];
     readonly refinement?: Partial<ArtifactRefinement>;
   } {
-    const rawLane = this.optional(args, 'lane')?.toLowerCase();
-    const lane = rawLane !== undefined ? this.oneOf(rawLane, TASK_LANES, 'lane') : undefined;
     const parent = this.optional(args, 'parent');
     const project = this.optional(args, 'project');
     const projects = this.strings(args, 'projects');
@@ -191,7 +186,6 @@ export class AgentToolRequestService {
       }
     }
     return {
-      ...(lane ? { lane } : {}),
       ...(parent !== undefined ? { parent: readArtifactReference(parent) } : {}),
       ...(project ? { project } : {}),
       ...(projects ? { projects } : {}),
