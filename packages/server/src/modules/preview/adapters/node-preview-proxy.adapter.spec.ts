@@ -2,6 +2,8 @@ import { createServer, request as httpRequest, type IncomingHttpHeaders, type Se
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
+import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
+
 import { NodePreviewProxyAdapter } from './node-preview-proxy.adapter.js';
 
 
@@ -192,6 +194,33 @@ describe('NodePreviewProxyAdapter', () => {
 
     const res = await httpGet(proxy.port, '/', { Cookie: cookiePair });
     expect(res.status).toBe(502);
+    expect(res.body).toBe('Bad Gateway');
+
+    const asset = await httpGet(proxy.port, '/main.js', { Cookie: cookiePair, 'Sec-Fetch-Dest': 'script', Accept: '*/*' });
+    expect(asset.status).toBe(502);
+  });
+
+  it.each([
+    ['a top-level navigation', { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' }],
+    ['an iframe navigation', { 'Sec-Fetch-Dest': 'iframe' }],
+    ['a request that names only html in Accept', { Accept: 'text/html,application/xhtml+xml' }],
+  ])('should answer %s with the restarting page when the upstream is unreachable', async (_name, extra) => {
+    const dead = createNetServer();
+    await new Promise<void>(resolve => dead.listen(0, '127.0.0.1', resolve));
+    const deadPort = (dead.address() as AddressInfo).port;
+    await new Promise<void>(resolve => dead.close(() => resolve()));
+
+    const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
+
+    const res = await httpGet(proxy.port, '/deep/link?x=1', { Cookie: cookiePair, ...extra });
+
+    expect(res.status).toBe(503);
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toBe(RESTARTING_PAGE_HTML);
   });
 
   it('should cut the response when the upstream dies after it started answering', async () => {

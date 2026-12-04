@@ -6,6 +6,7 @@ import { type Duplex, pipeline } from 'node:stream';
 
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import type { IPreviewProxy, IPreviewProxyPort, PreviewProxyStartOptions } from '../ports/preview-proxy.port.js';
+import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
 
 const TICKET_QUERY_PARAM = '__arc_ticket';
@@ -118,7 +119,14 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
       },
     );
 
-    upstream.on('error', () => sendPlain(response, 502, 'Bad Gateway'));
+    upstream.on('error', () => {
+      if (isDocumentRequest(request.method ?? 'GET', headerText(request.headers['sec-fetch-dest']), headerText(request.headers.accept))) {
+        response.writeHead(RESTARTING_PAGE_STATUS, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(RESTARTING_PAGE_HTML);
+        return;
+      }
+      sendPlain(response, 502, 'Bad Gateway');
+    });
     pipeline(request, upstream, ignoreError);
   }
 
@@ -233,6 +241,10 @@ function ignoreError(): undefined {
 function sendPlain(response: ServerResponse, status: number, body: string): void {
   response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
   response.end(body);
+}
+
+function headerText(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(',') : value;
 }
 
 function readCookie(cookieHeader: string | undefined, cookieName: string): string | undefined {

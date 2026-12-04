@@ -36,6 +36,7 @@ import {
   MIN_COMPRESSED_BYTES,
   upstreamRequestHeaders,
 } from '../utils/preview-http.util.js';
+import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
 import type { PreviewSessionsService } from './preview-sessions.service.js';
 import type { PreviewTargetService } from './preview-target.service.js';
@@ -264,14 +265,23 @@ export class PreviewTunnelSession {
   }
 
   private async serveDev(requestId: number, head: PreviewRequestFrame, port: number, body: Uint8Array, controller: AbortController): Promise<void> {
-    const response = await this.dependencies.upstream.fetch({
-      port,
-      method: head.method,
-      path: head.path,
-      headers: upstreamRequestHeaders(head.headers, port, body.length),
-      body,
-      signal: controller.signal,
-    });
+    let response;
+    try {
+      response = await this.dependencies.upstream.fetch({
+        port,
+        method: head.method,
+        path: head.path,
+        headers: upstreamRequestHeaders(head.headers, port, body.length),
+        body,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (controller.signal.aborted || !isDocumentRequest(head.method, headerValue(head.headers, 'sec-fetch-dest'), headerValue(head.headers, 'accept'))) {
+        throw error;
+      }
+      await this.respond(requestId, { status: RESTARTING_PAGE_STATUS, statusText: 'Service Unavailable', headers: [['content-type', 'text/html; charset=utf-8'], ['cache-control', 'no-store']], encoding: 'identity' }, new TextEncoder().encode(RESTARTING_PAGE_HTML), controller);
+      return;
+    }
     const contentType = headerValue(response.headers, 'content-type');
     const compress = isCompressible(contentType) && response.status !== 204 && response.status !== 304 && head.method !== 'HEAD';
     await this.respond(

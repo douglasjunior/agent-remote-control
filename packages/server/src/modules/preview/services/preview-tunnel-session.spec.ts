@@ -12,6 +12,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { createPreviewKit } from '../testing/create-preview-kit.js';
 import { bytesOf, StubPreviewConnection, StubPreviewUpstream } from '../testing/stub-preview-tunnel.js';
+import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
 
 import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PreviewTunnelSession } from './preview-tunnel-session.js';
 
@@ -377,6 +378,33 @@ describe('PreviewTunnelSession', () => {
       };
 
       request(1, '/');
+
+      await rs.waitFor(() => expect(connection.json(FRAME.error, 1)).toEqual([{ message: 'ECONNREFUSED', status: 502 }]));
+    });
+
+    it.each([
+      ['a navigation by Sec-Fetch-Dest', [['sec-fetch-dest', 'iframe']]],
+      ['a navigation by Accept', [['accept', 'text/html,application/xhtml+xml']]],
+    ] as const)('should answer %s with the restarting page when the dev server cannot be reached', async (_name, headers) => {
+      upstream.response = async () => {
+        throw new Error('ECONNREFUSED');
+      };
+
+      request(1, '/deep/link', { headers: headers.map(([name, value]) => [name, value] as [string, string]) });
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 503, encoding: 'identity', headers: expect.arrayContaining([['content-type', 'text/html; charset=utf-8']]) })]);
+      const body = Buffer.concat(connection.frames.filter(frame => frame.type === FRAME.responseBody).map(frame => frame.payload)).toString('utf8');
+      expect(body).toBe(RESTARTING_PAGE_HTML);
+      expect(connection.json(FRAME.error, 1)).toEqual([]);
+    });
+
+    it('should answer an asset request 502 even when the dev server is down', async () => {
+      upstream.response = async () => {
+        throw new Error('ECONNREFUSED');
+      };
+
+      request(1, '/main.js', { headers: [['sec-fetch-dest', 'script'], ['accept', 'text/html']] });
 
       await rs.waitFor(() => expect(connection.json(FRAME.error, 1)).toEqual([{ message: 'ECONNREFUSED', status: 502 }]));
     });

@@ -228,6 +228,13 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
   The WebSocket transport does not use it: `IPreviewProxyPort` (`NodePreviewProxyAdapter`, started by
   `PreviewSessionsService` when the dev server answers) listens on a port of its own and pipes bytes to the dev server,
   upgrades included.
+- A page the dev server cannot serve (a restart of Vite, for one) never ends on a bare error. Both the proxy and the
+  tunnel session answer a document request (`isDocumentRequest`: `Sec-Fetch-Dest` `document`, `iframe` or `frame`, else
+  `Accept` with `text/html`, `GET` only; the service worker cannot read `Sec-Fetch-Dest`) with `503` and
+  `RESTARTING_PAGE_HTML` ("Your app is restarting…", `utils/preview-restarting-page.util.ts`, the one owner of the
+  page). Its inline script asks for its own address every second and reloads it once something other than `502`
+  answers; after `RESTARTING_PAGE_LIMIT_MS` (60 s) it stops with "The app isn't answering. Check the preview panel."
+  Every other request keeps a plain `502`.
 - `/__arc/probe` answers 1 MiB of zeros from the host, which the web app times to tell a direct connection from a relay
   it could not detect.
 - Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),
