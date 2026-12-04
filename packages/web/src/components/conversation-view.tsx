@@ -26,6 +26,7 @@ import { ConversationNav } from './conversation-nav.js';
 import { AnswerInputProvider } from './entries/answer-input.js';
 import { FeedList, type FeedHandle } from './entries/feed-list.js';
 import type { QuestionAnswer } from './entries/question-card.js';
+import { HeaderActions } from './header-actions.js';
 import { IconButton } from './icon-button.js';
 import { PreviewPanel } from './preview/preview-panel.js';
 import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
@@ -219,32 +220,6 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
           <span aria-hidden>×</span>
         </button>
       )}
-      {!compact && (
-        <IconButton
-          variant="ghost"
-          label={previewOpen ? 'Hide preview' : 'Show preview'}
-          aria-expanded={previewOpen}
-          aria-controls={PREVIEW_PANEL_ID}
-          onClick={() => setPreviewOpen(!previewOpen)}
-        >
-          <MonitorPlay />
-        </IconButton>
-      )}
-      {!compact && (
-        <IconButton
-          variant="ghost"
-          label={panelOpen ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
-          aria-expanded={panelOpen}
-          aria-controls={SQUAD_PANEL_ID}
-          className="relative"
-          onClick={() => setPanelOpen(!panelOpen)}
-        >
-          {panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
-          {!panelOpen && attention && (
-            <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-attention motion-safe:animate-pulse" />
-          )}
-        </IconButton>
-      )}
     </div>
   );
   const panes = (
@@ -294,6 +269,32 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
 
   return (
     <div className="h-full">
+      {!compact && (
+        <HeaderActions>
+          <IconButton
+            variant="ghost"
+            label={previewOpen ? 'Hide preview' : 'Show preview'}
+            aria-expanded={previewOpen}
+            aria-controls={PREVIEW_PANEL_ID}
+            onClick={() => setPreviewOpen(!previewOpen)}
+          >
+            <MonitorPlay />
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            label={panelOpen ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
+            aria-expanded={panelOpen}
+            aria-controls={SQUAD_PANEL_ID}
+            className="relative"
+            onClick={() => setPanelOpen(!panelOpen)}
+          >
+            {panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
+            {!panelOpen && attention && (
+              <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-attention motion-safe:animate-pulse" />
+            )}
+          </IconButton>
+        </HeaderActions>
+      )}
       {compact
         ? (
           <div className="flex h-full min-w-0 flex-col">

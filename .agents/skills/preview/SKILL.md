@@ -135,7 +135,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 ## Web app
 
 - `PreviewPanel` (`components/preview/`) sits between the chat and the squad panel of a conversation, toggled by a
-  "Show preview" button of the conversation header (not on narrow screens) and remembered under `arc.previewPanelOpen`.
+  "Show preview" button of the app top bar, placed by the conversation page (not on narrow screens) and remembered under `arc.previewPanelOpen`.
   Its select (`Preview project`) offers every project of the board and, after them, the tasks of the conversation whose
   folder exists (`usePreviewTasks`: `preview.targets` once on open and on every reconnection, then the lists the server pushes when a folder is created or released; `preview.focus` adds its task meanwhile, and a task folder reported `stopped` as `released` leaves the list at once). `TargetSelect`
   groups them as "Your app" (the projects) and "Changes in progress" (the task folders, listed as `<task id> <title>`),

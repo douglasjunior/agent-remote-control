@@ -7,6 +7,8 @@ export type AppOutletContext = {
   readonly conversationListVisible: boolean;
   /** Opens the conversation list: the docked panel or the drawer. */
   readonly showConversations: () => void;
+  /** The end of the top bar, where a page places its own actions with `HeaderActions`; `null` until the bar is on screen. */
+  readonly headerActions: HTMLElement | null;
 };
 
 export function useAppOutlet(): AppOutletContext {

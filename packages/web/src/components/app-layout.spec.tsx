@@ -273,6 +273,15 @@ describe('AppLayout', () => {
     await user.click(screen.getByRole('button', { name: 'Show conversations' }));
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: /New conversation/ })).not.toBeInTheDocument();
   });
+  it('should offer the page a place at the end of the top bar, and render nothing there for a page that uses none', () => {
+    renderApp('/settings/general');
+
+    const topBar = document.querySelector('header')!;
+    const slot = topBar.lastElementChild!.lastElementChild!;
+    expect(slot).toBeEmptyDOMElement();
+    expect(within(topBar).getAllByRole('button').at(-1)).toHaveAccessibleName('Theme');
+  });
+
   describe('below sm', () => {
     it('should keep the settings gear, the indicators and the theme in the header, with no Skills link, logins button or More menu', () => {
       renderApp();
