@@ -29,7 +29,7 @@ describe('AgentToolCatalogService', () => {
     const { catalog } = setup();
     const names = (role: string) => catalog.tools(role).map(tool => tool.name);
 
-    expect(names('CEO')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'skill_list', 'skill_write', 'project_create', 'project_set_commands', 'preview_show']);
+    expect(names('CEO')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'skill_list', 'skill_write', 'project_create', 'project_set_commands', 'preview_show', 'task_undo']);
     expect(names('PRODUCT_OWNER')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read']);
     expect(names('GIT_OPS')).toEqual(['artifact_list', 'artifact_read', 'artifact_update', 'artifact_comment', 'skill_read', 'project_create', 'project_set_commands']);
     expect(names('DEVELOPER')).toEqual(['artifact_list', 'artifact_read', 'artifact_update', 'artifact_comment', 'skill_read', 'project_set_commands']);
@@ -40,7 +40,10 @@ describe('AgentToolCatalogService', () => {
   it('should build the CEO update from the fields and the one section it writes, without the frozen status', () => {
     const { catalog } = setup();
 
-    expect(propertiesOf(catalog, 'CEO', 'artifact_update')).toEqual(['id', 'title', 'status', 'parent', 'project', 'projects', 'depends_on', 'business_refinement', 'design_refinement', 'technical_refinement', 'sections', 'note']);
+    expect(propertiesOf(catalog, 'CEO', 'artifact_update')).toEqual(['id', 'title', 'status', 'lane', 'parent', 'project', 'projects', 'depends_on', 'business_refinement', 'design_refinement', 'technical_refinement', 'sections', 'note']);
+    expect(propertiesOf(catalog, 'CEO', 'artifact_create')).toContain('lane');
+    expect(propertiesOf(catalog, 'TECH_LEAD', 'artifact_create')).not.toContain('lane');
+    expect(propertiesOf(catalog, 'CEO', 'task_undo')).toEqual(['task']);
     expect(toolOf(catalog, 'CEO', 'artifact_update')?.inputSchema).toMatchObject({
       required: ['id'],
       properties: {

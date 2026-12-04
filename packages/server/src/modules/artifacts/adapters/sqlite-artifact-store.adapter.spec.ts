@@ -138,6 +138,51 @@ describe('SqliteArtifactStoreAdapter', () => {
     expect(warn).toHaveBeenCalledWith(`artifacts_invalid_row: F-1 of ${CONVERSATION}`);
   });
 
+  it('should persist lane, quickClaim and quickCommits, and throw when quick_commits is corrupt', async () => {
+    const quick = buildArtifact({ id: 'T-1', lane: 'quick', quickClaim: { baseHead: 'base123' }, quickCommits: ['abc1234', 'def5678'] });
+    await store.transaction(CONVERSATION, transaction => transaction.save(quick));
+
+    expect(await store.find(CONVERSATION, 'T-1')).toEqual(quick);
+
+    await dataSource.query('UPDATE "artifact" SET "quick_commits" = ? WHERE "id" = ?', ['{broken', 'T-1']);
+    await expect(store.find(CONVERSATION, 'T-1')).rejects.toThrow();
+
+    await dataSource.query('UPDATE "artifact" SET "quick_commits" = ? WHERE "id" = ?', ['[123]', 'T-1']);
+    await expect(store.find(CONVERSATION, 'T-1')).rejects.toThrow('Invalid quick_commits array');
+  });
+
+  it('should atomically claim a project folder across conversations and be idempotent for the holder', async () => {
+    const t1 = buildArtifact({ id: 'T-1', lane: 'quick', projectName: 'shop' });
+    const t2 = buildArtifact({ id: 'T-1', lane: 'quick', projectName: 'shop' });
+    await store.transaction('conv-1', transaction => transaction.save(t1));
+    await store.transaction('conv-2', transaction => transaction.save(t2));
+
+    expect(await store.findQuickProjectClaim('shop')).toBeUndefined();
+
+    expect(await store.claimQuickProject('conv-1', 'T-1', 'shop', 'head-1')).toEqual({
+      ok: true,
+      claim: { baseHead: 'head-1' },
+      alreadyHeld: false,
+    });
+
+    expect(await store.findQuickProjectClaim('shop')).toEqual({
+      conversationId: 'conv-1',
+      taskId: 'T-1',
+      baseHead: 'head-1',
+    });
+
+    expect(await store.claimQuickProject('conv-1', 'T-1', 'shop', 'head-2')).toEqual({
+      ok: true,
+      claim: { baseHead: 'head-1' },
+      alreadyHeld: true,
+    });
+
+    expect(await store.claimQuickProject('conv-2', 'T-1', 'shop', 'head-2')).toEqual({
+      ok: false,
+      holder: { conversationId: 'conv-1', taskId: 'T-1', baseHead: 'head-1' },
+    });
+  });
+
   it('should rewrite only what changed, keeping each artifact at its place on the board', async () => {
     const populated = buildPopulatedArtifact({ id: 'T-1' });
     await store.transaction(CONVERSATION, (transaction) => {

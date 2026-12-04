@@ -121,4 +121,29 @@ describe('WebArtifactsService', () => {
 
     expect(observer.sent).toEqual([]);
   });
+
+  it('should pass lane on create and keep quickClaim and quickCommits out of summary and detail', async () => {
+    const { service, artifacts } = setup();
+
+    const created = await service.create('web-1', 'r1', {
+      type: 'task',
+      title: 'Color tweak',
+      projectName: 'shop',
+      lane: 'quick',
+      refinements: {},
+    });
+    expect(created).toEqual({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r1', ok: true, id: 'T-2' });
+    await artifacts.service.update('web-1', 'T-2', { quickClaim: { baseHead: 'h0' }, quickCommits: ['abc1234'] }, { kind: 'system' });
+
+    const listed = await service.list('web-1');
+    const summaryItem = listed.find(item => item.id === 'T-2');
+    expect(summaryItem).toMatchObject({ lane: 'quick' });
+    expect(summaryItem).not.toHaveProperty('quickCommits');
+    expect(summaryItem).not.toHaveProperty('quickClaim');
+
+    const detailed = await service.detail('web-1', 'T-2');
+    expect(detailed).toMatchObject({ lane: 'quick' });
+    expect(detailed).not.toHaveProperty('quickCommits');
+    expect(detailed).not.toHaveProperty('quickBaseHead');
+  });
 });

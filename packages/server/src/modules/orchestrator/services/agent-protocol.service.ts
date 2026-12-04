@@ -19,6 +19,7 @@ const PROTOCOL_TAGS = [
   'skill_read',
   'skill_list',
   'skill_write',
+  'task_undo',
 ] as const;
 const OPENING_TAG = new RegExp(String.raw`<(${PROTOCOL_TAGS.join('|')})\b[^>]*>`, 'gi');
 

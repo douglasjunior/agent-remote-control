@@ -311,5 +311,25 @@ describe('AgentRequestParserService', () => {
       kind: 'requests',
       requests: [{ kind: 'invalid', reason: '<preview_show> needs either a project attribute or a task attribute, not both.' }],
     });
+    expect(parser.parse('<artifact_create type="task" title="Fix" project="shop" lane="quick"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'create', type: 'task', title: 'Fix', lane: 'quick', project: 'shop', sections: [] }],
+      rest: '',
+      raw: ['<artifact_create type="task" title="Fix" project="shop" lane="quick"/>'],
+    });
+    expect(parser.parse('<artifact_update id="T-1" lane="invalid"/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: 'The lane attribute is one of: full, quick.' }],
+    });
+    expect(parser.parse('<task_undo task="t-1"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'task_undo', task: 'T-1' }],
+      rest: '',
+      raw: ['<task_undo task="t-1"/>'],
+    });
+    expect(parser.parse('<task_undo/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: '<task_undo> needs a task attribute, as in <task_undo task="T-1"/>.' }],
+    });
   });
 });

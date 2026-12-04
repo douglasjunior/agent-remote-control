@@ -52,6 +52,7 @@ import { DelegationValidatorService } from './services/delegation-validator.serv
 import { OpenWorkService } from './services/open-work.service.js';
 import { QuestionParserService } from './services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from './services/question-timeout-config.service.js';
+import { QuickLaneService } from './services/quick-lane.service.js';
 import { ShellCommandConfigService } from './services/shell-command-config.service.js';
 import { SteeringSupportService } from './services/steering-support.service.js';
 import { TaskFolderPlannerService } from './services/task-folder-planner.service.js';
@@ -79,6 +80,7 @@ import { RunShellCommandUseCase } from './use-cases/run-shell-command.use-case.j
 import { SaveSquadUseCase } from './use-cases/save-squad.use-case.js';
 import { StopArtifactWorkUseCase } from './use-cases/stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-attachments.use-case.js';
+import { UndoQuickTaskUseCase } from './use-cases/undo-quick-task.use-case.js';
 
 
 @Module({
@@ -130,6 +132,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     AgentRequestParserService,
     QuestionParserService,
     QuestionTimeoutConfigService,
+    QuickLaneService,
     TurnRetryConfigService,
     TurnRetryService,
     ShellCommandConfigService,
@@ -153,6 +156,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     CancelAgentTurnUseCase,
     StopArtifactWorkUseCase,
     ReleaseTaskFoldersUseCase,
+    UndoQuickTaskUseCase,
     GetAgentQuotaUseCase,
     RunShellCommandUseCase,
     TranscribeAudioAttachmentsUseCase,

@@ -8,6 +8,7 @@ import {
   PULL_REQUEST_STATES,
   REFINEMENT_KINDS,
   REFINEMENT_STATES,
+  TASK_LANES,
 } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type {
   ArtifactRefinement,
@@ -17,6 +18,7 @@ import type {
   RefinementKind,
   RefinementState,
   SectionChange,
+  TaskLane,
 } from '../../artifacts/models/artifact.model.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
@@ -32,7 +34,7 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands|preview_show)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands|preview_show|task_undo)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
 
@@ -41,8 +43,8 @@ const REFINEMENT_ATTRIBUTES = REFINEMENT_KINDS.map(kind => `${kind}_refinement`)
 const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   artifact_list: ['type', 'status', 'parent', 'project'],
   artifact_read: ['id', 'tree'],
-  artifact_create: ['ref', 'type', 'title', 'parent', 'project', 'projects', 'depends_on', ...REFINEMENT_ATTRIBUTES],
-  artifact_update: ['id', 'title', 'status', 'parent', 'project', 'projects', 'depends_on', ...REFINEMENT_ATTRIBUTES, 'branch', 'note'],
+  artifact_create: ['ref', 'type', 'title', 'lane', 'parent', 'project', 'projects', 'depends_on', ...REFINEMENT_ATTRIBUTES],
+  artifact_update: ['id', 'title', 'status', 'lane', 'parent', 'project', 'projects', 'depends_on', ...REFINEMENT_ATTRIBUTES, 'branch', 'note'],
   artifact_comment: ['id'],
   skill_read: ['name'],
   skill_list: [],
@@ -50,6 +52,7 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   project_create: ['name', 'template'],
   project_set_commands: ['project', 'setup_command', 'dev_command', 'build_command', 'output_dir', 'working_dir'],
   preview_show: ['project', 'task'],
+  task_undo: ['task'],
 };
 const BODY_TAGS: readonly string[] = ['artifact_create', 'artifact_update', 'artifact_comment', 'skill_write'];
 
@@ -130,6 +133,8 @@ export class AgentRequestParserService {
         return this.readProjectSetCommands(attributes);
       case 'preview_show':
         return this.readPreviewShow(attributes);
+      case 'task_undo':
+        return this.readTaskUndo(attributes);
       default:
         return this.readComment(attributes, content);
     }
@@ -271,6 +276,11 @@ export class AgentRequestParserService {
       : { kind: 'preview_show', project };
   }
 
+  private readTaskUndo(attributes: TagAttributes): AgentRequest | Fail {
+    const task = attributes.get('task')?.trim();
+    return task ? { kind: 'task_undo', task: normalizeArtifactId(task) } : { fail: '<task_undo> needs a task attribute, as in <task_undo task="T-1"/>.' };
+  }
+
   private readComment(attributes: TagAttributes, content: string): AgentRequest | Fail {
     const id = this.ids(attributes.get('id'))[0];
     if (!id) {
@@ -281,12 +291,18 @@ export class AgentRequestParserService {
   }
 
   private readCommonFields(attributes: TagAttributes): Fail | {
+    readonly lane?: TaskLane;
     readonly parent?: string | null;
     readonly project?: string;
     readonly projects?: readonly string[];
     readonly dependsOn?: readonly string[];
     readonly refinement?: Partial<ArtifactRefinement>;
   } {
+    const rawLane = attributes.get('lane')?.toLowerCase();
+    const lane = this.oneOf(rawLane, TASK_LANES);
+    if (rawLane !== undefined && !lane) {
+      return { fail: `The lane attribute is one of: ${TASK_LANES.join(', ')}.` };
+    }
     const refinement: Partial<Record<RefinementKind, RefinementState>> = {};
     for (const kind of REFINEMENT_KINDS) {
       const raw = attributes.get(`${kind}_refinement`)?.toLowerCase();
@@ -303,6 +319,7 @@ export class AgentRequestParserService {
     const projects = attributes.get('projects');
     const dependsOn = attributes.get('depends_on');
     return {
+      ...(lane ? { lane } : {}),
       ...(parent !== undefined ? { parent: readArtifactReference(parent) } : {}),
       ...(project ? { project } : {}),
       ...(projects !== undefined ? { projects: projects.split(',').map(name => name.trim()).filter(Boolean) } : {}),

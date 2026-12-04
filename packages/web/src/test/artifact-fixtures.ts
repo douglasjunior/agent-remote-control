@@ -15,6 +15,7 @@ export function summary({ projectName, projectNames, ...overrides }: Partial<Art
     type: 'task',
     title: `Title of ${overrides.id}`,
     status: 'backlog',
+    lane: 'full',
     parentId: null,
     dependsOn: [],
     refinement: { business: 'pending', design: 'skipped', technical: 'pending' },

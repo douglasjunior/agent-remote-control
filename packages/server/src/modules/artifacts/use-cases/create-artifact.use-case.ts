@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
-import { DEFAULT_REFINEMENT_STATES, REFINEMENT_KINDS } from '../constants/artifact-catalog.constant.js';
+import { DEFAULT_REFINEMENT_STATES, DEFAULT_TASK_LANE, REFINEMENT_KINDS } from '../constants/artifact-catalog.constant.js';
 import type {
   Artifact,
   ArtifactActor,
@@ -41,6 +41,7 @@ export class CreateArtifactUseCase {
       const dependsOn = [...new Set(input.dependsOn ?? [])];
       const projectNames = this.projectNames(transaction, input, parentId);
       const error = this.rules.checkTitle(title)
+        ?? (input.type === 'feature' && input.lane !== undefined ? 'Only tasks have a lane.' : undefined)
         ?? this.rules.checkParent(transaction, input.type, parentId)
         ?? this.checkProjects(transaction, input, parentId, projectNames, folders)
         ?? this.rules.checkDependencies(transaction, { type: input.type, parentId }, dependsOn);
@@ -58,6 +59,7 @@ export class CreateArtifactUseCase {
         type: input.type,
         title,
         status: input.type === 'task' && !this.rules.owesRefinement(refinement) ? 'ready' : 'backlog',
+        lane: input.lane ?? DEFAULT_TASK_LANE,
         parentId,
         projectName: input.type === 'task' ? projectNames[0]! : null,
         projectNames,
@@ -65,6 +67,8 @@ export class CreateArtifactUseCase {
         refinement,
         assignee: null,
         branch: null,
+        quickClaim: null,
+        quickCommits: [],
         pullRequests: [],
         sections: this.cleanSections(input.sections),
         history: [this.history.event(actor, 'created', `Created ${input.type} "${title}"`)],

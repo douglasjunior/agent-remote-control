@@ -14,15 +14,21 @@ import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-c
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
+import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
+import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
+import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
+import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
+import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
 
 
 const CONVERSATION = 'c1';
@@ -50,8 +56,11 @@ function setup(initialProjects: string[] = ['shop']) {
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), previewFocus);
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
-  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview };
+  const projectGit = new StubProjectGitPort();
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
+  const undoQuickTask = new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime);
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoQuickTask);
+  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview, projectGit, undoQuickTask };
 }
 
 function setupSkills() {
@@ -63,7 +72,9 @@ function setupSkills() {
   const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
+  const projectGit = new StubProjectGitPort();
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime));
   return { useCase, skills };
 }
 
@@ -268,11 +279,11 @@ describe('RunAgentRequestsUseCase', () => {
     });
 
     it('should refuse refinement states from an agent that cannot set them, keeping the ref in the result', async () => {
-      const { artifacts, workspace, projectSettings, showPreview } = setup();
+      const { artifacts, workspace, projectSettings, showPreview, undoQuickTask } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
       const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoQuickTask);
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -587,6 +598,44 @@ describe('RunAgentRequestsUseCase', () => {
       const result = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
 
       expect(result).toContain('The preview of shop is still starting; it is shown to the user and will appear when ready.');
+    });
+
+    it('should let CEO create/update lane and run task_undo, while refusing non-CEO roles', async () => {
+      const { useCase, artifacts, projectGit } = setup(['shop']);
+
+      const created = (await useCase.execute([{ kind: 'create', type: 'task', title: 'Color', project: 'shop', lane: 'quick', sections: [] }], as('CEO'))).text;
+      expect(created).toContain('id="T-4" status="ok"');
+      expect((await artifacts.service.get(CONVERSATION, 'T-4'))?.lane).toBe('quick');
+
+      const forbiddenCreate = (await useCase.execute([{ kind: 'create', type: 'task', title: 'X', project: 'shop', lane: 'quick', sections: [] }], as('TECH_LEAD'))).text;
+      expect(forbiddenCreate).toContain('You cannot set the lane.');
+
+      const switched = (await useCase.execute([update('T-4', { lane: 'full' })], as('CEO'))).text;
+      expect(switched).toContain('status="ok"');
+      expect((await artifacts.service.get(CONVERSATION, 'T-4'))?.lane).toBe('full');
+
+      await useCase.execute([update('T-4', { lane: 'quick' })], as('CEO'));
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'done', quickCommits: ['abc1234'] }, { kind: 'system' });
+
+      const forbiddenUndo = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('DEVELOPER'))).text;
+      expect(forbiddenUndo).toContain('You cannot undo tasks.');
+
+      const undone = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(undone).toContain('Undid T-4 (reverted 1 commit) in project "shop" and marked it cancelled.');
+
+      const undoAgain = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(undoAgain).toContain('status="error">\nT-4 is already cancelled.');
+
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', quickClaim: { baseHead: 'base1' }, quickCommits: [] }, { kind: 'system' });
+      projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+      const discarded = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(discarded).toContain('Undid T-4 (discarded uncommitted changes left in the folder) in project "shop" and marked it cancelled.');
+
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', quickClaim: { baseHead: 'base1' }, quickCommits: [] }, { kind: 'system' });
+      projectGit.stashPushResult = 'stash7654321';
+      projectGit.stashDropError = new Error('drop locked');
+      const withLeftover = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(withLeftover).toContain('Undid T-4 (discarded uncommitted changes left in the folder) in project "shop" and marked it cancelled. A temporary copy of the unsaved changes is kept in git stash stash76.');
     });
   });
 });

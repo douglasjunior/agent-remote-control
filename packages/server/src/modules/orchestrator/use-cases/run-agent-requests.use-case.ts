@@ -21,6 +21,8 @@ import { ArtifactPromptFormatterService } from '../services/artifact-prompt-form
 import { previewForLog } from '../utils/log-preview.util.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
+import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
+
 
 type Result = {
   readonly request: string;
@@ -75,6 +77,7 @@ export class RunAgentRequestsUseCase {
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
     private readonly showPreview: ShowPreviewUseCase,
+    private readonly undoQuickTask: UndoQuickTaskUseCase,
   ) {}
 
   /**
@@ -195,6 +198,8 @@ export class RunAgentRequestsUseCase {
         return this.setProjectCommands(request, requester);
       case 'preview_show':
         return this.runPreviewShow(request, requester);
+      case 'task_undo':
+        return this.runTaskUndo(request, requester, access);
       default:
         return this.comment(request, requester, access);
     }
@@ -329,6 +334,39 @@ export class RunAgentRequestsUseCase {
     };
   }
 
+  private async runTaskUndo(
+    request: Extract<AgentRequest, { kind: 'task_undo' }>,
+    requester: AgentRequester,
+    access: ArtifactAccess,
+  ): Promise<Result> {
+    if (!access.undo) {
+      return { request: 'task_undo', id: request.task, failed: true, body: 'You cannot undo tasks.' };
+    }
+    const outcome = await this.undoQuickTask.execute({
+      conversationId: requester.conversationId,
+      taskId: request.task,
+    });
+    if (!outcome.ok) {
+      return { request: 'task_undo', id: request.task, failed: true, body: outcome.error };
+    }
+    const parts: string[] = [];
+    if (outcome.commitCount > 0) {
+      parts.push(`reverted ${outcome.commitCount} ${outcome.commitCount === 1 ? 'commit' : 'commits'}`);
+    }
+    if (outcome.discardedChanges) {
+      parts.push('discarded uncommitted changes left in the folder');
+    }
+    const detail = parts.length > 0 ? ` (${parts.join(' and ')})` : ' (released the project folder)';
+    const stashNote = outcome.leftoverStash
+      ? ` A temporary copy of the unsaved changes is kept in git stash ${outcome.leftoverStash.slice(0, 7)}.`
+      : '';
+    return {
+      request: 'task_undo',
+      id: request.task,
+      body: `Undid ${request.task}${detail} in project "${outcome.projectName}" and marked it cancelled.${stashNote}`,
+    };
+  }
+
   private async list(request: Extract<AgentRequest, { kind: 'list' }>, { conversationId }: AgentRequester, access: ArtifactAccess, refs: Map<string, string>): Promise<Result> {
     const types = access.scope === 'task' ? ['task' as const] : request.types;
     const parentId = request.parent === undefined || request.parent === null ? request.parent : this.resolveRef(request.parent, refs);
@@ -373,9 +411,13 @@ export class RunAgentRequestsUseCase {
     if (request.refinement && !access.fields.includes('refinement')) {
       return fail('You cannot set the refinement states.');
     }
+    if (request.lane !== undefined && !access.fields.includes('lane')) {
+      return fail('You cannot set the lane.');
+    }
     const outcome = await this.artifacts.create(requester.conversationId, {
       type: request.type,
       title: request.title,
+      ...(request.lane !== undefined ? { lane: request.lane } : {}),
       ...(request.parent !== undefined ? { parentId: request.parent === null ? null : this.resolveRef(request.parent, refs) } : {}),
       ...(request.project ? { projectName: request.project } : {}),
       ...(request.projects ? { projectNames: request.projects } : {}),
@@ -413,6 +455,7 @@ export class RunAgentRequestsUseCase {
     const changes: ArtifactChanges = {
       ...(request.title !== undefined ? { title: request.title } : {}),
       ...(request.status !== undefined ? { status: request.status } : {}),
+      ...(request.lane !== undefined ? { lane: request.lane } : {}),
       ...(request.parent !== undefined ? { parentId: request.parent === null ? null : this.resolveRef(request.parent, refs) } : {}),
       ...(request.project ? { projectName: request.project } : {}),
       ...(request.projects ? { projectNames: request.projects } : {}),
@@ -493,6 +536,7 @@ export class RunAgentRequestsUseCase {
     const present: readonly [boolean, ArtifactField][] = [
       [request.title !== undefined, 'title'],
       [request.status !== undefined, 'status'],
+      [request.lane !== undefined, 'lane'],
       [request.parent !== undefined, 'parent'],
       [request.project !== undefined || request.projects !== undefined, 'project'],
       [request.dependsOn !== undefined, 'depends_on'],

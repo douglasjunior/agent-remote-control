@@ -330,4 +330,14 @@ describe('ArtifactPane', () => {
     openArtifact(detail({ id: 'F-9', type: 'feature', title: 'Empty' }), [...board, summary({ id: 'F-9', type: 'feature', title: 'Empty' })]);
     expect(screen.getByText('No tasks yet.')).toBeInTheDocument();
   });
+
+  it('should show the Quick change badge in the header of a quick task and in feature child rows', () => {
+    const quickTask = summary({ id: 'T-1', title: 'Color tweak', parentId: 'F-1', lane: 'quick' });
+    openArtifact(detail({ ...quickTask, sections: {} }), [feature, quickTask]);
+    expect(screen.getByText('Quick change')).toBeInTheDocument();
+
+    openArtifact(detail({ ...feature, sections: {} }), [feature, quickTask]);
+    const tasks = screen.getByRole('region', { name: 'Tasks' });
+    expect(within(tasks).getByText('Quick change')).toBeInTheDocument();
+  });
 });

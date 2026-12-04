@@ -1,5 +1,5 @@
 import type { ArtifactSummary } from '@agent-remote-control/protocol/artifact';
-import { FolderGit2, GitPullRequest, Hourglass } from 'lucide-react';
+import { FolderGit2, GitPullRequest, Hourglass, Zap } from 'lucide-react';
 
 import { pendingDependencies } from '../../artifacts/artifact-tree.js';
 import { cn } from '../../lib/utils.js';
@@ -50,6 +50,18 @@ export function PullRequestChip({ artifact }: { readonly artifact: ArtifactSumma
     <span className={cn(CHIP, 'bg-muted/70')} title={label} aria-label={label}>
       <GitPullRequest aria-hidden className="size-3" />
       {count}
+    </span>
+  );
+}
+
+export function QuickLaneChip({ artifact }: { readonly artifact: ArtifactSummary }) {
+  if (artifact.type !== 'task' || artifact.lane !== 'quick') {
+    return null;
+  }
+  return (
+    <span className={cn(CHIP, 'bg-muted/70 text-foreground')}>
+      <Zap aria-hidden className="size-3" />
+      Quick change
     </span>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import type { ArtifactChanges } from '../models/artifact.model.js';
 import { createArtifactHarness } from '../testing/artifact-harness.js';
 import { ARTIFACT_AT, buildArtifact } from '../testing/artifact.fixture.js';
@@ -29,7 +30,8 @@ function setup() {
     buildArtifact({ id: 'T-6', parentId: 'F-3', projectName: 'shop' }),
     buildArtifact({ id: 'T-7', parentId: 'F-3', projectName: 'web' }),
   ]);
-  return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation) };
+  const taskFolders = new StubTaskFoldersPort();
+  return { ...harness, taskFolders, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, taskFolders, harness.rules, harness.history, harness.events, harness.derivation) };
 }
 
 describe('UpdateArtifactUseCase', () => {
@@ -260,7 +262,8 @@ describe('UpdateArtifactUseCase derived statuses', () => {
       buildArtifact({ id: 'T-19', parentId: 'F-10', status: 'ready' }),
       buildArtifact({ id: 'F-11', type: 'feature', status: 'ready' }),
     ]);
-    return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation) };
+    const taskFolders = new StubTaskFoldersPort();
+    return { ...harness, taskFolders, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, taskFolders, harness.rules, harness.history, harness.events, harness.derivation) };
   }
 
   const statusOf = (store: { artifactsOf(): Map<string, { status: string }> }, id: string) => store.artifactsOf().get(id)?.status;
@@ -441,5 +444,86 @@ describe('UpdateArtifactUseCase derived statuses', () => {
 
     expect(statusOf(store, 'F-7')).toBe('ready');
     expect(statusOf(store, 'F-5')).toBe('backlog');
+  });
+
+  it('should update lane, quickClaim, and quickCommits with history, and enforce claim and lane change rules', async () => {
+    const { useCase, store, taskFolders } = setupBoard();
+
+    const switched = await useCase.execute('c1', 'T-1', { lane: 'quick' }, ceo);
+    expect(switched).toMatchObject({ ok: true, changed: true, artifact: { lane: 'quick' } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([{ field: 'lane', from: 'full', to: 'quick' }]);
+
+    expect(await useCase.execute('c1', 'T-1', { lane: 'quick' }, ceo)).toMatchObject({ ok: true, changed: false });
+    expect(await useCase.execute('c1', 'F-3', { lane: 'quick' }, ceo)).toEqual({ ok: false, error: 'Only tasks have a lane.' });
+
+    expect(await useCase.execute('c1', 'T-1', { quickClaim: { baseHead: 'blocked' } }, ceo)).toEqual({
+      ok: false,
+      error: 'Only the server can change a quick-lane project claim directly.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { quickClaim: { baseHead: 'blocked' } }, { kind: 'user', channel: 'web' })).toEqual({
+      ok: false,
+      error: 'Only the server can change a quick-lane project claim directly.',
+    });
+
+    const claimed = await useCase.execute('c1', 'T-1', { quickClaim: { baseHead: 'abc123' } }, { kind: 'system' });
+    expect(claimed).toMatchObject({ ok: true, changed: true, artifact: { quickClaim: { baseHead: 'abc123' } } });
+
+    expect(await useCase.execute('c1', 'T-1', { status: 'cancelled' }, ceo)).toEqual({
+      ok: false,
+      error: 'Cannot change the status of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { lane: 'full' }, ceo)).toEqual({
+      ok: false,
+      error: 'Cannot change the lane of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { projectName: 'web' }, { kind: 'user', channel: 'web' })).toEqual({
+      ok: false,
+      error: 'Cannot change the project of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+
+    const userReleasedStatus = await useCase.execute('c1', 'T-1', { status: 'cancelled' }, { kind: 'user', channel: 'web' });
+    expect(userReleasedStatus).toMatchObject({ ok: true, changed: true, artifact: { status: 'cancelled', quickClaim: null } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([
+      { field: 'quick_claim', from: 'abc123', to: 'none' },
+      { field: 'status', from: 'backlog', to: 'cancelled' },
+    ]);
+
+    await useCase.execute('c1', 'T-1', { status: 'ready', quickClaim: { baseHead: 'def456' } }, { kind: 'system' });
+    const userReleasedLane = await useCase.execute('c1', 'T-1', { lane: 'full' }, { kind: 'user', channel: 'web' });
+    expect(userReleasedLane).toMatchObject({ ok: true, changed: true, artifact: { lane: 'full', quickClaim: null } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([
+      { field: 'quick_claim', from: 'def456', to: 'none' },
+      { field: 'lane', from: 'quick', to: 'full' },
+    ]);
+
+    await useCase.execute('c1', 'T-1', { lane: 'quick' }, ceo);
+    await useCase.execute('c1', 'T-1', { quickClaim: { baseHead: 'ghi789' } }, { kind: 'system' });
+    const released = await useCase.execute('c1', 'T-1', { quickClaim: null }, { kind: 'system' });
+    expect(released).toMatchObject({ ok: true, changed: true, artifact: { quickClaim: null } });
+
+    await useCase.execute('c1', 'T-1', { status: 'in_progress' }, ceo);
+    expect(await useCase.execute('c1', 'T-1', { lane: 'full' }, ceo)).toEqual({ ok: false, error: 'Cannot change the lane while the task is in progress.' });
+
+    const committed = await useCase.execute('c1', 'T-1', { quickCommits: ['aaa111', 'bbb222', 'aaa111'] }, { kind: 'system' });
+    expect(committed).toMatchObject({ ok: true, changed: true, artifact: { quickCommits: ['aaa111', 'bbb222'] } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([{ field: 'quick_commits', from: 'none', to: 'aaa111, bbb222' }]);
+    expect(await useCase.execute('c1', 'T-1', { quickCommits: [] }, { kind: 'system' })).toMatchObject({ ok: true, changed: true, artifact: { quickCommits: [] } });
+
+    await useCase.execute('c1', 'T-1', { quickCommits: ['aaa111'], status: 'ready' }, { kind: 'system' });
+    expect(await useCase.execute('c1', 'T-1', { lane: 'full' }, ceo)).toEqual({ ok: false, error: 'Cannot switch to the full lane: this quick task already has recorded commits.' });
+
+    await useCase.execute('c1', 'T-2', { status: 'in_review' }, ceo);
+    expect(await useCase.execute('c1', 'T-2', { lane: 'quick' }, ceo)).toEqual({ ok: false, error: 'A task can switch to the quick lane only while it is in backlog or ready.' });
+
+    await useCase.execute('c1', 'T-2', { status: 'ready', branch: 'feat/t-2' }, ceo);
+    expect(await useCase.execute('c1', 'T-2', { lane: 'quick' }, ceo)).toEqual({ ok: false, error: 'Cannot switch to the quick lane: this task already has a branch, pull request, or task folder.' });
+
+    await useCase.execute('c1', 'T-2', { branch: null }, ceo);
+    taskFolders.existing.add(taskFolders.resolvePath('c1', 'T-2'));
+    expect(await useCase.execute('c1', 'T-2', { lane: 'quick' }, ceo)).toEqual({ ok: false, error: 'Cannot switch to the quick lane: this task already has a branch, pull request, or task folder.' });
+
+    const heldTask = store.artifactsOf().get('T-2')!;
+    await store.transaction('c1', tx => tx.save({ ...heldTask, assignee: { role: 'DEVELOPER', roleName: 'Dev', delegationId: 'd1', since: ARTIFACT_AT } }));
+    expect(await useCase.execute('c1', 'T-2', { lane: 'quick' }, ceo)).toEqual({ ok: false, error: 'Cannot change the lane while an agent is working on the task.' });
   });
 });

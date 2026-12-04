@@ -319,4 +319,22 @@ describe('ArtifactBoard', () => {
     await pick(user, 'Cards', 'Task cards');
     expect(screen.queryByRole('listitem', { name: 'F-2 Reports' })).not.toBeInTheDocument();
   });
+
+  it('should show a Quick change badge on quick tasks in list and kanban views, and not on full tasks or features', async () => {
+    const user = userEvent.setup();
+    const board = [
+      summary({ id: 'F-1', type: 'feature', title: 'Login' }),
+      summary({ id: 'T-1', title: 'Button color', lane: 'quick', status: 'ready' }),
+      summary({ id: 'T-2', title: 'Full task', lane: 'full', status: 'ready' }),
+    ];
+    openBoard(board);
+
+    expect(screen.getAllByText('Quick change')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Kanban' }));
+    const quickCard = within(screen.getByRole('region', { name: 'Ready' })).getByRole('listitem', { name: 'T-1 Button color', hidden: true });
+    const fullCard = within(screen.getByRole('region', { name: 'Ready' })).getByRole('listitem', { name: 'T-2 Full task', hidden: true });
+    expect(within(quickCard).getByText('Quick change')).toBeInTheDocument();
+    expect(within(fullCard).queryByText('Quick change')).not.toBeInTheDocument();
+  });
 });

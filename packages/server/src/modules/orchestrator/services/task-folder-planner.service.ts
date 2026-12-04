@@ -33,7 +33,7 @@ export class TaskFolderPlannerService {
     }
     const available = await this.taskFolders.listRepositories(projectName);
     const artifact = await this.artifacts.get(conversationId, artifactId);
-    if (available.length === 0 || artifact?.type !== 'task') {
+    if (available.length === 0 || artifact?.type !== 'task' || artifact.lane === 'quick') {
       return undefined;
     }
     const touched = [...new Set(artifact.pullRequests.map(link => link.repository))].filter(repository => available.includes(repository));

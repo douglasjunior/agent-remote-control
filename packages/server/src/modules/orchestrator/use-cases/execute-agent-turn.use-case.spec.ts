@@ -15,7 +15,9 @@ import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/creat
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
+import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentSession } from '../models/agent-session.model.js';
 import type { AgentProfileSettings, AgentSettings } from '../models/agent-settings.model.js';
 import type { ConversationTurn } from '../models/conversation-turn.model.js';
@@ -55,6 +57,7 @@ import { DelegationValidatorService } from '../services/delegation-validator.ser
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from '../services/question-timeout-config.service.js';
+import { QuickLaneService } from '../services/quick-lane.service.js';
 import { SteeringSupportService } from '../services/steering-support.service.js';
 import { TaskFolderPlannerService } from '../services/task-folder-planner.service.js';
 import { TeamProfilesService } from '../services/team-profiles.service.js';
@@ -81,6 +84,7 @@ import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunDelegationUseCase } from './run-delegation.use-case.js';
 import { StopArtifactWorkUseCase } from './stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './transcribe-audio-attachments.use-case.js';
+import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
 
 
 class StubAgentRegistryPort implements IAgentRegistryPort {
@@ -162,6 +166,7 @@ describe('ExecuteAgentTurnUseCase', () => {
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
   let taskFolders: StubTaskFoldersPort;
+  let projectGit: StubProjectGitPort;
   let parallelDevelopers: boolean;
   let steeringSupport: SteeringSupportService;
 
@@ -180,6 +185,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     agentRegistry = new StubAgentRegistryPort();
     workspacePort = new StubWorkspacePort();
     taskFolders = new StubTaskFoldersPort();
+    projectGit = new StubProjectGitPort();
     delegationDetector = new DelegationDetectorService(new QuestionParserService());
 
     let createCount = 0;
@@ -206,7 +212,9 @@ describe('ExecuteAgentTurnUseCase', () => {
     const projectSettings = new StubProjectSettingsPort();
     const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
     const previewKit = createPreviewKit();
-    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort, previewKit.show);
+    const quickLane = new QuickLaneService(artifacts, projectGit, agentRegistry);
+    const undoQuickTask = new UndoQuickTaskUseCase(artifacts, projectGit, runtime);
+    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort, previewKit.show, undoQuickTask);
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);
     const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);
@@ -220,7 +228,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       preferencesStore,
       fileSystem,
       delegationDetector,
-      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders), slots),
+      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders), slots, quickLane),
       runtime,
       new AgentProtocolService(),
       agentRound,
@@ -231,7 +239,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       audioTranscription,
       agentQuestions,
       runAgentRequests,
-      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders, slots),
+      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders, slots, quickLane),
       new RetryCeoRoundUseCase(agentRegistry, turnRetry, new TurnRetryConfigService(new StubRuntimeSettings(() => ({ TURN_RETRY_BASE_DELAY_MS: retryPolicy.baseDelayMs, TURN_RETRY_MAX_DELAY_MS: retryPolicy.maxDelayMs, TURN_RETRY_MAX_TOTAL_MS: retryPolicy.maxTotalMs })))),
     );
   };
@@ -7471,6 +7479,277 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(result).toMatchObject({ status: 'completed', response: 'Anotado.' });
       expect(stubAgentPort.promptCalls[1]).toContain('Your last response had only requests');
+    });
+
+    describe('quick lane', () => {
+      beforeEach(() => {
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'DEVELOPER') {
+            return {
+              project: 'required',
+              sessionMode: 'overridable',
+              artifact: 'required',
+              worktree: 'task',
+              parallelTasks: true,
+              statusFlow: { from: ['ready', 'in_progress', 'changes_requested'], start: 'in_progress', verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' } },
+              quickStatusFlow: { from: ['ready', 'in_progress'], start: 'in_progress', incomplete: 'INCOMPLETE', verdicts: { DONE: 'done', TOO_BIG: 'ready', INCOMPLETE: 'in_progress' } },
+            };
+          }
+          if (role === 'CODE_REVIEWER') {
+            return {
+              project: 'required',
+              sessionMode: 'overridable',
+              readOnly: true,
+              artifact: 'required',
+              worktree: 'task',
+              needsReviewableWork: true,
+              statusFlow: { from: ['in_review'], verdicts: { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested' } },
+            };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+      });
+
+      const seedQuick = (id = 'T-1', overrides: Record<string, unknown> = {}) => {
+        seed({ id, projectName: 'my-app', lane: 'quick', status: 'ready', ...overrides });
+      };
+
+      it('should reject delegating a quick task to roles without quickStatusFlow with per-role messages', async () => {
+        seedQuick('T-1');
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'PRODUCT_OWNER') {
+            return { project: 'optional', sessionMode: 'overridable', artifact: 'required', asksUser: true, refines: 'business', statusFlow: { from: ['backlog'], verdicts: { READY: 'ready' } } };
+          }
+          if (role === 'CODE_REVIEWER') {
+            return { project: 'required', sessionMode: 'overridable', readOnly: true, artifact: 'required', worktree: 'task', needsReviewableWork: true, statusFlow: { from: ['in_review'], verdicts: { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested' } } };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="CODE_REVIEWER" summary="Review" artifact="T-1">Review T-1</delegate>',
+          'Switched to full.',
+        ];
+        const first = await useCase.execute(turnRequest());
+        expect(first.status).toBe('completed');
+        expect(stubAgentPort.promptCalls[1]).toContain('T-1 is a quick task, so CODE_REVIEWER does not work on it. Switch T-1 to the full lane or create a separate review task.');
+
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'CODE_REVIEWER') {
+            return { project: 'optional', sessionMode: 'overridable', artifact: 'required', asksUser: true, refines: 'business', statusFlow: { from: ['backlog'], verdicts: { READY: 'ready' } } };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="CODE_REVIEWER" summary="Refine" artifact="T-1">Refine T-1</delegate>',
+          'No refinement needed.',
+        ];
+        const second = await useCase.execute(turnRequest());
+        expect(second.status).toBe('completed');
+        expect(stubAgentPort.promptCalls[3]).toContain('T-1 is a quick task and needs no business refinement. Delegate it directly to the developer, or switch T-1 to the full lane if it needs planning.');
+      });
+
+      it('should reject a quick task when project is not a repo, dirty, or not on default branch', async () => {
+        seedQuick('T-1');
+
+        projectGit.state = { kind: 'not_a_repo' };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Cannot run.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('is not a git repository');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Dirty.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[3]).toContain('has uncommitted changes');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: 'feat/x', defaultBranch: 'main', isOnDefaultBranch: false, dirty: false };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Wrong branch.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[5]).toContain('is on branch "feat/x" instead of its default branch "main"');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: null, defaultBranch: null, isOnDefaultBranch: false, dirty: false };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Detached.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[7]).toContain('is on detached HEAD instead of its default branch');
+      });
+
+      it('should reject two quick tasks in the same project across conversations or with PARALLEL_DEVELOPERS', async () => {
+        parallelDevelopers = true;
+        seed(
+          { id: 'T-1', projectName: 'my-app', lane: 'quick', status: 'ready' },
+          { id: 'T-2', projectName: 'my-app', lane: 'quick', status: 'ready' },
+        );
+
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>\n<delegate role="DEVELOPER" summary="Two" artifact="T-2">Do T-2</delegate>',
+          'One at a time.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('only one agent that modifies files may work in a folder at a time');
+
+        let releaseOther!: () => void;
+        const otherPort = new StubAgentPort();
+        runtime.registerDelegation('conv-other', {
+          delegationId: 'd-other',
+          role: 'DEVELOPER',
+          roleName: 'Developer Agent',
+          agentInfo: { roleName: 'Developer Agent', agentName: 'stub' },
+          projectName: 'my-app',
+          artifactId: 'T-9',
+          summary: 'Busy',
+          taskSpec: 'Busy',
+          cwd: '/mock/workspace/my-app',
+          startedAt: Date.now(),
+          agentPort: otherPort,
+          turn: new ActiveTurn(otherPort),
+          control: new DelegationControl({ runId: 'd-other', summary: 'Busy', contextSince: '2026-01-01T00:00:00.000Z' }),
+          stop: async () => {
+            releaseOther?.();
+          },
+        });
+
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>',
+          'Busy in another conversation.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[3]).toContain('only one agent that modifies files may work in a folder at a time');
+      });
+
+      it('should run quick task in project folder without worktree, record commits, force INCOMPLETE if dirty, and allow re-delegation', async () => {
+        seedQuick('T-1');
+        taskFolders.repositories['my-app'] = ['.'];
+        projectGit.commitsByProject.set('my-app', ['c100', 'c200']);
+        delegateStubPort.mockResponses = ['DONE\nUpdated color.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Color" artifact="T-1">Change green to orange</delegate>',
+          'Done and in preview.',
+        ];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+        expect(taskFolders.prepared).toEqual([]);
+        const task = await artifacts.get('conv-1', 'T-1');
+        expect(task?.status).toBe('done');
+        expect(task?.quickCommits).toEqual(['c100', 'c200']);
+
+        seedQuick('T-2');
+        projectGit.commitsByProject.set('my-app', []);
+        const originalInspect = projectGit.inspect.bind(projectGit);
+        let dirtyAfter = true;
+        let inspectCount = 0;
+        rs.spyOn(projectGit, 'inspect').mockImplementation(async (project) => {
+          inspectCount++;
+          if (dirtyAfter && inspectCount >= 3) {
+            return { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+          }
+          return originalInspect(project);
+        });
+        delegateStubPort.mockResponses = ['DONE\nChanged.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Color" artifact="T-2">Change green to orange</delegate>',
+          'Uncommitted changes left.',
+        ];
+
+        await useCase.execute(turnRequest());
+        expect((await artifacts.get('conv-1', 'T-2'))?.status).toBe('in_progress');
+        expect((await artifacts.get('conv-1', 'T-2'))?.quickClaim).not.toBeNull();
+        expect(stubAgentPort.promptCalls[3]).toContain('verdict="INCOMPLETE"');
+        expect(stubAgentPort.promptCalls[3]).toContain('Project "my-app" still has uncommitted changes, so the task is incomplete. Send the Developer back to finish or revert them, or undo the task.');
+
+        dirtyAfter = false;
+        projectGit.commitsByProject.set('my-app', ['c300']);
+        delegateStubPort.mockResponses = ['DONE\nCommitted.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Finish" artifact="T-2">Finish T-2</delegate>',
+          'Finished.',
+        ];
+        await useCase.execute(turnRequest());
+        const finishedT2 = await artifacts.get('conv-1', 'T-2');
+        expect(finishedT2?.status).toBe('done');
+        expect(finishedT2?.quickClaim).toBeNull();
+        expect(finishedT2?.quickCommits).toEqual(['c300']);
+      });
+
+      it('should handle follow-up run, restored run, and begin failure inside executeRun', async () => {
+        seedQuick('T-1');
+        projectGit.commitsByProject.set('my-app', ['c10']);
+        delegateStubPort.mockResponses = ['INCOMPLETE\nNeed more.', 'DONE\nFollow-up.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="First" artifact="T-1">First</delegate>',
+          '<delegate role="DEVELOPER" summary="More" artifact="T-1">Follow-up</delegate>',
+          'All done.',
+        ];
+        const followUpTurn = await useCase.execute(turnRequest());
+        expect(followUpTurn.status).toBe('completed');
+        expect((await artifacts.get('conv-1', 'T-1'))?.quickCommits).toEqual(['c10']);
+        expect((await artifacts.get('conv-1', 'T-1'))?.quickClaim).toBeNull();
+
+        seedQuick('T-2', { status: 'in_progress', quickClaim: { baseHead: 'persisted-base' } });
+        openWorkStore.saved = {
+          ...openWorkStore.saved,
+          'conv-1': [
+            {
+              id: 'w-quick',
+              role: 'DEVELOPER',
+              roleName: 'Developer Agent',
+              projectName: 'my-app',
+              artifactId: 'T-2',
+              summary: 'Resume',
+              taskSpec: 'Finish T-2',
+              cwd: '/mock/workspace/my-app',
+              round: 1,
+              root: false,
+            },
+          ],
+        };
+        await openWork.load();
+        projectGit.commitsByProject.set('my-app', ['c20']);
+        delegateStubPort.mockResponses = ['DONE\nResumed.'];
+        stubAgentPort.mockResponses = ['Resumed done.'];
+        const resumed = await useCase.resume('w-quick', turnRequest({ resumable: true }));
+        expect(resumed.status).toBe('completed');
+        expect((await artifacts.get('conv-1', 'T-2'))?.quickCommits).toEqual(['c20']);
+
+        seedQuick('T-3');
+        let inspectCalls = 0;
+        const origInspect = projectGit.inspect.bind(projectGit);
+        rs.spyOn(projectGit, 'inspect').mockImplementation(async (project) => {
+          inspectCalls++;
+          if (inspectCalls === 2) {
+            return { kind: 'not_a_repo' };
+          }
+          return origInspect(project);
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="T3" artifact="T-3">Do T-3</delegate>',
+          'Repo gone.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls.at(-1)).toContain('is not a git repository');
+      });
+
+      it('should not claim during validation when a sibling fails, and should run settle in finally on failure', async () => {
+        seedQuick('T-1');
+        seedQuick('T-2', { projectName: 'missing-app' });
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>\n<delegate role="DEVELOPER" summary="Two" artifact="T-2">Do T-2</delegate>',
+          'Fixed.',
+        ];
+
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('does not exist');
+        expect((await artifacts.get('conv-1', 'T-1'))?.quickClaim).toBeNull();
+
+        rs.spyOn(delegateStubPort, 'prompt').mockRejectedValueOnce(new Error('agent crashed'));
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>',
+          'Failed.',
+        ];
+        await useCase.execute(turnRequest());
+        expect((await artifacts.get('conv-1', 'T-1'))?.status).toBe('in_progress');
+        expect((await artifacts.get('conv-1', 'T-1'))?.quickClaim).not.toBeNull();
+      });
     });
   });
 });

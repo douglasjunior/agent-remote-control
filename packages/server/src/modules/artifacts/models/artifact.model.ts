@@ -5,10 +5,12 @@ import type {
   PULL_REQUEST_STATES,
   REFINEMENT_KINDS,
   REFINEMENT_STATES,
+  TASK_LANES,
 } from '../constants/artifact-catalog.constant.js';
 
 
 export type ArtifactType = (typeof ARTIFACT_TYPES)[number];
+export type TaskLane = (typeof TASK_LANES)[number];
 export type ArtifactStatus = (typeof ARTIFACT_STATUSES)[number];
 export type ArtifactSection = (typeof ARTIFACT_SECTIONS)[number];
 export type RefinementKind = (typeof REFINEMENT_KINDS)[number];
@@ -62,11 +64,16 @@ export type ArtifactHistoryEvent = {
 
 export type ArtifactSections = Partial<Readonly<Record<ArtifactSection, string>>>;
 
+export type QuickClaim = {
+  readonly baseHead: string;
+};
+
 export type Artifact = {
   readonly id: string;
   readonly type: ArtifactType;
   readonly title: string;
   readonly status: ArtifactStatus;
+  readonly lane: TaskLane;
   readonly parentId: string | null;
   /** The one project folder of the workspace root a task works in, always one of its feature's `projectNames`; `null` for a feature. */
   readonly projectName: string | null;
@@ -76,6 +83,8 @@ export type Artifact = {
   readonly refinement: ArtifactRefinement;
   readonly assignee: ArtifactAssignee | null;
   readonly branch: string | null;
+  readonly quickClaim: QuickClaim | null;
+  readonly quickCommits: readonly string[];
   readonly pullRequests: readonly PullRequestLink[];
   readonly sections: ArtifactSections;
   readonly history: readonly ArtifactHistoryEvent[];
@@ -96,6 +105,7 @@ export type ArtifactFilter = {
 export type CreateArtifactInput = {
   readonly type: ArtifactType;
   readonly title: string;
+  readonly lane?: TaskLane;
   readonly parentId?: string | null;
   /** The project of a task; a task under a feature may leave it out only when the feature has a single project. */
   readonly projectName?: string;
@@ -125,6 +135,7 @@ export type PullRequestInput = {
 export type ArtifactChanges = {
   readonly title?: string;
   readonly status?: ArtifactStatus;
+  readonly lane?: TaskLane;
   readonly parentId?: string | null;
   /** Moves a task to another project, which stays one of its feature's. */
   readonly projectName?: string;
@@ -134,6 +145,8 @@ export type ArtifactChanges = {
   readonly sections?: readonly SectionChange[];
   readonly refinement?: Partial<ArtifactRefinement>;
   readonly branch?: string | null;
+  readonly quickClaim?: QuickClaim | null;
+  readonly quickCommits?: readonly string[];
   /** Added, or updated when a link with the same URL exists. */
   readonly pullRequests?: readonly PullRequestInput[];
   /** Why the change was made, kept in the history. */

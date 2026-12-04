@@ -205,7 +205,13 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('A new request joins an open artifact that still allows it (`backlog`, `ready`, or `changes_requested` for a correction)');
       expect(CEO_SYSTEM_PROMPT).toContain('Otherwise create a task, or a feature for an initiative');
       expect(CEO_SYSTEM_PROMPT).toContain('`business_refinement="pending"` when what to build or why is open, `design_refinement="pending"` when it has screens or interactions whose look and flow are not settled, `technical_refinement="pending"` when how to build it needs planning, every refinement `skipped`');
-      expect(CEO_SYSTEM_PROMPT).toContain('project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped">');
+      expect(CEO_SYSTEM_PROMPT).toContain('project="my-app" lane="full" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped">');
+    });
+
+    it('should explain how to choose the lane and honor user overrides', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('Choose the `lane` per task: `quick` only for visual tweaks');
+      expect(CEO_SYSTEM_PROMPT).toContain('"no worktree", "just do it", or "quick" force `quick`');
+      expect(CEO_SYSTEM_PROMPT).toContain('"review it" or "test it" force `full`');
     });
 
     it('should let the server move the statuses from the verdicts and keep the user\'s own', () => {
@@ -219,13 +225,23 @@ describe('ceo.prompt', () => {
     });
 
     it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('When a task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+      expect(CEO_SYSTEM_PROMPT).toContain('When a full-lane task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
       expect(CEO_SYSTEM_PROMPT).toContain('Only an error routes the task back to be fixed before telling the user');
       expect(CEO_SYSTEM_PROMPT).toContain('if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment');
       expect(CEO_SYSTEM_PROMPT).toContain('Your app is open beside the chat. Shall I save this version?');
       expect(CEO_SYSTEM_PROMPT).toContain('offering to save the remaining tasks without asking each time');
       expect(CEO_SYSTEM_PROMPT).toContain('only after a yes does the agent that merges integrate it into the repository\'s default branch');
       expect(CEO_SYSTEM_PROMPT).toContain('With a standing go-ahead, tell the user the app is open beside the chat (or appearing in a moment), ask nothing, and delegate the save directly to the agent that merges, noting that the user approved it.');
+    });
+
+    it('should handle quick task DONE, TOO_BIG, INCOMPLETE and undo requests', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('When a quick task finishes `DONE` (its status is already `done`), call `<preview_show project="my-app"/>` for that project');
+      expect(CEO_SYSTEM_PROMPT).toContain('never ask "may I save"');
+      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, switch the task to full with `<artifact_update id="T-1" lane="full"/>`');
+      expect(CEO_SYSTEM_PROMPT).toContain('If a quick task ends `INCOMPLETE` (including when uncommitted changes or a branch mismatch left it incomplete)');
+      expect(CEO_SYSTEM_PROMPT).toContain('When the user asks to undo a quick change (done or unfinished), call `<task_undo task="T-1"/>`');
+      expect(CEO_SYSTEM_PROMPT).toContain('If `<task_undo task="T-1"/>` fails, explain why in plain words, send the same task back to the Developer to repair it');
+      expect(CEO_SYSTEM_PROMPT).toContain('tell the user they can also cancel it from the board');
     });
 
     it('should give the artifact requests the CEO uses', () => {
@@ -243,7 +259,7 @@ describe('ceo.prompt', () => {
     });
 
     it('should show the preview of a tested task before asking the user to save', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+      expect(buildCeoSystemPrompt([], 'tags')).toContain('When a full-lane task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
     });
 
     it('should record the commands of a project when the preview has none, with the tags', () => {
@@ -329,7 +345,11 @@ describe('ceo.prompt', () => {
 
     it('should put a fact the task lacks on it with artifact_comment before delegating and call preview_show on tested tasks', () => {
       expect(prompt).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
-      expect(prompt).toContain('When a task becomes `tested`, call `preview_show` for that task first.');
+      expect(prompt).toContain('When a full-lane task becomes `tested`, call `preview_show` for that task first.');
+      expect(prompt).toContain('When a quick task finishes `DONE` (its status is already `done`), call `preview_show` with that project');
+      expect(prompt).toContain('switch the task to full with `artifact_update` with `lane: "full"`');
+      expect(prompt).toContain('When the user asks to undo a quick change (done or unfinished), call `task_undo`');
+      expect(prompt).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
     });
 
     it('should record the commands of a project when the preview has none, with the tool', () => {

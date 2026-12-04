@@ -15,6 +15,7 @@ export class ArtifactPromptFormatterService {
     const parts = [
       `- ${artifact.id} [${artifact.type}] "${artifact.title}"`,
       `status: ${artifact.status}`,
+      ...(artifact.type === 'task' && artifact.lane === 'quick' ? ['lane: quick'] : []),
       this.projectLabel(artifact, 'project'),
       ...(artifact.parentId ? [`parent: ${artifact.parentId}`] : []),
       ...(artifact.dependsOn.length > 0 ? [`depends on: ${artifact.dependsOn.map(id => `${id} (${this.find(all, id)?.status ?? 'deleted'})`).join(', ')}`] : []),
@@ -77,6 +78,7 @@ export class ArtifactPromptFormatterService {
       `# ${artifact.id} · ${artifact.title}`,
       [
         this.statusFact(artifact),
+        ...(artifact.type === 'task' ? [this.laneFact(artifact)] : []),
         this.dependenciesFact(artifact, all),
         this.refinementFact(artifact),
         this.holderFact(artifact),
@@ -97,6 +99,7 @@ export class ArtifactPromptFormatterService {
     const facts = [
       `- Type: ${artifact.type}`,
       this.statusFact(artifact),
+      ...(artifact.type === 'task' ? [this.laneFact(artifact)] : []),
       `- ${this.projectLabel(artifact, 'Project')}`,
       `- Parent: ${this.ancestry(artifact, all)}`,
       this.dependenciesFact(artifact, all),
@@ -104,6 +107,7 @@ export class ArtifactPromptFormatterService {
       this.refinementFact(artifact),
       this.holderFact(artifact),
       this.branchFact(artifact),
+      ...(artifact.quickCommits.length > 0 ? [`- Quick commits: ${artifact.quickCommits.join(', ')}`] : []),
       this.pullRequestsFact(artifact),
       ...(withChildren && children.length > 0 ? [`- Children:\n${children.map(child => `  ${this.summaryLine(child, all)}`).join('\n')}`] : []),
     ];
@@ -132,6 +136,10 @@ export class ArtifactPromptFormatterService {
 
   private statusFact(artifact: Artifact): string {
     return `- Status: ${artifact.status}${lastStatusChange(artifact)?.event.actor.kind === 'user' ? ', set by the user' : ''}`;
+  }
+
+  private laneFact(artifact: Artifact): string {
+    return `- Lane: ${artifact.lane}`;
   }
 
   private dependenciesFact(artifact: Artifact, all: readonly Artifact[]): string {
@@ -173,6 +181,7 @@ export class ArtifactPromptFormatterService {
     return [
       `- ${task.id} [task] "${task.title}"`,
       `status: ${task.status}`,
+      ...(task.lane === 'quick' ? ['lane: quick'] : []),
       ...(task.parentId ? [`feature: ${task.parentId}`] : []),
       this.projectLabel(task, 'project'),
       ...(task.assignee ? [`with: ${task.assignee.role}`] : []),

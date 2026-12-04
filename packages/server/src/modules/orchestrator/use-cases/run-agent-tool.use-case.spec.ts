@@ -8,18 +8,23 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { AgentToolRequestService } from '../services/agent-tool-request.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
+import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { createServedToolSessions, credentialOf } from '../testing/agent-tool-sessions.fixture.js';
+import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunAgentToolUseCase } from './run-agent-tool.use-case.js';
+import { UndoQuickTaskUseCase } from './undo-quick-task.use-case.js';
 
 
 const CONVERSATION = 'c1';
@@ -43,8 +48,21 @@ function setup() {
   const projectSettings = new StubProjectSettingsPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
   const previewKit = createPreviewKit(['my-app']);
-  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, previewKit.show);
   const toolSessions = createServedToolSessions();
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
+  const projectGit = new StubProjectGitPort();
+  const requests = new RunAgentRequestsUseCase(
+    artifacts.service,
+    new AgentRegistryService(),
+    new ArtifactPromptFormatterService(),
+    skills,
+    new AgentRequestParserService(),
+    projects,
+    projectSettings,
+    workspace,
+    previewKit.show,
+    new UndoQuickTaskUseCase(artifacts.service, projectGit, runtime),
+  );
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
     const port = new StubAgentPort();
@@ -279,6 +297,16 @@ describe('RunAgentToolUseCase', () => {
     await expect(useCase.execute(ceo, 'preview_show', { task: 't-99' })).resolves.toEqual({
       status: 'done',
       text: 'Unknown task "T-99"',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'artifact_create', { type: 'task', title: 'Quick tweak', project: 'my-app', lane: 'quick' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('Created task T-4 "Quick tweak"'),
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'task_undo', { task: 'T-4' })).resolves.toEqual({
+      status: 'done',
+      text: 'T-4 has no recorded quick-lane work to undo.',
       isError: true,
     });
   });

@@ -12,7 +12,7 @@ import type {
   ArtifactRemoval,
   CreateArtifactInput,
 } from '../models/artifact.model.js';
-import { IArtifactStorePort } from '../ports/artifact-store.port.js';
+import { IArtifactStorePort, type QuickProjectClaimHolder, type QuickProjectClaimResult } from '../ports/artifact-store.port.js';
 import type { IArtifactsPort } from '../ports/artifacts.port.js';
 import { AssignArtifactUseCase } from '../use-cases/assign-artifact.use-case.js';
 import { CommentOnArtifactUseCase } from '../use-cases/comment-on-artifact.use-case.js';
@@ -75,6 +75,14 @@ export class ArtifactsService implements IArtifactsPort {
 
   release(conversationId: string, id: string, delegationId: string, outcome: string): Promise<void> {
     return this.releaseArtifact.execute(conversationId, id, delegationId, outcome);
+  }
+
+  findQuickProjectClaim(projectName: string): Promise<QuickProjectClaimHolder | undefined> {
+    return this.store.findQuickProjectClaim(projectName);
+  }
+
+  claimQuickProject(conversationId: string, taskId: string, projectName: string, baseHead: string): Promise<QuickProjectClaimResult> {
+    return this.store.claimQuickProject(conversationId, taskId, projectName, baseHead);
   }
 
   onChange(listener: (event: ArtifactChangeEvent) => void): () => void {

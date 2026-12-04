@@ -49,6 +49,7 @@ describe('ArtifactPromptFormatterService', () => {
       [
         '- Type: task',
         '- Status: in_review',
+        '- Lane: full',
         '- Project: shop',
         '- Parent: F-1 "Checkout" (feature)',
         '- Depends on: T-2 "Cart" (done); T-9 (deleted)',
@@ -164,6 +165,7 @@ describe('ArtifactPromptFormatterService', () => {
       '# T-5 · Login',
       '',
       '- Status: changes_requested',
+      '- Lane: full',
       '- Depends on: T-2 "Cart" (done)',
       '- Refinement: business done, design skipped, technical skipped',
       `- With: Developer (DEVELOPER) since ${ARTIFACT_AT}`,
@@ -193,6 +195,14 @@ describe('ArtifactPromptFormatterService', () => {
         '## Technical solution\nUse JWT.',
         `## Comments\n- ${LATE} CODE_REVIEWER: Missing a test.`,
       ].join('\n\n'));
+    });
+    it('should show quick lane and quickCommits in summary, digest and detail', () => {
+      const quick = buildArtifact({ id: 'T-6', title: 'Color tweak', lane: 'quick', status: 'done', quickCommits: ['abc1234', 'def5678'] });
+      const quickOpen = buildArtifact({ id: 'T-7', title: 'Open tweak', lane: 'quick', status: 'in_progress' });
+      expect(formatter.summaryLine(quick, all)).toContain('· lane: quick ·');
+      expect(formatter.digest([quickOpen])).toContain('· lane: quick ·');
+      expect(formatter.detail(quick, all)).toContain('- Lane: quick\n');
+      expect(formatter.detail(quick, all)).toContain('- Quick commits: abc1234, def5678\n');
     });
   });
 });

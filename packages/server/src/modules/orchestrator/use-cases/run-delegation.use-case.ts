@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { IAgentPortFactory } from '../../agent/ports/agent-port-factory.port.js';
 import { type AgentUsage, PromptCancelledError } from '../../agent/ports/agent.port.js';
-import { ARTIFACT_SECTION_TITLES } from '../../artifacts/constants/artifact-catalog.constant.js';
+import { ARTIFACT_SECTION_TITLES, SYSTEM_ACTOR } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { ArtifactStatus } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { statusSetByUserWhileHeld } from '../../artifacts/utils/artifact-status.util.js';
@@ -35,6 +35,7 @@ import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
+import { type QuickLaneEndResult, QuickLaneService, type QuickLaneStart } from '../services/quick-lane.service.js';
 import { UserQuestionQueueService } from '../services/user-question-queue.service.js';
 import { startsNewTaskSession } from '../utils/delegation-session.util.js';
 import { previewForLog } from '../utils/log-preview.util.js';
@@ -124,6 +125,7 @@ export class RunDelegationUseCase {
     private readonly toolSessions: AgentToolSessionsService,
     @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
     private readonly slots: DelegationSlotService,
+    private readonly quickLane: QuickLaneService,
   ) {}
 
   /**
@@ -584,6 +586,33 @@ export class RunDelegationUseCase {
     const costs: AgentPromptCost[] = [];
     const answered = () => costs.length > 0;
     let workingStatus: ArtifactStatus | undefined;
+    let quickStart: QuickLaneStart | undefined;
+    if (artifactId && projectName) {
+      const artifact = await this.artifacts.get(conversationId, artifactId);
+      if (artifact?.type === 'task' && artifact.lane === 'quick') {
+        const begun = await this.quickLane.begin(conversationId, artifactId, projectName, role);
+        if (!begun.ok) {
+          const error = new Error(begun.reason);
+          request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error.message, durationMs: Date.now() - startedAt });
+          const block = this.formatFailedResult(live.session, round, role, projectName, error, {
+            agentInfo: live.agentInfo,
+            ...await this.heldArtifactDetails(conversationId, artifactId),
+          });
+          return { outcome: { kind: 'result', block }, end: 'failed', answered: false };
+        }
+        quickStart = begun.start;
+      }
+    }
+    let endOutcome: DelegationEnd = 'failed';
+    let rawVerdict: string | undefined;
+    let quickFinalized = false;
+    const finalizeQuick = async (outcome: DelegationEnd, verdict?: string): Promise<QuickLaneEndResult | undefined> => {
+      if (!quickStart || quickFinalized) {
+        return undefined;
+      }
+      quickFinalized = true;
+      return this.quickLane.settle(quickStart, { outcome, rawVerdict: verdict });
+    };
     try {
       if (artifactId) {
         workingStatus = await this.delegationStatus.start(conversationId, artifactId, role);
@@ -604,41 +633,58 @@ export class RunDelegationUseCase {
         usage,
         durationMs,
       });
-      const verdict = artifactId ? await this.delegationStatus.finish(conversationId, artifactId, role, response, workingStatus) : undefined;
-      const block = buildAgentResult(role, projectName, verdict?.closesStep ? this.receiptOf(response, role, artifactId!) : response, {
+      endOutcome = 'finished';
+      rawVerdict = artifactId ? await this.delegationStatus.parseVerdict(conversationId, artifactId, role, response) : undefined;
+      const quickEnd = await finalizeQuick('finished', rawVerdict);
+      const verdict = artifactId
+        ? await this.delegationStatus.finish(conversationId, artifactId, role, response, workingStatus, quickEnd?.effectiveVerdict)
+        : undefined;
+      const body = verdict?.closesStep ? this.receiptOf(response, role, artifactId!) : response;
+      const block = buildAgentResult(role, projectName, body, {
         agentInfo: live.agentInfo,
         ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
         ...(verdict ? { verdict: verdict.verdict } : {}),
+        ...(quickEnd?.issue ? { quickLaneIssue: quickEnd.issue } : {}),
       });
       return { outcome: { kind: 'result', block }, end: 'finished', answered: answered() };
     } catch (error) {
       const durationMs = Date.now() - startedAt;
-      // Closing a replaced agent's session can surface as any error, none of which is a failure of its task.
       if (this.replacedDelegations.has(live)) {
+        endOutcome = 'replaced';
+        await finalizeQuick('replaced');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         return { outcome: { kind: 'replaced' }, end: 'replaced', answered: answered() };
       }
       if (live.stopReason !== undefined) {
+        endOutcome = 'stopped';
+        const quickEnd = await finalizeQuick('stopped');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         this.logger.log(`[Delegation Stopped] Conversation=${conversationId}, Round=${round}, Role=${role}: ${live.stopReason}`);
         const block = buildAgentResult(role, projectName, live.stopReason, {
           agentInfo: live.agentInfo,
           status: 'stopped',
           ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
+          ...(quickEnd?.issue ? { quickLaneIssue: quickEnd.issue } : {}),
         });
         return { outcome: { kind: 'result', block }, end: 'stopped', answered: answered() };
       }
       if (isPromptCancellation(error)) {
+        endOutcome = 'cancelled';
+        await finalizeQuick('cancelled');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         this.conversationRuntime.addCeoNotice(conversationKey, `${describeDelegation(role, live.projectName, run.taskSpec)} was stopped before finishing.`);
         return { outcome: { kind: 'cancelled', reason: error }, end: 'cancelled', answered: answered() };
       }
+      const quickEnd = await finalizeQuick('failed');
       request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error instanceof Error ? error.message : String(error), durationMs });
       const block = this.formatFailedResult(live.session, round, role, projectName, error, {
         agentInfo: live.agentInfo,
         ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
+        ...(quickEnd?.issue ? { quickLaneIssue: quickEnd.issue } : {}),
       });
       return { outcome: { kind: 'result', block }, end: 'failed', answered: answered() };
+    } finally {
+      await finalizeQuick(endOutcome, rawVerdict);
     }
   }
 
@@ -790,7 +836,7 @@ export class RunDelegationUseCase {
   private async prepareTaskFolder(plan: TaskFolderPlan, artifactId: string | undefined, conversationId: string): Promise<string | undefined> {
     const folder = await this.taskFolders.prepare(plan.request);
     if (plan.recordsBranch && artifactId) {
-      const recorded = await this.artifacts.update(conversationId, artifactId, { branch: folder.branch }, { kind: 'system' });
+      const recorded = await this.artifacts.update(conversationId, artifactId, { branch: folder.branch }, SYSTEM_ACTOR);
       if (!recorded.ok) {
         this.logger.warn(`[Task Branch Not Recorded] ${artifactId}: ${recorded.error}`);
       }

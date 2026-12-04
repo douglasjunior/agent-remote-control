@@ -17,6 +17,12 @@ const CONTRACTS: Record<string, DelegationContract> = {
       start: 'in_progress',
       verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' },
     },
+    quickStatusFlow: {
+      from: ['ready', 'in_progress'],
+      start: 'in_progress',
+      incomplete: 'INCOMPLETE',
+      verdicts: { DONE: 'done', TOO_BIG: 'ready', INCOMPLETE: 'in_progress' },
+    },
   },
   CODE_REVIEWER: {
     artifact: 'required',
@@ -332,6 +338,25 @@ describe('DelegationStatusService', () => {
 
       expect(warn).toHaveBeenCalledWith('Could not set T-1 to in_review: refused');
       warn.mockRestore();
+    });
+
+    it('should use quickStatusFlow for quick tasks and apply overrideVerdict', async () => {
+      const { status, service, task } = setup('ready');
+      await service.update('c1', 'T-1', { lane: 'quick' }, { kind: 'system' });
+
+      expect(await status.start('c1', 'T-1', 'DEVELOPER')).toBe('in_progress');
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'in_progress', 'INCOMPLETE')).toEqual({ verdict: 'INCOMPLETE', closesStep: false });
+      expect((await task()).status).toBe('in_progress');
+
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'in_progress')).toEqual({ verdict: 'DONE', closesStep: true });
+      expect((await task()).status).toBe('done');
+
+      await service.update('c1', 'T-1', { status: 'in_progress' }, { kind: 'system' });
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'TOO_BIG\nToo large', 'in_progress')).toEqual({ verdict: 'TOO_BIG', closesStep: true });
+      expect((await task()).status).toBe('ready');
+
+      await service.update('c1', 'T-1', { lane: 'full' }, { kind: 'system' });
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'TOO_BIG', 'ready')).toBeUndefined();
     });
   });
 });

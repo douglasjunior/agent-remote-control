@@ -1,4 +1,4 @@
-import { artifactDetailSchema, refinementKindSchema, refinementStateSchema } from '@agent-remote-control/protocol/artifact';
+import { artifactDetailSchema, DEFAULT_TASK_LANE, refinementKindSchema, refinementStateSchema, taskLaneSchema } from '@agent-remote-control/protocol/artifact';
 import { Injectable } from '@nestjs/common';
 import { basename } from 'node:path';
 import type { EntityManager } from 'typeorm';
@@ -31,12 +31,14 @@ const storedRefinementSchema = z
 
 /** A board file was written when each artifact had a single `projectName`: a feature's becomes its only project. */
 const storedArtifactSchema = artifactDetailSchema
-  .omit({ projectName: true, projectNames: true })
-  .extend({ projectName: z.string(), refinement: storedRefinementSchema })
+  .omit({ projectName: true, projectNames: true, lane: true })
+  .extend({ projectName: z.string(), lane: taskLaneSchema.default(DEFAULT_TASK_LANE), refinement: storedRefinementSchema })
   .transform(({ projectName, ...artifact }) => ({
     ...artifact,
     projectName: artifact.type === 'feature' ? null : projectName,
     projectNames: [projectName],
+    quickClaim: null,
+    quickCommits: [],
   }));
 
 const boardFileSchema = z.object({

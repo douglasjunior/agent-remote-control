@@ -23,6 +23,7 @@ describe('ReleaseTaskFoldersUseCase', () => {
       initial: [buildArtifact({ id: 'T-1', status: 'in_review' }), buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['shop'], projectName: null })],
     }));
     taskFolders = new StubTaskFoldersPort();
+    taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-1'));
     useCase = new ReleaseTaskFoldersUseCase(artifacts, taskFolders);
     useCase.onModuleInit();
   });
@@ -91,5 +92,20 @@ describe('ReleaseTaskFoldersUseCase', () => {
     await useCase.settled();
 
     expect(taskFolders.released).toEqual([]);
+  });
+
+  it('should decide release by whether the task folder exists, regardless of lane', async () => {
+    taskFolders.existing.clear();
+    await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
+    await useCase.settled();
+    expect(taskFolders.released).toEqual([]);
+
+    taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-1'));
+    await artifacts.update(CONVERSATION, 'T-1', { status: 'ready' }, USER);
+    await artifacts.update(CONVERSATION, 'T-1', { lane: 'quick' }, USER);
+    await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
+    await useCase.settled();
+
+    expect(taskFolders.released).toEqual(['conv-1/T-1']);
   });
 });

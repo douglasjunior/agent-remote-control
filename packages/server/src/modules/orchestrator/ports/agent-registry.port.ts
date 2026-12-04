@@ -12,6 +12,11 @@ export interface DelegationStatusFlow {
   readonly verdicts: Readonly<Record<string, ArtifactStatus>>;
 }
 
+export interface QuickDelegationStatusFlow extends DelegationStatusFlow {
+  /** Verdict applied when a quick-lane check forces the task to stay in progress. */
+  readonly incomplete: string;
+}
+
 export interface DelegationContract {
   readonly project?: 'required' | 'optional';
   /** The `session` attribute picks the session of a delegation without an artifact; with one, the task's session is used. */
@@ -36,10 +41,12 @@ export interface DelegationContract {
   readonly refines?: RefinementKind;
   /** Absent, a delegation of the role leaves the status of its task alone. */
   readonly statusFlow?: DelegationStatusFlow;
+  /** Status flow applied when the delegated task has `lane: 'quick'`. */
+  readonly quickStatusFlow?: QuickDelegationStatusFlow;
 }
 
 /** The artifact fields besides the sections; `pull_requests` adds or updates the links of the artifact. */
-export type ArtifactField = 'title' | 'parent' | 'project' | 'depends_on' | 'status' | 'refinement' | 'branch' | 'pull_requests';
+export type ArtifactField = 'title' | 'lane' | 'parent' | 'project' | 'depends_on' | 'status' | 'refinement' | 'branch' | 'pull_requests';
 
 /**
  * What a role may do with the artifacts through its responses:
@@ -50,6 +57,7 @@ export type ArtifactField = 'title' | 'parent' | 'project' | 'depends_on' | 'sta
 export interface ArtifactAccess {
   readonly scope: 'board' | 'tree' | 'task';
   readonly create?: true;
+  readonly undo?: true;
   readonly sections: readonly ArtifactSection[];
   readonly fields: readonly ArtifactField[];
 }

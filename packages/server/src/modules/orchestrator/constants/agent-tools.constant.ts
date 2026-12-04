@@ -14,6 +14,7 @@ export const AGENT_TOOL_NAMES = [
   'project_create',
   'project_set_commands',
   'preview_show',
+  'task_undo',
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

@@ -1,4 +1,5 @@
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { Artifact } from '../models/artifact.model.js';
 import { ArtifactDerivationService } from '../services/artifact-derivation.service.js';
@@ -21,6 +22,7 @@ import { InMemoryArtifactStoreFake } from './in-memory-artifact-store.fake.js';
 export function createArtifactsService(options: { readonly initial?: readonly Artifact[]; readonly conversationId?: string; readonly folders?: readonly string[] } = {}) {
   const store = new InMemoryArtifactStoreFake(options.initial ?? [], options.conversationId);
   const workspace = new StubWorkspacePort(options.folders ?? ['shop', 'web', 'my-app']);
+  const taskFolders = new StubTaskFoldersPort();
   const rules = new ArtifactRulesService();
   const history = new ArtifactHistoryService();
   const events = new ArtifactEventsService();
@@ -28,12 +30,12 @@ export function createArtifactsService(options: { readonly initial?: readonly Ar
   const service = new ArtifactsService(
     store,
     new CreateArtifactUseCase(store, workspace, rules, history, events, derivation),
-    new UpdateArtifactUseCase(store, workspace, rules, history, events, derivation),
+    new UpdateArtifactUseCase(store, workspace, taskFolders, rules, history, events, derivation),
     new CommentOnArtifactUseCase(store, history, events),
     new DeleteArtifactUseCase(store, history, events, derivation),
     new AssignArtifactUseCase(store, history, events, new ArtifactLimitsConfigService(new StubRuntimeSettings())),
     new ReleaseArtifactUseCase(store, history, events),
     events,
   );
-  return { service, store, workspace };
+  return { service, store, workspace, taskFolders };
 }

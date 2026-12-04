@@ -1,6 +1,7 @@
 import { describe, expect, it, rs } from '@rstest/core';
 
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { createArtifactHarness } from '../testing/artifact-harness.js';
 import { buildArtifact } from '../testing/artifact.fixture.js';
 import { AssignArtifactUseCase } from '../use-cases/assign-artifact.use-case.js';
@@ -27,7 +28,7 @@ function setup() {
   const service = new ArtifactsService(
     store,
     new CreateArtifactUseCase(store, workspace, rules, history, events, derivation),
-    new UpdateArtifactUseCase(store, workspace, rules, history, events, derivation),
+    new UpdateArtifactUseCase(store, workspace, new StubTaskFoldersPort(), rules, history, events, derivation),
     new CommentOnArtifactUseCase(store, history, events),
     new DeleteArtifactUseCase(store, history, events, derivation),
     new AssignArtifactUseCase(store, history, events, new ArtifactLimitsConfigService(new StubRuntimeSettings())),

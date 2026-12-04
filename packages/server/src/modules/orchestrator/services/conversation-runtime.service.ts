@@ -204,6 +204,13 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
       Array.from(runtime.activeDelegations.values(), delegation => ({ conversationKey, delegation }))).flat();
   }
 
+  /** The active delegation occupying `projectName` directly (not in a task folder), across all conversations. */
+  findActiveProjectFolderDelegation(projectName: string): ActiveDelegation | undefined {
+    return this.getAllActiveDelegations()
+      .find(({ delegation }) => delegation.projectName === projectName && !delegation.taskFolder)
+      ?.delegation;
+  }
+
   /** The agent kept under `slot`, the role of the agent unless several agents of the role work at once (`DelegationSlotService`). */
   findActiveDelegation(conversationKey: string, slot: string): ActiveDelegation | undefined {
     return this.runtimes.get(conversationKey)?.activeDelegations.get(slot.toUpperCase());

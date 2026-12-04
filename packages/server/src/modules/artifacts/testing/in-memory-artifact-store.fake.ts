@@ -1,6 +1,6 @@
 import { ARTIFACT_ID_PREFIXES } from '../constants/artifact-catalog.constant.js';
 import type { Artifact } from '../models/artifact.model.js';
-import type { ArtifactTransaction, IArtifactStorePort } from '../ports/artifact-store.port.js';
+import type { ArtifactTransaction, IArtifactStorePort, QuickProjectClaimHolder, QuickProjectClaimResult } from '../ports/artifact-store.port.js';
 
 
 type Board = { readonly artifacts: Map<string, Artifact>; readonly counters: Record<string, number> };
@@ -60,6 +60,38 @@ export class InMemoryArtifactStoreFake implements IArtifactStorePort {
     staged.forEach((artifact, id) => board.artifacts.set(id, artifact));
     Object.assign(board.counters, counters);
     return result;
+  }
+
+  async findQuickProjectClaim(projectName: string): Promise<QuickProjectClaimHolder | undefined> {
+    for (const [ownerConversation, board] of this.boards) {
+      for (const artifact of board.artifacts.values()) {
+        if (artifact.projectName === projectName && artifact.quickClaim !== null) {
+          return { conversationId: ownerConversation, taskId: artifact.id, baseHead: artifact.quickClaim.baseHead };
+        }
+      }
+    }
+    return undefined;
+  }
+
+  async claimQuickProject(
+    conversationId: string,
+    taskId: string,
+    projectName: string,
+    baseHead: string,
+  ): Promise<QuickProjectClaimResult> {
+    const existing = await this.findQuickProjectClaim(projectName);
+    if (existing) {
+      if (existing.conversationId === conversationId && existing.taskId === taskId) {
+        return { ok: true, claim: { baseHead: existing.baseHead }, alreadyHeld: true };
+      }
+      return { ok: false, holder: existing };
+    }
+    const targetBoard = this.board(conversationId);
+    const target = targetBoard.artifacts.get(taskId);
+    if (target) {
+      targetBoard.artifacts.set(taskId, { ...target, quickClaim: { baseHead } });
+    }
+    return { ok: true, claim: { baseHead }, alreadyHeld: false };
   }
 
   private board(conversationId: string): Board {

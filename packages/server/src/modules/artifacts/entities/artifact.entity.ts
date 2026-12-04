@@ -5,6 +5,7 @@ import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 @Entity('artifact')
 @Index('IDX_artifact_status', ['conversationId', 'status'])
 @Index('IDX_artifact_parent', ['conversationId', 'parentId'])
+@Index('UQ_artifact_quick_claim_project', ['projectName'], { unique: true, where: '"quick_claim_base_head" IS NOT NULL' })
 export class ArtifactEntity {
   @PrimaryColumn({ name: 'conversation_id', type: 'text' })
   conversationId: string;
@@ -24,6 +25,9 @@ export class ArtifactEntity {
 
   @Column({ type: 'text' })
   status: string;
+
+  @Column({ type: 'text', default: 'full' })
+  lane: string;
 
   @Column({ name: 'parent_id', type: 'text', nullable: true })
   parentId: string | null;
@@ -47,6 +51,12 @@ export class ArtifactEntity {
 
   @Column({ type: 'text', nullable: true })
   branch: string | null;
+
+  @Column({ name: 'quick_claim_base_head', type: 'text', nullable: true })
+  quickClaimBaseHead: string | null;
+
+  @Column({ name: 'quick_commits', type: 'text', default: '[]' })
+  quickCommits: string;
 
   @Column({ name: 'created_at', type: 'text' })
   createdAt: string;

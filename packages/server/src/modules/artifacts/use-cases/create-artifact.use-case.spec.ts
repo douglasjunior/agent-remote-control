@@ -140,4 +140,15 @@ describe('CreateArtifactUseCase', () => {
 
     expect(store.artifactsOf().get('F-1')?.status).toBe('ready');
   });
+
+  it('should create a quick task with lane quick and default to full, while refusing lane on a feature', async () => {
+    const { useCase } = setup();
+
+    expect(await useCase.execute('c1', { type: 'task', title: 'Color tweak', projectName: 'shop', lane: 'quick' }, user))
+      .toMatchObject({ ok: true, artifact: { lane: 'quick', quickCommits: [] } });
+    expect(await useCase.execute('c1', { type: 'task', title: 'Normal task', projectName: 'shop' }, user))
+      .toMatchObject({ ok: true, artifact: { lane: 'full', quickCommits: [] } });
+    expect(await useCase.execute('c1', { type: 'feature', title: 'Feature', projectNames: ['shop'], lane: 'quick' }, user))
+      .toEqual({ ok: false, error: 'Only tasks have a lane.' });
+  });
 });

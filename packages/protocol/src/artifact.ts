@@ -8,6 +8,11 @@ export const ARTIFACT_TYPES = ['feature', 'task'] as const;
 export const artifactTypeSchema = z.enum(ARTIFACT_TYPES);
 export type ArtifactType = z.infer<typeof artifactTypeSchema>;
 
+export const TASK_LANES = ['full', 'quick'] as const;
+export const DEFAULT_TASK_LANE = 'full' as const;
+export const taskLaneSchema = z.enum(TASK_LANES);
+export type TaskLane = z.infer<typeof taskLaneSchema>;
+
 export const ARTIFACT_STATUSES = [
   'backlog',
   'ready',
@@ -116,6 +121,7 @@ export const artifactSummarySchema = z.object({
   type: artifactTypeSchema,
   title: z.string(),
   status: artifactStatusSchema,
+  lane: taskLaneSchema,
   parentId: z.string().nullable(),
   /** The one project folder of the workspace root a task works in, always one of its feature's `projectNames`; `null` for a feature. */
   projectName: z.string().nullable(),
@@ -147,6 +153,7 @@ const sectionsInputSchema = z.partialRecord(artifactSectionSchema, z.string().ma
 export const artifactCreateInputSchema = z.object({
   type: artifactTypeSchema,
   title: titleSchema,
+  lane: taskLaneSchema.optional(),
   parentId: z.string().nullable().optional(),
   /** The project of a task; a task under a feature may leave it out only when the feature has a single project. */
   projectName: z.string().optional(),
@@ -162,6 +169,7 @@ export type ArtifactCreateInput = z.infer<typeof artifactCreateInputSchema>;
 export const artifactUpdateInputSchema = z.object({
   title: titleSchema.optional(),
   status: artifactStatusSchema.optional(),
+  lane: taskLaneSchema.optional(),
   parentId: z.string().nullable().optional(),
   /** Moves a task to another project of its feature. */
   projectName: z.string().optional(),

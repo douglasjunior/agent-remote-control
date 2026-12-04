@@ -44,6 +44,9 @@ export class ReleaseTaskFoldersUseCase implements OnModuleInit, OnModuleDestroy 
     }
     const id = gone ? event.id : event.artifact.id;
     try {
+      if (!(await this.taskFolders.exists(event.conversationId, id))) {
+        return;
+      }
       const released = await this.taskFolders.release(event.conversationId, id);
       if (released.kept.length > 0) {
         this.logger.warn(`[Task Folder Kept] Conversation=${event.conversationId}, Folder=${id}: ${released.kept.join('; ')}`);

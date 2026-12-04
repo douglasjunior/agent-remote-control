@@ -19,13 +19,13 @@ describe('developer.prompt', () => {
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('The task opens your prompt in a `[DELEGATED_ARTIFACT]` block');
   });
 
-  it('should make the notes it records part of the deliverable for the reviewer and the tester', () => {
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain('a reviewer with no memory of this session judges the branch against the task, and a tester runs it');
+  it('should make the notes it records part of the deliverable for whoever inspects or tests later', () => {
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain('Anyone inspecting or testing your work later starts from what you record on the task');
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('those notes are part of the deliverable');
   });
 
   it('should fix the findings of the review or the test report when the task comes back', () => {
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain('fix the findings in its `review_findings` or `test_report` section');
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain('fix findings in `review_findings` or `test_report`');
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('append what you fixed and how (`mode="append"`)');
   });
 
@@ -119,10 +119,10 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('A pull request that cannot be opened (no hosting provider, no tooling for it) does not make the work incomplete');
     });
 
-    it('should start the answer with DONE or INCOMPLETE on a line of its own', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('starting with the verdict on a line of its own');
-      expect(DEVELOPER_SYSTEM_PROMPT).toMatch(/starting with the verdict on a line of its own, written exactly as shown (here|above), in English whatever the language of the rest/);
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, pushed when there is a remote, and its checks passed.');
+    it('should start the answer with DONE, TOO_BIG or INCOMPLETE on a line of its own', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Start your answer with the verdict on a line of its own, written exactly as shown here, in English whatever the language of the rest');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, its checks passed, and any required push is done.');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`TOO_BIG` (Quick Lane only)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`INCOMPLETE`: only when something outside your reach stops you');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('work you can still do yourself is not a reason to stop');
     });
@@ -146,11 +146,19 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
     });
 
-    it('should carry the checks, the push and the record with the verdict words', () => {
-      expect(DEVELOPER_REENTRY_NOTE).toContain('finish it in this turn on its branch, then push and update its pull request, stopping early only for a blocker outside your reach');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Run the checks of the files you change while you work, and the full checks of the affected packages before the verdict; the commands are in the `Checks:` line of the notes.');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Record the branch, the pull request and the implementation notes on the task');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE or INCOMPLETE');
+    it('should carry the Full Lane and Quick Lane rules with the verdict words', () => {
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Full Lane (`Lane: full`): finish on its branch in the task folder');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Quick Lane (`Lane: quick`): work directly in the project folder on its default branch');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('run scoped checks while working and full checks of affected packages before the verdict (commands in `Checks:`)');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task in the same final response as your answer');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Quick Lane) TOO_BIG');
+    });
+
+    it('should include the Quick Lane section in the system prompt', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Quick Lane');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('revert your own edits so `git status` is clean, and answer `TOO_BIG`');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('commit on the current branch with a message that names the task id');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Never leave uncommitted changes');
     });
   });
 
@@ -167,14 +175,14 @@ describe('developer.prompt', () => {
     });
 
     it('should record the branch, the pull request and the notes with artifact_update before the answer', () => {
-      expect(prompt).toContain('1. Record the work on the task with `artifact_update` before you answer: the branch, the pull request');
+      expect(prompt).toContain('Record on the task with `artifact_update` before you answer: the branch, the pull request');
       expect(prompt).toContain('the `implementation_notes` section. The notes say what you changed and why');
       expect(prompt).toContain('append what you fixed and how rather than replacing the notes');
       expect(prompt).not.toContain('<artifact_');
     });
 
-    it('should open the answer with the verdict that follows the record', () => {
-      expect(prompt).toContain('2. Then write your answer to the coordinator, starting with the verdict on a line of its own, written exactly as shown here, in English');
+    it('should open the answer with the verdict in the Finishing section', () => {
+      expect(prompt).toContain('### Finishing\nStart your answer with the verdict on a line of its own, written exactly as shown here, in English');
       expect(prompt).toContain('`DONE`: everything the task asks is committed');
     });
 
@@ -187,9 +195,9 @@ describe('developer.prompt', () => {
 
     it('should name the tools in the re-entry note with the verdict words', () => {
       expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('on the task with `artifact_update`, then write your answer');
-      expect(note).toContain('the commands are in the `Checks:` line of the notes');
-      expect(note).toContain('written exactly as shown, in English: DONE or INCOMPLETE');
+      expect(note).toContain('Record your work on the task with `artifact_update`, then write your answer');
+      expect(note).toContain('(commands in `Checks:`)');
+      expect(note).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Quick Lane) TOO_BIG');
       expect(note).not.toContain('<skill_read');
     });
   });

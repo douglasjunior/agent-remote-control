@@ -1,5 +1,6 @@
 import { UNSET_LABEL } from '../constants/unset-label.constant.js';
 import type { TurnAgentInfo } from '../models/turn-agent-info.model.js';
+import type { QuickLaneIssue } from '../services/quick-lane.service.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
 
@@ -18,7 +19,22 @@ export type AgentResultDetails = {
   readonly artifactStatus?: string;
   /** The user set that status while the agent worked, which makes it their decision. */
   readonly artifactStatusByUser?: boolean;
+  /** Structured server-side issue on a quick-lane delegation (uncommitted changes, branch drift, or git error). */
+  readonly quickLaneIssue?: QuickLaneIssue;
 };
+
+function formatQuickLaneIssue(issue: QuickLaneIssue): string {
+  switch (issue.kind) {
+    case 'uncommitted_changes':
+      return `Project "${issue.projectName}" still has uncommitted changes, so the task is incomplete. Send the Developer back to finish or revert them, or undo the task.`;
+    case 'wrong_branch':
+      return `Project "${issue.projectName}" is on ${issue.actualBranch ? `branch "${issue.actualBranch}"` : 'detached HEAD'} instead of "${issue.expectedBranch}", so the task is incomplete.`;
+    case 'git_error':
+      return `Could not verify the commits in project "${issue.projectName}" (${issue.message}), so the task is incomplete.`;
+    case 'commits_remaining':
+      return `Project "${issue.projectName}" still has commits recorded for this task, so it cannot be switched away. Send the Developer back or undo the task.`;
+  }
+}
 
 /** The block that hands an agent's output to the CEO. */
 export function buildAgentResult(
@@ -36,5 +52,8 @@ export function buildAgentResult(
     ? ` agent="${escapeTagAttribute(agentInfo.agentName)}" model="${escapeTagAttribute(agentInfo.modelName ?? UNSET_LABEL)}" effort="${escapeTagAttribute(agentInfo.effortName ?? UNSET_LABEL)}"`
     : '';
   const status = details.status ? ` status="${details.status}"` : '';
-  return `<agent_result role="${role}"${project}${artifact}${config}${status}>\n${body}\n</agent_result>`;
+  const content = details.quickLaneIssue
+    ? [body, formatQuickLaneIssue(details.quickLaneIssue)].filter(Boolean).join('\n\n')
+    : body;
+  return `<agent_result role="${role}"${project}${artifact}${config}${status}>\n${content}\n</agent_result>`;
 }

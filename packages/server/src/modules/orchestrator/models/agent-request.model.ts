@@ -6,6 +6,7 @@ import type {
   ArtifactType,
   PullRequestInput,
   SectionChange,
+  TaskLane,
 } from '../../artifacts/models/artifact.model.js';
 
 import type { AgentInterface } from './agent-interface.model.js';
@@ -29,6 +30,7 @@ export type AgentRequest =
     readonly ref?: string;
     readonly type: ArtifactType;
     readonly title: string;
+    readonly lane?: TaskLane;
     readonly parent?: string | null;
     /** The project of a task. */
     readonly project?: string;
@@ -43,6 +45,7 @@ export type AgentRequest =
     readonly id: string;
     readonly title?: string;
     readonly status?: ArtifactStatus;
+    readonly lane?: TaskLane;
     readonly parent?: string | null;
     /** Moves a task to another project of its feature. */
     readonly project?: string;
@@ -79,6 +82,10 @@ export type AgentRequest =
     readonly kind: 'preview_show';
     readonly project?: string;
     readonly task?: string;
+  }
+  | {
+    readonly kind: 'task_undo';
+    readonly task: string;
   }
   /** A tag that could not be read; its reason goes back to the agent among the results. */
   | { readonly kind: 'invalid'; readonly tag: string; readonly reason: string };

@@ -9,6 +9,7 @@ const artifact = {
   type: 'task',
   title: 'Login',
   status: 'in_progress',
+  lane: 'full',
   parentId: 'F-1',
   projectName: 'app',
   projectNames: ['app'],

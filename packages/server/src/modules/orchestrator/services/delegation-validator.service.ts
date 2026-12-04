@@ -17,11 +17,12 @@ import { type DelegationResult, DelegationDetectorService } from './delegation-d
 import { DelegationLimitsConfigService } from './delegation-limits-config.service.js';
 import { DelegationSlotService } from './delegation-slot.service.js';
 import { DelegationStatusService } from './delegation-status.service.js';
+import { QuickLaneService } from './quick-lane.service.js';
 import { SteeringSupportService } from './steering-support.service.js';
 import { TaskFolderPlannerService, type TaskFolderTarget } from './task-folder-planner.service.js';
 
 
-type Writer = { readonly role: string; readonly elsewhere: boolean; readonly inResponse?: boolean };
+type Writer = { readonly role: string; readonly slot: string; readonly elsewhere: boolean; readonly inResponse?: boolean };
 
 /** Checks the delegations of a CEO response against the team, the board, the workspace and the agents already running. */
 @Injectable()
@@ -37,6 +38,7 @@ export class DelegationValidatorService {
     private readonly steeringSupport: SteeringSupportService,
     private readonly taskFolderPlanner: TaskFolderPlannerService,
     private readonly slots: DelegationSlotService,
+    private readonly quickLane: QuickLaneService,
   ) {}
 
   /** Reads the CEO response and checks every delegation in it, so an invalid one goes back to the CEO before any agent starts. */
@@ -56,7 +58,10 @@ export class DelegationValidatorService {
     }
 
     const conflict = await this.findParallelConflict(delegations, request.conversationId);
-    return conflict ? { kind: 'invalid', reason: conflict } : { kind: 'delegate', message: decision.message, delegations };
+    if (conflict) {
+      return { kind: 'invalid', reason: conflict };
+    }
+    return { kind: 'delegate', message: decision.message, delegations };
   }
 
   private async validateDelegation(
@@ -118,6 +123,13 @@ export class DelegationValidatorService {
     }
     if (CLOSED_ARTIFACT_STATUSES.includes(artifact.status)) {
       return { reason: `${artifactId} is ${artifact.status}. Set its status back to an open one before delegating work on it.` };
+    }
+    if (artifact.type === 'task' && artifact.lane === 'quick' && !contract.quickStatusFlow) {
+      return {
+        reason: contract.refines
+          ? `${artifactId} is a quick task and needs no ${contract.refines} refinement. Delegate it directly to the developer, or switch ${artifactId} to the full lane if it needs planning.`
+          : `${artifactId} is a quick task, so ${role} does not work on it. Switch ${artifactId} to the full lane or create a separate review task.`,
+      };
     }
     const outOfOrder = this.delegationStatus.refusal(role, artifact);
     if (outOfOrder) {
@@ -225,6 +237,18 @@ export class DelegationValidatorService {
       };
     }
 
+    if (!delegation.artifactId || this.redirects(request.conversationId, delegation)) {
+      return this.withTaskFolder(delegation, cwd, request.conversationId);
+    }
+    const artifact = await this.artifacts.get(request.conversationId, delegation.artifactId);
+    if (artifact?.type === 'task' && artifact.lane === 'quick') {
+      const preflight = await this.quickLane.preflight(request.conversationId, delegation.artifactId, projectName);
+      if (!preflight.ok) {
+        return { reason: preflight.reason };
+      }
+      return { ...delegation, cwd };
+    }
+
     return this.withTaskFolder(delegation, cwd, request.conversationId);
   }
 
@@ -275,8 +299,9 @@ export class DelegationValidatorService {
     const writers = new Map<string | null, Writer>();
     for (const { conversationKey: owner, delegation } of this.conversationRuntime.getAllActiveDelegations()) {
       if (!this.isReadOnly(delegation.role)) {
+        const activeSlot = (delegation.slot ?? delegation.role).toUpperCase();
         for (const folder of await this.occupiedFolders(owner, delegation)) {
-          writers.set(folder, { role: delegation.role.toUpperCase(), elsewhere: owner !== conversationKey });
+          writers.set(folder, { role: delegation.role.toUpperCase(), slot: activeSlot, elsewhere: owner !== conversationKey });
         }
       }
     }
@@ -285,12 +310,13 @@ export class DelegationValidatorService {
       if (this.isReadOnly(delegation.delegateToRole)) {
         continue;
       }
+      const slot = this.slots.slotOf(delegation.delegateToRole, delegation.artifactId);
       for (const folder of await this.occupiedFolders(conversationKey, { ...delegation, taskFolder: delegation.taskFolder?.path })) {
         const other = writers.get(folder);
-        if (other && (other.elsewhere || other.role !== delegation.delegateToRole)) {
+        if (other && (other.elsewhere || other.slot !== slot)) {
           return this.describeConflict(delegation.delegateToRole, folder, other);
         }
-        writers.set(folder, { role: delegation.delegateToRole, elsewhere: false, inResponse: true });
+        writers.set(folder, { role: delegation.delegateToRole, slot, elsewhere: false, inResponse: true });
       }
     }
     return undefined;

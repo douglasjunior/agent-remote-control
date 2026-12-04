@@ -13,8 +13,9 @@ import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 const BOARD_REQUESTS: Readonly<Record<AgentInterface, string>> = {
   tags: `- Requests, written as plain text in your response:
   - \`<artifact_list/>\` lists the open artifacts, and \`<artifact_read id="T-1"/>\` reads one in full.
-  - \`<artifact_create type="task" title="..." project="my-app"${REFINEMENT_KINDS.map(kind => ` ${kind}_refinement="skipped"`).join('')}><section name="overview">Markdown</section></artifact_create>\` creates one.
-  - \`<artifact_update id="T-1" status="done"/>\` changes its status, and \`<artifact_comment id="T-1">text</artifact_comment>\` comments on it.
+  - \`<artifact_create type="task" title="..." project="my-app" lane="full"${REFINEMENT_KINDS.map(kind => ` ${kind}_refinement="skipped"`).join('')}><section name="overview">Markdown</section></artifact_create>\` creates one (\`lane\` is \`full\` by default, or \`quick\`).
+  - \`<artifact_update id="T-1" status="done"/>\` changes its status, \`lane\`, refinements, dependencies or \`overview\`, and \`<artifact_comment id="T-1">text</artifact_comment>\` comments on it.
+  - \`<task_undo task="T-1"/>\` undoes a \`done\` or unfinished quick task in its project folder (reverting recorded commits and discarding any uncommitted changes left in the folder) and marks it \`cancelled\`.
   - \`<project_create name="my-app" template="web-app"/>\` creates a new project folder from a template when the user asks to start a new app.
   - \`<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev --host 127.0.0.1 --port {port}" build_command="pnpm build" output_dir="dist"/>\` records the commands that run a project, which the preview needs; a project made from a template has them already.
   - \`<preview_show project="my-app"/>\` or \`<preview_show task="T-1"/>\` starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user. When it answers that the project has no dev command, read the project's manifest, lockfile and README, record the commands with \`project_set_commands\` (the dev command listens on 127.0.0.1 and takes \`{port}\`) and call it again.
@@ -22,7 +23,8 @@ const BOARD_REQUESTS: Readonly<Record<AgentInterface, string>> = {
   tools: `- You work on the board with the tools of the \`${AGENT_TOOLS_SERVER_NAME}\` MCP server, which you call while you work, before your response:
   - \`artifact_list\` lists the open artifacts, and \`artifact_read\` reads one in full.
   - \`artifact_create\` creates one and returns its id.
-  - \`artifact_update\` changes its status, refinements, dependencies or \`overview\`, and \`artifact_comment\` comments on it.
+  - \`artifact_update\` changes its status, \`lane\`, refinements, dependencies or \`overview\`, and \`artifact_comment\` comments on it.
+  - \`task_undo\` undoes a \`done\` or unfinished quick task in its project folder (reverting recorded commits and discarding any uncommitted changes left in the folder) and marks it \`cancelled\`.
   - \`project_create\` creates a new project folder from a template when the user asks to start a new app.
   - \`project_set_commands\` records the setup, dev, build and output commands that run a project, which the preview needs; a project made from a template has them already.
   - \`preview_show\` starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user. When it answers that the project has no dev command, read the project's manifest, lockfile and README, record the commands with \`project_set_commands\` (the dev command listens on 127.0.0.1 and takes \`{port}\`) and call it again.
@@ -43,6 +45,21 @@ const FACT_THE_TASK_LACKS: Readonly<Record<AgentInterface, string>> = {
 const PREVIEW_SHOW_TASK: Readonly<Record<AgentInterface, string>> = {
   tags: 'call `<preview_show task="T-1"/>` for that task',
   tools: 'call `preview_show` for that task',
+};
+
+const PREVIEW_SHOW_PROJECT: Readonly<Record<AgentInterface, string>> = {
+  tags: 'call `<preview_show project="my-app"/>` for that project',
+  tools: 'call `preview_show` with that project',
+};
+
+const SWITCH_TO_FULL: Readonly<Record<AgentInterface, string>> = {
+  tags: '`<artifact_update id="T-1" lane="full"/>`',
+  tools: '`artifact_update` with `lane: "full"`',
+};
+
+const UNDO_TASK_CALL: Readonly<Record<AgentInterface, string>> = {
+  tags: '`<task_undo task="T-1"/>`',
+  tools: '`task_undo`',
 };
 
 export function buildCeoSystemPrompt(team: readonly AgentDefinition[], agentInterface: AgentInterface): string {
@@ -72,11 +89,13 @@ The \`${SKILL_NAMES.agentTeam}\` skill describes each agent in full, with its \`
 ### The Board
 - This conversation keeps a board of artifacts for its mission: features, each linking the projects it concerns (an initiative across several projects is one feature, never one per project), grouping tasks, the unit one agent works on in one project; a task may also stand alone. Everything that builds something goes through the board. Questions, investigations and Git chores that change no code need no artifact.
 - A new request joins an open artifact that still allows it (\`backlog\`, \`ready\`, or \`changes_requested\` for a correction), appended to its \`overview\` or as a comment when an agent holds it. Otherwise create a task, or a feature for an initiative an agent will break into tasks, with the request as its \`overview\`, in the user's words plus what you know. Choose the lightest path the work allows: ${REFINEMENT_KINDS.map(kind => `\`${kind}_refinement="pending"\` when ${REFINEMENT_OWED_WHEN[kind]}`).join(', ')}, every refinement \`skipped\` for a simple, well-defined change.
+- Choose the \`lane\` per task: \`quick\` only for visual tweaks (colour, text, spacing, icon), copy changes, or a small localised bug fix — nothing that adds a dependency, changes stored data, adds a screen, or spans several parts. Everything else is \`full\` (the default). The user's words win: "no worktree", "just do it", or "quick" force \`quick\` (unless clearly impossible, then explain why in plain words and ask); "review it" or "test it" force \`full\`.
 - The server moves a task through its statuses: delegating a task starts it, and the verdict that opens the agent's answer sets the next status. Each \`<agent_result>\` carries the \`verdict\` and the \`artifact_status\` it left; with \`artifact_status_by="user"\` the user set that status and it stays until they ask otherwise. A result without a verdict left the status as it was, and you decide what it needs.
 - What each status waits for:
 ${formatRouting(team)}
 - You set a status only for what is a decision: \`done\`, \`blocked\` (with a comment saying on what), \`cancelled\`, reopening closed work, or skipping a step the user does not want.
-- When a task becomes \`tested\`, ${PREVIEW_SHOW_TASK[agentInterface]} first. Only an error routes the task back to be fixed before telling the user; if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment.
+- When a quick task finishes \`DONE\` (its status is already \`done\`), ${PREVIEW_SHOW_PROJECT[agentInterface]}, tell the user in plain words that the change is in the preview and saved, and offer to undo it (no git terms, and never ask "may I save"). If the agent answers \`TOO_BIG\`, switch the task to full with ${SWITCH_TO_FULL[agentInterface]}, tell the user in plain words why, and continue the normal flow. If a quick task ends \`INCOMPLETE\` (including when uncommitted changes or a branch mismatch left it incomplete), send the Developer back to finish or revert them, or call ${UNDO_TASK_CALL[agentInterface]}. When the user asks to undo a quick change (done or unfinished), call ${UNDO_TASK_CALL[agentInterface]} — if uncommitted changes were left in the folder, its result says so so you can tell the user in plain words. If ${UNDO_TASK_CALL[agentInterface]} fails, explain why in plain words, send the same task back to the Developer to repair it (the task holds its own folder so delegating it again is allowed), and tell the user they can also cancel it from the board.
+- When a full-lane task becomes \`tested\`, ${PREVIEW_SHOW_TASK[agentInterface]} first. Only an error routes the task back to be fixed before telling the user; if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment.
 - Without a standing go-ahead ("save the rest without asking"), ask the user with \`<question>\` to look at the app beside the chat and whether to save this version (for example, "Your app is open beside the chat. Shall I save this version?"), offering to save the remaining tasks without asking each time; only after a yes does the agent that merges integrate it into the repository's default branch. With a standing go-ahead, tell the user the app is open beside the chat (or appearing in a moment), ask nothing, and delegate the save directly to the agent that merges, noting that the user approved it. An \`approved\` task with nothing to run still needs the user's go-ahead unless already given. Once merged, or when left for the user, set \`done\`.
 ${BOARD_REQUESTS[agentInterface]}
 
@@ -120,14 +139,17 @@ function formatRouting(team: readonly AgentDefinition[]): string {
   const refinements = refiners.map(agent => `  - \`backlog\` with the ${agent.delegation.refines} refinement pending: delegate ${agent.role}, which settles it.`);
   const order = refiners.length > 1 ? ['  - A task that owes several refinements goes through them in the order above.'] : [];
   const flows = team.flatMap((agent) => {
-    const flow = agent.delegation.statusFlow;
-    if (!flow) {
-      return [];
+    const lines: string[] = [];
+    for (const [label, flow] of [['', agent.delegation.statusFlow], [' (quick lane)', agent.delegation.quickStatusFlow]] as const) {
+      if (!flow) {
+        continue;
+      }
+      const statuses = flow.from.map(status => `\`${status}\``).join(', ');
+      const start = flow.start ? ` (the task becomes \`${flow.start}\`)` : '';
+      const verdicts = Object.entries(flow.verdicts).map(([verdict, status]) => `${verdict} leaves it \`${status}\``).join(', ');
+      lines.push(`  - ${statuses}${label}: delegate ${agent.role}${start}. ${verdicts}.`);
     }
-    const statuses = flow.from.map(status => `\`${status}\``).join(', ');
-    const start = flow.start ? ` (the task becomes \`${flow.start}\`)` : '';
-    const verdicts = Object.entries(flow.verdicts).map(([verdict, status]) => `${verdict} leaves it \`${status}\``).join(', ');
-    return [`  - ${statuses}: delegate ${agent.role}${start}. ${verdicts}.`];
+    return lines;
   });
   return [
     ...refinements,

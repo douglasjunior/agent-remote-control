@@ -9,6 +9,7 @@ import {
   PULL_REQUEST_STATES,
   REFINEMENT_KINDS,
   REFINEMENT_STATES,
+  TASK_LANES,
 } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { ArtifactSection, RefinementKind } from '../../artifacts/models/artifact.model.js';
 import type { AgentToolCatalog, AgentToolDefinition, JsonSchema } from '../models/agent-tool.model.js';
@@ -65,6 +66,7 @@ export class AgentToolCatalogService {
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
       ...(projectAccess.setCommands ? [this.projectSetCommandsTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
+      ...(access.undo ? [this.taskUndoTool()] : []),
     ];
   }
 
@@ -110,6 +112,7 @@ export class AgentToolCatalogService {
       inputSchema: object({
         type: { type: 'string', enum: ARTIFACT_TYPES },
         title: string(),
+        ...(access.fields.includes('lane') ? { lane: { type: 'string', enum: TASK_LANES, description: 'Task lane: "quick" for small isolated edits in the project folder, "full" (default) for the full review and test flow.' } } : {}),
         parent: string('The feature a task belongs to.'),
         project: string('The project folder a task works in; one of its feature\'s, and left out only when the feature has a single project.'),
         projects: stringList('The project folders a feature links, at least one.'),
@@ -129,6 +132,7 @@ export class AgentToolCatalogService {
         id: string('Id of the artifact, such as T-1.'),
         ...(writes('title') ? { title: string() } : {}),
         ...(writes('status') ? { status: { type: 'string', enum: ARTIFACT_STATUSES.filter(status => status !== FROZEN_STATUS) } } : {}),
+        ...(writes('lane') ? { lane: { type: 'string', enum: TASK_LANES, description: 'Switches a task between "full" and "quick" while it is not in progress.' } } : {}),
         ...(writes('parent') ? { parent: string('The feature a task belongs to; "none" clears it.') } : {}),
         ...(writes('project') ? { project: string('Moves a task to another project folder of its feature.') } : {}),
         ...(writes('project') ? { projects: stringList('The project folders of a feature, in place of the current ones; one its tasks work in stays.') } : {}),
@@ -213,6 +217,16 @@ export class AgentToolCatalogService {
         project: string('Project folder name in the workspace.'),
         task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
       }),
+    };
+  }
+
+  private taskUndoTool(): AgentToolDefinition {
+    return {
+      name: 'task_undo',
+      description: 'Undoes a done or unfinished quick task by reverting its recorded commits, discarding any uncommitted changes left in the folder, releasing the project folder, and marking the task cancelled.',
+      inputSchema: object({
+        task: string('Task id on the conversation board (e.g. "T-1").'),
+      }, ['task']),
     };
   }
 

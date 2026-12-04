@@ -62,6 +62,7 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
     const outcome = await this.artifacts.create(conversationId, {
       type: input.type,
       title: input.title,
+      ...(input.lane !== undefined ? { lane: input.lane } : {}),
       ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
       ...(input.projectName !== undefined ? { projectName: input.projectName } : {}),
       ...(input.projectNames ? { projectNames: input.projectNames } : {}),
@@ -113,7 +114,7 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
       : { type: 'artifact.result', conversationId, requestId, ok: false, error: outcome.error };
   }
 
-  private toSummary({ sections: _sections, history: _history, ...summary }: Artifact): ArtifactSummary {
+  private toSummary({ sections: _sections, history: _history, quickClaim: _quickClaim, quickCommits: _quickCommits, ...summary }: Artifact): ArtifactSummary {
     return {
       ...summary,
       projectNames: [...summary.projectNames],
