@@ -7,12 +7,11 @@ import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.p
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PreviewSessionsService } from '../services/preview-sessions.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
-import { GetPreviewUseCase } from '../use-cases/get-preview.use-case.js';
 import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
+import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
-import { StopPreviewUseCase } from '../use-cases/stop-preview.use-case.js';
 
 import { StubPreviewBundlePort, StubPreviewFocusNotifierPort, StubPreviewNetworkPort, StubPreviewProcessPort } from './stub-preview-ports.js';
 import { StubPreviewProxyPort } from './stub-preview-proxy.js';
@@ -62,8 +61,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     targets,
     start,
     show: new ShowPreviewUseCase(targets, sessions, start, focusNotifier),
-    get: new GetPreviewUseCase(targets, sessions),
-    stop: new StopPreviewUseCase(targets, sessions),
+    open: new OpenPreviewUseCase(targets, sessions, start),
     listTasks: new ListPreviewTasksUseCase(targets),
     issueTicket: new IssuePreviewTicketUseCase(targets, sessions),
   };

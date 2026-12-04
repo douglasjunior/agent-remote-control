@@ -273,7 +273,7 @@ describe('RunAgentToolUseCase', () => {
     });
     await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app' })).resolves.toEqual({
       status: 'done',
-      text: expect.stringContaining('no dev command yet'),
+      text: expect.stringContaining('has no dev command recorded'),
       isError: true,
     });
     await expect(useCase.execute(ceo, 'preview_show', { task: 't-99' })).resolves.toEqual({

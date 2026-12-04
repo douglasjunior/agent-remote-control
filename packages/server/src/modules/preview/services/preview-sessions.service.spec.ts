@@ -6,11 +6,18 @@ import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
-import { BUILD_TIMEOUT_MS, DEPENDENCY_MANIFEST_FILES, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
+import { BUILD_TIMEOUT_MS, DEPENDENCY_MANIFEST_FILES, LOG_BYTES_KEPT, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
 
 
 const FOLDER = '/workspaces/shop';
 const COMMAND = 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort';
+
+function failureOf(state: PreviewState) {
+  if (state.status !== 'failed') {
+    throw new Error(`Expected a failed preview, got ${state.status}`);
+  }
+  return state;
+}
 
 describe('PreviewSessionsService', () => {
   let processes: StubPreviewProcessPort;
@@ -98,21 +105,86 @@ describe('PreviewSessionsService', () => {
       revision: 0,
       project: 'shop',
       status: 'failed',
+      phase: 'start',
       error: 'The dev server stopped with exit code 1 before the preview was ready',
       logs: ['error: port in use', 'retrying'],
+      logsCut: false,
     });
   });
 
-  it('should keep only the last twenty lines of a long output', async () => {
+  it('should keep the whole output of a failure within the byte cap, without marking it cut', async () => {
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
-    processes.started[0].print(Array.from({ length: 50 }, (_, index) => `line ${index}`).join('\n'));
+    processes.started[0].print(Array.from({ length: 500 }, (_, index) => `line ${index}`).join('\n'));
 
     processes.started[0].exit(null);
 
-    const state = service.state(FOLDER, 'shop');
-    expect(state.logs).toHaveLength(20);
-    expect(state.logs?.at(-1)).toBe('line 49');
+    const state = failureOf(service.state(FOLDER, 'shop'));
+    expect(state.logs).toHaveLength(500);
+    expect(state.logs[0]).toBe('line 0');
+    expect(state.logsCut).toBe(false);
     expect(state.error).toBe('The dev server stopped before the preview was ready');
+  });
+
+  it('should keep the tail of an output over the byte cap and mark it cut', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    const line = 'x'.repeat(1_023);
+    const total = LOG_BYTES_KEPT / 1_024 + 10;
+    for (let index = 0; index < total; index += 1) {
+      processes.started[0].print(`${index}${line.slice(String(index).length)}\n`);
+    }
+
+    processes.started[0].exit(1);
+
+    const state = failureOf(service.state(FOLDER, 'shop'));
+    expect(state.logsCut).toBe(true);
+    expect(state.logs).toHaveLength(LOG_BYTES_KEPT / 1_024);
+    expect(state.logs.at(-1)?.startsWith(String(total - 1))).toBe(true);
+  });
+
+  it('should keep the end of a single line over the byte cap', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    processes.started[0].print(`${'a'.repeat(LOG_BYTES_KEPT)}${'b'.repeat(10)}\n`);
+
+    processes.started[0].exit(1);
+
+    const state = failureOf(service.state(FOLDER, 'shop'));
+    expect(state.logsCut).toBe(true);
+    expect(state.logs).toHaveLength(1);
+    expect(state.logs[0]).toHaveLength(LOG_BYTES_KEPT - 1);
+    expect(state.logs[0].endsWith('bbbbbbbbbb')).toBe(true);
+  });
+
+  it('should keep the output of each step apart, so a failing dev server shows its own log only', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+    processes.started[0].print('installed 120 packages');
+    processes.started[0].exit(0);
+    await rs.waitFor(() => expect(processes.started).toHaveLength(2));
+
+    processes.started[1].print('error: port in use');
+    processes.started[1].exit(1);
+
+    expect(failureOf(service.state(FOLDER, 'shop'))).toMatchObject({ phase: 'start', logs: ['error: port in use'] });
+  });
+
+  it('should cut a single multibyte line by bytes, on a character boundary', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    processes.started[0].print(`${'€'.repeat(LOG_BYTES_KEPT)}a\n`);
+
+    processes.started[0].exit(1);
+
+    const [line] = failureOf(service.state(FOLDER, 'shop')).logs;
+    expect(Buffer.byteLength(line) + 1).toBeLessThanOrEqual(LOG_BYTES_KEPT);
+    expect(line).not.toContain('\uFFFD');
+    expect(line.startsWith('€')).toBe(true);
+    expect(line.endsWith('€a')).toBe(true);
+  });
+
+  it('should say which step failed', async () => {
+    await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+
+    processes.started[0].exit(1);
+
+    expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'failed', phase: 'setup' });
   });
 
   it('should fail when the dev server ends after it was running', async () => {
@@ -146,7 +218,7 @@ describe('PreviewSessionsService', () => {
 
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
 
-    expect(service.state(FOLDER, 'shop').error).toBe('The preview could not start: denied');
+    expect(failureOf(service.state(FOLDER, 'shop')).error).toBe('The preview could not start: denied');
   });
 
   it('should start again after a failure', async () => {
@@ -259,6 +331,16 @@ describe('PreviewSessionsService', () => {
     expect(service.state(FOLDER, 'shop').status).toBe('stopped');
   });
 
+  it('should start nothing once the server is shutting down, whatever stops the previews first', async () => {
+    await service.onModuleDestroy();
+
+    const state = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+
+    expect(service.isClosing).toBe(true);
+    expect(state.status).toBe('stopped');
+    expect(processes.started).toHaveLength(0);
+  });
+
   it('should keep telling the others when a listener throws, and stop telling one that left', async () => {
     const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     service.onChange(() => {
@@ -339,7 +421,7 @@ describe('PreviewSessionsService', () => {
       await service.start(request);
       processes.started[0].exit(null);
 
-      expect(service.state(FOLDER, 'shop', 'bundled').error).toBe('The build stopped');
+      expect(failureOf(service.state(FOLDER, 'shop', 'bundled')).error).toBe('The build stopped');
     });
 
     it('should fail when the build wrote no entry page', async () => {

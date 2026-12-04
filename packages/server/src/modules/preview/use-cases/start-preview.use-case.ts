@@ -13,18 +13,18 @@ export type StartPreviewInput = {
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode?: PreviewMode;
-  readonly setupCommand?: string | null;
-  readonly command?: string;
-  readonly buildCommand?: string;
-  readonly outputDir?: string;
-  readonly workingDir?: string;
   /** Builds a running bundled preview again. */
   readonly rebuild?: boolean;
 };
 
+export const PREVIEW_CLOSING_ERROR = 'The server is shutting down.';
+
+export const PREVIEW_NOT_CONFIGURED_ERROR = 'This app isn\'t ready to preview yet. Ask in the chat to set up the preview.';
+
 /**
- * Starts the preview of a project folder or of a task folder. A project runs only the commands it has: a template's, or
- * the ones the user gives here, which are kept for the project. A package manager is never guessed.
+ * Starts the preview of a project folder or of a task folder with the commands the project has recorded: a template's,
+ * or the ones an agent recorded. A package manager is never guessed. A preview that fails is started again by calling
+ * it again.
  */
 @Injectable()
 export class StartPreviewUseCase {
@@ -34,38 +34,19 @@ export class StartPreviewUseCase {
   ) {}
 
   async execute(input: StartPreviewInput): Promise<PreviewOutcome> {
+    if (this.sessions.isClosing) {
+      return { ok: false, error: PREVIEW_CLOSING_ERROR };
+    }
     const resolved = await this.targets.resolve(input.project, input.task);
     if (!resolved.ok) {
       return resolved;
     }
     const { target } = resolved;
     const mode = input.mode ?? 'dev';
-    const workingDirInput = input.workingDir === '.' ? null : input.workingDir;
-    const changes = {
-      ...(input.setupCommand !== undefined && { setupCommand: input.setupCommand }),
-      ...(input.command !== undefined && { devCommand: input.command }),
-      ...(input.buildCommand !== undefined && { buildCommand: input.buildCommand }),
-      ...(input.outputDir !== undefined && { outputDir: input.outputDir }),
-      ...(workingDirInput !== undefined && { workingDir: workingDirInput }),
-    };
-    const hasChanges = Object.keys(changes).length > 0;
-    if (hasChanges) {
-      await this.targets.saveCommands(target.project, { ...changes, recordedBy: 'user' });
-    }
-    const setupCommand = input.setupCommand !== undefined ? input.setupCommand : target.setupCommand;
-    const devCommand = input.command ?? target.devCommand;
-    const buildCommand = input.buildCommand ?? target.buildCommand;
-    const outputDir = input.outputDir ?? target.outputDir;
-    const workingDir = workingDirInput !== undefined ? workingDirInput : target.workingDir;
-    const recordedBy = hasChanges ? 'user' : target.recordedBy;
-    const command = mode === 'dev' ? devCommand : buildCommand;
+    const { setupCommand, buildCommand, outputDir, workingDir } = target;
+    const command = mode === 'dev' ? target.devCommand : buildCommand;
     if (command === null) {
-      return {
-        ok: false,
-        error: mode === 'dev'
-          ? 'This project has no dev command yet. Give the command that starts its dev server, with {port} where the port goes.'
-          : 'This project has no build command yet. Give the command that builds it and the folder the build writes.',
-      };
+      return { ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR };
     }
     const runFolder = workingDir ? join(target.folder, workingDir) : target.folder;
     const isProjectDev = mode === 'dev' && target.task === undefined;
@@ -84,6 +65,6 @@ export class StartPreviewUseCase {
       outputDir: outputDir ?? DEFAULT_OUTPUT_DIR,
       rebuild: input.rebuild,
     });
-    return { ok: true, view: { ...state, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy } };
+    return { ok: true, view: { ...state, configured: true } };
   }
 }

@@ -1,21 +1,6 @@
 import { z } from 'zod';
 
 
-export const MAX_DEV_COMMAND_LENGTH = 500;
-export const devCommandInputSchema = z.string().trim().min(1).max(MAX_DEV_COMMAND_LENGTH);
-
-export const previewStatusSchema = z.enum(['stopped', 'starting', 'running', 'failed']);
-export type PreviewStatus = z.infer<typeof previewStatusSchema>;
-
-export const MAX_OUTPUT_DIR_LENGTH = 200;
-/** A folder inside the project, relative to it, where a build writes the files the preview serves. */
-export const outputDirInputSchema = z.string().trim().min(1).max(MAX_OUTPUT_DIR_LENGTH)
-  .refine(path => !path.startsWith('/') && !path.split(/[\\/]/).includes('..'), 'The output folder must be inside the project');
-
-/** A subfolder inside the project, relative to it, where the project's commands run. */
-export const workingDirInputSchema = z.string().trim().min(1).max(MAX_OUTPUT_DIR_LENGTH)
-  .refine(path => !path.startsWith('/') && !path.split(/[\\/]/).includes('..'), 'The working folder must be inside the project');
-
 export const previewPhaseSchema = z.enum(['setup', 'start', 'build']);
 export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
 

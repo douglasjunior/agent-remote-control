@@ -1,15 +1,15 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { Loader2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import { ChoiceSelect } from '../artifacts/choice-select.js';
 import { Button } from '../ui/button.js';
-import { Input } from '../ui/input.js';
-import { Label } from '../ui/label.js';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select.js';
 
+import { fixPreviewPrompt, setUpPreviewPrompt } from './preview-prompts.js';
 import type { PreviewView } from './use-preview.js';
 import type { TargetChoice } from './use-target-choices.js';
 
 
-/** A task of the conversation's board a preview may show once it has a folder. */
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
   return (
     <aside id={id} aria-label="Preview" className="flex w-[clamp(320px,38vw,640px)] shrink-0 flex-col border-l">
@@ -34,162 +34,163 @@ export function NoticePanel({ id, children }: { readonly id: string; readonly ch
   );
 }
 
+const GROUP_TITLES = { project: 'Your app', task: 'Changes in progress' } as const;
+
+/** The projects, then the task folders under "Changes in progress"; a long name is cut before the check mark and shown in full on hover. */
 export function TargetSelect({ choices, choice, onChange }: {
   readonly choices: readonly TargetChoice[];
   readonly choice: TargetChoice | null;
   readonly onChange: (value: string) => void;
 }) {
-  return choices.length === 0
-    ? null
-    : <ChoiceSelect label="Preview project" size="sm" value={choice?.value ?? ''} placeholder="Select project" choices={choices} onChange={onChange} className="max-w-56" />;
+  if (choices.length === 0) {
+    return null;
+  }
+  return (
+    <Select
+      value={choice?.value ?? ''}
+      onValueChange={next => next !== null && onChange(next)}
+      items={choices.map(({ value, name }) => ({ value, label: name }))}
+    >
+      <SelectTrigger aria-label="Preview project" size="sm" title={choice?.label} className="max-w-56 min-w-0">
+        <SelectValue placeholder="Select project" />
+      </SelectTrigger>
+      <SelectContent>
+        {(['project', 'task'] as const).map((group) => {
+          const members = choices.filter(candidate => candidate.group === group);
+          return members.length === 0
+            ? null
+            : (
+              <SelectGroup key={group}>
+                <SelectLabel>{GROUP_TITLES[group]}</SelectLabel>
+                {members.map(member => (
+                  <SelectItem key={member.value} value={member.value} title={member.label}>
+                    <span className="block max-w-[calc(var(--anchor-width)-3.5rem)] truncate">{member.name}</span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            );
+        })}
+      </SelectContent>
+    </Select>
+  );
 }
 
-/** Why a preview failed, with the last lines the process wrote. */
-export function FailureAlert({ view, what }: { readonly view: PreviewView | null; readonly what: string }) {
+const STEP_TEXTS: Readonly<Record<PreviewPhase, { readonly failed: string; readonly log: string }>> = {
+  setup: { failed: 'Installing what the app needs failed.', log: 'Installation log' },
+  start: { failed: 'Starting the app failed.', log: 'Start log' },
+  build: { failed: 'Building the app failed.', log: 'Build log' },
+};
+
+/**
+ * Why a preview failed, in plain words, with the whole output of the step that failed to read or copy, a way to try
+ * again, and a button that hands the composer a message asking the CEO to fix it.
+ */
+function FailureAlert({ view, project, task, onRetry, onDraft }: {
+  readonly view: Extract<PreviewView, { status: 'failed' }>;
+  readonly project: string;
+  readonly task?: PreviewTask;
+  readonly onRetry: () => void;
+  readonly onDraft: (draft: string) => void;
+}) {
+  const step = view.phase;
+  const texts = STEP_TEXTS[step];
+  const logs = view.logs;
+  const log = logs.join('\n');
+  const error = view.error;
+  const fix = () => onDraft(fixPreviewPrompt({ project, taskId: task?.taskId, step, error, logs, logsCut: view.logsCut }));
+
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
-      <p className="font-medium text-destructive">{view?.error}</p>
-      {view?.logs !== undefined && view.logs.length > 0 && (
-        <pre aria-label={`Last lines of the ${what}`} className="max-h-56 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">{view.logs.join('\n')}</pre>
+    <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+      <div className="flex flex-col gap-1">
+        <p className="font-medium text-destructive">The app couldn&apos;t start.</p>
+        <p>{texts.failed}</p>
+        <p className="text-xs text-muted-foreground">{error}</p>
+      </div>
+      {logs.length > 0 && (
+        <details className="flex flex-col gap-2">
+          <summary className="cursor-pointer text-xs text-muted-foreground">Show the log</summary>
+          {view.logsCut && <p className="mt-2 text-xs text-muted-foreground">The beginning of the log was cut.</p>}
+          <pre aria-label={texts.log} className="mt-2 max-h-72 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">{log}</pre>
+          <Button variant="outline" size="sm" className="self-start" onClick={() => void navigator.clipboard.writeText(log)}>Copy the log</Button>
+        </details>
       )}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onRetry}>Try again</Button>
+        <Button variant="outline" onClick={fix}>Request a fix</Button>
+      </div>
     </div>
   );
 }
 
-function recordedLabel(recordedBy: string): string {
-  if (recordedBy === 'template') {
-    return 'Last changed by the project template';
-  }
-  return recordedBy === 'user' ? 'Last changed by you' : `Last changed by ${recordedBy}`;
-}
+export const NOT_CONFIGURED_NOTICE = 'This app isn\'t ready to preview yet. The button below asks in the chat to set up the preview.';
 
-function RecordedBy({ view }: { readonly view: PreviewView | null }) {
-  return view?.recordedBy ? <p className="text-xs text-muted-foreground">{recordedLabel(view.recordedBy)}</p> : null;
-}
-
-/** The dev command of the project, which the preview runs with `{port}` replaced by the port it picks. */
-export function CommandForm({ view, onStart }: {
-  readonly view: PreviewView | null;
-  readonly onStart: (options: { setupCommand?: string | null; command?: string }) => void;
-}) {
-  const saved = view?.devCommand ?? '';
-  const savedSetup = view?.setupCommand ?? '';
-  const [draft, setDraft] = useState(saved);
-  const [setup, setSetup] = useState(savedSetup);
-  const [seen, setSeen] = useState(`${saved}\n${savedSetup}`);
-  if (`${saved}\n${savedSetup}` !== seen) {
-    setSeen(`${saved}\n${savedSetup}`);
-    setDraft(saved);
-    setSetup(savedSetup);
-  }
-  const command = draft.trim();
-  const setupCommand = setup.trim();
-  const location = view?.workingDir ? `Runs in ${view.workingDir}` : 'Runs in the project folder';
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onStart({
-      ...(setupCommand !== savedSetup && { setupCommand: setupCommand === '' ? null : setupCommand }),
-      ...(command !== saved && { command }),
-    });
-  };
-
+export function Loading({ text }: { readonly text: string }) {
   return (
-    <form onSubmit={submit} className="flex w-full flex-col gap-2">
-      <RecordedBy view={view} />
-      <Label htmlFor="preview-dev-setup-command" className="text-xs text-muted-foreground">Setup command (optional)</Label>
-      <Input
-        id="preview-dev-setup-command"
-        value={setup}
-        onChange={event => setSetup(event.target.value)}
-        placeholder="pnpm install"
-        className="font-mono text-xs"
-      />
-      <Label htmlFor="preview-command" className="text-xs text-muted-foreground">Dev command</Label>
-      <Input
-        id="preview-command"
-        value={draft}
-        onChange={event => setDraft(event.target.value)}
-        placeholder="npm run dev -- --port {port}"
-        className="font-mono text-xs"
-      />
-      <p className="text-xs text-muted-foreground">
-        {location}
-        . Put
-        {' '}
-        <code>{'{port}'}</code>
-        {' '}
-        where the dev server takes its port, and make it listen on 127.0.0.1.
-      </p>
-      <Button type="submit" disabled={command === ''}>Start preview</Button>
-    </form>
+    <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
+      <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
+      {text}
+    </div>
   );
 }
 
-/** The build command of the project and the folder it writes, which the bundled preview builds and serves. */
-export function BuildForm({ view, onStart }: {
-  readonly view: PreviewView | null;
-  readonly onStart: (options: { setupCommand?: string | null; buildCommand?: string; outputDir?: string }) => void;
-}) {
-  const savedSetup = view?.setupCommand ?? '';
-  const savedCommand = view?.buildCommand ?? '';
-  const savedOutput = view?.outputDir ?? 'dist';
-  const [setup, setSetup] = useState(savedSetup);
-  const [command, setCommand] = useState(savedCommand);
-  const [output, setOutput] = useState(savedOutput);
-  const [seen, setSeen] = useState(`${savedSetup}\n${savedCommand}\n${savedOutput}`);
-  if (seen !== `${savedSetup}\n${savedCommand}\n${savedOutput}`) {
-    setSeen(`${savedSetup}\n${savedCommand}\n${savedOutput}`);
-    setSetup(savedSetup);
-    setCommand(savedCommand);
-    setOutput(savedOutput);
+function startingText(view: PreviewView, mode: PreviewMode): string {
+  if (view.status !== 'starting') {
+    return 'Starting the preview…';
   }
-  const setupCommand = setup.trim();
-  const buildCommand = command.trim();
-  const outputDir = output.trim();
-  const location = view?.workingDir ? `Runs in ${view.workingDir}` : 'Runs in the project folder';
+  if (view.phase === 'setup') {
+    return 'Installing dependencies…';
+  }
+  return mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…';
+}
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onStart({
-      ...(setupCommand !== savedSetup && { setupCommand: setupCommand === '' ? null : setupCommand }),
-      ...(buildCommand !== savedCommand && { buildCommand }),
-      ...(outputDir !== (view?.outputDir ?? '') && outputDir !== '' && { outputDir }),
-    });
-  };
-
+/**
+ * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. A running preview
+ * is the `children`, which each panel draws its own way. The server keeps a set-up preview open, so there is no start
+ * button: the only action on a preview is to try again after a failure or a refusal.
+ */
+/** Why the server would not answer about a preview, with a way to ask again when nothing else on the panel does. */
+function RefusalAlert({ reason, onRetry }: { readonly reason: string; readonly onRetry?: () => void }) {
   return (
-    <form onSubmit={submit} className="flex w-full flex-col gap-2">
-      <RecordedBy view={view} />
-      <Label htmlFor="preview-build-setup-command" className="text-xs text-muted-foreground">Setup command (optional)</Label>
-      <Input
-        id="preview-build-setup-command"
-        value={setup}
-        onChange={event => setSetup(event.target.value)}
-        placeholder="pnpm install"
-        className="font-mono text-xs"
-      />
-      <Label htmlFor="preview-build-command" className="text-xs text-muted-foreground">Build command</Label>
-      <Input
-        id="preview-build-command"
-        value={command}
-        onChange={event => setCommand(event.target.value)}
-        placeholder="npm run build"
-        className="font-mono text-xs"
-      />
-      <Label htmlFor="preview-output-dir" className="text-xs text-muted-foreground">Output folder</Label>
-      <Input
-        id="preview-output-dir"
-        value={output}
-        onChange={event => setOutput(event.target.value)}
-        placeholder="dist"
-        className="font-mono text-xs"
-      />
-      <p className="text-xs text-muted-foreground">
-        {location}
-        ; the folder it writes holds the page the preview shows.
-      </p>
-      <Button type="submit" disabled={buildCommand === '' || outputDir === ''}>Build and start preview</Button>
-    </form>
+    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+      <p className="font-medium text-destructive">The preview can&apos;t be shown right now.</p>
+      <p className="text-xs text-muted-foreground">{reason}</p>
+      {onRetry !== undefined && <Button className="self-start" onClick={onRetry}>Try again</Button>}
+    </div>
+  );
+}
+
+export function PreviewBody({ view, refusal, project, task, mode, onRetry, onDraft, children }: {
+  readonly view: PreviewView | null;
+  readonly refusal: string | null;
+  readonly project: string;
+  readonly task?: PreviewTask;
+  readonly mode: PreviewMode;
+  readonly onRetry: () => void;
+  readonly onDraft: (draft: string) => void;
+  readonly children: ReactNode;
+}) {
+  if (view?.status === 'running') {
+    return children;
+  }
+  let content: ReactNode = null;
+  if (view === null) {
+    content = refusal === null ? <Loading text="Checking the preview…" /> : null;
+  } else if (!view.configured) {
+    content = (
+      <>
+        <p className="text-sm text-muted-foreground">{NOT_CONFIGURED_NOTICE}</p>
+        <Button variant="outline" onClick={() => onDraft(setUpPreviewPrompt(project))}>Ask to set up the preview</Button>
+      </>
+    );
+  } else if (view.status === 'failed') {
+    content = <FailureAlert view={view} project={project} task={task} onRetry={onRetry} onDraft={onDraft} />;
+  } else {
+    content = <Loading text={startingText(view, mode)} />;
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      {refusal !== null && <RefusalAlert reason={refusal} onRetry={view === null ? onRetry : undefined} />}
+      {content}
+    </div>
   );
 }

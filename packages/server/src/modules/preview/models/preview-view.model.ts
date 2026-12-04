@@ -1,14 +1,9 @@
 import type { PreviewState } from './preview-state.model.js';
 
 
-/** A preview's state with the commands its project starts and builds with, `null` while none is set. */
+/** A preview's state with whether its project has recorded the command the mode runs. */
 export type PreviewView = PreviewState & {
-  readonly setupCommand: string | null;
-  readonly devCommand: string | null;
-  readonly buildCommand: string | null;
-  readonly outputDir: string | null;
-  readonly workingDir: string | null;
-  readonly recordedBy: string | null;
+  readonly configured: boolean;
 };
 
 export type PreviewOutcome =

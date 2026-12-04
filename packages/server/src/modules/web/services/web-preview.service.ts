@@ -6,18 +6,18 @@ import type { PreviewState } from '../../preview/models/preview-state.model.js';
 import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-view.model.js';
 import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
 import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
-import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
 import { IssuePreviewTicketUseCase } from '../../preview/use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
+import { OpenPreviewUseCase } from '../../preview/use-cases/open-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
-import { StopPreviewUseCase } from '../../preview/use-cases/stop-preview.use-case.js';
+import { isPreviewConfigured } from '../../preview/utils/preview-configured.util.js';
 import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
 
 
-type PreviewCommand = Extract<ClientCommand, { type: 'preview.get' | 'preview.start' | 'preview.stop' | 'preview.rebuild' | 'preview.targets' | 'preview.ticket' }>;
+type PreviewCommand = Extract<ClientCommand, { type: 'preview.open' | 'preview.retry' | 'preview.rebuild' | 'preview.targets' | 'preview.ticket' }>;
 type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' | 'preview.ticket' }>;
 
 /**
@@ -29,11 +29,11 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WebPreviewService.name);
   private unsubscribe?: () => void;
   private unsubscribeFocus?: () => void;
+  private unsubscribeCommands?: () => void;
 
   constructor(
-    private readonly getPreview: GetPreviewUseCase,
+    private readonly openPreview: OpenPreviewUseCase,
     private readonly startPreview: StartPreviewUseCase,
-    private readonly stopPreview: StopPreviewUseCase,
     private readonly listTasks: ListPreviewTasksUseCase,
     private readonly issueTicket: IssuePreviewTicketUseCase,
     private readonly sessions: PreviewSessionsService,
@@ -45,11 +45,13 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.unsubscribe = this.sessions.onChange(state => void this.broadcast(state));
     this.unsubscribeFocus = this.focusNotifier.onFocus(event => this.broadcastFocus(event));
+    this.unsubscribeCommands = this.projectSettings.onCommandsChange(project => this.registry.broadcast({ type: 'preview.commands', project }));
   }
 
   onModuleDestroy(): void {
     this.unsubscribe?.();
     this.unsubscribeFocus?.();
+    this.unsubscribeCommands?.();
   }
 
   async handle(connection: IClientConnection, command: PreviewCommand): Promise<void> {
@@ -70,14 +72,12 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
 
   private outcome(command: TargetCommand): Promise<PreviewOutcome> {
     switch (command.type) {
-      case 'preview.get':
-        return this.getPreview.execute(command);
-      case 'preview.start':
+      case 'preview.open':
+        return this.openPreview.execute(command);
+      case 'preview.retry':
         return this.startPreview.execute(command);
       case 'preview.rebuild':
         return this.startPreview.execute({ project: command.project, task: command.task, mode: 'bundled', rebuild: true });
-      case 'preview.stop':
-        return this.stopPreview.execute(command);
     }
   }
 
@@ -94,8 +94,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
 
   private async broadcast(state: PreviewState): Promise<void> {
     try {
-      const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy } = await this.projectSettings.get(state.project);
-      this.registry.broadcast(toEvent({ ...state, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }));
+      const settings = await this.projectSettings.get(state.project);
+      this.registry.broadcast(toEvent({ ...state, configured: isPreviewConfigured(settings, state.mode) }));
     } catch (error) {
       this.logger.error(`preview_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -114,22 +114,22 @@ function refusal(command: TargetCommand, reason: string): ServerEvent {
 }
 
 function toEvent(view: PreviewView): ServerEvent {
-  return {
-    type: 'preview.state',
+  const base = {
+    type: 'preview.state' as const,
     project: view.project,
     ...(view.task !== undefined && { task: view.task }),
     mode: view.mode,
-    status: view.status,
-    ...(view.phase !== undefined && { phase: view.phase }),
-    ...(view.proxyPort !== undefined && { proxyPort: view.proxyPort }),
     revision: view.revision,
-    ...(view.error !== undefined && { error: view.error }),
-    ...(view.logs !== undefined && { logs: [...view.logs] }),
-    setupCommand: view.setupCommand,
-    devCommand: view.devCommand,
-    buildCommand: view.buildCommand,
-    outputDir: view.outputDir,
-    workingDir: view.workingDir,
-    recordedBy: view.recordedBy,
+    configured: view.configured,
   };
+  switch (view.status) {
+    case 'stopped':
+      return { ...base, status: 'stopped' };
+    case 'starting':
+      return { ...base, status: 'starting', phase: view.phase };
+    case 'running':
+      return { ...base, status: 'running', ...(view.proxyPort !== undefined && { proxyPort: view.proxyPort }) };
+    case 'failed':
+      return { ...base, status: 'failed', phase: view.phase, error: view.error, logs: [...view.logs], logsCut: view.logsCut };
+  }
 }

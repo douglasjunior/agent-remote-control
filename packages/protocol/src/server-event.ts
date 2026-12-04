@@ -9,7 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewPhaseSchema, previewStatusSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewPhaseSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -30,6 +30,15 @@ export type InterruptedWork = z.infer<typeof interruptedWorkSchema>;
  * history only replaces an entry in place or appends one.
  */
 const entryPositionSchema = z.number().int().min(0);
+
+const previewStateBase = z.object({
+  type: z.literal('preview.state'),
+  project: z.string(),
+  task: previewTaskSchema.optional(),
+  mode: previewModeSchema,
+  revision: z.number().int().nonnegative(),
+  configured: z.boolean(),
+});
 
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.ok') }),
@@ -112,30 +121,21 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
   ]),
   /**
-   * The state of a preview, answering `preview.get`, `preview.start` and `preview.rebuild` and broadcast on every
-   * change. `task` is set for the folder of a task. `proxyPort` is set while a dev preview runs; a bundled one has none, since
-   * its page is served through the preview connection, and counts its builds in `revision`. `error` and the last `logs`
-   * come with a failure. `devCommand`, `buildCommand` and `outputDir` are what the project starts and builds with,
-   * `null` while none is set.
+   * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
+   * change. `task` is set for the folder of a task. `configured` tells whether the project has recorded the command this
+   * `mode` needs (the dev command, or the build command). While `starting`, `phase` is the step running; a `running` dev preview
+   * has a `proxyPort`; a bundled one has none, since its page is served through the preview connection, and counts its
+   * builds in `revision`. A `failed` preview carries the `phase` that failed, its `error` and the end of
+   * the step's output in `logs`, which `logsCut` marks as shortened.
    */
-  z.object({
-    type: z.literal('preview.state'),
-    project: z.string(),
-    task: previewTaskSchema.optional(),
-    mode: previewModeSchema,
-    status: previewStatusSchema,
-    phase: previewPhaseSchema.optional(),
-    proxyPort: z.number().int().positive().optional(),
-    revision: z.number().int().nonnegative(),
-    error: z.string().optional(),
-    logs: z.array(z.string()).optional(),
-    setupCommand: z.string().nullable(),
-    devCommand: z.string().nullable(),
-    buildCommand: z.string().nullable(),
-    outputDir: z.string().nullable(),
-    workingDir: z.string().nullable(),
-    recordedBy: z.string().nullable(),
-  }),
+  z.discriminatedUnion('status', [
+    previewStateBase.extend({ status: z.literal('stopped') }),
+    previewStateBase.extend({ status: z.literal('starting'), phase: previewPhaseSchema }),
+    previewStateBase.extend({ status: z.literal('running'), proxyPort: z.number().int().positive().optional() }),
+    previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), logs: z.array(z.string()), logsCut: z.boolean() }),
+  ]),
+  /** The commands of a project changed: panels showing a preview of it (its folder or a task folder) open it again. */
+  z.object({ type: z.literal('preview.commands'), project: z.string() }),
   /** Answers `preview.ticket` with the proxy port and a single-use ticket for the requesting connection. */
   z.object({
     type: z.literal('preview.ticket'),

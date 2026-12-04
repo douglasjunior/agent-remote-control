@@ -1,10 +1,10 @@
-import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { join } from 'node:path';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
-import type { PreviewState } from '../models/preview-state.model.js';
+import type { PreviewState, StoppedPreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
@@ -16,14 +16,14 @@ export const START_TIMEOUT_MS = 60_000;
 export const BUILD_TIMEOUT_MS = 600_000;
 export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
 const PROXY_SESSION_FALLBACK_TTL_MS = 86_400_000;
-const LOG_LINES_KEPT = 30;
-const LOG_LINES_SHOWN = 20;
+/** The tail of the output of a step that a failure keeps, in bytes. */
+export const LOG_BYTES_KEPT = 64 * 1024;
 const ANSI_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
 
 type SetupOutcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly stopped: true }
-  | { readonly ok: false; readonly stopped?: false; readonly error: string; readonly logs: readonly string[] };
+  | { readonly ok: false; readonly stopped?: false; readonly error: string; readonly logs: readonly string[]; readonly logsCut: boolean };
 
 type Session = {
   readonly folder: string;
@@ -33,6 +33,8 @@ type Session = {
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
   state: PreviewState;
+  /** The step the session is in, which a failure reports as the one that failed. */
+  step: PreviewPhase;
   process?: IPreviewProcess;
   /** Where a running dev server listens. */
   port?: number;
@@ -40,7 +42,11 @@ type Session = {
   proxy?: IPreviewProxy;
   /** Where the build of a bundled preview writes its files. */
   bundleDirectory?: string;
+  /** The tail of the output of the running step, at most `LOG_BYTES_KEPT` bytes. */
   logs: string[];
+  logBytes: number;
+  /** Whether output before `logs` was dropped to stay within the cap. */
+  logsCut: boolean;
   idleTimer?: ReturnType<typeof setTimeout>;
   buildTimer?: ReturnType<typeof setTimeout>;
   /** Resolves an active setup promise early when `stop` ends the session. */
@@ -97,6 +103,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   private readonly sessions = new Map<string, Session>();
   private readonly activeSetups = new Map<string, Promise<SetupOutcome>>();
   private readonly listeners = new Set<(state: PreviewState) => void>();
+  private closing = false;
 
   constructor(
     @Inject(IPreviewProcessPort) private readonly processes: IPreviewProcessPort,
@@ -108,7 +115,13 @@ export class PreviewSessionsService implements OnModuleDestroy {
   ) {}
 
   async onModuleDestroy(): Promise<void> {
+    this.closing = true;
     await Promise.all([...this.sessions.values()].map(session => this.stop(session.folder, '', session.mode)));
+  }
+
+  /** Whether the server is shutting down, which no preview may start in. */
+  get isClosing(): boolean {
+    return this.closing;
   }
 
   /** `listener` hears every state change of every preview; the returned function removes it. */
@@ -159,6 +172,9 @@ export class PreviewSessionsService implements OnModuleDestroy {
 
   /** Starts the preview unless one already starts or runs for the folder; returns the state right after. */
   async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', preferredPort, onPortAllocated, outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
+    if (this.closing) {
+      return stoppedState(folder, project, mode, task);
+    }
     const current = this.sessions.get(key(folder, mode));
     if (current?.state.status === 'running' && mode === 'bundled' && rebuild) {
       this.build(current, command);
@@ -178,7 +194,10 @@ export class PreviewSessionsService implements OnModuleDestroy {
       task,
       mode,
       state: { ...stoppedState(folder, project, mode, task), status: 'starting', phase: initialPhase },
+      step: initialPhase,
       logs: [],
+      logBytes: 0,
+      logsCut: false,
       ...(hasSetup && { setupCommand }),
       command,
       preferredPort,
@@ -223,6 +242,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
         return;
       }
       session.logs = [...outcome.logs];
+      session.logsCut = outcome.logsCut;
       this.fail(session, outcome.error);
       return;
     }
@@ -332,7 +352,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
         if (session.ended) {
           return;
         }
-        session.logs = [];
+        this.clearLogs(session);
         this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'setup' });
         await this.coordinateSetup(session, session.setupCommand, session.command, nextFingerprint);
       } while (!session.ended && session.pendingDepCheck);
@@ -351,7 +371,8 @@ export class PreviewSessionsService implements OnModuleDestroy {
       this.build(session, command);
       return;
     }
-    if (session.state.phase !== 'start') {
+    this.clearLogs(session);
+    if (session.step !== 'start') {
       this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'start' });
     }
     try {
@@ -390,7 +411,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
       } catch (error) {
         const message = `The preview could not start: ${error instanceof Error ? error.message : String(error)}`;
         this.fail(session, message);
-        finish({ ok: false, error: message, logs: [] });
+        finish({ ok: false, error: message, logs: [], logsCut: false });
         return;
       }
       session.process = process;
@@ -398,10 +419,10 @@ export class PreviewSessionsService implements OnModuleDestroy {
       session.buildTimer = setTimeout(() => {
         if (!session.ended && session.process === process) {
           const message = `The setup command did not end within ${BUILD_TIMEOUT_MS / 60_000} minutes`;
-          const logs = session.logs.slice(-LOG_LINES_SHOWN);
+          const { logs, logsCut } = session;
           this.fail(session, message);
           void process.stop();
-          finish({ ok: false, error: message, logs });
+          finish({ ok: false, error: message, logs, logsCut });
         }
       }, BUILD_TIMEOUT_MS);
       session.buildTimer.unref();
@@ -415,9 +436,9 @@ export class PreviewSessionsService implements OnModuleDestroy {
         }
         if (code !== 0) {
           const message = `The setup command stopped${code === null ? '' : ` with exit code ${code}`}`;
-          const logs = session.logs.slice(-LOG_LINES_SHOWN);
+          const { logs, logsCut } = session;
           this.fail(session, message);
-          finish({ ok: false, error: message, logs });
+          finish({ ok: false, error: message, logs, logsCut });
           return;
         }
         finish({ ok: true });
@@ -465,7 +486,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
 
   /** A build that ends well makes the preview running, with one more revision. */
   private build(session: Session, command: string): void {
-    session.logs = [];
+    this.clearLogs(session);
     clearTimeout(session.idleTimer);
     this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'build', revision: session.state.revision });
     let process: IPreviewProcess;
@@ -563,14 +584,35 @@ export class PreviewSessionsService implements OnModuleDestroy {
       ...stoppedState(session.folder, session.project, session.mode, session.task),
       status: 'failed',
       revision: session.state.revision,
+      phase: session.step,
       error,
-      logs: session.logs.slice(-LOG_LINES_SHOWN),
+      logs: session.logs,
+      logsCut: session.logsCut,
     });
   }
 
+  private clearLogs(session: Session): void {
+    session.logs = [];
+    session.logBytes = 0;
+    session.logsCut = false;
+  }
+
+  /** Keeps the tail of the output within `LOG_BYTES_KEPT`; a single line longer than that keeps its end. */
   private remember(session: Session, text: string): void {
     const lines = text.replace(ANSI_SEQUENCE, '').split(/\r?\n/).map(line => line.trimEnd()).filter(line => line !== '');
-    session.logs = [...session.logs, ...lines].slice(-LOG_LINES_KEPT);
+    const kept = [...session.logs, ...lines];
+    let bytes = session.logBytes + lines.reduce((total, line) => total + Buffer.byteLength(line) + 1, 0);
+    while (bytes > LOG_BYTES_KEPT && kept.length > 1) {
+      bytes -= Buffer.byteLength(kept.shift()!) + 1;
+      session.logsCut = true;
+    }
+    if (bytes > LOG_BYTES_KEPT) {
+      kept[0] = tailBytes(kept[0], LOG_BYTES_KEPT - 1);
+      bytes = Buffer.byteLength(kept[0]) + 1;
+      session.logsCut = true;
+    }
+    session.logs = kept;
+    session.logBytes = bytes;
   }
 
   private scheduleIdleStop(session: Session): void {
@@ -587,6 +629,9 @@ export class PreviewSessionsService implements OnModuleDestroy {
 
   private publish(session: Session, state: PreviewState): void {
     session.state = state;
+    if ('phase' in state) {
+      session.step = state.phase;
+    }
     for (const listener of this.listeners) {
       try {
         listener(state);
@@ -597,10 +642,20 @@ export class PreviewSessionsService implements OnModuleDestroy {
   }
 }
 
+/** The last `max` bytes of `text`, starting on a character boundary. */
+function tailBytes(text: string, max: number): string {
+  const bytes = Buffer.from(text);
+  let start = Math.max(0, bytes.length - max);
+  while (start < bytes.length && (bytes[start] & 0xC0) === 0x80) {
+    start += 1;
+  }
+  return bytes.subarray(start).toString();
+}
+
 function key(folder: string, mode: PreviewMode): string {
   return `${mode}:${folder}`;
 }
 
-function stoppedState(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): PreviewState {
+function stoppedState(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): StoppedPreviewState {
   return { folder, project, ...(task !== undefined && { task }), mode, status: 'stopped', revision: 0 };
 }

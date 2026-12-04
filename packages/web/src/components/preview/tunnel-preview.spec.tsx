@@ -17,26 +17,19 @@ import { HOST_FAILED_NOTICE, NOT_SET_UP_NOTICE } from './tunnel-preview.js';
 import { PROBE_LIMIT_MS } from './use-tunnel-preview.js';
 
 
-type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
-
 const ORIGIN = 'https://preview.example.com';
-const BUILD = 'pnpm build';
 
-function state(change: Partial<PreviewState> = {}): ServerEvent {
+/** A `preview.state` with the fields a test changes; the status decides which others it needs. */
+function state(change: Record<string, unknown> = {}): ServerEvent {
   return {
     type: 'preview.state',
     project: 'shop',
     mode: 'bundled',
     status: 'stopped',
     revision: 0,
-    setupCommand: null,
-    devCommand: 'pnpm dev --port {port}',
-    buildCommand: BUILD,
-    outputDir: 'dist',
-    workingDir: null,
-    recordedBy: null,
+    configured: true,
     ...change,
-  };
+  } as ServerEvent;
 }
 
 const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -115,55 +108,35 @@ describe('TunnelPreview', () => {
       expect(await screen.findByText(HOST_FAILED_NOTICE)).toBeInTheDocument();
     });
 
-    it('should ask for the bundled preview and offer the build with the commands the project has', async () => {
-      const { user, app, panel } = await openRemote();
-      await waitFor(() => expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'shop', mode: 'bundled' }));
+    it('should open the bundled preview and show the build while it runs, with no start or stop button', async () => {
+      const { app, panel } = await openRemote();
+      await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' }));
 
-      act(() => app.connection.emitEvent(state()));
-      expect(within(panel).getByLabelText('Build command')).toHaveValue(BUILD);
-      expect(within(panel).getByLabelText('Output folder')).toHaveValue('dist');
-      await user.click(within(panel).getByRole('button', { name: 'Build and start preview' }));
+      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'build' })));
 
-      expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'bundled' }]);
+      expect(within(panel).getByRole('status')).toHaveTextContent('Building the project…');
+      expect(within(panel).queryByRole('button', { name: /start preview|Stop preview/i })).not.toBeInTheDocument();
+      expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
     });
 
-    it('should send the build command, setup command (or null to clear) and output folder the user changed, and show workingDir', async () => {
+    it('should ask to set up a project that has no build command, in the chat', async () => {
       const { user, app, panel } = await openRemote();
-      act(() => app.connection.emitEvent(state({ setupCommand: 'pnpm install', buildCommand: null, outputDir: null, workingDir: 'apps/web', recordedBy: 'Developer Agent' })));
-      const start = within(panel).getByRole('button', { name: 'Build and start preview' });
+      act(() => app.connection.emitEvent(state({ configured: false })));
 
-      expect(within(panel).getByText('Last changed by Developer Agent')).toBeInTheDocument();
-      expect(within(panel).getByText(/Runs in apps\/web/)).toBeInTheDocument();
+      await user.click(within(panel).getByRole('button', { name: 'Ask to set up the preview' }));
 
-      await user.clear(within(panel).getByLabelText('Setup command (optional)'));
-      await user.type(within(panel).getByLabelText('Build command'), 'npm run build');
-      await user.clear(within(panel).getByLabelText('Output folder'));
-      await user.type(within(panel).getByLabelText('Output folder'), 'out');
-      await user.click(start);
-
-      expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'bundled', setupCommand: null, buildCommand: 'npm run build', outputDir: 'out' }]);
-    });
-
-    it('should not start a build without a command or a folder', async () => {
-      const { user, app, panel } = await openRemote();
-      act(() => app.connection.emitEvent(state({ buildCommand: null })));
-      const start = within(panel).getByRole('button', { name: 'Build and start preview' });
-
-      expect(start).toBeDisabled();
-      await user.type(within(panel).getByLabelText('Build command'), 'x');
-      await user.clear(within(panel).getByLabelText('Output folder'));
-      expect(start).toBeDisabled();
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Set up the preview of the project "shop": find its setup, dev, build and output commands and record them.');
     });
 
     it('should show the build that failed and the refusal of the server', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ status: 'failed', error: 'The build stopped with exit code 2', logs: ['error TS2322'] })));
+      act(() => app.connection.emitEvent(state({ status: 'failed', phase: 'build', error: 'The build stopped with exit code 2', logs: ['error TS2322'], logsCut: false })));
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', reason: 'no build command' }));
 
-      expect(within(panel).getAllByRole('alert')[0]).toHaveTextContent('The build stopped with exit code 2');
-      expect(within(panel).getByLabelText('Last lines of the build')).toHaveTextContent('error TS2322');
-      expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('no build command');
+      expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('The build stopped with exit code 2');
+      expect(within(panel).getByLabelText('Build log')).toHaveTextContent('error TS2322');
+      expect(within(panel).getAllByRole('alert')[0]).toHaveTextContent('no build command');
     });
 
     it('should say the project is building or installing dependencies', async () => {
@@ -190,12 +163,10 @@ describe('TunnelPreview', () => {
       const { user, app, panel } = await openRemote();
 
       await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
-      await waitFor(() => expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'shop', mode: 'dev' }));
+      await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'dev' }));
       act(() => app.connection.emitEvent(state({ mode: 'dev' })));
-      await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
-      act(() => app.connection.emitEvent(state({ mode: 'dev', status: 'starting' })));
+      act(() => app.connection.emitEvent(state({ mode: 'dev', status: 'starting', phase: 'start' })));
 
-      expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev' }]);
       expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
     });
   });
@@ -267,22 +238,22 @@ describe('TunnelPreview', () => {
       expect(origin).not.toBe('https://evil.example.com');
     });
 
-    it('should stop the preview from its button, ending the connection', async () => {
-      const { user, app, panel } = await openRemote();
+    it('should end the connection when the server reports the preview stopped, and open it again', async () => {
+      const { app } = await openRemote();
       const channel = await connect(app);
+      const opens = sentOf(app, 'preview.open').length;
 
-      await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
       act(() => app.connection.emitEvent(state({ status: 'stopped' })));
 
-      expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', mode: 'bundled' }]);
       expect(channel.closed).toBe(true);
+      expect(sentOf(app, 'preview.open')).toHaveLength(opens + 1);
     });
 
     it('should open the connection for the folder of a task', async () => {
       const { user, app, panel } = await openRemote();
       act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
       await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
-      await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
+      await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
       const task = { conversationId: 'c1', taskId: 'T-3' };
 
       act(() => app.connection.emitEvent(state({ task, status: 'running', revision: 1 })));

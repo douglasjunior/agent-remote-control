@@ -87,6 +87,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const squadPane = pane.kind === 'squad' && compact;
   const chatShown = pane.kind === 'chat' || (pane.kind === 'squad' && !compact);
   const [suggestion, setSuggestion] = useState({ text: initialPrompt, nonce: 0 });
+  const draftMessage = (text: string) => setSuggestion(current => ({ text, nonce: current.nonce + 1 }));
   const noAgents = state.agents.length === 0;
 
   useEffect(() => {
@@ -250,7 +251,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
     <>
       <div hidden={!chatShown} className="flex min-h-0 flex-1 flex-col">
         {entries.length === 0 && !running && view.loaded
-          ? <div className="min-h-0 flex-1"><TeamIntro onPick={text => setSuggestion(current => ({ text, nonce: current.nonce + 1 }))} /></div>
+          ? <div className="min-h-0 flex-1"><TeamIntro onPick={draftMessage} /></div>
           : (
             <AnswerInputProvider conversationId={conversationId} questionId={questionId} onAnswer={handleAnswer}>
               <FeedList
@@ -316,7 +317,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               {header}
               {panes}
             </div>
-            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} defaultProject={defaultPreviewProject} />}
+            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} defaultProject={defaultPreviewProject} onDraft={draftMessage} />}
             <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
           </div>
         )}

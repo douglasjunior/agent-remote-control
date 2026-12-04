@@ -16,14 +16,14 @@ describe('WebPreviewService', () => {
   let service: WebPreviewService;
 
   beforeEach(async () => {
-    kit = createPreviewKit(['shop']);
+    kit = createPreviewKit(['shop', 'notes']);
     const registry = new WebConnectionRegistryService();
     requester = new FakeClientConnection('requester');
     other = new FakeClientConnection('other');
     registry.register(requester);
     registry.register(other);
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
-    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
+    service = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
     service.onModuleInit();
   });
 
@@ -31,29 +31,15 @@ describe('WebPreviewService', () => {
     service.onModuleDestroy();
   });
 
-  it('should answer a get with the state of the project', async () => {
-    await service.handle(requester, { type: 'preview.get', project: 'shop' });
+  it('should answer an open of a project with no command as not configured, and start nothing', async () => {
+    await service.handle(requester, { type: 'preview.open', project: 'notes' });
 
-    expect(requester.sent).toEqual([
-      {
-        type: 'preview.state',
-        project: 'shop',
-        status: 'stopped',
-        setupCommand: null,
-        devCommand: DEV_COMMAND,
-        mode: 'dev',
-        revision: 0,
-        buildCommand: null,
-        outputDir: null,
-        workingDir: null,
-        recordedBy: null,
-      },
-    ]);
-    expect(other.sent).toEqual([]);
+    expect(requester.sent).toEqual([{ type: 'preview.state', project: 'notes', status: 'stopped', configured: false, mode: 'dev', revision: 0 }]);
+    expect(kit.processes.started).toHaveLength(0);
   });
 
   it('should tell every connection when a preview starts', async () => {
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.open', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(1));
 
     const expected = {
@@ -61,21 +47,16 @@ describe('WebPreviewService', () => {
       project: 'shop',
       status: 'starting',
       phase: 'start',
-      setupCommand: null,
-      devCommand: DEV_COMMAND,
+      configured: true,
       mode: 'dev',
       revision: 0,
-      buildCommand: null,
-      outputDir: null,
-      workingDir: null,
-      recordedBy: null,
     };
     expect(other.sent).toEqual([expected]);
     expect(requester.sent).toContainEqual(expected);
   });
 
   it('should tell every connection what failed, with the output', async () => {
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     kit.processes.started[0].print('boom');
     kit.processes.started[0].exit(2);
     await rs.waitFor(() => expect(other.sent).toHaveLength(2));
@@ -84,33 +65,50 @@ describe('WebPreviewService', () => {
       type: 'preview.state',
       project: 'shop',
       status: 'failed',
+      phase: 'start',
       error: 'The dev server stopped with exit code 2 before the preview was ready',
       logs: ['boom'],
-      setupCommand: null,
-      devCommand: DEV_COMMAND,
+      logsCut: false,
+      configured: true,
       mode: 'dev',
       revision: 0,
-      buildCommand: null,
-      outputDir: null,
-      workingDir: null,
-      recordedBy: null,
     });
+  });
+
+  it('should tell that the output of a failure was cut when it was too long', async () => {
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
+    kit.processes.started[0].print(`${'x'.repeat(100_000)}\nlast`);
+    kit.processes.started[0].exit(2);
+    await rs.waitFor(() => expect(other.sent).toHaveLength(2));
+
+    expect(other.sent[1]).toMatchObject({ status: 'failed', logsCut: true });
   });
 
   it('should tell every connection the URL once the dev server answers, and when it is stopped', async () => {
     kit.network.listening.add(5200);
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
-    await service.handle(requester, { type: 'preview.stop', project: 'shop' });
+    await kit.sessions.stop('/workspaces/shop', 'shop');
     await rs.waitFor(() => expect(other.sent).toHaveLength(3));
 
     expect(other.sent[1]).toMatchObject({ status: 'running', proxyPort: 5201 });
     expect(other.sent[2]).toMatchObject({ status: 'stopped' });
   });
 
+  it('should tell every connection when the commands of a project change, so open panels open it', async () => {
+    await kit.projectSettings.save('notes', { devCommand: DEV_COMMAND });
+    await kit.projectSettings.save('notes', { previewPort: 5300 });
+
+    expect(other.sent).toEqual([{ type: 'preview.commands', project: 'notes' }]);
+
+    service.onModuleDestroy();
+    await kit.projectSettings.save('notes', { buildCommand: 'pnpm build' });
+    expect(other.sent).toHaveLength(1);
+  });
+
   it('should refuse a command for an unknown project, to the requester only', async () => {
-    await service.handle(requester, { type: 'preview.start', project: 'missing' });
+    await service.handle(requester, { type: 'preview.open', project: 'missing' });
 
     expect(requester.sent).toEqual([{ type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' }]);
     expect(other.sent).toEqual([]);
@@ -118,13 +116,13 @@ describe('WebPreviewService', () => {
 
   it('should log a change it cannot describe and go on', async () => {
     const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(1));
     const get = rs.spyOn(kit.projectSettings, 'get').mockRejectedValueOnce(new Error('database is locked'));
 
     kit.processes.started[0].exit(1);
     await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_broadcast_failed: database is locked'));
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     get.mockRejectedValueOnce('locked');
     kit.processes.started[1].exit(1);
     await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_broadcast_failed: locked'));
@@ -135,11 +133,11 @@ describe('WebPreviewService', () => {
   it('should answer a task preview command with the task, and refuse one without a folder', async () => {
     const task = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };
 
-    await service.handle(requester, { type: 'preview.get', project: 'shop', task });
-    await service.handle(requester, { type: 'preview.start', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev' });
+    await service.handle(requester, { type: 'preview.open', project: 'shop', task });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev' });
 
-    expect(requester.sent[0]).toMatchObject({ type: 'preview.state', project: 'shop', task, status: 'stopped' });
-    expect(requester.sent[1]).toEqual({ type: 'preview.refused', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev', reason: expect.stringContaining('no folder yet') });
+    expect(requester.sent[0]).toMatchObject({ type: 'preview.state', project: 'shop', task, status: 'starting' });
+    expect(requester.sent.at(-1)).toEqual({ type: 'preview.refused', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev', reason: expect.stringContaining('no folder yet') });
   });
 
   it('should build a bundled preview on a rebuild, and refuse a rebuild with no build command', async () => {
@@ -148,7 +146,7 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.rebuild', project: 'shop' });
 
     expect(requester.sent[0]).toMatchObject({ type: 'preview.refused', mode: 'bundled' });
-    expect(requester.sent[1]).toMatchObject({ type: 'preview.state', mode: 'bundled', status: 'starting', buildCommand: 'pnpm build' });
+    expect(requester.sent.at(-1)).toMatchObject({ type: 'preview.state', mode: 'bundled', status: 'starting', configured: true });
   });
 
   it('should list the tasks of a conversation that have a folder', async () => {
@@ -162,7 +160,7 @@ describe('WebPreviewService', () => {
     expect(requester.sent[0]).toEqual({ type: 'preview.refused', project: 'shop', mode: 'dev', reason: 'This preview is not running' });
 
     kit.network.listening.add(5200);
-    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
     await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });

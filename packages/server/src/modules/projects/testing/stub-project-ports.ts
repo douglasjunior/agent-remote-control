@@ -48,6 +48,7 @@ export class StubProjectSetupPort implements IProjectSetupPort {
 
 export class StubProjectSettingsPort implements IProjectSettingsPort {
   readonly byProject = new Map<string, ProjectSettings>();
+  private readonly listeners = new Set<(project: string) => void>();
 
   async get(project: string): Promise<ProjectSettings> {
     return this.byProject.get(project) ?? EMPTY_PROJECT_SETTINGS;
@@ -55,6 +56,14 @@ export class StubProjectSettingsPort implements IProjectSettingsPort {
 
   async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
     this.byProject.set(project, { ...await this.get(project), ...change });
+    if (Object.keys(change).some(field => field !== 'previewPort')) {
+      this.listeners.forEach(listener => listener(project));
+    }
+  }
+
+  onCommandsChange(listener: (project: string) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 }
 

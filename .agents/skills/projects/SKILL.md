@@ -42,7 +42,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
    local identity (`Agent Remote Control`, an `.invalid` address) only for the `user.name` or `user.email` git does not
    already have, and commits everything once with `commit.gpgsign` off. The commit or the settings write failing
    removes the folder.
-4. The project settings are saved with the template's commands (`workingDir: null`, `recordedBy: 'template'`).
+4. The project settings are saved with the template's commands (`workingDir: null`).
 5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.
 6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder, with `CI=true`
    and a 10 minute limit. A failure does not remove the project: the result is `{ ok: true, project, setupError }` with the
@@ -53,15 +53,15 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 ## Project settings
 
 `IProjectSettingsPort` (`SqliteProjectSettingsAdapter`, table `project_settings`: `project`, `setup_command`, `dev_command`,
-`build_command`, `output_dir`, `working_dir`, `recorded_by`, `preview_port`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
+`build_command`, `output_dir`, `working_dir`, `preview_port`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown), `onCommandsChange(listener)` (called with the project name after a save that changes a command or folder, not its preview port) and
 `save(project, change)`, which changes only the fields given in one `SqliteTransactionService.run`.
 
 - `setupCommand` is what the preview runs before starting/building and what a task folder runs to become ready to work in; the task-folder work reads it here, never a
   package manager guessed from a lockfile.
-- `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. A template, the user, or an agent with `setCommands` sets it.
+- `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. A template or an agent with `setCommands` sets it; the web never does.
 - `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to `workingDir` (or the project root), that the
-  build writes. A template, the user, or an agent with `setCommands` sets them.
-- `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `recordedBy` tracks who set them (`template`, `user`, or the agent role name); `previewPort` keeps the loopback port allocated for the project folder's dev preview when none was saved yet so restarts reuse the same origin when free.
+  build writes. A template or an agent with `setCommands` sets them.
+- `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `previewPort` keeps the loopback port allocated for the project folder's dev preview when none was saved yet so restarts reuse the same origin when free.
 - The module exports `IProjectSettingsPort`, `IProjectsChangeNotifierPort` and `CreateProjectFromTemplateUseCase`, so the preview, orchestrator, web and worktree work import `ProjectsModule`.
 
 ## Web channel and web app

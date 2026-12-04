@@ -54,7 +54,14 @@ export function defaultConversationProject(artifacts: readonly ArtifactSummary[]
 /** A task of the conversation's board a preview may show once it has a folder. */
 export type PreviewTaskOption = { readonly id: string; readonly title: string; readonly projectName: string };
 
-export type TargetChoice = { readonly value: string; readonly label: string; readonly target: PreviewTarget };
+/** `label` names the target in full; `name` is what the select lists, in the `group` the target belongs to. */
+export type TargetChoice = {
+  readonly value: string;
+  readonly label: string;
+  readonly name: string;
+  readonly group: 'project' | 'task';
+  readonly target: PreviewTarget;
+};
 
 /**
  * What a preview can show in a conversation: every project folder, then the tasks whose folder exists. The choice is
@@ -79,12 +86,14 @@ export function useTargetChoices(
 
   const folderTaskIds = usePreviewTasks(conversationId, true, tasks.map(task => task.id).join(','));
   const choices = useMemo<readonly TargetChoice[]>(() => [
-    ...projects.map(project => ({ value: project, label: project, target: { project } })),
+    ...projects.map(project => ({ value: project, label: project, name: project, group: 'project' as const, target: { project } })),
     ...tasks
       .filter(task => folderTaskIds.includes(task.id) && projects.includes(task.projectName))
       .map(task => ({
         value: `${task.projectName}${TASK_SEPARATOR}${task.id}`,
         label: `${task.projectName} · ${task.id} ${task.title}`,
+        name: `${task.id} ${task.title}`,
+        group: 'task' as const,
         target: { project: task.projectName, task: { conversationId, taskId: task.id } },
       })),
   ], [projects, tasks, folderTaskIds, conversationId]);

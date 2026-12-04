@@ -77,8 +77,29 @@ describe('ShowPreviewUseCase', () => {
 
     expect(unknownProject).toEqual({ ok: false, error: 'Unknown project "missing"' });
     expect(unknownTask).toEqual({ ok: false, error: 'Unknown task "T-99"' });
-    expect(noCommand).toEqual({ ok: false, error: expect.stringContaining('no dev command yet') });
+    expect(noCommand).toEqual({ ok: false, error: expect.stringContaining('Read its manifest, lockfile and README, record the commands with `project_set_commands`') });
+    expect(noCommand).toEqual({ ok: false, error: expect.stringContaining('then call `preview_show` again') });
     expect(kit.focusNotifier.events).toEqual([]);
+  });
+
+  it('should return the error of a start that is refused at once, without waiting', async () => {
+    await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+    rs.spyOn(kit.start, 'execute').mockResolvedValueOnce({ ok: false, error: 'Task "T-1" has no folder yet' });
+
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' })).resolves.toEqual({ ok: false, error: 'Task "T-1" has no folder yet' });
+
+    expect(kit.processes.started).toHaveLength(0);
+    expect(kit.focusNotifier.events).toEqual([]);
+  });
+
+  it('should fail without logs when the preview is stopped before it is ready', async () => {
+    await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
+
+    await kit.sessions.stop('/workspaces/shop', 'shop');
+
+    await expect(pending).resolves.toEqual({ ok: false, error: 'The preview stopped before it was ready.' });
   });
 
   it('should return still-starting and notify focus when the wait times out', async () => {

@@ -130,11 +130,12 @@ device on the local network). **Delivered.**
   task of a conversation, which the server resolves from the conversation id and the task id and never from a path the
   client sends) as a shell command in its own process group, on a free port it finds on `127.0.0.1`.
   A template project runs `pnpm dev -- --host 127.0.0.1 --port <port> --strictPort`; any other project runs only the
-  dev command the user gave, with `{port}` where the port goes, and is refused without one: no package manager is
-  guessed. It polls the port every 500 ms for up to 60 s, keeps one preview per folder and mode, so a project and its
+  dev command an agent recorded with `project_set_commands`, with `{port}` where the port goes, and shows that it is not
+  set up without one: no package manager is guessed. A project that has its command is always open: the panel asks with
+  `preview.open`, and the server starts the preview again after an idle stop or a restart. It polls the port every 500 ms for up to 60 s, keeps one preview per folder and mode, so a project and its
   tasks preview at once on their own ports, and starts an authenticated HTTP/WebSocket reverse proxy on a dedicated port
   (`proxyPort`) listening on the same interfaces as the main server. It reports `starting`, `running` with `proxyPort`,
-  `failed` with the last output lines, or `stopped` to every web connection.
+  `failed` with the step that failed and the end of its output, or `stopped` to every web connection.
 - **Authentication.** The access token never goes to the preview origin. An authenticated WebSocket client requests a
   short-lived single-use ticket (`preview.ticket`), sending the hostname the page used; the iframe opens the proxy with
   `__arc_ticket`, which exchanges it for an `HttpOnly` session cookie (`__arc_preview_<proxy port>`, `Max-Age` equal to
@@ -189,7 +190,7 @@ Preview iframe (static preview origin)           App page (app origin)          
   decoded by the browser, so the worker inflates it with `DecompressionStream`.
 - **Delivered shape.** The `arc-preview` channel opens on the existing peer connection. Frames are
   `type | request id | payload` in `packages/protocol/src/preview-frames.ts`; bodies travel in chunks of 32 KB under a
-  window of 256 KB, acknowledged every 32 KB. The web app asks the host to build or run a preview with `preview.start`
+  window of 256 KB, acknowledged every 32 KB. The web app asks the host to build or run a preview with `preview.open`
   (`mode` `bundled` or `dev`), reads `preview.state`, and shows the preview once the host serves the target and the
   path is direct.
 - **Modes.** The bundled mode (`vite build --watch` or the project's equivalent, served as static files) is the

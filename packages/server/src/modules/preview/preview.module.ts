@@ -21,12 +21,11 @@ import { PreviewFocusNotifierService } from './services/preview-focus-notifier.s
 import { PreviewSessionsService } from './services/preview-sessions.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
-import { GetPreviewUseCase } from './use-cases/get-preview.use-case.js';
 import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
+import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from './use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
-import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
 
 
 @Module({
@@ -43,8 +42,7 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
     PreviewTargetService,
     StartPreviewUseCase,
     ShowPreviewUseCase,
-    GetPreviewUseCase,
-    StopPreviewUseCase,
+    OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
   ],
@@ -54,8 +52,7 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
     PreviewTargetService,
     StartPreviewUseCase,
     ShowPreviewUseCase,
-    GetPreviewUseCase,
-    StopPreviewUseCase,
+    OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
   ],

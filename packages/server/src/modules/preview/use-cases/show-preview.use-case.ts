@@ -44,6 +44,9 @@ export class ShowPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
+    if (target.devCommand === null) {
+      return { ok: false, error: `Project "${target.project}" has no dev command recorded. Read its manifest, lockfile and README, record the commands with \`project_set_commands\` (the dev command listens on 127.0.0.1 and takes \`{port}\`), then call \`preview_show\` again.` };
+    }
     const outcome = await this.startPreview.execute({ project: target.project, task: target.task, mode: 'dev' });
     if (!outcome.ok) {
       return outcome;
@@ -73,11 +76,9 @@ export class ShowPreviewUseCase {
       };
     }
     if (finalState.status !== 'running') {
-      return {
-        ok: false,
-        error: finalState.error ?? 'The preview stopped before it was ready.',
-        logs: finalState.logs,
-      };
+      return finalState.status === 'failed'
+        ? { ok: false, error: finalState.error, logs: finalState.logs }
+        : { ok: false, error: 'The preview stopped before it was ready.' };
     }
     this.focusNotifier.notify({
       conversationId: input.conversationId,

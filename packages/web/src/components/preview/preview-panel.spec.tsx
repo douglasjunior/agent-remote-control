@@ -11,26 +11,19 @@ import { DIRECT_NOTICE } from './tunnel-frame.js';
 import { PREVIEW_POLL_MS } from './use-preview.js';
 
 
-const DEV_COMMAND = 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort';
 const PROXY_PORT = 5201;
 
-type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
-
-function state(change: Partial<PreviewState> = {}): ServerEvent {
+/** A `preview.state` with the fields a test changes; the status decides which others it needs. */
+function state(change: Record<string, unknown> = {}): ServerEvent {
   return {
     type: 'preview.state',
     project: 'shop',
     mode: 'dev',
     status: 'stopped',
     revision: 0,
-    setupCommand: null,
-    devCommand: DEV_COMMAND,
-    buildCommand: null,
-    outputDir: null,
-    workingDir: null,
-    recordedBy: null,
+    configured: true,
     ...change,
-  };
+  } as ServerEvent;
 }
 
 async function openPanel(projects: string[] = ['shop', 'blog'], withBoard = projects.length > 0) {
@@ -65,75 +58,80 @@ describe('PreviewPanel', () => {
     expect(screen.queryByRole('complementary', { name: 'Preview' })).not.toBeInTheDocument();
   });
 
-  it('should ask about the first project and offer to start it with its dev command', async () => {
-    const { user, app, panel } = await openPanel();
-    expect(sentOf(app, 'preview.get')).toEqual([{ type: 'preview.get', project: 'shop', mode: 'dev' }]);
+  it('should open the first project and show its preview without any start or stop button', async () => {
+    const { app, panel } = await openPanel();
+    expect(sentOf(app, 'preview.open')).toEqual([{ type: 'preview.open', project: 'shop', mode: 'dev' }]);
 
-    act(() => app.connection.emitEvent(state()));
-    const command = within(panel).getByLabelText('Dev command');
-    expect(command).toHaveValue(DEV_COMMAND);
-    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
+    act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'start' })));
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev' }]);
+    expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
+    expect(within(panel).queryByRole('button', { name: /Start preview|Stop preview/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('should need a dev command for a project that has none, and send it with the start', async () => {
+  it('should ask the CEO to set up a project that has no dev command, through the composer', async () => {
     const { user, app, panel } = await openPanel();
-    act(() => app.connection.emitEvent(state({ devCommand: null })));
-    const start = within(panel).getByRole('button', { name: 'Start preview' });
-    expect(start).toBeDisabled();
+    act(() => app.connection.emitEvent(state({ configured: false })));
 
-    await user.type(within(panel).getByLabelText('Dev command'), '  npm run dev -- --port {{port} ');
-    await user.click(start);
+    expect(within(panel).getByText(/This app isn't ready to preview yet/)).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Ask to set up the preview' }));
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', command: 'npm run dev -- --port {port}' }]);
+    const composer = screen.getByRole('textbox', { name: 'Message' });
+    expect(composer).toHaveValue('Set up the preview of the project "shop": find its setup, dev, build and output commands and record them.');
+    expect(composer).toHaveFocus();
+    expect(sentOf(app, 'message.send')).toHaveLength(0);
   });
 
-  it('should send a command the user changed and keep the one the project has otherwise', async () => {
+  it('should say it is checking the preview until the server answers, and explain a refusal with a way to try again', async () => {
     const { user, app, panel } = await openPanel();
-    act(() => app.connection.emitEvent(state()));
+    expect(within(panel).getByRole('status')).toHaveTextContent('Checking the preview…');
 
-    await user.type(within(panel).getByLabelText('Dev command'), ' --open');
-    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
+    act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', reason: 'Unknown project "shop"' }));
 
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', command: `${DEV_COMMAND} --open` }]);
+    expect(within(panel).queryByText('Checking the preview…')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('alert')).toHaveTextContent('The preview can\'t be shown right now.');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Unknown project "shop"');
+    await user.click(within(panel).getByRole('button', { name: 'Try again' }));
+    expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
 
-  it('should show the dev server starting, or installing dependencies during setup, with a way to stop it', async () => {
-    const { user, app, panel } = await openPanel();
+  it('should open the preview as soon as the server says the commands of its project changed', async () => {
+    const { app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ configured: false })));
+    expect(within(panel).getByRole('button', { name: 'Ask to set up the preview' })).toBeInTheDocument();
+    const opens = sentOf(app, 'preview.open').length;
+
+    act(() => app.connection.emitEvent({ type: 'preview.commands', project: 'blog' }));
+    expect(sentOf(app, 'preview.open')).toHaveLength(opens);
+
+    act(() => app.connection.emitEvent({ type: 'preview.commands', project: 'shop' }));
+    expect(sentOf(app, 'preview.open')).toHaveLength(opens + 1);
+  });
+
+  it('should open the preview again on a reconnection and when the server reports it stopped', async () => {
+    const { app } = await openPanel();
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+    expect(sentOf(app, 'preview.open')).toHaveLength(1);
+
+    act(() => app.connection.emitStatus('connecting'));
+    act(() => app.connection.emitStatus('open'));
+    expect(sentOf(app, 'preview.open')).toHaveLength(2);
+
+    act(() => app.connection.emitEvent(state({ status: 'stopped' })));
+    expect(sentOf(app, 'preview.open')).toHaveLength(3);
+
+    act(() => app.connection.emitEvent(state({ status: 'stopped', configured: false })));
+    expect(sentOf(app, 'preview.open')).toHaveLength(3);
+  });
+
+  it('should show the dev server starting, or installing dependencies during setup', async () => {
+    const { app, panel } = await openPanel();
 
     act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'setup' })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Installing dependencies…');
 
-    act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'start' })));
-    expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
-    await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
-
-    expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', mode: 'dev' }]);
-  });
-
-  it('should show who last changed the commands, the working directory and send a changed or cleared setup command', async () => {
-    const { user, app, panel } = await openPanel();
-
-    act(() => app.connection.emitEvent(state({ setupCommand: 'pnpm install', workingDir: 'apps/web', recordedBy: 'template' })));
-    expect(within(panel).getByText('Last changed by the project template')).toBeInTheDocument();
-    expect(within(panel).getByText(/Runs in apps\/web/)).toBeInTheDocument();
-    expect(within(panel).getByLabelText('Setup command (optional)')).toHaveValue('pnpm install');
-
-    await user.clear(within(panel).getByLabelText('Setup command (optional)'));
-    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
-    expect(sentOf(app, 'preview.start')).toEqual([{ type: 'preview.start', project: 'shop', mode: 'dev', setupCommand: null }]);
-
-    act(() => app.connection.emitEvent(state({ recordedBy: 'user' })));
-    expect(within(panel).getByText('Last changed by you')).toBeInTheDocument();
-
-    act(() => app.connection.emitEvent(state({ recordedBy: 'Git Ops Agent' })));
-    expect(within(panel).getByText('Last changed by Git Ops Agent')).toBeInTheDocument();
-
-    await user.type(within(panel).getByLabelText('Setup command (optional)'), 'npm ci');
-    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
-
-    expect(sentOf(app, 'preview.start').at(-1)).toEqual({ type: 'preview.start', project: 'shop', mode: 'dev', setupCommand: 'npm ci' });
+    act(() => app.connection.emitEvent(state({ status: 'stopped' })));
+    expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
   });
 
   it('should show the running dev server in a sandboxed frame via a proxy ticket, reload it and open it in a new tab', async () => {
@@ -156,39 +154,75 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
     act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't2' }));
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
-
-    await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
-    expect(sentOf(app, 'preview.stop')).toHaveLength(1);
   });
 
-  it('should show why it failed with the last lines of the dev server, and let the user try again', async () => {
+  it('should explain a failure in plain words, keep the whole log to read and copy, and let the user try again', async () => {
     const { user, app, panel } = await openPanel();
+    const writeText = rs.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    act(() => app.connection.emitEvent(state({ status: 'failed', error: 'The dev server stopped with exit code 1', logs: ['error: port in use'] })));
+    act(() => app.connection.emitEvent(state({
+      status: 'failed',
+      phase: 'start',
+      error: 'The dev server stopped with exit code 1',
+      logs: ['first line', 'error: port in use'],
+      logsCut: true,
+    })));
 
-    expect(within(panel).getByRole('alert')).toHaveTextContent('The dev server stopped with exit code 1');
-    expect(within(panel).getByLabelText('Last lines of the dev server')).toHaveTextContent('error: port in use');
-    await user.click(within(panel).getByRole('button', { name: 'Start preview' }));
-    expect(sentOf(app, 'preview.start')).toHaveLength(1);
+    const alert = within(panel).getByRole('alert');
+    expect(alert).toHaveTextContent('The app couldn\'t start.');
+    expect(alert).toHaveTextContent('Starting the app failed.');
+    expect(alert).toHaveTextContent('The dev server stopped with exit code 1');
+    expect(alert).toHaveTextContent('The beginning of the log was cut.');
+    expect(within(panel).getByLabelText('Start log')).toHaveTextContent('first line error: port in use');
+    await user.click(within(panel).getByRole('button', { name: 'Copy the log' }));
+    expect(writeText).toHaveBeenCalledWith('first line\nerror: port in use');
+    await user.click(within(panel).getByRole('button', { name: 'Try again' }));
+    expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
+  });
+
+  it.each([
+    ['setup', 'Installing what the app needs failed.', 'Installation log'],
+    ['build', 'Building the app failed.', 'Build log'],
+  ] as const)('should name the %s step that failed', async (phase, text, log) => {
+    const { app, panel } = await openPanel();
+
+    act(() => app.connection.emitEvent(state({ status: 'failed', phase, error: 'It stopped', logs: ['boom'], logsCut: false })));
+
+    expect(within(panel).getByRole('alert')).toHaveTextContent(text);
+    expect(within(panel).getByLabelText(log)).toHaveTextContent('boom');
+  });
+
+  it('should ask the CEO to fix a failure through the composer, with the log in the message', async () => {
+    const { user, app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ status: 'failed', phase: 'setup', error: 'The setup command stopped with exit code 1', logs: ['ERR_PNPM_NO_LOCKFILE'], logsCut: false })));
+
+    await user.click(within(panel).getByRole('button', { name: 'Request a fix' }));
+
+    const composer = screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement;
+    expect(composer.value).toContain('The preview of the project "shop" failed while installing its dependencies.');
+    expect(composer.value).toContain('ERR_PNPM_NO_LOCKFILE');
+    expect(composer.value).toContain('Find the cause, fix it and show the preview again.');
+    expect(composer).toHaveFocus();
   });
 
   it('should show a failure that left no output', async () => {
     const { app, panel } = await openPanel();
 
-    act(() => app.connection.emitEvent(state({ status: 'failed', error: 'The preview could not start: no port', logs: [] })));
+    act(() => app.connection.emitEvent(state({ status: 'failed', phase: 'start', error: 'The preview could not start: no port', logs: [], logsCut: false })));
 
     expect(within(panel).getByRole('alert')).toHaveTextContent('could not start');
-    expect(within(panel).queryByLabelText('Last lines of the dev server')).not.toBeInTheDocument();
+    expect(within(panel).queryByLabelText('Start log')).not.toBeInTheDocument();
   });
 
   it('should show why the server refused a start, until a new state arrives', async () => {
     const { app, panel } = await openPanel();
-    act(() => app.connection.emitEvent(state({ devCommand: null })));
+    act(() => app.connection.emitEvent(state({ configured: false })));
 
     act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', reason: 'This project has no dev command yet.' }));
     expect(within(panel).getByRole('alert')).toHaveTextContent('This project has no dev command yet.');
 
-    act(() => app.connection.emitEvent(state({ devCommand: null })));
+    act(() => app.connection.emitEvent(state({ configured: false })));
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -209,7 +243,7 @@ describe('PreviewPanel', () => {
     await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
     await user.click(await screen.findByRole('option', { name: 'blog' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+    expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'blog', mode: 'dev' });
     expect(localStorage.getItem('arc.previewTarget.c1')).toBe('blog');
     expect(localStorage.getItem('arc.previewTarget')).toBeNull();
   });
@@ -221,7 +255,7 @@ describe('PreviewPanel', () => {
     act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] }));
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+    expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'blog', mode: 'dev' });
   });
 
   it('should default to the single project of a feature when the board has no tasks yet', async () => {
@@ -233,14 +267,14 @@ describe('PreviewPanel', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+    expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'blog', mode: 'dev' });
   });
 
   it('should show No app yet instead of picking the first workspace project when the conversation has no project', async () => {
     const { app, panel } = await openPanel(['shop', 'blog'], false);
 
     expect(within(panel).getByText('No app yet')).toBeInTheDocument();
-    expect(sentOf(app, 'preview.get')).toHaveLength(0);
+    expect(sentOf(app, 'preview.open')).toHaveLength(0);
     expect(within(panel).getByRole('combobox', { name: 'Preview project' })).toBeInTheDocument();
   });
 
@@ -265,8 +299,8 @@ describe('PreviewPanel', () => {
     expect(panel).toBeInTheDocument();
     expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
     act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
-    expect(sentOf(app, 'preview.get')).toContainEqual({
-      type: 'preview.get',
+    expect(sentOf(app, 'preview.open')).toContainEqual({
+      type: 'preview.open',
       project: 'shop',
       task: { conversationId: 'c1', taskId: 'T-3' },
       mode: 'dev',
@@ -288,8 +322,8 @@ describe('PreviewPanel', () => {
       });
     });
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({
-      type: 'preview.get',
+    expect(sentOf(app, 'preview.open')).toContainEqual({
+      type: 'preview.open',
       project: 'shop',
       task: { conversationId: 'c1', taskId: 'T-3' },
       mode: 'dev',
@@ -314,28 +348,28 @@ describe('PreviewPanel', () => {
     await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
     await user.click(await screen.findByRole('option', { name: 'blog' }));
 
-    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+    expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'blog', mode: 'dev' });
     rs.restoreAllMocks();
   });
 
   it('should ask again every minute while the panel is open, and stop asking once it is closed', async () => {
     rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { user, app } = await openPanel();
-    const before = sentOf(app, 'preview.get').length;
+    const before = sentOf(app, 'preview.open').length;
 
     act(() => rs.advanceTimersByTime(PREVIEW_POLL_MS));
-    expect(sentOf(app, 'preview.get')).toHaveLength(before + 1);
+    expect(sentOf(app, 'preview.open')).toHaveLength(before + 1);
 
     await user.click(screen.getByRole('button', { name: 'Hide preview' }));
     act(() => rs.advanceTimersByTime(PREVIEW_POLL_MS * 3));
-    expect(sentOf(app, 'preview.get')).toHaveLength(before + 1);
+    expect(sentOf(app, 'preview.open')).toHaveLength(before + 1);
   });
 
   it('should say there is no project to preview yet', async () => {
     const { app, panel } = await openPanel([]);
 
     expect(within(panel).getByText('No app yet')).toBeInTheDocument();
-    expect(sentOf(app, 'preview.get')).toHaveLength(0);
+    expect(sentOf(app, 'preview.open')).toHaveLength(0);
   });
 
   it('should say no preview needs a direct connection when a relay carries the connection, and ask nothing', async () => {
@@ -348,7 +382,7 @@ describe('PreviewPanel', () => {
 
     expect(await screen.findByText(DIRECT_NOTICE)).toBeInTheDocument();
     expect(app.connection.previewChannels).toHaveLength(0);
-    expect(sentOf(app, 'preview.get')).toHaveLength(0);
+    expect(sentOf(app, 'preview.open')).toHaveLength(0);
     expect(screen.queryByTitle('Preview of shop')).not.toBeInTheDocument();
   });
 
@@ -385,7 +419,7 @@ describe('PreviewPanel', () => {
       await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
       expect(await screen.findByText(MIXED_CONTENT_NOTICE)).toBeInTheDocument();
-      expect(sentOf(app, 'preview.get')).toHaveLength(0);
+      expect(sentOf(app, 'preview.open')).toHaveLength(0);
       expect(sentOf(app, 'preview.ticket')).toHaveLength(0);
     } finally {
       rs.stubGlobal('location', original);
@@ -418,8 +452,11 @@ describe('PreviewPanel', () => {
       act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
       await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
 
-      expect(await screen.findByRole('option', { name: 'shop · T-3 Cart' })).toBeInTheDocument();
-      expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['shop', 'blog', 'shop · T-3 Cart']);
+      expect(await screen.findByRole('option', { name: 'T-3 Cart' })).toBeInTheDocument();
+      expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['shop', 'blog', 'T-3 Cart']);
+      expect(screen.getByText('Your app')).toBeInTheDocument();
+      expect(screen.getByText('Changes in progress')).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'T-3 Cart' })).toHaveAttribute('title', 'shop · T-3 Cart');
     });
 
     it('should preview the folder of a task, with its own state', async () => {
@@ -428,23 +465,21 @@ describe('PreviewPanel', () => {
       act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
       await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
-      await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
+      await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
 
-      expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'shop', task: TASK, mode: 'dev' });
+      expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', task: TASK, mode: 'dev' });
       expect(within(panel).queryByTitle(/Preview of/)).not.toBeInTheDocument();
       act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', proxyPort: 5301 })));
       act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', task: TASK, port: 5301, ticket: 'task-t1' }));
       expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', `http://${location.hostname}:5301/?__arc_ticket=task-t1`);
       expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
-      await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
-      expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', task: TASK, mode: 'dev' }]);
     });
 
     it('should show the refusal of a task preview only on that task', async () => {
       const { user, app, panel } = await openWithTasks();
       act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
       await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
-      await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
+      await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
 
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', reason: 'for the project' }));
       expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
@@ -457,11 +492,11 @@ describe('PreviewPanel', () => {
 
   it('should ask again when the connection comes back', async () => {
     const { app } = await openPanel();
-    const before = sentOf(app, 'preview.get').length;
+    const before = sentOf(app, 'preview.open').length;
 
     act(() => app.connection.emitStatus('closed'));
     act(() => app.connection.emitStatus('open'));
 
-    expect(sentOf(app, 'preview.get')).toHaveLength(before + 1);
+    expect(sentOf(app, 'preview.open')).toHaveLength(before + 1);
   });
 });

@@ -64,8 +64,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'push.subscribe',
   'push.unsubscribe',
   'project.create',
-  'preview.start',
-  'preview.stop',
+  'preview.retry',
   'preview.rebuild',
 ]);
 
@@ -211,9 +210,8 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       case 'project.create':
         return this.projects.create(connection, command);
-      case 'preview.get':
-      case 'preview.start':
-      case 'preview.stop':
+      case 'preview.open':
+      case 'preview.retry':
       case 'preview.rebuild':
       case 'preview.targets':
       case 'preview.ticket':

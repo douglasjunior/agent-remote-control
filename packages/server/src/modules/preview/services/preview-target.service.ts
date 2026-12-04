@@ -17,7 +17,6 @@ export type PreviewTarget = {
   readonly buildCommand: string | null;
   readonly outputDir: string | null;
   readonly workingDir: string | null;
-  readonly recordedBy: string | null;
   readonly previewPort: number | null;
 };
 
@@ -50,10 +49,10 @@ export class PreviewTargetService {
     if (!folder.ok) {
       return folder;
     }
-    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy, previewPort } = await this.projectSettings.get(project);
+    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, previewPort } = await this.projectSettings.get(project);
     return {
       ok: true,
-      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy, previewPort },
+      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, previewPort },
     };
   }
 
@@ -75,13 +74,6 @@ export class PreviewTargetService {
       }
     }
     return ids;
-  }
-
-  async saveCommands(
-    project: string,
-    change: { setupCommand?: string | null; devCommand?: string; buildCommand?: string; outputDir?: string; workingDir?: string | null; recordedBy?: string },
-  ): Promise<void> {
-    await this.projectSettings.save(project, change);
   }
 
   async savePreviewPort(project: string, previewPort: number): Promise<void> {

@@ -22,9 +22,6 @@ export class ProjectSettingsEntity {
   @Column({ name: 'working_dir', type: 'text', nullable: true })
   workingDir: string | null;
 
-  @Column({ name: 'recorded_by', type: 'text', nullable: true })
-  recordedBy: string | null;
-
   @Column({ name: 'preview_port', type: 'integer', nullable: true })
   previewPort: number | null;
 }

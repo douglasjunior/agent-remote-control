@@ -1,4 +1,3 @@
-import { devCommandInputSchema, outputDirInputSchema, workingDirInputSchema } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -10,6 +9,7 @@ import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.co
 import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
 import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { outputDirInputSchema, projectCommandInputSchema, workingDirInputSchema } from '../../projects/utils/project-command-input.util.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { ResolvedResponse } from '../models/pending-request-results.model.js';
@@ -255,7 +255,7 @@ export class RunAgentRequestsUseCase {
       : { request: 'project_create', name, failed: true, body: result.error };
   }
 
-  private async setProjectCommands(request: Extract<AgentRequest, { kind: 'project_set_commands' }>, { role, roleName }: AgentRequester): Promise<Result> {
+  private async setProjectCommands(request: Extract<AgentRequest, { kind: 'project_set_commands' }>, { role }: AgentRequester): Promise<Result> {
     const fail = (body: string): Result => ({ request: 'project_set_commands', name: request.project, failed: true, body });
     if (!this.agentRegistry.getProjectAccess(role).setCommands) {
       return fail('You cannot set project commands.');
@@ -265,9 +265,9 @@ export class RunAgentRequestsUseCase {
     }
     const change: { -readonly [K in keyof ProjectSettings]?: ProjectSettings[K] } = {};
     const fields = [
-      ['setup_command', 'setupCommand', request.setupCommand, devCommandInputSchema],
-      ['dev_command', 'devCommand', request.devCommand, devCommandInputSchema],
-      ['build_command', 'buildCommand', request.buildCommand, devCommandInputSchema],
+      ['setup_command', 'setupCommand', request.setupCommand, projectCommandInputSchema],
+      ['dev_command', 'devCommand', request.devCommand, projectCommandInputSchema],
+      ['build_command', 'buildCommand', request.buildCommand, projectCommandInputSchema],
       ['output_dir', 'outputDir', request.outputDir, outputDirInputSchema],
     ] as const;
     for (const [label, key, raw, schema] of fields) {
@@ -301,7 +301,7 @@ export class RunAgentRequestsUseCase {
     if (Object.keys(change).length === 0) {
       return fail('Provide at least one command or folder to record.');
     }
-    await this.projectSettings.save(request.project, { ...change, recordedBy: roleName });
+    await this.projectSettings.save(request.project, change);
     return { request: 'project_set_commands', name: request.project, body: `Recorded commands for project "${request.project}".` };
   }
 

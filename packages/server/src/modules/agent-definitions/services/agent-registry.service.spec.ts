@@ -333,7 +333,7 @@ describe('AgentRegistryService', () => {
 
   describe('getProjectAccess', () => {
     it('should return project permissions for known roles and empty access for unknown roles', () => {
-      expect(service.getProjectAccess('CEO')).toEqual({ create: true, showPreview: true });
+      expect(service.getProjectAccess('CEO')).toEqual({ create: true, setCommands: true, showPreview: true });
       expect(service.getProjectAccess('GIT_OPS')).toEqual({ create: true, setCommands: true });
       expect(service.getProjectAccess('DEVELOPER')).toEqual({ setCommands: true });
       expect(service.getProjectAccess('IT_SUPPORT')).toEqual({ setCommands: true });

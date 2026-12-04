@@ -12,6 +12,7 @@ import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
+import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
@@ -95,9 +96,8 @@ describe('WebConnectionHandler', () => {
     );
     const previewKit = createPreviewKit();
     const previews = new WebPreviewService(
-      previewKit.get,
+      previewKit.open,
       previewKit.start,
-      previewKit.stop,
       previewKit.listTasks,
       previewKit.issueTicket,
       previewKit.sessions,
@@ -425,17 +425,17 @@ describe('WebConnectionHandler', () => {
     it('should answer preview commands, refusing an unknown project', async () => {
       harness.workspace.folders = ['shop'];
 
-      connection.receive({ type: 'preview.get', project: 'shop' });
+      connection.receive({ type: 'preview.open', project: 'shop' });
       await settle();
-      connection.receive({ type: 'preview.stop', project: 'missing' });
+      connection.receive({ type: 'preview.open', project: 'missing' });
       await settle();
-      connection.receive({ type: 'preview.start', project: 'shop' });
+      connection.receive({ type: 'preview.retry', project: 'shop' });
       await settle();
 
       expect(sent()).toEqual([
-        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, setupCommand: null, devCommand: null, buildCommand: null, outputDir: null, workingDir: null, recordedBy: null },
+        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', revision: 0, configured: false },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
-        { type: 'preview.refused', project: 'shop', reason: expect.stringContaining('no dev command') },
+        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR },
       ]);
     });
 

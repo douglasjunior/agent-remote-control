@@ -8,19 +8,10 @@ import { useConnection } from '../../connection/connection-context.js';
 type PreviewStateEvent = Extract<ServerEvent, { type: 'preview.state' }>;
 
 /** What the server last said about a preview. */
-export type PreviewView = Omit<PreviewStateEvent, 'type' | 'project' | 'task' | 'mode'>;
+export type PreviewView = PreviewStateEvent extends infer State ? State extends unknown ? Omit<State, 'type' | 'project' | 'task' | 'mode'> : never : never;
 
 /** What a preview shows: a project folder, or the folder of one task of a conversation. */
 export type PreviewTarget = { readonly project: string; readonly task?: PreviewTask };
-
-/** What a start can set besides the target: the commands a project runs with, kept by the server for it. */
-export type PreviewStartOptions = {
-  readonly setupCommand?: string | null;
-  readonly command?: string;
-  readonly buildCommand?: string;
-  readonly outputDir?: string;
-  readonly workingDir?: string;
-};
 
 /** How often the panel asks about the preview, which keeps the server from stopping it as idle. */
 export const PREVIEW_POLL_MS = 60_000;
@@ -34,9 +25,10 @@ function sameTarget(event: { project: string; task?: PreviewTask }, target: Prev
 }
 
 /**
- * The preview of `target` in `mode` while `active`: it asks for the state, keeps the latest `preview.state` of every
- * preview, and offers `start`, `rebuild` and `stop`. `refusal` holds why the server would not start it, until the next
- * state arrives.
+ * The preview of `target` in `mode` while `active`: it opens it, which makes the server start it when it is not
+ * running, asks again every `PREVIEW_POLL_MS` to keep it from stopping as idle, and opens it again on a reconnection or
+ * when the server reports it stopped or says the commands of its project changed. It keeps the latest `preview.state` of every preview and offers `retry` after a
+ * failure and `rebuild`. `refusal` holds why the server would not answer, until the next state arrives.
  */
 export function usePreview(target: PreviewTarget | null, mode: PreviewMode, active: boolean) {
   const { connection, status } = useConnection();
@@ -50,37 +42,42 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
     [project, conversationId, taskId],
   );
   const currentKey = current === null ? null : previewKey(current, mode);
-
-  useEffect(() => connection.onEvent((event) => {
-    if (event.type === 'preview.state') {
-      const { type: _type, project: name, task, mode: stateMode, ...view } = event;
-      setViews(known => ({ ...known, [previewKey({ project: name, task }, stateMode)]: view }));
-      setRefusal(null);
-    } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
-      setRefusal(event.reason);
-    }
-  }), [connection, current, mode]);
-
-  useEffect(() => {
-    if (!active || current === null || status !== 'open') {
-      return undefined;
-    }
-    const ask = () => connection.send({ type: 'preview.get', ...current, mode });
-    ask();
-    const timer = setInterval(ask, PREVIEW_POLL_MS);
-    return () => clearInterval(timer);
-  }, [connection, status, active, current, mode]);
-
-  const start = useCallback((options: PreviewStartOptions = {}) => {
+  const view = currentKey === null ? null : views[currentKey] ?? null;
+  const watching = active && current !== null && status === 'open';
+  const open = useCallback(() => {
     if (current !== null) {
-      setRefusal(null);
-      connection.send({ type: 'preview.start', ...current, mode, ...options });
+      connection.send({ type: 'preview.open', ...current, mode });
     }
   }, [connection, current, mode]);
 
-  const stop = useCallback(() => {
+  useEffect(() => connection.onEvent((event) => {
+    if (event.type === 'preview.state') {
+      const { type: _type, project: name, task, mode: stateMode, ...state } = event;
+      setViews(known => ({ ...known, [previewKey({ project: name, task }, stateMode)]: state }));
+      setRefusal(null);
+      if (watching && event.status === 'stopped' && event.configured && current !== null && sameTarget(event, current) && event.mode === mode) {
+        open();
+      }
+    } else if (event.type === 'preview.commands' && watching && current !== null && event.project === current.project) {
+      open();
+    } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
+      setRefusal(event.reason);
+    }
+  }), [connection, current, mode, watching, open]);
+
+  useEffect(() => {
+    if (!watching) {
+      return undefined;
+    }
+    open();
+    const timer = setInterval(open, PREVIEW_POLL_MS);
+    return () => clearInterval(timer);
+  }, [watching, open]);
+
+  const retry = useCallback(() => {
     if (current !== null) {
-      connection.send({ type: 'preview.stop', ...current, mode });
+      setRefusal(null);
+      connection.send({ type: 'preview.retry', ...current, mode });
     }
   }, [connection, current, mode]);
 
@@ -91,7 +88,7 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
     }
   }, [connection, current]);
 
-  return { view: currentKey === null ? null : views[currentKey] ?? null, refusal, start, stop, rebuild };
+  return { view, refusal, retry, rebuild };
 }
 
 /** The ids of the tasks of a conversation that have a folder to preview, asked again whenever `refreshKey` changes. */

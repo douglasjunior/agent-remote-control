@@ -33,7 +33,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     systemPromptEveryTurn: true,
     delegation: {},
     artifacts: CEO_ARTIFACT_ACCESS,
-    projects: { create: true, showPreview: true },
+    projects: { create: true, setCommands: true, showPreview: true },
     writesSkills: true,
   },
   {

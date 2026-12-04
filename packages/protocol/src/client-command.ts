@@ -13,7 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
-import { devCommandInputSchema, outputDirInputSchema, previewHostSchema, previewModeSchema, previewTaskSchema, workingDirInputSchema } from './preview.js';
+import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
 import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -72,26 +72,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   /** Creates a project folder in the workspace from a template; the answer is a `project.result`, and a `projects.list` goes to every connection. */
   z.object({ type: z.literal('project.create'), requestId: z.string(), template: projectTemplateIdSchema, name: projectNameInputSchema }),
   /**
-   * Asks for the state of a preview and takes it as a sign that someone is still looking. The preview is of the project
-   * folder, or of the folder of `task` when given; `mode` is `dev` when left out.
+   * Opens the preview of the project folder, or of the folder of `task` when given, in `mode` (`dev` when left out):
+   * the server answers with its state and starts it unless it is running, starting or failed. A project that has
+   * recorded the command of the mode always has its preview open; asking also counts as someone still looking.
    */
-  z.object({ type: z.literal('preview.get'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
-  /**
-   * Starts a preview. `command` is the dev command the user sets (`{port}` stands for the port); `buildCommand` and
-   * `outputDir` are what a bundled preview builds and serves. Each is kept for the project.
-   */
-  z.object({
-    type: z.literal('preview.start'),
-    project: z.string().min(1),
-    task: previewTaskSchema.optional(),
-    mode: previewModeSchema.optional(),
-    setupCommand: devCommandInputSchema.nullable().optional(),
-    command: devCommandInputSchema.optional(),
-    buildCommand: devCommandInputSchema.optional(),
-    outputDir: outputDirInputSchema.optional(),
-    workingDir: workingDirInputSchema.optional(),
-  }),
-  z.object({ type: z.literal('preview.stop'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  z.object({ type: z.literal('preview.open'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  /** Starts a preview again, which is how the panel recovers from a failure. */
+  z.object({ type: z.literal('preview.retry'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
   /** Builds a bundled preview again, which is how its page shows the changes made since the last build. */
   z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional() }),
   /** Asks which tasks of the conversation have a folder to preview. */

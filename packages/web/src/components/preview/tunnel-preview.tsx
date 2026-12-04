@@ -1,11 +1,11 @@
-import { Hammer, Loader2, Square } from 'lucide-react';
+import { Hammer } from 'lucide-react';
 import { useState } from 'react';
 
 import { IconButton } from '../icon-button.js';
 import { Label } from '../ui/label.js';
 import { Switch } from '../ui/switch.js';
 
-import { BuildForm, CommandForm, FailureAlert, Notice, Shell, TargetSelect } from './preview-parts.js';
+import { Loading, Notice, PreviewBody, Shell, TargetSelect } from './preview-parts.js';
 import { TunnelFrame } from './tunnel-frame.js';
 import { usePreviewOrigin } from './use-preview-origin.js';
 import { usePreview } from './use-preview.js';
@@ -19,21 +19,21 @@ export const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows pr
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
  * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network.
  */
-export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject }: {
+export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject, onDraft }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
   readonly defaultProject: string | null;
+  /** Hands the composer of the conversation a draft message. */
+  readonly onDraft: (draft: string) => void;
 }) {
   const host = usePreviewOrigin(true);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
-  const { view, refusal, start, stop, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
-  const status = view?.status ?? 'stopped';
-  const running = status === 'running';
-  const starting = status === 'starting';
+  const { view, refusal, retry, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
+  const running = view?.status === 'running';
 
   return (
     <Shell id={id}>
@@ -50,11 +50,6 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
               <Hammer />
             </IconButton>
           )}
-          {(running || starting) && (
-            <IconButton variant="ghost" size="icon-sm" label="Stop preview" onClick={stop}>
-              <Square />
-            </IconButton>
-          )}
         </div>
       </div>
       {host.status === 'loading' && <Loading text="Checking the server…" />}
@@ -63,8 +58,15 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
       {host.status === 'ready' && host.origin !== null && choice === null && <Notice>No app yet</Notice>}
       {host.status === 'ready' && host.origin !== null && choice !== null && (
         <>
-          {starting && <Loading text={view?.phase === 'setup' ? 'Installing dependencies…' : mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…'} />}
-          {running && (
+          <PreviewBody
+            view={view}
+            refusal={refusal}
+            project={choice.target.project}
+            task={choice.target.task}
+            mode={mode}
+            onRetry={retry}
+            onDraft={onDraft}
+          >
             <TunnelFrame
               key={choice.value + mode}
               origin={host.origin}
@@ -74,27 +76,9 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
               revision={view?.revision ?? 0}
               label={choice.label}
             />
-          )}
-          {!running && !starting && (
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-              {status === 'failed' && <FailureAlert view={view} what={mode === 'bundled' ? 'build' : 'dev server'} />}
-              {refusal !== null && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
-              {mode === 'bundled'
-                ? <BuildForm key={choice.value} view={view} onStart={start} />
-                : <CommandForm key={choice.value} view={view} onStart={start} />}
-            </div>
-          )}
+          </PreviewBody>
         </>
       )}
     </Shell>
-  );
-}
-
-function Loading({ text }: { readonly text: string }) {
-  return (
-    <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-      {text}
-    </div>
   );
 }

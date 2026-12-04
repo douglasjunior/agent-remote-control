@@ -36,7 +36,6 @@ describe('CreateProjectFromTemplateUseCase', () => {
       buildCommand: 'pnpm build',
       outputDir: 'dist',
       workingDir: null,
-      recordedBy: 'template',
       previewPort: null,
     });
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);

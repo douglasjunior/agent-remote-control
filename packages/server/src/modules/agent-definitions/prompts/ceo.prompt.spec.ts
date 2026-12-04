@@ -246,6 +246,13 @@ describe('ceo.prompt', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
     });
 
+    it('should record the commands of a project when the preview has none, with the tags', () => {
+      const prompt = buildCeoSystemPrompt([], 'tags');
+
+      expect(prompt).toContain('<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev --host 127.0.0.1 --port {port}"');
+      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
+    });
+
     it('should say that a response that creates gets its results back before it delegates or answers', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain(
         'A response that reads or creates gets its results right away, with the id of each artifact created, and is not your answer: delegate or answer in the next one. A response whose requests only update or comment can be your answer to the user.',
@@ -323,6 +330,11 @@ describe('ceo.prompt', () => {
     it('should put a fact the task lacks on it with artifact_comment before delegating and call preview_show on tested tasks', () => {
       expect(prompt).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
       expect(prompt).toContain('When a task becomes `tested`, call `preview_show` for that task first.');
+    });
+
+    it('should record the commands of a project when the preview has none, with the tool', () => {
+      expect(prompt).toContain('`project_set_commands` records the setup, dev, build and output commands that run a project');
+      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
     });
 
     it('should write no board request tag', () => {

@@ -516,12 +516,11 @@ describe('RunAgentRequestsUseCase', () => {
         buildCommand: 'pnpm build',
         outputDir: 'dist',
         workingDir: 'apps/web',
-        recordedBy: 'Git Ops Agent',
         previewPort: null,
       });
 
       await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: null, workingDir: '.' }], as('DEVELOPER', { roleName: 'Developer Agent' }));
-      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: null, workingDir: null, recordedBy: 'Developer Agent' });
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: null, workingDir: null });
 
       expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: 'npm i' }], as('CODE_REVIEWER'))).text)
         .toContain('You cannot set project commands.');
@@ -545,7 +544,7 @@ describe('RunAgentRequestsUseCase', () => {
 
       expect(runAgent).not.toHaveBeenCalled();
       expect(resolved.response).toBe('Cloned.');
-      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: 'npm ci', recordedBy: 'Git Ops Agent' });
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: 'npm ci' });
     });
 
     it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {

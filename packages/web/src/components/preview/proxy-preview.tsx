@@ -1,12 +1,12 @@
 import type { PreviewTask } from '@agent-remote-control/protocol/preview';
-import { ExternalLink, Loader2, RotateCw, Square } from 'lucide-react';
+import { ExternalLink, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { IconButton } from '../icon-button.js';
 import { buttonVariants } from '../ui/button.js';
 
-import { CommandForm, FailureAlert, Notice, NoticePanel, Shell, TargetSelect } from './preview-parts.js';
+import { Loading, Notice, NoticePanel, PreviewBody, Shell, TargetSelect } from './preview-parts.js';
 import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
@@ -36,6 +36,8 @@ type ProxyPreviewProps = {
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
   readonly defaultProject: string | null;
+  /** Hands the composer of the conversation a draft message. */
+  readonly onDraft: (draft: string) => void;
 };
 
 /**
@@ -48,16 +50,14 @@ export function ProxyPreview(props: ProxyPreviewProps) {
     : <ProxyFrame {...props} />;
 }
 
-function ProxyFrame({ id, conversationId, projects, tasks, defaultProject }: ProxyPreviewProps) {
+function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDraft }: ProxyPreviewProps) {
   const host = location.hostname;
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
-  const { view, refusal, start, stop } = usePreview(choice?.target ?? null, 'dev', true);
-  const status = view?.status ?? 'stopped';
-  const live = status === 'starting' || status === 'running';
-  const proxyPort = status === 'running' ? view?.proxyPort : undefined;
+  const { view, refusal, retry } = usePreview(choice?.target ?? null, 'dev', true);
+  const proxyPort = view?.status === 'running' ? view.proxyPort : undefined;
   const targetProject = choice?.target.project;
   const targetConversationId = choice?.target.task?.conversationId;
   const targetTaskId = choice?.target.task?.taskId;
@@ -109,44 +109,23 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject }: Pro
               </a>
             </>
           )}
-          {live && (
-            <IconButton variant="ghost" size="icon-sm" label="Stop preview" onClick={stop}>
-              <Square />
-            </IconButton>
-          )}
         </div>
       </div>
       {choice === null && <Notice>No app yet</Notice>}
-      {choice !== null && status === 'running' && proxyPort !== undefined && (
-        frameUrl !== undefined
-          ? (
-            <iframe
-              key={`${activeTicket!.port}:${activeTicket!.ticket}:${frame}`}
-              src={frameUrl}
-              title={`Preview of ${choice.label}`}
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-              className="min-h-0 flex-1 bg-white"
-            />
-          )
-          : (
-            <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-              Loading preview…
-            </div>
-          )
-      )}
-      {choice !== null && status === 'starting' && (
-        <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-          {view?.phase === 'setup' ? 'Installing dependencies…' : 'Starting the dev server…'}
-        </div>
-      )}
-      {choice !== null && !live && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-          {status === 'failed' && <FailureAlert view={view} what="dev server" />}
-          {refusal !== null && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
-          <CommandForm key={choice.value} view={view} onStart={start} />
-        </div>
+      {choice !== null && (
+        <PreviewBody view={view} refusal={refusal} project={choice.target.project} task={choice.target.task} mode="dev" onRetry={retry} onDraft={onDraft}>
+          {frameUrl !== undefined
+            ? (
+              <iframe
+                key={`${activeTicket!.port}:${activeTicket!.ticket}:${frame}`}
+                src={frameUrl}
+                title={`Preview of ${choice.label}`}
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                className="min-h-0 flex-1 bg-white"
+              />
+            )
+            : <Loading text="Loading preview…" />}
+        </PreviewBody>
       )}
     </Shell>
   );

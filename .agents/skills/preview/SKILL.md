@@ -2,9 +2,9 @@
 name: preview
 description: >
   Live preview of a project or of one of its task folders: the preview module (PreviewSessionsService, the
-  IPreviewProcessPort, IPreviewNetworkPort and IPreviewBundlePort adapters, the start, get, stop and list use cases),
+  IPreviewProcessPort, IPreviewNetworkPort and IPreviewBundlePort adapters, the open, start, show and list use cases),
   the dev and bundled modes, the dev command and the build, readiness polling, one preview per folder and mode,
-  stopping on request, on idle and on shutdown, the preview.* commands and events of the web channel, and the web
+  keeping a set-up preview open, stopping on idle and on shutdown, the preview.* commands and events of the web channel, and the web
   preview panel with its target select and iframe. Use when working with the dev server or the build of a project, its
   port, the preview panel, or the preview of a task folder.
 ---
@@ -34,22 +34,31 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 ## Starting
 
-- `StartPreviewUseCase.execute({ project, task?, mode?, setupCommand?, command?, buildCommand?, outputDir?, workingDir?, rebuild? })` resolves the
-  target, saves any commands given as the project's settings with `recordedBy: 'user'` (`IProjectSettingsPort`, see the `projects` skill; `setupCommand: null` clears a saved setup command) and
-  starts in `runFolder` (`join(target.folder, workingDir)` when `workingDir` is set). `mode` is `dev` when left out.
+- `OpenPreviewUseCase.execute({ project, task?, mode? })` is what the panel calls (`preview.open`): the server owns "open".
+  A project that has recorded the command of the mode (`devCommand` for `dev`, `buildCommand` for `bundled`, see
+  `isPreviewConfigured`) always has its preview starting or running, so a `stopped` one is started through
+  `StartPreviewUseCase`; a `failed` one stays failed until a retry; a project without the command answers `stopped` with
+  `configured: false`. Asking counts as someone looking (`touch`).
+- `StartPreviewUseCase.execute({ project, task?, mode?, rebuild? })` resolves the target and starts it in `runFolder`
+  (`join(target.folder, workingDir)` when the project's `workingDir` is set) with the commands recorded for the project
+  (`IProjectSettingsPort`, see the `projects` skill); it is what `preview.retry`, `preview.rebuild` and
+  `ShowPreviewUseCase` call. Without the command of the mode it refuses with "This app isn't ready to preview yet. Ask in
+  the chat to set up the preview."; `ShowPreviewUseCase` answers an agent instead that the project has no dev command and
+  that it reads the manifest, lockfile and README, records the commands with `project_set_commands` and calls
+  `preview_show` again. Only agents and templates record commands; a client never sends one. `mode` is `dev` when left out.
 - When `setupCommand` is set (and not a `rebuild` on an already running bundled preview), `PreviewSessionsService` runs it first (`status: 'starting'`, `phase: 'setup'`) in `runFolder` before starting the dev server (`phase: 'start'`) or running the build (`phase: 'build'`). Concurrent starts sharing the same `runFolder` (such as `dev` and `bundled`) serialize on the active setup in that folder rather than spawning two installs at once.
-- `dev` runs the project's `devCommand` and refuses without one ("This project has no dev command yet"): the server
-  never guesses a package manager. `{port}` in the command is replaced by the port picked; `HOST=127.0.0.1`, `PORT`,
+- `dev` runs the project's `devCommand`: the server never guesses a package manager. `{port}` in the command is replaced by the port picked; `HOST=127.0.0.1`, `PORT`,
   `BROWSER=none` and `NO_COLOR` are set too. The web app template passes `--host 127.0.0.1 --port {port} --strictPort`.
   The dev server is reached only on `127.0.0.1` (`PREVIEW_HOST`): a command that binds another interface times out.
-- `bundled` runs the project's `buildCommand` (refused without one) and serves the files it writes in `outputDir`
+- `bundled` runs the project's `buildCommand` and serves the files it writes in `outputDir`
   (`dist` when none is set), relative to `runFolder`. A rebuild (`rebuild: true`, from `preview.rebuild`) runs the build
   again for a running bundled preview without re-running `setupCommand`.
 
 ## States (`PreviewSessionsService`)
 
+- `PreviewState` is a union on `status` (`stopped`, `starting` with `phase`, `running` with an optional `proxyPort`, `failed` with `phase`, `error`, `logs` and `logsCut`), so a failure cannot lack what the panel shows.
 - One session per folder and mode. `start` while one is `starting` or `running` returns it; after `failed` or `stopped`
-  it starts a new process. A dev port comes from `IPreviewNetworkPort.findFreePort(preferredPort?)`, which tries the
+  it starts a new process. `step` tracks the phase the session is in, and a failure reports it as `phase`. A dev port comes from `IPreviewNetworkPort.findFreePort(preferredPort?)`, which tries the
   preferred port first and falls back to any free port on `127.0.0.1`. Project-folder dev previews pass the project's
   saved `previewPort` and save the allocated port only when none was saved yet (a transient collision keeps the saved port);
   task folders and bundled previews keep dynamic ports so they never collide with the project folder.
@@ -68,9 +77,12 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - Bundled: `starting` while the build runs (up to `BUILD_TIMEOUT_MS`, 10 minutes), `running` when it exits 0 and
   `IPreviewBundlePort.hasEntry` finds `index.html` in the output folder, with `revision` one higher than before and no
   `proxyPort`. A failing build, a missing `index.html` and a timeout fail it.
-- `failed`: the process ended before or after it answered, the port never answered, no port could be found, or the
-  build failed. `error` and the last 20 output lines (`logs`, ANSI sequences removed, 30 kept) travel with it.
-- `stopped`: no session. `stop` ends the process, removes the session and publishes `stopped`.
+- `failed`: the process ended before or after it answered (an unexpected exit of a running dev server included), the
+  port never answered, no port could be found, or the build failed. `phase` (the step that failed), `error` and the end
+  of that step's output travel with it: `logs` holds the tail within `LOG_BYTES_KEPT` (64 KiB, ANSI sequences removed),
+  and `logsCut` marks that earlier output was dropped. Each phase keeps its own log: the setup output is cleared when the dev server starts, and a single line over the cap keeps its end by bytes, on a character boundary. A failed session stays until a retry.
+- `stopped`: no session. `stop` ends the process, removes the session and publishes `stopped`; only the idle stop and the
+  shutdown call it.
 - `devPort(folder)` and `bundleDirectory(folder)` tell where a running preview is served from. `onChange(listener)`
   hears every change; a throwing listener is logged and the others still run.
 - `LocalPreviewBundleAdapter` (`IPreviewBundlePort`) reads files of the output folder only: `/` and a path ending in `/`
@@ -79,9 +91,12 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 ## Stopping
 
-- On request (`StopPreviewUseCase`), when `PREVIEW_IDLE_TIMEOUT_MS` (a live setting, default 30 minutes, `0` never) passes
-  since the preview started running or since someone last asked (`GetPreviewUseCase`, which the web panel does every
-  minute while open), and when the server shuts down (`onModuleDestroy`).
+- Stopping is resource cleanup, never an action of the user: when `PREVIEW_IDLE_TIMEOUT_MS` (a live setting, default 30
+  minutes, `0` never) passes since the preview started running or since someone last asked (`OpenPreviewUseCase`, which
+  the web panel does every minute while open), and when the server shuts down (`onModuleDestroy`). A panel that is open
+  after a restart, or that hears `stopped`, opens the preview again. `onModuleDestroy` sets `isClosing` first, so no
+  preview starts during shutdown whatever the module destroy order: `PreviewSessionsService.start` starts nothing and
+  `StartPreviewUseCase` (so `preview.open` and `preview.retry`) refuses with "The server is shutting down."
 - `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
   group (`detached`), so `SIGTERM` to the negative pid reaches the package manager and the bundler under it, then
   `SIGKILL` after 5 s. Every signal also goes to the groups its descendants started, read from `ps`: pnpm 12 runs its
@@ -91,13 +106,17 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 ## Web channel
 
-- Commands: `preview.get`, `preview.start`, `preview.stop`, each `{ project, task?, mode? }` (`start` also takes
-  `setupCommand` including `null` to clear, `command`, `buildCommand`, `outputDir`, `workingDir`), `preview.rebuild { project, task? }`, `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
+- Commands: `preview.open`, `preview.retry`, each `{ project, task?, mode? }`, `preview.rebuild { project, task? }`,
+  `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }`,
   `preview.targets { conversationId, taskIds }` or `preview.ticket { project, task?, port, ticket }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
-  mode, status, phase?, proxyPort?, revision, error?, logs?, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }` to every connection on each
-  change, so a second browser and the idle stop stay in sync. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.start`, `preview.stop` and
-  `preview.rebuild` is the type only, never the command text.
+  mode, revision, configured, status }` plus the fields of the status (a union on `status`: `starting` has `phase`,
+  `running` an optional `proxyPort`, `failed` has `phase`, `error`, `logs` and `logsCut`) to every connection on each
+  change, so a second browser and the idle stop stay in sync; `configured` is decided by the server from the recorded
+  commands. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.open`, `preview.retry` and
+  `preview.rebuild` is the type only. `WebPreviewService` also subscribes to `IProjectSettingsPort.onCommandsChange` and
+  broadcasts `preview.commands { project }` whenever an agent or a template records the commands of a project (a save of
+  the preview port does not count), so open panels of that project, its task folders included, open it again at once.
 - `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the running dev preview's
   proxy, bound to the `host` of the command. The proxy exchanges `__arc_ticket` once for an `HttpOnly` cookie named
   `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
@@ -111,25 +130,30 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - `PreviewPanel` (`components/preview/`) sits between the chat and the squad panel of a conversation, toggled by a
   "Show preview" button of the conversation header (not on narrow screens) and remembered under `arc.previewPanelOpen`.
   Its select (`Preview project`) offers every project of the board and, after them, the tasks of the conversation whose
-  folder exists (`usePreviewTasks`: `preview.targets` on open and whenever the board's tasks change), labelled
-  `<project> · <task id> <title>`. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
+  folder exists (`usePreviewTasks`: `preview.targets` on open and whenever the board's tasks change). `TargetSelect`
+  groups them as "Your app" (the projects) and "Changes in progress" (the task folders, listed as `<task id> <title>`),
+  cuts a long name before the check mark and shows the full label (`<project> · <task id> <title>`) as the title. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
   `<project>` or `<project>#<task id>`); without a remembered choice, it picks the conversation's own project from its
   board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
   project yet. On `preview.focus` for the active conversation, the panel opens and selects the target. The panel is
   fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
-- `usePreview(target, mode, active)` sends `preview.get` when the panel opens, whenever the target, the mode or the
-  connection changes and every minute (`PREVIEW_POLL_MS`), keeps the last `preview.state` of every target and mode, and
-  takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives. `start`, `stop` and
-  `rebuild` send the matching commands.
+- `usePreview(target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the mode or the
+  connection changes (a reconnection after a restart of the server included), and every minute (`PREVIEW_POLL_MS`); its
+  event listener sends one more when the server reports its own target `stopped` while configured. It keeps the last `preview.state` of every target and
+  mode, takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives, and offers `retry`
+  (`preview.retry`) and `rebuild`; a `preview.commands` of its project opens the preview again at once. There is no start or stop button: a set-up preview is always open.
+- `PreviewBody` renders every state but the running one, the same for both panels: checking ("Checking the preview…"
+  until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to set up the
+  preview", which hands `setUpPreviewPrompt(project)` to the composer of the conversation through `onDraft`), starting
+  (a spinner: "Installing dependencies…" when `phase === 'setup'`, "Starting the preview…" while stopped, else "Starting the
+  dev server…" or "Building the project…"), and failed (`FailureAlert`: "The app couldn't start.", the step that failed, the
+  error, the whole log in a collapsible block with "Copy the log", "Try again" and "Request a fix", which hands
+  `fixPreviewPrompt` to the composer: the project and task folder, the step, the error and the last 150 lines in a fenced
+  block). A `refusal` shows above them as "The preview can't be shown right now." with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and
-  remounts the iframe), an "Open preview in a new tab" link and "Stop preview". Starting shows a spinner ("Installing
-  dependencies…" when `phase === 'setup'`, else "Starting the dev server…" or "Building the project…") and "Stop
-  preview". Stopped and failed show who last changed the commands (`Last changed by …` from `recordedBy`), an optional
-  "Setup command (optional)" field (clearing a saved value sends `setupCommand: null`), and the "Dev command" field
-  (with `workingDir` in the hint when set), prefilled with the project's commands, with its `{port}` hint, and "Start
-  preview", which sends changed commands only; failed also shows the error and the last log lines.
+  remounts the iframe) and an "Open preview in a new tab" link.
 - The panel picks strictly by connection transport: `websocket` shows `ProxyPreview` (authenticated proxy iframe);
   `webrtc` shows `TunnelPreview`; `turn` shows "Preview needs a direct connection" and opens no preview channel.
 - The proxy is plain HTTP, and a browser blocks an http iframe inside a page served over https (mixed content). Only for
@@ -141,8 +165,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 - `TunnelPreview` asks `GET /preview-config` (`usePreviewOrigin`) which static preview origin shows previews; `null` or a
   failure shows why. It works in bundled mode and in dev mode behind the "Live reload" switch, each with its own state
-  and form: `BuildForm` (build command and output folder, "Build and start preview") or `CommandForm`. "Refresh
-  preview" sends `preview.rebuild`; a new `revision` remounts the frame.
+  and `PreviewBody`. "Refresh preview" sends `preview.rebuild`; a new `revision` remounts the frame.
 - A running preview mounts `TunnelFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
   has it: an `arc-preview` data channel on the active `RTCPeerConnection`), builds a `PreviewTunnelClient` over it
   (`useTunnelPreview`) and shows two iframes of the dedicated preview origin (`origin`) with a per-mount `sessionId`:

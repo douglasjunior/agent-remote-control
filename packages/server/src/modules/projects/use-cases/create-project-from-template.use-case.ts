@@ -57,7 +57,6 @@ export class CreateProjectFromTemplateUseCase {
         buildCommand: template.buildCommand,
         outputDir: template.outputDir,
         workingDir: null,
-        recordedBy: 'template',
       });
     } catch (error) {
       await this.templates.discard(directory);

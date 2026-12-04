@@ -1,5 +1,7 @@
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
+import { PREVIEW_CLOSING_ERROR, PREVIEW_NOT_CONFIGURED_ERROR } from './start-preview.use-case.js';
+
 
 const DEV_COMMAND = 'pnpm dev -- --port {port}';
 const TASK = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };
@@ -27,31 +29,10 @@ describe('the preview use cases', () => {
           revision: 0,
           status: 'starting',
           phase: 'start',
-          setupCommand: null,
-          devCommand: DEV_COMMAND,
-          buildCommand: null,
-          outputDir: null,
-          workingDir: null,
-          recordedBy: null,
+          configured: true,
         },
       });
       expect(kit.processes.started[0].options).toMatchObject({ directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200' });
-    });
-
-    it('should keep a dev command the user gives and run it', async () => {
-      const outcome = await kit.start.execute({ project: 'notes', command: 'npm run dev -- --port {port}' });
-
-      expect(outcome).toMatchObject({ ok: true, view: { devCommand: 'npm run dev -- --port {port}', recordedBy: 'user' } });
-      expect(await kit.projectSettings.get('notes')).toEqual({
-        setupCommand: null,
-        devCommand: 'npm run dev -- --port {port}',
-        buildCommand: null,
-        outputDir: null,
-        workingDir: null,
-        recordedBy: 'user',
-        previewPort: 5200,
-      });
-      expect(kit.processes.started[0].options.command).toBe('npm run dev -- --port 5200');
     });
 
     it('should run setupCommand in workingDir when configured', async () => {
@@ -59,29 +40,12 @@ describe('the preview use cases', () => {
         setupCommand: 'pnpm install',
         devCommand: DEV_COMMAND,
         workingDir: 'apps/web',
-        recordedBy: 'Git Ops Agent',
       });
 
       const outcome = await kit.start.execute({ project: 'shop' });
 
-      expect(outcome).toMatchObject({ ok: true, view: { phase: 'setup', setupCommand: 'pnpm install', workingDir: 'apps/web', recordedBy: 'Git Ops Agent' } });
+      expect(outcome).toMatchObject({ ok: true, view: { phase: 'setup', configured: true } });
       expect(kit.processes.started[0].options).toEqual({ directory: '/workspaces/shop/apps/web', command: 'pnpm install', port: 0 });
-    });
-
-    it('should normalize workingDir "." to null when saving from user start', async () => {
-      await kit.start.execute({ project: 'notes', setupCommand: 'npm ci', command: DEV_COMMAND, workingDir: '.' });
-
-      expect(await kit.projectSettings.get('notes')).toMatchObject({ setupCommand: 'npm ci', workingDir: null, recordedBy: 'user' });
-    });
-
-    it('should clear setupCommand when null is passed', async () => {
-      await kit.projectSettings.save('notes', { setupCommand: 'pnpm install', devCommand: DEV_COMMAND });
-
-      const outcome = await kit.start.execute({ project: 'notes', setupCommand: null });
-
-      expect(outcome).toMatchObject({ ok: true, view: { setupCommand: null, phase: 'start', recordedBy: 'user' } });
-      expect(await kit.projectSettings.get('notes')).toMatchObject({ setupCommand: null, recordedBy: 'user' });
-      expect(kit.processes.started[0].options.command).toBe('pnpm dev -- --port 5200');
     });
 
     it('should reuse the saved preview port for the project folder and keep it on a transient collision', async () => {
@@ -91,17 +55,17 @@ describe('the preview use cases', () => {
       expect(kit.processes.started[0].options.port).toBe(5200);
       expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
 
-      await kit.stop.execute({ project: 'shop' });
+      await kit.sessions.stop('/workspaces/shop', 'shop');
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[1].options.port).toBe(5200);
 
-      await kit.stop.execute({ project: 'shop' });
+      await kit.sessions.stop('/workspaces/shop', 'shop');
       kit.network.takenPorts.add(5200);
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[2].options.port).toBe(5201);
       expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
 
-      await kit.stop.execute({ project: 'shop' });
+      await kit.sessions.stop('/workspaces/shop', 'shop');
       kit.network.takenPorts.delete(5200);
       await kit.start.execute({ project: 'shop' });
       expect(kit.processes.started[3].options.port).toBe(5200);
@@ -144,7 +108,9 @@ describe('the preview use cases', () => {
     ])('should refuse %s', async (_name, task) => {
       const project = task === TASK ? 'notes' : 'shop';
 
-      const outcome = await kit.start.execute({ project, task, command: DEV_COMMAND });
+      await kit.projectSettings.save(project, { devCommand: DEV_COMMAND });
+
+      const outcome = await kit.start.execute({ project, task });
 
       expect(outcome).toEqual({ ok: false, error: expect.stringContaining('Unknown task') });
       expect(kit.processes.started).toHaveLength(0);
@@ -152,15 +118,25 @@ describe('the preview use cases', () => {
 
     it('should refuse the task whose folder name the task folders reject', async () => {
       rs.spyOn(kit.taskFolders, 'exists').mockRejectedValue(new Error('Invalid task folder name'));
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
 
-      await expect(kit.start.execute({ project: 'shop', task: TASK, command: DEV_COMMAND })).resolves.toEqual({ ok: false, error: expect.stringContaining('has no folder yet') });
+      await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: expect.stringContaining('has no folder yet') });
       await expect(kit.listTasks.execute(PREVIEW_CONVERSATION)).resolves.toEqual([]);
     });
 
     it('should refuse a project with no dev command, whatever package manager its files suggest', async () => {
       const outcome = await kit.start.execute({ project: 'notes' });
 
-      expect(outcome).toEqual({ ok: false, error: expect.stringContaining('no dev command') });
+      expect(outcome).toEqual({ ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR });
+      expect(kit.processes.started).toHaveLength(0);
+    });
+
+    it('should start nothing once the server is shutting down, which an open of a stopped preview meets too', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+      await kit.sessions.onModuleDestroy();
+
+      await expect(kit.start.execute({ project: 'shop' })).resolves.toEqual({ ok: false, error: PREVIEW_CLOSING_ERROR });
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toEqual({ ok: false, error: PREVIEW_CLOSING_ERROR });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -173,26 +149,22 @@ describe('the preview use cases', () => {
 
       const outcome = await kit.start.execute({ project: 'shop', mode: 'bundled' });
 
-      expect(outcome).toMatchObject({ ok: true, view: { mode: 'bundled', status: 'starting', buildCommand: 'pnpm build', outputDir: 'out' } });
+      expect(outcome).toMatchObject({ ok: true, view: { mode: 'bundled', status: 'starting', configured: true } });
       expect(kit.processes.started[0].options).toMatchObject({ directory: '/workspaces/shop', command: 'pnpm build' });
     });
 
-    it('should keep the build command and output folder the user gives, and serve dist when none is set', async () => {
+    it('should serve the dist folder when the project records no output folder', async () => {
       kit.bundles.entries.add('/workspaces/notes/dist');
+      await kit.projectSettings.save('notes', { buildCommand: 'npm run build' });
 
-      const outcome = await kit.start.execute({ project: 'notes', mode: 'bundled', buildCommand: 'npm run build' });
+      await kit.start.execute({ project: 'notes', mode: 'bundled' });
       kit.processes.started[0].exit(0);
+
       await rs.waitFor(() => expect(kit.sessions.bundleDirectory('/workspaces/notes')).toBe('/workspaces/notes/dist'));
-
-      expect(outcome).toMatchObject({ ok: true, view: { buildCommand: 'npm run build', outputDir: null } });
-      expect(await kit.projectSettings.get('notes')).toMatchObject({ buildCommand: 'npm run build', outputDir: null });
-
-      await kit.start.execute({ project: 'notes', mode: 'bundled', outputDir: 'build' });
-      expect(await kit.projectSettings.get('notes')).toMatchObject({ outputDir: 'build' });
     });
 
     it('should refuse a bundled preview with no build command', async () => {
-      await expect(kit.start.execute({ project: 'notes', mode: 'bundled' })).resolves.toEqual({ ok: false, error: expect.stringContaining('no build command') });
+      await expect(kit.start.execute({ project: 'notes', mode: 'bundled' })).resolves.toEqual({ ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR });
     });
 
     it('should build a running bundled preview again on a rebuild without re-running setup, and run setup when not running', async () => {
@@ -212,69 +184,74 @@ describe('the preview use cases', () => {
     });
   });
 
-  describe('GetPreviewUseCase', () => {
-    it('should describe a project with no preview as stopped, with its commands', async () => {
-      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, buildCommand: 'pnpm build', outputDir: 'dist' });
-
-      await expect(kit.get.execute({ project: 'shop' })).resolves.toEqual({
+  describe('OpenPreviewUseCase', () => {
+    it('should describe a project that has no command as stopped and not configured, without starting anything', async () => {
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toEqual({
         ok: true,
-        view: {
-          folder: '/workspaces/shop',
-          project: 'shop',
-          mode: 'dev',
-          revision: 0,
-          status: 'stopped',
-          setupCommand: null,
-          devCommand: DEV_COMMAND,
-          buildCommand: 'pnpm build',
-          outputDir: 'dist',
-          workingDir: null,
-          recordedBy: null,
-        },
+        view: { folder: '/workspaces/shop', project: 'shop', mode: 'dev', revision: 0, status: 'stopped', configured: false },
       });
+      await expect(kit.open.execute({ project: 'shop', mode: 'bundled' })).resolves.toMatchObject({ ok: true, view: { configured: false } });
+      expect(kit.processes.started).toHaveLength(0);
     });
 
-    it('should describe the preview of a task apart from the one of its project', async () => {
-      await kit.start.execute({ project: 'shop', task: TASK, command: DEV_COMMAND });
+    it('should start the preview of a configured project that is stopped, and only once', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
 
-      await expect(kit.get.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: true, view: { task: TASK, status: 'starting' } });
-      await expect(kit.get.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'stopped' } });
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'starting', configured: true } });
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'starting' } });
+
+      expect(kit.processes.started).toHaveLength(1);
     });
 
-    it('should describe a bundled preview by its mode', async () => {
-      await kit.start.execute({ project: 'notes', mode: 'bundled', buildCommand: 'pnpm build' });
+    it('should open it again after the server stopped it, which a restart does too', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+      await kit.open.execute({ project: 'shop' });
+      await kit.sessions.stop('/workspaces/shop', 'shop');
 
-      await expect(kit.get.execute({ project: 'notes', mode: 'bundled' })).resolves.toMatchObject({ ok: true, view: { mode: 'bundled', status: 'starting' } });
-      await expect(kit.get.execute({ project: 'notes' })).resolves.toMatchObject({ ok: true, view: { mode: 'dev', status: 'stopped' } });
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'starting' } });
+
+      expect(kit.processes.started).toHaveLength(2);
+    });
+
+    it('should leave a failed preview failed until it is started again', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+      await kit.open.execute({ project: 'shop' });
+      kit.processes.started[0].exit(1);
+
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: true, view: { status: 'failed', phase: 'start', configured: true } });
+      expect(kit.processes.started).toHaveLength(1);
+
+      await kit.start.execute({ project: 'shop' });
+      expect(kit.processes.started).toHaveLength(2);
+    });
+
+    it('should open the preview of a task apart from the one of its project', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+
+      await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: true, view: { task: TASK, status: 'starting' } });
+
+      expect(kit.sessions.state('/workspaces/shop', 'shop').status).toBe('stopped');
+    });
+
+    it('should open a bundled preview by its mode', async () => {
+      await kit.projectSettings.save('notes', { buildCommand: 'pnpm build' });
+
+      await expect(kit.open.execute({ project: 'notes', mode: 'bundled' })).resolves.toMatchObject({ ok: true, view: { mode: 'bundled', status: 'starting', configured: true } });
+      await expect(kit.open.execute({ project: 'notes' })).resolves.toMatchObject({ ok: true, view: { mode: 'dev', status: 'stopped', configured: false } });
+    });
+
+    it('should count as someone looking, which keeps a running preview from stopping as idle', async () => {
+      const touch = rs.spyOn(kit.sessions, 'touch');
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+      await kit.open.execute({ project: 'shop' });
+
+      await kit.open.execute({ project: 'shop' });
+
+      expect(touch).toHaveBeenCalledWith('/workspaces/shop', 'dev');
     });
 
     it('should refuse an unknown project', async () => {
-      await expect(kit.get.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
-    });
-  });
-
-  describe('StopPreviewUseCase', () => {
-    it('should stop the preview of a project', async () => {
-      await kit.start.execute({ project: 'notes', command: DEV_COMMAND });
-
-      const outcome = await kit.stop.execute({ project: 'notes' });
-
-      expect(outcome).toMatchObject({ ok: true, view: { status: 'stopped', devCommand: DEV_COMMAND } });
-      expect(kit.processes.started[0].stopped).toBe(true);
-    });
-
-    it('should stop the preview of a task and keep the one of its project', async () => {
-      await kit.start.execute({ project: 'shop', command: DEV_COMMAND });
-      await kit.start.execute({ project: 'shop', task: TASK });
-
-      const outcome = await kit.stop.execute({ project: 'shop', task: TASK });
-
-      expect(outcome).toMatchObject({ ok: true, view: { task: TASK, status: 'stopped' } });
-      expect(kit.processes.started.map(process => process.stopped)).toEqual([false, true]);
-    });
-
-    it('should refuse an unknown project', async () => {
-      await expect(kit.stop.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
+      await expect(kit.open.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
     });
   });
 
