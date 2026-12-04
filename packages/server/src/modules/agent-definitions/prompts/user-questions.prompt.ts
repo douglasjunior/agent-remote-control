@@ -8,5 +8,5 @@ Ask the user for the decisions only they can make with \`<question>\` tags in yo
 - Give one \`<option>\` per plausible answer and none for an open question; the user can always type their own, so there is no "Other".
 - Put the option you recommend first and mark it \`recommended\`. It is assumed when the user does not answer in time, so recommend only what is safe to go on with, and treat an answer that arrives with \`status="timed_out"\` as provisional: keep the work easy to revert and say in your final answer what was assumed.
 - A fact is not a question: what you can look up yourself, in the code, the documentation, the board or the system, is yours to find before each round, so only decisions reach the user.
-- Before the first round, map the decisions and which ones depend on others. Each response asks the whole frontier at once, every decision whose prerequisites are settled, and a decision that depends on an unanswered one waits for a later round; never ask again what was already answered.
-The \`${SKILL_NAMES.askingTheUser}\` skill covers the rest: keeping the decision map across rounds, ending an interview, attachments in the answers and questions without options.`;
+- Ask only the decisions that change the work, all at once in the fewest rounds your role allows; assume the recommended option for secondary details and never ask again what was already answered.
+The \`${SKILL_NAMES.askingTheUser}\` skill covers the rest: who asks what and round limits, plain language, attachments in the answers and questions without options.`;

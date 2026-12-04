@@ -21,21 +21,22 @@ describe('asking-the-user skill', () => {
     expect(skill).toContain('accepting it is an informed decision in one click');
   });
 
-  it('should look up facts before each round instead of asking them', () => {
+  it('should point to each role\'s own limits and forbid jargon and technology choices', () => {
+    expect(skill).toContain('## Role Limits');
+    expect(skill).toContain('Each role\'s system prompt sets its own scope and round limit');
+    expect(skill).toContain('keep every question in plain language without technical or internal jargon, and never ask the user to choose technology.');
+  });
+
+  it('should look up facts before asking instead of asking them', () => {
     expect(skill).toContain('## Facts Are Not Questions');
     expect(skill).toContain('ask only what needs their judgment');
   });
 
-  it('should ask the frontier of a decision tree per round and update it after the answers', () => {
-    expect(skill).toContain('map the decisions the work needs as a tree');
-    expect(skill).toContain('Each round asks the frontier: every open decision whose prerequisites are settled, all at once');
-    expect(skill).toContain('After the answers, update the map');
-  });
-
-  it('should end the interview with an empty frontier and a confirmed summary', () => {
-    expect(skill).toContain('Stop asking only when the frontier is empty and nothing the work depends on was assumed without the user');
-    expect(skill).toContain('a last short round confirms the summary');
-    expect(skill).toContain('A correction reopens only the decisions it touches');
+  it('should keep rounds short and assume recommended defaults for secondary details', () => {
+    expect(skill).toContain('## Keeping Rounds Short');
+    expect(skill).toContain('Ask essential questions together in one round');
+    expect(skill).toContain('assume the recommended option and record it explicitly as an assumption');
+    expect(skill).toContain('Do not add a separate confirmation round');
   });
 
   it('should explain how the answers come back', () => {

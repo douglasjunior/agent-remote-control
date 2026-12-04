@@ -97,7 +97,7 @@ export type AgentRole =
 | `CODE_REVIEWER` | `in_review` | none | `APPROVED` → `approved`, `CHANGES_REQUESTED` → `changes_requested` |
 | `QA` | `approved`, `in_testing` | `in_testing` | `PASSED` → `tested`, `FAILED` → `changes_requested`, `BLOCKED` → `in_testing` |
 
-A `tested` task, like an `approved` one with nothing to run, waits for the merge, which the CEO's core prompt states. An executor with a verdict opens its final answer with the word on a line of its own, written exactly as shown (its system prompt and re-entry note say so, and so does the `[USER_LANGUAGE]` block of every delegated prompt), followed by a short receipt. Its report lives on the task (`implementation_notes`, `review_findings`, `test_report`): on the tags interface an artifact request in the same final response as the answer writes it, on the tools interface an `artifact_update` call before the answer. PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD declare `refines`; the roles without a status flow (GIT_OPS, IT_SUPPORT) leave the status of their task to the CEO.
+A `tested` task gets its preview opened (`preview_show`) and either waits for the user's go-ahead to save that version or, with a standing go-ahead, informs the user and merges directly (telling the user it will appear in a moment if still starting, and routing back only on error); an `approved` task with nothing to run waits for the user's go-ahead as well. An executor with a verdict opens its final answer with the word on a line of its own, written exactly as shown (its system prompt and re-entry note say so, and so does the `[USER_LANGUAGE]` block of every delegated prompt), followed by a short receipt. Its report lives on the task (`implementation_notes`, `review_findings`, `test_report`): on the tags interface an artifact request in the same final response as the answer writes it, on the tools interface an `artifact_update` call before the answer. PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD declare `refines`; the roles without a status flow (GIT_OPS, IT_SUPPORT) leave the status of their task to the CEO.
 
 ## Two interfaces
 
@@ -203,13 +203,13 @@ The CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and IT_SUPPORT ask the user direc
 - `USER_QUESTIONS_BRIEF` (`prompts/user-questions.prompt.ts`): the essentials under `### Asking the User`, in the
   system prompt of PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and IT_SUPPORT: the tag with its `rationale`, context in the text outside
   the tags, one option per plausible answer and no "Other", the recommended option first and assumed on a timeout,
-  facts looked up, never asked, and the decisions mapped before the first round so that each response asks the
-  whole frontier (every decision whose prerequisites are settled) while dependent ones wait;
+  facts looked up, never asked, and asking only the decisions that change the work, all at once in the fewest rounds
+  the role allows while assuming the recommended option for secondary details;
 - the `asking-the-user` skill (`skills/asking-the-user.skill.ts`, for the CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD
-  and IT_SUPPORT) covers the rest: keeping the decision map across rounds, ending an interview with an empty frontier and
-  a confirmed summary, attachments in the answers and timed-out answers. The brief names it. The role prompts say,
-  in their own terms, what a fact is and what the reason of a recommendation is, and when the summary is confirmed.
-  The CEO's core carries its own short version of the tag.
+  and IT_SUPPORT) covers the rest: referencing each role's limits without restating them, plain language without
+  jargon, keeping rounds short with explicit assumptions for secondary details, attachments in the answers and timed-out
+  answers. The brief names it. The role prompts say, in their own terms, what a fact is and what the reason of a
+  recommendation is. The CEO's core carries its own short version of the tag.
 
 DEVELOPER and GIT_OPS never ask: a decision only the user can make ends their turn with the decision and its options
 in their final answer, and the CEO asks the user and delegates again with the answer. CODE_REVIEWER and QA do not ask

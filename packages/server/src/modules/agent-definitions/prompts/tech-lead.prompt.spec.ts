@@ -36,31 +36,22 @@ describe('tech-lead.prompt', () => {
   });
 
   describe('decisions', () => {
-    it('should ask the user each design decision with the trade-offs and the recommendation first', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('are decisions for the user');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('before writing the solution: one option per viable approach, the one you recommend first, and the trade-offs in the rationale');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('When the documentation, the code and the request disagree, ask which one holds.');
-    });
-
-    it('should recommend with the technical trade-off and read facts instead of asking them', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('The rationale gives the technical trade-off behind your recommendation');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('accepting it is an informed decision in one click');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('What the code, the documentation or the board answers is a fact to read, never a question');
+    it('should decide technology itself and record trade-offs without sending technology choices to the user', () => {
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('### Technical Decisions');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Decide technology yourself (libraries, storage, architecture, packaging, update strategy)');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Do not send technology choices to the user.');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('What the code, documentation or board answers is a fact to read, never a question');
     });
 
     it('should follow a decision the project already made and cite where it is recorded', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A decision the project already made is not asked again');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Follow decisions the project already made and cite where they are recorded');
     });
 
-    it('should interview in rounds over the frontier, starting with the decisions that constrain the most', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('### Interviewing');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Start with the decisions that constrain the most (architecture, data model, contracts between parts, new dependencies)');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Each round asks every decision whose prerequisites are settled, all at once');
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Stop asking only when no open decision is left');
-    });
-
-    it('should have the user confirm the summary of the decisions when it asked anything', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('When you asked anything, send one last short round before writing the board');
+    it('should ask the user at most one short round only on visible outcomes without jargon', () => {
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Ask the user (see Asking the User) at most one short round');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('phrased without jargon about outcomes they can judge');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('with no separate confirmation round.');
+      expect(TECH_LEAD_SYSTEM_PROMPT).not.toContain('no limit on rounds');
     });
 
     it('should explain how to ask the user', () => {
@@ -108,14 +99,11 @@ describe('tech-lead.prompt', () => {
       expect(TECH_LEAD_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
     });
 
-    it('should carry the no-change rule and the question rule', () => {
+    it('should carry the no-change rule, self-made technical decisions, and one-round outcome-only questions', () => {
       expect(TECH_LEAD_REENTRY_NOTE).toContain('change no project file');
-      expect(TECH_LEAD_REENTRY_NOTE).toContain('is a `<question>` to the user, with your recommendation first');
-    });
-
-    it('should carry the frontier per round and the confirmed summary', () => {
-      expect(TECH_LEAD_REENTRY_NOTE).toContain('each round asks the whole frontier');
-      expect(TECH_LEAD_REENTRY_NOTE).toContain('When you asked anything, the user confirms the summary of the decisions in one last `<question>`');
+      expect(TECH_LEAD_REENTRY_NOTE).toContain('You decide technology yourself');
+      expect(TECH_LEAD_REENTRY_NOTE).toContain('never asking the user to choose technology');
+      expect(TECH_LEAD_REENTRY_NOTE).toContain('only about outcomes they can judge, in plain language without jargon, at most one short round');
     });
   });
 
@@ -124,8 +112,7 @@ describe('tech-lead.prompt', () => {
     const note = buildTechLeadReentryNote('tools');
 
     it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### Decisions Belong to the User');
-      expect(prompt).toContain('### Interviewing');
+      expect(prompt).toContain('### Technical Decisions');
       expect(prompt).toContain('the command that checks a single changed file');
       expect(prompt).toContain('Set `technical_refinement="done"` on every artifact you refined.');
       expect(prompt).toContain(buildArtifactProtocolBrief(TECH_LEAD_ARTIFACT_ACCESS, 'tools'));
@@ -139,9 +126,9 @@ describe('tech-lead.prompt', () => {
       expect(prompt).not.toContain('<artifact_');
     });
 
-    it('should keep the question rule in the re-entry note and name the tools', () => {
-      expect(note).toContain('is a `<question>` to the user, with your recommendation first');
-      expect(note).toContain('each round asks the whole frontier');
+    it('should keep the technical-decision rules in the re-entry note and name the tools', () => {
+      expect(note).toContain('You decide technology yourself');
+      expect(note).toContain('at most one short round');
       expect(note).toContain('the tools of the `arc` MCP server');
     });
   });

@@ -16,7 +16,7 @@ export const DELEGATION_PROTOCOL_SKILL: AgentSkillDefinition = {
 
 ## The Delegate Tag
 - \`<delegate role="ROLE" summary="what the user reads" artifact="T-3" project="my-app" session="new">specification</delegate>\`, in the final response block, as plain text without code fences around the tag. \`role\` and \`summary\` are required; use only the other attributes the agent accepts, as listed in Your Team.
-- \`summary\`: one short sentence (up to 120 characters) in the user's language that tells a non-technical user what the agent is doing and why, such as "Planning how to build the login screen". The agent never sees it.
+- \`summary\`: one short sentence (up to 120 characters) in plain words in the user's language, without git, tool or role-internal names, telling the user what the agent is doing and why, such as "Planning how to build the login screen". The agent never sees it.
 - \`artifact\`: the agent holds that artifact while it runs and receives its content. A task's agent works in the task's project folder, so \`project\` may be left out. A feature's agent omits \`project\` too: with one project it runs in that project's folder, and with several it runs from the workspaces root and changes files only in the feature's projects.
 - \`on_busy="wait|interrupt"\`: what happens to the work of an agent that is already working when you delegate to it again (see Agents at Work). An idle agent ignores it.
 

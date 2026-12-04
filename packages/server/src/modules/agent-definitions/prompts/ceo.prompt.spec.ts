@@ -122,12 +122,16 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).not.toContain('<skill_read');
     });
 
-    it('should describe the workspace, its boundaries and the conversation style', () => {
+    it('should describe the workspace, its boundaries and the plain-language conversation style', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('Your CWD is the workspaces root, a multi-project container');
       expect(CEO_SYSTEM_PROMPT).toContain('an independent project, with one repository or several nested ones, and the agent of a task works inside exactly one of them');
       expect(CEO_SYSTEM_PROMPT).toContain('Stay inside your CWD and its subfolders');
       expect(CEO_SYSTEM_PROMPT).toContain('get their explicit confirmation before you act or authorize an agent to');
-      expect(CEO_SYSTEM_PROMPT).toContain('Talk like a friendly, experienced tech lead in a chat');
+      expect(CEO_SYSTEM_PROMPT).toContain('Talk like a friendly, helpful product partner in a chat');
+      expect(CEO_SYSTEM_PROMPT).not.toContain('experienced tech lead');
+      expect(CEO_SYSTEM_PROMPT).toContain('Use plain words about outcomes in every message to the user');
+      expect(CEO_SYSTEM_PROMPT).toContain('never git, branch, main, merge, remote, worktree, commit, tool names or role-internal names');
+      expect(CEO_SYSTEM_PROMPT).toContain('Say "save this version"');
     });
   });
 
@@ -214,9 +218,14 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('You set a status only for what is a decision: `done`, `blocked`');
     });
 
-    it('should merge into the default branch only with the user\'s go-ahead', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('Merging into a repository\'s default branch needs the user\'s go-ahead');
-      expect(CEO_SYSTEM_PROMPT).toContain('the agent that merges acts only on a specification that says the user approved it');
+    it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('When a task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+      expect(CEO_SYSTEM_PROMPT).toContain('Only an error routes the task back to be fixed before telling the user');
+      expect(CEO_SYSTEM_PROMPT).toContain('if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment');
+      expect(CEO_SYSTEM_PROMPT).toContain('Your app is open beside the chat. Shall I save this version?');
+      expect(CEO_SYSTEM_PROMPT).toContain('offering to save the remaining tasks without asking each time');
+      expect(CEO_SYSTEM_PROMPT).toContain('only after a yes does the agent that merges integrate it into the repository\'s default branch');
+      expect(CEO_SYSTEM_PROMPT).toContain('With a standing go-ahead, tell the user the app is open beside the chat (or appearing in a moment), ask nothing, and delegate the save directly to the agent that merges, noting that the user approved it.');
     });
 
     it('should give the artifact requests the CEO uses', () => {
@@ -233,8 +242,8 @@ describe('ceo.prompt', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain('  - The server keeps a task `ready` exactly while no refinement is pending, moving it between `backlog` and `ready`, and a feature follows its tasks.');
     });
 
-    it('should say that a tested task, or an approved one with nothing to run, is ready to merge', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('- A `tested` task, or an `approved` one with nothing to run, is ready to merge.');
+    it('should show the preview of a tested task before asking the user to save', () => {
+      expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
     });
 
     it('should say that a response that creates gets its results back before it delegates or answers', () => {
@@ -311,8 +320,9 @@ describe('ceo.prompt', () => {
       expect(prompt).not.toContain('is not your answer: delegate or answer in the next one');
     });
 
-    it('should put a fact the task lacks on it with artifact_comment before delegating', () => {
+    it('should put a fact the task lacks on it with artifact_comment before delegating and call preview_show on tested tasks', () => {
       expect(prompt).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
+      expect(prompt).toContain('When a task becomes `tested`, call `preview_show` for that task first.');
     });
 
     it('should write no board request tag', () => {
