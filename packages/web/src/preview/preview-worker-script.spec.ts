@@ -3,8 +3,9 @@ import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 
-const script = readFileSync(resolve(import.meta.dirname, '../../public/preview/sw.js'), 'utf8').replaceAll('__ARC_APP_ORIGIN__', 'https://arc.example.com');
-const ORIGIN = 'https://abc.preview.example.com';
+const script = readFileSync(resolve(import.meta.dirname, '../../public/preview/sw.js'), 'utf8');
+const ORIGIN = 'https://preview.example.com';
+const APP = 'https://arc.example.com';
 
 type Listener = (event: Record<string, unknown>) => void;
 type Relay = { url: string; visibilityState: string; postMessage: (message: Record<string, unknown>, transfer: Transferable[]) => void };
@@ -23,7 +24,11 @@ class FakeCache {
 }
 
 /** A relay client that answers on the channel it is given: `script` is what it sends back for a request. */
-function relay(visibility: string, answer: ((message: Record<string, unknown>, port: MessagePort) => void) | null, url = `${ORIGIN}/__arc/relay.html`): Relay & { received: Record<string, unknown>[] } {
+function relay(
+  visibility: string,
+  answer: ((message: Record<string, unknown>, port: MessagePort) => void) | null,
+  url = `${ORIGIN}/__arc/relay.html?parent=${encodeURIComponent(APP)}&session=s1`,
+): Relay & { received: Record<string, unknown>[] } {
   const received: Record<string, unknown>[] = [];
   return {
     url,
@@ -40,20 +45,33 @@ function relay(visibility: string, answer: ((message: Record<string, unknown>, p
   };
 }
 
-function load(relays: Relay[]) {
+const DEFAULT_CLIENT = 'page';
+
+function load(relays: Relay[], extraClients: Record<string, { url: string }> = {}) {
+  const clientMap: Record<string, { url: string }> = { [DEFAULT_CLIENT]: { url: `${ORIGIN}/?__arc_session=s1` }, ...extraClients };
   const listeners = new Map<string, Listener>();
   const cache = new FakeCache();
   const worker = {
     location: { origin: ORIGIN },
     skipWaiting: rs.fn(),
-    clients: { claim: rs.fn(async () => undefined), matchAll: rs.fn(async () => relays) },
+    clients: {
+      claim: rs.fn(async () => undefined),
+      matchAll: rs.fn(async () => relays),
+      get: rs.fn(async (id: string) => clientMap[id]),
+    },
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
   };
   new Function('self', 'caches', script)(worker, { open: async () => cache });
-  const fetchEvent = async (request: Request) => {
+  const fetchEvent = async (request: Request, options: { clientId?: string; resultingClientId?: string } = {}) => {
     let response: Promise<Response> | undefined;
     const waits: Promise<unknown>[] = [];
-    listeners.get('fetch')!({ request, respondWith: (promise: Promise<Response>) => (response = promise), waitUntil: (promise: Promise<unknown>) => waits.push(promise) });
+    listeners.get('fetch')!({
+      request,
+      clientId: options.clientId ?? DEFAULT_CLIENT,
+      resultingClientId: options.resultingClientId ?? '',
+      respondWith: (promise: Promise<Response>) => (response = promise),
+      waitUntil: (promise: Promise<unknown>) => waits.push(promise),
+    });
     const result = await response;
     await Promise.all(waits);
     return { responded: response !== undefined, response: result };
@@ -129,12 +147,12 @@ describe('the preview service worker script', () => {
   it('should add the WebSocket shim to a page and let only the app frame it', async () => {
     const { fetchEvent } = load([answering({ headers: [['content-type', 'text/html; charset=utf-8']] }, '<html><head><title>x</title></head><body></body></html>')]);
 
-    const navigation = new Request(`${ORIGIN}/`);
+    const navigation = new Request(`${ORIGIN}/?__arc_session=s1`);
     Object.defineProperty(navigation, 'mode', { value: 'navigate' });
-    const { response } = await fetchEvent(navigation);
+    const { response } = await fetchEvent(navigation, { resultingClientId: 'c1' });
 
-    expect(await response!.text()).toBe('<html><head><script src="/__arc/shim.js"></script><title>x</title></head><body></body></html>');
-    expect(response!.headers.get('content-security-policy')).toBe('frame-ancestors https://arc.example.com');
+    expect(await response!.text()).toBe(`<html><head><script src="/__arc/shim.js" data-arc-parent="${APP}" data-arc-session="s1"></script><title>x</title></head><body></body></html>`);
+    expect(response!.headers.get('content-security-policy')).toBe(`frame-ancestors ${APP}`);
   });
 
   it('should add the shim in front of a page that has no head, and frame-ancestors to no other request', async () => {
@@ -142,8 +160,29 @@ describe('the preview service worker script', () => {
 
     const { response } = await fetchEvent(new Request(`${ORIGIN}/fragment.html`));
 
-    expect(await response!.text()).toBe('<script src="/__arc/shim.js"></script><p>bare</p>');
+    expect(await response!.text()).toBe(`<script src="/__arc/shim.js" data-arc-parent="${APP}" data-arc-session="s1"></script><p>bare</p>`);
     expect(response!.headers.get('content-security-policy')).toBeNull();
+  });
+
+  it('should route each client to its own session relay and recover a session from client URL or message', async () => {
+    const r1 = answering({}, 'from-1');
+    const r2 = answering({}, 'from-2');
+    r2.url = `${ORIGIN}/__arc/relay.html?parent=${encodeURIComponent(APP)}&session=s2`;
+    const { fetchEvent, listeners } = load([r1, r2], { c3: { url: `${ORIGIN}/?__arc_session=s2` } });
+
+    const nav = await fetchEvent(new Request(`${ORIGIN}/?__arc_session=s1`), { resultingClientId: 'c1' });
+    const asset1 = await fetchEvent(new Request(`${ORIGIN}/app.js`), { clientId: 'c1' });
+    const asset3 = await fetchEvent(new Request(`${ORIGIN}/app.js`), { clientId: 'c3' });
+    listeners.get('message')!({ data: { type: 'client.register', session: 's2' }, source: { id: 'c4' } });
+    const asset4 = await fetchEvent(new Request(`${ORIGIN}/app.js`), { clientId: 'c4' });
+    const missing = await fetchEvent(new Request(`${ORIGIN}/?__arc_session=s3`));
+
+    expect(await nav.response!.text()).toBe('from-1');
+    expect((r1.received[0] as { path: string }).path).toBe('/');
+    expect(await asset1.response!.text()).toBe('from-1');
+    expect(await asset3.response!.text()).toBe('from-2');
+    expect(await asset4.response!.text()).toBe('from-2');
+    expect(missing.response!.status).toBe(503);
   });
 
   it('should answer a redirect and a request with no body without reading a body', async () => {
@@ -171,17 +210,39 @@ describe('the preview service worker script', () => {
     const { fetchEvent, cache } = load([first]);
 
     await fetchEvent(new Request(`${ORIGIN}/styles.css`));
-    expect(cache.entries.has(`${ORIGIN}/styles.css`)).toBe(true);
+    expect(cache.entries.has(`${ORIGIN}/__arc/cache/s1/styles.css`)).toBe(true);
+    expect(cache.entries.has(`${ORIGIN}/__arc/cache/s2/styles.css`)).toBe(false);
     const second = relay('visible', (_message, port) => {
       port.postMessage(head({ status: 304, statusText: 'Not Modified', headers: [['etag', '"v1"']] }));
     });
     const reloaded = load([second]);
-    reloaded.cache.entries.set(`${ORIGIN}/styles.css`, new Response('a{}', { headers: { etag: '"v1"' } }));
+    reloaded.cache.entries.set(`${ORIGIN}/__arc/cache/s1/styles.css`, new Response('a{}', { headers: { etag: '"v1"' } }));
 
     const { response } = await reloaded.fetchEvent(new Request(`${ORIGIN}/styles.css`));
 
     expect(await response!.text()).toBe('a{}');
     expect((second.received[0] as { headers: [string, string][] }).headers).toContainEqual(['if-none-match', '"v1"']);
+  });
+
+  it('should not use the cached copy of another session', async () => {
+    const page = answering({}, 'fresh');
+    const { fetchEvent, cache } = load([page]);
+    cache.entries.set(`${ORIGIN}/__arc/cache/s2/styles.css`, new Response('other', { headers: { etag: '"v2"' } }));
+
+    const { response } = await fetchEvent(new Request(`${ORIGIN}/styles.css`));
+
+    expect(await response!.text()).toBe('fresh');
+    expect((page.received[0] as { headers: [string, string][] }).headers).not.toContainEqual(['if-none-match', '"v2"']);
+  });
+
+  it('should answer 503 and ask no relay when the session of a request is unknown', async () => {
+    const page = answering({}, 'fresh');
+    const { fetchEvent } = load([page]);
+
+    const { response } = await fetchEvent(new Request(`${ORIGIN}/app.js`), { clientId: 'stranger' });
+
+    expect(response!.status).toBe(503);
+    expect(page.received).toEqual([]);
   });
 
   it('should answer 304 as it is when it has nothing cached', async () => {
@@ -193,7 +254,7 @@ describe('the preview service worker script', () => {
   it('should serve a file whose name holds a hash from the cache without asking the host', async () => {
     const page = answering({}, 'fresh');
     const { fetchEvent, cache } = load([page]);
-    cache.entries.set(`${ORIGIN}/assets/index-B3x9kQp2.js`, new Response('cached'));
+    cache.entries.set(`${ORIGIN}/__arc/cache/shared/assets/index-B3x9kQp2.js`, new Response('cached'));
 
     const { response } = await fetchEvent(new Request(`${ORIGIN}/assets/index-B3x9kQp2.js`));
 

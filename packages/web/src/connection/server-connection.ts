@@ -16,8 +16,7 @@ export type PreviewChannelHandlers = {
   readonly onOpen: () => void;
   /** One binary preview frame from the host. */
   readonly onFrame: (frame: ArrayBuffer) => void;
-  /** `direct`: no direct path to the host could be made, and the preview never uses the relay. */
-  readonly onClose: (reason: 'closed' | 'direct' | 'unauthorized' | 'incompatible' | 'untrusted') => void;
+  readonly onClose: (reason: 'closed') => void;
   /** What the selected candidate pair says, once the channel opens. */
   readonly onPath: (path: 'relay' | 'direct' | 'unknown') => void;
 };

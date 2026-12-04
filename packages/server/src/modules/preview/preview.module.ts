@@ -8,18 +8,21 @@ import { WorkspaceModule } from '../workspace/workspace.module.js';
 
 import { LocalPreviewBundleAdapter } from './adapters/local-preview-bundle.adapter.js';
 import { NodePreviewNetworkAdapter } from './adapters/node-preview-network.adapter.js';
+import { NodePreviewProxyAdapter } from './adapters/node-preview-proxy.adapter.js';
 import { NodePreviewUpstreamAdapter } from './adapters/node-preview-upstream.adapter.js';
 import { ShellPreviewProcessAdapter } from './adapters/shell-preview-process.adapter.js';
 import { IPreviewBundlePort } from './ports/preview-bundle.port.js';
 import { IPreviewFocusNotifierPort } from './ports/preview-focus-notifier.port.js';
 import { IPreviewNetworkPort } from './ports/preview-network.port.js';
 import { IPreviewProcessPort } from './ports/preview-process.port.js';
+import { IPreviewProxyPort } from './ports/preview-proxy.port.js';
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
 import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
 import { PreviewSessionsService } from './services/preview-sessions.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
 import { GetPreviewUseCase } from './use-cases/get-preview.use-case.js';
+import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
 import { ShowPreviewUseCase } from './use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
@@ -31,6 +34,7 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
   providers: [
     { provide: IPreviewProcessPort, useClass: ShellPreviewProcessAdapter },
     { provide: IPreviewNetworkPort, useClass: NodePreviewNetworkAdapter },
+    { provide: IPreviewProxyPort, useClass: NodePreviewProxyAdapter },
     { provide: IPreviewBundlePort, useClass: LocalPreviewBundleAdapter },
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
@@ -42,6 +46,7 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
     GetPreviewUseCase,
     StopPreviewUseCase,
     ListPreviewTasksUseCase,
+    IssuePreviewTicketUseCase,
   ],
   exports: [
     IPreviewFocusNotifierPort,
@@ -52,6 +57,7 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
     GetPreviewUseCase,
     StopPreviewUseCase,
     ListPreviewTasksUseCase,
+    IssuePreviewTicketUseCase,
   ],
 })
 export class PreviewModule {}

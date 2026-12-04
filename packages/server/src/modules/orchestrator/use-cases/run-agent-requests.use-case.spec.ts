@@ -8,6 +8,7 @@ import { PreviewFocusNotifierService } from '../../preview/services/preview-focu
 import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
 import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
+import { StubPreviewProxyPort } from '../../preview/testing/stub-preview-proxy.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
@@ -44,7 +45,7 @@ function setup(initialProjects: string[] = ['shop']) {
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
-  const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
   const taskFolders = new StubTaskFoldersPort();
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
@@ -59,7 +60,7 @@ function setupSkills() {
   const workspace = new StubWorkspacePort([]);
   const projectSettings = new StubProjectSettingsPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-  const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
   const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);

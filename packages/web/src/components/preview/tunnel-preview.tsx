@@ -6,31 +6,31 @@ import { Label } from '../ui/label.js';
 import { Switch } from '../ui/switch.js';
 
 import { BuildForm, CommandForm, FailureAlert, Notice, Shell, TargetSelect } from './preview-parts.js';
-import { RemoteFrame } from './remote-frame.js';
-import { usePreviewHost } from './use-preview-host.js';
+import { TunnelFrame } from './tunnel-frame.js';
+import { usePreviewOrigin } from './use-preview-origin.js';
 import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
 
-export const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_HOST and P2P_APP_ORIGIN.';
+export const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_ORIGIN.';
 export const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows previews.';
 
 /**
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
  * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network.
  */
-export function RemotePreview({ id, conversationId, projects, tasks, defaultProject }: {
+export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
   readonly defaultProject: string | null;
 }) {
-  const host = usePreviewHost(true);
+  const host = usePreviewOrigin(true);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
-  const { view, refusal, start, stop, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.host !== null);
+  const { view, refusal, start, stop, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
   const status = view?.status ?? 'stopped';
   const running = status === 'running';
   const starting = status === 'starting';
@@ -59,15 +59,15 @@ export function RemotePreview({ id, conversationId, projects, tasks, defaultProj
       </div>
       {host.status === 'loading' && <Loading text="Checking the server…" />}
       {host.status === 'failed' && <Notice>{HOST_FAILED_NOTICE}</Notice>}
-      {host.status === 'ready' && host.host === null && <Notice>{NOT_SET_UP_NOTICE}</Notice>}
-      {host.status === 'ready' && host.host !== null && choice === null && <Notice>No app yet</Notice>}
-      {host.status === 'ready' && host.host !== null && choice !== null && (
+      {host.status === 'ready' && host.origin === null && <Notice>{NOT_SET_UP_NOTICE}</Notice>}
+      {host.status === 'ready' && host.origin !== null && choice === null && <Notice>No app yet</Notice>}
+      {host.status === 'ready' && host.origin !== null && choice !== null && (
         <>
           {starting && <Loading text={view?.phase === 'setup' ? 'Installing dependencies…' : mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…'} />}
           {running && (
-            <RemoteFrame
+            <TunnelFrame
               key={choice.value + mode}
-              host={host.host}
+              origin={host.origin}
               project={choice.target.project}
               task={choice.target.task}
               mode={mode}

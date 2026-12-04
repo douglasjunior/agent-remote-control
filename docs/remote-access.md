@@ -60,8 +60,7 @@ service worker of the page (`/push-sw.js`) is served by the same server as the p
 | `P2P_TURN_URLS` | TURN URLs (comma-separated), such as `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp` | *(no relay)* |
 | `P2P_TURN_SECRET` | Secret shared with coturn (`TURN_SECRET`); TURN is off without it | *(no relay)* |
 | `P2P_TURN_TTL_SECONDS` | Window of the TURN credentials: each one lasts until the end of the window after the one it was issued in | `3600` |
-| `P2P_PREVIEW_HOST` | Domain whose subdomains show previews (`preview.example.com`); with its port when it is not the default one. Needs a wildcard DNS record and certificate, see [Remote preview](#remote-preview) | *(no remote preview)* |
-| `P2P_APP_ORIGIN` | Origin of the web app (`https://arc.example.com`), the only one that may frame a preview and talk to it | *(no remote preview)* |
+| `P2P_PREVIEW_ORIGIN` | Origin of the dedicated static preview app (`https://arc-preview.arc.douglasjunior.work`), see [Remote preview](#remote-preview) | *(no remote preview)* |
 | `P2P_ALLOWED_ORIGINS` | Extra browser origins (comma-separated) allowed to open `/signal/client` | *(same origin only)* |
 | `P2P_ALLOWED_INSTANCES` | Instance ids (comma-separated) this server introduces browsers to; any other host is refused | *(any instance)* |
 | `P2P_TRUSTED_PROXY_HOPS` | Proxies in front of the server, whose `X-Forwarded-For` entries give the client's address for the limits per address | `0` |
@@ -95,26 +94,34 @@ Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` ser
 
 ## Remote preview
 
-A remote browser shows the preview of a project through its own WebRTC connection to the host (see
-[the design](hosts-push-and-preview.md#3-live-preview)). The page of the preview runs code the agents wrote, so it loads
-from an origin of its own, a subdomain of `P2P_PREVIEW_HOST`, served by this same server:
+A remote browser shows the preview of a project through an `arc-preview` data channel on the same direct WebRTC peer
+connection to the host (see [the design](hosts-push-and-preview.md#3-live-preview)). The page of the preview runs code
+the agents wrote, so it loads from a dedicated fixed origin (for example `https://arc-preview.arc.douglasjunior.work`),
+served by its own minimal static container (`Dockerfile.preview` / `captain-definition-preview`):
 
-- Every preview takes its own subdomain (`<random id>.preview.example.com`), because a service worker and the storage of a
-  page belong to one origin: two previews at once, or a preview next to the app, never share them. It needs a wildcard
-  DNS record (`*.preview.example.com`) pointing at the server, and a certificate that covers the wildcard.
-- The preview origin answers only the boot page, the relay page and the scripts of its service worker, with
-  `Content-Security-Policy: frame-ancestors <P2P_APP_ORIGIN>`. The web app gets `frame-src https://*.<P2P_PREVIEW_HOST>`.
-  The app sets no cookie with a `Domain`, and the access token stays in its `localStorage`.
-- Both variables are needed: without either, the server serves no preview origin and the web app says that remote preview
-  is not set up (`GET /preview-config` tells it which domain, if any).
+- The preview origin serves only the boot page, the relay page and the scripts of its service worker under `/__arc/`.
+  Every byte the preview renders comes from the parent ARC page that frames it over `postMessage`, so a foreign framer
+  only serves itself.
+- `PREVIEW_FRAME_ANCESTORS` (default `https://arc-p2p-server.arc.douglasjunior.work http:`) sets
+  `Content-Security-Policy: frame-ancestors` on the preview origin. Allowing `http:` lets local ARC pages on
+  unpredictable LAN or `localhost` origins frame it alongside the hosted app.
+- The p2p-server sets `frame-src <P2P_PREVIEW_ORIGIN>` in its Content Security Policy and answers `GET /preview-config`
+  with `{ origin }`, or `{ origin: null }` when `P2P_PREVIEW_ORIGIN` is unset. The app sets no cookie with a `Domain`,
+  and the access token stays in its `localStorage`.
 
-On CapRover, add the wildcard to the signaling app: **Enable HTTPS** for `*.preview.example.com` needs a wildcard
-certificate (CapRover issues one only through a DNS challenge of your provider, so use a certificate you provide, or a CDN
-proxy such as Cloudflare in front of it), and the app's **HTTP Settings** accept the extra domain as the same app. Set
-`P2P_PREVIEW_HOST=preview.example.com` and `P2P_APP_ORIGIN=https://arc.example.com`.
+The image is nginx with the configuration under `deploy/preview/`: the files of `packages/web/public/preview` are served
+at `/__arc/<name>`, `boot.html` answers any other navigation (`Accept: text/html`), and anything else is `404`. To try it
+locally:
 
-Locally, `*.localhost` resolves to the machine in Chromium, so `P2P_PREVIEW_HOST=preview.localhost:3100`,
-`P2P_APP_ORIGIN=http://localhost:3100` and `PORT=3100` show previews on one server with no DNS.
+```bash
+docker build -f Dockerfile.preview -t arc-preview .
+docker run --rm -p 8080:8080 -e PREVIEW_FRAME_ANCESTORS="http:" arc-preview
+curl -si http://localhost:8080/__arc/sw.js
+```
+
+On CapRover, deploy `captain-definition-preview` as its own app with HTTPS enabled and **Force HTTPS** on (container
+HTTP port `8080`), then set `P2P_PREVIEW_ORIGIN=https://arc-preview.arc.douglasjunior.work` on the `p2p-server` app. No
+wildcard DNS record or wildcard certificate is needed.
 
 ## Several hosts in one browser
 
@@ -266,12 +273,19 @@ EndpointSpec:
       PublishMode: host
 ```
 
+**Preview origin (`arc-preview.example.com`)**
+
+1. Create an app, connect your domain, enable HTTPS and **Force HTTPS**.
+2. Set the Captain Definition Path to `./captain-definition-preview` and the **Container HTTP Port** to `8080`.
+3. Optionally override `PREVIEW_FRAME_ANCESTORS` (defaults to `https://arc-p2p-server.arc.douglasjunior.work http:`).
+4. Set `P2P_PREVIEW_ORIGIN=https://arc-preview.example.com` on the signaling server app.
+
 **Deploys**
 
-Point both apps at this repository in their Deployment tab, on the branch the releases come from. The workflow
+Point the apps at this repository in their Deployment tab, on the branch the releases come from. The workflow
 `Deploy remote access` calls their build webhooks whenever a release is published (pre-releases excepted), or on
-demand from the Actions tab for one app or both. It reads the webhooks from the repository secrets
-`CAPROVER_P2P_SERVER_WEBHOOK_URL` and `CAPROVER_COTURN_WEBHOOK_URL`. The hosted web app refuses hosts of another
+demand from the Actions tab for one app or all. It reads the webhooks from the repository secrets
+`CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL` and `CAPROVER_PREVIEW_WEBHOOK_URL`. The hosted web app refuses hosts of another
 protocol version, so it follows releases rather than every push.
 
 To try the relay alone, open the [Trickle ICE](https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/)

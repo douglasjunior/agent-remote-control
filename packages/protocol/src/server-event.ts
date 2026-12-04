@@ -113,7 +113,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   ]),
   /**
    * The state of a preview, answering `preview.get`, `preview.start` and `preview.rebuild` and broadcast on every
-   * change. `task` is set for the folder of a task. `url` is set while a dev preview runs; a bundled one has none, since
+   * change. `task` is set for the folder of a task. `proxyPort` is set while a dev preview runs; a bundled one has none, since
    * its page is served through the preview connection, and counts its builds in `revision`. `error` and the last `logs`
    * come with a failure. `devCommand`, `buildCommand` and `outputDir` are what the project starts and builds with,
    * `null` while none is set.
@@ -125,7 +125,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     mode: previewModeSchema,
     status: previewStatusSchema,
     phase: previewPhaseSchema.optional(),
-    url: z.string().optional(),
+    proxyPort: z.number().int().positive().optional(),
     revision: z.number().int().nonnegative(),
     error: z.string().optional(),
     logs: z.array(z.string()).optional(),
@@ -135,6 +135,14 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     outputDir: z.string().nullable(),
     workingDir: z.string().nullable(),
     recordedBy: z.string().nullable(),
+  }),
+  /** Answers `preview.ticket` with the proxy port and a single-use ticket for the requesting connection. */
+  z.object({
+    type: z.literal('preview.ticket'),
+    project: z.string(),
+    task: previewTaskSchema.optional(),
+    port: z.number().int().positive(),
+    ticket: z.string().min(1),
   }),
   /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
   z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),

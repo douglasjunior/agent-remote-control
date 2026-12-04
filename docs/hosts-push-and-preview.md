@@ -121,26 +121,37 @@ service workers under `/push/<instance id>/` are independent of the manifest sco
 
 ## 3. Live preview
 
-### Local first
+### Local and LAN preview over WebSocket
 
-Stage 2 shows the project's dev server in an iframe on the same machine. It needs no tunnel and comes before any
-remote preview. **Delivered.**
+Stage 2 shows the project's dev server in an iframe over any WebSocket connection (on the host machine or from another
+device on the local network). **Delivered.**
 
 - **Server.** The `preview` module starts the dev server of a folder (the project folder, or the task folder of one
   task of a conversation, which the server resolves from the conversation id and the task id and never from a path the
   client sends) as a shell command in its own process group, on a free port it finds on `127.0.0.1`.
   A template project runs `pnpm dev -- --host 127.0.0.1 --port <port> --strictPort`; any other project runs only the
   dev command the user gave, with `{port}` where the port goes, and is refused without one: no package manager is
-  guessed. It polls the port every 500 ms for up to 60 s, keeps one preview per folder and mode, so a project and its tasks preview at once on their own ports, and reports `starting`,
-  `running` with its URL, `failed` with the last output lines, or `stopped` to every web connection.
+  guessed. It polls the port every 500 ms for up to 60 s, keeps one preview per folder and mode, so a project and its
+  tasks preview at once on their own ports, and starts an authenticated HTTP/WebSocket reverse proxy on a dedicated port
+  (`proxyPort`) listening on the same interfaces as the main server. It reports `starting`, `running` with `proxyPort`,
+  `failed` with the last output lines, or `stopped` to every web connection.
+- **Authentication.** The access token never goes to the preview origin. An authenticated WebSocket client requests a
+  short-lived single-use ticket (`preview.ticket`), sending the hostname the page used; the iframe opens the proxy with
+  `__arc_ticket`, which exchanges it for an `HttpOnly` session cookie (`__arc_preview_<proxy port>`, `Max-Age` equal to
+  the idle timeout, at most 32 sessions per proxy) and redirects to the path without the ticket. The proxy answers only
+  requests and upgrades whose `Host` is that hostname and the proxy port; any other, and any without a valid cookie,
+  receives `401`.
+- **Limit.** The proxy is plain HTTP, so a page served over https cannot frame it (mixed content). The panel then shows
+  a notice asking for the page to be opened over http or for a direct remote connection.
 - **Stops.** On request, after `PREVIEW_IDLE_TIMEOUT_MS` (30 minutes by default) without the web app asking about
-  it (an open panel asks every minute), and when the server shuts down, which signals the whole process group.
-- **Web app.** A panel beside the chat (a button in the conversation header) offers the project folders and, after them, the tasks of
-  the conversation whose folder exists; each target has its own state. It holds an iframe with
-  `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` and reload, open in a new tab and stop
-  buttons. The dev server is another origin by port, so it cannot read the storage of the app. The local web app sets
-  no Content-Security-Policy, so no `frame-src` is needed there. The panel works only for a page opened on
-  `localhost`, `127.0.0.1` or `[::1]` over the local connection; over the `p2p` build it takes the remote path below.
+  it (an open panel asks every minute) or proxy traffic, and when the server shuts down, which signals the whole process
+  group and closes the proxy.
+- **Web app.** A panel beside the chat (a button in the conversation header) offers the project folders and, after them,
+  the tasks of the conversation whose folder exists; each target has its own state. It holds an iframe with
+  `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` pointing at `http://<page hostname>:<proxyPort>/`
+  and reload, open in a new tab and stop buttons. Because the proxy runs on a separate port, the preview cannot read
+  the app's storage. The panel decides strictly by connection transport (`websocket` -> proxy, `webrtc` -> tunnel,
+  `turn` -> direct-connection notice).
 - **Template.** The `AGENTS.md` of the web app template tells the agents that the server runs the dev server and that
   they check their work with `pnpm build`.
 
@@ -153,39 +164,34 @@ built. What differs from the spikes is listed after the bullets.
 app shows no preview at all and says the network does not allow it; the conversation and the board keep working.
 
 ```text
-Preview iframe (preview origin)                 App page (app origin)                          Host
-  service worker ──MessageChannel──► relay ──postMessage──► preview RTCPeerConnection ═ arc-preview ═► dev server
-  WebSocket shim (HMR) ───────────────────────postMessage──►                           ═ arc-preview ═► HMR socket
-                                                            web channel RTCPeerConnection ═ arc ═► web channel
+Preview iframe (static preview origin)           App page (app origin)                        Host
+  service worker ──MessageChannel──► relay ──postMessage──► shared RTCPeerConnection ═ arc-preview ═► dev server
+  WebSocket shim (HMR) ───────────────────────postMessage──►                          ═ arc-preview ═► HMR socket
+                                                            shared RTCPeerConnection ═ arc ═► web channel
 ```
 
-- **Connection layout.** `arc` keeps carrying the web channel on its own connection. The preview opens a second
-  `RTCPeerConnection` to the same host, with a binary channel `arc-preview`. Every channel of one connection shares
-  one SCTP association, and under loss or reordering a preview load held messages of the conversation for seconds;
-  a connection of its own keeps the conversation out of that queue. A second channel on the same connection opens
-  without renegotiation, which keeps it as a fallback if a second connection proves costly to set up.
+- **Connection layout.** The preview opens an `arc-preview` binary data channel on the same `RTCPeerConnection` that
+  carries `arc`, avoiding a second signaling round trip and ICE negotiation. Up to 16 preview channels can share one
+  peer connection; closing a preview closes only its data channel.
 - **Framing.** Each frame is `type | request id | payload` (request, body, end, response head, response body, response
   end, error, cancel, ack and the WebSocket frames). Response bodies travel in 16–32 KB chunks.
 - **Flow control.** Every sender bounds what it has in flight with an application window acknowledged by the
   receiver, for the whole preview and not only per request, and keeps `bufferedAmount` under a low mark.
   `bufferedAmount` alone does not bound the queue.
-- **Service worker.** The service worker of the preview origin answers every request of the iframe. It keeps no
-  state: each request goes through a fresh `MessageChannel` to a relay page of its origin, which posts it to the app
-  page, so a restarted worker loses nothing. It injects into HTML responses the script that replaces
-  `window.WebSocket` with a shim tunnelled the same way, which keeps hot reload working. Hashed assets go to the
-  Cache API; the rest is revalidated with its ETag. Two engine quirks shape its code: `Blob.arrayBuffer()` throws
-  `NotFoundError` inside a WebKit service worker, and Safari keeps hidden clients of earlier page loads in
-  `clients.matchAll()`, so the worker relays through the last visible client, never the first one listed.
+- **Service worker and shared preview origin.** A single dedicated static origin serves `/__arc/` (`boot`, `relay`,
+  `sw`, `shim`). The relay and shim learn the parent ARC origin at runtime from query/data attributes and check it
+  strictly on every `postMessage`. To isolate concurrent previews across tabs on that shared origin, each `TunnelFrame`
+  generates a per-session id passed to both the relay (`session=`) and the visible frame (`__arc_session=`); the service
+  worker tracks `clientId -> sessionId` in memory (recovered from client URLs or shim `client.register` messages if the
+  worker restarts) and routes each request only to the matching relay.
 - **Host side.** The host replays requests only against the project's dev server, rejects any path that does not
   start with a single `/` or holds CR/LF, and gzips text responses. A `Response` built by a service worker is not
   decoded by the browser, so the worker inflates it with `DecompressionStream`.
-- **Delivered shape.** The preview connection opens from the app page through the same signaling session as the web
-  channel (same access token proof, same pinned certificate) and its channel label `arc-preview` tells the host which one
-  it is. Frames are `type | request id | payload` in `packages/protocol/src/preview-frames.ts`; bodies travel in chunks of
-  32 KB under a window of 256 KB, acknowledged every 32 KB for the whole connection. A preview takes a subdomain of its
-  own (`<id>.<P2P_PREVIEW_HOST>`) with two frames: a hidden relay page and the visible page. The web app asks the host
-  to build or run a preview with `preview.start` (`mode` `bundled` or `dev`), reads `preview.state`, and shows the
-  preview once the host serves the target and the path is direct.
+- **Delivered shape.** The `arc-preview` channel opens on the existing peer connection. Frames are
+  `type | request id | payload` in `packages/protocol/src/preview-frames.ts`; bodies travel in chunks of 32 KB under a
+  window of 256 KB, acknowledged every 32 KB. The web app asks the host to build or run a preview with `preview.start`
+  (`mode` `bundled` or `dev`), reads `preview.state`, and shows the preview once the host serves the target and the
+  path is direct.
 - **Modes.** The bundled mode (`vite build --watch` or the project's equivalent, served as static files) is the
   default for remote devices: about 1.3 s on 4G with gzip. The dev mode with hot reload is an option the user turns
   on, suited to a good Wi-Fi network: on 4G a dev load takes seconds even gzipped. The panel offers it as the "Live reload"
@@ -198,16 +204,15 @@ Preview iframe (preview origin)                 App page (app origin)           
 The preview runs code the agents wrote, inside the page that holds the access token of a machine that runs agents
 with full autonomy. It therefore runs on its own origin:
 
-- The iframe loads from a sibling subdomain of the hosted web app (for example `preview-<instance id>.<domain>`),
-  which serves only the bootstrap page, the relay script and the service worker. A different port on the same host
-  is not enough: cookies ignore ports.
+- The iframe loads from the dedicated static preview origin, which serves only the bootstrap page, the relay script
+  and the service worker. A different port on the same host is not enough: cookies ignore ports.
 - The app origin sets no cookie with a `Domain` attribute, and the access token stays in the `localStorage` of the
   app origin.
 - The app page accepts a message only when its origin is the preview origin, its source is the preview iframe and
   its fields match the preview protocol. Anything else is dropped, so the preview cannot send web channel commands.
 - The iframe takes `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`. The preview origin answers
-  with `Content-Security-Policy: frame-ancestors <app origin>`, and the CSP of the p2p-server gains
-  `frame-src <preview origin>`: today `default-src 'self'` blocks any other frame.
+  with `Content-Security-Policy: frame-ancestors <PREVIEW_FRAME_ANCESTORS>`, and the CSP of the p2p-server gains
+  `frame-src <P2P_PREVIEW_ORIGIN>`.
 
 ### Detecting the relay
 

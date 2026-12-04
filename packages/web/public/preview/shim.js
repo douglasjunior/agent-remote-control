@@ -1,10 +1,34 @@
-/* global window, parent, location */
+/* global window, parent, location, document */
 
 // Injected by the service worker into the HTML of a preview. Service workers do not see WebSocket connections, so the
 // page's own sockets to its dev server (hot reload) go through the app page, which carries them over the preview
 // connection. A socket to any other address stays a real one.
 (() => {
-  const APP_ORIGIN = '__ARC_APP_ORIGIN__';
+  function parseOrigin(value) {
+    if (!value) {
+      return null;
+    }
+    try {
+      const url = new URL(value);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value ? url.origin : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const script = typeof document !== 'undefined' ? (document.currentScript || document.querySelector('script[data-arc-parent]')) : null;
+  const APP_ORIGIN = parseOrigin(script?.getAttribute?.('data-arc-parent') ?? null);
+  if (!APP_ORIGIN) {
+    return;
+  }
+
+  const sessionId = script?.getAttribute?.('data-arc-session') ?? null;
+  if (sessionId && typeof navigator !== 'undefined' && navigator.serviceWorker) {
+    const registerSession = () => navigator.serviceWorker.controller?.postMessage({ type: 'client.register', session: sessionId });
+    registerSession();
+    navigator.serviceWorker.addEventListener?.('controllerchange', registerSession);
+  }
+
   const NativeWebSocket = window.WebSocket;
   const sockets = new Map();
   let counter = 0;

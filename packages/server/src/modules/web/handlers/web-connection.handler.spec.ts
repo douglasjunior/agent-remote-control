@@ -99,6 +99,7 @@ describe('WebConnectionHandler', () => {
       previewKit.start,
       previewKit.stop,
       previewKit.listTasks,
+      previewKit.issueTicket,
       previewKit.sessions,
       previewKit.projectSettings,
       harness.registry,

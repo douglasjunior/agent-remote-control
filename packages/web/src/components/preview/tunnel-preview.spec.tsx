@@ -12,14 +12,14 @@ import { summary } from '../../test/artifact-fixtures.js';
 import type { FakePreviewChannel } from '../../test/fake-server-connection.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
-import { DIRECT_NOTICE } from './remote-frame.js';
-import { HOST_FAILED_NOTICE, NOT_SET_UP_NOTICE } from './remote-preview.js';
-import { PROBE_LIMIT_MS } from './use-remote-preview.js';
+import { DIRECT_NOTICE } from './tunnel-frame.js';
+import { HOST_FAILED_NOTICE, NOT_SET_UP_NOTICE } from './tunnel-preview.js';
+import { PROBE_LIMIT_MS } from './use-tunnel-preview.js';
 
 
 type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
 
-const HOST = 'preview.example.com';
+const ORIGIN = 'https://preview.example.com';
 const BUILD = 'pnpm build';
 
 function state(change: Partial<PreviewState> = {}): ServerEvent {
@@ -47,7 +47,7 @@ function stubConfig(config: unknown, ok = true) {
   rs.stubGlobal('fetch', rs.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => config })));
 }
 
-async function openRemote(config: unknown = { host: HOST }) {
+async function openRemote(config: unknown = { origin: ORIGIN }) {
   stubConfig(config);
   const user = userEvent.setup();
   const app = openConversation();
@@ -75,14 +75,14 @@ async function connect(app: AppHarness, path: 'direct' | 'relay' | 'unknown' = '
   return channel;
 }
 
-describe('RemotePreview', () => {
+describe('TunnelPreview', () => {
   afterEach(() => {
     rs.restoreAllMocks();
   });
 
   describe('before a preview can show', () => {
     it('should say when the server shows no previews', async () => {
-      const { panel } = await openRemote({ host: null });
+      const { panel } = await openRemote({ origin: null });
 
       expect(await within(panel).findByText(NOT_SET_UP_NOTICE)).toBeInTheDocument();
     });
@@ -177,7 +177,7 @@ describe('RemotePreview', () => {
     });
 
     it('should say there is no project yet', async () => {
-      stubConfig({ host: HOST });
+      stubConfig({ origin: ORIGIN });
       const user = userEvent.setup();
       const app = openConversation();
       act(() => app.connection.emitTransport('webrtc'));
@@ -205,17 +205,22 @@ describe('RemotePreview', () => {
       const { app, panel } = await openRemote();
       const channel = await connect(app);
 
-      const relay = await within(panel).findByTitle('Preview relay');
-      expect(relay).toHaveAttribute('src', expect.stringMatching(new RegExp(`^http://[0-9a-f]{16}\\.${HOST}/__arc/relay\\.html$`)));
+      const relay = await within(panel).findByTitle('Preview relay') as HTMLIFrameElement;
       expect(relay).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
       expect(within(panel).getByRole('status')).toHaveTextContent('Loading the preview…');
       expect(decodePreviewFrame(channel.sent[0])).toMatchObject({ type: FRAME.target });
 
-      const origin = new URL(relay.getAttribute('src')!).origin;
+      const relayUrl = new URL(relay.src);
+      const origin = relayUrl.origin;
+      const sessionId = relayUrl.searchParams.get('session');
+      expect(origin).toBe(ORIGIN);
+      expect(relayUrl.searchParams.get('parent')).toBe(location.origin);
+      expect(sessionId).toMatch(/^[0-9a-f]{16}$/);
+
       act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: (relay as HTMLIFrameElement).contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
 
       const frame = await within(panel).findByTitle('Preview of shop');
-      expect(frame).toHaveAttribute('src', `${origin}/`);
+      expect(frame).toHaveAttribute('src', `${origin}/?__arc_session=${sessionId}`);
       expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
 
       act(() => window.dispatchEvent(new MessageEvent('message', {
@@ -306,14 +311,14 @@ describe('RemotePreview', () => {
       expect(await within(panel).findByText(DIRECT_NOTICE)).toBeInTheDocument();
     });
 
-    it('should show the notice when no direct path can be made', async () => {
+    it('should close when the channel closes', async () => {
       const { app, panel } = await openRemote();
       act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
       await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
 
-      act(() => channelOf(app).handlers.onClose('direct'));
+      act(() => channelOf(app).handlers.onClose('closed'));
 
-      expect(await within(panel).findByText(DIRECT_NOTICE)).toBeInTheDocument();
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('The preview connection closed.');
     });
 
     it('should decide by the speed of the probe when the pair cannot be told', async () => {
@@ -354,19 +359,14 @@ describe('RemotePreview', () => {
   });
 
   describe('a connection that fails', () => {
-    it.each([
-      ['unauthorized', 'The host did not accept the access token.'],
-      ['incompatible', 'The host speaks another protocol version.'],
-      ['untrusted', 'The host did not present the certificate of its link.'],
-      ['closed', 'The preview connection closed.'],
-    ] as const)('should say why it closed: %s', async (reason, message) => {
+    it('should say when the preview channel closes', async () => {
       const { app, panel } = await openRemote();
       act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
       await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
 
-      act(() => channelOf(app).handlers.onClose(reason));
+      act(() => channelOf(app).handlers.onClose('closed'));
 
-      expect(await within(panel).findByRole('alert')).toHaveTextContent(message);
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('The preview connection closed.');
     });
 
     it('should show what the host refused and try again with a new connection', async () => {

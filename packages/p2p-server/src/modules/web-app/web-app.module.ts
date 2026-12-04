@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
-import { previewOriginConfig, previewOriginMiddleware } from './preview-origin.js';
+import { previewOrigin } from './preview-config.js';
 
 
 /** Routes the server answers itself; every other GET falls back to the web app's `index.html`. */
@@ -69,7 +69,7 @@ function inlineScriptHashes(directory: string | undefined): string[] {
 })
 export class WebAppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    const preview = previewOriginConfig();
+    const origin = previewOrigin();
     const headers = helmet({
       contentSecurityPolicy: {
         useDefaults: false,
@@ -85,7 +85,7 @@ export class WebAppModule implements NestModule {
           connectSrc: ['\'self\''],
           objectSrc: ['\'none\''],
           baseUri: ['\'none\''],
-          frameSrc: preview ? [`${new URL(preview.appOrigin).protocol}//*.${preview.host}`] : ['\'none\''],
+          frameSrc: origin ? [origin] : ['\'none\''],
           formAction: ['\'none\''],
           frameAncestors: ['\'none\''],
         },
@@ -93,7 +93,7 @@ export class WebAppModule implements NestModule {
       strictTransportSecurity: false,
     });
     consumer
-      .apply(...(preview ? [previewOriginMiddleware(webDirectory(), preview)] : []), headers, (_request: Request, response: Response, next: NextFunction) => {
+      .apply(headers, (_request: Request, response: Response, next: NextFunction) => {
         response.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
         next();
       })

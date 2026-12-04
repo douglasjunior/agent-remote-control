@@ -22,6 +22,18 @@ export function Notice({ children }: { readonly children: ReactNode }) {
   return <p className="m-auto max-w-xs px-6 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+/** The panel with a title and one notice, for a preview that cannot be shown. */
+export function NoticePanel({ id, children }: { readonly id: string; readonly children: string }) {
+  return (
+    <Shell id={id}>
+      <div className="flex min-h-[52px] items-center border-b px-3 py-2">
+        <h2 className="font-heading text-sm font-semibold">Preview</h2>
+      </div>
+      <Notice>{children}</Notice>
+    </Shell>
+  );
+}
+
 export function TargetSelect({ choices, choice, onChange }: {
   readonly choices: readonly TargetChoice[];
   readonly choice: TargetChoice | null;

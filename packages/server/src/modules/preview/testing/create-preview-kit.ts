@@ -8,12 +8,14 @@ import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.j
 import { PreviewSessionsService } from '../services/preview-sessions.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { GetPreviewUseCase } from '../use-cases/get-preview.use-case.js';
+import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
 import { StopPreviewUseCase } from '../use-cases/stop-preview.use-case.js';
 
 import { StubPreviewBundlePort, StubPreviewFocusNotifierPort, StubPreviewNetworkPort, StubPreviewProcessPort } from './stub-preview-ports.js';
+import { StubPreviewProxyPort } from './stub-preview-proxy.js';
 
 
 export const PREVIEW_CONVERSATION = 'web-1';
@@ -25,6 +27,7 @@ export const PREVIEW_CONVERSATION = 'web-1';
 export function createPreviewKit(folders: readonly string[] = ['shop', 'notes']) {
   const processes = new StubPreviewProcessPort();
   const network = new StubPreviewNetworkPort();
+  const proxies = new StubPreviewProxyPort();
   const bundles = new StubPreviewBundlePort();
   const runtimeSettings = new StubRuntimeSettings();
   const projectSettings = new StubProjectSettingsPort();
@@ -41,12 +44,13 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     ],
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
-  const sessions = new PreviewSessionsService(processes, network, bundles, runtimeSettings, folderWatch);
+  const sessions = new PreviewSessionsService(processes, network, proxies, bundles, runtimeSettings, folderWatch);
   const targets = new PreviewTargetService(workspace, projectSettings, artifacts, taskFolders);
   const start = new StartPreviewUseCase(targets, sessions);
   return {
     processes,
     network,
+    proxies,
     bundles,
     runtimeSettings,
     projectSettings,
@@ -61,5 +65,6 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     get: new GetPreviewUseCase(targets, sessions),
     stop: new StopPreviewUseCase(targets, sessions),
     listTasks: new ListPreviewTasksUseCase(targets),
+    issueTicket: new IssuePreviewTicketUseCase(targets, sessions),
   };
 }

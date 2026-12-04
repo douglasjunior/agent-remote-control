@@ -6,14 +6,16 @@ import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port
 import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
-import { IPreviewNetworkPort, PREVIEW_HOST } from '../ports/preview-network.port.js';
+import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
+import { type IPreviewProxy, IPreviewProxyPort } from '../ports/preview-proxy.port.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
 export const START_TIMEOUT_MS = 60_000;
 export const BUILD_TIMEOUT_MS = 600_000;
 export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
+const PROXY_SESSION_FALLBACK_TTL_MS = 86_400_000;
 const LOG_LINES_KEPT = 30;
 const LOG_LINES_SHOWN = 20;
 const ANSI_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
@@ -34,6 +36,8 @@ type Session = {
   process?: IPreviewProcess;
   /** Where a running dev server listens. */
   port?: number;
+  /** Authenticated reverse proxy for the running dev server. */
+  proxy?: IPreviewProxy;
   /** Where the build of a bundled preview writes its files. */
   bundleDirectory?: string;
   logs: string[];
@@ -97,6 +101,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   constructor(
     @Inject(IPreviewProcessPort) private readonly processes: IPreviewProcessPort,
     @Inject(IPreviewNetworkPort) private readonly network: IPreviewNetworkPort,
+    @Inject(IPreviewProxyPort) private readonly proxies: IPreviewProxyPort,
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Inject(IFolderWatchPort) private readonly folderWatch: IFolderWatchPort,
@@ -126,6 +131,22 @@ export class PreviewSessionsService implements OnModuleDestroy {
   bundleDirectory(folder: string): string | undefined {
     const session = this.sessions.get(key(folder, 'bundled'));
     return session?.state.status === 'running' ? session.bundleDirectory : undefined;
+  }
+
+  /** Issues a single-use ticket for the running dev preview's authenticated proxy. */
+  issueProxyTicket(folder: string, host: string): { readonly proxyPort: number; readonly ticket: string } | undefined {
+    const session = this.sessions.get(key(folder, 'dev'));
+    if (session?.state.status !== 'running' || !session.proxy) {
+      return undefined;
+    }
+    this.touch(folder, 'dev');
+    return { proxyPort: session.proxy.port, ticket: session.proxy.issueTicket(host) };
+  }
+
+  /** A browser session of the proxy lives as long as the preview may stay idle; a disabled idle stop falls back to a day. */
+  private proxySessionTtlMs(): number {
+    const idleMs = this.settings.get('PREVIEW_IDLE_TIMEOUT_MS');
+    return idleMs > 0 ? idleMs : PROXY_SESSION_FALLBACK_TTL_MS;
   }
 
   /** Counts as someone still looking: the idle timer starts over. */
@@ -303,9 +324,11 @@ export class PreviewSessionsService implements OnModuleDestroy {
         }
         clearTimeout(session.idleTimer);
         const previous = session.process;
+        const previousProxy = session.proxy;
         session.process = undefined;
         session.port = undefined;
-        await previous?.stop();
+        session.proxy = undefined;
+        await Promise.all([previous?.stop(), previousProxy?.close()]);
         if (session.ended) {
           return;
         }
@@ -416,8 +439,10 @@ export class PreviewSessionsService implements OnModuleDestroy {
     this.sessions.delete(key(folder, mode));
     const stopped = stoppedState(folder, session.project, mode, session.task);
     this.publish(session, stopped);
+    const proxy = session.proxy;
+    session.proxy = undefined;
     try {
-      await session.process?.stop();
+      await Promise.all([session.process?.stop(), proxy?.close()]);
     } finally {
       session.cancelSetup?.();
     }
@@ -491,7 +516,27 @@ export class PreviewSessionsService implements OnModuleDestroy {
       }
       if (await this.network.isListening(port)) {
         if (!session.ended && session.process === process) {
-          this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', url: `http://${PREVIEW_HOST}:${port}` });
+          let proxy: IPreviewProxy;
+          try {
+            proxy = await this.proxies.start({
+              targetPort: port,
+              preferredPort: session.task === undefined && port < 65_535 ? port + 1 : undefined,
+              sessionTtlMs: this.proxySessionTtlMs(),
+              onActivity: () => this.touch(session.folder, session.mode),
+            });
+          } catch (error) {
+            if (!session.ended && session.process === process) {
+              this.fail(session, `The preview proxy could not start: ${error instanceof Error ? error.message : String(error)}`);
+              await session.process?.stop();
+            }
+            return;
+          }
+          if (session.ended || session.process !== process) {
+            await proxy.close();
+            return;
+          }
+          session.proxy = proxy;
+          this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', proxyPort: proxy.port });
           this.scheduleIdleStop(session);
         }
         return;
@@ -510,6 +555,9 @@ export class PreviewSessionsService implements OnModuleDestroy {
     session.stopWatching = undefined;
     clearTimeout(session.idleTimer);
     clearTimeout(session.buildTimer);
+    const proxy = session.proxy;
+    session.proxy = undefined;
+    void proxy?.close();
     this.logger.warn(`[Preview Failed] ${session.project}: ${error}`);
     this.publish(session, {
       ...stoppedState(session.folder, session.project, session.mode, session.task),

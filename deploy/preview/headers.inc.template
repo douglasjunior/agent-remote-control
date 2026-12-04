@@ -1,0 +1,4 @@
+add_header Content-Security-Policy "frame-ancestors ${PREVIEW_FRAME_ANCESTORS}" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header Cache-Control "no-cache" always;

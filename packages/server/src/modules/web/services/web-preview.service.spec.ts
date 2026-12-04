@@ -23,7 +23,7 @@ describe('WebPreviewService', () => {
     registry.register(requester);
     registry.register(other);
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
-    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
+    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
     service.onModuleInit();
   });
 
@@ -105,7 +105,7 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.stop', project: 'shop' });
     await rs.waitFor(() => expect(other.sent).toHaveLength(3));
 
-    expect(other.sent[1]).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+    expect(other.sent[1]).toMatchObject({ status: 'running', proxyPort: 5201 });
     expect(other.sent[2]).toMatchObject({ status: 'stopped' });
   });
 
@@ -155,6 +155,19 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.targets', conversationId: PREVIEW_CONVERSATION });
 
     expect(requester.sent).toEqual([{ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: ['T-1'] }]);
+  });
+
+  it('should issue a preview ticket to the requester only and refuse when not running', async () => {
+    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
+    expect(requester.sent[0]).toEqual({ type: 'preview.refused', project: 'shop', mode: 'dev', reason: 'This preview is not running' });
+
+    kit.network.listening.add(5200);
+    await service.handle(requester, { type: 'preview.start', project: 'shop' });
+    await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
+
+    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
+    expect(requester.sent.at(-1)).toEqual({ type: 'preview.ticket', project: 'shop', port: 5201, ticket: 'ticket-5201-1' });
+    expect(other.sent.some(event => event.type === 'preview.ticket')).toBe(false);
   });
 
   it('should broadcast preview.focus to all connections when focusNotifier notifies', () => {

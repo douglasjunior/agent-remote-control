@@ -7,6 +7,7 @@ import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-v
 import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
 import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
 import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
+import { IssuePreviewTicketUseCase } from '../../preview/use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { StopPreviewUseCase } from '../../preview/use-cases/stop-preview.use-case.js';
@@ -16,8 +17,8 @@ import type { IClientConnection } from '../ports/client-transport.port.js';
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
 
 
-type PreviewCommand = Extract<ClientCommand, { type: 'preview.get' | 'preview.start' | 'preview.stop' | 'preview.rebuild' | 'preview.targets' }>;
-type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' }>;
+type PreviewCommand = Extract<ClientCommand, { type: 'preview.get' | 'preview.start' | 'preview.stop' | 'preview.rebuild' | 'preview.targets' | 'preview.ticket' }>;
+type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' | 'preview.ticket' }>;
 
 /**
  * The previews of the projects and their task folders for the web channel: the requester gets the answer to its
@@ -34,6 +35,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     private readonly startPreview: StartPreviewUseCase,
     private readonly stopPreview: StopPreviewUseCase,
     private readonly listTasks: ListPreviewTasksUseCase,
+    private readonly issueTicket: IssuePreviewTicketUseCase,
     private readonly sessions: PreviewSessionsService,
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     private readonly registry: WebConnectionRegistryService,
@@ -53,6 +55,13 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   async handle(connection: IClientConnection, command: PreviewCommand): Promise<void> {
     if (command.type === 'preview.targets') {
       connection.send({ type: 'preview.targets', conversationId: command.conversationId, taskIds: [...await this.listTasks.execute(command.conversationId)] });
+      return;
+    }
+    if (command.type === 'preview.ticket') {
+      const outcome = await this.issueTicket.execute(command);
+      connection.send(outcome.ok
+        ? { type: 'preview.ticket', project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
+        : { type: 'preview.refused', project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', reason: outcome.error });
       return;
     }
     const outcome = await this.outcome(command);
@@ -112,7 +121,7 @@ function toEvent(view: PreviewView): ServerEvent {
     mode: view.mode,
     status: view.status,
     ...(view.phase !== undefined && { phase: view.phase }),
-    ...(view.url !== undefined && { url: view.url }),
+    ...(view.proxyPort !== undefined && { proxyPort: view.proxyPort }),
     revision: view.revision,
     ...(view.error !== undefined && { error: view.error }),
     ...(view.logs !== undefined && { logs: [...view.logs] }),

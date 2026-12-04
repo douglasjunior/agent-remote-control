@@ -35,46 +35,51 @@ const DIRECT_TIMEOUT_MS = 8_000;
  */
 export class WebRtcServerConnection extends ChannelServerConnection {
   private relay = false;
+  private activeChannel: PeerChannel | null = null;
 
   constructor(tokens: AccessTokenStore, private readonly link: RemoteLink) {
     super(tokens, 'webrtc');
   }
 
   protected openChannel(token: string, handlers: ChannelHandlers): ServerChannel {
-    return new PeerChannel(this.link, token, this.relay, () => {
+    const channel = new PeerChannel(this.link, token, this.relay, () => {
       this.relay = true;
-    }, handlers);
+    }, {
+      ...handlers,
+      onClose: (reason) => {
+        if (this.activeChannel === channel) {
+          this.activeChannel = null;
+        }
+        handlers.onClose(reason);
+      },
+    });
+    this.activeChannel = channel;
+    return {
+      send: text => channel.send(text),
+      close: () => {
+        if (this.activeChannel === channel) {
+          this.activeChannel = null;
+        }
+        channel.close();
+      },
+    };
   }
 
   /**
-   * A connection of its own to the same host for one preview, with the data channel `arc-preview`: a preview load never
-   * holds back the messages of the conversation, which share one SCTP association with anything on the same connection.
-   * It never takes the TURN relay: a preview over the relay would crowd out everybody who needs it for their conversation.
+   * Opens an `arc-preview` data channel on the active peer connection so previews share the authenticated session
+   * without a second WebRTC negotiation.
    */
   openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
-    let direct = true;
-    const channel = new PeerChannel(this.link, this.tokens.read() ?? '', false, () => {
-      direct = false;
-    }, {
-      onOpen: handlers.onOpen,
-      onMessage: ignore,
-      onProgress: ignore,
-      onBinary: handlers.onFrame,
-      onClose: reason => handlers.onClose(reason === 'closed' && !direct ? 'direct' : reason),
-      onTransport: ignore,
-      onPath: handlers.onPath,
-    }, PREVIEW_CHANNEL_LABEL);
-    return { send: frame => channel.sendBinary(frame), close: () => channel.close() };
+    if (!this.activeChannel) {
+      queueMicrotask(() => handlers.onClose('closed'));
+      return { send: () => undefined, close: () => undefined };
+    }
+    return this.activeChannel.openPreviewChannel(handlers);
   }
 }
 
 /** What the selected candidate pair says about the path: through a relay, direct, or something the page cannot tell. */
 export type PathKind = 'relay' | 'direct' | 'unknown';
-
-/** Stands in for the events of the preview channel that carry nothing for it. */
-function ignore(): undefined {
-  return undefined;
-}
 
 /** The servers without their TURN URLs. */
 function withoutRelay(servers: IceServer[]): IceServer[] {
@@ -88,13 +93,6 @@ function withoutRelay(servers: IceServer[]): IceServer[] {
  * accepts the proof, the offer made with that certificate and the ICE servers that came with the acceptance, without
  * the TURN ones unless `relay`. An attempt without them that does not connect reports `onDirectFailed`.
  */
-type PeerChannelHandlers = ChannelHandlers & {
-  /** A binary message, which only the preview channel carries. */
-  readonly onBinary?: (data: ArrayBuffer) => void;
-  /** What the selected pair says once the channel opens. */
-  readonly onPath?: (path: PathKind) => void;
-};
-
 class PeerChannel implements ServerChannel {
   private readonly signaling: WebSocket;
   private readonly assembler = new FrameAssembler(MAX_EVENT_LENGTH);
@@ -109,8 +107,7 @@ class PeerChannel implements ServerChannel {
     private readonly token: string,
     private readonly relay: boolean,
     private readonly onDirectFailed: () => void,
-    private readonly handlers: PeerChannelHandlers,
-    private readonly label: string = DATA_CHANNEL_LABEL,
+    private readonly handlers: ChannelHandlers,
   ) {
     const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
     this.signaling = new WebSocket(`${protocol}://${location.host}${SIGNALING_CLIENT_PATH}`);
@@ -127,10 +124,51 @@ class PeerChannel implements ServerChannel {
     toFrames(text).forEach(frame => this.dataChannel?.send(frame));
   }
 
-  sendBinary(bytes: Uint8Array): void {
-    if (this.dataChannel?.readyState === 'open') {
-      this.dataChannel.send(bytes as Uint8Array<ArrayBuffer>);
+  openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
+    const peer = this.peer;
+    if (!peer || this.ended) {
+      queueMicrotask(() => handlers.onClose('closed'));
+      return { send: () => undefined, close: () => undefined };
     }
+    const channel = peer.createDataChannel(PREVIEW_CHANNEL_LABEL);
+    channel.binaryType = 'arraybuffer';
+    let closed = false;
+    const finish = () => {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      handlers.onClose('closed');
+    };
+    channel.onopen = () => {
+      if (closed) {
+        return;
+      }
+      handlers.onOpen();
+      void peer.getStats().then((stats) => {
+        if (!closed) {
+          handlers.onPath(classifyPath(stats));
+        }
+      });
+    };
+    channel.onmessage = (message) => {
+      if (message.data instanceof ArrayBuffer) {
+        handlers.onFrame(message.data);
+      }
+    };
+    channel.onclose = finish;
+    channel.onerror = finish;
+    return {
+      send: (bytes) => {
+        if (channel.readyState === 'open') {
+          channel.send(bytes as Uint8Array<ArrayBuffer>);
+        }
+      },
+      close: () => {
+        closed = true;
+        channel.close();
+      },
+    };
   }
 
   close(): void {
@@ -203,7 +241,7 @@ class PeerChannel implements ServerChannel {
       return;
     }
     const peer = new RTCPeerConnection({ iceServers: this.relay ? iceServers : withoutRelay(iceServers), certificates: [this.certificate!] });
-    const channel = peer.createDataChannel(this.label);
+    const channel = peer.createDataChannel(DATA_CHANNEL_LABEL);
     channel.binaryType = 'arraybuffer';
     this.peer = peer;
     this.dataChannel = channel;
@@ -228,7 +266,7 @@ class PeerChannel implements ServerChannel {
       this.handlers.onOpen();
       void this.reportTransport(peer);
     };
-    channel.onmessage = message => (typeof message.data === 'string' ? this.receive(message.data) : this.handlers.onBinary?.(message.data as ArrayBuffer));
+    channel.onmessage = message => this.receive(String(message.data));
     channel.onclose = () => this.fail('closed');
     const description = await peer.createOffer();
     await peer.setLocalDescription(description);
@@ -280,7 +318,6 @@ class PeerChannel implements ServerChannel {
   private async reportTransport(peer: RTCPeerConnection): Promise<void> {
     const path = classifyPath(await peer.getStats());
     this.handlers.onTransport(path === 'relay' ? 'turn' : 'webrtc');
-    this.handlers.onPath?.(path);
   }
 
   private signal(signal: ClientSignal): void {

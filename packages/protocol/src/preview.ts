@@ -27,6 +27,9 @@ export const previewModeSchema = z.enum(['dev', 'bundled']);
 export type PreviewMode = z.infer<typeof previewModeSchema>;
 
 /** A task folder of a conversation, which the server resolves itself: a client never names a path. */
+/** A hostname as a browser writes it in a URL: a name, an IPv4 address or a bracketed IPv6 address, with no port. */
+export const previewHostSchema = z.string().max(253).regex(/^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])$/);
+
 export const previewTaskSchema = z.object({ conversationId: z.string().min(1), taskId: z.string().min(1) });
 export type PreviewTask = z.infer<typeof previewTaskSchema>;
 

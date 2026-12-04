@@ -30,6 +30,8 @@ const REJECTION_BACKOFF_MS = 1_000;
 const MAX_REJECTION_BACKOFF_MS = 30_000;
 /** Sources whose rejections this host remembers; past it, the one rejected longest ago is forgotten. */
 const MAX_REJECTED_SOURCES = 1_024;
+/** Maximum `arc-preview` data channels allowed on a single WebRTC peer connection. */
+const MAX_PREVIEW_CHANNELS_PER_SESSION = 16;
 
 type Rejections = { readonly count: number; readonly blockedUntil: number };
 
@@ -40,6 +42,7 @@ type RemoteSession = {
   peer?: IRemotePeer;
   candidates: number;
   connected: boolean;
+  previewChannels: number;
 };
 
 /**
@@ -78,8 +81,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   }
 
   /**
-   * The preview connections: the same sessions, proven with the same access token and certificate, whose data channel is
-   * `arc-preview` instead of `arc`, so a preview never shares an SCTP association with the conversation.
+   * The preview connections: `arc-preview` data channels opened on an already-connected peer connection.
    */
   onPreviewConnection(listener: (connection: IPreviewConnection) => void): () => void {
     this.previewListeners.add(listener);
@@ -206,7 +208,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
     }
     this.rejections.delete(source);
     const timer = setTimeout(() => this.giveUp(sessionId), NEGOTIATION_TIMEOUT_MS);
-    this.sessions.set(sessionId, { fingerprint, timer, candidates: 0, connected: false });
+    this.sessions.set(sessionId, { fingerprint, timer, candidates: 0, connected: false, previewChannels: 0 });
     this.signaling.send({ type: 'host.accept', sessionId });
   }
 
@@ -245,21 +247,28 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
     peer.onCandidate((candidate, mid) => this.signaling.send({ type: 'host.candidate', sessionId, candidate, mid }));
     peer.onEnd(() => this.end(sessionId));
     peer.onChannel((channel) => {
-      if (session.connected || (channel.label !== DATA_CHANNEL_LABEL && channel.label !== PREVIEW_CHANNEL_LABEL)) {
-        channel.close();
+      if (channel.label === DATA_CHANNEL_LABEL) {
+        if (session.connected) {
+          channel.close();
+          return;
+        }
+        session.connected = true;
+        clearTimeout(session.timer);
+        const connection = new DataChannelClientConnection(channel);
+        connection.onClose(() => this.end(sessionId));
+        this.listeners.forEach(listener => listener(connection));
         return;
       }
-      session.connected = true;
-      clearTimeout(session.timer);
-      if (channel.label === PREVIEW_CHANNEL_LABEL) {
+      if (channel.label === PREVIEW_CHANNEL_LABEL && session.connected && session.previewChannels < MAX_PREVIEW_CHANNELS_PER_SESSION) {
+        session.previewChannels += 1;
         const preview = new DataChannelPreviewConnection(channel, peer);
-        preview.onClose(() => this.end(sessionId));
+        preview.onClose(() => {
+          session.previewChannels = Math.max(0, session.previewChannels - 1);
+        });
         this.previewListeners.forEach(listener => listener(preview));
         return;
       }
-      const connection = new DataChannelClientConnection(channel);
-      connection.onClose(() => this.end(sessionId));
-      this.listeners.forEach(listener => listener(connection));
+      channel.close();
     });
     peer.answer(sdp);
   }

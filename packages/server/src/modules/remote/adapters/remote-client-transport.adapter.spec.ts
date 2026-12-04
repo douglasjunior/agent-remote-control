@@ -378,21 +378,29 @@ describe('RemoteClientTransportAdapter', () => {
     expect(connections).toHaveLength(1);
   });
 
-  it('should hand an arc-preview channel to the preview, not to the web channel, and close the peer when it closes', () => {
+  it('should accept arc-preview channels on an established peer without closing the peer when a preview closes', () => {
     const previews: IPreviewConnection[] = [];
     transport.onPreviewConnection(connection => previews.push(connection));
     const peer = negotiate();
     peer.relayed = true;
+
+    const beforeAuth = new FakeRemoteChannel('arc-preview');
+    peer.emitChannel(beforeAuth);
+    expect(beforeAuth.closed).toBe(true);
+    expect(previews).toHaveLength(0);
+
+    const webChannel = new FakeRemoteChannel('arc');
+    peer.emitChannel(webChannel);
     const channel = new FakeRemoteChannel('arc-preview');
     peer.emitChannel(channel);
     previews[0].sendFrame(new Uint8Array([1, 2]));
     channel.emitClose();
 
-    expect(connections).toHaveLength(0);
+    expect(connections).toHaveLength(1);
     expect(previews).toHaveLength(1);
     expect(previews[0].isRelayed()).toBe(true);
     expect(channel.sentBinary).toEqual([new Uint8Array([1, 2])]);
-    expect(peer.closed).toBe(true);
+    expect(peer.closed).toBe(false);
   });
 
   it('should stop telling a preview listener that left', () => {
@@ -400,7 +408,9 @@ describe('RemoteClientTransportAdapter', () => {
     const unsubscribe = transport.onPreviewConnection(connection => previews.push(connection));
     unsubscribe();
 
-    negotiate().emitChannel(new FakeRemoteChannel('arc-preview'));
+    const peer = negotiate();
+    peer.emitChannel(new FakeRemoteChannel('arc'));
+    peer.emitChannel(new FakeRemoteChannel('arc-preview'));
 
     expect(previews).toHaveLength(0);
   });

@@ -29,6 +29,7 @@ class FakeSignalingSocket {
   onopen: (() => void) | null = null;
   onmessage: ((message: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
   readonly sent: unknown[] = [];
 
   constructor(readonly url: string) {
@@ -65,6 +66,7 @@ class FakeDataChannel {
   onopen: (() => void) | null = null;
   onmessage: ((message: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
 
   constructor(readonly label: string) {}
 
@@ -97,6 +99,7 @@ class FakePeerConnection {
   static failCertificate = false;
   connectionState = 'new';
   channel?: FakeDataChannel;
+  readonly channels: FakeDataChannel[] = [];
   remote?: unknown;
   local?: unknown;
   readonly candidates: unknown[] = [];
@@ -118,8 +121,10 @@ class FakePeerConnection {
   }
 
   createDataChannel(label: string) {
-    this.channel = new FakeDataChannel(label);
-    return this.channel;
+    const channel = new FakeDataChannel(label);
+    this.channel = channel;
+    this.channels.push(channel);
+    return channel;
   }
 
   async createOffer() {
@@ -423,83 +428,114 @@ describe('WebRtcServerConnection', () => {
 
   describe('a preview channel', () => {
     const openPreview = async () => {
+      await negotiate();
       const handlers = { onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() };
       const channel = connection.openPreviewChannel(handlers);
+      const previewChannel = peer().channels.at(-1)!;
+      return { handlers, channel, previewChannel };
+    };
+
+    it('should open an arc-preview data channel on the existing peer connection without a second negotiation', async () => {
+      await negotiate();
+      const peersBefore = FakePeerConnection.instances.length;
+      const channel = connection.openPreviewChannel({ onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() });
+      const previewChannel = peer().channels.at(-1)!;
+      channel.close();
+
+      expect(FakePeerConnection.instances).toHaveLength(peersBefore);
+      expect(previewChannel).toMatchObject({ label: 'arc-preview', binaryType: 'arraybuffer' });
+    });
+
+    it('should close immediately when there is no active peer connection or before offer', async () => {
+      const noPeerHandlers = { onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() };
+      const noPeerChannel = connection.openPreviewChannel(noPeerHandlers);
+      noPeerChannel.send(new Uint8Array([1]));
+      noPeerChannel.close();
+      await flush();
+      expect(noPeerHandlers.onClose).toHaveBeenCalledWith('closed');
+
+      connection.connect();
+      const earlyHandlers = { onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() };
+      const earlyChannel = connection.openPreviewChannel(earlyHandlers);
+      earlyChannel.send(new Uint8Array([1]));
+      earlyChannel.close();
+      await flush();
+      expect(earlyHandlers.onClose).toHaveBeenCalledWith('closed');
+
       socket().open();
       await rs.waitFor(() => expect(socket().sent.length).toBeGreaterThan(0));
       socket().receive({ type: 'client.accepted', iceServers, protocolVersion: PROTOCOL_VERSION });
       await flush();
-      socket().receive({ type: 'session.answer', sdp: answerSdp() });
-      await flush();
-      return { handlers, channel };
-    };
-
-    it('should open its own connection with the arc-preview channel and never ask for the relay', async () => {
-      await openPreview();
-
-      expect(peer().config).toEqual({ iceServers: [STUN, { urls: ['stun:turn.example.com:3478'] }], certificates: [CERTIFICATE] });
-      expect(peer().channel).toMatchObject({ label: 'arc-preview', binaryType: 'arraybuffer' });
-    });
-
-    it('should open without the relay even after the web channel took it', async () => {
-      await negotiate();
       peer().changeState('failed');
       await flush();
-      rs.advanceTimersByTime(60_000);
+      const endedHandlers = { onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() };
+      connection.openPreviewChannel(endedHandlers);
       await flush();
-
-      await openPreview();
-
-      expect(peer().config).toEqual({ iceServers: [STUN, { urls: ['stun:turn.example.com:3478'] }], certificates: [CERTIFICATE] });
+      expect(endedHandlers.onClose).toHaveBeenCalledWith('closed');
     });
 
     it('should send binary frames while open and hand the binary messages of the host over, keeping the web channel quiet', async () => {
-      const { handlers, channel } = await openPreview();
+      const { handlers, channel, previewChannel } = await openPreview();
       channel.send(new Uint8Array([1]));
-      peer().channel!.open();
+      previewChannel.open();
       await flush();
       channel.send(new Uint8Array([2, 3]));
-      peer().channel!.receiveBinary(new Uint8Array([4]).buffer);
+      previewChannel.receiveBinary(new Uint8Array([4]).buffer);
+      previewChannel.onmessage!({ data: 'ignored-text' });
 
       expect(handlers.onOpen).toHaveBeenCalledOnce();
-      expect(peer().channel!.sent).toEqual([new Uint8Array([2, 3])]);
+      expect(previewChannel.sent).toEqual([new Uint8Array([2, 3])]);
       expect(handlers.onFrame).toHaveBeenCalledWith(new Uint8Array([4]).buffer);
       expect(transports).toEqual([]);
     });
 
     it('should report what the selected pair says about the path', async () => {
-      const { handlers } = await openPreview();
+      const { handlers, previewChannel } = await openPreview();
       peer().stats = new Map<string, unknown>([
         ['t', { type: 'transport', id: 't', selectedCandidatePairId: 'p' }],
         ['p', { type: 'candidate-pair', id: 'p', localCandidateId: 'l', remoteCandidateId: 'r' }],
         ['l', { type: 'local-candidate', id: 'l', candidateType: 'prflx' }],
         ['r', { type: 'remote-candidate', id: 'r', candidateType: 'host', address: '10.0.0.3' }],
       ]);
-      peer().channel!.open();
+      previewChannel.open();
       await flush();
 
       expect(handlers.onPath).toHaveBeenCalledWith('unknown');
     });
 
-    it('should close with `direct` when no direct path can be made, and with the reason otherwise', async () => {
-      const { handlers } = await openPreview();
-
-      rs.advanceTimersByTime(8_000);
+    it('should close the preview channel without closing the peer connection', async () => {
+      const { handlers, channel, previewChannel } = await openPreview();
+      previewChannel.open();
       await flush();
 
-      expect(handlers.onClose).toHaveBeenCalledWith('direct');
-    });
-
-    it('should close with `closed` once the channel that opened closes, and close the peer on request', async () => {
-      const { handlers, channel } = await openPreview();
-      peer().channel!.open();
-      await flush();
-
-      peer().channel!.onclose!();
+      previewChannel.onclose!();
+      previewChannel.onerror!();
       channel.close();
 
+      expect(handlers.onClose).toHaveBeenCalledTimes(1);
       expect(handlers.onClose).toHaveBeenCalledWith('closed');
-      expect(peer().closed).toBe(true);
+      expect(peer().closed).toBe(false);
+    });
+
+    it('should ignore open and stats callbacks after the preview channel was closed', async () => {
+      const { handlers, channel, previewChannel } = await openPreview();
+      channel.close();
+      previewChannel.open();
+      await flush();
+
+      expect(handlers.onOpen).not.toHaveBeenCalled();
+      expect(handlers.onPath).not.toHaveBeenCalled();
+    });
+
+    it('should clear the active peer when disconnect is called', async () => {
+      await negotiate();
+      connection.disconnect();
+
+      const handlers = { onOpen: rs.fn(), onFrame: rs.fn(), onClose: rs.fn(), onPath: rs.fn() };
+      connection.openPreviewChannel(handlers);
+      await flush();
+
+      expect(handlers.onClose).toHaveBeenCalledWith('closed');
     });
   });
 

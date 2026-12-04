@@ -4,6 +4,7 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
+import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import { BUILD_TIMEOUT_MS, DEPENDENCY_MANIFEST_FILES, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
 
@@ -14,6 +15,7 @@ const COMMAND = 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort';
 describe('PreviewSessionsService', () => {
   let processes: StubPreviewProcessPort;
   let network: StubPreviewNetworkPort;
+  let proxies: StubPreviewProxyPort;
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
   let folderWatch: StubFolderWatchPort;
@@ -24,10 +26,11 @@ describe('PreviewSessionsService', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     processes = new StubPreviewProcessPort();
     network = new StubPreviewNetworkPort();
+    proxies = new StubPreviewProxyPort();
     bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: 10_000 });
     folderWatch = new StubFolderWatchPort();
-    service = new PreviewSessionsService(processes, network, bundles, settings, folderWatch);
+    service = new PreviewSessionsService(processes, network, proxies, bundles, settings, folderWatch);
     changes = [];
     service.onChange(state => changes.push(state));
   });
@@ -61,7 +64,7 @@ describe('PreviewSessionsService', () => {
     network.listening.add(5200);
     await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
 
-    expect(service.state(FOLDER, 'shop')).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'running', url: 'http://127.0.0.1:5200' });
+    expect(service.state(FOLDER, 'shop')).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'running', proxyPort: 5201 });
     expect(statuses()).toEqual(['starting', 'running']);
     expect(service.devPort(FOLDER)).toBe(5200);
     expect(service.bundleDirectory(FOLDER)).toBeUndefined();
@@ -234,6 +237,7 @@ describe('PreviewSessionsService', () => {
     await rs.advanceTimersByTimeAsync(86_400_000);
 
     expect(service.state(FOLDER, 'shop').status).toBe('running');
+    expect(proxies.started[0]!.options.sessionTtlMs).toBe(86_400_000);
   });
 
   it('should ignore a touch of a preview that is not running', async () => {
@@ -426,7 +430,7 @@ describe('PreviewSessionsService', () => {
 
       expect(processes.started).toHaveLength(2);
       expect(processes.started[1].options).toEqual({ directory: `${FOLDER}/apps/web`, command: 'pnpm dev -- --host 127.0.0.1 --port 5200 --strictPort', port: 5200 });
-      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
     });
 
     it('should run the setup command before building a bundled preview', async () => {
@@ -584,7 +588,7 @@ describe('PreviewSessionsService', () => {
       processes.started[0].exit(0);
       await rs.advanceTimersByTimeAsync(0);
 
-      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
       expect(folderWatch.watchers).toHaveLength(1);
       expect(folderWatch.watchers[0]).toMatchObject({ folder: FOLDER, files: DEPENDENCY_MANIFEST_FILES, closed: false });
 
@@ -616,7 +620,7 @@ describe('PreviewSessionsService', () => {
 
       expect(processes.started).toHaveLength(5);
       expect(processes.started[4].options.port).toBe(5200);
-      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
 
       await service.stop(FOLDER, 'shop');
       expect(folderWatch.watchers[0].closed).toBe(true);
@@ -680,7 +684,7 @@ describe('PreviewSessionsService', () => {
       await rs.advanceTimersByTimeAsync(0);
 
       expect(processes.started).toHaveLength(3);
-      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
     });
 
     it('should watch both the project root and workingDir in a monorepo', async () => {
@@ -783,8 +787,59 @@ describe('PreviewSessionsService', () => {
       });
       await rs.advanceTimersByTimeAsync(0);
 
-      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', proxyPort: 5201 });
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('preview_port_save_failed: disk full'));
     });
+  });
+
+  it('should issue proxy tickets while running, reset idle on proxy activity, and close the proxy on stop or failure', async () => {
+    expect(service.issueProxyTicket(FOLDER, '192.168.0.2')).toBeUndefined();
+
+    await startRunning();
+    const ticket = service.issueProxyTicket(FOLDER, '192.168.0.2');
+    expect(ticket).toEqual({ proxyPort: 5201, ticket: 'ticket-5201-1' });
+    expect(proxies.started[0]!.hosts).toEqual(['192.168.0.2']);
+    expect(proxies.started[0]!.options.sessionTtlMs).toBe(10_000);
+
+    await rs.advanceTimersByTimeAsync(9_000);
+    proxies.started[0]!.options.onActivity();
+    await rs.advanceTimersByTimeAsync(2_000);
+    expect(service.state(FOLDER, 'shop').status).toBe('running');
+
+    await service.stop(FOLDER, 'shop');
+    expect(proxies.started[0]!.closed).toBe(true);
+    expect(service.issueProxyTicket(FOLDER, '192.168.0.2')).toBeUndefined();
+
+    proxies.nextError = new Error('bind failed');
+    const restarted = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    network.listening.add(processes.started.at(-1)!.options.port);
+    await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
+    expect(restarted.status).toBe('starting');
+    expect(service.state(FOLDER, 'shop')).toMatchObject({
+      status: 'failed',
+      error: 'The preview proxy could not start: bind failed',
+    });
+  });
+
+  it('should close a newly started proxy if the session stopped while the proxy was binding', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const originalStart = proxies.start.bind(proxies);
+    rs.spyOn(proxies, 'start').mockImplementationOnce(async (options) => {
+      const proxy = await originalStart(options);
+      await held;
+      return proxy;
+    });
+
+    network.listening.add(5200);
+    await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+    await rs.advanceTimersByTimeAsync(0);
+    await service.stop(FOLDER, 'shop');
+    release();
+    await rs.advanceTimersByTimeAsync(0);
+
+    expect(proxies.started[0]!.closed).toBe(true);
   });
 });

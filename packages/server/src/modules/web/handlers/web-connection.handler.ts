@@ -216,6 +216,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'preview.stop':
       case 'preview.rebuild':
       case 'preview.targets':
+      case 'preview.ticket':
         return this.previews.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });

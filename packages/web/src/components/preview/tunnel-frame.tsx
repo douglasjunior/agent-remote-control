@@ -6,34 +6,32 @@ import { PreviewBridge } from '../../preview/preview-bridge.js';
 import { Button } from '../ui/button.js';
 
 import { Notice } from './preview-parts.js';
-import { useRemotePreview } from './use-remote-preview.js';
+import { useTunnelPreview } from './use-tunnel-preview.js';
 
 
 export const DIRECT_NOTICE = 'Preview needs a direct connection. This one goes through a relay, which would slow the conversation down.';
 const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups';
 const RELAY_SANDBOX = 'allow-scripts allow-same-origin';
 
-/** A preview origin of its own: a service worker and storage belong to one origin, so two previews never share them. */
-function newPreviewOrigin(host: string): string {
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('');
-  return `${location.protocol}//${id}.${host}`;
+function newSessionId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * A preview shown through a connection to the host. Two frames of the preview origin hold it: a hidden one that relays
- * the requests of the service worker, and the visible one, which loads the page. Both talk only to this page, through
- * `PreviewBridge`, which sends their requests over the preview connection.
+ * A preview shown through a connection to the host. Two frames of the static preview origin hold it: a hidden one
+ * that relays the requests of the service worker for this session, and the visible one, which loads the page. Both talk
+ * only to this page, through `PreviewBridge`, which sends their requests over the preview connection.
  */
-export function RemoteFrame({ host, project, task, mode, revision, label }: {
-  readonly host: string;
+export function TunnelFrame({ origin, project, task, mode, revision, label }: {
+  readonly origin: string;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
   readonly revision: number;
   readonly label: string;
 }) {
-  const [origin] = useState(() => newPreviewOrigin(host));
-  const { state, retry } = useRemotePreview({ project, task }, mode, true);
+  const [sessionId] = useState(() => newSessionId());
+  const { state, retry } = useTunnelPreview({ project, task }, mode, true);
   const [relayReady, setRelayReady] = useState(false);
   const relay = useRef<HTMLIFrameElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -81,7 +79,7 @@ export function RemoteFrame({ host, project, task, mode, revision, label }: {
     <>
       <iframe
         ref={relay}
-        src={`${origin}/__arc/relay.html`}
+        src={`${origin}/__arc/relay.html?parent=${encodeURIComponent(location.origin)}&session=${encodeURIComponent(sessionId)}`}
         title="Preview relay"
         sandbox={RELAY_SANDBOX}
         tabIndex={-1}
@@ -93,7 +91,7 @@ export function RemoteFrame({ host, project, task, mode, revision, label }: {
           <iframe
             key={revision}
             ref={frame}
-            src={`${origin}/`}
+            src={`${origin}/?__arc_session=${encodeURIComponent(sessionId)}`}
             title={`Preview of ${label}`}
             sandbox={FRAME_SANDBOX}
             className="min-h-0 flex-1 bg-white"

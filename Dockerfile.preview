@@ -1,0 +1,12 @@
+# Static origin of the remote preview: the pages and scripts of packages/web/public/preview behind nginx, with the
+# headers of deploy/preview. PREVIEW_FRAME_ANCESTORS lists who may frame it: the hosted web app and plain http pages.
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+
+ENV PREVIEW_FRAME_ANCESTORS="https://arc-p2p-server.arc.douglasjunior.work http:"
+
+COPY deploy/preview/default.conf.template /etc/nginx/templates/default.conf.template
+COPY deploy/preview/headers.inc.template /etc/nginx/templates/headers.inc.template
+COPY packages/web/public/preview/ /usr/share/nginx/html/__arc/
+
+EXPOSE 8080

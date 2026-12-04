@@ -37,6 +37,8 @@ describe('parseClientCommand', () => {
     { type: 'preview.start', project: 'shop', mode: 'bundled', buildCommand: 'pnpm build', outputDir: 'dist' },
     { type: 'preview.rebuild', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' } },
     { type: 'preview.targets', conversationId: 'web-1' },
+    { type: 'preview.ticket', project: 'shop', host: '192.168.0.10' },
+    { type: 'preview.ticket', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, host: '[::1]' },
     { type: 'skills.list' },
     { type: 'skill.get', name: 'api-testing' },
     { type: 'settings.get' },
@@ -159,6 +161,8 @@ describe('parseClientCommand', () => {
     ['unknown answer kind', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'voice' } }],
     ['retry.now without a conversation', { type: 'retry.now' }],
     ['push.subscribe of an unknown push host', { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://evil.example/x', keys: { p256dh: 'k', auth: 'a' } } }],
+    ['preview.ticket without a host', { type: 'preview.ticket', project: 'shop' }],
+    ['preview.ticket with a host that carries a port', { type: 'preview.ticket', project: 'shop', host: 'arc.local:5173' }],
     ['null', null],
     ['string', 'auth'],
   ])('should reject %s', (_label, data) => {

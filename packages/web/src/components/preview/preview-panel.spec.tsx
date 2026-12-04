@@ -6,13 +6,13 @@ import userEvent from '@testing-library/user-event';
 import { summary } from '../../test/artifact-fixtures.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
-import { REMOTE_NOTICE } from './preview-panel.js';
-import { DIRECT_NOTICE } from './remote-frame.js';
+import { MIXED_CONTENT_NOTICE } from './proxy-preview.js';
+import { DIRECT_NOTICE } from './tunnel-frame.js';
 import { PREVIEW_POLL_MS } from './use-preview.js';
 
 
 const DEV_COMMAND = 'pnpm dev -- --host 127.0.0.1 --port {port} --strictPort';
-const URL = 'http://127.0.0.1:5200';
+const PROXY_PORT = 5201;
 
 type PreviewState = Extract<ServerEvent, { type: 'preview.state' }>;
 
@@ -136,20 +136,27 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.start').at(-1)).toEqual({ type: 'preview.start', project: 'shop', mode: 'dev', setupCommand: 'npm ci' });
   });
 
-  it('should show the running dev server in a sandboxed frame, reload it and open it in a new tab', async () => {
+  it('should show the running dev server in a sandboxed frame via a proxy ticket, reload it and open it in a new tab', async () => {
     const { user, app, panel } = await openPanel();
-    act(() => app.connection.emitEvent(state({ status: 'running', url: URL })));
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+
+    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: location.hostname }]);
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading preview…');
+
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't1' }));
 
     const frame = within(panel).getByTitle('Preview of shop');
-    expect(frame).toHaveAttribute('src', URL);
+    expect(frame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t1`);
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
     const link = within(panel).getByRole('link', { name: 'Open preview in a new tab' });
-    expect(link).toHaveAttribute('href', URL);
+    expect(link).toHaveAttribute('href', `http://${location.hostname}:${PROXY_PORT}/`);
     expect(link).toHaveAttribute('target', '_blank');
 
     await user.click(within(panel).getByRole('button', { name: 'Reload preview' }));
+    expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't2' }));
+    expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
 
-    expect(within(panel).getByTitle('Preview of shop')).not.toBe(frame);
     await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
     expect(sentOf(app, 'preview.stop')).toHaveLength(1);
   });
@@ -190,7 +197,7 @@ describe('PreviewPanel', () => {
     act(() => app.connection.emitEvent(state()));
 
     act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'blog', reason: 'nope' }));
-    act(() => app.connection.emitEvent(state({ project: 'blog', status: 'running', url: 'http://127.0.0.1:5300' })));
+    act(() => app.connection.emitEvent(state({ project: 'blog', status: 'running', proxyPort: 5301 })));
 
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
@@ -345,17 +352,41 @@ describe('PreviewPanel', () => {
     expect(screen.queryByTitle('Preview of shop')).not.toBeInTheDocument();
   });
 
-  it('should say the same when the page was opened from another address', async () => {
+  it('should open the proxy preview over WebSocket regardless of the page hostname, including IPv6', async () => {
     const original = window.location;
-    rs.stubGlobal('location', { ...original, hostname: 'arc.example.com' });
+    rs.stubGlobal('location', {
+      protocol: original.protocol,
+      host: original.host,
+      pathname: original.pathname,
+      search: original.search,
+      hash: original.hash,
+      hostname: '[::1]',
+    });
+    try {
+      const { app, panel } = await openPanel();
+      act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+      act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'v6' }));
+
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '[::1]' }]);
+      expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://[::1]:${PROXY_PORT}/?__arc_ticket=v6`);
+    } finally {
+      rs.stubGlobal('location', original);
+    }
+  });
+
+  it('should say a page served over https cannot show the proxy preview, and ask nothing', async () => {
+    const original = window.location;
+    rs.stubGlobal('location', { protocol: 'https:', host: original.host, hostname: original.hostname, pathname: original.pathname, search: original.search, hash: original.hash });
     try {
       const user = userEvent.setup();
       const app = openConversation();
+      act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop'] }));
 
       await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-      expect(await screen.findByText(REMOTE_NOTICE)).toBeInTheDocument();
+      expect(await screen.findByText(MIXED_CONTENT_NOTICE)).toBeInTheDocument();
       expect(sentOf(app, 'preview.get')).toHaveLength(0);
+      expect(sentOf(app, 'preview.ticket')).toHaveLength(0);
     } finally {
       rs.stubGlobal('location', original);
     }
@@ -394,15 +425,16 @@ describe('PreviewPanel', () => {
     it('should preview the folder of a task, with its own state', async () => {
       const { user, app, panel } = await openWithTasks();
       act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
-      act(() => app.connection.emitEvent(state({ status: 'running', url: URL })));
+      act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
       await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
       await user.click(await screen.findByRole('option', { name: 'shop · T-3 Cart' }));
 
       expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'shop', task: TASK, mode: 'dev' });
       expect(within(panel).queryByTitle(/Preview of/)).not.toBeInTheDocument();
-      act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', url: 'http://127.0.0.1:5300' })));
-      expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', 'http://127.0.0.1:5300');
+      act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', proxyPort: 5301 })));
+      act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', task: TASK, port: 5301, ticket: 'task-t1' }));
+      expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', `http://${location.hostname}:5301/?__arc_ticket=task-t1`);
       expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
       await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
       expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', task: TASK, mode: 'dev' }]);

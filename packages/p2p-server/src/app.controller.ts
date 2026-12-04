@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 
-import { previewOriginConfig } from './modules/web-app/preview-origin.js';
+import { previewOrigin } from './modules/web-app/preview-config.js';
 
 
 @Controller()
@@ -10,9 +10,9 @@ export class AppController {
     return { status: 'ok' };
   }
 
-  /** The domain whose subdomains show previews, `null` when this server serves none. */
+  /** The origin of the static preview server, `null` when this server has none configured. */
   @Get('preview-config')
-  getPreviewConfig(): { host: string | null } {
-    return { host: previewOriginConfig()?.host ?? null };
+  getPreviewConfig(): { origin: string | null } {
+    return { origin: previewOrigin() };
   }
 }

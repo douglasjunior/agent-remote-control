@@ -48,9 +48,8 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - `data-channel-frames.ts`: every data channel message, both ways, goes as frames `<index>/<count>\n<payload>` of at
   most 16 000 UTF-16 units (`toFrames`), never splitting a surrogate pair. `FrameAssembler(maxLength)` joins them and
   reports `invalid` for a missing header, a frame out of order or a message over the limit.
-- `preview-frames.ts`: the binary frames of the preview connection, a second peer connection per preview with the data
-  channel `arc-preview`, served by the host over the same signaling sessions (the `preview` skill describes them). The
-  host takes a channel with that label as a preview connection, not as the web channel.
+- `preview-frames.ts`: the binary frames of the preview channel (`arc-preview`), opened on the active WebRTC peer
+  connection of the session. The host accepts `arc-preview` channels only after `arc` is connected.
 
 ## Signaling server (`packages/p2p-server`)
 
@@ -93,12 +92,16 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   the hashes of the inline scripts of the served `index.html`, inline styles, `data:`/`blob:` images and media),
   `frame-ancestors 'none'` and a `Permissions-Policy` that keeps only the microphone; `index.html` is `no-store`. HSTS
   belongs to the proxy that terminates TLS. State lives in memory only; `PORT` defaults to `3100`.
-- Preview origin (`preview-origin.ts`): with `P2P_PREVIEW_HOST` and `P2P_APP_ORIGIN` set, a request whose `Host` is a
-  subdomain of the preview host (the port ignored) never reaches the web app: `previewOriginMiddleware` answers only
-  `/__arc/{sw,relay,boot,shim}.js` and the `relay.html` and `boot.html` pages from the `preview/` folder of the web build
-  (with `__ARC_APP_ORIGIN__` replaced by `P2P_APP_ORIGIN`), the boot page for any navigation and 404 otherwise, always with
-  `Content-Security-Policy: frame-ancestors <P2P_APP_ORIGIN>`; `sw.js` adds `Service-Worker-Allowed: /`. The app's CSP gets
-  `frame-src <scheme>//*.<P2P_PREVIEW_HOST>`, and `GET /preview-config` answers `{ host }` (`null` when off).
+- Preview configuration (`preview-config.ts`): `P2P_PREVIEW_ORIGIN` sets the dedicated static preview origin. The app's
+  CSP gets `frame-src <P2P_PREVIEW_ORIGIN>` (`'none'` when unset or invalid), and `GET /preview-config` answers
+  `{ origin }` (`null` when off). The static preview origin itself is an nginx image (`Dockerfile.preview`, `captain-definition-preview`;
+  `deploy/preview/default.conf.template` and `headers.inc.template`, filled by nginx's envsubst at startup; the files
+  of `packages/web/public/preview` are copied under `/__arc/`, `boot.html` answers any other navigation with
+  `Accept: text/html` and everything else is `404`) with `Content-Security-Policy: frame-ancestors <PREVIEW_FRAME_ANCESTORS>`
+  (default `https://arc-p2p-server.arc.douglasjunior.work http:`), `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `Cache-Control: no-cache`, and `Service-Worker-Allowed: /` on `sw.js`. Locally:
+  `docker build -f Dockerfile.preview -t arc-preview .`, then `docker run --rm -p 8080:8080 -e PREVIEW_FRAME_ANCESTORS="http:" arc-preview`
+  and `curl -si http://localhost:8080/__arc/sw.js` (and `-H 'Accept: text/html' http://localhost:8080/`) to read the headers.
 
 ## Host (`packages/server/src/modules/remote`)
 
@@ -167,13 +170,13 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   coturn would otherwise also relay from the overlay address, unreachable from outside.
 - Limits come from the entrypoint: `TURN_MAX_BPS` (256 KiB/s per session), `TURN_BPS_CAPACITY` (2 MiB/s in all),
   `TURN_USER_QUOTA` (8 allocations per credential, that is per instance) and `TURN_TOTAL_QUOTA` (20).
-- CapRover reads `dockerfilePath` from the folder of the captain definition, so both definitions sit at the
-  repository root, which every Dockerfile copies from: `captain-definition-p2p-server` (`Dockerfile.p2p`) and
-  `captain-definition-coturn` (`deploy/coturn/Dockerfile`). coturn's ports go in host mode through a service
-  override. [docs/remote-access.md](../../../docs/remote-access.md) holds the deployment steps.
-- `.github/workflows/deploy-remote-access.yml` calls the CapRover build webhooks of both apps on every published
+- CapRover reads `dockerfilePath` from the folder of the captain definition, so all three definitions sit at the
+  repository root, which every Dockerfile copies from: `captain-definition-p2p-server` (`Dockerfile.p2p`),
+  `captain-definition-coturn` (`deploy/coturn/Dockerfile`) and `captain-definition-preview` (`Dockerfile.preview`).
+  coturn's ports go in host mode through a service override. [docs/remote-access.md](../../../docs/remote-access.md) holds the deployment steps.
+- `.github/workflows/deploy-remote-access.yml` calls the CapRover build webhooks of all three apps on every published
   release (pre-releases excepted) and on manual dispatch. The webhook URLs carry a token, so they live only in the
-  secrets `CAPROVER_P2P_SERVER_WEBHOOK_URL` and `CAPROVER_COTURN_WEBHOOK_URL`. Deploys follow releases because the
+  secrets `CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL` and `CAPROVER_PREVIEW_WEBHOOK_URL`. Deploys follow releases because the
   hosted web app must speak the `PROTOCOL_VERSION` of released hosts.
 
 ## Tests

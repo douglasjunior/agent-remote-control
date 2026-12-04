@@ -10,28 +10,23 @@ import type { PreviewTarget } from './use-preview.js';
 /** Longer than this for the host's 1 MiB probe means a relay carries the connection: direct took 25 to 36 ms, a relay about 4 s. */
 export const PROBE_LIMIT_MS = 1_000;
 
-export type RemotePreviewState =
+export type TunnelPreviewState =
   | { readonly kind: 'connecting' }
   | { readonly kind: 'ready'; readonly tunnel: PreviewTunnelClient }
   /** No direct path to the host: the preview never takes the relay. */
   | { readonly kind: 'direct' }
   | { readonly kind: 'failed'; readonly message: string };
 
-const CLOSE_MESSAGES = {
-  closed: 'The preview connection closed.',
-  unauthorized: 'The host did not accept the access token.',
-  incompatible: 'The host speaks another protocol version.',
-  untrusted: 'The host did not present the certificate of its link.',
-} as const;
+const CLOSED_MESSAGE = 'The preview connection closed.';
 
 /**
  * A preview connection to the host for `target`, opened while `enabled`. It is `ready` once the host serves the target
  * and the path to it is known to be direct: when the page cannot tell (a peer-reflexive candidate with no address), a
  * throughput probe decides, and a slow one counts as a relay. `retry` opens a new connection after a failure.
  */
-export function useRemotePreview(target: PreviewTarget, mode: PreviewMode, enabled: boolean) {
+export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabled: boolean) {
   const { connection } = useConnection();
-  const [state, setState] = useState<RemotePreviewState>({ kind: 'connecting' });
+  const [state, setState] = useState<TunnelPreviewState>({ kind: 'connecting' });
   const [attempt, setAttempt] = useState(0);
   const { project } = target;
   const { conversationId, taskId } = target.task ?? {};
@@ -45,7 +40,7 @@ export function useRemotePreview(target: PreviewTarget, mode: PreviewMode, enabl
     let hostReady = false;
     let path: 'relay' | 'direct' | 'unknown' | null = null;
     /** Ends the connection with `next`, whenever it happens; the first decision before `ready` wins. */
-    const end = (next: RemotePreviewState) => {
+    const end = (next: TunnelPreviewState) => {
       if (!disposed) {
         decided = true;
         setState(next);
@@ -70,7 +65,7 @@ export function useRemotePreview(target: PreviewTarget, mode: PreviewMode, enabl
           }
         } catch {
           if (!decided) {
-            end({ kind: 'failed', message: CLOSE_MESSAGES.closed });
+            end({ kind: 'failed', message: CLOSED_MESSAGE });
           }
           return;
         }
@@ -80,7 +75,7 @@ export function useRemotePreview(target: PreviewTarget, mode: PreviewMode, enabl
     const channel = connection.openPreviewChannel({
       onOpen: () => tunnel.open(),
       onFrame: frame => tunnel.receive(frame),
-      onClose: reason => end(reason === 'direct' ? { kind: 'direct' } : { kind: 'failed', message: CLOSE_MESSAGES[reason] }),
+      onClose: () => end({ kind: 'failed', message: CLOSED_MESSAGE }),
       onPath: (found) => {
         path = found;
         void settle();

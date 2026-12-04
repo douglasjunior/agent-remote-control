@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 
-const read = (name: string) => readFileSync(resolve(import.meta.dirname, `../../public/preview/${name}`), 'utf8').replaceAll('__ARC_APP_ORIGIN__', 'https://arc.example.com');
+const read = (name: string) => readFileSync(resolve(import.meta.dirname, `../../public/preview/${name}`), 'utf8');
 const APP = 'https://arc.example.com';
 
 type MessageListener = (event: Record<string, unknown>) => void;
@@ -16,13 +16,23 @@ function fakeWindow() {
 }
 
 describe('the relay page script', () => {
-  function load() {
+  function load(search = `?parent=${encodeURIComponent(APP)}&session=s1`) {
     const win = fakeWindow();
     const parent = { postMessage: rs.fn() };
     const worker: { onmessage?: (event: Record<string, unknown>) => void; register: ReturnType<typeof rs.fn> } = { register: rs.fn(async () => undefined) };
-    new Function('window', 'parent', 'navigator', read('relay.js'))(win, parent, { serviceWorker: worker });
+    new Function('window', 'parent', 'location', 'navigator', read('relay.js'))(win, parent, { search }, { serviceWorker: worker });
     return { win, parent, worker };
   }
+
+  it('should stay inactive when the parent query parameter is missing or invalid', () => {
+    const missing = load('');
+    const badScheme = load('?parent=javascript:alert(1)');
+    const withPath = load(`?parent=${encodeURIComponent(`${APP}/extra`)}`);
+
+    expect(missing.worker.register).not.toHaveBeenCalled();
+    expect(badScheme.worker.register).not.toHaveBeenCalled();
+    expect(withPath.worker.register).not.toHaveBeenCalled();
+  });
 
   const request = (worker: ReturnType<typeof load>['worker'], port: unknown, body: ArrayBuffer | null = null) =>
     worker.onmessage!({ data: { type: 'request', method: 'POST', path: '/x', headers: [['a', 'b']], body }, ports: [port] });
@@ -182,16 +192,51 @@ describe('the WebSocket shim script', () => {
     }
   }
 
-  function load() {
+  function load(parentOrigin: string | null = APP, session: string | null = 'sess-1') {
     NativeSocket.instances = [];
     const win = Object.assign(fakeWindow(), { WebSocket: NativeSocket as unknown as typeof WebSocket });
     const parent = { postMessage: rs.fn() };
-    new Function('window', 'parent', 'location', read('shim.js'))(win, parent, new URL('https://abc.preview.example.com/page'));
+    const attrs = new Map<string, string>();
+    if (parentOrigin !== null) {
+      attrs.set('data-arc-parent', parentOrigin);
+    }
+    if (session !== null) {
+      attrs.set('data-arc-session', session);
+    }
+    const scriptTag = { getAttribute: (name: string) => attrs.get(name) ?? null };
+    const doc = { currentScript: scriptTag, querySelector: () => scriptTag };
+    const controller = { postMessage: rs.fn() };
+    const swListeners: Record<string, () => void> = {};
+    const nav = {
+      serviceWorker: {
+        controller,
+        addEventListener: (type: string, fn: () => void) => {
+          swListeners[type] = fn;
+        },
+      },
+    };
+    new Function('window', 'parent', 'location', 'document', 'navigator', read('shim.js'))(
+      win,
+      parent,
+      new URL('https://abc.preview.example.com/page'),
+      doc,
+      nav,
+    );
     const Socket = win.WebSocket as unknown as new (url: string, protocols?: string | string[]) => Record<string, any>;
     const sent = () => parent.postMessage.mock.calls.map(call => call[0] as Record<string, any>);
     const answer = (message: Record<string, unknown>) => win.dispatch({ source: parent, origin: APP, data: { arcPreview: 1, ...message } });
-    return { win, parent, Socket, sent, answer };
+    return { win, parent, Socket, sent, answer, controller, swListeners };
   }
+
+  it('should register its session with the service worker and ignore invalid parent origins', () => {
+    const { controller, swListeners } = load(APP, 'sess-42');
+    expect(controller.postMessage).toHaveBeenCalledWith({ type: 'client.register', session: 'sess-42' });
+    swListeners.controllerchange();
+    expect(controller.postMessage).toHaveBeenCalledTimes(2);
+
+    const invalid = load('javascript:alert(1)', null);
+    expect(new invalid.Socket('wss://abc.preview.example.com/')).toBeInstanceOf(NativeSocket);
+  });
 
   it('should tunnel a socket to the page own host and leave any other address to the browser', () => {
     const { Socket, sent } = load();

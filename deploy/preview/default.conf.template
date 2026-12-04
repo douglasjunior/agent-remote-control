@@ -1,0 +1,46 @@
+# Static origin of the remote preview: serves the pages and scripts of packages/web/public/preview under /__arc/ and
+# the boot page for any other navigation. nginx fills ${PREVIEW_FRAME_ANCESTORS} from the environment at startup.
+
+server {
+  listen 8080;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  default_type text/plain;
+  charset utf-8;
+  charset_types text/html text/javascript text/plain;
+  types {
+    text/html html;
+    text/javascript js;
+  }
+
+  include /etc/nginx/conf.d/headers.inc;
+
+  error_page 404 = @not_found;
+
+  if ($request_method !~ ^(GET|HEAD)$) {
+    return 404;
+  }
+
+  # `add_header` of a location replaces the ones of the server, so the worker repeats the shared headers.
+  location = /__arc/sw.js {
+    include /etc/nginx/conf.d/headers.inc;
+    add_header Service-Worker-Allowed "/" always;
+    try_files $uri =404;
+  }
+
+  location /__arc/ {
+    try_files $uri =404;
+  }
+
+  location / {
+    if ($http_accept ~* "text/html") {
+      rewrite ^ /__arc/boot.html last;
+    }
+    return 404;
+  }
+
+  location @not_found {
+    return 404 "Not found";
+  }
+}

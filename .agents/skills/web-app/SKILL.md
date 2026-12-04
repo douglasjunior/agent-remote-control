@@ -42,7 +42,7 @@ packages/web/src/
 │   ├── artifacts/           # ArtifactBoard (list and kanban), ArtifactPane and ArtifactDetail, create dialog, properties, ProjectsSelect (the multi-select of projects), activity
 │   ├── skills/              # SkillList, SkillDetail, SkillRoles and the skill prompts
 │   ├── hosts/               # the hosts home: HostCard, NeedsYouInbox, host state, useHostConnections
-│   ├── preview/             # PreviewPanel (iframe of a project's dev server, local connection only) and usePreview
+│   ├── preview/             # PreviewPanel (authenticated proxy iframe over WebSocket, or tunnel over direct WebRTC) and usePreview
 │   ├── projects/            # NewProjectDialog and its button on the home screen
 │   ├── home/                # the home screen parts: RecentConversations, SquadPicker, the squad choice, the focus request paths
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
@@ -112,7 +112,7 @@ packages/web/src/
 
 ## Static files and push
 
-`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the pages and scripts the p2p-server serves on a preview origin (see the `preview` skill). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
+`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 

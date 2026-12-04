@@ -1,11 +1,12 @@
 # Deploys the remote access services on CapRover whenever a release is published: the p2p-server, which serves the
-# hosted web app, and the coturn relay. The hosted web app refuses hosts of another protocol version, so it follows
-# releases rather than every push. A pre-release deploys nothing. Each webhook makes CapRover build the branch set in
-# the app's Deployment tab with the Captain Definition Path of that app.
+# hosted web app, the coturn relay, and the static preview origin. The hosted web app refuses hosts of another protocol
+# version, so it follows releases rather than every push. A pre-release deploys nothing. Each webhook makes CapRover
+# build the branch set in the app's Deployment tab with the Captain Definition Path of that app.
 #
 # One-time setup in GitHub → Settings → Secrets and variables → Actions:
 #   CAPROVER_P2P_SERVER_WEBHOOK_URL: build webhook of the p2p-server app (Deployment tab of CapRover)
 #   CAPROVER_COTURN_WEBHOOK_URL:     build webhook of the coturn app
+#   CAPROVER_PREVIEW_WEBHOOK_URL:    build webhook of the preview origin app
 
 name: Deploy remote access
 
@@ -17,7 +18,7 @@ on:
       app:
         description: App to deploy
         type: choice
-        options: [all, p2p-server, coturn]
+        options: [all, p2p-server, coturn, preview]
         default: all
 
 permissions: {}
@@ -39,6 +40,8 @@ jobs:
             secret: CAPROVER_P2P_SERVER_WEBHOOK_URL
           - app: coturn
             secret: CAPROVER_COTURN_WEBHOOK_URL
+          - app: preview
+            secret: CAPROVER_PREVIEW_WEBHOOK_URL
     steps:
       - name: Trigger the CapRover build
         if: github.event_name == 'release' || inputs.app == 'all' || inputs.app == matrix.app

@@ -62,11 +62,12 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   change arrives during a restart, and failing the session if the restart throws), and restarts the dev server.
   Sessions without a `setupCommand` or in `bundled` mode skip watching; the watcher unsubscribes on stop, failure, idle
   stop, shutdown and watcher error.
-- Dev: `starting` while the port is probed every 500 ms (`isListening`) for up to 60 s, then `running` with `url`
-  `http://127.0.0.1:<port>`.
+- Dev: `starting` while the port is probed every 500 ms (`isListening`) for up to 60 s, then starts an authenticated
+  HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the same interfaces as the main
+  server, preferring `port + 1` for project previews and falling back to port `0`), then `running` with `proxyPort`.
 - Bundled: `starting` while the build runs (up to `BUILD_TIMEOUT_MS`, 10 minutes), `running` when it exits 0 and
   `IPreviewBundlePort.hasEntry` finds `index.html` in the output folder, with `revision` one higher than before and no
-  `url`. A failing build, a missing `index.html` and a timeout fail it.
+  `proxyPort`. A failing build, a missing `index.html` and a timeout fail it.
 - `failed`: the process ended before or after it answered, the port never answered, no port could be found, or the
   build failed. `error` and the last 20 output lines (`logs`, ANSI sequences removed, 30 kept) travel with it.
 - `stopped`: no session. `stop` ends the process, removes the session and publishes `stopped`.
@@ -91,13 +92,19 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 ## Web channel
 
 - Commands: `preview.get`, `preview.start`, `preview.stop`, each `{ project, task?, mode? }` (`start` also takes
-  `setupCommand` including `null` to clear, `command`, `buildCommand`, `outputDir`, `workingDir`), `preview.rebuild { project, task? }` and `preview.targets { conversationId }`.
-  They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }` or
-  `preview.targets { conversationId, taskIds }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
-  mode, status, phase?, url?, revision, error?, logs?, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }` to every connection on each
+  `setupCommand` including `null` to clear, `command`, `buildCommand`, `outputDir`, `workingDir`), `preview.rebuild { project, task? }`, `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
+  They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }`,
+  `preview.targets { conversationId, taskIds }` or `preview.ticket { project, task?, port, ticket }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
+  mode, status, phase?, proxyPort?, revision, error?, logs?, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }` to every connection on each
   change, so a second browser and the idle stop stay in sync. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.start`, `preview.stop` and
   `preview.rebuild` is the type only, never the command text.
-- A dev preview's URL is loopback, so only a page opened from this machine shows it directly.
+- `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the running dev preview's
+  proxy, bound to the `host` of the command. The proxy exchanges `__arc_ticket` once for an `HttpOnly` cookie named
+  `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
+  It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
+  cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle
+  timeout (a day when the idle stop is off), slides on every authenticated response, and a proxy keeps at most 32
+  sessions, dropping the oldest. A request or upgrade without a valid cookie receives `401`.
 
 ## Web app
 
@@ -114,25 +121,33 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   connection changes and every minute (`PREVIEW_POLL_MS`), keeps the last `preview.state` of every target and mode, and
   takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives. `start`, `stop` and
   `rebuild` send the matching commands.
-- Running: an iframe of the URL with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the dev server
-  is another origin by port, so it cannot reach the app), a reload button (the iframe is remounted), an "Open preview in
-  a new tab" link and "Stop preview". Starting shows a spinner ("Installing dependencies…" when `phase === 'setup'`, else "Starting the dev server…" or "Building the project…") and "Stop preview". Stopped and failed show who last changed the commands (`Last changed by …` from `recordedBy`), an optional "Setup command (optional)" field (clearing a saved value sends `setupCommand: null`), and the "Dev command" field (with `workingDir` in the hint when set), prefilled with the project's commands, with its `{port}` hint, and "Start preview", which sends changed commands only; failed also shows the error and the last log lines.
-- `isLocalPage()` is true on `localhost`, `127.0.0.1` and `[::1]`. The panel picks by transport: a WebSocket page on
-  this machine shows `LocalPreview` (the iframe above; the local web app sets no Content-Security-Policy, so no
-  `frame-src` is needed there); a WebRTC connection shows `RemotePreview`; a relayed one (`turn`) shows "Preview needs a
-  direct connection" and opens no preview connection; any other page says the preview opens on the computer that runs
-  the server or over a direct remote connection.
+- Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` with
+  `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
+  cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and
+  remounts the iframe), an "Open preview in a new tab" link and "Stop preview". Starting shows a spinner ("Installing
+  dependencies…" when `phase === 'setup'`, else "Starting the dev server…" or "Building the project…") and "Stop
+  preview". Stopped and failed show who last changed the commands (`Last changed by …` from `recordedBy`), an optional
+  "Setup command (optional)" field (clearing a saved value sends `setupCommand: null`), and the "Dev command" field
+  (with `workingDir` in the hint when set), prefilled with the project's commands, with its `{port}` hint, and "Start
+  preview", which sends changed commands only; failed also shows the error and the last log lines.
+- The panel picks strictly by connection transport: `websocket` shows `ProxyPreview` (authenticated proxy iframe);
+  `webrtc` shows `TunnelPreview`; `turn` shows "Preview needs a direct connection" and opens no preview channel.
+- The proxy is plain HTTP, and a browser blocks an http iframe inside a page served over https (mixed content). Only for
+  that constraint, `ProxyPreview` checks `location.protocol`: on an https page it shows "Preview over this connection
+  needs the page to be opened over http, or a direct remote connection." and asks the server nothing. The choice between
+  proxy and tunnel never looks at the hostname.
 
 ## Remote preview (web app)
 
-- `RemotePreview` asks `GET /preview-config` (`usePreviewHost`) which domain shows previews; `null` or a failure
-  shows why. It works in bundled mode and in dev mode behind the "Live reload" switch, each with its own state and form:
-  `BuildForm` (build command and output folder, "Build and start preview") or `CommandForm`. "Refresh preview" sends
-  `preview.rebuild`; a new `revision` remounts the frame.
-- A running preview mounts `RemoteFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
-  has it: a second `PeerChannel`, label `arc-preview`, never taking the TURN relay), builds a `PreviewTunnelClient` over it
-  (`useRemotePreview`) and shows two iframes of a fresh subdomain `<random id>.<host>`: `/__arc/relay.html` (hidden) and,
-  once it reports `relay.ready`, `/` with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`.
+- `TunnelPreview` asks `GET /preview-config` (`usePreviewOrigin`) which static preview origin shows previews; `null` or a
+  failure shows why. It works in bundled mode and in dev mode behind the "Live reload" switch, each with its own state
+  and form: `BuildForm` (build command and output folder, "Build and start preview") or `CommandForm`. "Refresh
+  preview" sends `preview.rebuild`; a new `revision` remounts the frame.
+- A running preview mounts `TunnelFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
+  has it: an `arc-preview` data channel on the active `RTCPeerConnection`), builds a `PreviewTunnelClient` over it
+  (`useTunnelPreview`) and shows two iframes of the dedicated preview origin (`origin`) with a per-mount `sessionId`:
+  `/__arc/relay.html?parent=<app origin>&session=<sessionId>` (hidden) and, once it reports `relay.ready`,
+  `/?__arc_session=<sessionId>` with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`.
 - `PreviewBridge` is the only listener of the preview's messages: it accepts a message only from the preview origin and
   from the relay frame (`relay.ready`, `request`, `cancel`) or the visible frame (`socket.*`), checks every field, and
   forwards to the tunnel. A preview cannot send web channel commands.
@@ -140,27 +155,30 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   is a `relay` candidate and `unknown` for a `prflx` candidate with no address and no relay. `relay` ends the preview with
   the direct-connection notice; `unknown` is decided by a probe (`PreviewTunnelClient.probe`, 1 MiB from
   `/__arc/probe`, more than `PROBE_LIMIT_MS` = 1 s counts as relayed). The host refuses a relayed preview connection too,
-  and a host refusal with status 403 shows the same notice. A preview that cannot find a direct path in 8 s does the
-  same, and the preview never uses TURN.
+  and a host refusal with status 403 shows the same notice.
 - The scripts of the preview origin are plain files in `packages/web/public/preview/` (`boot`, `relay`, `sw`, `shim`),
-  served by the p2p-server on preview subdomains with `__ARC_APP_ORIGIN__` replaced by `P2P_APP_ORIGIN`:
-  - `sw.js` answers every request of the origin (except `/__arc/*`) through a fresh `MessageChannel` to the relay page
-    (the last visible client of `clients.matchAll()`, skipping one that does not acknowledge within 1.5 s), inflates gzip
-    with `DecompressionStream`, injects the shim into HTML, adds `frame-ancestors` to navigations, keeps files with an
-    `ETag` in the Cache API (a file with a content hash in its name is served without asking) and reads a request body
-    from the request, never from a `Blob`, which throws in WebKit.
-  - `relay.js` passes requests to its parent page and answers to the worker; `boot.js` registers the worker and loads
-    the address again once; `shim.js` replaces `window.WebSocket` for the page's own host with a socket tunnelled through
-    the parent page.
+  served by the nginx image of `Dockerfile.preview` (`captain-definition-preview`, configuration in `deploy/preview/`)
+  with `Content-Security-Policy: frame-ancestors <PREVIEW_FRAME_ANCESTORS>` and `Service-Worker-Allowed: /` on `sw.js`:
+  - `relay.js` reads and validates the `parent` query parameter as an `http:`/`https:` origin, passes requests to its
+    parent page and answers to the worker.
+  - `sw.js` routes each request of the origin (except `/__arc/*`) to the relay matching the client's session id
+    (`__arc_session` query param, in-memory `clientId -> sessionId` map, or `client.register` messages from `shim.js`);
+    a request whose session is unknown is answered `503` and reaches no relay. It inflates gzip with `DecompressionStream`, injects `shim.js` with `data-arc-parent` and `data-arc-session` into HTML,
+    sets `frame-ancestors <parentOrigin>` on navigations, keeps files in the Cache API (a file with a content hash in
+    its name is shared by every preview of the origin and served without asking; any other file revalidates by `ETag`
+    and its entry is keyed by session, so one preview never reads the copy of another) and reads a request body from the request, never from a `Blob`.
+  - `boot.js` registers the worker and loads the address again once; `shim.js` reads `data-arc-parent` (and registers
+    `data-arc-session` with the worker) and replaces `window.WebSocket` for the page's own host with a socket tunnelled
+    through the parent page.
 
 ## Preview connection (host side)
 
-A remote browser loads a preview through a second WebRTC connection to this host, apart from the web channel's, with a data
-channel `arc-preview` that carries binary frames (`packages/protocol/src/preview-frames.ts`: `type | request id | payload`).
+A remote browser loads a preview through an `arc-preview` binary data channel on its active WebRTC peer connection
+(`packages/protocol/src/preview-frames.ts`: `type | request id | payload`).
 
-- The remote module accepts the channel on the same signaling sessions as `arc` (same access token proof, same pinned
-  certificate): `RemoteClientTransportAdapter` hands an `arc-preview` channel to `onPreviewConnection`, and
-  `RemotePreviewTransportAdapter` exposes it as `IPreviewTransportPort`. `IRemotePeer.isRelayed()` reads the selected
+- `RemoteClientTransportAdapter` accepts up to 16 `arc-preview` channels on an already-connected peer connection and
+  hands each to `onPreviewConnection` via `RemotePreviewTransportAdapter` (`IPreviewTransportPort`). Closing a preview
+  channel closes only that channel, leaving the peer and web channel open. `IRemotePeer.isRelayed()` reads the selected
   candidate pair of libdatachannel: `true` when either end is a `relay` candidate.
 - `PreviewTunnelService` starts one `PreviewTunnelSession` per connection. The first frame (`target`: project, task?,
   mode) names the preview, which `PreviewTargetService` resolves; the session answers `ready` only when that preview runs.
@@ -173,9 +191,13 @@ channel `arc-preview` that carries binary frames (`packages/protocol/src/preview
   for the whole connection (`PreviewSendWindow`), and acknowledges what it consumes in steps of 32 KB
   (`PreviewAckCounter`, `ack` frames with request id 0).
 - Bundled mode serves the files of `IPreviewBundlePort.read` (`/` is `index.html`), `GET` and `HEAD` only, with an
-  `etag` (an `If-None-Match` that matches gets 304) and gzip for text of 1 KB or more. Dev mode forwards through
-  `IPreviewUpstreamPort` (`NodePreviewUpstreamAdapter`: `node:http` to `127.0.0.1:<port>`, `ws` for sockets) with its own
-  `Host` and an uncompressed answer, and gzips text answers; a redirect to the dev server's address stays relative.
+  `etag` (an `If-None-Match` that matches gets 304) and gzip for text of 1 KB or more. Dev mode forwards each request
+  of the tunnel through `IPreviewUpstreamPort` (`NodePreviewUpstreamAdapter`: `node:http` to `127.0.0.1:<port>`, `ws`
+  for sockets) with its own `Host` and an uncompressed answer, and gzips text answers; a redirect to the dev server's
+  address stays relative. The tunnel upstream serves only a session of the data channel and has no ticket or cookie.
+  The WebSocket transport does not use it: `IPreviewProxyPort` (`NodePreviewProxyAdapter`, started by
+  `PreviewSessionsService` when the dev server answers) listens on a port of its own and pipes bytes to the dev server,
+  upgrades included.
 - `/__arc/probe` answers 1 MiB of zeros from the host, which the web app times to tell a direct connection from a relay
   it could not detect.
 - Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),
