@@ -148,7 +148,7 @@ packages/web/src/
   window when it ends where the window starts, and is ignored otherwise; `conversation.entry` replaces a held entry
   in place, places a new one by its position, and leaves out an entry before the window, which its page carries as
   it is now. A change that leaves a view as it was returns the same state. Events that carry no state
-  (`models.list`, `efforts.list`, `error`, auth) leave it untouched; the settings sheet listens to them
+  (`models.list`, `efforts.list`, `question.rejected`, `error`, auth) leave it untouched; the settings sheet listens to them
   through `connection.onEvent`.
 - State that only one feature reads (the board, usage, agent logins) lives in its own provider or hook, outside
   the conversations reducer.

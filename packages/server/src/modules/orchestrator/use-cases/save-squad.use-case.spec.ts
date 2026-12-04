@@ -1,3 +1,4 @@
+import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import type { SaveSquadInput } from '../models/squad.model.js';
 import { AgentCapabilitiesService } from '../services/agent-capabilities.service.js';
@@ -33,7 +34,7 @@ describe('SaveSquadUseCase', () => {
       return port;
     });
     squads = new InMemorySquadStoreFake();
-    const capabilities = new AgentCapabilitiesService(factory);
+    const capabilities = new AgentCapabilitiesService(factory, new StubAgentAuthPort());
     useCase = new SaveSquadUseCase(
       squads,
       new AgentProfileResolverService(capabilities),
@@ -91,5 +92,47 @@ describe('SaveSquadUseCase', () => {
     await useCase.execute(input());
 
     await expect(useCase.execute(input({ name: 'BACKEND TEAM' }))).resolves.toEqual({ ok: false, error: 'Another squad is named "BACKEND TEAM"' });
+  });
+
+  it('should probe distinct agents in parallel while probing a shared agent once', async () => {
+    const releases = new Map<string, () => void>();
+    const started: string[] = [];
+    factory = new StubAgentPortFactory((agentId) => {
+      const port = new StubAgentPort();
+      const gate = new Promise<void>((resolve) => {
+        releases.set(agentId, resolve);
+      });
+      port.connect = async () => {
+        started.push(agentId);
+        await gate;
+      };
+      port.modelsToReturn = { availableModels: [{ modelId: 'fast', name: 'fast', displayName: 'Fast Model' }], currentModelId: 'fast' };
+      return port;
+    });
+    factory.agents = [
+      { agentId: 'stub', displayName: 'Stub Agent' },
+      { agentId: 'other', displayName: 'Other Agent' },
+    ];
+    const capabilities = new AgentCapabilitiesService(factory, new StubAgentAuthPort());
+    useCase = new SaveSquadUseCase(
+      squads,
+      new AgentProfileResolverService(capabilities),
+      new AgentProfilesService(capabilities, new StubAgentSettingsStore(), registry, squads),
+    );
+
+    const pending = useCase.execute(input({
+      profiles: {
+        CEO: { agentId: 'stub', modelId: 'fast' },
+        DEVELOPER: { agentId: 'other', modelId: 'fast' },
+        QA: { agentId: 'stub', modelId: 'fast' },
+      },
+    }));
+
+    await rs.waitFor(() => expect(started).toEqual(['stub', 'other']));
+    releases.get('stub')?.();
+    releases.get('other')?.();
+
+    await expect(pending).resolves.toMatchObject({ ok: true });
+    expect(factory.createdAgentIds).toEqual(['stub', 'other']);
   });
 });

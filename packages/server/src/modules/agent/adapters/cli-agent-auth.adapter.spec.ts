@@ -593,4 +593,58 @@ describe('CliAgentAuthAdapter', () => {
       });
     });
   });
+
+  describe('onAuthStateChange', () => {
+    it('should notify listeners when a login completes and stop after unsubscribe', async () => {
+      const { adapter, runner, record } = setup();
+      const changed: string[] = [];
+      const unsubscribe = adapter.onAuthStateChange(agentId => changed.push(agentId));
+
+      const subscription = adapter.startLogin('claude', record);
+      await rs.waitFor(() => expect(runner.processes).toHaveLength(1));
+      runner.processes[0]?.exit(0);
+      await subscription.done;
+
+      expect(changed).toEqual(['claude']);
+
+      unsubscribe();
+      const second = adapter.startLogin('claude', record);
+      await rs.waitFor(() => expect(runner.processes).toHaveLength(2));
+      runner.processes[1]?.exit(0);
+      await second.done;
+
+      expect(changed).toEqual(['claude']);
+    });
+
+    it('should notify listeners when a status probe sees a changed state and not when it stays the same', async () => {
+      const { adapter, runner } = setup();
+      const changed: string[] = [];
+      adapter.onAuthStateChange(agentId => changed.push(agentId));
+
+      runner.runResult = async () => ({ exitCode: 1, output: CLAUDE_LOGGED_OUT });
+      await adapter.getStatus('claude');
+      expect(changed).toEqual([]);
+
+      await adapter.getStatus('claude');
+      expect(changed).toEqual([]);
+
+      runner.runResult = async () => ({ exitCode: 0, output: CLAUDE_LOGGED_IN });
+      await adapter.getStatus('claude');
+      expect(changed).toEqual(['claude']);
+    });
+
+    it('should clear auth change listeners when the module shuts down', async () => {
+      const { adapter, runner } = setup();
+      const changed: string[] = [];
+      adapter.onAuthStateChange(agentId => changed.push(agentId));
+
+      runner.runResult = async () => ({ exitCode: 1, output: CLAUDE_LOGGED_OUT });
+      await adapter.getStatus('claude');
+      adapter.onModuleDestroy();
+
+      runner.runResult = async () => ({ exitCode: 0, output: CLAUDE_LOGGED_IN });
+      await adapter.getStatus('claude');
+      expect(changed).toEqual([]);
+    });
+  });
 });

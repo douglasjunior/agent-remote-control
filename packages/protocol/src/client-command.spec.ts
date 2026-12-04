@@ -86,8 +86,9 @@ describe('parseClientCommand', () => {
     { type: 'squads.apply', conversationId: 'c', squadId: 's' },
     { type: 'retry.now', conversationId: 'c' },
     { type: 'retry.stop', conversationId: 'c' },
+    { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'option', optionIndex: 2 } },
     { type: 'question.answer', conversationId: 'c', answer: { kind: 'option', optionIndex: 2 } },
-    { type: 'question.answer', conversationId: 'c', answer: { kind: 'text', text: 'my answer' } },
+    { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'text', text: 'my answer' } },
   ])('should accept $type', (command) => {
     expect(parseClientCommand(command)).toEqual({ ok: true, value: command });
   });
@@ -153,9 +154,9 @@ describe('parseClientCommand', () => {
     ['files.search without a query', { type: 'files.search', requestId: 'r' }],
     ['oversized files.search query', { type: 'files.search', requestId: 'r', query: 'a'.repeat(MAX_MENTION_QUERY_LENGTH + 1) }],
     ['models.list without an agent', { type: 'models.list' }],
-    ['fractional option index', { type: 'question.answer', conversationId: 'c', answer: { kind: 'option', optionIndex: 1.5 } }],
-    ['blank text answer', { type: 'question.answer', conversationId: 'c', answer: { kind: 'text', text: '  ' } }],
-    ['unknown answer kind', { type: 'question.answer', conversationId: 'c', answer: { kind: 'voice' } }],
+    ['fractional option index', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'option', optionIndex: 1.5 } }],
+    ['blank text answer', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'text', text: '  ' } }],
+    ['unknown answer kind', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'voice' } }],
     ['retry.now without a conversation', { type: 'retry.now' }],
     ['push.subscribe of an unknown push host', { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://evil.example/x', keys: { p256dh: 'k', auth: 'a' } } }],
     ['null', null],
@@ -172,7 +173,7 @@ describe('parseClientCommand', () => {
   });
 
   it('should accept an answer with attachments only and refuse an empty one', () => {
-    const command = (answer: unknown) => ({ type: 'question.answer', conversationId: 'c', answer });
+    const command = (answer: unknown) => ({ type: 'question.answer', conversationId: 'c', questionId: 'q1', answer });
 
     expect(parseClientCommand(command({ kind: 'text', text: '', attachments: [{ path: 'a', name: 'a' }] })).ok).toBe(true);
     expect(parseClientCommand(command({ kind: 'text', text: '  ' })).ok).toBe(false);

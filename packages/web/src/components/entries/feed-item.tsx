@@ -39,7 +39,7 @@ interface FeedItemProps {
   readonly onFocus: (role: string) => void;
   readonly onHover: (role: string | null) => void;
   readonly onExpandedChange: (id: string, open: boolean) => void;
-  readonly onAnswer: (answer: QuestionAnswer) => void;
+  readonly onAnswer: (questionId: string | undefined, answer: QuestionAnswer) => void;
   readonly onRetryNow: () => void;
   readonly onStopRetrying: () => void;
 }

@@ -219,6 +219,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   /** Every squad, by name, answering `squads.list` and broadcast to every connection after a change. */
   z.object({ type: z.literal('squads'), squads: z.array(squadSchema) }),
+  /** Sent when `question.answer` targets a question that is no longer the open one. */
+  z.object({
+    type: z.literal('question.rejected'),
+    conversationId: z.string(),
+    questionId: z.string(),
+    message: z.string(),
+  }),
   z.object({
     type: z.literal('error'),
     message: z.string(),

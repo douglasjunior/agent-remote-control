@@ -25,13 +25,23 @@ export class AnswerConversationQuestionUseCase {
     private readonly entries: ConversationEntryService,
   ) {}
 
-  /** Returns false when no question is waiting for an answer, closing the ones still shown as open. */
-  async execute(conversationId: string, answer: QuestionAnswer): Promise<boolean> {
+  /**
+   * Answers the question when `questionId` is still the open one (or whichever question is open when `questionId` is
+   * omitted by an older client), returning false when it was already answered or closed. Re-checking after attachment
+   * resolution prevents two concurrent commands for the same id from answering a later question.
+   */
+  async execute(conversationId: string, questionId: string | undefined, answer: QuestionAnswer): Promise<boolean> {
+    if (questionId !== undefined && !this.events.isOpenQuestion(conversationId, questionId)) {
+      return false;
+    }
     const attachments = answer.kind === 'text' ? answer.attachments ?? [] : [];
     const files = await this.uploads.resolve(conversationId, attachments);
     if (!files) {
       await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
       return true;
+    }
+    if (questionId !== undefined && !this.events.isOpenQuestion(conversationId, questionId)) {
+      return false;
     }
     const question = this.userQuestions.currentQuestion(conversationId)?.question;
     const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files));

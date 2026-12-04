@@ -365,9 +365,18 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         }
         return;
       }
-      case 'question.answer':
-        return this.reportUnless(connection, command.conversationId, 'There is no open question', () =>
-          this.answerQuestion.execute(command.conversationId, command.answer));
+      case 'question.answer': {
+        if (command.questionId === undefined) {
+          return this.reportUnless(connection, command.conversationId, 'There is no open question', () =>
+            this.answerQuestion.execute(command.conversationId, undefined, command.answer));
+        }
+        if (!await this.answerQuestion.execute(command.conversationId, command.questionId, command.answer)) {
+          const message = 'This question was already answered';
+          this.logger.warn(`[Command Rejected] ${message}`);
+          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, message });
+        }
+        return;
+      }
       case 'artifacts.list':
         connection.send({ type: 'artifacts.list', conversationId: command.conversationId, artifacts: await this.artifacts.list(command.conversationId) });
         return;

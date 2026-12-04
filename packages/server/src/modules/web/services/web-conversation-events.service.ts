@@ -121,6 +121,10 @@ export class WebConversationEventsService implements OnModuleDestroy {
     return (this.openQuestions.get(conversationId)?.size ?? 0) > 0;
   }
 
+  isOpenQuestion(conversationId: string, questionId: string): boolean {
+    return this.openQuestions.get(conversationId)?.has(questionId) ?? false;
+  }
+
   /** Closes every open question of a conversation whose agents are not waiting for an answer. */
   closeUnanswerableQuestions(conversationId: string): Promise<void> {
     return this.abandonQuestions(conversationId, () => true);

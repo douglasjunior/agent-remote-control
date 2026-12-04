@@ -447,8 +447,11 @@ describe('WebConversationEventsService', () => {
 
       expect(await store.history('web-1')).toEqual([question]);
       expect(events.hasOpenQuestion('web-1')).toBe(true);
+      expect(events.isOpenQuestion('web-1', question.id)).toBe(true);
+      expect(events.isOpenQuestion('web-1', 'other')).toBe(false);
       await events.closeOpenQuestions('web-1');
       expect(events.hasOpenQuestion('web-1')).toBe(false);
+      expect(events.isOpenQuestion('web-1', question.id)).toBe(false);
     });
   });
 

@@ -1,9 +1,11 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 import { act, fireEvent, render as renderTree, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef, type ReactElement } from 'react';
+import { createRef, type ReactElement, type ReactNode } from 'react';
 import { VirtuosoMockContext } from 'react-virtuoso';
 
+import { useConnection } from '../../connection/connection-context.js';
+import type { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { FeedProviders } from '../../test/feed-providers.js';
 import { AT, userEntry } from '../../test/render-app.js';
 
@@ -257,18 +259,18 @@ describe('FeedList', () => {
   });
 
   describe('open question', () => {
-    const question = (closed: boolean): ConversationEntry => ({
+    const question = (closed: boolean): Extract<ConversationEntry, { type: 'question' }> => ({
       id: 'q1', at: AT, type: 'question', askerRole: 'TECH_LEAD', askerRoleName: 'Tech Lead', text: 'Which branch?', options: ['main', 'dev'], number: 1, total: 1, closed,
     });
     const reply: ConversationEntry = { id: 'r1', at: AT, type: 'agent_response', status: 'completed', response: 'Merge requests are open' };
 
     function renderQuestionFeed(entries: ConversationEntry[], viewportHeight: number, onAnswer = rs.fn(), handle = createRef<FeedHandle>()) {
-      render(
+      const view = render(
         <VirtuosoMockContext.Provider value={{ viewportHeight, itemHeight: 100 }}>
           <FeedList ref={handle} team={[]} entries={entries} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={onAnswer} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
         </VirtuosoMockContext.Provider>,
       );
-      return { onAnswer, handle };
+      return { ...view, onAnswer, handle };
     }
 
     it('should show no waiting line while the open question is in view', () => {
@@ -283,8 +285,90 @@ describe('FeedList', () => {
 
       await user.click(screen.getByRole('button', { name: 'dev' }));
 
-      expect(onAnswer).toHaveBeenCalledWith({ kind: 'option', optionIndex: 2 });
+      expect(onAnswer).toHaveBeenCalledWith('q1', { kind: 'option', optionIndex: 2 });
       expect(screen.queryByText('Tech Lead is waiting for your answer')).not.toBeInTheDocument();
+    });
+
+    it('should not snap to the end when the user message echoing an answer arrives', async () => {
+      const user = userEvent.setup();
+      const prefix = [userEntry('u1'), userEntry('u2'), userEntry('u3')];
+      const { rerender } = renderQuestionFeed([...prefix, question(false)], 100_000);
+      const element = viewport();
+      setMetrics(element, { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 });
+      scrollTo(element, 1600);
+      scrollTo(element, 200);
+      scrollSpy.mockClear();
+
+      await user.click(screen.getByRole('button', { name: 'dev' }));
+      rerender(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <FeedList team={[]} entries={[...prefix, question(true), userEntry('u-answer', 'dev')]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+        </VirtuosoMockContext.Provider>,
+      );
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+    });
+
+    it('should resume following after question.rejected or a non-user entry clears the answer suppression', async () => {
+      const user = userEvent.setup();
+      const prefix = [userEntry('u1'), userEntry('u2'), userEntry('u3')];
+      let latestConnection!: FakeServerConnection;
+      function CaptureConnection({ children }: { readonly children: ReactNode }) {
+        const { connection } = useConnection();
+        latestConnection = connection as FakeServerConnection;
+        return <>{children}</>;
+      }
+      const { rerender } = renderTree(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <CaptureConnection>
+            <FeedList team={[]} entries={[...prefix, question(false)]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+          </CaptureConnection>
+        </VirtuosoMockContext.Provider>,
+        { wrapper: FeedProviders },
+      );
+      const element = viewport();
+      setMetrics(element, { scrollHeight: 2000, scrollTop: 1600, clientHeight: 400 });
+      scrollTo(element, 1600);
+      scrollTo(element, 200);
+      scrollSpy.mockClear();
+
+      await user.click(screen.getByRole('button', { name: 'dev' }));
+      act(() => latestConnection.emitEvent({ type: 'question.rejected', conversationId: 'c1', questionId: 'q1', message: 'This question was already answered' }));
+      rerender(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <CaptureConnection>
+            <FeedList team={[]} entries={[...prefix, question(true), userEntry('u-later', 'new msg')]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+          </CaptureConnection>
+        </VirtuosoMockContext.Provider>,
+      );
+      expect(scrollSpy).toHaveBeenCalledWith({ top: 2000, behavior: 'auto' });
+
+      scrollTo(element, 200);
+      scrollSpy.mockClear();
+      const q2: ConversationEntry = { ...question(false), id: 'q2', text: 'Which environment?', options: ['staging', 'prod'] };
+      rerender(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <CaptureConnection>
+            <FeedList team={[]} entries={[...prefix, question(true), userEntry('u-later', 'new msg'), q2]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+          </CaptureConnection>
+        </VirtuosoMockContext.Provider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'staging' }));
+      rerender(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <CaptureConnection>
+            <FeedList team={[]} entries={[...prefix, question(true), userEntry('u-later', 'new msg'), { ...q2, closed: true }, { id: 'n-err', at: AT, type: 'notice', level: 'error', text: 'Missing upload' }]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+          </CaptureConnection>
+        </VirtuosoMockContext.Provider>,
+      );
+      rerender(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
+          <CaptureConnection>
+            <FeedList team={[]} entries={[...prefix, question(true), userEntry('u-later', 'new msg'), { ...q2, closed: true }, { id: 'n-err', at: AT, type: 'notice', level: 'error', text: 'Missing upload' }, userEntry('u-after-notice', 'retry')]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
+          </CaptureConnection>
+        </VirtuosoMockContext.Provider>,
+      );
+      expect(scrollSpy).toHaveBeenCalledWith({ top: 2000, behavior: 'auto' });
     });
 
     it('should show a closed question in its closed form', () => {

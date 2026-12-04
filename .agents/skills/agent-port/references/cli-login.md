@@ -7,7 +7,7 @@ agent CLIs in and reports their login state for the channels. It covers the agen
 ## Login state
 
 `listAuthInfo()` / `getStatus(agentId)` return `AgentAuthInfo` with status `authenticated`, `unauthenticated` or
-`unknown` (a probe that failed or timed out). Every probe is bounded by `AGENT_AUTH_STATUS_TIMEOUT_MS`.
+`unknown` (a probe that failed or timed out). Every probe is bounded by `AGENT_AUTH_STATUS_TIMEOUT_MS`. `onAuthStateChange(listener)` notifies subscribers whenever an agent finishes logging in (`completed`) or `getStatus` observes a status change from the previous probe for that agent, returns an unsubscribe callback, and `CliAgentAuthAdapter.onModuleDestroy` clears all listeners.
 
 | Agent | Probe |
 |---|---|

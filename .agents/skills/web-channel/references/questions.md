@@ -2,9 +2,11 @@
 
 ## Answering
 
-- Questions are answered with `question.answer`: `answer` is `{ kind: 'option', optionIndex }` or `{ kind: 'text', text, attachments? }`, where text may be empty with attachments.
+- Questions are answered with `question.answer { conversationId, questionId?, answer }`: `answer` is `{ kind: 'option', optionIndex }` or `{ kind: 'text', text, attachments? }`, where text may be empty with attachments.
+- When `questionId` is present, `AnswerConversationQuestionUseCase` answers only while `questionId` is an open question (`WebConversationEventsService.isOpenQuestion`), checking again after `uploads.resolve` so concurrent commands for the same `questionId` do not answer a subsequent question; otherwise it returns `false` and the handler replies with `question.rejected { conversationId, questionId, message: 'This question was already answered' }`.
+- When `questionId` is omitted (older clients), the use case answers whichever question is open; without an open question, `closeUnanswerableQuestions` closes the questions still shown as open and the handler answers an `error` event.
 - The answer goes to `IUserQuestionPort.answerQuestion` with the attachments resolved by `WebConversationUploadsService`, the same check `message.send` uses; a file that is not an upload of the conversation records an `error` notice and answers nothing.
-- Without an open question the command closes the questions still shown as open and answers an `error` event.
+- When `IUserQuestionPort.answerQuestion` returns `undefined`, `closeUnanswerableQuestions` closes the questions still shown as open and the handler answers `question.rejected` (or `error` when `questionId` was omitted).
 - A valid answer is echoed as a `user_message` (the text typed, or the text of the chosen option, with its attachments). The confirmation, the next question or a retry follow as entries.
 
 ## Closing

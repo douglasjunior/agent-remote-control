@@ -259,13 +259,20 @@ describe('ConversationView', () => {
 
     await user.click(screen.getByRole('button', { name: 'No' }));
     expect(connection.sent).toContainEqual({
-      type: 'question.answer', conversationId: 'c1', answer: { kind: 'option', optionIndex: 2 },
+      type: 'question.answer', conversationId: 'c1', questionId: 'q2', answer: { kind: 'option', optionIndex: 2 },
     });
+
+    act(() => connection.emitEvent({
+      type: 'conversation.entry',
+      conversationId: 'c1',
+      position: 2,
+      entry: { id: 'q3', at: AT, type: 'question', askerRole: 'TECH_LEAD', askerRoleName: 'Tech Lead', text: 'Explain', options: [], number: 3, total: 3, closed: false },
+    }));
 
     const activeInput = screen.getByLabelText('Your answer');
     await user.type(activeInput, ' free text {Enter}');
     expect(connection.sent).toContainEqual({
-      type: 'question.answer', conversationId: 'c1', answer: { kind: 'text', text: 'free text' },
+      type: 'question.answer', conversationId: 'c1', questionId: 'q3', answer: { kind: 'text', text: 'free text' },
     });
     expect(activeInput).toHaveValue('');
   });

@@ -4,10 +4,9 @@ The per-conversation profiles of each role, the squads that set them in one go, 
 
 
 The choice is per conversation and persisted; the orchestrator offers the lists and stores the result, and each channel decides how the user picks. `AgentCapabilitiesService` builds the lists as `AgentOption`s:
-`listAgentOptions()` from `IAgentPortFactory.listAvailableAgents()` (only agents whose CLI is in the `PATH`), `isAgentAvailable(agentId)` from the factory, and `listModelOptions(agentId)` /
-`listEffortOptions(agentId, modelId)` on a disposable port of the agent (`create(agentId)` →
+`listAgentOptions()` from `IAgentPortFactory.listAvailableAgents()` (only agents whose CLI is in the `PATH`), `isAgentAvailable(agentId)` from the factory, and `listModelOptions(agentId)` / `listEffortOptions(agentId, modelId)` on a disposable port of the agent (`create(agentId)` →
 `connect()` → read → `disconnect()` in `finally`), isolated from the conversation's port. Without options,
-they return an empty list. `resolveAgent(settings)` returns the CEO profile's agent or the factory default.
+they return an empty list. Both lists are cached in memory for `CAPABILITIES_CACHE_TTL_MS` (10 minutes), sharing in-flight probes for concurrent callers, never caching failures, and invalidated per agent when `IAgentAuthPort.onAuthStateChange` fires (unsubscribed in `onModuleDestroy`). `resolveAgent(settings)` returns the CEO profile's agent or the factory default.
 
 `AgentProfilesService` keeps the profiles of a conversation:
 
@@ -26,9 +25,8 @@ they return an empty list. `resolveAgent(settings)` returns the CEO profile's ag
   from the conversation, or with the recorded name and `customized: true` when the squad was deleted;
 - `listSquadProfiles(squad)`: the roles the squad sets, in team order, as `AgentRoleProfile`s.
 
-`AgentProfileResolverService.resolve(choice, lists?)` checks `{ agentId, modelId?, effortId? }` against the installed
-agents and the agent's lists and takes the names from them (`Unknown agent`, `Unknown model`, `An effort needs a model`,
-`Unknown effort`); `lists` keeps each list asked for, so the profiles of one squad probe each agent once.
+`AgentProfileResolverService.resolve(choice)` checks `{ agentId, modelId?, effortId? }` against the installed
+agents and the agent's lists (via `AgentCapabilitiesService`) and takes the names from them (`Unknown agent`, `Unknown model`, `An effort needs a model`, `Unknown effort`).
 
 ## Squads
 
@@ -42,7 +40,7 @@ set of role profiles a conversation copies in one go; each role stays editable a
 - `ListSquadsUseCase` returns `SquadView`s (profiles as `AgentRoleProfile`s). `SaveSquadUseCase` trims the name
   (`A squad needs a name`) and the description (blank is none), needs one profile at least
   (`A squad needs a profile for at least one role`), refuses an unknown role (`Unknown role`), resolves every profile
-  with the resolver, prefixing its error with the role name (`Developer: Unknown model`), and maps the store's refusals
+  with the resolver in parallel (reporting the first failure in team order, prefixed with the role name, e.g. `Developer: Unknown model`), and maps the store's refusals
   to `Another squad is named "<name>"` and `Unknown squad`. `DeleteSquadUseCase` returns whether the squad existed.
   `ApplySquadToConversationUseCase` answers `Unknown squad` or applies it, roles whose agent is not installed included.
 - A conversation keeps the copy: editing or deleting the squad later changes none of its profiles, only `customized`.

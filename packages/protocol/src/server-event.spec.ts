@@ -165,6 +165,7 @@ describe('parseServerEvent', () => {
         },
       ],
     },
+    { type: 'question.rejected', conversationId: 'c', questionId: 'q1', message: 'This question was already answered' },
     { type: 'error', message: 'boom', conversationId: 'c' },
     { type: 'error', message: 'boom' },
   ])('should accept $type', (event) => {

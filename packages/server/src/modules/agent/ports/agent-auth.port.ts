@@ -19,6 +19,8 @@ export interface IAgentAuthPort {
   /** Writes a line to the running login's stdin. Returns `false` when no login of that agent is running. */
   submitInput(agentId: string, text: string): boolean;
   cancelLogin(agentId: string): void;
+  /** Calls `listener` when an agent finishes logging in or a status probe sees a changed login state. */
+  onAuthStateChange(listener: (agentId: string) => void): () => void;
 }
 
 export const IAgentAuthPort = Symbol('IAgentAuthPort');

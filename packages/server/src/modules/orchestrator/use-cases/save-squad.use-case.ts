@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AgentProfileSettings } from '../models/agent-settings.model.js';
 import type { SaveSquadInput, SaveSquadResult } from '../models/squad.model.js';
 import { ISquadStorePort } from '../ports/squad-store.port.js';
-import { AgentProfileResolverService, type OptionLists } from '../services/agent-profile-resolver.service.js';
+import { AgentProfileResolverService } from '../services/agent-profile-resolver.service.js';
 import { AgentProfilesService } from '../services/agent-profiles.service.js';
 
 
@@ -35,14 +35,17 @@ export class SaveSquadUseCase {
       return { ok: false, error: 'Unknown role' };
     }
 
-    const lists: OptionLists = new Map();
+    const resolved = await Promise.all(
+      team
+        .filter(({ role }) => input.profiles[role] !== undefined)
+        .map(async ({ role, roleName }) => ({
+          role,
+          roleName,
+          resolution: await this.resolver.resolve(input.profiles[role]!),
+        })),
+    );
     const profiles: Record<string, AgentProfileSettings> = {};
-    for (const { role, roleName } of team) {
-      const choice = input.profiles[role];
-      if (!choice) {
-        continue;
-      }
-      const resolution = await this.resolver.resolve(choice, lists);
+    for (const { role, roleName, resolution } of resolved) {
       if (!resolution.ok) {
         return { ok: false, error: `${roleName}: ${resolution.error}` };
       }

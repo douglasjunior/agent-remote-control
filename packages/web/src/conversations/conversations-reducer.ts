@@ -210,6 +210,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'artifact.updated':
     case 'artifact.deleted':
     case 'artifact.result':
+    case 'question.rejected':
     case 'error':
       return state;
   }

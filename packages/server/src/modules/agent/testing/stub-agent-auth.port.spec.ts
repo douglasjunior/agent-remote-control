@@ -25,4 +25,17 @@ describe('StubAgentAuthPort', () => {
 
     expect(received).toEqual([{ kind: 'prompt', hint: 'code' }]);
   });
+
+  it('should notify auth state listeners on completed login and stop after unsubscribe', () => {
+    const port = new StubAgentAuthPort();
+    const changed: string[] = [];
+    const unsubscribe = port.onAuthStateChange(agentId => changed.push(agentId));
+
+    port.emit('claude', { kind: 'completed' });
+    port.notifyAuthChange('codex');
+    unsubscribe();
+    port.emit('claude', { kind: 'completed' });
+
+    expect(changed).toEqual(['claude', 'codex']);
+  });
 });

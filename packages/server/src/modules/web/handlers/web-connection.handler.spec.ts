@@ -897,10 +897,18 @@ describe('WebConnectionHandler', () => {
 
     it('should answer a question by option or by text', async () => {
       harness.store.seed('web-1');
-      harness.questions.submission = { kind: 'answered', asker: { role: 'CEO', roleName: 'CEO', projectName: null } };
+      const entries = new ConversationEntryService();
+      const asker = { role: 'CEO', roleName: 'CEO', projectName: null };
+      const q1 = entries.question({ asker, question: { text: 'First?', options: ['a', 'b'] }, number: 1, total: 2, waitingAskers: 0 });
+      const q2 = entries.question({ asker, question: { text: 'Second?', options: [] }, number: 2, total: 2, waitingAskers: 0 });
+      harness.questions.submission = { kind: 'answered', asker };
 
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'option', optionIndex: 2 } });
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'text', text: 'my own' } });
+      await harness.events.publishEntry('web-1', q1);
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: q1.id, answer: { kind: 'option', optionIndex: 2 } });
+      await settle();
+
+      await harness.events.publishEntry('web-1', q2);
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: q2.id, answer: { kind: 'text', text: 'my own' } });
       await settle();
 
       expect(harness.questions.answers.map(entry => entry.answer)).toEqual([{ kind: 'option', optionIndex: 2 }, { kind: 'text', text: 'my own' }]);
@@ -937,7 +945,16 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
     });
 
-    it('should reject an answer when no question is waiting', async () => {
+    it('should reject an answer with question.rejected when its question is not open', async () => {
+      harness.store.seed('web-1');
+
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'option', optionIndex: 1 } });
+      await settle();
+
+      expect(sent()).toEqual([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
+    });
+
+    it('should reject an answer without questionId as an error when no question is waiting', async () => {
       harness.store.seed('web-1');
 
       connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'option', optionIndex: 1 } });
@@ -955,14 +972,14 @@ describe('WebConnectionHandler', () => {
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(record);
       const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(record);
 
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'text', text: 'private words' } });
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'text', text: 'private words' } });
       await settle();
       log.mockRestore();
       warn.mockRestore();
 
       expect(logged).toEqual([
         ['[Command] question.answer', 'web-1'],
-        ['[Command Rejected] There is no open question', 'web-1'],
+        ['[Command Rejected] This question was already answered', 'web-1'],
       ]);
     });
 

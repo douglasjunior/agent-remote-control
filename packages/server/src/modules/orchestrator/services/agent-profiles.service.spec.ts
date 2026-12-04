@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 
+import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { SqliteTransactionService } from '../../database/services/sqlite-transaction.service.js';
 import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
@@ -35,7 +36,7 @@ describe('AgentProfilesService', () => {
     store = new StubAgentSettingsStore();
     registry = new AgentRegistryService();
     squads = new InMemorySquadStoreFake();
-    service = new AgentProfilesService(new AgentCapabilitiesService(factory), store, registry, squads);
+    service = new AgentProfilesService(new AgentCapabilitiesService(factory, new StubAgentAuthPort()), store, registry, squads);
   });
 
   describe('current', () => {
@@ -294,7 +295,7 @@ describe('AgentProfilesService', () => {
     const dataSource = await createInMemoryDataSource();
     try {
       const sqliteStore = new SqliteAgentSettingsStoreAdapter(new SqliteTransactionService(dataSource));
-      const stored = new AgentProfilesService(new AgentCapabilitiesService(factory), sqliteStore, registry, squads);
+      const stored = new AgentProfilesService(new AgentCapabilitiesService(factory, new StubAgentAuthPort()), sqliteStore, registry, squads);
       const roles = ['CEO', 'DEVELOPER', 'QA', 'TECH_LEAD'];
 
       await Promise.all(roles.map(role => stored.save('conv', [role], buildStubProfile(`agent-${role}`))));

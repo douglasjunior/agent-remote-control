@@ -1,14 +1,15 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
+import { useConnection } from '../../connection/connection-context.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { cn } from '../../lib/utils.js';
 import { PromptInput } from '../prompt-input/prompt-input.js';
 import { Badge } from '../ui/badge.js';
 import { Button } from '../ui/button.js';
 
-import { useAnswerInput } from './answer-input.js';
+import { useAnswerInput, useQuestionSubmitting } from './answer-input.js';
 import { EntryCountdown } from './entry-countdown.js';
 import { Markdown } from './markdown.js';
 
@@ -25,9 +26,23 @@ function AnswerField() {
 export function QuestionCard({ entry, active, onAnswer }: {
   readonly entry: QuestionEntry;
   readonly active: boolean;
-  readonly onAnswer: (answer: QuestionAnswer) => void;
+  readonly onAnswer: (questionId: string | undefined, answer: QuestionAnswer) => void;
 }) {
+  const { connection } = useConnection();
+  const { submitting, markSubmitting } = useQuestionSubmitting();
+  const [error, setError] = useState<string | null>(null);
   const { color } = agentIdentity(entry.askerRole, entry.askerRoleName);
+
+  useEffect(() => connection.onEvent((event) => {
+    if (event.type === 'question.rejected' && event.questionId === entry.id) {
+      setError(event.message);
+    }
+  }), [connection, entry.id]);
+
+  const choose = (optionIndex: number) => {
+    markSubmitting();
+    onAnswer(entry.id, { kind: 'option', optionIndex });
+  };
 
   return (
     <div
@@ -64,8 +79,9 @@ export function QuestionCard({ entry, active, onAnswer }: {
               <Button
                 key={option}
                 variant="outline"
+                disabled={submitting}
                 className="h-auto w-full justify-start gap-3 px-3 py-2 text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
-                onClick={() => onAnswer({ kind: 'option', optionIndex: index + 1 })}
+                onClick={() => choose(index + 1)}
               >
                 <span aria-hidden className="font-mono text-xs text-muted-foreground">{index + 1}</span>
                 <span className="min-w-0 flex-1">{option}</span>
@@ -75,6 +91,7 @@ export function QuestionCard({ entry, active, onAnswer }: {
           </div>
         )}
         {active && <AnswerField />}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         {active && entry.timeout && (
           <EntryCountdown
             timeout={entry.timeout}

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
+import { IAgentAuthPort } from '../agent/ports/agent-auth.port.js';
 
 import { SqliteAgentSettingsStoreAdapter } from './adapters/sqlite-agent-settings-store.adapter.js';
 import { SqliteOpenWorkStoreAdapter } from './adapters/sqlite-open-work-store.adapter.js';
@@ -19,6 +20,7 @@ import { IPreferencesStorePort } from './ports/preferences-store.port.js';
 import { ISessionStorePort } from './ports/session-store.port.js';
 import { ISquadStorePort } from './ports/squad-store.port.js';
 import { IUserQuestionPort } from './ports/user-question.port.js';
+import { AgentCapabilitiesService } from './services/agent-capabilities.service.js';
 import { AgentConfigurationService } from './services/agent-configuration.service.js';
 import { AgentToolsService } from './services/agent-tools.service.js';
 import { AgentTurnService } from './services/agent-turn.service.js';
@@ -42,6 +44,8 @@ describe('OrchestratorModule', () => {
     expect(module.get(IAgentConfigurationPort)).toBeInstanceOf(AgentConfigurationService);
     expect(module.get(IUserQuestionPort)).toBeInstanceOf(UserQuestionService);
     expect(module.get(IAgentToolsPort)).toBeInstanceOf(AgentToolsService);
+    expect(module.get(IAgentAuthPort)).toBeDefined();
+    expect(module.get(AgentCapabilitiesService)).toBeInstanceOf(AgentCapabilitiesService);
     await module.close();
   });
 });
