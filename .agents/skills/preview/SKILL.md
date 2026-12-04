@@ -27,7 +27,9 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   the conversation (`IArtifactsPort`) whose `projectName` is the project, and its folder must exist
   (`ITaskFoldersPort.exists`, the folder `resolvePath(conversationId, taskId)`), otherwise it is refused with "Unknown
   task" or "has no folder yet". A task folder mirrors its project, so the project's commands run in it unchanged.
+- `PreviewTargetService.resolveTask(conversationId, taskId)` resolves a task of the conversation to its project and task folder without requiring the caller to name the project.
 - `ListPreviewTasksUseCase` answers `preview.targets` with the ids of the conversation's tasks whose folder exists.
+- `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, timeoutMs?, signal? })` resolves the target, starts its dev preview, waits until it is running or fails (up to `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify` when running or still starting after timeout so open web pages of that conversation open the preview panel on that target.
 - Previews of different folders run at once, each on its own port.
 
 ## Starting
@@ -47,7 +49,19 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 ## States (`PreviewSessionsService`)
 
 - One session per folder and mode. `start` while one is `starting` or `running` returns it; after `failed` or `stopped`
-  it starts a new process. A dev port comes from `IPreviewNetworkPort.findFreePort`.
+  it starts a new process. A dev port comes from `IPreviewNetworkPort.findFreePort(preferredPort?)`, which tries the
+  preferred port first and falls back to any free port on `127.0.0.1`. Project-folder dev previews pass the project's
+  saved `previewPort` and save the allocated port only when none was saved yet (a transient collision keeps the saved port);
+  task folders and bundled previews keep dynamic ports so they never collide with the project folder.
+- Dependency watching: a dev session with a `setupCommand` captures a SHA-256 fingerprint of its `runFolder` and, when
+  `workingDir` is set, also its project root manifest and lockfiles (`package.json`, `pnpm-lock.yaml`,
+  `package-lock.json`, `yarn.lock`, `bun.lock`, `bun.lockb`) via `IFolderWatchPort` before setup runs and again after
+  setup finishes; if the fingerprint changed during setup, setup reruns before starting the dev server. It watches
+  those folders while the session lives, and when the fingerprint changes it stops the dev server, returns to
+  `status: 'starting', phase: 'setup'`, reruns setup through the shared `runFolder` coordination (re-checking if another
+  change arrives during a restart, and failing the session if the restart throws), and restarts the dev server.
+  Sessions without a `setupCommand` or in `bundled` mode skip watching; the watcher unsubscribes on stop, failure, idle
+  stop, shutdown and watcher error.
 - Dev: `starting` while the port is probed every 500 ms (`isListening`) for up to 60 s, then `running` with `url`
   `http://127.0.0.1:<port>`.
 - Bundled: `starting` while the build runs (up to `BUILD_TIMEOUT_MS`, 10 minutes), `running` when it exits 0 and
@@ -81,7 +95,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }` or
   `preview.targets { conversationId, taskIds }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, status, phase?, url?, revision, error?, logs?, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy }` to every connection on each
-  change, so a second browser and the idle stop stay in sync. The log line of `preview.start`, `preview.stop` and
+  change, so a second browser and the idle stop stay in sync. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.start`, `preview.stop` and
   `preview.rebuild` is the type only, never the command text.
 - A dev preview's URL is loopback, so only a page opened from this machine shows it directly.
 
@@ -91,8 +105,11 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   "Show preview" button of the conversation header (not on narrow screens) and remembered under `arc.previewPanelOpen`.
   Its select (`Preview project`) offers every project of the board and, after them, the tasks of the conversation whose
   folder exists (`usePreviewTasks`: `preview.targets` on open and whenever the board's tasks change), labelled
-  `<project> · <task id> <title>`. The choice is remembered per browser (`arc.previewTarget`, `<project>` or
-  `<project>#<task id>`); the panel is fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
+  `<project> · <task id> <title>`. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
+  `<project>` or `<project>#<task id>`); without a remembered choice, it picks the conversation's own project from its
+  board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
+  project yet. On `preview.focus` for the active conversation, the panel opens and selects the target. The panel is
+  fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
 - `usePreview(target, mode, active)` sends `preview.get` when the panel opens, whenever the target, the mode or the
   connection changes and every minute (`PREVIEW_POLL_MS`), keeps the last `preview.state` of every target and mode, and
   takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives. `start`, `stop` and

@@ -291,5 +291,25 @@ describe('AgentRequestParserService', () => {
       kind: 'requests',
       requests: [{ kind: 'invalid', reason: '<project_set_commands> needs a project attribute.' }],
     });
+    expect(parser.parse('<preview_show project="shop"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'preview_show', project: 'shop' }],
+      rest: '',
+      raw: ['<preview_show project="shop"/>'],
+    });
+    expect(parser.parse('<preview_show task="t-1"/>')).toEqual({
+      kind: 'requests',
+      requests: [{ kind: 'preview_show', task: 'T-1' }],
+      rest: '',
+      raw: ['<preview_show task="t-1"/>'],
+    });
+    expect(parser.parse('<preview_show/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: '<preview_show> needs either a project attribute or a task attribute, not both.' }],
+    });
+    expect(parser.parse('<preview_show project="shop" task="T-1"/>')).toMatchObject({
+      kind: 'requests',
+      requests: [{ kind: 'invalid', reason: '<preview_show> needs either a project attribute or a task attribute, not both.' }],
+    });
   });
 });

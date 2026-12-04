@@ -75,6 +75,11 @@ export type AgentRequest =
     readonly outputDir?: string | null;
     readonly workingDir?: string | null;
   }
+  | {
+    readonly kind: 'preview_show';
+    readonly project?: string;
+    readonly task?: string;
+  }
   /** A tag that could not be read; its reason goes back to the agent among the results. */
   | { readonly kind: 'invalid'; readonly tag: string; readonly reason: string };
 

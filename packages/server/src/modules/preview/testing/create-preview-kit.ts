@@ -2,16 +2,18 @@ import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { StubProjectSettingsPort } from '../../projects/testing/stub-project-ports.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PreviewSessionsService } from '../services/preview-sessions.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { GetPreviewUseCase } from '../use-cases/get-preview.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
+import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
 import { StopPreviewUseCase } from '../use-cases/stop-preview.use-case.js';
 
-import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from './stub-preview-ports.js';
+import { StubPreviewBundlePort, StubPreviewFocusNotifierPort, StubPreviewNetworkPort, StubPreviewProcessPort } from './stub-preview-ports.js';
 
 
 export const PREVIEW_CONVERSATION = 'web-1';
@@ -28,6 +30,8 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const projectSettings = new StubProjectSettingsPort();
   const workspace = new StubWorkspacePort(folders);
   const taskFolders = new StubTaskFoldersPort();
+  const folderWatch = new StubFolderWatchPort();
+  const focusNotifier = new StubPreviewFocusNotifierPort();
   const { service: artifacts } = createArtifactsService({
     conversationId: PREVIEW_CONVERSATION,
     initial: [
@@ -37,8 +41,9 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     ],
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
-  const sessions = new PreviewSessionsService(processes, network, bundles, runtimeSettings);
+  const sessions = new PreviewSessionsService(processes, network, bundles, runtimeSettings, folderWatch);
   const targets = new PreviewTargetService(workspace, projectSettings, artifacts, taskFolders);
+  const start = new StartPreviewUseCase(targets, sessions);
   return {
     processes,
     network,
@@ -47,9 +52,12 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     projectSettings,
     workspace,
     taskFolders,
+    folderWatch,
+    focusNotifier,
     sessions,
     targets,
-    start: new StartPreviewUseCase(targets, sessions),
+    start,
+    show: new ShowPreviewUseCase(targets, sessions, start, focusNotifier),
     get: new GetPreviewUseCase(targets, sessions),
     stop: new StopPreviewUseCase(targets, sessions),
     listTasks: new ListPreviewTasksUseCase(targets),

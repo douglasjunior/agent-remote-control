@@ -9,7 +9,7 @@ import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewPhaseSchema, previewStatusSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewPhaseSchema, previewStatusSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -140,6 +140,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
+  /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */
+  z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema }),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */

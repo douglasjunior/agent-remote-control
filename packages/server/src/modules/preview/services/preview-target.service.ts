@@ -18,6 +18,7 @@ export type PreviewTarget = {
   readonly outputDir: string | null;
   readonly workingDir: string | null;
   readonly recordedBy: string | null;
+  readonly previewPort: number | null;
 };
 
 export type PreviewTargetOutcome =
@@ -49,11 +50,20 @@ export class PreviewTargetService {
     if (!folder.ok) {
       return folder;
     }
-    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy } = await this.projectSettings.get(project);
+    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy, previewPort } = await this.projectSettings.get(project);
     return {
       ok: true,
-      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy },
+      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, recordedBy, previewPort },
     };
+  }
+
+  /** Resolves a task of a conversation to its project and task folder without requiring the caller to name the project. */
+  async resolveTask(conversationId: string, taskId: string): Promise<PreviewTargetOutcome> {
+    const artifact = await this.artifacts.get(conversationId, taskId);
+    if (artifact?.type !== 'task' || artifact.projectName === null) {
+      return { ok: false, error: `Unknown task "${taskId}"` };
+    }
+    return this.resolve(artifact.projectName, { conversationId, taskId });
   }
 
   /** The ids of the tasks of the conversation whose folder exists, which are the ones a preview can show. */
@@ -72,6 +82,10 @@ export class PreviewTargetService {
     change: { setupCommand?: string | null; devCommand?: string; buildCommand?: string; outputDir?: string; workingDir?: string | null; recordedBy?: string },
   ): Promise<void> {
     await this.projectSettings.save(project, change);
+  }
+
+  async savePreviewPort(project: string, previewPort: number): Promise<void> {
+    await this.projectSettings.save(project, { previewPort });
   }
 
   private async resolveTaskFolder(project: string, task: PreviewTask): Promise<FolderOutcome> {

@@ -64,6 +64,7 @@ export class AgentToolCatalogService {
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
       ...(projectAccess.setCommands ? [this.projectSetCommandsTool()] : []),
+      ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
     ];
   }
 
@@ -201,6 +202,17 @@ export class AgentToolCatalogService {
         output_dir: string('Build output folder relative to working_dir (e.g. "dist").'),
         working_dir: string('Subfolder inside the project where commands run; "none" or "." for the root.'),
       }, ['project']),
+    };
+  }
+
+  private previewShowTool(): AgentToolDefinition {
+    return {
+      name: 'preview_show',
+      description: 'Starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
+      inputSchema: object({
+        project: string('Project folder name in the workspace.'),
+        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
+      }),
     };
   }
 

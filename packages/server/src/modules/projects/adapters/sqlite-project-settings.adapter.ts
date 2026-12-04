@@ -8,10 +8,11 @@ import type { IProjectSettingsPort } from '../ports/project-settings.port.js';
 
 
 const UPSERT_PROJECT_SETTINGS = `
-  INSERT INTO "project_settings" ("project", "setup_command", "dev_command", "build_command", "output_dir", "working_dir", "recorded_by") VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO "project_settings" ("project", "setup_command", "dev_command", "build_command", "output_dir", "working_dir", "recorded_by", "preview_port") VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT ("project") DO UPDATE SET "setup_command" = excluded."setup_command", "dev_command" = excluded."dev_command",
     "build_command" = excluded."build_command", "output_dir" = excluded."output_dir",
-    "working_dir" = excluded."working_dir", "recorded_by" = excluded."recorded_by"`;
+    "working_dir" = excluded."working_dir", "recorded_by" = excluded."recorded_by",
+    "preview_port" = excluded."preview_port"`;
 
 type SettingsRow = {
   setup_command: string | null;
@@ -20,6 +21,7 @@ type SettingsRow = {
   output_dir: string | null;
   working_dir: string | null;
   recorded_by: string | null;
+  preview_port: number | null;
 };
 
 @Injectable()
@@ -41,13 +43,14 @@ export class SqliteProjectSettingsAdapter implements IProjectSettingsPort {
         outputDir: row.outputDir,
         workingDir: row.workingDir,
         recordedBy: row.recordedBy,
+        previewPort: row.previewPort,
       };
   }
 
   async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
     await this.transactions.run((statements) => {
       const current = statements.get<SettingsRow>(
-        'SELECT "setup_command", "dev_command", "build_command", "output_dir", "working_dir", "recorded_by" FROM "project_settings" WHERE "project" = ?',
+        'SELECT "setup_command", "dev_command", "build_command", "output_dir", "working_dir", "recorded_by", "preview_port" FROM "project_settings" WHERE "project" = ?',
         project,
       );
       statements.run(
@@ -59,6 +62,7 @@ export class SqliteProjectSettingsAdapter implements IProjectSettingsPort {
         change.outputDir === undefined ? current?.output_dir ?? null : change.outputDir,
         change.workingDir === undefined ? current?.working_dir ?? null : change.workingDir,
         change.recordedBy === undefined ? current?.recorded_by ?? null : change.recordedBy,
+        change.previewPort === undefined ? current?.preview_port ?? null : change.previewPort,
       );
     });
   }

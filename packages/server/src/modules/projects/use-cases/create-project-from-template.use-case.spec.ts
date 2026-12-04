@@ -37,6 +37,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
       outputDir: 'dist',
       workingDir: null,
       recordedBy: 'template',
+      previewPort: null,
     });
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
     expect(notifier.notifications).toBe(1);

@@ -23,7 +23,7 @@ describe('WebPreviewService', () => {
     registry.register(requester);
     registry.register(other);
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
-    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.sessions, kit.projectSettings, registry);
+    service = new WebPreviewService(kit.get, kit.start, kit.stop, kit.listTasks, kit.sessions, kit.projectSettings, registry, kit.focusNotifier);
     service.onModuleInit();
   });
 
@@ -155,5 +155,17 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.targets', conversationId: PREVIEW_CONVERSATION });
 
     expect(requester.sent).toEqual([{ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: ['T-1'] }]);
+  });
+
+  it('should broadcast preview.focus to all connections when focusNotifier notifies', () => {
+    kit.focusNotifier.notify({ conversationId: PREVIEW_CONVERSATION, project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' } });
+
+    const expected = {
+      type: 'preview.focus',
+      conversationId: PREVIEW_CONVERSATION,
+      target: { project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' } },
+    };
+    expect(requester.sent).toContainEqual(expected);
+    expect(other.sent).toContainEqual(expected);
   });
 });

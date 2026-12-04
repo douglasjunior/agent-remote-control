@@ -1,10 +1,11 @@
 import { Logger } from '@nestjs/common';
 
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 
-import { BUILD_TIMEOUT_MS, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
+import { BUILD_TIMEOUT_MS, DEPENDENCY_MANIFEST_FILES, PreviewSessionsService, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS } from './preview-sessions.service.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -15,6 +16,7 @@ describe('PreviewSessionsService', () => {
   let network: StubPreviewNetworkPort;
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
+  let folderWatch: StubFolderWatchPort;
   let service: PreviewSessionsService;
   let changes: PreviewState[];
 
@@ -24,7 +26,8 @@ describe('PreviewSessionsService', () => {
     network = new StubPreviewNetworkPort();
     bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: 10_000 });
-    service = new PreviewSessionsService(processes, network, bundles, settings);
+    folderWatch = new StubFolderWatchPort();
+    service = new PreviewSessionsService(processes, network, bundles, settings, folderWatch);
     changes = [];
     service.onChange(state => changes.push(state));
   });
@@ -573,6 +576,215 @@ describe('PreviewSessionsService', () => {
       await rs.advanceTimersByTimeAsync(0);
 
       expect(processes.started[0].stopped).toBe(false);
+    });
+
+    it('should rerun setup and restart the dev server when watched dependency files change', async () => {
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND, preferredPort: 5200 });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(folderWatch.watchers).toHaveLength(1);
+      expect(folderWatch.watchers[0]).toMatchObject({ folder: FOLDER, files: DEPENDENCY_MANIFEST_FILES, closed: false });
+
+      folderWatch.trigger(FOLDER);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(processes.started[1].stopped).toBe(false);
+      expect(processes.started).toHaveLength(2);
+
+      folderWatch.fingerprints.set(FOLDER, 'fp-updated');
+      folderWatch.trigger(FOLDER);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started[1].stopped).toBe(true);
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'starting', phase: 'setup' });
+      expect(processes.started).toHaveLength(3);
+      expect(processes.started[2].options).toEqual({ directory: FOLDER, command: 'pnpm install', port: 0 });
+
+      folderWatch.fingerprints.set(FOLDER, 'fp-updated-twice');
+      folderWatch.trigger(FOLDER);
+      expect(processes.started).toHaveLength(3);
+
+      processes.started[2].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(4);
+      expect(processes.started[3].options).toEqual({ directory: FOLDER, command: 'pnpm install', port: 0 });
+      processes.started[3].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(5);
+      expect(processes.started[4].options.port).toBe(5200);
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+
+      await service.stop(FOLDER, 'shop');
+      expect(folderWatch.watchers[0].closed).toBe(true);
+    });
+
+    it('should not watch dependency files without a setup command or in bundled mode', async () => {
+      network.listening.add(5200);
+      bundles.entries.add(`${FOLDER}/dist`);
+
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+      await rs.advanceTimersByTimeAsync(0);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: 'pnpm build', mode: 'bundled' });
+      processes.started[1].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      processes.started[2].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(folderWatch.watchers).toHaveLength(0);
+    });
+
+    it('should stop watching when a session fails, stops for idle, or stops during a dependency restart', async () => {
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(folderWatch.watchers[0].closed).toBe(false);
+
+      processes.started[1].exit(1);
+      expect(folderWatch.watchers[0].closed).toBe(true);
+
+      let releaseStop!: () => void;
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[2].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      processes.started[3].stop = () => new Promise<void>((resolve) => {
+        releaseStop = resolve;
+      });
+      folderWatch.fingerprints.set(FOLDER, 'fp-v2');
+      folderWatch.trigger(FOLDER);
+      await rs.advanceTimersByTimeAsync(0);
+
+      await service.stop(FOLDER, 'shop');
+      releaseStop();
+      await rs.advanceTimersByTimeAsync(0);
+      expect(processes.started).toHaveLength(4);
+      expect(folderWatch.watchers[1].closed).toBe(true);
+    });
+
+    it('should rerun setup before starting the dev server when dependency files change during initial setup', async () => {
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      expect(processes.started).toHaveLength(1);
+
+      folderWatch.fingerprints.set(FOLDER, 'fp-changed-during-setup');
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(2);
+      expect(processes.started[1].options.command).toBe('pnpm install');
+      processes.started[1].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(3);
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+    });
+
+    it('should watch both the project root and workingDir in a monorepo', async () => {
+      const runFolder = `${FOLDER}/apps/web`;
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, runFolder, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(folderWatch.watchers.map(watcher => watcher.folder)).toEqual([FOLDER, runFolder]);
+
+      folderWatch.fingerprints.set(FOLDER, 'fp-root-changed');
+      folderWatch.trigger(FOLDER);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started[1].stopped).toBe(true);
+      expect(processes.started).toHaveLength(3);
+      processes.started[2].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running' });
+
+      await service.stop(FOLDER, 'shop');
+      expect(folderWatch.watchers.every(watcher => watcher.closed)).toBe(true);
+    });
+
+    it('should fail the session if a dependency-triggered restart throws', async () => {
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      rs.spyOn(folderWatch, 'fingerprint').mockRejectedValueOnce(new Error('io failed'));
+      folderWatch.trigger(FOLDER);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({
+        status: 'failed',
+        error: 'The preview could not restart after dependency changes: io failed',
+      });
+      expect(folderWatch.watchers[0].closed).toBe(true);
+    });
+
+    it('should not start setup or the dev server if stopped while capturing the dependency fingerprint', async () => {
+      let releaseInitial!: (value: string) => void;
+      let releasePostSetup!: (value: string) => void;
+      const fpSpy = rs.spyOn(folderWatch, 'fingerprint');
+      fpSpy.mockImplementationOnce(() => new Promise((resolve) => {
+        releaseInitial = resolve;
+      }));
+
+      const starting = service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      await service.stop(FOLDER, 'shop');
+      releaseInitial('fp-1');
+      await starting;
+      expect(processes.started).toHaveLength(0);
+
+      fpSpy.mockResolvedValueOnce('fp-1');
+      fpSpy.mockImplementationOnce(() => new Promise((resolve) => {
+        releasePostSetup = resolve;
+      }));
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      await service.stop(FOLDER, 'shop');
+      releasePostSetup('fp-1');
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(1);
+    });
+
+    it('should ignore a late watcher callback after the session has stopped', async () => {
+      let capturedCallback: ((files: readonly string[]) => void) | undefined;
+      rs.spyOn(folderWatch, 'watch').mockImplementationOnce((_folder, _files, onChange) => {
+        capturedCallback = onChange;
+        return () => undefined;
+      });
+      network.listening.add(5200);
+      await service.start({ folder: FOLDER, project: 'shop', setupCommand: 'pnpm install', command: COMMAND });
+      processes.started[0].exit(0);
+      await rs.advanceTimersByTimeAsync(0);
+
+      await service.stop(FOLDER, 'shop');
+      capturedCallback?.(['package.json']);
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(processes.started).toHaveLength(2);
+    });
+
+    it('should log and continue when saving the allocated preview port fails', async () => {
+      const warnSpy = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      network.listening.add(5200);
+      await service.start({
+        folder: FOLDER,
+        project: 'shop',
+        command: COMMAND,
+        onPortAllocated: async () => {
+          throw new Error('disk full');
+        },
+      });
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(service.state(FOLDER, 'shop')).toMatchObject({ status: 'running', url: 'http://127.0.0.1:5200' });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('preview_port_save_failed: disk full'));
     });
   });
 });

@@ -4,8 +4,17 @@ import { describe, expect, it, rs } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { PreviewFocusNotifierService } from '../../preview/services/preview-focus-notifier.service.js';
+import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
+import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
+import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
+import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
+import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
@@ -33,8 +42,15 @@ function setup(initialProjects: string[] = ['shop']) {
   const projectSetup = new StubProjectSetupPort();
   const notifier = new StubProjectsChangeNotifierPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
-  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier };
+  const previewProcesses = new StubPreviewProcessPort();
+  const previewNetwork = new StubPreviewNetworkPort();
+  const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const taskFolders = new StubTaskFoldersPort();
+  const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, taskFolders);
+  const previewFocus = new PreviewFocusNotifierService();
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), previewFocus);
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
+  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview };
 }
 
 function setupSkills() {
@@ -43,7 +59,10 @@ function setupSkills() {
   const workspace = new StubWorkspacePort([]);
   const projectSettings = new StubProjectSettingsPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
+  const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
   return { useCase, skills };
 }
 
@@ -248,11 +267,11 @@ describe('RunAgentRequestsUseCase', () => {
     });
 
     it('should refuse refinement states from an agent that cannot set them, keeping the ref in the result', async () => {
-      const { artifacts, workspace, projectSettings } = setup();
+      const { artifacts, workspace, projectSettings, showPreview } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
       const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview);
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -497,6 +516,7 @@ describe('RunAgentRequestsUseCase', () => {
         outputDir: 'dist',
         workingDir: 'apps/web',
         recordedBy: 'Git Ops Agent',
+        previewPort: null,
       });
 
       await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: null, workingDir: '.' }], as('DEVELOPER', { roleName: 'Developer Agent' }));
@@ -525,6 +545,48 @@ describe('RunAgentRequestsUseCase', () => {
       expect(runAgent).not.toHaveBeenCalled();
       expect(resolved.response).toBe('Cloned.');
       expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: 'npm ci', recordedBy: 'Git Ops Agent' });
+    });
+
+    it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {
+      const { useCase, projectSettings, previewNetwork, previewProcesses, previewFocus, artifacts, taskFolders } = setup(['shop', 'notes']);
+      await projectSettings.save('shop', { devCommand: 'pnpm dev -- --port {port}' });
+      await artifacts.service.create(CONVERSATION, { type: 'task', title: 'Cart', projectName: 'shop' }, { kind: 'agent', role: 'CEO', roleName: 'CEO' });
+      taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-4'));
+      previewNetwork.listening.add(5200);
+      previewNetwork.listening.add(5201);
+      const focused: string[] = [];
+      previewFocus.onFocus((event) => {
+        focused.push(`${event.conversationId}:${event.project}:${event.task?.taskId ?? ''}`);
+      });
+
+      const okProject = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
+      const okTask = (await useCase.execute([{ kind: 'preview_show', task: 'T-4' }], as('CEO'))).text;
+      const refused = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('DEVELOPER'))).text;
+
+      expect(okProject).toContain('The preview of shop is running and shown to the user.');
+      expect(okTask).toContain('The preview of shop (T-4) is running and shown to the user.');
+      expect(refused).toContain('You cannot show previews.');
+      expect(focused).toEqual([`${CONVERSATION}:shop:`, `${CONVERSATION}:shop:T-4`]);
+
+      await projectSettings.save('notes', { devCommand: 'pnpm dev -- --port {port}' });
+      const failing = useCase.execute([{ kind: 'preview_show', project: 'notes' }], as('CEO'));
+      await rs.waitFor(() => expect(previewProcesses.started.length).toBeGreaterThanOrEqual(3));
+      previewProcesses.started.at(-1)!.print('Error: missing entry');
+      previewProcesses.started.at(-1)!.exit(1);
+
+      const failText = (await failing).text;
+      expect(failText).toContain('The dev server stopped with exit code 1 before the preview was ready');
+      expect(failText).toContain('Error: missing entry');
+    });
+
+    it('should return a still-starting message when preview_show times out waiting for readiness', async () => {
+      const { useCase, projectSettings, showPreview } = setup(['shop']);
+      await projectSettings.save('shop', { setupCommand: 'pnpm install', devCommand: 'pnpm dev -- --port {port}' });
+      rs.spyOn(showPreview, 'execute').mockResolvedValueOnce({ ok: true, targetLabel: 'shop', project: 'shop', starting: true });
+
+      const result = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
+
+      expect(result).toContain('The preview of shop is still starting; it is shown to the user and will appear when ready.');
     });
   });
 });

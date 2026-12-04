@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
 import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
 import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
@@ -73,6 +74,7 @@ export class RunAgentRequestsUseCase {
     private readonly projects: CreateProjectFromTemplateUseCase,
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
+    private readonly showPreview: ShowPreviewUseCase,
   ) {}
 
   /**
@@ -191,6 +193,8 @@ export class RunAgentRequestsUseCase {
         return this.createProject(request, requester);
       case 'project_set_commands':
         return this.setProjectCommands(request, requester);
+      case 'preview_show':
+        return this.runPreviewShow(request, requester);
       default:
         return this.comment(request, requester, access);
     }
@@ -299,6 +303,30 @@ export class RunAgentRequestsUseCase {
     }
     await this.projectSettings.save(request.project, { ...change, recordedBy: roleName });
     return { request: 'project_set_commands', name: request.project, body: `Recorded commands for project "${request.project}".` };
+  }
+
+  private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId }: AgentRequester): Promise<Result> {
+    const targetName = request.task ?? request.project ?? '';
+    if (!this.agentRegistry.getProjectAccess(role).showPreview) {
+      return { request: 'preview_show', name: targetName, failed: true, body: 'You cannot show previews.' };
+    }
+    const outcome = await this.showPreview.execute({ conversationId, project: request.project, taskId: request.task });
+    if (outcome.ok) {
+      return {
+        request: 'preview_show',
+        name: targetName,
+        body: outcome.starting
+          ? `The preview of ${outcome.targetLabel} is still starting; it is shown to the user and will appear when ready.`
+          : `The preview of ${outcome.targetLabel} is running and shown to the user.`,
+      };
+    }
+    const tail = outcome.logs && outcome.logs.length > 0 ? `\n${outcome.logs.slice(-10).join('\n')}` : '';
+    return {
+      request: 'preview_show',
+      name: targetName,
+      failed: true,
+      body: `${outcome.error}${tail}`,
+    };
   }
 
   private async list(request: Extract<AgentRequest, { kind: 'list' }>, { conversationId }: AgentRequester, access: ArtifactAccess, refs: Map<string, string>): Promise<Result> {

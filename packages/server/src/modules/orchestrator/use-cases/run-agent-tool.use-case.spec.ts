@@ -5,6 +5,7 @@ import { AgentRegistryService } from '../../agent-definitions/services/agent-reg
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
@@ -41,7 +42,8 @@ function setup() {
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
-  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
+  const previewKit = createPreviewKit(['my-app']);
+  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, previewKit.show);
   const toolSessions = createServedToolSessions();
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
@@ -262,6 +264,21 @@ describe('RunAgentToolUseCase', () => {
     await expect(useCase.execute(gitOps, 'project_set_commands', { project: 'my-app' })).resolves.toEqual({
       status: 'done',
       text: 'Provide at least one command or folder to record.',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', {})).resolves.toEqual({
+      status: 'done',
+      text: 'Pass either project or task, not both. (in preview_show)',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('no dev command yet'),
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', { task: 't-99' })).resolves.toEqual({
+      status: 'done',
+      text: 'Unknown task "T-99"',
       isError: true,
     });
   });

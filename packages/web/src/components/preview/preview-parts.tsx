@@ -27,9 +27,9 @@ export function TargetSelect({ choices, choice, onChange }: {
   readonly choice: TargetChoice | null;
   readonly onChange: (value: string) => void;
 }) {
-  return choice === null
+  return choices.length === 0
     ? null
-    : <ChoiceSelect label="Preview project" size="sm" value={choice.value} choices={choices} onChange={onChange} className="max-w-56" />;
+    : <ChoiceSelect label="Preview project" size="sm" value={choice?.value ?? ''} placeholder="Select project" choices={choices} onChange={onChange} className="max-w-56" />;
 }
 
 /** Why a preview failed, with the last lines the process wrote. */

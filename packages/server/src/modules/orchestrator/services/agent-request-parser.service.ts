@@ -32,7 +32,7 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands|preview_show)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
 
@@ -49,6 +49,7 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   skill_write: ['name', 'roles', 'description'],
   project_create: ['name', 'template'],
   project_set_commands: ['project', 'setup_command', 'dev_command', 'build_command', 'output_dir', 'working_dir'],
+  preview_show: ['project', 'task'],
 };
 const BODY_TAGS: readonly string[] = ['artifact_create', 'artifact_update', 'artifact_comment', 'skill_write'];
 
@@ -127,6 +128,8 @@ export class AgentRequestParserService {
         return this.readProjectCreate(attributes);
       case 'project_set_commands':
         return this.readProjectSetCommands(attributes);
+      case 'preview_show':
+        return this.readPreviewShow(attributes);
       default:
         return this.readComment(attributes, content);
     }
@@ -255,6 +258,17 @@ export class AgentRequestParserService {
       return { fail: '<project_set_commands> needs a project attribute.' };
     }
     return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => attributes.get(key)) };
+  }
+
+  private readPreviewShow(attributes: TagAttributes): AgentRequest | Fail {
+    const project = attributes.get('project')?.trim() || undefined;
+    const rawTask = attributes.get('task')?.trim() || undefined;
+    if ((project === undefined) === (rawTask === undefined)) {
+      return { fail: '<preview_show> needs either a project attribute or a task attribute, not both.' };
+    }
+    return rawTask !== undefined
+      ? { kind: 'preview_show', task: normalizeArtifactId(rawTask) }
+      : { kind: 'preview_show', project };
   }
 
   private readComment(attributes: TagAttributes, content: string): AgentRequest | Fail {

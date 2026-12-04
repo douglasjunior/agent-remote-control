@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common
 import { join } from 'node:path';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort, PREVIEW_HOST } from '../ports/preview-network.port.js';
@@ -12,6 +13,7 @@ import { type IPreviewProcess, IPreviewProcessPort } from '../ports/preview-proc
 export const READY_POLL_INTERVAL_MS = 500;
 export const START_TIMEOUT_MS = 60_000;
 export const BUILD_TIMEOUT_MS = 600_000;
+export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
 const LOG_LINES_KEPT = 30;
 const LOG_LINES_SHOWN = 20;
 const ANSI_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
@@ -39,6 +41,22 @@ type Session = {
   buildTimer?: ReturnType<typeof setTimeout>;
   /** Resolves an active setup promise early when `stop` ends the session. */
   cancelSetup?: () => void;
+  /** Setup command for this session when configured, used to rerun setup on dependency changes. */
+  readonly setupCommand?: string;
+  /** Dev or build command for this session. */
+  readonly command: string;
+  /** Preferred port for a dev preview; reused when free. */
+  preferredPort?: number | null;
+  /** Called once a dev port is chosen and differs from `preferredPort`. */
+  readonly onPortAllocated?: (port: number) => Promise<void> | void;
+  /** Hash of watched dependency files captured when setup ran. */
+  dependencyFingerprint?: string;
+  /** Unsubscribes the dependency file watcher for this session. */
+  stopWatching?: () => void;
+  /** Prevents overlapping dependency-triggered restarts. */
+  restartingForDeps?: boolean;
+  /** Signals another dependency change arrived while a restart was running. */
+  pendingDepCheck?: boolean;
   /** Set once the session stopped or failed, so a late exit or poll changes nothing. */
   ended: boolean;
 };
@@ -54,6 +72,10 @@ export type PreviewStartRequest = {
   /** The dev command of a dev preview, the build command of a bundled one. */
   readonly command: string;
   readonly mode?: PreviewMode;
+  /** Preferred port for a dev preview; reused when free. */
+  readonly preferredPort?: number | null;
+  /** Called once a dev port is chosen and differs from `preferredPort`. */
+  readonly onPortAllocated?: (port: number) => Promise<void> | void;
   /** The folder a bundled preview serves after the build, relative to `runFolder`. */
   readonly outputDir?: string;
   /** Builds a running bundled preview again, which is how its files catch up with the changes made since the last build. */
@@ -77,6 +99,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
     @Inject(IPreviewNetworkPort) private readonly network: IPreviewNetworkPort,
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
+    @Inject(IFolderWatchPort) private readonly folderWatch: IFolderWatchPort,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -114,7 +137,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
   }
 
   /** Starts the preview unless one already starts or runs for the folder; returns the state right after. */
-  async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
+  async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', preferredPort, onPortAllocated, outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
     const current = this.sessions.get(key(folder, mode));
     if (current?.state.status === 'running' && mode === 'bundled' && rebuild) {
       this.build(current, command);
@@ -135,6 +158,10 @@ export class PreviewSessionsService implements OnModuleDestroy {
       mode,
       state: { ...stoppedState(folder, project, mode, task), status: 'starting', phase: initialPhase },
       logs: [],
+      ...(hasSetup && { setupCommand }),
+      command,
+      preferredPort,
+      onPortAllocated,
       ended: false,
     };
     this.sessions.set(key(folder, mode), session);
@@ -142,8 +169,11 @@ export class PreviewSessionsService implements OnModuleDestroy {
       session.bundleDirectory = join(runFolder, outputDir ?? 'dist');
     }
     if (hasSetup) {
-      this.publish(session, session.state);
-      void this.coordinateSetup(session, setupCommand, command);
+      const beforeFingerprint = mode === 'dev' ? await this.dependencyFingerprint(session) : undefined;
+      if (!session.ended) {
+        this.publish(session, session.state);
+        void this.coordinateSetup(session, setupCommand, command, beforeFingerprint);
+      }
       return session.state;
     }
     this.publish(session, session.state);
@@ -151,7 +181,12 @@ export class PreviewSessionsService implements OnModuleDestroy {
     return session.state;
   }
 
-  private async coordinateSetup(session: Session, setupCommand: string, command: string): Promise<void> {
+  private async coordinateSetup(
+    session: Session,
+    setupCommand: string,
+    command: string,
+    beforeFingerprint: string | undefined,
+  ): Promise<void> {
     const existing = this.activeSetups.get(session.runFolder);
     if (existing) {
       const outcome = await existing;
@@ -159,11 +194,11 @@ export class PreviewSessionsService implements OnModuleDestroy {
         return;
       }
       if (outcome.ok) {
-        await this.startTargetPhase(session, command);
+        await this.afterSetupOutcome(session, setupCommand, command, beforeFingerprint);
         return;
       }
       if (outcome.stopped) {
-        await this.coordinateSetup(session, setupCommand, command);
+        await this.rerunSetup(session, setupCommand, command);
         return;
       }
       session.logs = [...outcome.logs];
@@ -179,7 +214,113 @@ export class PreviewSessionsService implements OnModuleDestroy {
     if (session.ended || !outcome.ok) {
       return;
     }
-    await this.startTargetPhase(session, command);
+    await this.afterSetupOutcome(session, setupCommand, command, beforeFingerprint);
+  }
+
+  private async afterSetupOutcome(
+    session: Session,
+    setupCommand: string,
+    command: string,
+    beforeFingerprint: string | undefined,
+  ): Promise<void> {
+    if (await this.finishDevSetup(session, beforeFingerprint)) {
+      await this.startTargetPhase(session, command);
+      return;
+    }
+    if (!session.ended) {
+      await this.rerunSetup(session, setupCommand, command);
+    }
+  }
+
+  private async rerunSetup(session: Session, setupCommand: string, command: string): Promise<void> {
+    const nextBefore = session.mode === 'dev' ? await this.dependencyFingerprint(session) : undefined;
+    if (!session.ended) {
+      await this.coordinateSetup(session, setupCommand, command, nextBefore);
+    }
+  }
+
+  /**
+   * Captures the post-setup dependency fingerprint and ensures watchers are active. Returns `false` if the session
+   * ended or if a dependency file changed while setup was running (requiring one more setup cycle).
+   */
+  private async finishDevSetup(session: Session, beforeFingerprint: string | undefined): Promise<boolean> {
+    if (session.mode !== 'dev' || !session.setupCommand) {
+      return !session.ended;
+    }
+    const afterFingerprint = await this.dependencyFingerprint(session);
+    if (session.ended) {
+      return false;
+    }
+    if (beforeFingerprint !== undefined && afterFingerprint !== beforeFingerprint) {
+      return false;
+    }
+    session.dependencyFingerprint = afterFingerprint;
+    this.ensureDependencyWatch(session);
+    return true;
+  }
+
+  private watchFolders(session: Session): readonly string[] {
+    return session.runFolder === session.folder ? [session.runFolder] : [session.folder, session.runFolder];
+  }
+
+  private async dependencyFingerprint(session: Session): Promise<string> {
+    const parts = await Promise.all(
+      this.watchFolders(session).map(folder => this.folderWatch.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)),
+    );
+    return parts.join(':');
+  }
+
+  private ensureDependencyWatch(session: Session): void {
+    if (session.stopWatching) {
+      return;
+    }
+    const unsubscribes = this.watchFolders(session).map(folder =>
+      this.folderWatch.watch(folder, DEPENDENCY_MANIFEST_FILES, () => {
+        void this.handleDependencyChange(session);
+      }));
+    session.stopWatching = () => {
+      for (const unsubscribe of unsubscribes) {
+        unsubscribe();
+      }
+    };
+  }
+
+  private async handleDependencyChange(session: Session): Promise<void> {
+    if (session.ended || !session.setupCommand) {
+      return;
+    }
+    if (session.restartingForDeps) {
+      session.pendingDepCheck = true;
+      return;
+    }
+    session.restartingForDeps = true;
+    try {
+      do {
+        session.pendingDepCheck = false;
+        const nextFingerprint = await this.dependencyFingerprint(session);
+        if (session.ended || nextFingerprint === session.dependencyFingerprint) {
+          continue;
+        }
+        clearTimeout(session.idleTimer);
+        const previous = session.process;
+        session.process = undefined;
+        session.port = undefined;
+        await previous?.stop();
+        if (session.ended) {
+          return;
+        }
+        session.logs = [];
+        this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'setup' });
+        await this.coordinateSetup(session, session.setupCommand, session.command, nextFingerprint);
+      } while (!session.ended && session.pendingDepCheck);
+    } catch (error) {
+      if (!session.ended) {
+        this.fail(session, `The preview could not restart after dependency changes: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    } finally {
+      session.restartingForDeps = false;
+      session.pendingDepCheck = false;
+    }
   }
 
   private async startTargetPhase(session: Session, command: string): Promise<void> {
@@ -191,9 +332,17 @@ export class PreviewSessionsService implements OnModuleDestroy {
       this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'starting', phase: 'start' });
     }
     try {
-      const port = await this.network.findFreePort();
+      const port = await this.network.findFreePort(session.preferredPort ?? undefined);
       if (session.ended) {
         return;
+      }
+      if (session.preferredPort === null || session.preferredPort === undefined) {
+        session.preferredPort = port;
+        if (session.onPortAllocated) {
+          Promise.resolve(session.onPortAllocated(port)).catch((error: unknown) => {
+            this.logger.warn(`preview_port_save_failed: ${error instanceof Error ? error.message : String(error)}`);
+          });
+        }
       }
       this.spawn(session, port, command);
     } catch (error) {
@@ -260,6 +409,8 @@ export class PreviewSessionsService implements OnModuleDestroy {
       return stoppedState(folder, project, mode, task);
     }
     session.ended = true;
+    session.stopWatching?.();
+    session.stopWatching = undefined;
     clearTimeout(session.idleTimer);
     clearTimeout(session.buildTimer);
     this.sessions.delete(key(folder, mode));
@@ -279,12 +430,12 @@ export class PreviewSessionsService implements OnModuleDestroy {
     session.port = port;
     process.onOutput(text => this.remember(session, text));
     process.onExit((code) => {
-      if (!session.ended) {
+      if (!session.ended && session.process === process) {
         const when = session.state.status === 'running' ? '' : ' before the preview was ready';
         this.fail(session, `The dev server stopped${code === null ? '' : ` with exit code ${code}`}${when}`);
       }
     });
-    void this.waitUntilReady(session, port);
+    void this.waitUntilReady(session, port, process);
   }
 
   /** A build that ends well makes the preview running, with one more revision. */
@@ -333,13 +484,13 @@ export class PreviewSessionsService implements OnModuleDestroy {
     this.scheduleIdleStop(session);
   }
 
-  private async waitUntilReady(session: Session, port: number): Promise<void> {
+  private async waitUntilReady(session: Session, port: number, process: IPreviewProcess): Promise<void> {
     for (let waited = 0; waited < START_TIMEOUT_MS; waited += READY_POLL_INTERVAL_MS) {
-      if (session.ended) {
+      if (session.ended || session.process !== process) {
         return;
       }
       if (await this.network.isListening(port)) {
-        if (!session.ended) {
+        if (!session.ended && session.process === process) {
           this.publish(session, { ...stoppedState(session.folder, session.project, session.mode, session.task), status: 'running', url: `http://${PREVIEW_HOST}:${port}` });
           this.scheduleIdleStop(session);
         }
@@ -347,7 +498,7 @@ export class PreviewSessionsService implements OnModuleDestroy {
       }
       await new Promise(resolve => setTimeout(resolve, READY_POLL_INTERVAL_MS));
     }
-    if (!session.ended) {
+    if (!session.ended && session.process === process) {
       this.fail(session, `The dev server did not answer on port ${port} within ${START_TIMEOUT_MS / 1_000} seconds`);
       await session.process?.stop();
     }
@@ -355,6 +506,8 @@ export class PreviewSessionsService implements OnModuleDestroy {
 
   private fail(session: Session, error: string): void {
     session.ended = true;
+    session.stopWatching?.();
+    session.stopWatching = undefined;
     clearTimeout(session.idleTimer);
     clearTimeout(session.buildTimer);
     this.logger.warn(`[Preview Failed] ${session.project}: ${error}`);

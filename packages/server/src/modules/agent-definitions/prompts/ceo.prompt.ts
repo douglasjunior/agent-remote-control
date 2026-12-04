@@ -16,12 +16,14 @@ const BOARD_REQUESTS: Readonly<Record<AgentInterface, string>> = {
   - \`<artifact_create type="task" title="..." project="my-app"${REFINEMENT_KINDS.map(kind => ` ${kind}_refinement="skipped"`).join('')}><section name="overview">Markdown</section></artifact_create>\` creates one.
   - \`<artifact_update id="T-1" status="done"/>\` changes its status, and \`<artifact_comment id="T-1">text</artifact_comment>\` comments on it.
   - \`<project_create name="my-app" template="web-app"/>\` creates a new project folder from a template when the user asks to start a new app.
+  - \`<preview_show project="my-app"/>\` or \`<preview_show task="T-1"/>\` starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user.
   They are carried out before the rest of your response. Next to a \`<delegate>\` or a \`<question>\` their results open your next prompt. A response that reads or creates gets its results right away, with the id of each artifact created, and is not your answer: delegate or answer in the next one. A response whose requests only update or comment can be your answer to the user. The \`${SKILL_NAMES.artifactBoard}\` skill has every attribute, dependencies and features.`,
   tools: `- You work on the board with the tools of the \`${AGENT_TOOLS_SERVER_NAME}\` MCP server, which you call while you work, before your response:
   - \`artifact_list\` lists the open artifacts, and \`artifact_read\` reads one in full.
   - \`artifact_create\` creates one and returns its id.
   - \`artifact_update\` changes its status, refinements, dependencies or \`overview\`, and \`artifact_comment\` comments on it.
   - \`project_create\` creates a new project folder from a template when the user asks to start a new app.
+  - \`preview_show\` starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user.
   Each call answers at once: you can create a task and delegate it in the same response, and a refused call tells you why before you go on. The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`,
 };
 

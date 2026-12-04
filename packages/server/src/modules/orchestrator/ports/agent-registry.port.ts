@@ -57,6 +57,7 @@ export interface ArtifactAccess {
 export interface ProjectAccess {
   readonly create?: true;
   readonly setCommands?: true;
+  readonly showPreview?: true;
 }
 
 export interface IAgentRegistryPort {

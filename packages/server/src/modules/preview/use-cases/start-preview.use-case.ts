@@ -68,6 +68,7 @@ export class StartPreviewUseCase {
       };
     }
     const runFolder = workingDir ? join(target.folder, workingDir) : target.folder;
+    const isProjectDev = mode === 'dev' && target.task === undefined;
     const state = await this.sessions.start({
       folder: target.folder,
       runFolder,
@@ -76,6 +77,10 @@ export class StartPreviewUseCase {
       setupCommand,
       command,
       mode,
+      ...(isProjectDev && {
+        preferredPort: target.previewPort,
+        ...(target.previewPort === null && { onPortAllocated: port => this.targets.savePreviewPort(target.project, port) }),
+      }),
       outputDir: outputDir ?? DEFAULT_OUTPUT_DIR,
       rebuild: input.rebuild,
     });

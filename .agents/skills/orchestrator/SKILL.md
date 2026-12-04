@@ -141,9 +141,9 @@ starts the next turn:
 
 ### Agent Tools over MCP
 
-An agent whose CLI takes a Streamable HTTP MCP server (`IAgentPort.supportsHttpMcp`) also gets the board, skill and project requests as
+An agent whose CLI takes a Streamable HTTP MCP server (`IAgentPort.supportsHttpMcp`) also gets the board, skill, project and preview requests as
 tools it calls during its turn, with the same names: `artifact_list`, `artifact_read`, `artifact_create`,
-`artifact_update`, `artifact_comment`, `skill_read`, `skill_list`, `skill_write`, `project_create` and `project_set_commands`. The tags keep working for every
+`artifact_update`, `artifact_comment`, `skill_read`, `skill_list`, `skill_write`, `project_create`, `project_set_commands` and `preview_show`. The tags keep working for every
 agent, the ones with tools included: a resumed session may have been taught only the tags, and every response still
 goes through `RunAgentRequestsUseCase.resolve`.
 
@@ -161,7 +161,7 @@ goes through `RunAgentRequestsUseCase.resolve`.
   arguments ignored, a list read from an array or a comma-separated string, unreadable input an `invalid` request)
   and runs through `RunAgentRequestsUseCase.executeOne`, so the access checks and messages are the tag's. The result
   is the request's body, flagged as an error when it failed. A tool the role was not given still runs and is refused
-  by those checks; a name outside the ten is `unknown_tool`. `project_create` runs `CreateProjectFromTemplateUseCase`
+  by those checks; a name outside the eleven is `unknown_tool`. `project_create` runs `CreateProjectFromTemplateUseCase`
   with `runSetup: false` and returns the folder name, the template's `description` and a reminder to read the project's
   `AGENTS.md`.
 - **Tools and instructions** (`AgentToolCatalogService`): each role gets the tools its `ArtifactAccess` allows, with

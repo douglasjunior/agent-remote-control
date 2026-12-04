@@ -29,3 +29,7 @@ export type PreviewMode = z.infer<typeof previewModeSchema>;
 /** A task folder of a conversation, which the server resolves itself: a client never names a path. */
 export const previewTaskSchema = z.object({ conversationId: z.string().min(1), taskId: z.string().min(1) });
 export type PreviewTask = z.infer<typeof previewTaskSchema>;
+
+/** A preview target: either a project folder or a task folder within it. */
+export const previewTargetSchema = z.object({ project: z.string().min(1), task: previewTaskSchema.optional() });
+export type PreviewTargetRef = z.infer<typeof previewTargetSchema>;

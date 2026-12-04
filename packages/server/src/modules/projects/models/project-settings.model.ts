@@ -12,6 +12,8 @@ export type ProjectSettings = {
   readonly workingDir: string | null;
   /** Who recorded the commands (`template`, `user`, or an agent role name). */
   readonly recordedBy: string | null;
+  /** The loopback port last used for the project folder's dev preview, reused across restarts when free. */
+  readonly previewPort: number | null;
 };
 
 export const EMPTY_PROJECT_SETTINGS: ProjectSettings = {
@@ -21,4 +23,5 @@ export const EMPTY_PROJECT_SETTINGS: ProjectSettings = {
   outputDir: null,
   workingDir: null,
   recordedBy: null,
+  previewPort: null,
 };

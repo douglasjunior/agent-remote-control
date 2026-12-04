@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import type { PreviewState } from '../../preview/models/preview-state.model.js';
 import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-view.model.js';
+import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
 import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
 import { GetPreviewUseCase } from '../../preview/use-cases/get-preview.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
@@ -26,6 +27,7 @@ type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' }>;
 export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WebPreviewService.name);
   private unsubscribe?: () => void;
+  private unsubscribeFocus?: () => void;
 
   constructor(
     private readonly getPreview: GetPreviewUseCase,
@@ -35,14 +37,17 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     private readonly sessions: PreviewSessionsService,
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     private readonly registry: WebConnectionRegistryService,
+    @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
   ) {}
 
   onModuleInit(): void {
     this.unsubscribe = this.sessions.onChange(state => void this.broadcast(state));
+    this.unsubscribeFocus = this.focusNotifier.onFocus(event => this.broadcastFocus(event));
   }
 
   onModuleDestroy(): void {
     this.unsubscribe?.();
+    this.unsubscribeFocus?.();
   }
 
   async handle(connection: IClientConnection, command: PreviewCommand): Promise<void> {
@@ -65,6 +70,17 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
       case 'preview.stop':
         return this.stopPreview.execute(command);
     }
+  }
+
+  private broadcastFocus(event: PreviewFocusEvent): void {
+    this.registry.broadcast({
+      type: 'preview.focus',
+      conversationId: event.conversationId,
+      target: {
+        project: event.project,
+        ...(event.task !== undefined && { task: event.task }),
+      },
+    });
   }
 
   private async broadcast(state: PreviewState): Promise<void> {

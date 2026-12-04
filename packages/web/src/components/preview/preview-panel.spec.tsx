@@ -33,10 +33,15 @@ function state(change: Partial<PreviewState> = {}): ServerEvent {
   };
 }
 
-async function openPanel(projects: string[] = ['shop', 'blog']) {
+async function openPanel(projects: string[] = ['shop', 'blog'], withBoard = projects.length > 0) {
   const user = userEvent.setup();
   const app = openConversation();
-  act(() => app.connection.emitEvent({ type: 'projects.list', projects }));
+  act(() => {
+    app.connection.emitEvent({ type: 'projects.list', projects });
+    if (withBoard) {
+      app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-1', title: 'Setup', projectName: projects[0] ?? 'shop' })] });
+    }
+  });
   await user.click(await screen.findByRole('button', { name: 'Show preview' }));
   return { user, app, panel: await screen.findByRole('complementary', { name: 'Preview' }) };
 }
@@ -191,30 +196,106 @@ describe('PreviewPanel', () => {
     expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
   });
 
-  it('should switch project, remember the choice and ask about the new one', async () => {
+  it('should switch project, remember the choice per conversation and ask about the new one', async () => {
     const { user, app, panel } = await openPanel();
 
     await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
     await user.click(await screen.findByRole('option', { name: 'blog' }));
 
     expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
-    expect(localStorage.getItem('arc.previewTarget')).toBe('blog');
+    expect(localStorage.getItem('arc.previewTarget.c1')).toBe('blog');
+    expect(localStorage.getItem('arc.previewTarget')).toBeNull();
   });
 
-  it('should start on the project remembered from the last visit', async () => {
+  it('should start on the project remembered for this conversation', async () => {
     const user = userEvent.setup();
     const app = openConversation();
-    localStorage.setItem('arc.previewTarget', 'blog');
+    localStorage.setItem('arc.previewTarget.c1', 'blog');
     act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] }));
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
     expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
   });
 
+  it('should default to the single project of a feature when the board has no tasks yet', async () => {
+    const user = userEvent.setup();
+    const app = openConversation();
+    act(() => {
+      app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+      app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'F-1', type: 'feature', projectName: null, projectNames: ['blog'] })] });
+    });
+    await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+
+    expect(sentOf(app, 'preview.get')).toContainEqual({ type: 'preview.get', project: 'blog', mode: 'dev' });
+  });
+
+  it('should show No app yet instead of picking the first workspace project when the conversation has no project', async () => {
+    const { app, panel } = await openPanel(['shop', 'blog'], false);
+
+    expect(within(panel).getByText('No app yet')).toBeInTheDocument();
+    expect(sentOf(app, 'preview.get')).toHaveLength(0);
+    expect(within(panel).getByRole('combobox', { name: 'Preview project' })).toBeInTheDocument();
+  });
+
+  it('should open the preview panel and select the target on preview.focus', async () => {
+    const app = openConversation();
+    act(() => {
+      app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+      app.connection.emitEvent({
+        type: 'artifacts.list',
+        conversationId: 'c1',
+        artifacts: [summary({ id: 'T-3', title: 'Cart', projectName: 'shop' })],
+      });
+    });
+
+    act(() => app.connection.emitEvent({
+      type: 'preview.focus',
+      conversationId: 'c1',
+      target: { project: 'shop', task: { conversationId: 'c1', taskId: 'T-3' } },
+    }));
+
+    const panel = await screen.findByRole('complementary', { name: 'Preview' });
+    expect(panel).toBeInTheDocument();
+    expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
+    act(() => app.connection.emitEvent({ type: 'preview.targets', conversationId: 'c1', taskIds: ['T-3'] }));
+    expect(sentOf(app, 'preview.get')).toContainEqual({
+      type: 'preview.get',
+      project: 'shop',
+      task: { conversationId: 'c1', taskId: 'T-3' },
+      mode: 'dev',
+    });
+  });
+
+  it('should switch to a focused task target immediately when the panel is already open', async () => {
+    const { app } = await openPanel();
+    act(() => {
+      app.connection.emitEvent({
+        type: 'artifacts.list',
+        conversationId: 'c1',
+        artifacts: [summary({ id: 'T-3', title: 'Cart', projectName: 'shop' })],
+      });
+      app.connection.emitEvent({
+        type: 'preview.focus',
+        conversationId: 'c1',
+        target: { project: 'shop', task: { conversationId: 'c1', taskId: 'T-3' } },
+      });
+    });
+
+    expect(sentOf(app, 'preview.get')).toContainEqual({
+      type: 'preview.get',
+      project: 'shop',
+      task: { conversationId: 'c1', taskId: 'T-3' },
+      mode: 'dev',
+    });
+  });
+
   it('should work when the browser blocks storage', async () => {
     const user = userEvent.setup();
     const app = openConversation();
-    act(() => app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] }));
+    act(() => {
+      app.connection.emitEvent({ type: 'projects.list', projects: ['shop', 'blog'] });
+      app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-1', title: 'Setup', projectName: 'shop' })] });
+    });
     const blocked = () => {
       throw new Error('blocked');
     };
@@ -246,7 +327,7 @@ describe('PreviewPanel', () => {
   it('should say there is no project to preview yet', async () => {
     const { app, panel } = await openPanel([]);
 
-    expect(within(panel).getByText(/There is no project yet/)).toBeInTheDocument();
+    expect(within(panel).getByText('No app yet')).toBeInTheDocument();
     expect(sentOf(app, 'preview.get')).toHaveLength(0);
   });
 
@@ -322,7 +403,7 @@ describe('PreviewPanel', () => {
       expect(within(panel).queryByTitle(/Preview of/)).not.toBeInTheDocument();
       act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', url: 'http://127.0.0.1:5300' })));
       expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', 'http://127.0.0.1:5300');
-      expect(localStorage.getItem('arc.previewTarget')).toBe('shop#T-3');
+      expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
       await user.click(within(panel).getByRole('button', { name: 'Stop preview' }));
       expect(sentOf(app, 'preview.stop')).toEqual([{ type: 'preview.stop', project: 'shop', task: TASK, mode: 'dev' }]);
     });

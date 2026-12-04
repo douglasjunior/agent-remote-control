@@ -26,19 +26,20 @@ function Notified({ id, children }: { readonly id: string; readonly children: st
  * machine that runs the server loads the dev server directly; a remote page loads the preview through a direct
  * connection to the host and shows none through a relay; any other page has no way to reach it.
  */
-export function PreviewPanel({ id, conversationId, projects, tasks }: {
+export function PreviewPanel({ id, conversationId, projects, tasks, defaultProject }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
+  readonly defaultProject: string | null;
 }) {
   const { transport } = useConnection();
 
   if (transport === 'websocket' && isLocalPage()) {
-    return <LocalPreview id={id} conversationId={conversationId} projects={projects} tasks={tasks} />;
+    return <LocalPreview id={id} conversationId={conversationId} projects={projects} tasks={tasks} defaultProject={defaultProject} />;
   }
   if (transport === 'webrtc') {
-    return <RemotePreview id={id} conversationId={conversationId} projects={projects} tasks={tasks} />;
+    return <RemotePreview id={id} conversationId={conversationId} projects={projects} tasks={tasks} defaultProject={defaultProject} />;
   }
   return <Notified id={id}>{transport === 'turn' ? DIRECT_NOTICE : REMOTE_NOTICE}</Notified>;
 }

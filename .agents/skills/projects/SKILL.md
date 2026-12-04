@@ -53,7 +53,7 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 ## Project settings
 
 `IProjectSettingsPort` (`SqliteProjectSettingsAdapter`, table `project_settings`: `project`, `setup_command`, `dev_command`,
-`build_command`, `output_dir`, `working_dir`, `recorded_by`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
+`build_command`, `output_dir`, `working_dir`, `recorded_by`, `preview_port`) keeps what the server needs to run a project, by folder name: `get(project)` (every field `null` when unknown) and
 `save(project, change)`, which changes only the fields given in one `SqliteTransactionService.run`.
 
 - `setupCommand` is what the preview runs before starting/building and what a task folder runs to become ready to work in; the task-folder work reads it here, never a
@@ -61,7 +61,7 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 - `devCommand` is what the `preview` skill runs; `{port}` stands for the port it picks. A template, the user, or an agent with `setCommands` sets it.
 - `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to `workingDir` (or the project root), that the
   build writes. A template, the user, or an agent with `setCommands` sets them.
-- `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `recordedBy` tracks who set them (`template`, `user`, or the agent role name).
+- `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `recordedBy` tracks who set them (`template`, `user`, or the agent role name); `previewPort` keeps the loopback port allocated for the project folder's dev preview when none was saved yet so restarts reuse the same origin when free.
 - The module exports `IProjectSettingsPort`, `IProjectsChangeNotifierPort` and `CreateProjectFromTemplateUseCase`, so the preview, orchestrator, web and worktree work import `ProjectsModule`.
 
 ## Web channel and web app

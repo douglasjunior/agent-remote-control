@@ -49,6 +49,7 @@ describe('the preview use cases', () => {
         outputDir: null,
         workingDir: null,
         recordedBy: 'user',
+        previewPort: 5200,
       });
       expect(kit.processes.started[0].options.command).toBe('npm run dev -- --port 5200');
     });
@@ -81,6 +82,39 @@ describe('the preview use cases', () => {
       expect(outcome).toMatchObject({ ok: true, view: { setupCommand: null, phase: 'start', recordedBy: 'user' } });
       expect(await kit.projectSettings.get('notes')).toMatchObject({ setupCommand: null, recordedBy: 'user' });
       expect(kit.processes.started[0].options.command).toBe('pnpm dev -- --port 5200');
+    });
+
+    it('should reuse the saved preview port for the project folder and keep it on a transient collision', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+
+      await kit.start.execute({ project: 'shop' });
+      expect(kit.processes.started[0].options.port).toBe(5200);
+      expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
+
+      await kit.stop.execute({ project: 'shop' });
+      await kit.start.execute({ project: 'shop' });
+      expect(kit.processes.started[1].options.port).toBe(5200);
+
+      await kit.stop.execute({ project: 'shop' });
+      kit.network.takenPorts.add(5200);
+      await kit.start.execute({ project: 'shop' });
+      expect(kit.processes.started[2].options.port).toBe(5201);
+      expect((await kit.projectSettings.get('shop')).previewPort).toBe(5200);
+
+      await kit.stop.execute({ project: 'shop' });
+      kit.network.takenPorts.delete(5200);
+      await kit.start.execute({ project: 'shop' });
+      expect(kit.processes.started[3].options.port).toBe(5200);
+    });
+
+    it('should keep dynamic ports for task folders without overwriting the project preview port', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, previewPort: 5234 });
+
+      await kit.start.execute({ project: 'shop', task: TASK });
+
+      expect(kit.network.requestedPreferredPorts).toEqual([undefined]);
+      expect(kit.processes.started[0].options.port).toBe(5200);
+      expect((await kit.projectSettings.get('shop')).previewPort).toBe(5234);
     });
 
     it('should start in the folder of a task of the project, which the server resolves', async () => {

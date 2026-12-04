@@ -28,6 +28,7 @@ import { FeedList, type FeedHandle } from './entries/feed-list.js';
 import type { QuestionAnswer } from './entries/question-card.js';
 import { IconButton } from './icon-button.js';
 import { PreviewPanel } from './preview/preview-panel.js';
+import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
 import { SettingsSheet } from './settings-sheet.js';
 import { SquadPanel } from './squad/squad-panel.js';
 import { squadNeedsAttention, squadStatus } from './squad/squad-status.js';
@@ -66,6 +67,10 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
     () => Object.values(board.byId).flatMap(artifact => artifact.type === 'task' && artifact.projectName !== null ? [{ id: artifact.id, title: artifact.title, projectName: artifact.projectName }] : []),
     [board.byId],
   );
+  const defaultPreviewProject = useMemo(
+    () => defaultConversationProject(Object.values(board.byId), projects),
+    [board.byId, projects],
+  );
   const openTasks = Object.values(board.byId).filter(artifact => artifact.type === 'task' && !isClosed(artifact.status)).length;
   const view = state.byId[conversationId] ?? emptyConversationView;
   const title = state.list.find(item => item.id === conversationId)?.title ?? 'Conversation';
@@ -103,8 +108,11 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'squads') {
       connection.send({ type: 'profiles.get', conversationId });
+    } else if (event.type === 'preview.focus' && event.conversationId === conversationId) {
+      rememberPreviewTarget(conversationId, previewTargetValue(event.target));
+      setPreviewOpen(true);
     }
-  }), [connection, conversationId]);
+  }), [connection, conversationId, setPreviewOpen]);
 
   useEffect(() => {
     if (pane.kind === 'squad' && !compact) {
@@ -308,7 +316,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               {header}
               {panes}
             </div>
-            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} />}
+            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} defaultProject={defaultPreviewProject} />}
             <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
           </div>
         )}

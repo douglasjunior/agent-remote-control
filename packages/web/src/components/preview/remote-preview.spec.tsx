@@ -183,7 +183,7 @@ describe('RemotePreview', () => {
       act(() => app.connection.emitTransport('webrtc'));
       await user.click(await screen.findByRole('button', { name: 'Show preview' }));
 
-      expect(await screen.findByText(/There is no project yet/)).toBeInTheDocument();
+      expect(await screen.findByText('No app yet')).toBeInTheDocument();
     });
 
     it('should switch to the dev server with live reload', async () => {

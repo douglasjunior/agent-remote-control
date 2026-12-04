@@ -10,14 +10,15 @@ import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.j
 
 
 /** The dev server of a project or of a task folder, in a frame that loads it straight from this computer. */
-export function LocalPreview({ id, conversationId, projects, tasks }: {
+export function LocalPreview({ id, conversationId, projects, tasks, defaultProject }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
+  readonly defaultProject: string | null;
 }) {
   const [frame, setFrame] = useState(0);
-  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks);
+  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const { view, refusal, start, stop } = usePreview(choice?.target ?? null, 'dev', true);
   const status = view?.status ?? 'stopped';
   const live = status === 'starting' || status === 'running';
@@ -52,7 +53,7 @@ export function LocalPreview({ id, conversationId, projects, tasks }: {
           )}
         </div>
       </div>
-      {choice === null && <Notice>There is no project yet. Create one from the home screen to preview it here.</Notice>}
+      {choice === null && <Notice>No app yet</Notice>}
       {choice !== null && status === 'running' && view?.url !== undefined && (
         <iframe
           key={`${view.url}:${frame}`}

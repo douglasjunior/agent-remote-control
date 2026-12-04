@@ -30,8 +30,9 @@ tool, a schema or the instructions.
 | `skill_write` | `writesSkills` | `name`, `description`, `roles` (enum of the registry roles) and `content`, all required |
 | `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`); returns the folder name, template description and `AGENTS.md` reminder |
 | `project_set_commands` | `projects.setCommands` (GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` (required), `setup_command`, `dev_command`, `build_command`, `output_dir`, `working_dir` (`"none"` clears; `"."` clears `working_dir`) |
+| `preview_show` | `projects.showPreview` (CEO) | `project` or `task` (exactly one required); starts the dev preview, waits until running or failed, and emits `preview.focus` |
 
-With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
+With the built-in roles: the CEO gets the eight board/skill tools plus `project_create` and `preview_show`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
 every refinement, `sections` (`overview`) and `note`; the developer gets `artifact_list`, `artifact_read`,
 `artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment`,
 `skill_read` and `project_set_commands`; the code reviewer the first five; GIT_OPS gets `artifact_list`, `artifact_read`, `artifact_update`, `artifact_comment`, `skill_read`, `project_create` and `project_set_commands`; IT

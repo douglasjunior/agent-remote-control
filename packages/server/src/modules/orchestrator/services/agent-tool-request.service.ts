@@ -61,6 +61,8 @@ export class AgentToolRequestService {
         return this.projectCreate(args);
       case 'project_set_commands':
         return this.projectSetCommands(args);
+      case 'preview_show':
+        return this.previewShow(args);
       default:
         return this.skillWrite(args);
     }
@@ -150,6 +152,17 @@ export class AgentToolRequestService {
   private projectSetCommands(args: Args): AgentRequest {
     const project = this.required(args, 'project').trim();
     return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => this.optional(args, key)) };
+  }
+
+  private previewShow(args: Args): AgentRequest {
+    const project = this.optional(args, 'project')?.trim() || undefined;
+    const rawTask = this.optional(args, 'task')?.trim() || undefined;
+    if ((project === undefined) === (rawTask === undefined)) {
+      throw new InvalidArgument('Pass either project or task, not both.');
+    }
+    return rawTask !== undefined
+      ? { kind: 'preview_show', task: normalizeArtifactId(rawTask) }
+      : { kind: 'preview_show', project };
   }
 
   private commonFields(args: Args): {

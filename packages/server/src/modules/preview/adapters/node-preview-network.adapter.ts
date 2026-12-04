@@ -8,14 +8,25 @@ const PROBE_TIMEOUT_MS = 1_000;
 
 @Injectable()
 export class NodePreviewNetworkAdapter implements IPreviewNetworkPort {
-  findFreePort(): Promise<number> {
+  async findFreePort(preferredPort?: number): Promise<number> {
+    if (preferredPort !== undefined && preferredPort > 0) {
+      try {
+        return await this.bindPort(preferredPort);
+      } catch {
+        // Preferred port is taken or unavailable; fall back to any free port.
+      }
+    }
+    return this.bindPort(0);
+  }
+
+  private bindPort(port: number): Promise<number> {
     return new Promise((resolve, reject) => {
       const server = createServer();
       server.once('error', reject);
-      server.listen(0, PREVIEW_HOST, () => {
+      server.listen(port, PREVIEW_HOST, () => {
         const address = server.address();
-        const port = typeof address === 'object' && address !== null ? address.port : 0;
-        server.close(() => resolve(port));
+        const bound = typeof address === 'object' && address !== null ? address.port : 0;
+        server.close(() => resolve(bound));
       });
     });
   }

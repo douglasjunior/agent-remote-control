@@ -13,6 +13,7 @@ export const AGENT_TOOL_NAMES = [
   'skill_write',
   'project_create',
   'project_set_commands',
+  'preview_show',
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

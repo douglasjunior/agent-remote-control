@@ -19,14 +19,15 @@ export const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows pr
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
  * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network.
  */
-export function RemotePreview({ id, conversationId, projects, tasks }: {
+export function RemotePreview({ id, conversationId, projects, tasks, defaultProject }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
+  readonly defaultProject: string | null;
 }) {
   const host = usePreviewHost(true);
-  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks);
+  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
   const { view, refusal, start, stop, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.host !== null);
@@ -59,7 +60,7 @@ export function RemotePreview({ id, conversationId, projects, tasks }: {
       {host.status === 'loading' && <Loading text="Checking the server…" />}
       {host.status === 'failed' && <Notice>{HOST_FAILED_NOTICE}</Notice>}
       {host.status === 'ready' && host.host === null && <Notice>{NOT_SET_UP_NOTICE}</Notice>}
-      {host.status === 'ready' && host.host !== null && choice === null && <Notice>There is no project yet. Create one from the home screen to preview it here.</Notice>}
+      {host.status === 'ready' && host.host !== null && choice === null && <Notice>No app yet</Notice>}
       {host.status === 'ready' && host.host !== null && choice !== null && (
         <>
           {starting && <Loading text={view?.phase === 'setup' ? 'Installing dependencies…' : mode === 'bundled' ? 'Building the project…' : 'Starting the dev server…'} />}

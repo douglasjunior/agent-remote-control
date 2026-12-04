@@ -7,7 +7,9 @@ import { GitTaskFoldersAdapter } from './adapters/git-task-folders.adapter.js';
 import { LocalWorkspaceFileSearchAdapter } from './adapters/local-workspace-file-search.adapter.js';
 import { LocalWorkspaceUploadAdapter } from './adapters/local-workspace-upload.adapter.js';
 import { LocalWorkspaceAdapter } from './adapters/local-workspace.adapter.js';
+import { NodeFolderWatchAdapter } from './adapters/node-folder-watch.adapter.js';
 import { NodeWorkspaceCommandAdapter } from './adapters/node-workspace-command.adapter.js';
+import { IFolderWatchPort } from './ports/folder-watch.port.js';
 import { ITaskFoldersPort } from './ports/task-folders.port.js';
 import { IWorkspaceCommandPort } from './ports/workspace-command.port.js';
 import { IWorkspaceFileSearchPort } from './ports/workspace-file-search.port.js';
@@ -39,8 +41,12 @@ import { ProjectTaskFolderConfigService } from './services/project-task-folder-c
       provide: ITaskFoldersPort,
       useClass: GitTaskFoldersAdapter,
     },
+    {
+      provide: IFolderWatchPort,
+      useClass: NodeFolderWatchAdapter,
+    },
     ProjectTaskFolderConfigService,
   ],
-  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort, ITaskFoldersPort],
+  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort, ITaskFoldersPort, IFolderWatchPort],
 })
 export class WorkspaceModule {}

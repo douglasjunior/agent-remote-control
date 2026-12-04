@@ -102,6 +102,9 @@ export function usePreviewTasks(conversationId: string, active: boolean, refresh
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'preview.targets' && event.conversationId === conversationId) {
       setTaskIds(event.taskIds);
+    } else if (event.type === 'preview.focus' && event.conversationId === conversationId && event.target.task !== undefined) {
+      const taskId = event.target.task.taskId;
+      setTaskIds(current => (current.includes(taskId) ? current : [...current, taskId]));
     }
   }), [connection, conversationId]);
 

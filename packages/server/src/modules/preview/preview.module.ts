@@ -11,14 +11,17 @@ import { NodePreviewNetworkAdapter } from './adapters/node-preview-network.adapt
 import { NodePreviewUpstreamAdapter } from './adapters/node-preview-upstream.adapter.js';
 import { ShellPreviewProcessAdapter } from './adapters/shell-preview-process.adapter.js';
 import { IPreviewBundlePort } from './ports/preview-bundle.port.js';
+import { IPreviewFocusNotifierPort } from './ports/preview-focus-notifier.port.js';
 import { IPreviewNetworkPort } from './ports/preview-network.port.js';
 import { IPreviewProcessPort } from './ports/preview-process.port.js';
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
+import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
 import { PreviewSessionsService } from './services/preview-sessions.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
 import { GetPreviewUseCase } from './use-cases/get-preview.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
+import { ShowPreviewUseCase } from './use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
 import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
 
@@ -30,14 +33,25 @@ import { StopPreviewUseCase } from './use-cases/stop-preview.use-case.js';
     { provide: IPreviewNetworkPort, useClass: NodePreviewNetworkAdapter },
     { provide: IPreviewBundlePort, useClass: LocalPreviewBundleAdapter },
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
+    { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     PreviewSessionsService,
     PreviewTunnelService,
     PreviewTargetService,
     StartPreviewUseCase,
+    ShowPreviewUseCase,
     GetPreviewUseCase,
     StopPreviewUseCase,
     ListPreviewTasksUseCase,
   ],
-  exports: [PreviewSessionsService, PreviewTargetService, StartPreviewUseCase, GetPreviewUseCase, StopPreviewUseCase, ListPreviewTasksUseCase],
+  exports: [
+    IPreviewFocusNotifierPort,
+    PreviewSessionsService,
+    PreviewTargetService,
+    StartPreviewUseCase,
+    ShowPreviewUseCase,
+    GetPreviewUseCase,
+    StopPreviewUseCase,
+    ListPreviewTasksUseCase,
+  ],
 })
 export class PreviewModule {}

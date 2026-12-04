@@ -57,6 +57,29 @@ describe('NodePreviewNetworkAdapter', () => {
       await expect(adapter.findFreePort()).resolves.toBe(0);
     });
 
+    it('should reuse the preferred port when it is free', async () => {
+      server.address = () => ({ port: 5234 });
+
+      await expect(adapter.findFreePort(5234)).resolves.toBe(5234);
+      expect(server.listened).toEqual({ port: 5234, host: '127.0.0.1' });
+    });
+
+    it('should fall back to a free port when the preferred port is taken', async () => {
+      let attempt = 0;
+      server.listen = (port: number, host: string, callback: () => void) => {
+        attempt++;
+        if (attempt === 1) {
+          server.emit('error', new Error('EADDRINUSE'));
+          return;
+        }
+        server.listened = { port, host };
+        callback();
+      };
+
+      await expect(adapter.findFreePort(5234)).resolves.toBe(41_234);
+      expect(server.listened).toEqual({ port: 0, host: '127.0.0.1' });
+    });
+
     it('should fail when the server cannot listen', async () => {
       server.listen = () => {
         server.emit('error', new Error('EADDRNOTAVAIL'));

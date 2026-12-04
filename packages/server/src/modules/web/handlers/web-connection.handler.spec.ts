@@ -102,6 +102,7 @@ describe('WebConnectionHandler', () => {
       previewKit.sessions,
       previewKit.projectSettings,
       harness.registry,
+      previewKit.focusNotifier,
     );
     const projectNotifier = new StubProjectsChangeNotifierPort();
     const webProjects = new WebProjectsService(
