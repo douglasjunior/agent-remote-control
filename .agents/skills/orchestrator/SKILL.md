@@ -161,7 +161,9 @@ goes through `RunAgentRequestsUseCase.resolve`.
   arguments ignored, a list read from an array or a comma-separated string, unreadable input an `invalid` request)
   and runs through `RunAgentRequestsUseCase.executeOne`, so the access checks and messages are the tag's. The result
   is the request's body, flagged as an error when it failed. A tool the role was not given still runs and is refused
-  by those checks; a name outside the eight is `unknown_tool`.
+  by those checks; a name outside the ten is `unknown_tool`. `project_create` runs `CreateProjectFromTemplateUseCase`
+  with `runSetup: false` and returns the folder name, the template's `description` and a reminder to read the project's
+  `AGENTS.md`.
 - **Tools and instructions** (`AgentToolCatalogService`): each role gets the tools its `ArtifactAccess` allows, with
   schemas built from the catalog and that access, and its skill catalog in the `instructions`, whose first line stands
   alone. The tools are fast: nothing that waits for a person is a tool, so questions, `<delegate>`, `<attachment>` and

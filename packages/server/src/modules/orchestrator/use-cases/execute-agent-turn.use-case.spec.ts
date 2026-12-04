@@ -9,7 +9,7 @@ import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import type { InMemoryArtifactStoreFake } from '../../artifacts/testing/in-memory-artifact-store.fake.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
@@ -203,7 +203,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
     const projectSettings = new StubProjectSettingsPort();
-    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
     const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort);
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);

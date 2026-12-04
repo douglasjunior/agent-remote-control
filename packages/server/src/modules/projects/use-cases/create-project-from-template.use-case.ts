@@ -7,6 +7,7 @@ import { IProjectRepositoryPort } from '../ports/project-repository.port.js';
 import { IProjectSettingsPort } from '../ports/project-settings.port.js';
 import { IProjectSetupPort } from '../ports/project-setup.port.js';
 import { IProjectTemplatesPort } from '../ports/project-templates.port.js';
+import { IProjectsChangeNotifierPort } from '../ports/projects-change-notifier.port.js';
 import { projectSlug } from '../utils/project-slug.util.js';
 
 
@@ -29,6 +30,7 @@ export class CreateProjectFromTemplateUseCase {
     @Inject(IProjectRepositoryPort) private readonly repository: IProjectRepositoryPort,
     @Inject(IProjectSettingsPort) private readonly settings: IProjectSettingsPort,
     @Inject(IProjectSetupPort) private readonly setup: IProjectSetupPort,
+    @Inject(IProjectsChangeNotifierPort) private readonly notifier: IProjectsChangeNotifierPort,
   ) {}
 
   async execute(input: { readonly template: ProjectTemplateId; readonly name: string; readonly runSetup?: boolean }): Promise<CreateProjectResult> {
@@ -62,6 +64,7 @@ export class CreateProjectFromTemplateUseCase {
       return { ok: false, error: `The project could not be created: ${errorMessage(error)}` };
     }
     this.logger.log(`[Project Created] ${project} from ${template.id}`);
+    this.notifier.notify();
 
     if (input.runSetup === false) {
       return { ok: true, project };

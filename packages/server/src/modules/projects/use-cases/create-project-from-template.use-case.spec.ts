@@ -1,6 +1,6 @@
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';
 
 import { CreateProjectFromTemplateUseCase } from './create-project-from-template.use-case.js';
 
@@ -11,6 +11,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
   let repository: StubProjectRepositoryPort;
   let settings: StubProjectSettingsPort;
   let setup: StubProjectSetupPort;
+  let notifier: StubProjectsChangeNotifierPort;
   let useCase: CreateProjectFromTemplateUseCase;
 
   beforeEach(() => {
@@ -19,7 +20,8 @@ describe('CreateProjectFromTemplateUseCase', () => {
     repository = new StubProjectRepositoryPort();
     settings = new StubProjectSettingsPort();
     setup = new StubProjectSetupPort();
-    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, settings, setup);
+    notifier = new StubProjectsChangeNotifierPort();
+    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, settings, setup, notifier);
   });
 
   it('should copy the template, start the repository, keep the commands and run the setup', async () => {
@@ -37,13 +39,15 @@ describe('CreateProjectFromTemplateUseCase', () => {
       recordedBy: 'template',
     });
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
+    expect(notifier.notifications).toBe(1);
   });
 
-  it('should skip running setup when runSetup is false', async () => {
+  it('should skip running setup when runSetup is false and still notify', async () => {
     const result = await useCase.execute({ template: 'web-app', name: 'My Shop', runSetup: false });
 
     expect(result).toEqual({ ok: true, project: 'my-shop' });
     expect(setup.runs).toHaveLength(0);
+    expect(notifier.notifications).toBe(1);
   });
 
   it('should refuse a name without letters or numbers', async () => {
@@ -69,6 +73,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
     await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: false, error: 'The project could not be created: git init failed' });
     expect(templates.discarded).toEqual(['/workspaces/shop']);
     expect(setup.runs).toHaveLength(0);
+    expect(notifier.notifications).toBe(0);
   });
 
   it('should keep the project and report the output of a setup that fails', async () => {

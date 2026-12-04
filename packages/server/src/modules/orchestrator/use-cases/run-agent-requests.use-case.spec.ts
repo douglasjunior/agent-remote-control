@@ -4,7 +4,7 @@ import { describe, expect, it, rs } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
@@ -31,9 +31,10 @@ function setup(initialProjects: string[] = ['shop']) {
   const workspace = new StubWorkspacePort(initialProjects);
   const projectSettings = new StubProjectSettingsPort();
   const projectSetup = new StubProjectSetupPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup);
+  const notifier = new StubProjectsChangeNotifierPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
   const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
-  return { useCase, artifacts, workspace, projectSettings, projectSetup };
+  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier };
 }
 
 function setupSkills() {
@@ -41,7 +42,7 @@ function setupSkills() {
   const artifacts = createArtifactsService({ conversationId: CONVERSATION });
   const workspace = new StubWorkspacePort([]);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
   const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
   return { useCase, skills };
 }
@@ -250,7 +251,7 @@ describe('RunAgentRequestsUseCase', () => {
       const { artifacts, workspace, projectSettings } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
-      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
       const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace);
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
@@ -460,14 +461,16 @@ describe('RunAgentRequestsUseCase', () => {
 
   describe('projects', () => {
     it('should create a project from a template without running setup, and refuse unauthorized roles or invalid names', async () => {
-      const { useCase, projectSetup } = setup(['existing']);
+      const { useCase, projectSetup, notifier } = setup(['existing']);
 
       const created = (await useCase.execute([{ kind: 'project_create', name: 'My Shop', template: 'web-app' }], as('CEO'))).text;
       const duplicate = (await useCase.execute([{ kind: 'project_create', name: 'existing', template: 'web-app' }], as('GIT_OPS'))).text;
       const refused = (await useCase.execute([{ kind: 'project_create', name: 'Blog', template: 'web-app' }], as('DEVELOPER'))).text;
 
-      expect(created).toContain('<request_result request="project_create" name="my-shop" status="ok">\nCreated project "my-shop" from template "web-app".');
+      expect(created).toContain('<request_result request="project_create" name="my-shop" status="ok">\nCreated project "my-shop" from template "web-app". Working Vite, React 19');
+      expect(created).toContain('Read the project\'s AGENTS.md before planning work in it.');
       expect(projectSetup.runs).toHaveLength(0);
+      expect(notifier.notifications).toBe(1);
       expect(duplicate).toContain('<request_result request="project_create" name="existing" status="error">\nA project named "existing" already exists');
       expect(refused).toContain('<request_result request="project_create" name="Blog" status="error">\nYou cannot create projects from a template.');
     });

@@ -5,7 +5,7 @@ import { AgentRegistryService } from '../../agent-definitions/services/agent-reg
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
@@ -40,7 +40,7 @@ function setup() {
   skills.writers = ['CEO'];
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
   const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace);
   const toolSessions = createServedToolSessions();
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
@@ -234,12 +234,12 @@ describe('RunAgentToolUseCase', () => {
 
     await expect(useCase.execute(ceo, 'project_create', { name: 'New Shop' })).resolves.toEqual({
       status: 'done',
-      text: 'Created project "new-shop" from template "web-app".',
+      text: expect.stringContaining('Created project "new-shop" from template "web-app". Working Vite, React 19'),
       isError: false,
     });
     await expect(useCase.execute(ceo, 'project_create', { name: 'Another', template: 'web-app' })).resolves.toEqual({
       status: 'done',
-      text: 'Created project "another" from template "web-app".',
+      text: expect.stringContaining('Created project "another" from template "web-app".'),
       isError: false,
     });
     await expect(useCase.execute(ceo, 'project_create', { name: 'Bad', template: 'blog' })).resolves.toEqual({

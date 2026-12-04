@@ -125,7 +125,7 @@ Each area has a reference with the exact commands, events, limits and edge cases
 - **Questions**: `question.answer` with an option or a text (with attachments), the server closing questions
   (`closed: true`), and restoring questions and interrupted work after a restart (`work.resume`,
   `conversation.interrupted`). Read [references/questions.md](references/questions.md).
-- **Projects and previews**: `project.create`, which makes a project from a template (the `projects` skill), and `preview.get`, `preview.start`, `preview.stop`, `preview.rebuild` and `preview.targets`, which run the dev server or the build of a project or of one of its task folders (the `preview` skill).
+- **Projects and previews**: `project.create` (`WebProjectsService`), which makes a project from a template and replies with `project.result` while `WebProjectsService` broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification (the `projects` skill); and `preview.get`, `preview.start`, `preview.stop`, `preview.rebuild` and `preview.targets`, which run the dev server or the build of a project or of one of its task folders (the `preview` skill).
 - **Board**: the `artifacts.*`/`artifact.*` commands over `IArtifactsPort` acting as the web user, the
   `artifact.result` answers, the `artifact.updated`/`artifact.deleted` broadcasts and `projects.list`. Read
   [references/board.md](references/board.md).

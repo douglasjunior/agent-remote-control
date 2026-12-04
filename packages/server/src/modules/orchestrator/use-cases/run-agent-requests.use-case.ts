@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
 import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
 import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
@@ -242,7 +243,11 @@ export class RunAgentRequestsUseCase {
     }
     const result = await this.projects.execute({ name, template, runSetup: false });
     return result.ok
-      ? { request: 'project_create', name: result.project, body: `Created project "${result.project}" from template "${template}".` }
+      ? {
+        request: 'project_create',
+        name: result.project,
+        body: `Created project "${result.project}" from template "${template}". ${PROJECT_TEMPLATES[template].description} Read the project's AGENTS.md before planning work in it.`,
+      }
       : { request: 'project_create', name, failed: true, body: result.error };
   }
 

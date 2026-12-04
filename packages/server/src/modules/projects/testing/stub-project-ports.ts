@@ -4,6 +4,7 @@ import type { IProjectRepositoryPort } from '../ports/project-repository.port.js
 import type { IProjectSettingsPort } from '../ports/project-settings.port.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 import type { IProjectTemplatesPort } from '../ports/project-templates.port.js';
+import type { IProjectsChangeNotifierPort, ProjectsChangeListener } from '../ports/projects-change-notifier.port.js';
 
 
 export class StubProjectTemplatesPort implements IProjectTemplatesPort {
@@ -54,5 +55,27 @@ export class StubProjectSettingsPort implements IProjectSettingsPort {
 
   async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
     this.byProject.set(project, { ...await this.get(project), ...change });
+  }
+}
+
+export class StubProjectsChangeNotifierPort implements IProjectsChangeNotifierPort {
+  notifications = 0;
+  private readonly listeners = new Set<ProjectsChangeListener>();
+  private readonly pending: Promise<void>[] = [];
+
+  onChange(listener: ProjectsChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  notify(): void {
+    this.notifications++;
+    for (const listener of this.listeners) {
+      this.pending.push(Promise.resolve().then(() => listener()));
+    }
+  }
+
+  async flush(): Promise<void> {
+    await Promise.all(this.pending.splice(0));
   }
 }

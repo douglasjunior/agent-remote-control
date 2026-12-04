@@ -28,7 +28,7 @@ tool, a schema or the instructions.
 | `skill_read` | every role | `names` (required) |
 | `skill_list` | `writesSkills` | none |
 | `skill_write` | `writesSkills` | `name`, `description`, `roles` (enum of the registry roles) and `content`, all required |
-| `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`) |
+| `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`); returns the folder name, template description and `AGENTS.md` reminder |
 | `project_set_commands` | `projects.setCommands` (GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` (required), `setup_command`, `dev_command`, `build_command`, `output_dir`, `working_dir` (`"none"` clears; `"."` clears `working_dir`) |
 
 With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, its update with `title`, `status`, `parent`, `project`, `depends_on`,

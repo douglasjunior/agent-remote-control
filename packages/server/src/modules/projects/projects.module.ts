@@ -11,6 +11,8 @@ import { IProjectRepositoryPort } from './ports/project-repository.port.js';
 import { IProjectSettingsPort } from './ports/project-settings.port.js';
 import { IProjectSetupPort } from './ports/project-setup.port.js';
 import { IProjectTemplatesPort } from './ports/project-templates.port.js';
+import { IProjectsChangeNotifierPort } from './ports/projects-change-notifier.port.js';
+import { ProjectsChangeNotifierService } from './services/projects-change-notifier.service.js';
 import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-from-template.use-case.js';
 
 
@@ -21,8 +23,9 @@ import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-fro
     { provide: IProjectRepositoryPort, useClass: GitProjectRepositoryAdapter },
     { provide: IProjectSetupPort, useClass: ShellProjectSetupAdapter },
     { provide: IProjectSettingsPort, useClass: SqliteProjectSettingsAdapter },
+    { provide: IProjectsChangeNotifierPort, useClass: ProjectsChangeNotifierService },
     CreateProjectFromTemplateUseCase,
   ],
-  exports: [IProjectSettingsPort, CreateProjectFromTemplateUseCase],
+  exports: [IProjectSettingsPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase],
 })
 export class ProjectsModule {}

@@ -12,7 +12,7 @@ import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
@@ -103,6 +103,14 @@ describe('WebConnectionHandler', () => {
       previewKit.projectSettings,
       harness.registry,
     );
+    const projectNotifier = new StubProjectsChangeNotifierPort();
+    const webProjects = new WebProjectsService(
+      new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), new StubProjectSettingsPort(), new StubProjectSetupPort(), projectNotifier),
+      workspace,
+      harness.registry,
+      projectNotifier,
+    );
+    webProjects.onModuleInit();
     handler = new WebConnectionHandler(
       transport,
       store,
@@ -139,11 +147,7 @@ describe('WebConnectionHandler', () => {
       new RemoteLinkService(remoteIdentity, accessToken),
       new ListPendingQuestionsUseCase(events, store),
       push.service,
-      new WebProjectsService(
-        new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), new StubProjectSettingsPort(), new StubProjectSetupPort()),
-        workspace,
-        harness.registry,
-      ),
+      webProjects,
       previews,
     );
     handler.onModuleInit();
@@ -411,8 +415,8 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([
-        { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
         { type: 'projects.list', projects: [] },
+        { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
       ]);
     });
 

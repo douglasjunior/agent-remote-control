@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
@@ -26,7 +26,7 @@ function setup() {
   const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService());
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
   const requests = new RunAgentRequestsUseCase(
     createArtifactsService({ conversationId: 'c1' }).service,
     registry,

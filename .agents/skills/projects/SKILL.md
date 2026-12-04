@@ -21,8 +21,8 @@ uses for it (`projects.list`, an artifact's `projectName`).
 ## Templates
 
 - `PROJECT_TEMPLATES` (`constants/project-templates.constant.ts`) is keyed by `PROJECT_TEMPLATE_IDS` of the protocol
-  (`project.ts`) and gives each template its `folder`, `setupCommand`, `devCommand`, `buildCommand` and `outputDir`. `web-app` sets
-  `pnpm install`, `pnpm dev -- --host 127.0.0.1 --port {port} --strictPort`, `pnpm build` and `dist`.
+  (`project.ts`) and gives each template its `folder`, `setupCommand`, `devCommand`, `buildCommand`, `outputDir` and `description`. `web-app` sets
+  `pnpm install`, `pnpm dev -- --host 127.0.0.1 --port {port} --strictPort`, `pnpm build` and `dist`, and describes its Vite/React/Tailwind/shadcn/Vitest skeleton.
 - `LocalProjectTemplatesAdapter` (`IProjectTemplatesPort`) resolves `packages/server/templates` four levels above
   itself, which is the same place from `src/` and from the built `dist/`, where the Docker image copies the
   templates beside `dist`. It copies without `node_modules`, `dist`, `.git` and `*.tsbuildinfo`, and refuses a file that
@@ -43,7 +43,8 @@ uses for it (`projects.list`, an artifact's `projectName`).
    already have, and commits everything once with `commit.gpgsign` off. The commit or the settings write failing
    removes the folder.
 4. The project settings are saved with the template's commands (`workingDir: null`, `recordedBy: 'template'`).
-5. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder, with `CI=true`
+5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.
+6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder, with `CI=true`
    and a 10 minute limit. A failure does not remove the project: the result is `{ ok: true, project, setupError }` with the
    end of the output, and the command stays in the settings to run again.
 
@@ -61,13 +62,12 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 - `buildCommand` and `outputDir` are what the bundled preview builds and serves: the folder, relative to `workingDir` (or the project root), that the
   build writes. A template, the user, or an agent with `setCommands` sets them.
 - `workingDir` is the subfolder inside the project where preview commands run (`null` for the project root); `recordedBy` tracks who set them (`template`, `user`, or the agent role name).
-- The module exports `IProjectSettingsPort` and `CreateProjectFromTemplateUseCase`, so the preview, orchestrator and worktree work import `ProjectsModule`.
+- The module exports `IProjectSettingsPort`, `IProjectsChangeNotifierPort` and `CreateProjectFromTemplateUseCase`, so the preview, orchestrator, web and worktree work import `ProjectsModule`.
 
 ## Web channel and web app
 
 - `project.create { requestId, template, name }` (`WebProjectsService`) answers the requester with
-  `project.result { requestId, ok, project | error, setupError? }` and, on success, broadcasts `projects.list` to
-  every connection. The command is logged by type.
+  `project.result { requestId, ok, project | error, setupError? }`. `WebProjectsService` broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification. The command is logged by type.
 - `NewProjectDialog` (`components/projects/`), opened by the "New project" button of the home screen, picks the template
   (radio buttons) and takes the name, shows "Creating…" until the result, keeps the reason under the name when refused,
   and toasts the outcome (a warning with the setup output when `setupError` is set).
