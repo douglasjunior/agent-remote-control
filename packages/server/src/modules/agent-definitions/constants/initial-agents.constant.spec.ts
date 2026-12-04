@@ -132,17 +132,17 @@ describe('initial-agents.constant', () => {
       expect(definitionOf('GIT_OPS').delegation.worktree).toBeUndefined();
     });
 
-    it('should design in or out of a project in a worktree of its own, since the prototype changes files', () => {
+    it('should design read-only in or out of a project, delivering specification only on the board', () => {
       const designer = definitionOf('UX_DESIGNER');
 
-      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design', worktree: 'design' });
+      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'design' });
       expect(designer.artifacts).toEqual({
         scope: 'tree',
         sections: ['ux_design', 'flows', 'acceptance_criteria', 'open_questions', 'pending_decisions'],
         fields: ['refinement'],
       });
       expect(designer.description).toContain('after its business refinement and before its technical planning');
-      expect(designer.description).toContain('never merged');
+      expect(designer.description).toContain('writes no code and changes no files in the project');
     });
 
     it('should let the CEO delegate to the IT support agent only on the user\'s decision, with no board and no project required', () => {

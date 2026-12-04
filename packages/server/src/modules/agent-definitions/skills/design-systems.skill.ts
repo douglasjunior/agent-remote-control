@@ -37,5 +37,5 @@ Create the smallest one that covers the work, as CSS custom properties (and the 
 - Component variants named by intent (\`destructive\`, \`subtle\`), sizes by a shared scale (\`sm md lg\`).
 
 ## Record the Decisions
-In the \`ux_design\` section: the tokens used and added with their values per theme, the components reused, the variants or components added and why nothing existing fitted, and every place the design departs from the system on purpose. The developer must be able to implement the design without opening the prototype's styles.`,
+In the \`ux_design\` section: the tokens used and added with their values per theme, the components reused, the variants or components added and why nothing existing fitted, and every place the design departs from the system on purpose. The developer must be able to implement the design straight from the \`ux_design\` section.`,
 };

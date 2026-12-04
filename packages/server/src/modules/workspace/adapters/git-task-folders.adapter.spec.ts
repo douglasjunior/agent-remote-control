@@ -128,17 +128,6 @@ describe('GitTaskFoldersAdapter', () => {
       expect(readFileSync(join(folder.path, 'tip.txt'), 'utf8')).toBe('tip.txt');
     });
 
-    it('should create the branch from the base the request names', async () => {
-      git(project('shop'), 'branch', 'develop');
-      git(project('shop'), 'worktree', 'add', '-q', join(base, 'elsewhere'), 'develop');
-      commitFile(join(base, 'elsewhere'), 'develop.txt');
-      git(project('shop'), 'worktree', 'remove', join(base, 'elsewhere'));
-
-      const folder = await adapter.prepare(request({ baseBranch: 'develop' }));
-
-      expect(existsSync(join(folder.path, 'develop.txt'))).toBe(true);
-    });
-
     it('should start from the remote branch of the same name when the clone has no local one', async () => {
       addRemote(project('shop'), join(base, 'remote.git'));
       git(project('shop'), 'branch', 'feat/t-3-login');
@@ -148,25 +137,6 @@ describe('GitTaskFoldersAdapter', () => {
       const folder = await adapter.prepare(request());
 
       expect(git(folder.path, 'rev-parse', '--abbrev-ref', '@{upstream}').trim()).toBe('origin/feat/t-3-login');
-    });
-
-    it('should start from a base that only the remote has', async () => {
-      addRemote(project('shop'), join(base, 'remote.git'));
-      git(project('shop'), 'branch', 'release');
-      git(project('shop'), 'push', '-q', 'origin', 'release');
-      git(project('shop'), 'branch', '-D', 'release');
-
-      const folder = await adapter.prepare(request({ baseBranch: 'release' }));
-
-      expect(git(folder.path, 'branch', '--show-current').trim()).toBe('feat/t-3-login');
-    });
-
-    it('should fail on a base that does not exist and leave nothing behind', async () => {
-      await expect(adapter.prepare(request({ baseBranch: 'nope' }))).rejects.toThrow('Base branch "nope" does not exist in repository ".".');
-
-      expect(await adapter.exists('c1', 'T-3')).toBe(false);
-      expect(branches(project('shop'))).toEqual(['main']);
-      expect(git(project('shop'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
     });
 
     it('should fail on a branch git refuses and on a branch another worktree holds', async () => {
@@ -258,6 +228,53 @@ describe('GitTaskFoldersAdapter', () => {
 
       expect(released.released).toBe(true);
       expect(existsSync(folder.path)).toBe(false);
+    });
+
+    it('should write OS junk excludes to info/exclude idempotently', async () => {
+      await adapter.prepare(request());
+      await adapter.prepare(request({ name: 'T-4', branch: 'feat/t-4' }));
+
+      const exclude = readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8');
+      expect(exclude).toContain('.DS_Store\nThumbs.db\ndesktop.ini\n');
+      expect(exclude.match(/\.DS_Store/g)).toHaveLength(1);
+    });
+
+    it('should release a folder with OS junk and ignored files and delete its merged branch', async () => {
+      addRemote(project('shop'), join(base, 'remote.git'));
+      writeFileSync(join(project('shop'), '.gitignore'), 'node_modules\n');
+      git(project('shop'), 'add', '.gitignore');
+      git(project('shop'), 'commit', '-q', '-m', 'ignore node_modules');
+      git(project('shop'), 'push', '-q', 'origin', 'main');
+
+      const folder = await adapter.prepare(request());
+      writeFileSync(join(folder.path, '.DS_Store'), 'junk');
+      writeFileSync(join(folder.path, 'Thumbs.db'), 'junk');
+      writeFileSync(join(folder.path, 'desktop.ini'), 'junk');
+      mkdirSync(join(folder.path, 'node_modules', 'pkg'), { recursive: true });
+      writeFileSync(join(folder.path, 'node_modules', 'pkg', 'index.js'), 'module.exports = 1;');
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released).toEqual({ released: true, kept: [], deletedBranches: ['feat/t-3-login'] });
+      expect(existsSync(folder.path)).toBe(false);
+      expect(branches(project('shop'))).toEqual(['main']);
+    });
+
+    it('should keep the folder when git status or worktree remove fails', async () => {
+      const folder = await adapter.prepare(request());
+      commands.failing = ['status --porcelain'];
+
+      const statusFailed = await adapter.release('c1', 'T-3');
+
+      expect(statusFailed).toEqual({ released: false, kept: ['.: status --porcelain failed'], deletedBranches: [] });
+      expect(existsSync(folder.path)).toBe(true);
+
+      commands.failing = ['worktree remove'];
+
+      const removeFailed = await adapter.release('c1', 'T-3');
+
+      expect(removeFailed).toEqual({ released: false, kept: ['.: worktree remove failed'], deletedBranches: [] });
+      expect(existsSync(folder.path)).toBe(true);
     });
 
     it('should never force the removal of a worktree with uncommitted work', async () => {
@@ -402,28 +419,29 @@ describe('GitTaskFoldersAdapter', () => {
     });
 
     it('should roll every worktree and branch back when one repository fails', async () => {
-      git(project('shop/repositories/api'), 'branch', 'develop');
+      git(project('shop/repositories/web'), 'worktree', 'add', '-q', '-b', 'feat/t-3-login', join(base, 'busy-web'));
 
-      await expect(adapter.prepare(request({ baseBranch: 'develop' }))).rejects.toThrow('does not exist in repository "repositories/web"');
+      await expect(adapter.prepare(request())).rejects.toThrow('already');
 
       expect(await adapter.exists('c1', 'T-3')).toBe(false);
-      expect(branches(project('shop/repositories/api'))).toEqual(['develop', 'main']);
+      expect(branches(project('shop/repositories/api'))).toEqual(['main']);
       expect(git(project('shop/repositories/api'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
     });
 
     it('should report the failure of the repository even when the rollback cannot remove a worktree or its branch', async () => {
-      git(project('shop/repositories/api'), 'branch', 'develop');
+      git(project('shop/repositories/web'), 'worktree', 'add', '-q', '-b', 'feat/t-3-login', join(base, 'busy-web'));
       commands.failing = ['worktree remove', 'branch -D'];
 
-      await expect(adapter.prepare(request({ baseBranch: 'develop' }))).rejects.toThrow('does not exist in repository "repositories/web"');
+      await expect(adapter.prepare(request())).rejects.toThrow('already');
 
       expect(branches(project('shop/repositories/api'))).toContain('feat/t-3-login');
     });
 
     it('should keep a folder that already existed when an extension fails', async () => {
       await adapter.prepare(request({ repositories: ['repositories/api'] }));
+      git(project('shop/repositories/web'), 'worktree', 'add', '-q', '-b', 'feat/t-3-login', join(base, 'busy-web'));
 
-      await expect(adapter.extend(request({ baseBranch: 'develop' }), 'repositories/web')).rejects.toThrow('develop');
+      await expect(adapter.extend(request(), 'repositories/web')).rejects.toThrow('already');
 
       expect(await adapter.exists('c1', 'T-3')).toBe(true);
     });
@@ -454,7 +472,7 @@ describe('GitTaskFoldersAdapter', () => {
       expect(folder.repositories).toEqual(['.', 'repositories/api']);
       expect(git(join(folder.path, 'repositories', 'api'), 'branch', '--show-current').trim()).toBe('feat/t-3-login');
       expect(git(folder.path, 'status', '--porcelain')).toBe('');
-      expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8')).toBe('# local excludes\n/repositories/api\n');
+      expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8')).toBe('# local excludes\n.DS_Store\nThumbs.db\ndesktop.ini\n/repositories/api\n');
     });
 
     it('should not repeat an exclusion it already wrote', async () => {
@@ -469,7 +487,7 @@ describe('GitTaskFoldersAdapter', () => {
 
       await adapter.prepare(request());
 
-      expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8')).toBe('/repositories/api\n');
+      expect(readFileSync(join(project('shop'), '.git', 'info', 'exclude'), 'utf8')).toBe('.DS_Store\nThumbs.db\ndesktop.ini\n/repositories/api\n');
     });
 
     it('should create the outer worktree first when only the inner repository is asked for', async () => {
@@ -505,7 +523,7 @@ describe('GitTaskFoldersAdapter', () => {
 
   describe('resolvePath', () => {
     it('should place a folder under the hidden worktrees folder of the workspace', () => {
-      expect(adapter.resolvePath('c1', 'conversation')).toBe(join(base, '.worktrees', 'c1', 'conversation'));
+      expect(adapter.resolvePath('c1', 'T-1')).toBe(join(base, '.worktrees', 'c1', 'T-1'));
     });
 
     it.each([['..', 'T-1'], ['c1', '../x'], ['c1', 'a/b'], ['c1', '.'], ['', 'T-1']])('should refuse the names %s and %s', (conversationId, name) => {

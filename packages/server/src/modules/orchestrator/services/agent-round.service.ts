@@ -271,7 +271,7 @@ export class AgentRoundService {
       await this.bindAgentSession(latest, {
         ...key,
         sessionId: currentSessionId,
-        ...(agentPort.keepsSessionDirectory && { cwd: workspacePath }),
+        cwd: workspacePath,
         ...(unanswered && { unanswered }),
       });
     }
@@ -288,16 +288,16 @@ export class AgentRoundService {
 
   /**
    * A stored session is not loaded when its folder is gone, since an agent may then carry on in the user's home
-   * directory without saying so, nor when the agent keeps the directory a session was created in and that is another
-   * one: the key then gets a new session.
+   * directory without saying so, when its recorded folder differs from the folder asked for (as when a feature's
+   * projects changed), or when the agent keeps the directory a session was created in and the binding lacks one.
    */
   private async canLoad(agentPort: IAgentPort, workspacePath: string, stored: AgentSession): Promise<boolean> {
     if (!await this.workspacePort.directoryExists(workspacePath)) {
       this.logger.log(`[Agent Session Not Resumed] AgentSession=${stored.sessionId}, the folder ${workspacePath} does not exist`);
       return false;
     }
-    if (agentPort.keepsSessionDirectory && stored.cwd !== workspacePath) {
-      this.logger.log(`[Agent Session Not Resumed] AgentSession=${stored.sessionId}, it was created in ${stored.cwd ?? 'another folder'} and the agent keeps it there`);
+    if ((stored.cwd !== undefined || agentPort.keepsSessionDirectory) && stored.cwd !== workspacePath) {
+      this.logger.log(`[Agent Session Not Resumed] AgentSession=${stored.sessionId}, it was created in ${stored.cwd ?? 'another folder'}, not ${workspacePath}`);
       return false;
     }
     return true;

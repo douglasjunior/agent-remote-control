@@ -31,21 +31,21 @@ describe('ReleaseTaskFoldersUseCase', () => {
     useCase.onModuleDestroy();
   });
 
-  it.each(['done', 'cancelled'] as const)('should release the folders of a task once it is %s', async (status) => {
+  it.each(['done', 'cancelled'] as const)('should release the folder of a task once it is %s', async (status) => {
     await artifacts.update(CONVERSATION, 'T-1', { status }, USER);
     await useCase.settled();
 
-    expect(taskFolders.released).toEqual(['conv-1/T-1', 'conv-1/T-1-design']);
+    expect(taskFolders.released).toEqual(['conv-1/T-1']);
   });
 
-  it('should release the folders of a task removed from the board', async () => {
+  it('should release the folder of a task removed from the board', async () => {
     await artifacts.remove(CONVERSATION, 'T-1', USER);
     await useCase.settled();
 
-    expect(taskFolders.released).toEqual(['conv-1/T-1', 'conv-1/T-1-design']);
+    expect(taskFolders.released).toEqual(['conv-1/T-1']);
   });
 
-  it('should leave the folders of a task that is still open, of a feature, and of a task an agent holds', async () => {
+  it('should leave the folder of a task that is still open, of a feature, and of a task an agent holds', async () => {
     await artifacts.update(CONVERSATION, 'T-1', { status: 'changes_requested' }, USER);
     await artifacts.update(CONVERSATION, 'F-1', { status: 'done' }, USER);
     await artifacts.assign(CONVERSATION, 'T-1', { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'd-1' });
@@ -55,26 +55,25 @@ describe('ReleaseTaskFoldersUseCase', () => {
     expect(taskFolders.released).toEqual([]);
   });
 
-  it('should release the folders of a task once the agent holding it lets go', async () => {
+  it('should release the folder of a task once the agent holding it lets go', async () => {
     await artifacts.assign(CONVERSATION, 'T-1', { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'd-1' });
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
     await artifacts.release(CONVERSATION, 'T-1', 'd-1', 'finished');
     await useCase.settled();
 
-    expect(taskFolders.released).toEqual(['conv-1/T-1', 'conv-1/T-1-design']);
+    expect(taskFolders.released).toEqual(['conv-1/T-1']);
   });
 
-  it('should keep going when a folder cannot be released, or stays because of uncommitted work', async () => {
+  it('should keep going when a folder cannot be released', async () => {
     taskFolders.failRelease = new Error('lock timed out');
-    taskFolders.releaseResult = { released: false, kept: ['.: contains modified or untracked files'], deletedBranches: [] };
 
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
     await useCase.settled();
 
-    expect(taskFolders.released).toEqual(['conv-1/T-1-design']);
+    expect(taskFolders.released).toEqual([]);
   });
 
-  it('should release the folders again on a later change of the task, which retries what stayed', async () => {
+  it('should release the folder again on a later change of the task, which retries what stayed', async () => {
     taskFolders.releaseResult = { released: false, kept: ['.: contains modified or untracked files'], deletedBranches: [] };
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
     taskFolders.releaseResult = { released: true, kept: [], deletedBranches: ['feat/t-1-login'] };
@@ -82,7 +81,7 @@ describe('ReleaseTaskFoldersUseCase', () => {
     await artifacts.comment(CONVERSATION, 'T-1', 'Cleaned up.', USER);
     await useCase.settled();
 
-    expect(taskFolders.released).toEqual(['conv-1/T-1', 'conv-1/T-1-design', 'conv-1/T-1', 'conv-1/T-1-design']);
+    expect(taskFolders.released).toEqual(['conv-1/T-1', 'conv-1/T-1']);
   });
 
   it('should stop listening when the module is destroyed', async () => {

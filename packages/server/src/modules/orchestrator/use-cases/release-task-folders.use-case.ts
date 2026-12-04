@@ -7,9 +7,9 @@ import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 
 
 /**
- * Releases the folders of a task once it is done or cancelled, or removed from the board: its working tree, and the
- * prototype folder of its designer. Uncommitted work keeps a folder in place, which a later change of the task tries
- * again. A task an agent still holds keeps its folders until that agent lets go.
+ * Releases the task folder of a task once it is done or cancelled, or removed from the board. Uncommitted work keeps a
+ * folder in place, which a later change of the task tries again. A task an agent still holds keeps its folder until
+ * that agent lets go.
  */
 @Injectable()
 export class ReleaseTaskFoldersUseCase implements OnModuleInit, OnModuleDestroy {
@@ -43,17 +43,15 @@ export class ReleaseTaskFoldersUseCase implements OnModuleInit, OnModuleDestroy 
       return;
     }
     const id = gone ? event.id : event.artifact.id;
-    for (const name of [id, `${id}-design`]) {
-      try {
-        const released = await this.taskFolders.release(event.conversationId, name);
-        if (released.kept.length > 0) {
-          this.logger.warn(`[Task Folder Kept] Conversation=${event.conversationId}, Folder=${name}: ${released.kept.join('; ')}`);
-        } else if (released.deletedBranches.length > 0) {
-          this.logger.log(`[Task Folder Released] Conversation=${event.conversationId}, Folder=${name}, DeletedBranches=${released.deletedBranches.join(', ')}`);
-        }
-      } catch (error) {
-        this.logger.error(`[Task Folder Release Failed] Conversation=${event.conversationId}, Folder=${name}: ${error instanceof Error ? error.message : String(error)}`);
+    try {
+      const released = await this.taskFolders.release(event.conversationId, id);
+      if (released.kept.length > 0) {
+        this.logger.warn(`[Task Folder Kept] Conversation=${event.conversationId}, Folder=${id}: ${released.kept.join('; ')}`);
+      } else if (released.deletedBranches.length > 0) {
+        this.logger.log(`[Task Folder Released] Conversation=${event.conversationId}, Folder=${id}, DeletedBranches=${released.deletedBranches.join(', ')}`);
       }
+    } catch (error) {
+      this.logger.error(`[Task Folder Release Failed] Conversation=${event.conversationId}, Folder=${id}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

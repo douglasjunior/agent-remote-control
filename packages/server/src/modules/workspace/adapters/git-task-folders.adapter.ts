@@ -21,6 +21,7 @@ const SETUP_TIMEOUT_MS = 600_000;
 const FETCH_TIMEOUT_MS = 60_000;
 const OUTPUT_TAIL_CHARS = 600;
 const MAX_WORKTREE_DEPTH = 6;
+const OS_JUNK_EXCLUDES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'] as const;
 
 type CreatedWorktree = {
   readonly clone: string;
@@ -128,7 +129,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
           continue;
         }
         await mkdir(dirname(destination), { recursive: true });
-        created.push(await this.addWorktree(join(projectPath, repository), destination, repository, this.nestedIn(repository, available), request));
+        created.push(await this.addWorktree(join(projectPath, repository), destination, this.nestedIn(repository, available), request));
       }
     } catch (error) {
       await this.rollback(created, root, rootExisted);
@@ -158,48 +159,33 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
   private addWorktree(
     clone: string,
     destination: string,
-    repository: string,
     nested: readonly string[],
-    { branch, baseBranch }: TaskFolderRequest,
+    { branch }: TaskFolderRequest,
   ): Promise<CreatedWorktree> {
     return this.withCloneLock(clone, async () => {
       await this.git(clone, ['worktree', 'prune']);
-      await this.excludeNested(clone, nested);
+      await this.writeExcludes(clone, nested);
       if (await this.refExists(clone, `refs/heads/${branch}`)) {
         await this.git(clone, ['worktree', 'add', destination, branch]);
         return { clone, destination, branch, branchCreated: false };
       }
-      const start = await this.startPoint(clone, repository, branch, baseBranch);
+      const start = await this.startPoint(clone, branch);
       await this.git(clone, ['worktree', 'add', '-b', branch, destination, start]);
       return { clone, destination, branch, branchCreated: true };
     });
   }
 
-  /** The branch the remote has under the same name, else the named base, else the branch the clone has checked out. */
-  private async startPoint(clone: string, repository: string, branch: string, baseBranch: string | undefined): Promise<string> {
-    if (await this.refExists(clone, `refs/remotes/origin/${branch}`)) {
-      return `origin/${branch}`;
-    }
-    if (baseBranch === undefined) {
-      return 'HEAD';
-    }
-    for (const [reference, start] of [[`refs/heads/${baseBranch}`, baseBranch], [`refs/remotes/origin/${baseBranch}`, `origin/${baseBranch}`]] as const) {
-      if (await this.refExists(clone, reference)) {
-        return start;
-      }
-    }
-    throw new Error(`Base branch "${baseBranch}" does not exist in repository "${repository}".`);
+  /** The branch the remote has under the same name, else the branch the clone has checked out. */
+  private async startPoint(clone: string, branch: string): Promise<string> {
+    return await this.refExists(clone, `refs/remotes/origin/${branch}`) ? `origin/${branch}` : 'HEAD';
   }
 
-  /** The clones nested in a repository stay out of its status, for every worktree of it, without touching its `.gitignore`. */
-  private async excludeNested(clone: string, nested: readonly string[]): Promise<void> {
-    if (nested.length === 0) {
-      return;
-    }
+  /** OS junk and clones nested in a repository stay out of its status, for every worktree of it, without touching its `.gitignore`. */
+  private async writeExcludes(clone: string, nested: readonly string[]): Promise<void> {
     const file = join(clone, '.git', 'info', 'exclude');
     const current = await readFile(file, 'utf8').catch(() => '');
     const known = new Set(current.split('\n'));
-    const missing = nested.map(path => `/${path}`).filter(line => !known.has(line));
+    const missing = [...OS_JUNK_EXCLUDES, ...nested.map(path => `/${path}`)].filter(line => !known.has(line));
     if (missing.length > 0) {
       await mkdir(dirname(file), { recursive: true });
       await appendFile(file, `${current === '' || current.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`);
@@ -296,7 +282,14 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
   /** `undefined` once the worktree is gone, otherwise why git kept it. */
   private removeWorktree(clone: string, worktree: string): Promise<string | undefined> {
     return this.withCloneLock(clone, async () => {
-      const result = await this.commands.run(clone, 'git', ['worktree', 'remove', worktree]);
+      const status = await this.commands.run(worktree, 'git', ['status', '--porcelain']);
+      if (status.exitCode !== 0) {
+        return status.output.trim();
+      }
+      if (status.output.trim() !== '') {
+        return 'contains modified or untracked files';
+      }
+      const result = await this.commands.run(clone, 'git', ['worktree', 'remove', '--force', worktree]);
       return result.exitCode === 0 ? undefined : result.output.trim();
     });
   }

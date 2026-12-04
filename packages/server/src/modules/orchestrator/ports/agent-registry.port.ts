@@ -19,10 +19,9 @@ export interface DelegationContract {
   readonly readOnly?: true;
   /**
    * The agent works in a git worktree of its own instead of the project folder: `task` on the branch of the task, the
-   * working tree its developer, reviewer and tester share; `design` on a prototype branch of the task, or of the
-   * conversation when there is no task. Work on a feature stays at the workspaces root.
+   * working tree its developer, reviewer and tester share. Work on a feature stays out of task folders.
    */
-  readonly worktree?: 'task' | 'design';
+  readonly worktree?: 'task';
   /** Whether a delegation names the artifact the agent works on; absent, the agent takes none. */
   readonly artifact?: 'required' | 'optional';
   /** The delegated artifact must already have work to inspect: a linked pull request or a recorded branch. */

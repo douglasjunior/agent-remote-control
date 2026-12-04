@@ -43,7 +43,7 @@ function formatArtifactUse(agent: AgentDefinition): string {
     return 'Takes no artifact.';
   }
   const kind = agent.artifacts.scope === 'task' ? 'a task' : 'a task or a feature';
-  const where = agent.artifacts.scope === 'task' ? 'its project' : 'the project of a task, or from the workspaces root for a feature, where it changes files only in the feature\'s projects';
+  const where = agent.artifacts.scope === 'task' ? 'its project' : 'the project of a task or of a single-project feature, or from the workspaces root for a feature with several projects, where it changes files only in the feature\'s projects';
   const pullRequest = needsReviewableWork ? ' The task must already have work to inspect: a linked pull request or a recorded branch.' : '';
   return artifact === 'required'
     ? `Always works on ${kind} of the board and runs in ${where}.${pullRequest}`
@@ -52,7 +52,6 @@ function formatArtifactUse(agent: AgentDefinition): string {
 
 const WORKTREE_ACCESS = {
   task: 'Works in the folder of the task, a git worktree on the task\'s branch that its developer, reviewer and tester share, so the tasks of one project run side by side; only one of them works on a task at a time.',
-  design: 'Works in a git worktree of its own on a prototype branch (of the task, or of the conversation when there is none), so it runs beside the agents of other tasks. On a feature it works at the workspaces root and modifies the feature\'s project folders, where no other agent that modifies files may work at the same time.',
 } as const;
 
 function formatParallelTasks(agent: AgentDefinition): string {

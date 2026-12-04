@@ -86,11 +86,11 @@ export class DelegationValidatorService {
 
   /**
    * A delegation names the artifact its agent works on. A task's agent runs in the task's project: the folder may be
-   * left out, and a different one is a mistake. A feature's agent runs at the workspaces root and changes files in the
-   * feature's projects, which are its scope, so a folder is a mistake too. The artifact must be open, of a type the
-   * agent works on, in a status the agent takes, ready for it and with no agent of another role holding it, because an
-   * artifact is with one agent at a time. The agent receives the artifact in full, so the specification only names the
-   * step.
+   * left out, and a different one is a mistake. A feature's agent omits `project` too: with one project it runs in that
+   * project's folder, and with several it runs at the workspaces root with its projects as scope. The artifact must be
+   * open, of a type the agent works on, in a status the agent takes, ready for it and with no agent of another role
+   * holding it, because an artifact is with one agent at a time. The agent receives the artifact in full, so the
+   * specification only names the step.
    */
   private async applyArtifact(
     delegation: DelegationResult,
@@ -144,7 +144,10 @@ export class DelegationValidatorService {
     if (maxSpecChars > 0 && delegation.taskSpec.length > maxSpecChars && !this.redirects(conversationId, delegation)) {
       return { reason: `The specification of ${artifactId} has ${delegation.taskSpec.length} characters, and the limit with an artifact is ${maxSpecChars}. The agent receives ${artifactId} in full (its sections, branch, pull requests and comments), so say only what to do with it now. A fact the task lacks goes on it as a comment, where the agent reads it with the rest. Do not restate its sections.` };
     }
-    return contract.project && artifact.projectName ? { ...delegation, projectName: artifact.projectName } : delegation;
+    const resolvedProject = artifact.type === 'feature'
+      ? (artifact.projectNames.length === 1 ? artifact.projectNames[0] : undefined)
+      : artifact.projectName ?? undefined;
+    return contract.project && resolvedProject ? { ...delegation, projectName: resolvedProject } : delegation;
   }
 
   /** A project folder of the feature that left the workspaces root since it was linked is a place its agent cannot work in. */

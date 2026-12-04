@@ -55,8 +55,7 @@ responses, and every channel (web today, Discord later) reads and changes it thr
 - **Sections** (`ARTIFACT_SECTIONS`, titles in `ARTIFACT_SECTION_TITLES`): `overview`, `user_stories`, `scope`,
   `business_rules`, `flows`, `acceptance_criteria`, `test_cases`, `glossary`, `pending_decisions`,
   `open_questions`, `ux_design`, `technical_solution`, `implementation_notes`, `review_findings`, `test_report`. A section is Markdown; an
-  empty one is absent. `ux_design` holds the design of the work: the prototype branch and how to open it, the screens,
-  states and design decisions. `review_findings` holds the verdict and findings of the last review, whether of a pull request or of
+  empty one is absent. `ux_design` holds the design specification of the work: visual direction, screens, states, flows, copy, mockups and design decisions. `review_findings` holds the verdict and findings of the last review, whether of a pull request or of
   the task's branch reviewed locally, and `test_report` the verdict and results of the last practical test (QA), so whoever
   fixes the task finds them there.
 - **Creation**: a task that owes no refinement starts `ready` (a simple task straight to development); anything
@@ -159,15 +158,15 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
 - **Delegation**: `<delegate ... artifact="T-1">` (contract `artifact: 'required' | 'optional'`, plus `needsReviewableWork`)
   is validated before it starts: known artifact, a task for a `task` scope, not closed, in a status the role takes (its
   `statusFlow.from`), a pull request or a branch when required, no holder of another role, the scope (a task's agent runs in the
-  task's project, which the `project` attribute may leave out and another one is refused; a feature's agent runs at the workspaces root and
-  changes files only in the feature's projects, which must all exist, and the attribute is refused), and a specification within `DELEGATION_SPEC_MAX_CHARS`
+  task's project, which the `project` attribute may leave out and another one is refused; a feature's agent omits `project`, runs in its project folder for a single project or at the workspaces root for several and
+  changes files only in the feature's projects, which must all exist), and a specification within `DELEGATION_SPEC_MAX_CHARS`
   (no limit to redirect the agent of that role already working on that artifact, which receives only the new text).
   One artifact appears in one delegation per response. The delegate holds it from start to end (`assign`
   before the port is created, `release` in `finally` with `finished|failed|cancelled|replaced|stopped|stopped by the user`), starts from a
   `[DELEGATED_ARTIFACT]` block before the task, and is steered only when the artifact is the same. Each role keeps one session
   per task and coding agent: a session new to the task gets the full content, and a resumed one the facts (status,
   dependencies, refinements, holder, branch, pull requests) plus the sections changed and comments added since its own work
-  on the task ended, which its session binding records (the full content when it records none, and always for a feature). A feature's session is keyed to the workspaces root, so it survives changes to the feature's projects, and its block says which projects the agent may change.
+  on the task ended, which its session binding records (the full content when it records none, and always for a feature). A multi-project feature's session is keyed to the workspaces root (`projectName: null`) and a single-project feature's session to that project, and a stored session whose `cwd` differs from the delegation's resolved `cwd` starts a fresh session.
 - **Statuses of a delegated task**: the server moves them, as `system` history events (`DelegationStatusService` in the
   orchestrator). Once assigned, a task in one of the role's `statusFlow.from` takes its `statusFlow.start`, and the
   delegation works in that status; a task somewhere the role does not take (restored work skips the validator) is left

@@ -62,11 +62,11 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
   {
     role: 'UX_DESIGNER',
     name: 'UX/UI Designer Agent',
-    summary: 'Designs how the work looks and behaves: screens, states and a working prototype on a design branch, recorded on the board.',
+    summary: 'Designs how the work looks and behaves: flows, screens, states, copy and mockups recorded on the board.',
     description:
-      'Expert UX/UI designer for visual interfaces: visual direction, design tokens, screens and flows, every interaction state, responsive layouts, accessibility, motion and copy. Delegate to it work with screens or interactions whose look and flow are not settled, after its business refinement and before its technical planning, or with a project folder to explore a visual direction. It reads the product sections of the artifact and the design system the project already has, asks the user about the visual direction when it is open, and builds a working prototype on a design/<artifact id>-<slug> branch that is never merged: in the project\'s own stack, or as a self-contained HTML page for a new idea. It writes the ux_design section of the artifact (the branch and how to open it, the screens, states and design decisions), complements its flows and acceptance criteria, and sets its design refinement done. It does not implement the production feature. It answers with the ids it changed, the prototype branch and what the caller must decide next.',
+      'Expert UX/UI designer for visual interfaces: visual direction, design tokens, flows, screens and their states (empty, loading, error, success, partial, no permission), responsive layouts, accessibility, motion, copy and mockups. Delegate to it work with screens or interactions whose look and flow are not settled, after its business refinement and before its technical planning, or with a project folder to explore a visual direction. It reads the product sections of the artifact and the design system the project already has, asks the user about the visual direction when it is open, writes no code and changes no files in the project. It delivers the specification in the ux_design section of the artifact (flows, screens and states, copy, tokens/components and ASCII/text wireframes), complements its flows and acceptance criteria, and sets its design refinement done. It answers with the ids it changed and what the caller must decide next.',
     buildSystemPrompt: (_team, agentInterface) => buildUxDesignerSystemPrompt(agentInterface),
-    delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design', worktree: 'design' },
+    delegation: { project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'design' },
     artifacts: UX_DESIGNER_ARTIFACT_ACCESS,
     buildReentryNote: buildUxDesignerReentryNote,
   },

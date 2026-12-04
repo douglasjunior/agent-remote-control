@@ -46,7 +46,7 @@ describe('built-in-skills.constant', () => {
     SKILL_NAMES.motion,
     SKILL_NAMES.dataVisualization,
     SKILL_NAMES.designSystems,
-    SKILL_NAMES.prototyping,
+    SKILL_NAMES.mockups,
     SKILL_NAMES.uxWriting,
     SKILL_NAMES.visualPolish,
   ];
@@ -69,8 +69,8 @@ describe('built-in-skills.constant', () => {
     expect(content).toContain('## The Final Review Pass');
   });
 
-  it('should let the designer run the app to look at it, as QA runs it to test it', () => {
-    expect(BUILT_IN_SKILLS.find(skill => skill.name === SKILL_NAMES.runningTheApp)?.roles).toEqual(['QA', 'UX_DESIGNER']);
+  it('should let QA run the app to test it', () => {
+    expect(BUILT_IN_SKILLS.find(skill => skill.name === SKILL_NAMES.runningTheApp)?.roles).toEqual(['QA']);
   });
 
   it('should give the roles that work on a repository the skills of their procedures', () => {

@@ -1,14 +1,12 @@
 /** What identifies one task folder and what to prepare in it. */
 export type TaskFolderRequest = {
   readonly conversationId: string;
-  /** The folder's name under the conversation: an artifact id, `<artifact id>-design` or `conversation`. */
+  /** The folder's name under the conversation: the artifact id of the task. */
   readonly name: string;
   /** The project folder of the workspaces root the task folder mirrors. */
   readonly projectName: string;
   /** Checked out in every repository of the folder: reused at its tip when the repository has it, created otherwise. */
   readonly branch: string;
-  /** What a new branch starts from, in every repository; the checked-out branch of each clone when left out. */
-  readonly baseBranch?: string;
   /** Paths of the repositories to prepare, relative to the project folder (`.` for the project itself); every repository of the project when left out. */
   readonly repositories?: readonly string[];
 };

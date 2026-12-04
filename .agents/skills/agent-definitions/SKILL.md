@@ -52,7 +52,7 @@ export type AgentRole =
 |---|---|---|
 | `CEO` | Leads the team: talks to the user, triages, routes the board's tasks through their statuses, delegates all hands-on work and reports the results. | [ceo-prompt.md](references/ceo-prompt.md) |
 | `PRODUCT_OWNER` | Product discovery with the user before technical planning; writes the business sections of a feature and its tasks. | [product-owner-prompt.md](references/product-owner-prompt.md) |
-| `UX_DESIGNER` | Expert UX/UI design after the business refinement and before technical planning: visual direction, tokens, screens, flows and every state, proven in a working prototype on a never-merged `design/<artifact id>-<slug>` branch; writes the `ux_design` section and settles the design refinement. | [ux-designer-prompt.md](references/ux-designer-prompt.md) |
+| `UX_DESIGNER` | Expert UX/UI design after the business refinement and before technical planning: specification only (visual direction, tokens, flows, screens and their states, copy and ASCII/text wireframes); writes the `ux_design` section and settles the design refinement. | [ux-designer-prompt.md](references/ux-designer-prompt.md) |
 | `TECH_LEAD` | Technical planning and investigation; writes each task's technical solution and splits large work. | [tech-lead-prompt.md](references/tech-lead-prompt.md) |
 | `DEVELOPER` | Works one task end to end on a branch of its own: code, tests, commits, push and its pull request; DONE or INCOMPLETE. | [developer-prompt.md](references/developer-prompt.md) |
 | `CODE_REVIEWER` | Independent review of a task's pull request or branch, running its tests and builds in the task folder; APPROVED or CHANGES_REQUESTED. | [code-reviewer-prompt.md](references/code-reviewer-prompt.md) |
@@ -72,8 +72,8 @@ export type AgentRole =
 - `delegation`: the `DelegationContract` of `orchestrator/ports/agent-registry.port.ts`, declaring which `<delegate>` attributes the agent accepts and how a delegation moves the task. A new parameter is added there:
   - `project`: `'required'` or `'optional'`; when absent, the agent receives no project folder. A delegation with a feature (roles whose `ArtifactAccess.scope` is `tree`) never takes one: its agent runs at the workspaces root;
   - `sessionMode`: `'overridable'` (every role but the CEO); the `session` attribute of the `<delegate>` is accepted: without an artifact it chooses between the project's session and a new one, with one `new` starts a fresh session for the task, replacing the binding of the task, and `resume` or no attribute keeps its session. When absent, the mode of a delegation without an artifact is fixed to `defaultSessionMode` and passing the `session` attribute is rejected, with or without an artifact;
-  - `readOnly: true`: the agent never modifies the project, so it can run in parallel with an agent that modifies the same folder; when absent, the agent counts as a writer. a writer occupies its task's project, or every project of its feature, and no other writer works in a folder meanwhile (`DelegationValidatorService`). PRODUCT_OWNER, TECH_LEAD and CODE_REVIEWER are `readOnly`; QA is a writer, since it runs the project and changes it locally to test, and so is UX_DESIGNER, which commits its prototype on a branch of its own. An agent with `worktree` occupies its task folder and not the project folder;
-  - `worktree`: `'task'` (DEVELOPER, CODE_REVIEWER, QA) runs in the task folder, a git worktree on the task's branch that the three roles share (`.worktrees/<conversation id>/<task id>/`); `'design'` (UX_DESIGNER) runs in a prototype folder of its own on `design/<task id>-<slug>-<conversation tag>`, or in the conversation's folder on `arc/<conversation id>` when it has no task. Without a repository in the project, and for a feature, the agent runs where it would without the field. GIT_OPS, which administers the clones, and the roles that only plan have none;
+  - `readOnly: true`: the agent never modifies the project, so it can run in parallel with an agent that modifies the same folder; when absent, the agent counts as a writer. A writer occupies its task's project, or every project of its feature, and no other writer works in a folder meanwhile (`DelegationValidatorService`). PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and CODE_REVIEWER are `readOnly`; QA is a writer, since it runs the project and changes it locally to test. An agent with `worktree` occupies its task folder and not the project folder;
+  - `worktree`: `'task'` (DEVELOPER, CODE_REVIEWER, QA) runs in the task folder, a git worktree on the task's branch that the three roles share (`.worktrees/<conversation id>/<task id>/`). Without a repository in the project, and for a feature, the agent runs where it would without the field. GIT_OPS, which administers the clones, and the roles that only plan or design have none;
   - `parallelTasks: true` (DEVELOPER): while `PARALLEL_DEVELOPERS` is on, a conversation runs one agent of the role on each task at once instead of one agent per role (`DelegationSlotService`);
   - `artifact`: `'required'` (DEVELOPER, CODE_REVIEWER, QA) or `'optional'` (PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, GIT_OPS); when absent, the agent takes no artifact;
   - `needsReviewableWork: true` (CODE_REVIEWER, QA): the delegated artifact must link a pull request or record a branch;
@@ -163,9 +163,9 @@ Every agent writes its deliverable to the board of the conversation, never to a 
   stops and returns in its final response an access request with path, reason and mode. The request is the response to
   the caller, never a direct question to the user, so that the CEO can assess the risk first. GIT_OPS has `$HOME/.ssh`
   authorized in its own prompt for SSH key setup.
-  The agent of a feature has the workspaces root as its CWD, so the whole root is readable; the projects it may change come
+  The agent of a multi-project feature has the workspaces root as its CWD, so the whole root is readable; the projects it may change come
   in its `[DELEGATED_ARTIFACT]` block (`buildFeatureScopePrompt`), never in the system prompt, whose text and fingerprint stay
-  the same for every feature.
+  the same for every feature. A single-project feature's agent has that project folder as its CWD.
 - **Project orientation**: DEVELOPER, TECH_LEAD, CODE_REVIEWER, QA, PRODUCT_OWNER and UX_DESIGNER include
   `PROJECT_ORIENTATION_INSTRUCTIONS` (`prompts/project-orientation.prompt.ts`). Before its first action on a project
   in a session, the agent reads the guidance the project keeps at its root that is not in its context yet (`AGENTS.md`,
@@ -193,7 +193,7 @@ writes. Which role reads which skill, and the details: [references/agent-skills.
 Every executor but IT_SUPPORT reads `board-requests`; every executor reads `role-guide`. The procedures a role needs only
 sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS),
 `review-publishing` (CODE_REVIEWER), `running-checks` (DEVELOPER, CODE_REVIEWER, QA), the testing skills (QA),
-`running-the-app` (QA, UX_DESIGNER), the design skills (UX_DESIGNER, four of them also DEVELOPER).
+`running-the-app` (QA), the design skills (UX_DESIGNER, four of them also DEVELOPER).
 
 ## Questions to the user
 

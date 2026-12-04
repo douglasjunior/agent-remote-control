@@ -729,7 +729,7 @@ export class RunDelegationUseCase {
     return context;
   }
 
-  /** A feature comes whole, with the projects it limits its agent to as they stand now, since what changed in its tasks is not in its own history. */
+  /** A feature comes whole, with where its agent works as its projects stand now, since what changed in its tasks is not in its own history. */
   private async artifactContext(busy: ActiveDelegation, conversationId: string, since: string): Promise<string | undefined> {
     if (!busy.artifactId) {
       return undefined;
