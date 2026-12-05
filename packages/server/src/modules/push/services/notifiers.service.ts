@@ -22,7 +22,7 @@ export class NotifiersService implements IPushNotifierPort {
   notify(notification: PushPayload): void {
     this.push.notify(notification);
     if (this.supervisor.attached) {
-      this.supervisor.send({ type: 'notify', ...NOTIFICATION_TEXTS[notification.type], conversationId: notification.conversationId });
+      this.supervisor.send({ type: 'notify', kind: notification.type, ...NOTIFICATION_TEXTS[notification.type], conversationId: notification.conversationId });
     }
   }
 }

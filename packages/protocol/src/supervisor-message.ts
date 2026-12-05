@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { pushPayloadSchema } from './push.js';
+
 
 /**
  * The messages between the server and the app that started it with `child_process.fork` (the desktop app), over the
@@ -21,8 +23,11 @@ export const serverToAppMessageSchema = z.discriminatedUnion('type', [
   /** A setting that applies on restart was saved. */
   z.object({ type: z.literal('restart') }),
   z.object({ type: z.literal('wayIn'), ...wayInSchema.shape }),
-  /** A question opened, a turn ended or an agent stopped. */
-  z.object({ type: z.literal('notify'), title: z.string(), body: z.string(), conversationId: z.string() }),
+  /**
+   * A question opened, a turn ended or an agent stopped. `kind` names which, so the app shows the text in the language
+   * of its menus; `title` and `body` are the English text for a `kind` the app does not know.
+   */
+  z.object({ type: z.literal('notify'), kind: pushPayloadSchema.shape.type, title: z.string(), body: z.string(), conversationId: z.string() }),
 ]);
 export type ServerToAppMessage = z.infer<typeof serverToAppMessageSchema>;
 

@@ -35,10 +35,19 @@ export type DesktopUpdateState =
   | { readonly kind: 'none' }
   | { readonly kind: 'ready'; readonly version: string; readonly action: 'restart' | 'move' };
 
+/** Why a folder cannot hold the projects, and what is worth a warning; the app and the renderer each write the text in the language in use. */
+export const DESKTOP_FOLDER_PROBLEMS = ['notAbsolute', 'systemFolder', 'insideApp', 'notWritable'] as const;
+export type DesktopFolderProblem = (typeof DESKTOP_FOLDER_PROBLEMS)[number];
+export const DESKTOP_FOLDER_WARNINGS = ['cloudSynced', 'longPath'] as const;
+export type DesktopFolderWarning = (typeof DESKTOP_FOLDER_WARNINGS)[number];
+
+/** Why the server is starting again: the person or a setting asked (`restarting`), or it crashed (`stopped`). */
+export type DesktopStartingNote = 'restarting' | 'stopped';
+
 /** What the app waits for or asks before the server runs; the renderer shows a screen for each state but `ready`. */
 export type DesktopStartupState =
-  | { readonly kind: 'starting'; readonly note?: string }
-  | { readonly kind: 'choose-folder'; readonly suggested: string; readonly message?: string }
+  | { readonly kind: 'starting'; readonly note?: DesktopStartingNote }
+  | { readonly kind: 'choose-folder'; readonly suggested: string; readonly problem?: DesktopFolderProblem }
   | { readonly kind: 'missing-folder'; readonly folder: string }
   | { readonly kind: 'error'; readonly lines: readonly string[] }
   | { readonly kind: 'ready' };

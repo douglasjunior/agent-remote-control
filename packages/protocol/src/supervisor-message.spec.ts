@@ -6,7 +6,7 @@ describe('serverToAppMessageSchema', () => {
     { type: 'ready', port: 4317, token: 'secret', workspaceDir: '/projects', wayIn: { remoteLink: 'https://arc.example.com/i/abc' } },
     { type: 'restart' },
     { type: 'wayIn', lanUrl: 'http://192.168.1.20:4317/' },
-    { type: 'notify', title: 'ARC', body: 'A question waits', conversationId: 'c1' },
+    { type: 'notify', kind: 'question', title: 'ARC', body: 'A question waits', conversationId: 'c1' },
   ])('should accept $type', (message) => {
     expect(serverToAppMessageSchema.parse(message)).toEqual(message);
   });

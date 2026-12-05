@@ -31,7 +31,7 @@ describe('NotifiersService', () => {
 
     create(supervisor).notify({ type: 'question', conversationId: 'web-1' });
 
-    expect(supervisor.sent).toEqual([{ type: 'notify', title: 'An agent has a question', body: 'Open the conversation to answer it.', conversationId: 'web-1' }]);
+    expect(supervisor.sent).toEqual([{ type: 'notify', kind: 'question', title: 'An agent has a question', body: 'Open the conversation to answer it.', conversationId: 'web-1' }]);
     await rs.waitFor(() => expect(sender.sent).toHaveLength(1));
   });
 
