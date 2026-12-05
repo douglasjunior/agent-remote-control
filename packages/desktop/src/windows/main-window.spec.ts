@@ -29,6 +29,15 @@ describe('MainWindow', () => {
     expect(windows[0].actions).toEqual(['show', 'focus']);
   });
 
+  it('should tell the origin of the server once shown', async () => {
+    const { mainWindow } = create();
+    expect(mainWindow.serverOrigin).toBeUndefined();
+
+    await mainWindow.show(ADDRESS);
+
+    expect(mainWindow.serverOrigin).toBe('http://127.0.0.1:4317');
+  });
+
   it('should load a path of the web app, such as the share dialog', async () => {
     const { mainWindow, windows } = create();
 
@@ -83,5 +92,50 @@ describe('MainWindow', () => {
 
     windows[0].contents.navigate('http://127.0.0.1:4400/x');
     expect(windows[0].contents.preventedNavigations).toEqual([]);
+  });
+});
+
+describe('MainWindow.showsConversation', () => {
+  const OPEN = 'http://127.0.0.1:4317/c/c%201';
+
+  async function shown(configure: (window: FakeAppWindow) => void) {
+    const { mainWindow, windows } = create();
+    await mainWindow.show(ADDRESS);
+    configure(windows[0]);
+    return mainWindow;
+  }
+
+  it('should say no before a window exists', () => {
+    expect(create().mainWindow.showsConversation('c1')).toBe(false);
+  });
+
+  it('should say yes for the focused window on that conversation', async () => {
+    const mainWindow = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = OPEN;
+    });
+
+    expect(mainWindow.showsConversation('c 1')).toBe(true);
+    expect(mainWindow.showsConversation('c2')).toBe(false);
+  });
+
+  it('should say no when the window is not focused, is minimized or shows another page', async () => {
+    const unfocused = await shown((window) => {
+      window.currentUrl = OPEN;
+    });
+    const minimized = await shown((window) => {
+      window.focused = true;
+      window.minimized = true;
+      window.currentUrl = OPEN;
+    });
+    const home = await shown((window) => {
+      window.focused = true;
+    });
+    const blank = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = 'not a url';
+    });
+
+    expect([unfocused, minimized, home, blank].map(mainWindow => mainWindow.showsConversation('c 1'))).toEqual([false, false, false, false]);
   });
 });

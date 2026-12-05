@@ -51,8 +51,15 @@ class ForkedServerProcess implements IServerProcess {
   }
 
   onExit(listener: (code: number | null) => void): void {
-    // `error` is the failure to start, which no `exit` follows.
-    this.child.once('error', () => listener(null));
-    this.child.once('exit', code => listener(code));
+    // `error` can follow `exit` (a failed kill, a failed send), and either ends the process, so the first one counts.
+    let exited = false;
+    const once = (code: number | null) => {
+      if (!exited) {
+        exited = true;
+        listener(code);
+      }
+    };
+    this.child.on('error', () => once(null));
+    this.child.on('exit', once);
   }
 }

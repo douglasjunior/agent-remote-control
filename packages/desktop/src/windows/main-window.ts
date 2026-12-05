@@ -46,6 +46,11 @@ export class MainWindow {
     this.guard = new NavigationGuard(() => this.origin, openExternal);
   }
 
+  /** The origin of the server the window shows, once it was shown. */
+  get serverOrigin(): string | undefined {
+    return this.origin;
+  }
+
   /** Shows the window on `path` of the server, signed in. */
   async show(address: ServerAddress, path = '/'): Promise<void> {
     this.origin = `http://127.0.0.1:${address.port}`;

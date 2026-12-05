@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, fork } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -18,9 +18,9 @@ import { ForkServerLauncher } from './server/fork-server-launcher.js';
 import { isPortFree, PortPicker } from './server/port-picker.js';
 import { killProcessTree } from './server/process-tree.js';
 import { RotatingLogFile } from './server/rotating-log-file.js';
-import { buildServerLaunch } from './server/server-launch.js';
+import { buildServerLaunch, serverHost } from './server/server-launch.js';
 import { ServerOutput } from './server/server-output.js';
-import { ServerSupervisor } from './server/server-supervisor.js';
+import { ITimers, ServerSupervisor } from './server/server-supervisor.js';
 import { Shutdown } from './shutdown.js';
 import { claimSingleInstance } from './single-instance.js';
 import { createTray, TrayController } from './tray.js';
@@ -28,6 +28,7 @@ import { createAppUpdate } from './update/app-update.factory.js';
 import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
 import { IAppWindow, MAIN_WINDOW_OPTIONS, MainWindow } from './windows/main-window.js';
+import { PermissionPolicy } from './windows/permission-policy.js';
 import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindowOptions } from './windows/splash-window.js';
 
 
@@ -71,6 +72,7 @@ if (claimSingleInstance({
 }
 
 function start() {
+  const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'preferences.json')));
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
   const supervisor = new ServerSupervisor({
@@ -96,7 +98,8 @@ function start() {
         execFile('taskkill', args, () => resolve());
       }),
     }),
-    timers: { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) },
+    timers,
+    killsAfterExit: platform !== 'win32',
   });
 
   const splash = new SplashWindow(createSplashBrowserWindow, join(import.meta.dirname, 'windows', 'splash', 'index.html'), () => app.quit());
@@ -111,7 +114,7 @@ function start() {
   bootstrap = new Bootstrap({
     preferences,
     folders,
-    ports: new PortPicker(isPortFree),
+    ports: new PortPicker(isPortFree, () => serverHost(preferences.get().lanAccess)),
     supervisor,
     splash,
     mainWindow,
@@ -133,6 +136,7 @@ function start() {
     openPath: path => void shell.openPath(path),
     logsDir,
     reportFatal: error => reporter.report(error),
+    timers,
   });
 
   ipcMain.on(SPLASH_ACTION_CHANNEL, (_event, action) => splash.handleAction(action));
@@ -150,7 +154,7 @@ function start() {
       allowPrerelease: preferences.get().prereleases,
       createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
     }),
-    timers: { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) },
+    timers,
     log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
     prepareInstall: async () => {
       // On Linux the new AppImage opens while this one is still quitting, so it must find the lock free.
@@ -167,6 +171,18 @@ function start() {
   });
 
   void app.whenReady().then(async () => {
+    const permissions = new PermissionPolicy(() => mainWindow.serverOrigin);
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+      callback(permissions.allows({
+        permission,
+        requestingUrl: details.requestingUrl,
+        mediaTypes: (details as { mediaTypes?: string[] }).mediaTypes,
+      }));
+    });
+    session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
+      const mediaType = (details as { mediaType?: string }).mediaType;
+      return permissions.allows({ permission, requestingUrl: requestingOrigin, mediaTypes: mediaType ? [mediaType] : undefined });
+    });
     const tray = createAppTray();
     updates.subscribe((state) => {
       tray.setUpdateOffer(state.kind === 'ready'

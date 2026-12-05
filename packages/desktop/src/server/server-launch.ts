@@ -21,6 +21,11 @@ export type ServerLaunchInputs = {
   toolchainDir?: string;
 };
 
+/** The address the server binds: loopback, or every interface when other devices may connect. */
+export function serverHost(lanAccess: boolean): string {
+  return lanAccess ? '0.0.0.0' : '127.0.0.1';
+}
+
 export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
   const env: Record<string, string> = {
     // An empty file name reads no `.env`: the app configures the server through these variables alone.
@@ -28,7 +33,7 @@ export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
     DATA_DIR: inputs.dataDir,
     WORKSPACE_DIR: inputs.workspaceDir,
     PORT: String(inputs.port),
-    HOST: inputs.lanAccess ? '0.0.0.0' : '127.0.0.1',
+    HOST: serverHost(inputs.lanAccess),
     WEB_STATIC_DIR: inputs.webStaticDir,
   };
   if (inputs.toolchainDir) {

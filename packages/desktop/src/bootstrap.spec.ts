@@ -3,6 +3,7 @@ import { Preferences } from './preferences.js';
 import { IFolderFileSystem, ProjectsFolder } from './projects-folder.js';
 import { PortPicker } from './server/port-picker.js';
 import { SupervisorEvent } from './server/server-supervisor.js';
+import { ManualTimers } from './server/testing/fake-server-process.js';
 import { ServerAddress } from './windows/main-window.js';
 import { SplashAction, SplashState } from './windows/splash-window.js';
 
@@ -75,13 +76,14 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   const notified: unknown[] = [];
   const fatal: unknown[] = [];
   const busyPorts = new Set<number>();
+  const timers = new ManualTimers();
   let asked = 0;
   let onAsk: (count: number) => void = () => undefined;
   let listener: (event: SupervisorEvent) => void = () => undefined;
   const dependencies: BootstrapDependencies = {
     preferences: prefs,
     folders,
-    ports: new PortPicker(async port => !busyPorts.has(port)),
+    ports: new PortPicker(async port => !busyPorts.has(port), () => '127.0.0.1'),
     supervisor: {
       subscribe: (next) => {
         listener = next;
@@ -123,10 +125,11 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
     openPath: path => opened.push(path),
     logsDir: '/data/logs',
     reportFatal: error => fatal.push(error),
+    timers,
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, sent, opened, notified, fatal, busyPorts,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, sent, opened, notified, fatal, busyPorts, timers,
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -275,6 +278,66 @@ describe('Bootstrap server events', () => {
     expect(sent).toEqual([{ type: 'setting', key: 'PORT', value: 4319 }]);
   });
 
+  it('should restart the server itself when it does not answer the port setting', async () => {
+    const { emit, timers, calls } = create({ port: 4317 });
+
+    await emit({ type: 'portInUse', port: 4317 });
+    expect(timers.delays).toEqual([20_000]);
+    timers.fire();
+
+    await rs.waitFor(() => expect(calls).toEqual(['restart']));
+  });
+
+  it('should not restart the server when it answers the port setting, or on a second one in a row', async () => {
+    const { emit, timers, calls } = create({ port: 4317 });
+
+    await emit({ type: 'portInUse', port: 4317 });
+    await emit({ type: 'portInUse', port: 4318 });
+    expect(timers.pending.size).toBe(1);
+    await emit(READY);
+
+    expect(timers.pending.size).toBe(0);
+    expect(calls).not.toContain('restart');
+  });
+
+  it('should report a failed restart by the watchdog as fatal', async () => {
+    const { emit, timers, fatal, dependencies } = create({ port: 4317 });
+    dependencies.supervisor.restart = async () => {
+      throw new Error('stuck');
+    };
+
+    await emit({ type: 'portInUse', port: 4317 });
+    timers.fire();
+
+    await rs.waitFor(() => expect(fatal).toHaveLength(1));
+  });
+
+  it('should show the splash window and forget the address when the server crashes', async () => {
+    const { bootstrap, emit, states, shown, followed } = create({ port: 4317 });
+    await emit(READY);
+
+    await emit({ type: 'down' });
+    await bootstrap.openWindow();
+
+    expect(states).toEqual([{ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' }]);
+    expect(shown).toHaveLength(1);
+    await emit({ ...READY, port: 4500 });
+    expect(followed).toEqual([{ port: 4500, token: 'tok' }]);
+  });
+
+  it('should forget the address when the server keeps failing', async () => {
+    const { bootstrap, emit, answers, shown, timers } = create({ port: 4317 });
+    answers.push('try-again');
+    await emit(READY);
+    await emit({ type: 'portInUse', port: 4317 });
+
+    await emit({ type: 'failed' });
+    await bootstrap.openWindow();
+
+    expect(shown).toHaveLength(1);
+    expect(timers.pending.size).toBe(0);
+  });
+
   it('should show the last output when the server keeps failing, open the logs and try again', async () => {
     const { emit, answers, states, opened, calls } = create();
     answers.push('open-logs', 'use-suggested', 'try-again');
@@ -295,7 +358,6 @@ describe('Bootstrap server events', () => {
     const { emit, calls, states } = create();
 
     await emit({ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' });
-    await emit({ type: 'notify', title: 't', body: 'b', conversationId: 'c' });
 
     expect(calls).toEqual([]);
     expect(states).toEqual([]);

@@ -7,7 +7,7 @@ export interface IProcessTreeHost {
 
 /**
  * Ends a process and everything it started. On macOS and Linux the server leads a process group, which a negative pid
- * reaches. On Windows `taskkill /T` walks the tree.
+ * reaches. On Windows `taskkill /T` walks the tree from a live parent, so it must run while the process is still alive.
  */
 export async function killProcessTree(pid: number, host: IProcessTreeHost): Promise<void> {
   if (host.platform === 'win32') {

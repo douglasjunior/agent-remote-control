@@ -2,7 +2,7 @@ import { Notifications } from './notifications.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { PortPicker } from './server/port-picker.js';
-import { ServerSupervisor, SupervisorEvent } from './server/server-supervisor.js';
+import { ITimers, ServerSupervisor, SupervisorEvent } from './server/server-supervisor.js';
 import { MainWindow } from './windows/main-window.js';
 import { SplashWindow } from './windows/splash-window.js';
 
@@ -30,12 +30,18 @@ export type BootstrapDependencies = {
   openPath(path: string): void;
   logsDir: string;
   reportFatal(error: unknown): void;
+  timers: ITimers;
+  /** How long the server has to restart on a port the app sent before the app restarts it. */
+  settingWatchdogMs?: number;
 };
+
+const DEFAULT_SETTING_WATCHDOG_MS = 20_000;
 
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
 export class Bootstrap {
   private address?: { port: number; token: string };
   private windowShown = false;
+  private watchdog?: unknown;
 
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
@@ -144,7 +150,10 @@ export class Bootstrap {
       case 'notify':
         this.deps.notifications.notify(event);
         return;
+      case 'down':
+        return this.handleDown();
       case 'failed':
+        this.forgetAddress();
         return this.handleFailed();
       default:
         return;
@@ -153,6 +162,7 @@ export class Bootstrap {
 
   private async handleReady(port: number, token: string): Promise<void> {
     const { mainWindow, preferences, splash } = this.deps;
+    this.clearWatchdog();
     if (preferences.get().port !== port) {
       preferences.update({ port });
     }
@@ -172,6 +182,30 @@ export class Bootstrap {
     this.deps.preferences.update({ port });
     await this.deps.splash.show({ kind: 'starting', note: `Another program uses port ${busy}. ARC is switching to port ${port}.` });
     this.deps.supervisor.send({ type: 'setting', key: 'PORT', value: port });
+    // A server that refuses the setting says nothing more and the splash window would wait for good.
+    this.clearWatchdog();
+    this.watchdog = this.deps.timers.set(() => {
+      this.watchdog = undefined;
+      void this.guard(() => this.deps.supervisor.restart());
+    }, this.deps.settingWatchdogMs ?? DEFAULT_SETTING_WATCHDOG_MS);
+  }
+
+  /** The server crashed and restarts: the port it held may now belong to another program, so the window has no address to open. */
+  private async handleDown(): Promise<void> {
+    this.forgetAddress();
+    await this.deps.splash.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
+  }
+
+  private forgetAddress(): void {
+    this.address = undefined;
+    this.clearWatchdog();
+  }
+
+  private clearWatchdog(): void {
+    if (this.watchdog !== undefined) {
+      this.deps.timers.clear(this.watchdog);
+      this.watchdog = undefined;
+    }
   }
 
   private async handleFailed(): Promise<void> {

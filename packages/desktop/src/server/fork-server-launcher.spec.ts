@@ -93,4 +93,15 @@ describe('ForkServerLauncher', () => {
 
     expect(() => process.onOutput(() => undefined)).not.toThrow();
   });
+
+  it('should report the exit once when an error and an exit both arrive', () => {
+    const { child, process } = create('linux');
+    const codes: (number | null)[] = [];
+    process.onExit(code => codes.push(code));
+
+    child.emit('error', new Error('kill failed'));
+    child.emit('exit', 1);
+
+    expect(codes).toEqual([null]);
+  });
 });

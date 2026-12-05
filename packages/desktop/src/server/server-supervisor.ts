@@ -14,8 +14,11 @@ export interface IServerOutputSink {
   hide(secret: string): void;
 }
 
-/** What the supervisor tells the app: the server's messages the app acts on, and that the server keeps failing. */
-export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' }> | { type: 'failed' };
+/**
+ * What the supervisor tells the app: the server's messages the app acts on, that the server crashed (`down`, a restart is
+ * scheduled) and that it keeps failing (`failed`).
+ */
+export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' }> | { type: 'down' } | { type: 'failed' };
 
 export type ServerSupervisorOptions = {
   launcher: IServerLauncher;
@@ -27,10 +30,18 @@ export type ServerSupervisorOptions = {
   /** The wait before each restart after a crash. A crash after the last one gives up. */
   backoffMs?: readonly number[];
   shutdownDeadlineMs?: number;
+  /** How long a server must stay up after `ready` before earlier crashes stop counting. */
+  stableAfterMs?: number;
+  /**
+   * Whether the tree can still be ended once the server exited. A process group outlives its leader; on Windows the
+   * tree is reachable only through a live parent, and the pid may already belong to another process.
+   */
+  killsAfterExit?: boolean;
 };
 
 const DEFAULT_BACKOFF_MS = [1_000, 5_000, 30_000];
 const DEFAULT_SHUTDOWN_DEADLINE_MS = 10_000;
+const DEFAULT_STABLE_AFTER_MS = 60_000;
 
 type Listener = (event: SupervisorEvent) => void;
 
@@ -39,17 +50,22 @@ export class ServerSupervisor {
   private readonly listeners = new Set<Listener>();
   private readonly backoffMs: readonly number[];
   private readonly shutdownDeadlineMs: number;
+  private readonly stableAfterMs: number;
+  private readonly killsAfterExit: boolean;
   private child?: IServerProcess;
   private stopping?: Promise<void>;
   private shuttingDown = false;
   private resolveExit?: () => void;
   private retryTimer?: unknown;
+  private stableTimer?: unknown;
   private failures = 0;
   private closed = false;
 
   constructor(private readonly options: ServerSupervisorOptions) {
     this.backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
     this.shutdownDeadlineMs = options.shutdownDeadlineMs ?? DEFAULT_SHUTDOWN_DEADLINE_MS;
+    this.stableAfterMs = options.stableAfterMs ?? DEFAULT_STABLE_AFTER_MS;
+    this.killsAfterExit = options.killsAfterExit ?? true;
   }
 
   subscribe(listener: Listener): void {
@@ -90,6 +106,7 @@ export class ServerSupervisor {
   }
 
   private async stop(): Promise<void> {
+    this.clearStableTimer();
     if (this.retryTimer !== undefined) {
       this.options.timers.clear(this.retryTimer);
       this.retryTimer = undefined;
@@ -111,19 +128,23 @@ export class ServerSupervisor {
       this.resolveExit = resolve;
     });
     child.send({ type: 'shutdown' });
-    await this.waitForExit(exited);
+    const exitedInTime = await this.waitForExit(exited);
     this.child = undefined;
-    // Agent CLIs and dev servers the server left behind share its process group.
-    await this.killTree(child);
+    // A server that missed the deadline is still alive, so the tree is reachable on every platform. Agent CLIs and dev
+    // servers a server that did exit left behind share its process group.
+    if (!exitedInTime || this.killsAfterExit) {
+      await this.killTree(child);
+    }
   }
 
-  private async waitForExit(exited: Promise<void>): Promise<void> {
+  private async waitForExit(exited: Promise<void>): Promise<boolean> {
     let deadline: unknown;
-    const expired = new Promise<void>((resolve) => {
-      deadline = this.options.timers.set(resolve, this.shutdownDeadlineMs);
+    const expired = new Promise<boolean>((resolve) => {
+      deadline = this.options.timers.set(() => resolve(false), this.shutdownDeadlineMs);
     });
-    await Promise.race([exited, expired]);
+    const exitedInTime = await Promise.race([exited.then(() => true), expired]);
     this.options.timers.clear(deadline);
+    return exitedInTime;
   }
 
   private async killTree(child: IServerProcess): Promise<void> {
@@ -143,7 +164,11 @@ export class ServerSupervisor {
       return;
     }
     if (message.type === 'ready') {
-      this.failures = 0;
+      this.clearStableTimer();
+      this.stableTimer = this.options.timers.set(() => {
+        this.stableTimer = undefined;
+        this.failures = 0;
+      }, this.stableAfterMs);
       this.options.output.hide(message.token);
     }
     this.emit(message);
@@ -158,16 +183,27 @@ export class ServerSupervisor {
       return;
     }
     this.child = undefined;
-    void this.killTree(child);
+    this.clearStableTimer();
+    if (this.killsAfterExit) {
+      void this.killTree(child);
+    }
     this.failures++;
     if (this.failures > this.backoffMs.length) {
       this.emit({ type: 'failed' });
       return;
     }
+    this.emit({ type: 'down' });
     this.retryTimer = this.options.timers.set(() => {
       this.retryTimer = undefined;
       this.start();
     }, this.backoffMs[this.failures - 1]);
+  }
+
+  private clearStableTimer(): void {
+    if (this.stableTimer !== undefined) {
+      this.options.timers.clear(this.stableTimer);
+      this.stableTimer = undefined;
+    }
   }
 
   private emit(event: SupervisorEvent): void {

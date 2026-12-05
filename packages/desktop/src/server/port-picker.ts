@@ -5,18 +5,22 @@ export const PREFERRED_PORT = 4317;
 
 const SCAN_LIMIT = 200;
 
-export type PortProbe = (port: number) => Promise<boolean>;
+export type PortProbe = (port: number, host: string) => Promise<boolean>;
 
-/** Whether nothing holds `port` on the loopback address and on every address. */
-export const isPortFree: PortProbe = port => new Promise((resolve) => {
+/** Whether `port` can be bound on `host`, the address the server will listen on. */
+export const isPortFree: PortProbe = (port, host) => new Promise((resolve) => {
   const probe = createServer();
   probe.once('error', () => resolve(false));
-  probe.listen(port, () => probe.close(() => resolve(true)));
+  probe.listen(port, host, () => probe.close(() => resolve(true)));
 });
 
 /** Chooses the port the server listens on. The window's origin includes it, so it stays the same between launches. */
 export class PortPicker {
-  constructor(private readonly isFree: PortProbe) {}
+  /** `host` is read at every probe, since the person can turn LAN access on or off. */
+  constructor(
+    private readonly isFree: PortProbe,
+    private readonly host: () => string,
+  ) {}
 
   /** The first free port from the preferred one. */
   async first(): Promise<number> {
@@ -30,7 +34,7 @@ export class PortPicker {
 
   private async freeFrom(start: number): Promise<number> {
     for (let port = start; port < start + SCAN_LIMIT && port <= 65_535; port++) {
-      if (await this.isFree(port)) {
+      if (await this.isFree(port, this.host())) {
         return port;
       }
     }

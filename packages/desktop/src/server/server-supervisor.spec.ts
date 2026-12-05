@@ -4,7 +4,7 @@ import { FakeServerLauncher, ManualTimers } from './testing/fake-server-process.
 
 const READY = { type: 'ready', port: 4317, token: 'tok', wayIn: {} };
 
-function create(options: { exitsOnShutdown?: boolean } = {}) {
+function create(options: { exitsOnShutdown?: boolean; killsAfterExit?: boolean } = {}) {
   const launcher = new FakeServerLauncher();
   launcher.exitsOnShutdown = options.exitsOnShutdown ?? true;
   const timers = new ManualTimers();
@@ -20,6 +20,7 @@ function create(options: { exitsOnShutdown?: boolean } = {}) {
       killed.push(pid);
     },
     timers,
+    killsAfterExit: options.killsAfterExit,
   });
   const events: SupervisorEvent[] = [];
   supervisor.subscribe(event => events.push(event));
@@ -132,7 +133,7 @@ describe('ServerSupervisor', () => {
 
     expect(launcher.processes).toHaveLength(4);
     expect(timers.pending.size).toBe(0);
-    expect(events).toEqual([{ type: 'failed' }]);
+    expect(events).toEqual([{ type: 'down' }, { type: 'down' }, { type: 'down' }, { type: 'failed' }]);
   });
 
   it('should kill what a crashed server left behind', () => {
@@ -144,7 +145,7 @@ describe('ServerSupervisor', () => {
     expect(killed).toEqual([100]);
   });
 
-  it('should count the failures again once the server is ready', () => {
+  it('should count the failures again once the server stayed up for a minute after ready', () => {
     const { launcher, timers, supervisor } = create();
     supervisor.start();
     launcher.current.exit(1);
@@ -153,9 +154,60 @@ describe('ServerSupervisor', () => {
     timers.fire();
 
     launcher.current.receive(READY);
+    expect(timers.delays).toEqual([60_000]);
+    timers.fire();
     launcher.current.exit(1);
 
     expect(timers.delays).toEqual([1_000]);
+  });
+
+  it('should keep counting the failures of a server that crashes soon after ready', () => {
+    const { launcher, timers, supervisor, events } = create();
+    supervisor.start();
+
+    for (let crash = 0; crash < 3; crash++) {
+      launcher.current.receive(READY);
+      launcher.current.exit(1);
+      expect(timers.pending.size).toBe(1);
+      timers.fire();
+    }
+    launcher.current.receive(READY);
+    launcher.current.exit(1);
+
+    expect(events.at(-1)).toEqual({ type: 'failed' });
+  });
+
+  it('should not count the failures again after a stop that comes before the minute ends', async () => {
+    const { launcher, timers, supervisor } = create();
+    supervisor.start();
+    launcher.current.receive(READY);
+
+    await supervisor.restart();
+
+    expect(timers.pending.size).toBe(0);
+  });
+
+  it('should leave the tree of a server that exited alone when the platform cannot reach it', async () => {
+    const { launcher, timers, supervisor, killed } = create({ killsAfterExit: false });
+    supervisor.start();
+    launcher.current.exit(1);
+    timers.fire();
+
+    await supervisor.close();
+
+    expect(killed).toEqual([]);
+  });
+
+  it('should end the tree of a server that missed the deadline even when the platform cannot reach it after exit', async () => {
+    const { launcher, timers, supervisor, killed } = create({ exitsOnShutdown: false, killsAfterExit: false });
+    supervisor.start();
+
+    const closing = supervisor.close();
+    timers.fire();
+    await closing;
+
+    expect(killed).toEqual([100]);
+    expect(launcher.current.pid).toBe(100);
   });
 
   it('should start again on retry after giving up', () => {
