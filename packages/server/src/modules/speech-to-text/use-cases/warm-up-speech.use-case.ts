@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -67,12 +68,12 @@ export class WarmUpSpeechUseCase {
       if (first.exitCode === 0) {
         const device = await this.devices.recordRun(first.output);
         if (this.settings.get('STT_DEVICE') === 'gpu' && device.kind === 'cpu') {
-          throw new SpeechWarmUpError('No GPU is available to speech recognition, and the speech device is set to use one.');
+          throw new SpeechWarmUpError(messageOf('speech.noGpu'));
         }
         return;
       }
       if (this.settings.get('STT_DEVICE') === 'gpu') {
-        throw new SpeechWarmUpError('The GPU could not run speech recognition, and the speech device is set to use one.');
+        throw new SpeechWarmUpError(messageOf('speech.gpuFailed'));
       }
       if (this.devices.cpuOnly()) {
         throw this.failed(first);
@@ -107,6 +108,6 @@ export class WarmUpSpeechUseCase {
 
   private failed(result: ProcessRunResult): SpeechWarmUpError {
     this.logger.warn(`speech_warm_up_failed: exit ${result.exitCode}: ${result.output.trim().slice(-500)}`);
-    return new SpeechWarmUpError('Speech recognition was installed but did not run on this computer.');
+    return new SpeechWarmUpError(messageOf('speech.warmUpFailed'));
   }
 }

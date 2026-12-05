@@ -144,7 +144,7 @@ describe('LegacyConversationEntryUpgraderService', () => {
       ['the message', { id: 'w', at, type: 'skill', message: 'Hello' }, 'An entry of type "skill" could not be converted to the current format. It read: Hello'],
       ['no text', { id: 'w', at, type: 'retry' }, 'An entry of type "retry" could not be converted to the current format.'],
     ])('should stand in for an entry that stays invalid, quoting %s', (_label, raw, text) => {
-      expect(upgrade(raw)).toEqual({ entry: { id: 'w', at, type: 'notice', level: 'warning', text }, outcome: 'warning' });
+      expect(upgrade(raw)).toMatchObject({ entry: { id: 'w', at, type: 'notice', level: 'warning', text }, outcome: 'warning' });
     });
 
     it('should quote the first human text only, truncated', () => {
@@ -154,7 +154,7 @@ describe('LegacyConversationEntryUpgraderService', () => {
     });
 
     it('should take the fallback id and time when the entry has none', () => {
-      expect(upgrade({ type: 'selection', text: 'Pick', at: 'never' }).entry).toEqual({ ...fallback, type: 'notice', level: 'warning', text: expect.stringContaining('"selection"') });
+      expect(upgrade({ type: 'selection', text: 'Pick', at: 'never' }).entry).toMatchObject({ ...fallback, type: 'notice', level: 'warning', text: expect.stringContaining('"selection"') });
     });
 
     it.each([[42], ['text'], [null], [[]], [{ id: 'z', at }]])('should stand in for %j as an entry of unknown type', (raw) => {

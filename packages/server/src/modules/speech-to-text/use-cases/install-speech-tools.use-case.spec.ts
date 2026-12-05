@@ -140,7 +140,7 @@ describe('InstallSpeechToolsUseCase', () => {
     install.cancel();
 
     expect(second).toBe(first);
-    await expect(first).resolves.toEqual({ ok: false, cancelled: true, reason: 'The setup was cancelled.' });
+    await expect(first).resolves.toMatchObject({ ok: false, cancelled: true, reason: 'The setup was cancelled.' });
     expect(downloader.downloads).toHaveLength(1);
     await expect(install.whenIdle()).resolves.toBeUndefined();
     install.cancel();
@@ -174,7 +174,7 @@ describe('InstallSpeechToolsUseCase', () => {
   it('should download nothing, and say so, where there are no tools to download', async () => {
     const noTools = speechCatalogOf({ tools: undefined });
 
-    await expect(useCase(noTools).execute()).resolves.toEqual({
+    await expect(useCase(noTools).execute()).resolves.toMatchObject({
       ok: false,
       cancelled: false,
       reason: 'Speech recognition is not offered for this system yet.',
@@ -295,7 +295,7 @@ describe('InstallSpeechToolsUseCase', () => {
       files.present.add('/data/speech/bin');
       files.renameFailure = (from, to) => (from.includes('.unpack-') && to === '/data/speech/bin' ? new Error('EBUSY') : undefined);
 
-      await expect(useCase().execute()).resolves.toEqual({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
+      await expect(useCase().execute()).resolves.toMatchObject({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
 
       expect(files.renames).toHaveLength(2);
       expect(files.renames[1]).toEqual({ from: files.renames[0]!.to, to: '/data/speech/bin' });
@@ -414,7 +414,7 @@ describe('InstallSpeechToolsUseCase', () => {
       completeInstall();
       const install = useCase(speechCatalogOf({ cuda: CUDA_ARCHIVE }));
 
-      await expect(offer(install, [])).resolves.toEqual({
+      await expect(offer(install, [])).resolves.toMatchObject({
         ok: false,
         cancelled: false,
         reason: 'The downloaded NVIDIA GPU files were incomplete. Try again.',
@@ -448,7 +448,7 @@ describe('InstallSpeechToolsUseCase', () => {
       const unpackable = runner.runResult;
       runner.runResult = async (command, args) => (command.endsWith('whisper-cli') ? { exitCode: 1, output: 'crash' } : unpackable(command, args));
 
-      await expect(useCase().execute()).resolves.toEqual({
+      await expect(useCase().execute()).resolves.toMatchObject({
         ok: false,
         cancelled: false,
         reason: 'Speech recognition was installed but did not run on this computer.',
@@ -470,7 +470,7 @@ describe('InstallSpeechToolsUseCase', () => {
       throw new Error('EACCES');
     };
 
-    await expect(useCase().execute()).resolves.toEqual({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
+    await expect(useCase().execute()).resolves.toMatchObject({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
   });
 
   it('should report a failure that is not an Error in plain words', async () => {
@@ -478,7 +478,7 @@ describe('InstallSpeechToolsUseCase', () => {
       throw 'broken';
     };
 
-    await expect(useCase().execute()).resolves.toEqual({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
+    await expect(useCase().execute()).resolves.toMatchObject({ ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' });
   });
 
   it('should stop telling a listener that unsubscribed', async () => {

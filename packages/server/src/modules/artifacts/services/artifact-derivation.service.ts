@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 
 import type { Artifact, ArtifactStatus } from '../models/artifact.model.js';
@@ -7,12 +8,12 @@ import { ArtifactHistoryService } from './artifact-history.service.js';
 import { ArtifactRulesService } from './artifact-rules.service.js';
 
 
-const SUMMARIES: Partial<Record<ArtifactStatus, string>> = {
-  backlog: 'Back to the backlog: a refinement is pending',
-  ready: 'Ready: no refinement is pending',
-  in_progress: 'In progress: work on its tasks is under way',
-  done: 'Done: every task is done or cancelled',
-};
+const SUMMARIES = {
+  backlog: () => messageOf('artifact.history.backToBacklog'),
+  ready: () => messageOf('artifact.history.ready'),
+  in_progress: () => messageOf('artifact.history.inProgress'),
+  done: () => messageOf('artifact.history.done'),
+} as const;
 
 /**
  * Applies the status changes the board makes by itself, as `system` history events, inside the transaction of the change
@@ -60,7 +61,7 @@ export class ArtifactDerivationService {
       updatedAt: this.history.now(),
       history: [
         ...artifact.history,
-        this.history.event({ kind: 'system' }, 'updated', SUMMARIES[status]!, {
+        this.history.event({ kind: 'system' }, 'updated', SUMMARIES[status as keyof typeof SUMMARIES](), {
           changes: [{ field: 'status', from: artifact.status, to: status }],
         }),
       ],

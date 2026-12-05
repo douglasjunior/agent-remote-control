@@ -106,7 +106,7 @@ describe('AgentConfigurationService', () => {
     const input = { name: 'Backend', isDefault: false, profiles: { PIRATE: { agentId: 'stub' } } };
 
     await expect(service.listSquads()).resolves.toEqual([]);
-    await expect(service.saveSquad(input)).resolves.toEqual({ ok: false, error: 'Unknown role' });
+    await expect(service.saveSquad(input)).resolves.toMatchObject({ ok: false, error: 'Unknown role' });
     await expect(service.deleteSquad('s1')).resolves.toBe(true);
     await expect(service.applySquad('conv-1', 's1')).resolves.toEqual({ ok: true });
     await expect(service.getSquadState('conv-1')).resolves.toEqual({ customized: false });

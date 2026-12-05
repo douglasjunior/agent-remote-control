@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import type { Artifact } from '../models/artifact.model.js';
@@ -48,7 +49,7 @@ export class ReleaseStaleAssignmentsUseCase implements OnModuleInit {
           updatedAt: this.history.now(),
           history: [
             ...artifact.history,
-            this.history.event({ kind: 'system' }, 'released', `Released: the server restarted while ${artifact.assignee!.roleName} held it`),
+            this.history.event({ kind: 'system' }, 'released', messageOf('artifact.history.releasedByRestart', { roleName: artifact.assignee!.roleName })),
           ],
         };
         transaction.save(free);

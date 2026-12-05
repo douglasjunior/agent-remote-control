@@ -1,4 +1,6 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
 import type { PreviewMode, PreviewPhase, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { join } from 'node:path';
 
@@ -24,7 +26,7 @@ const ANSI_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-
 type SetupOutcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly stopped: true }
-  | { readonly ok: false; readonly stopped?: false; readonly error: string; readonly logs: readonly string[]; readonly logsCut: boolean };
+  | { readonly ok: false; readonly stopped?: false; readonly failure: CodedText<MessageCode>; readonly logs: readonly string[]; readonly logsCut: boolean };
 
 type Session = {
   readonly folder: string;
@@ -281,7 +283,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       }
       session.logs = [...outcome.logs];
       session.logsCut = outcome.logsCut;
-      this.fail(session, outcome.error);
+      this.fail(session, outcome.failure);
       return;
     }
     const setupPromise = this.runSetup(session, setupCommand);
@@ -396,7 +398,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       } while (!session.ended && session.pendingDepCheck);
     } catch (error) {
       if (!session.ended) {
-        this.fail(session, `The preview could not restart after dependency changes: ${error instanceof Error ? error.message : String(error)}`);
+        this.fail(session, messageOf('preview.restartFailed', { detail: error instanceof Error ? error.message : String(error) }));
       }
     } finally {
       session.restartingForDeps = false;
@@ -428,7 +430,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       }
       this.spawn(session, port, command);
     } catch (error) {
-      this.fail(session, `The preview could not start: ${error instanceof Error ? error.message : String(error)}`);
+      this.fail(session, messageOf('preview.startFailed', { detail: error instanceof Error ? error.message : String(error) }));
     }
   }
 
@@ -447,20 +449,20 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       try {
         process = this.processes.start({ directory: session.runFolder, command, port: 0 });
       } catch (error) {
-        const message = `The preview could not start: ${error instanceof Error ? error.message : String(error)}`;
-        this.fail(session, message);
-        finish({ ok: false, error: message, logs: [], logsCut: false });
+        const failure = messageOf('preview.startFailed', { detail: error instanceof Error ? error.message : String(error) });
+        this.fail(session, failure);
+        finish({ ok: false, failure, logs: [], logsCut: false });
         return;
       }
       session.process = process;
       process.onOutput(text => this.remember(session, text));
       session.buildTimer = setTimeout(() => {
         if (!session.ended && session.process === process) {
-          const message = `The setup command did not end within ${BUILD_TIMEOUT_MS / 60_000} minutes`;
+          const failure = messageOf('preview.setupTimedOut', { minutes: BUILD_TIMEOUT_MS / 60_000 });
           const { logs, logsCut } = session;
-          this.fail(session, message);
+          this.fail(session, failure);
           void process.stop();
-          finish({ ok: false, error: message, logs, logsCut });
+          finish({ ok: false, failure, logs, logsCut });
         }
       }, BUILD_TIMEOUT_MS);
       session.buildTimer.unref();
@@ -473,10 +475,10 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
           return;
         }
         if (code !== 0) {
-          const message = `The setup command stopped${code === null ? '' : ` with exit code ${code}`}`;
+          const failure = code === null ? messageOf('preview.setupStopped') : messageOf('preview.setupStoppedWithCode', { code });
           const { logs, logsCut } = session;
-          this.fail(session, message);
-          finish({ ok: false, error: message, logs, logsCut });
+          this.fail(session, failure);
+          finish({ ok: false, failure, logs, logsCut });
           return;
         }
         finish({ ok: true });
@@ -515,8 +517,10 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
     process.onOutput(text => this.remember(session, text));
     process.onExit((code) => {
       if (!session.ended && session.process === process) {
-        const when = session.state.status === 'running' ? '' : ' before the preview was ready';
-        this.fail(session, `The dev server stopped${code === null ? '' : ` with exit code ${code}`}${when}`);
+        const early = session.state.status !== 'running';
+        this.fail(session, code === null
+          ? messageOf(early ? 'preview.devServerStoppedEarly' : 'preview.devServerStopped')
+          : messageOf(early ? 'preview.devServerStoppedEarlyWithCode' : 'preview.devServerStoppedWithCode', { code }));
       }
     });
     void this.waitUntilReady(session, port, process);
@@ -531,14 +535,14 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
     try {
       process = this.processes.start({ directory: session.runFolder, command, port: 0 });
     } catch (error) {
-      this.fail(session, `The preview could not start: ${error instanceof Error ? error.message : String(error)}`);
+      this.fail(session, messageOf('preview.startFailed', { detail: error instanceof Error ? error.message : String(error) }));
       return;
     }
     session.process = process;
     process.onOutput(text => this.remember(session, text));
     session.buildTimer = setTimeout(() => {
       if (!session.ended && session.process === process) {
-        this.fail(session, `The build did not end within ${BUILD_TIMEOUT_MS / 60_000} minutes`);
+        this.fail(session, messageOf('preview.buildTimedOut', { minutes: BUILD_TIMEOUT_MS / 60_000 }));
         void process.stop();
       }
     }, BUILD_TIMEOUT_MS);
@@ -553,7 +557,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
 
   private async finishBuild(session: Session, code: number | null): Promise<void> {
     if (code !== 0) {
-      this.fail(session, `The build stopped${code === null ? '' : ` with exit code ${code}`}`);
+      this.fail(session, code === null ? messageOf('preview.buildStopped') : messageOf('preview.buildStoppedWithCode', { code }));
       return;
     }
     const written = await this.bundles.hasEntry(session.bundleDirectory!);
@@ -561,7 +565,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       return;
     }
     if (!written) {
-      this.fail(session, `The build wrote no index.html in ${session.bundleDirectory}`);
+      this.fail(session, messageOf('preview.buildWroteNoIndex', { directory: session.bundleDirectory ?? '' }));
       return;
     }
     this.publish(session, { ...baseState(session.folder, session.project, session.mode, session.task), status: 'running', revision: session.state.revision + 1 });
@@ -585,7 +589,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
             });
           } catch (error) {
             if (!session.ended && session.process === process) {
-              this.fail(session, `The preview proxy could not start: ${error instanceof Error ? error.message : String(error)}`);
+              this.fail(session, messageOf('preview.proxyFailed', { detail: error instanceof Error ? error.message : String(error) }));
               await session.process?.stop();
             }
             return;
@@ -603,12 +607,12 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
       await new Promise(resolve => setTimeout(resolve, READY_POLL_INTERVAL_MS));
     }
     if (!session.ended && session.process === process) {
-      this.fail(session, `The dev server did not answer on port ${port} within ${START_TIMEOUT_MS / 1_000} seconds`);
+      this.fail(session, messageOf('preview.devServerSilent', { port, seconds: START_TIMEOUT_MS / 1_000 }));
       await session.process?.stop();
     }
   }
 
-  private fail(session: Session, error: string): void {
+  private fail(session: Session, failure: CodedText<MessageCode>): void {
     session.ended = true;
     session.stopWatching?.();
     session.stopWatching = undefined;
@@ -617,13 +621,15 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
     const proxy = session.proxy;
     session.proxy = undefined;
     void proxy?.close();
-    this.logger.warn(`[Preview Failed] ${session.project}: ${error}`);
+    this.logger.warn(`[Preview Failed] ${session.project}: ${failure.text}`);
     this.publish(session, {
       ...baseState(session.folder, session.project, session.mode, session.task),
       status: 'failed',
       revision: session.state.revision,
       phase: session.step,
-      error,
+      error: failure.text,
+      code: failure.code,
+      ...(failure.params && { params: failure.params }),
       logs: session.logs,
       logsCut: session.logsCut,
     });

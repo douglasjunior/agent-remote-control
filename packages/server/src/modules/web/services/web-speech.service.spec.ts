@@ -91,7 +91,7 @@ describe('WebSpeechService', () => {
   it('should refuse a model that is not offered', async () => {
     await service.install(requester, 'huge');
 
-    expect(requester.sent).toEqual([{ type: 'error', message: 'Speech model "huge" is not offered' }]);
+    expect(requester.sent).toMatchObject([{ type: 'error', message: 'Speech model "huge" is not offered' }]);
     expect(setup.calls).toEqual([]);
   });
 
@@ -100,7 +100,7 @@ describe('WebSpeechService', () => {
 
     await service.install(requester, 'medium');
 
-    expect(requester.sent).toEqual([{ type: 'error', message: 'STT_MODEL: refused' }]);
+    expect(requester.sent).toMatchObject([{ type: 'error', message: 'STT_MODEL: refused' }]);
     expect(setup.calls).toEqual([]);
   });
 

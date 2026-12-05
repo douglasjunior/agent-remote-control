@@ -40,6 +40,14 @@ export class ArtifactHistoryEntity {
   @Column({ type: 'text' })
   summary: string;
 
+  /** The code the web app translates the summary from; `NULL` for an event written before summaries had codes. */
+  @Column({ name: 'summary_code', type: 'text', nullable: true })
+  summaryCode: string | null;
+
+  /** The parameters of the summary, as JSON. */
+  @Column({ name: 'summary_params', type: 'text', nullable: true })
+  summaryParams: string | null;
+
   @Column({ type: 'text', nullable: true })
   text: string | null;
 

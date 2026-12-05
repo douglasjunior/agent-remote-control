@@ -1,10 +1,11 @@
 import type { RequirementInstallName } from '@agent-remote-control/protocol/requirements';
+import { failureOf, type Failure } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 
-export type InstallRequirementOutcome = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type InstallRequirementOutcome = { readonly ok: true } | ({ readonly ok: false } & Failure);
 
 const ERROR_OUTPUT_CHARS = 300;
 
@@ -21,14 +22,14 @@ export class InstallRequirementUseCase {
 
   async execute(name: RequirementInstallName): Promise<InstallRequirementOutcome> {
     if (this.platform !== 'darwin') {
-      return { ok: false, error: 'This install is only available on macOS.' };
+      return { ok: false, ...failureOf('requirement.macOnly') };
     }
     this.logger.log(`[Requirement Install] ${name}`);
     try {
       const { exitCode, output } = await this.processRunner.run('xcode-select', ['--install']);
       return exitCode === 0
         ? { ok: true }
-        : { ok: false, error: output.trim().slice(-ERROR_OUTPUT_CHARS) || `The installer stopped with code ${exitCode}.` };
+        : { ok: false, ...(output.trim() ? { error: output.trim().slice(-ERROR_OUTPUT_CHARS) } : failureOf('requirement.installerStopped', { code: exitCode })) };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }

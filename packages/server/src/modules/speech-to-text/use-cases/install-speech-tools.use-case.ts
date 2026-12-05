@@ -1,3 +1,5 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { codedFieldsOf, type MessageCode, messageOf, reasonOf } from '@agent-remote-control/protocol/server-message';
 import type { SpeechPart, SpeechStep } from '@agent-remote-control/protocol/speech';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -21,7 +23,7 @@ import { WarmUpSpeechUseCase } from './warm-up-speech.use-case.js';
 
 export type SpeechInstallOutcome =
   | { readonly ok: true }
-  | { readonly ok: false; readonly cancelled: boolean; readonly reason: string; readonly stage?: 'warmup' };
+  | ({ readonly ok: false; readonly cancelled: boolean; readonly reason: string; readonly stage?: 'warmup' } & CodedFields<MessageCode>);
 
 export type SpeechInstallProgress = { readonly part: SpeechStep; readonly progress: number };
 
@@ -142,16 +144,16 @@ export class InstallSpeechToolsUseCase {
       return { ok: true };
     } catch (error) {
       if (signal.aborted) {
-        return { ok: false, cancelled: true, reason: 'The setup was cancelled.' };
+        return { ok: false, cancelled: true, ...reasonOf('speech.cancelled') };
       }
       if (error instanceof SpeechWarmUpError) {
-        return { ok: false, cancelled: false, reason: error.message, stage: 'warmup' };
+        return { ok: false, cancelled: false, reason: error.message, ...codedFieldsOf(error), stage: 'warmup' };
       }
       if (error instanceof SpeechSetupError) {
-        return { ok: false, cancelled: false, reason: error.message };
+        return { ok: false, cancelled: false, reason: error.message, ...codedFieldsOf(error) };
       }
       this.logger.error(`speech_install_failed: ${error instanceof Error ? error.message : String(error)}`);
-      return { ok: false, cancelled: false, reason: 'Speech recognition could not be installed.' };
+      return { ok: false, cancelled: false, ...reasonOf('speech.installFailed') };
     }
   }
 
@@ -163,7 +165,7 @@ export class InstallSpeechToolsUseCase {
       plan.push({ part: 'cuda', bytes: cudaArchive.size });
     }
     if (plan.length === 0 && missing.length > 0) {
-      return { ok: false, cancelled: false, reason: 'Speech recognition is not offered for this system yet.' };
+      return { ok: false, cancelled: false, ...reasonOf('speech.notOffered') };
     }
     await this.ensureSpace(plan, model);
     const total = plan.reduce((sum, item) => sum + item.bytes, 0);
@@ -199,7 +201,7 @@ export class InstallSpeechToolsUseCase {
     }
     for (const { directory, bytes } of neededByVolume.values()) {
       if (await this.files.freeBytes(directory) < bytes) {
-        throw new SpeechSetupError(`There is not enough free disk space: about ${megabytes(bytes)} MB are needed.`);
+        throw new SpeechSetupError(messageOf('speech.noDiskSpace', { megabytes: megabytes(bytes) }));
       }
     }
   }
@@ -265,7 +267,7 @@ export class InstallSpeechToolsUseCase {
       await this.files.remove(archivePath);
     }
     if (!this.files.exists(this.parts.installedExecutable('whisper-cli')) || !this.files.exists(this.parts.installedExecutable('ffmpeg'))) {
-      throw new SpeechSetupError('The downloaded speech tools were incomplete. Try again.');
+      throw new SpeechSetupError(messageOf('speech.toolsIncomplete'));
     }
   }
 
@@ -288,7 +290,7 @@ export class InstallSpeechToolsUseCase {
       const backend = this.catalog.cudaBackendFile()!;
       const last = this.fileSystem.joinPath(unpacked, 'backend');
       if (!this.files.exists(this.fileSystem.joinPath(bin, backend))) {
-        throw new SpeechSetupError('The downloaded NVIDIA GPU files were incomplete. Try again.');
+        throw new SpeechSetupError(messageOf('speech.gpuFilesIncomplete'));
       }
       await this.files.ensureDirectory(last);
       await this.files.rename(this.fileSystem.joinPath(bin, backend), this.fileSystem.joinPath(last, backend));
@@ -300,7 +302,7 @@ export class InstallSpeechToolsUseCase {
       await this.files.remove(archivePath);
     }
     if (this.devices.cuda().state !== 'installed') {
-      throw new SpeechSetupError('The downloaded NVIDIA GPU files were incomplete. Try again.');
+      throw new SpeechSetupError(messageOf('speech.gpuFilesIncomplete'));
     }
   }
 
@@ -367,7 +369,7 @@ export class InstallSpeechToolsUseCase {
     });
     if (await this.files.sha256(partPath, signal) !== checksum) {
       await this.files.remove(partPath);
-      throw new SpeechSetupError('A downloaded file did not match what was expected, so it was discarded. Try again.');
+      throw new SpeechSetupError(messageOf('speech.checksumMismatch'));
     }
   }
 
@@ -383,16 +385,16 @@ export class InstallSpeechToolsUseCase {
     const listing = await this.processRunner.run(tar, ['-tf', archivePath], { signal });
     if (listing.exitCode !== 0) {
       this.logger.warn(`speech_unpack_failed: ${listing.output.trim().slice(-300)}`);
-      throw new SpeechSetupError('The downloaded files could not be unpacked.');
+      throw new SpeechSetupError(messageOf('speech.unpackFailed'));
     }
     if (listing.output.split(/\r?\n/).some(entry => isUnsafeEntry(entry.trim()))) {
-      throw new SpeechSetupError('A downloaded archive held files outside its own folder, so it was discarded.');
+      throw new SpeechSetupError(messageOf('speech.archiveEscapes'));
     }
     await this.files.ensureDirectory(directory);
     const result = await this.processRunner.run(tar, ['-xf', archivePath, '-C', directory], { signal });
     if (result.exitCode !== 0) {
       this.logger.warn(`speech_unpack_failed: ${result.output.trim().slice(-300)}`);
-      throw new SpeechSetupError('The downloaded files could not be unpacked.');
+      throw new SpeechSetupError(messageOf('speech.unpackFailed'));
     }
   }
 }

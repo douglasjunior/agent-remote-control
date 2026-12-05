@@ -1,3 +1,4 @@
+import type { Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IAgentConfigurationPort } from '../../orchestrator/ports/agent-configuration.port.js';
@@ -15,7 +16,7 @@ export type SetConversationProfilesInput = {
   readonly effortId?: string;
 };
 
-export type SetConversationProfilesResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type SetConversationProfilesResult = { readonly ok: true } | Refused;
 
 @Injectable()
 export class SetConversationProfilesUseCase {

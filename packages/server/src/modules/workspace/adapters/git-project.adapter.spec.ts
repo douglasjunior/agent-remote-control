@@ -243,7 +243,7 @@ describe('GitProjectAdapter', () => {
     const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, new NodeFileLockAdapter());
     mkdirSync(join(root, 'app', '.git'), { recursive: true });
     expect(await stubAdapter.inspect('app')).toMatchObject({ kind: 'ready', defaultBranch: null });
-    expect(await stubAdapter.revertCommits('app', ['abc'])).toEqual({ ok: false, error: 'git revert failed' });
+    expect(await stubAdapter.revertCommits('app', ['abc'])).toMatchObject({ ok: false, error: 'git revert failed' });
     await expect(stubAdapter.listCommitsSince('app', 'abc')).rejects.toThrow('git rev-list failed: exit code 1');
     await expect(stubAdapter.isAncestor('app', 'abc')).rejects.toThrow('git merge-base failed: exit code 2');
     await expect(stubAdapter.isReverted('app', 'abc')).rejects.toThrow('git log failed: exit code 1');

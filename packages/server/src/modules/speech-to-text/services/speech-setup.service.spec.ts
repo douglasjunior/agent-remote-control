@@ -186,7 +186,7 @@ describe('SpeechSetupService', () => {
 
     await service.install();
 
-    expect(service.state()).toEqual({ state: 'failed', reason: 'Speech recognition was installed but did not run on this computer.' });
+    expect(service.state()).toMatchObject({ state: 'failed', reason: 'Speech recognition was installed but did not run on this computer.' });
   });
 
   it('should treat a cancelled setup as not failed', async () => {
@@ -221,7 +221,7 @@ describe('SpeechSetupService', () => {
       throw new Error('EBUSY');
     };
     await service.remove();
-    expect(service.state()).toEqual({ state: 'failed', reason: 'Speech recognition could not be removed.' });
+    expect(service.state()).toMatchObject({ state: 'failed', reason: 'Speech recognition could not be removed.' });
   });
 
   it('should stop listening when the module is destroyed or a listener unsubscribes', async () => {
@@ -289,7 +289,7 @@ describe('SpeechSetupService', () => {
       await rs.waitFor(() => expect(service.state().state).toBe('failed'));
 
       expect(whisperRuns()).toHaveLength(2);
-      expect(service.state()).toEqual({
+      expect(service.state()).toMatchObject({
         state: 'failed',
         reason: 'The GPU could not run speech recognition, and the speech device is set to use one.',
       });

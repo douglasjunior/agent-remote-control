@@ -48,8 +48,8 @@ describe('WebSettingsService', () => {
   });
 
   it('should save nothing when the language or another value is refused', async () => {
-    await expect(settings.service.set({ USER_LANGUAGE: '<b>', QUESTION_TIMEOUT_MS: 0 })).resolves.toEqual({ ok: false, error: 'USER_LANGUAGE: Leave out < > [ ] and backticks' });
-    await expect(settings.service.set({ USER_LANGUAGE: 'Spanish', QUESTION_TIMEOUT_MS: -1 })).resolves.toEqual({ ok: false, error: 'QUESTION_TIMEOUT_MS: Use 0 or more' });
+    await expect(settings.service.set({ USER_LANGUAGE: '<b>', QUESTION_TIMEOUT_MS: 0 })).resolves.toMatchObject({ ok: false, error: 'USER_LANGUAGE: Leave out < > [ ] and backticks' });
+    await expect(settings.service.set({ USER_LANGUAGE: 'Spanish', QUESTION_TIMEOUT_MS: -1 })).resolves.toMatchObject({ ok: false, error: 'QUESTION_TIMEOUT_MS: Use 0 or more' });
 
     expect(configuration.language).toBeUndefined();
     expect(settings.store.saved).toEqual({});
@@ -61,7 +61,7 @@ describe('WebSettingsService', () => {
     await settings.service.set({ LOG_RETENTION_DAYS: 7 });
 
     await expect(settings.service.reset(['USER_LANGUAGE', 'LOG_RETENTION_DAYS'])).resolves.toEqual({ ok: true });
-    await expect(settings.service.reset(['NODE_ENV'])).resolves.toEqual({ ok: false, error: 'Unknown setting: NODE_ENV' });
+    await expect(settings.service.reset(['NODE_ENV'])).resolves.toMatchObject({ ok: false, error: 'Unknown setting: NODE_ENV' });
 
     expect(configuration.language).toBeUndefined();
     expect(settings.store.saved).toEqual({});

@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 import { createWriteStream } from 'node:fs';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -9,8 +10,8 @@ import { SpeechSetupError } from '../models/speech-setup.error.js';
 import type { ISpeechDownloaderPort, SpeechDownloadOptions } from '../ports/speech-downloader.port.js';
 
 
-const UNREACHABLE = 'ARC could not reach the download server. Check the internet connection and try again.';
-const INSECURE = 'The download server pointed to an address that is not secure, so nothing was downloaded.';
+const UNREACHABLE = messageOf('speech.downloadUnreachable');
+const INSECURE = messageOf('speech.downloadInsecure');
 
 const MAX_REDIRECTS = 5;
 
@@ -39,7 +40,7 @@ export class HttpSpeechDownloaderAdapter implements ISpeechDownloaderPort {
         return;
       }
       if (!response.ok || !response.body) {
-        throw new SpeechSetupError(`The download server refused the file (answer ${response.status}).`);
+        throw new SpeechSetupError(messageOf('speech.downloadRefused', { status: response.status }));
       }
       const resumed = response.status === 206;
       const offset = resumed ? have : 0;

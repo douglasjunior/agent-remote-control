@@ -106,7 +106,7 @@ describe('SendConversationMessageUseCase', () => {
 
       await useCase.execute('web-1', 'first');
 
-      expect(entries()).toEqual([expect.objectContaining({ type: 'notice', level: 'error', text: 'This conversation no longer exists.' })]);
+      expect(entries()).toMatchObject([expect.objectContaining({ type: 'notice', level: 'error', text: 'This conversation no longer exists.' })]);
       expect(agentTurn.turnRequests).toHaveLength(0);
     });
   });
@@ -183,7 +183,7 @@ describe('SendConversationMessageUseCase', () => {
       await useCase.execute('web-1', 'hello', [{ path, name: 'x' }]);
 
       expect(agentTurn.turnRequests).toHaveLength(0);
-      expect(entries()).toEqual([expect.objectContaining({ type: 'notice', level: 'error', text: expect.stringContaining('attached file is missing') })]);
+      expect(entries()).toMatchObject([expect.objectContaining({ type: 'notice', level: 'error', text: expect.stringContaining('attached file is missing') })]);
     });
 
     it('should refuse more attachments than the settings allow, running no turn', async () => {
@@ -231,7 +231,7 @@ describe('SendConversationMessageUseCase', () => {
 
       await useCase.execute('web-1', 'hello');
 
-      expect(entries()).toEqual([expect.objectContaining({ id: 'not-configured', type: 'notice', level: 'warning', text: expect.stringContaining('Choose an agent') })]);
+      expect(entries()).toMatchObject([expect.objectContaining({ id: 'not-configured', type: 'notice', level: 'warning', text: expect.stringContaining('Choose an agent') })]);
       expect(agentTurn.turnRequests).toHaveLength(0);
       expect(states()).toEqual([]);
     });

@@ -6,7 +6,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 
 import { DataDirectoryService } from '../../paths/services/data-directory.service.js';
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
-import type { ISettingChecksPort } from '../ports/setting-checks.port.js';
+import type { FolderProblem, ISettingChecksPort } from '../ports/setting-checks.port.js';
 
 
 /** Folders of the system that never hold projects; the folders inside them are refused too, except the user's own. */
@@ -21,19 +21,19 @@ export class NodeSettingChecksAdapter implements ISettingChecksPort {
     private readonly environment: ServerEnvironmentService,
   ) {}
 
-  async projectsFolderProblem(path: string): Promise<string | null> {
+  async projectsFolderProblem(path: string): Promise<FolderProblem | null> {
     const folder = resolve(path);
     if (!isAbsolute(path)) {
-      return 'Use the full path of a folder';
+      return 'settings.folder.relative';
     }
     if (this.isSystemFolder(folder)) {
-      return 'This is a folder of the system. Choose a folder of your own, such as one in your home folder';
+      return 'settings.folder.system';
     }
     const appFolders = [this.dataDirectory.resolve(), ...this.resourcesFolder()];
     if (appFolders.some(appFolder => this.isInside(folder, appFolder))) {
-      return 'This folder belongs to ARC itself. Choose a folder of your own';
+      return 'settings.folder.app';
     }
-    return await this.canCreate(folder) ? null : 'ARC cannot create or write to this folder. Choose a folder you can write to';
+    return await this.canCreate(folder) ? null : 'settings.folder.notWritable';
   }
 
   isPortFree(port: number): Promise<boolean> {

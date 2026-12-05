@@ -1,5 +1,6 @@
 import type { Attachment } from '@agent-remote-control/protocol/attachment';
 import { NOT_CONFIGURED_NOTICE_ID } from '@agent-remote-control/protocol/conversation-entry';
+import { detailOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import type { TurnAttachment } from '../../orchestrator/models/turn-attachment.model.js';
@@ -17,8 +18,6 @@ import { WebUploadLimitsService } from '../services/web-upload-limits.service.js
 
 
 const TITLE_MAX_LENGTH = 60;
-const NOT_CONFIGURED_NOTICE = 'Choose an agent, model and effort for this conversation before sending messages.';
-const INVALID_ATTACHMENT_NOTICE = 'An attached file is missing. Attach it again and resend the message.';
 const WEB_USER_ID = 'web-local';
 
 @Injectable()
@@ -48,22 +47,22 @@ export class SendConversationMessageUseCase {
     let turnId: string | undefined;
     try {
       if (!await this.isConfigured(conversationId)) {
-        await this.events.publishEntry(conversationId, { ...this.entries.notice('warning', NOT_CONFIGURED_NOTICE), id: NOT_CONFIGURED_NOTICE_ID });
+        await this.events.publishEntry(conversationId, { ...this.entries.notice('warning', messageOf('notice.notConfigured')), id: NOT_CONFIGURED_NOTICE_ID });
         return;
       }
       const maxAttachments = this.uploadLimits.maxAttachments;
       if (attachments.length > maxAttachments) {
-        await this.events.publishEntry(conversationId, this.entries.notice('error', `A message takes at most ${maxAttachments} attachments. Remove some and send it again.`));
+        await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.tooManyAttachments', { max: maxAttachments })));
         return;
       }
       // The first message takes the draft before its uploads are read, so a discard cannot remove them from under it.
       if (!await this.store.clearDraft(conversationId)) {
-        await this.events.publishEntry(conversationId, this.entries.notice('error', 'This conversation no longer exists.'));
+        await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.conversationGone')));
         return;
       }
       const files = await this.uploads.resolve(conversationId, attachments);
       if (!files) {
-        await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
+        await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.attachmentMissingMessage')));
         return;
       }
       const message = await this.recordUserMessage(conversationId, text, attachments);
@@ -75,7 +74,7 @@ export class SendConversationMessageUseCase {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Error processing web message for ${conversationId}: ${message}`);
-      await this.events.publishEntry(conversationId, this.entries.notice('error', `An error occurred while processing your request: ${message}`));
+      await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.requestFailed', { detail: message, ...detailOf(error) })));
       if (turnId !== undefined) {
         this.turns.end(conversationId, turnId);
       }

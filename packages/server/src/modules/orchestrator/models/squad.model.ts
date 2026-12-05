@@ -1,3 +1,5 @@
+import type { Refused } from '@agent-remote-control/protocol/server-message';
+
 import type { AgentRoleProfile } from './agent-role-profile.model.js';
 import type { AgentProfileSettings, AppliedSquad } from './agent-settings.model.js';
 
@@ -36,9 +38,9 @@ export type SaveSquadInput = {
   readonly profiles: Readonly<Record<string, AgentProfileChoice>>;
 };
 
-export type SaveSquadResult = { readonly ok: true; readonly squad: Squad } | { readonly ok: false; readonly error: string };
+export type SaveSquadResult = { readonly ok: true; readonly squad: Squad } | Refused;
 
-export type ApplySquadResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type ApplySquadResult = { readonly ok: true } | Refused;
 
 /** The squad a conversation applied last, and whether its profiles still match it. */
 export type ConversationSquadState = {

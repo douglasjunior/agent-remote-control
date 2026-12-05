@@ -1,3 +1,5 @@
+import { failureOf } from '@agent-remote-control/protocol/server-message';
+
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import type { AgentOption } from '../models/agent-option.model.js';
 import type { AgentRoleProfile } from '../models/agent-role-profile.model.js';
@@ -162,7 +164,7 @@ export class StubAgentConfigurationPort implements IAgentConfigurationPort {
   async applySquad(conversationId: string, squadId: string): Promise<ApplySquadResult> {
     const squad = this.squads.find(candidate => candidate.id === squadId);
     if (!squad) {
-      return { ok: false, error: 'Unknown squad' };
+      return { ok: false, ...failureOf('squad.unknown') };
     }
     this.appliedSquads.push({ conversationId, squadId });
     const profiles = Object.fromEntries(squad.profiles.flatMap(({ role, profile }) => (profile ? [[role, profile]] : [])));

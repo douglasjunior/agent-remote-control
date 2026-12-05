@@ -1,3 +1,5 @@
+import { describeIssue } from '@agent-remote-control/protocol/schema-message';
+import { failureOf, type Failure, messageOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import type { SettingKey, SettingValues } from '@agent-remote-control/protocol/settings';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -8,6 +10,14 @@ import { ISettingsStorePort } from '../ports/settings-store.port.js';
 import { RuntimeSettingsService } from '../services/runtime-settings.service.js';
 
 
+/** A value the schema of `key` refused: the key, then what the schema said. */
+export function invalidValue(key: string, issue: string): Failure {
+  const { text, code, params } = describeIssue(issue);
+  return code
+    ? failureOf('settings.invalid', { ...params, key, detail: text, detailCode: code })
+    : failureOf('settings.invalid', { key, detail: text });
+}
+
 export type SettingsChange = {
   /** The values to save, by key, checked against the catalog. */
   readonly values?: Readonly<Record<string, unknown>>;
@@ -15,7 +25,7 @@ export type SettingsChange = {
   readonly reset?: readonly string[];
 };
 
-export type SettingsChangeResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type SettingsChangeResult = { readonly ok: true } | Refused;
 
 /** Who asks for the change. */
 export type SettingsChangeContext = {
@@ -45,27 +55,27 @@ export class ChangeSettingsUseCase {
   async execute({ values = {}, reset = [] }: SettingsChange, context: SettingsChangeContext = {}): Promise<SettingsChangeResult> {
     const unknown = [...Object.keys(values), ...reset].find(key => !this.isKey(key));
     if (unknown !== undefined) {
-      return { ok: false, error: `Unknown setting: ${unknown}` };
+      return { ok: false, ...failureOf('settings.unknown', { key: unknown }) };
     }
     const envOnly = [...Object.keys(values), ...reset].find(key => SETTINGS_CATALOG[key as SettingKey].envOnly);
     if (envOnly !== undefined) {
-      return { ok: false, error: `${envOnly} can only be set with its environment variable` };
+      return { ok: false, ...failureOf('settings.envOnly', { key: envOnly }) };
     }
     const both = reset.find(key => key in values);
     if (both !== undefined) {
-      return { ok: false, error: `${both} cannot be changed and reset at once` };
+      return { ok: false, ...failureOf('settings.changeAndReset', { key: both }) };
     }
     const parsed: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(values)) {
       const result = SETTINGS_CATALOG[key as SettingKey].schema.safeParse(value);
       if (!result.success) {
-        return { ok: false, error: `${key}: ${result.error.issues[0].message}` };
+        return { ok: false, ...invalidValue(key, result.error.issues[0].message) };
       }
       parsed[key] = result.data;
     }
     const refusal = await this.lockOut(parsed, reset as SettingKey[], context);
     if (refusal) {
-      return { ok: false, error: refusal };
+      return { ok: false, ...refusal };
     }
     const keys = [...Object.keys(parsed), ...reset] as SettingKey[];
     const before = new Map(keys.map(key => [key, this.runtime.get(key)]));
@@ -79,7 +89,7 @@ export class ChangeSettingsUseCase {
   }
 
   /** Refuses a value that would leave the person without a way back in, or that the server could not start with. */
-  private async lockOut(parsed: Readonly<Record<string, unknown>>, reset: readonly SettingKey[], context: SettingsChangeContext): Promise<string | undefined> {
+  private async lockOut(parsed: Readonly<Record<string, unknown>>, reset: readonly SettingKey[], context: SettingsChangeContext): Promise<Failure | undefined> {
     const next = <Key extends SettingKey>(key: Key): SettingValues[Key] => {
       if (Object.hasOwn(parsed, key)) {
         return parsed[key] as SettingValues[Key];
@@ -89,25 +99,25 @@ export class ChangeSettingsUseCase {
     const touched = (key: SettingKey) => Object.hasOwn(parsed, key) || reset.includes(key);
     const wayIn: SettingKey[] = ['WEB_ENABLED', 'DISCORD_ENABLED', 'DISCORD_BOT_TOKEN'];
     if (wayIn.some(touched) && !next('WEB_ENABLED') && !(next('DISCORD_ENABLED') && next('DISCORD_BOT_TOKEN'))) {
-      return 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them';
+      return failureOf('settings.noWayIn');
     }
     if (touched('HOST') && next('HOST') === '127.0.0.1' && context.fromNetwork) {
-      return 'HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server';
+      return failureOf('settings.hostLoopback');
     }
     if (touched('WEB_ALLOWED_ORIGINS') && context.crossOrigin) {
       const origins = next('WEB_ALLOWED_ORIGINS').split(',').map(origin => this.origin(origin));
       if (!origins.includes(this.origin(context.crossOrigin))) {
-        return `WEB_ALLOWED_ORIGINS: keep ${context.crossOrigin}, the origin of this page, or it could not reach the server again`;
+        return failureOf('settings.keepOrigin', { origin: context.crossOrigin });
       }
     }
     if (touched('PORT') && next('PORT') !== context.listeningPort && !await this.checks.isPortFree(next('PORT'))) {
-      return `PORT: another program uses port ${next('PORT')}. Choose another one`;
+      return failureOf('settings.portInUse', { port: next('PORT') });
     }
     const workspace = next('WORKSPACE_DIR');
     if (Object.hasOwn(parsed, 'WORKSPACE_DIR') && workspace !== '') {
       const problem = await this.checks.projectsFolderProblem(workspace);
       if (problem) {
-        return `WORKSPACE_DIR: ${problem}`;
+        return failureOf('settings.workspaceFolder', { detail: messageOf(problem).text, detailCode: problem });
       }
     }
     return undefined;

@@ -1,4 +1,5 @@
 import type { ProjectTemplateId } from '@agent-remote-control/protocol/project';
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
@@ -14,7 +15,7 @@ import { projectSlug } from '../utils/project-slug.util.js';
 export type CreateProjectResult =
   /** `setupError` is the end of the output of a setup command that failed; the project exists and the command is kept to run again. */
   | { readonly ok: true; readonly project: string; readonly setupError?: string }
-  | { readonly ok: false; readonly error: string };
+  | Refused;
 
 /**
  * Makes a project folder in the workspace from a template: a copy of the template, a git repository with its first
@@ -36,10 +37,10 @@ export class CreateProjectFromTemplateUseCase {
   async execute(input: { readonly template: ProjectTemplateId; readonly name: string; readonly runSetup?: boolean }): Promise<CreateProjectResult> {
     const project = projectSlug(input.name);
     if (project === null) {
-      return { ok: false, error: 'Use letters or numbers in the project name' };
+      return { ok: false, ...failureOf('project.nameInvalid') };
     }
     if ((await this.workspace.listProjectFolders()).includes(project)) {
-      return { ok: false, error: `A project named "${project}" already exists` };
+      return { ok: false, ...failureOf('project.exists', { project }) };
     }
     const template = PROJECT_TEMPLATES[input.template];
     const directory = this.workspace.resolveRepositoryPath(project);
@@ -47,7 +48,7 @@ export class CreateProjectFromTemplateUseCase {
     try {
       await this.templates.copy(template, directory);
     } catch (error) {
-      return { ok: false, error: `The project could not be created: ${errorMessage(error)}` };
+      return { ok: false, ...failureOf('project.createFailed', { detail: errorMessage(error) }) };
     }
     try {
       await this.repository.initialize(directory);
@@ -60,7 +61,7 @@ export class CreateProjectFromTemplateUseCase {
       });
     } catch (error) {
       await this.templates.discard(directory);
-      return { ok: false, error: `The project could not be created: ${errorMessage(error)}` };
+      return { ok: false, ...failureOf('project.createFailed', { detail: errorMessage(error) }) };
     }
     this.logger.log(`[Project Created] ${project} from ${template.id}`);
     this.notifier.notify();

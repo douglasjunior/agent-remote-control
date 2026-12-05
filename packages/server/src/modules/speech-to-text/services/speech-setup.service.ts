@@ -1,3 +1,5 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { codedFieldsOf, type MessageCode } from '@agent-remote-control/protocol/server-message';
 import type { SpeechSetupState } from '@agent-remote-control/protocol/speech';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
@@ -17,7 +19,7 @@ import { SpeechPartsService } from './speech-parts.service.js';
 const SPEECH_SETTINGS: ReadonlySet<string> = new Set(['STT_MODEL', 'STT_MODEL_PATH', 'STT_WHISPER_BIN', 'STT_FFMPEG_BIN', 'STT_DEVICE']);
 
 /** What went wrong and whether it came from the warm-up, which stays true while no part is missing. */
-type Failure = { readonly reason: string; readonly fromWarmUp: boolean };
+type Failure = { readonly reason: string; readonly fromWarmUp: boolean } & CodedFields<MessageCode>;
 
 @Injectable()
 export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnModuleDestroy {
@@ -80,7 +82,8 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
     }
     const missing = this.parts.missing();
     if (this.failure !== undefined && (this.failure.fromWarmUp || missing.length > 0)) {
-      return { state: 'failed', reason: this.failure.reason };
+      const { reason, code, params } = this.failure;
+      return { state: 'failed', reason, ...(code && { code }), ...(params && { params }) };
     }
     return missing.length === 0
       ? { state: 'ready' }
@@ -94,7 +97,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
     this.failure = undefined;
     const outcome = await this.installation.execute(options);
     if (!outcome.ok && !outcome.cancelled) {
-      this.failure = { reason: outcome.reason, fromWarmUp: outcome.stage === 'warmup' };
+      this.failure = { reason: outcome.reason, ...(outcome.code && { code: outcome.code }), ...(outcome.params && { params: outcome.params }), fromWarmUp: outcome.stage === 'warmup' };
     }
     this.notify();
   }
@@ -105,7 +108,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
 
   async remove(): Promise<void> {
     const outcome = await this.removal.execute();
-    this.failure = outcome.ok ? undefined : { reason: outcome.reason, fromWarmUp: false };
+    this.failure = outcome.ok ? undefined : { reason: outcome.reason, ...(outcome.code && { code: outcome.code }), ...(outcome.params && { params: outcome.params }), fromWarmUp: false };
     this.notify();
   }
 
@@ -129,7 +132,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
       }
     } catch (error) {
       if (error instanceof SpeechSetupError) {
-        this.failure = { reason: error.message, fromWarmUp: true };
+        this.failure = { reason: error.message, ...codedFieldsOf(error), fromWarmUp: true };
       } else {
         this.logger.warn(`speech_device_refresh_failed: ${error instanceof Error ? error.message : String(error)}`);
       }

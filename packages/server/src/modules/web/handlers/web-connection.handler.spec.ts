@@ -271,7 +271,7 @@ describe('WebConnectionHandler', () => {
     connection.receive({ type: 'auth', token: 'secret' });
     connection.receive({ type: 'nope' });
 
-    expect(connection.sent[3]).toEqual({ type: 'error', message: 'Invalid command' });
+    expect(connection.sent[3]).toMatchObject({ type: 'error', message: 'Invalid command' });
     expect(connection.closedWith).toBeUndefined();
   });
 
@@ -416,7 +416,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'auth.input', agentId: 'claude', text: 'abc#def' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'No login is waiting for a code.' } }]);
+      expect(sent()).toMatchObject([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'No login is waiting for a code.' } }]);
     });
 
     it('should answer agents.availability with whether each agent is installed', async () => {
@@ -518,10 +518,10 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'preview.retry', project: 'shop' });
       await settle();
 
-      expect(sent()).toEqual([
+      expect(sent()).toMatchObject([
         { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', reason: 'not-started', revision: 0, configured: false },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
-        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR },
+        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
       ]);
     });
 
@@ -555,7 +555,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(skills.deleted).toEqual(['electron-testing']);
-      expect(sent()).toEqual([
+      expect(sent()).toMatchObject([
         { type: 'skill.deleted', name: 'electron-testing' },
         { type: 'skill.result', requestId: 'r1', ok: true },
         { type: 'skill.result', requestId: 'r2', ok: false, error: 'No custom skill is named "api-testing".' },
@@ -579,7 +579,7 @@ describe('WebConnectionHandler', () => {
 
       expect(initial).toMatchObject({ type: 'settings', settings: expect.arrayContaining([expect.objectContaining({ key: 'USER_LANGUAGE' })]) });
       expect(sent().slice(1).map(event => event.type)).toEqual(['settings', 'settings.result', 'settings', 'settings.result', 'settings.result', 'settings.result']);
-      expect(sent().filter(event => event.type === 'settings.result')).toEqual([
+      expect(sent().filter(event => event.type === 'settings.result')).toMatchObject([
         { type: 'settings.result', requestId: 'r1', ok: true },
         { type: 'settings.result', requestId: 'r2', ok: true },
         { type: 'settings.result', requestId: 'r3', ok: false, error: 'Unknown setting: NODE_ENV' },
@@ -597,7 +597,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'server.restart', requestId: 'r2' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'settings.result', requestId: 'r1', ok: false, error: 'This server cannot restart itself. Stop it and start it again to apply the settings.' }]);
+      expect(sent()).toMatchObject([{ type: 'settings.result', requestId: 'r1', ok: false, error: 'This server cannot restart itself. Stop it and start it again to apply the settings.' }]);
       expect(settings.serverRestart.restarts).toBe(1);
     });
 
@@ -665,7 +665,7 @@ describe('WebConnectionHandler', () => {
       expect(events).toContainEqual({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: true, id: 'T-1' });
       expect(events).toContainEqual({ type: 'artifacts.list', conversationId: 'web-1', artifacts: [expect.objectContaining({ id: 'T-1', status: 'backlog', refinement: { business: 'skipped', design: 'skipped', technical: 'pending' } })] });
       expect(events).toContainEqual({ type: 'artifact.detail', conversationId: 'web-1', artifact: expect.objectContaining({ title: 'Sign in', sections: { overview: 'Why' } }) });
-      expect(events.at(-1)).toEqual({ type: 'error', message: 'Unknown artifact "T-1"', conversationId: 'web-1' });
+      expect(events.at(-1)).toMatchObject({ type: 'error', message: 'Unknown artifact "T-1".', code: 'artifact.unknown', params: { id: 'T-1' }, conversationId: 'web-1' });
     });
 
     it('should answer a refused artifact change to the requester', async () => {
@@ -674,7 +674,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'artifact.update', conversationId: 'web-1', requestId: 'r', id: 'T-9', changes: { status: 'done' } });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
+      expect(sent()).toMatchObject([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
     });
 
     it('should answer conversation.list with the conversations that are not drafts', async () => {
@@ -804,7 +804,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'upload.start', uploadId: 'u1', conversationId: 'ghost', name: 'a.txt', size: 2 });
       await settle();
 
-      expect(connection.sent).toEqual([{ type: 'error', message: 'Unknown conversation', conversationId: 'ghost' }]);
+      expect(connection.sent).toMatchObject([{ type: 'error', message: 'Unknown conversation', conversationId: 'ghost' }]);
       expect(harness.uploads.writers).toHaveLength(0);
     });
 
@@ -920,7 +920,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'efforts.list', agentId: 'ghost', modelId: 'gpt' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown agent' }, { type: 'error', message: 'Unknown agent' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown agent' }, { type: 'error', message: 'Unknown agent' }]);
     });
 
     it('should answer profiles.get to the requester with the conversation profiles', async () => {
@@ -949,7 +949,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'profiles.set', conversationId: 'web-1', agentId: 'ghost' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown agent', conversationId: 'web-1' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown agent', conversationId: 'web-1' }]);
     });
 
     describe('squads', () => {
@@ -989,7 +989,7 @@ describe('WebConnectionHandler', () => {
         connection.receive({ type: 'squads.save', name: 'Backend team', isDefault: false, profiles: {} });
         await settle();
 
-        expect(sent().at(-1)).toEqual({ type: 'error', message: 'Another squad is named "Backend team"' });
+        expect(sent().at(-1)).toMatchObject({ type: 'error', message: 'Another squad is named "Backend team"' });
         expect(harness.observer.sent).toHaveLength(1);
       });
 
@@ -1002,7 +1002,7 @@ describe('WebConnectionHandler', () => {
         await settle();
 
         expect(harness.observer.sent).toEqual([{ type: 'squads', squads: [] }]);
-        expect(sent().at(-1)).toEqual({ type: 'error', message: 'Unknown squad' });
+        expect(sent().at(-1)).toMatchObject({ type: 'error', message: 'Unknown squad' });
       });
 
       it('should apply a squad to a conversation and let every connection see its profiles', async () => {
@@ -1031,7 +1031,7 @@ describe('WebConnectionHandler', () => {
         connection.receive({ type: 'squads.apply', conversationId: 'web-1', squadId: 'ghost' });
         await settle();
 
-        expect(sent()).toEqual([{ type: 'error', message: 'Unknown squad', conversationId: 'web-1' }]);
+        expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown squad', conversationId: 'web-1' }]);
         expect(harness.observer.sent).toEqual([]);
       });
     });
@@ -1084,7 +1084,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type, conversationId: 'web-1' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
     });
 
     it('should reject an answer with question.rejected when its question is not open', async () => {
@@ -1093,7 +1093,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'option', optionIndex: 1 } });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
+      expect(sent()).toMatchObject([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
     });
 
     it('should log the command and its rejection under the conversation, without what the user wrote', async () => {
@@ -1120,7 +1120,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'message.send', conversationId: 'web-missing', text: 'hi' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' }]);
       expect(harness.agentTurn.turnRequests).toHaveLength(0);
     });
 
@@ -1137,7 +1137,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'conversation.list' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'The command failed' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'The command failed' }]);
       expect(connection.closedWith).toBeUndefined();
     });
 

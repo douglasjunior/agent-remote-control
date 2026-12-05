@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
@@ -25,7 +26,7 @@ export class SpeechToolsLockService {
     for (const image of IMAGES) {
       const { output } = await this.processRunner.run('tasklist', ['/FI', `IMAGENAME eq ${image}`, '/NH'], { signal });
       if (output.toLowerCase().includes(image)) {
-        throw new SpeechSetupError('Speech recognition is transcribing right now. Try again in a moment.');
+        throw new SpeechSetupError(messageOf('speech.transcribing'));
       }
     }
   }

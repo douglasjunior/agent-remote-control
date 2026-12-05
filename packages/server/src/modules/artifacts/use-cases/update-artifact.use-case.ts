@@ -1,3 +1,5 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import { type Failure, failureOf, type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
@@ -49,15 +51,15 @@ export class UpdateArtifactUseCase {
     const outcome = await this.store.transaction(conversationId, (transaction): UpdateOutcome => {
       const current = transaction.find(id);
       if (!current) {
-        return { ok: false as const, error: `Unknown artifact "${id}".` };
+        return { ok: false as const, ...failureOf('artifact.unknown', { id }) };
       }
       const draft: Draft = { ...current };
       const recorded: ArtifactFieldChange[] = [];
-      const error = this.applyFields(transaction, draft, changes, recorded, folders, actor, gitFlow)
+      const failure = this.applyFields(transaction, draft, changes, recorded, folders, actor, gitFlow)
         ?? this.applyPullRequests(draft, changes.pullRequests ?? [], recorded, gitFlow);
       this.applySections(draft, changes.sections ?? [], recorded);
-      if (error) {
-        return { ok: false as const, error };
+      if (failure) {
+        return { ok: false as const, ...failure };
       }
       if (recorded.length === 0) {
         return { ok: true as const, artifact: current, changed: false };
@@ -101,11 +103,11 @@ export class UpdateArtifactUseCase {
     folders: readonly string[],
     actor: ArtifactActor,
     gitFlow: TaskFlow | undefined,
-  ): string | undefined {
+  ): Failure | undefined {
     const originalParentId = draft.parentId;
     if (changes.directClaim !== undefined) {
       if (actor.kind !== 'system') {
-        return 'Only the server can change a direct-change project claim directly.';
+        return failureOf('artifact.claimOnlyServer');
       }
       const currentHead = draft.directClaim?.baseHead ?? NONE;
       const nextHead = changes.directClaim?.baseHead ?? NONE;
@@ -137,7 +139,7 @@ export class UpdateArtifactUseCase {
     }
     if (changes.parentId !== undefined && changes.parentId !== draft.parentId) {
       if (draft.assignee !== null) {
-        return `${draft.id} is with ${draft.assignee.roleName}, so it cannot move to another feature now: stop the agent first.`;
+        return failureOf('artifact.moveWhileHeld', { id: draft.id, roleName: draft.assignee.roleName });
       }
       if (draft.directClaim !== null) {
         if (actor.kind === 'user') {
@@ -210,10 +212,10 @@ export class UpdateArtifactUseCase {
     changes: ArtifactChanges,
     recorded: ArtifactFieldChange[],
     folders: readonly string[],
-  ): string | undefined {
+  ): Failure | undefined {
     if (draft.type === 'feature') {
       if (changes.projectName !== undefined) {
-        return `${draft.id} is a feature, which links a list of projects: set its projects, not a single project.`;
+        return failureOf('artifact.featureNeedsProjects', { id: draft.id });
       }
       const requested = changes.projectNames && [...new Set(changes.projectNames.map(name => name.trim()))];
       if (requested && requested.join(',') !== draft.projectNames.join(',')) {
@@ -227,7 +229,7 @@ export class UpdateArtifactUseCase {
       return undefined;
     }
     if (changes.projectNames !== undefined) {
-      return `${draft.id} is a task, which works in one project: set its project, not a list of projects.`;
+      return failureOf('artifact.taskNeedsProject', { id: draft.id });
     }
     const projectName = changes.projectName?.trim();
     if (projectName !== undefined && projectName !== draft.projectName) {
@@ -247,8 +249,8 @@ export class UpdateArtifactUseCase {
       : undefined;
   }
 
-  private claimGateError(draft: Draft, field: 'status' | 'parent' | 'project'): string {
-    return `Cannot change the ${field} of ${draft.id} while it holds project folder "${draft.projectName}": send it back to the Developer or undo it.`;
+  private claimGateError(draft: Draft, field: 'status' | 'parent' | 'project'): Failure {
+    return failureOf('artifact.claimHeld', { field, id: draft.id, project: draft.projectName ?? '' });
   }
 
   private applySections(draft: Draft, changes: readonly SectionChange[], recorded: ArtifactFieldChange[]): void {
@@ -270,7 +272,7 @@ export class UpdateArtifactUseCase {
     draft.sections = sections;
   }
 
-  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[], gitFlow: TaskFlow | undefined): string | undefined {
+  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[], gitFlow: TaskFlow | undefined): Failure | undefined {
     const pullRequests: PullRequestLink[] = [...draft.pullRequests];
     for (const link of links) {
       const url = link.url.trim();
@@ -322,11 +324,15 @@ export class UpdateArtifactUseCase {
     return repository.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '') || DEFAULT_PULL_REQUEST_REPOSITORY;
   }
 
-  private summarize(changes: readonly ArtifactFieldChange[]): string {
+  private summarize(changes: readonly ArtifactFieldChange[]): CodedText<MessageCode> {
     const status = changes.find(change => change.field === 'status');
     const fields = [...new Set(changes.map(change => change.field.replace(/^section:/, '').replace(/_/g, ' ')))];
-    return status
-      ? `Status ${status.from} → ${status.to}${fields.length > 1 ? `; updated ${fields.filter(field => field !== 'status').join(', ')}` : ''}`
-      : `Updated ${fields.join(', ')}`;
+    if (!status) {
+      return messageOf('artifact.history.updated', { fields: fields.join(', ') });
+    }
+    const transition = { from: status.from ?? '', to: status.to ?? '' };
+    return fields.length > 1
+      ? messageOf('artifact.history.statusChangedAnd', { ...transition, fields: fields.filter(field => field !== 'status').join(', ') })
+      : messageOf('artifact.history.statusChanged', transition);
   }
 }

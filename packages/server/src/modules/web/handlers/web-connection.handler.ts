@@ -1,5 +1,7 @@
 import { parseClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import { failureOf, type MessageCode, messageOf, noteFrom, noteOf, reasonOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
@@ -173,7 +175,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       }
       if (!parsed.ok) {
-        connection.send({ type: 'error', message: 'Invalid command' });
+        connection.send({ type: 'error', ...noteOf('command.invalid') });
         return;
       }
       const command = parsed.value;
@@ -181,7 +183,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       void this.logContext.run(conversationId, () => this.handle(connection, command)).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         this.logger.error(`command_failed: ${command.type}: ${message}`);
-        connection.send({ type: 'error', message: 'The command failed' });
+        connection.send({ type: 'error', ...noteOf('command.failed') });
       });
     });
   }
@@ -299,7 +301,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
           connection.send({
             type: 'auth.login',
             agentId: command.agentId,
-            event: { kind: 'failed', reason: 'No login is waiting for a code.' },
+            event: { kind: 'failed', ...reasonOf('agentAuth.noCodeWaiting') },
           });
         }
         return;
@@ -323,14 +325,14 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         const models = await this.agentOptions.models(command.agentId);
         connection.send(models
           ? { type: 'models.list', agentId: command.agentId, models: [...models] }
-          : { type: 'error', message: 'Unknown agent' });
+          : { type: 'error', ...noteOf('profile.unknownAgent') });
         return;
       }
       case 'efforts.list': {
         const efforts = await this.agentOptions.efforts(command.agentId, command.modelId);
         connection.send(efforts
           ? { type: 'efforts.list', agentId: command.agentId, modelId: command.modelId, efforts: [...efforts] }
-          : { type: 'error', message: 'Unknown agent' });
+          : { type: 'error', ...noteOf('profile.unknownAgent') });
         return;
       }
       case 'conversation.create': {
@@ -343,7 +345,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       return this.discardDraft.execute(command.conversationId, connection.id);
     }
     if (!await this.store.exists(command.conversationId)) {
-      connection.send({ type: 'error', message: 'Unknown conversation', conversationId: command.conversationId });
+      connection.send({ type: 'error', ...noteOf('conversation.unknown'), conversationId: command.conversationId });
       return;
     }
     switch (command.type) {
@@ -381,9 +383,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         void this.resumeWork.execute(command.conversationId, command.workId);
         return;
       case 'retry.now':
-        return this.reportUnless(connection, command.conversationId, 'There is no retry waiting', () => this.retryTurn.now(command.conversationId));
+        return this.reportUnless(connection, command.conversationId, messageOf('retry.none'), () => this.retryTurn.now(command.conversationId));
       case 'retry.stop':
-        return this.reportUnless(connection, command.conversationId, 'There is no retry waiting', () => this.retryTurn.stop(command.conversationId));
+        return this.reportUnless(connection, command.conversationId, messageOf('retry.none'), () => this.retryTurn.stop(command.conversationId));
       case 'profiles.get': {
         const { profiles, ...state } = await this.getProfiles.execute(command.conversationId);
         connection.send({ type: 'profiles', conversationId: command.conversationId, ...state, profiles: [...profiles] });
@@ -392,22 +394,22 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'squads.apply': {
         const result = await this.applySquad.execute(command.conversationId, command.squadId);
         if (!result.ok) {
-          connection.send({ type: 'error', message: result.error, conversationId: command.conversationId });
+          connection.send({ type: 'error', ...noteFrom(result), conversationId: command.conversationId });
         }
         return;
       }
       case 'profiles.set': {
         const result = await this.setProfiles.execute(command);
         if (!result.ok) {
-          connection.send({ type: 'error', message: result.error, conversationId: command.conversationId });
+          connection.send({ type: 'error', ...noteFrom(result), conversationId: command.conversationId });
         }
         return;
       }
       case 'question.answer': {
         if (!await this.answerQuestion.execute(command.conversationId, command.questionId, command.answer)) {
-          const message = 'This question was already answered';
-          this.logger.warn(`[Command Rejected] ${message}`);
-          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, message });
+          const rejected = noteOf('question.alreadyAnswered');
+          this.logger.warn(`[Command Rejected] ${rejected.message}`);
+          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, ...rejected });
         }
         return;
       }
@@ -418,7 +420,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         const artifact = await this.artifacts.detail(command.conversationId, command.id);
         connection.send(artifact
           ? { type: 'artifact.detail', conversationId: command.conversationId, artifact }
-          : { type: 'error', message: `Unknown artifact "${command.id}"`, conversationId: command.conversationId });
+          : { type: 'error', ...noteFrom(failureOf('artifact.unknown', { id: command.id })), conversationId: command.conversationId });
         return;
       }
       case 'artifact.create':
@@ -436,9 +438,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
   }
 
   /** A refused change answers its requester only; a saved one reaches everybody through the `settings` or `squads` broadcast. */
-  private reportFailure(connection: IClientConnection, outcome: { ok: true } | { ok: false; error: string }): void {
+  private reportFailure(connection: IClientConnection, outcome: { ok: true } | Refused): void {
     if (!outcome.ok) {
-      connection.send({ type: 'error', message: outcome.error });
+      connection.send({ type: 'error', ...noteFrom(outcome) });
     }
   }
 
@@ -467,12 +469,12 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
   private async reportUnless(
     connection: IClientConnection,
     conversationId: string,
-    message: string,
+    rejection: CodedText<MessageCode>,
     attempt: () => Promise<boolean>,
   ): Promise<void> {
     if (!await attempt()) {
-      this.logger.warn(`[Command Rejected] ${message}`);
-      connection.send({ type: 'error', message, conversationId });
+      this.logger.warn(`[Command Rejected] ${rejection.text}`);
+      connection.send({ type: 'error', message: rejection.text, code: rejection.code, ...(rejection.params && { params: rejection.params }), conversationId });
     }
   }
 }

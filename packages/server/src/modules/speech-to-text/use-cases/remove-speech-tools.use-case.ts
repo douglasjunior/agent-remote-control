@@ -1,3 +1,5 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { codedFieldsOf, type MessageCode, reasonOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { SpeechSetupError } from '../models/speech-setup.error.js';
@@ -9,7 +11,7 @@ import { SpeechToolsLockService } from '../services/speech-tools-lock.service.js
 import { InstallSpeechToolsUseCase } from './install-speech-tools.use-case.js';
 
 
-export type SpeechRemoveOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type SpeechRemoveOutcome = { readonly ok: true } | ({ readonly ok: false; readonly reason: string } & CodedFields<MessageCode>);
 
 /**
  * Deletes what the setup downloaded: the `DATA_DIR/speech` folder, and the model and the encoder `STT_MODEL` names.
@@ -43,10 +45,10 @@ export class RemoveSpeechToolsUseCase {
       return { ok: true };
     } catch (error) {
       if (error instanceof SpeechSetupError) {
-        return { ok: false, reason: error.message };
+        return { ok: false, reason: error.message, ...codedFieldsOf(error) };
       }
       this.logger.error(`speech_remove_failed: ${error instanceof Error ? error.message : String(error)}`);
-      return { ok: false, reason: 'Speech recognition could not be removed.' };
+      return { ok: false, ...reasonOf('speech.removeFailed') };
     }
   }
 }

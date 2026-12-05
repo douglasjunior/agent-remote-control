@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { USER_LANGUAGE_KEY, userLanguageSchema, type SettingView } from '@agent-remote-control/protocol/settings';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -7,7 +8,7 @@ import { IServerRestartPort } from '../../host-supervisor/ports/server-restart.p
 import { IAgentConfigurationPort } from '../../orchestrator/ports/agent-configuration.port.js';
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
-import { ChangeSettingsUseCase } from '../../settings/use-cases/change-settings.use-case.js';
+import { ChangeSettingsUseCase, invalidValue } from '../../settings/use-cases/change-settings.use-case.js';
 import { GetSettingsUseCase } from '../../settings/use-cases/get-settings.use-case.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 
@@ -16,7 +17,7 @@ import { WebConnectionRegistryService } from './web-connection-registry.service.
 
 type SettingsEvent = Extract<ServerEvent, { type: 'settings' }>;
 type DiscordTestEvent = Extract<ServerEvent, { type: 'settings.discord.test.result' }>;
-type Outcome = { readonly ok: true } | { readonly ok: false; readonly error: string };
+type Outcome = { readonly ok: true } | Refused;
 
 /** While no language is stored, the CEO takes it from the user's first message and agents write in English until then. */
 const DEFAULT_LANGUAGE = 'English';
@@ -52,7 +53,7 @@ export class WebSettingsService {
     if (language !== undefined) {
       const parsed = userLanguageSchema.safeParse(language);
       if (!parsed.success) {
-        return { ok: false, error: `${USER_LANGUAGE_KEY}: ${parsed.error.issues[0].message}` };
+        return { ok: false, ...invalidValue(USER_LANGUAGE_KEY, parsed.error.issues[0].message) };
       }
     }
     const result = await this.changeSettings.execute({ values }, this.context(connection));
@@ -83,7 +84,7 @@ export class WebSettingsService {
   async restart(): Promise<Outcome> {
     return await this.serverRestart.restart()
       ? { ok: true }
-      : { ok: false, error: 'This server cannot restart itself. Stop it and start it again to apply the settings.' };
+      : { ok: false, ...failureOf('settings.cannotRestart') };
   }
 
   async testDiscord(input: TestDiscordConnectionInput): Promise<DiscordTestEvent> {

@@ -1,4 +1,5 @@
 import type { AgentAuthInfo } from '@agent-remote-control/protocol/agent-auth';
+import { codedFieldsOf, reasonOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { IAgentAuthPort } from '../../agent/ports/agent-auth.port.js';
@@ -56,7 +57,7 @@ export class WebAgentAuthService {
       requester.send({
         type: 'auth.login',
         agentId,
-        event: { kind: 'failed', reason: error instanceof Error ? error.message : 'The login could not start.' },
+        event: { kind: 'failed', ...(error instanceof Error ? { reason: error.message, ...codedFieldsOf(error) } : reasonOf('agentAuth.startFailed')) },
       });
     }
   }

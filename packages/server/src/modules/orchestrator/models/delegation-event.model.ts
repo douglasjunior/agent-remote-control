@@ -1,3 +1,5 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
+
 import type { AgentUsage } from '../../agent/ports/agent.port.js';
 
 import type { TurnAgentInfo } from './turn-agent-info.model.js';
@@ -29,6 +31,8 @@ export type DelegationEvent =
   | DelegationEventBase & {
     readonly phase: 'failed';
     readonly errorMessage: string;
+    readonly errorCode?: string;
+    readonly errorParams?: MessageParams;
     readonly durationMs: number;
   }
   | DelegationEventBase & {

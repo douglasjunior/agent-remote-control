@@ -20,8 +20,11 @@ export class WebRequirementsService {
 
   async install(connection: IClientConnection, name: RequirementInstallName): Promise<void> {
     const outcome = await this.installRequirement.execute(name);
-    connection.send(outcome.ok
-      ? { type: 'requirements.install', name, state: 'started' }
-      : { type: 'requirements.install', name, state: 'failed', error: outcome.error });
+    if (outcome.ok) {
+      connection.send({ type: 'requirements.install', name, state: 'started' });
+      return;
+    }
+    const { ok: _ok, ...failure } = outcome;
+    connection.send({ type: 'requirements.install', name, state: 'failed', ...failure });
   }
 }

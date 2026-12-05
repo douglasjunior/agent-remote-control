@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
+import { noteFrom, noteOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
@@ -58,12 +59,12 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
   async install(connection: IClientConnection, model?: string, cuda?: boolean): Promise<void> {
     if (model !== undefined && model !== this.runtime.get('STT_MODEL')) {
       if (!this.catalog.models().some(offer => offer.name === model)) {
-        connection.send({ type: 'error', message: `Speech model "${model}" is not offered` });
+        connection.send({ type: 'error', ...noteOf('speech.modelNotOffered', { model }) });
         return;
       }
       const saved = await this.settings.set({ STT_MODEL: model }, connection);
       if (!saved.ok) {
-        connection.send({ type: 'error', message: saved.error });
+        connection.send({ type: 'error', ...noteFrom(saved) });
         return;
       }
     }

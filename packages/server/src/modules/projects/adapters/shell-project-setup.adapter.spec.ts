@@ -53,7 +53,7 @@ describe('ShellProjectSetupAdapter', () => {
 
     const result = await run;
 
-    expect(result).toEqual({ ok: false, output: expect.stringMatching(/x+ERR_PNPM_FETCH$/) });
+    expect(result).toMatchObject({ ok: false, output: expect.stringMatching(/x+ERR_PNPM_FETCH$/) });
     expect(result.ok === false && result.output).toHaveLength(2_000 - 1);
   });
 
@@ -61,13 +61,13 @@ describe('ShellProjectSetupAdapter', () => {
     const run = adapter.run('/workspaces/shop', 'false');
     child.emit('close', 127);
 
-    await expect(run).resolves.toEqual({ ok: false, output: 'Exited with code 127' });
+    await expect(run).resolves.toMatchObject({ ok: false, output: 'Exited with code 127' });
   });
 
   it('should fail with the message of a process that cannot start', async () => {
     const run = adapter.run('/workspaces/shop', 'pnpm install');
     child.emit('error', new Error('spawn sh ENOENT'));
 
-    await expect(run).resolves.toEqual({ ok: false, output: 'spawn sh ENOENT' });
+    await expect(run).resolves.toMatchObject({ ok: false, output: 'spawn sh ENOENT' });
   });
 });

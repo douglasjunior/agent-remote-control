@@ -126,7 +126,7 @@ describe('RemoveSpeechToolsUseCase', () => {
   it('should refuse on Windows while whisper-cli.exe or ffmpeg.exe runs, and keep the files', async () => {
     runner.runResult = async (_command, args) => ({ exitCode: 0, output: args[1]!.includes('ffmpeg') ? 'ffmpeg.exe 1 Console' : '' });
 
-    await expect(remove('win32').execute()).resolves.toEqual({
+    await expect(remove('win32').execute()).resolves.toMatchObject({
       ok: false,
       reason: 'Speech recognition is transcribing right now. Try again in a moment.',
     });
@@ -138,7 +138,7 @@ describe('RemoveSpeechToolsUseCase', () => {
       throw new Error('EBUSY');
     };
 
-    await expect(remove().execute()).resolves.toEqual({ ok: false, reason: 'Speech recognition could not be removed.' });
+    await expect(remove().execute()).resolves.toMatchObject({ ok: false, reason: 'Speech recognition could not be removed.' });
   });
 
   it('should report a failure that is not an Error in plain words', async () => {
@@ -146,6 +146,6 @@ describe('RemoveSpeechToolsUseCase', () => {
       throw 'busy';
     };
 
-    await expect(remove().execute()).resolves.toEqual({ ok: false, reason: 'Speech recognition could not be removed.' });
+    await expect(remove().execute()).resolves.toMatchObject({ ok: false, reason: 'Speech recognition could not be removed.' });
   });
 });

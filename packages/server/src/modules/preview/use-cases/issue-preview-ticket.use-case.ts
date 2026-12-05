@@ -1,4 +1,5 @@
 import type { PreviewTask } from '@agent-remote-control/protocol/preview';
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 
 import { PreviewSessionsService } from '../services/preview-sessions.service.js';
@@ -13,7 +14,7 @@ export type IssuePreviewTicketInput = {
 
 export type IssuePreviewTicketOutcome =
   | { readonly ok: true; readonly port: number; readonly ticket: string }
-  | { readonly ok: false; readonly error: string };
+  | Refused;
 
 /** Issues a single-use ticket for the authenticated proxy of a running dev preview. */
 @Injectable()
@@ -30,7 +31,7 @@ export class IssuePreviewTicketUseCase {
     }
     const issued = this.sessions.issueProxyTicket(resolved.target.folder, input.host);
     if (!issued) {
-      return { ok: false, error: 'This preview is not running' };
+      return { ok: false, ...failureOf('preview.notRunning') };
     }
     return { ok: true, port: issued.proxyPort, ticket: issued.ticket };
   }

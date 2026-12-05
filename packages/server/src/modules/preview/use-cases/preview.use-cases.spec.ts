@@ -95,7 +95,7 @@ describe('the preview use cases', () => {
 
       const outcome = await kit.start.execute({ project: 'shop', task: { ...TASK, taskId: 'T-2' } });
 
-      expect(outcome).toEqual({ ok: false, error: expect.stringContaining('has no folder yet') });
+      expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining('has no folder yet') });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -112,7 +112,7 @@ describe('the preview use cases', () => {
 
       const outcome = await kit.start.execute({ project, task });
 
-      expect(outcome).toEqual({ ok: false, error: expect.stringContaining('Unknown task') });
+      expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining('Unknown task') });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -120,14 +120,14 @@ describe('the preview use cases', () => {
       rs.spyOn(kit.taskFolders, 'exists').mockRejectedValue(new Error('Invalid task folder name'));
       await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
 
-      await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: expect.stringContaining('has no folder yet') });
+      await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: false, error: expect.stringContaining('has no folder yet') });
       await expect(kit.listTasks.execute(PREVIEW_CONVERSATION)).resolves.toEqual([]);
     });
 
     it('should refuse a project with no dev command, whatever package manager its files suggest', async () => {
       const outcome = await kit.start.execute({ project: 'notes' });
 
-      expect(outcome).toEqual({ ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR });
+      expect(outcome).toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -135,8 +135,8 @@ describe('the preview use cases', () => {
       await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
       await kit.sessions.onModuleDestroy();
 
-      await expect(kit.start.execute({ project: 'shop' })).resolves.toEqual({ ok: false, error: PREVIEW_CLOSING_ERROR });
-      await expect(kit.open.execute({ project: 'shop' })).resolves.toEqual({ ok: false, error: PREVIEW_CLOSING_ERROR });
+      await expect(kit.start.execute({ project: 'shop' })).resolves.toMatchObject({ ok: false, ...PREVIEW_CLOSING_ERROR });
+      await expect(kit.open.execute({ project: 'shop' })).resolves.toMatchObject({ ok: false, ...PREVIEW_CLOSING_ERROR });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -144,9 +144,9 @@ describe('the preview use cases', () => {
       await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, buildCommand: 'pnpm build' });
 
       await kit.sessions.duringRelease(TASK_FOLDER, async () => {
-        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
-        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
-        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
         return { released: false };
       });
 
@@ -154,7 +154,7 @@ describe('the preview use cases', () => {
     });
 
     it('should refuse an unknown project', async () => {
-      await expect(kit.start.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
+      await expect(kit.start.execute({ project: 'missing' })).resolves.toMatchObject({ ok: false, error: 'Unknown project "missing"' });
     });
 
     it('should build a bundled preview with the commands the project has', async () => {
@@ -177,7 +177,7 @@ describe('the preview use cases', () => {
     });
 
     it('should refuse a bundled preview with no build command', async () => {
-      await expect(kit.start.execute({ project: 'notes', mode: 'bundled' })).resolves.toEqual({ ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR });
+      await expect(kit.start.execute({ project: 'notes', mode: 'bundled' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
     });
 
     it('should build a running bundled preview again on a rebuild without re-running setup, and run setup when not running', async () => {
@@ -267,9 +267,9 @@ describe('the preview use cases', () => {
       await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, buildCommand: 'pnpm build' });
 
       await kit.sessions.duringRelease(TASK_FOLDER, async () => {
-        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
-        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
-        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toMatchObject({ ok: false, ...PREVIEW_RELEASING_ERROR });
         return { released: false };
       });
 
@@ -277,7 +277,7 @@ describe('the preview use cases', () => {
     });
 
     it('should refuse an unknown project', async () => {
-      await expect(kit.open.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
+      await expect(kit.open.execute({ project: 'missing' })).resolves.toMatchObject({ ok: false, error: 'Unknown project "missing"' });
     });
   });
 

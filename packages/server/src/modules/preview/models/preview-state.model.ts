@@ -1,3 +1,4 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
 import type { PreviewMode, PreviewPhase, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
 
 
@@ -23,6 +24,9 @@ export type PreviewState =
     readonly status: 'failed';
     readonly phase: PreviewPhase;
     readonly error: string;
+    /** The code and parameters the web app translates `error` from; absent for an error that is the output of a command. */
+    readonly code?: string;
+    readonly params?: MessageParams;
     readonly logs: readonly string[];
     /** Set when `logs` is the end of a longer output. */
     readonly logsCut: boolean;

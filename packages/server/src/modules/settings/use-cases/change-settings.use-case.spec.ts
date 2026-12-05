@@ -71,7 +71,7 @@ describe('ChangeSettingsUseCase', () => {
     [{ values: { QUESTION_TIMEOUT_MS: -1 } }, 'QUESTION_TIMEOUT_MS: Use 0 or more'],
     [{ values: { DISCORD_GUILD_ID: 'abc' } }, 'DISCORD_GUILD_ID: A server ID is a number of 17 to 20 digits'],
   ])('should refuse %j whole, saving nothing', async (change: SettingsChange, error) => {
-    await expect(useCase.execute({ ...change, values: { LOG_RETENTION_DAYS: 7, ...change.values } })).resolves.toEqual({ ok: false, error });
+    await expect(useCase.execute({ ...change, values: { LOG_RETENTION_DAYS: 7, ...change.values } })).resolves.toMatchObject({ ok: false, error });
 
     expect(store.saved).toEqual({});
   });
@@ -86,7 +86,7 @@ describe('ChangeSettingsUseCase', () => {
 
   describe('lock-out', () => {
     it('should refuse to turn the web interface off unless the Discord bot is set up', async () => {
-      await expect(useCase.execute({ values: { WEB_ENABLED: false } })).resolves.toEqual({
+      await expect(useCase.execute({ values: { WEB_ENABLED: false } })).resolves.toMatchObject({
         ok: false,
         error: 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them',
       });
@@ -104,7 +104,7 @@ describe('ChangeSettingsUseCase', () => {
     });
 
     it('should refuse to listen on loopback only for a device of the network, which it would cut off', async () => {
-      await expect(useCase.execute({ values: { HOST: '127.0.0.1' } }, { fromNetwork: true })).resolves.toEqual({
+      await expect(useCase.execute({ values: { HOST: '127.0.0.1' } }, { fromNetwork: true })).resolves.toMatchObject({
         ok: false,
         error: 'HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server',
       });
@@ -121,7 +121,7 @@ describe('ChangeSettingsUseCase', () => {
     it('should refuse allowed origins that leave out the origin of the page asking', async () => {
       const context = { crossOrigin: 'https://arc.example.com' };
 
-      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'https://other.example.com' } }, context)).resolves.toEqual({
+      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'https://other.example.com' } }, context)).resolves.toMatchObject({
         ok: false,
         error: 'WEB_ALLOWED_ORIGINS: keep https://arc.example.com, the origin of this page, or it could not reach the server again',
       });
@@ -139,15 +139,15 @@ describe('ChangeSettingsUseCase', () => {
     it('should refuse a port another program holds, but not the one this server listens on', async () => {
       checks.busyPorts.add(4317);
 
-      await expect(useCase.execute({ values: { PORT: 4317 } })).resolves.toEqual({ ok: false, error: 'PORT: another program uses port 4317. Choose another one' });
+      await expect(useCase.execute({ values: { PORT: 4317 } })).resolves.toMatchObject({ ok: false, error: 'PORT: another program uses port 4317. Choose another one' });
       await expect(useCase.execute({ values: { PORT: 4317 } }, { listeningPort: 4317 })).resolves.toEqual({ ok: true });
       await expect(useCase.execute({ values: { PORT: 4318 } })).resolves.toEqual({ ok: true });
     });
 
     it('should refuse a projects folder that cannot hold them, and take an empty one as the default', async () => {
-      checks.folderProblems.set('/System/x', 'This is a folder of the system');
+      checks.folderProblems.set('/System/x', 'settings.folder.system');
 
-      await expect(useCase.execute({ values: { WORKSPACE_DIR: '/System/x' } })).resolves.toEqual({ ok: false, error: 'WORKSPACE_DIR: This is a folder of the system' });
+      await expect(useCase.execute({ values: { WORKSPACE_DIR: '/System/x' } })).resolves.toMatchObject({ ok: false, error: 'WORKSPACE_DIR: This is a folder of the system. Choose a folder of your own, such as one in your home folder', code: 'settings.workspaceFolder', params: { detailCode: 'settings.folder.system' } });
       await expect(useCase.execute({ values: { WORKSPACE_DIR: '/Users/me/ARC Projects' } })).resolves.toEqual({ ok: true });
       await expect(useCase.execute({ values: { WORKSPACE_DIR: '' } })).resolves.toEqual({ ok: true });
     });

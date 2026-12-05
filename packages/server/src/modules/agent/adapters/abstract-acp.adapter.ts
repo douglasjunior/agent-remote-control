@@ -1,3 +1,4 @@
+import { CodedError, messageOf } from '@agent-remote-control/protocol/server-message';
 import {
   client,
   ndJsonStream,
@@ -281,8 +282,8 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
 
   private buildMissingBinaryError(spawnError: Error): Error {
     this.logger.error(`transport_error (connect): ${spawnError.message}`);
-    return new Error(
-      `The ${this.agentName} agent CLI was not found in PATH (${spawnError.message}).`,
+    return new CodedError(
+      messageOf('agent.binaryNotFound', { agentId: this.agentName, detail: spawnError.message }),
       { cause: spawnError },
     );
   }

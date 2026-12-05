@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IAgentTurnPort } from '../../orchestrator/ports/agent-turn.port.js';
@@ -15,7 +16,7 @@ export class CancelConversationTurnUseCase {
 
   async execute(conversationId: string): Promise<void> {
     if (!await this.agentTurn.cancelTurn(conversationId)) {
-      await this.events.publishEntry(conversationId, this.entries.notice('info', 'There is no running task to cancel.'));
+      await this.events.publishEntry(conversationId, this.entries.notice('info', messageOf('notice.nothingToCancel')));
     }
   }
 }

@@ -99,7 +99,7 @@ describe('PreviewSessionsService', () => {
 
     processes.started[0].exit(1);
 
-    expect(service.state(FOLDER, 'shop')).toEqual({
+    expect(service.state(FOLDER, 'shop')).toMatchObject({
       folder: FOLDER,
       mode: 'dev',
       revision: 0,

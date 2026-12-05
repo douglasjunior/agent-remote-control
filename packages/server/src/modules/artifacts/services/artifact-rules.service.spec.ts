@@ -31,7 +31,7 @@ describe('ArtifactRulesService', () => {
     ['x'.repeat(201), 'A title has at most 200 characters.'],
     ['Login', undefined],
   ])('should check the title %#', (title, expected) => {
-    expect(rules.checkTitle(title)).toBe(expected);
+    expect(rules.checkTitle(title)?.error).toBe(expected);
   });
 
   it.each([
@@ -42,7 +42,11 @@ describe('ArtifactRulesService', () => {
     ['task', 'X-9', 'Unknown parent artifact "X-9".'],
     ['task', 'T-1', 'A task goes under a feature, and T-1 is a task.'],
   ] as const)('should check a %s under %s', async (type, parentId, expected) => {
-    expect(await check(transaction => rules.checkParent(transaction, type, parentId))).toBe(expected);
+    expect((await check(transaction => rules.checkParent(transaction, type, parentId)))?.error).toBe(expected);
+  });
+
+  it('should give the code and parameters the web app translates a refusal from', () => {
+    expect(rules.checkTitle('x'.repeat(201))).toEqual({ error: 'A title has at most 200 characters.', code: 'artifact.titleTooLong', params: { max: 200 } });
   });
 
   const task = (parentId: string | null, id?: string) => ({ type: 'task' as const, parentId, ...(id ? { id } : {}) });
@@ -61,7 +65,7 @@ describe('ArtifactRulesService', () => {
     ['a feature on a task', feature(), ['T-2'], 'T-2 cannot be a dependency here: a feature depends only on other features.'],
     ['a task on a feature', task('F-1'), ['F-2'], 'F-2 cannot be a dependency here: a task depends only on other tasks of its feature, F-1.'],
   ] as const)('should check %s', async (_name, place, dependsOn, expected) => {
-    expect(await check(transaction => rules.checkDependencies(transaction, place, dependsOn))).toBe(expected);
+    expect((await check(transaction => rules.checkDependencies(transaction, place, dependsOn)))?.error).toBe(expected);
   });
 
   it('should follow shared dependencies once', async () => {
@@ -80,7 +84,7 @@ describe('ArtifactRulesService', () => {
     ['T-2', 'F-1', 'T-3 depends on T-2, and dependencies stay among siblings: remove that dependency before moving T-2.'],
     ['T-3', 'F-1', undefined],
   ])('should check the siblings that depend on %s moving to %s', async (id, parentId, expected) => {
-    expect(await check(transaction => rules.checkDependents(transaction, { id, type: 'task', parentId }))).toBe(expected);
+    expect((await check(transaction => rules.checkDependents(transaction, { id, type: 'task', parentId })))?.error).toBe(expected);
   });
 
   it('should name every sibling left behind', async () => {
@@ -90,7 +94,7 @@ describe('ArtifactRulesService', () => {
       buildArtifact({ id: 'T-3', dependsOn: ['T-1'] }),
     ]);
 
-    expect(await store.transaction('c1', transaction => rules.checkDependents(transaction, { id: 'T-1', type: 'task', parentId: 'F-1' }))).toBe(
+    expect((await store.transaction('c1', transaction => rules.checkDependents(transaction, { id: 'T-1', type: 'task', parentId: 'F-1' })))?.error).toBe(
       'T-2, T-3 depend on T-1, and dependencies stay among siblings: remove those dependencies before moving T-1.',
     );
   });
@@ -101,7 +105,7 @@ describe('ArtifactRulesService', () => {
     ['shop/src', ['shop', 'web'], 'Unknown project "shop/src". Use one of the project folders exactly as written: shop, web.'],
     ['shop', [], 'Unknown project "shop": the workspace root has no project folder yet.'],
   ])('should check the project %j among %j', (projectName, folders, expected) => {
-    expect(rules.checkProject(projectName, folders)).toBe(expected);
+    expect(rules.checkProject(projectName, folders)?.error).toBe(expected);
   });
 
   it.each([
@@ -110,7 +114,7 @@ describe('ArtifactRulesService', () => {
     [[], 'A feature links at least one project: name its project folders.'],
     [['shop', 'api'], 'Unknown project "api". Use one of the project folders exactly as written: shop, web.'],
   ])('should check the projects %j of a feature', (projectNames, expected) => {
-    expect(rules.checkProjects(projectNames, ['shop', 'web'])).toBe(expected);
+    expect(rules.checkProjects(projectNames, ['shop', 'web'])?.error).toBe(expected);
   });
 
   it.each([
@@ -132,7 +136,7 @@ describe('ArtifactRulesService', () => {
     ['a task without a project under a feature with several', 'F-3', '', 'F-3 links the projects "shop", "web": name the one this task works in.'],
     ['a task under an unknown feature', 'X-1', 'web', undefined],
   ])('should check %s', async (_name, parentId, projectName, expected) => {
-    expect(await check(transaction => rules.checkTaskProject(transaction, parentId, projectName, ['shop', 'web']))).toBe(expected);
+    expect((await check(transaction => rules.checkTaskProject(transaction, parentId, projectName, ['shop', 'web'])))?.error).toBe(expected);
   });
 
   it.each([
@@ -140,7 +144,7 @@ describe('ArtifactRulesService', () => {
     ['T-1 in a project outside F-3', 'F-1', 'web', '"web" is not one of the projects of F-1 ("shop"): a task works in one of them. Add the project to F-1 first.'],
     ['a standalone task', null, 'web', undefined],
   ])('should check the project of %s', async (_name, parentId, projectName, expected) => {
-    expect(await check(transaction => rules.checkProjectOfFeature(parentId ? transaction.find(parentId) : undefined, projectName))).toBe(expected);
+    expect((await check(transaction => rules.checkProjectOfFeature(parentId ? transaction.find(parentId) : undefined, projectName)))?.error).toBe(expected);
   });
 
   it.each([
@@ -151,7 +155,7 @@ describe('ArtifactRulesService', () => {
     ['an empty list', 'F-3', [], ['shop', 'web'], 'A feature links at least one project: name its project folders.'],
     ['an unknown project', 'F-3', ['shop', 'web', 'api'], ['shop', 'web'], 'Unknown project "api". Use one of the project folders exactly as written: shop, web.'],
   ])('should check %s of %s to %j', async (_name, featureId, projectNames, folders, expected) => {
-    expect(await check(transaction => rules.checkFeatureProjects(transaction, transaction.find(featureId)!, projectNames, folders))).toBe(expected);
+    expect((await check(transaction => rules.checkFeatureProjects(transaction, transaction.find(featureId)!, projectNames, folders)))?.error).toBe(expected);
   });
 
   it.each([
@@ -162,14 +166,14 @@ describe('ArtifactRulesService', () => {
     ['../other', '"../other" is not a repository path: give it relative to the project folder of the task, "." for the folder itself.'],
     ['a/../../b', '"a/../../b" is not a repository path: give it relative to the project folder of the task, "." for the folder itself.'],
   ])('should check the pull request repository %s', (repository, expected) => {
-    expect(rules.checkPullRequestRepository(repository)).toBe(expected);
+    expect(rules.checkPullRequestRepository(repository)?.error).toBe(expected);
   });
 
   it.each([
     ['https://github.com/o/r/pull/1', undefined],
     ['github.com/o/r/pull/1', '"github.com/o/r/pull/1" is not a pull request URL: use its full http(s) address.'],
   ])('should check the pull request URL %s', (url, expected) => {
-    expect(rules.checkPullRequestUrl(url)).toBe(expected);
+    expect(rules.checkPullRequestUrl(url)?.error).toBe(expected);
   });
 
   it.each([

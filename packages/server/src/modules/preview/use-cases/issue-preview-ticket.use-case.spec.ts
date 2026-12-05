@@ -21,8 +21,8 @@ describe('IssuePreviewTicketUseCase', () => {
     const kit = createPreviewKit(['shop']);
     const useCase = new IssuePreviewTicketUseCase(kit.targets, kit.sessions);
 
-    expect(await useCase.execute({ project: 'missing', host: 'arc.local' })).toEqual({ ok: false, error: 'Unknown project "missing"' });
-    expect(await useCase.execute({ project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }, host: 'arc.local' })).toEqual({
+    expect(await useCase.execute({ project: 'missing', host: 'arc.local' })).toMatchObject({ ok: false, error: 'Unknown project "missing"' });
+    expect(await useCase.execute({ project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }, host: 'arc.local' })).toMatchObject({
       ok: false,
       error: 'This preview is not running',
     });

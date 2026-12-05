@@ -1,3 +1,4 @@
+import { codedErrorFields } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -676,7 +677,7 @@ export class RunDelegationUseCase {
         return { outcome: { kind: 'cancelled', reason: error }, end: 'cancelled', answered: answered() };
       }
       const directEnd = await finalizeDirect('failed');
-      request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error instanceof Error ? error.message : String(error), durationMs });
+      request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error instanceof Error ? error.message : String(error), ...codedErrorFields(error), durationMs });
       const block = this.formatFailedResult(live.session, round, role, projectName, error, {
         agentInfo: live.agentInfo,
         ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),

@@ -1,3 +1,5 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
+
 import type { Deadline } from './countdown.model.js';
 import type { TurnAttachment } from './turn-attachment.model.js';
 
@@ -6,6 +8,8 @@ import type { TurnAttachment } from './turn-attachment.model.js';
 export type RetryPrompt = {
   readonly roleName: string;
   readonly errorMessage: string;
+  readonly errorCode?: string;
+  readonly errorParams?: MessageParams;
   /** The number of the retry the wait leads to, from 1. */
   readonly attempt: number;
   /** When the retry happens without anyone asking for it. */

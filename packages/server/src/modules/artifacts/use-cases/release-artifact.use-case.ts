@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Artifact } from '../models/artifact.model.js';
@@ -28,7 +29,7 @@ export class ReleaseArtifactUseCase {
         updatedAt: this.history.now(),
         history: [
           ...current.history,
-          this.history.event({ kind: 'agent', role, roleName }, 'released', `${roleName} released it: ${outcome}`),
+          this.history.event({ kind: 'agent', role, roleName }, 'released', messageOf('artifact.history.released', { roleName, outcome })),
         ],
       };
       transaction.save(artifact);

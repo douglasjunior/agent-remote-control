@@ -1,3 +1,6 @@
+import type { Refused } from '@agent-remote-control/protocol/server-message';
+
+
 export type ConfigureProfilesInput = {
   readonly conversationId: string;
   /** Every role when omitted. */
@@ -7,7 +10,7 @@ export type ConfigureProfilesInput = {
   readonly effortId?: string;
 };
 
-export type ConfigureProfilesResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type ConfigureProfilesResult = { readonly ok: true } | Refused;
 
 /** `squad`: the default squad was applied to a conversation without settings. */
 export type ConversationSettingsStatus = 'configured' | 'inherited' | 'squad' | 'missing';

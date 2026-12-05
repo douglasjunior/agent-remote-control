@@ -51,26 +51,26 @@ describe('CreateProjectFromTemplateUseCase', () => {
   });
 
   it('should refuse a name without letters or numbers', async () => {
-    await expect(useCase.execute({ template: 'web-app', name: '?!' })).resolves.toEqual({ ok: false, error: 'Use letters or numbers in the project name' });
+    await expect(useCase.execute({ template: 'web-app', name: '?!' })).resolves.toMatchObject({ ok: false, error: 'Use letters or numbers in the project name' });
     expect(templates.copied).toHaveLength(0);
   });
 
   it('should refuse a project that already exists', async () => {
-    await expect(useCase.execute({ template: 'web-app', name: 'API' })).resolves.toEqual({ ok: false, error: 'A project named "api" already exists' });
+    await expect(useCase.execute({ template: 'web-app', name: 'API' })).resolves.toMatchObject({ ok: false, error: 'A project named "api" already exists' });
     expect(templates.copied).toHaveLength(0);
   });
 
   it('should report a copy that fails and leave the folder alone', async () => {
     templates.copyError = new Error('EEXIST');
 
-    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: false, error: 'The project could not be created: EEXIST' });
+    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toMatchObject({ ok: false, error: 'The project could not be created: EEXIST' });
     expect(templates.discarded).toEqual([]);
   });
 
   it('should remove the folder when the repository cannot start', async () => {
     repository.error = new Error('git init failed');
 
-    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: false, error: 'The project could not be created: git init failed' });
+    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toMatchObject({ ok: false, error: 'The project could not be created: git init failed' });
     expect(templates.discarded).toEqual(['/workspaces/shop']);
     expect(setup.runs).toHaveLength(0);
     expect(notifier.notifications).toBe(0);
@@ -86,6 +86,6 @@ describe('CreateProjectFromTemplateUseCase', () => {
   it('should describe a thrown value that is not an error', async () => {
     templates.copyError = 'denied';
 
-    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: false, error: 'The project could not be created: denied' });
+    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toMatchObject({ ok: false, error: 'The project could not be created: denied' });
   });
 });

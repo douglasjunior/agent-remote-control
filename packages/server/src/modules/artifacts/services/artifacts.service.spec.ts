@@ -62,7 +62,7 @@ describe('ArtifactsService', () => {
     expect(await service.get('c1', 'T-1')).toBe(store.artifactsOf().get('T-1'));
     expect(await service.create('c1', { type: 'task', title: 'New', projectName: 'shop' }, user)).toMatchObject({ ok: true, artifact: { id: 'T-4' } });
     expect(await service.update('c1', 'T-2', { status: 'ready' }, user)).toEqual({ ok: true, artifact: store.artifactsOf().get('T-2') });
-    expect(await service.update('c1', 'T-9', { status: 'ready' }, user)).toEqual({ ok: false, error: 'Unknown artifact "T-9".' });
+    expect(await service.update('c1', 'T-9', { status: 'ready' }, user)).toMatchObject({ ok: false, error: 'Unknown artifact "T-9".' });
     expect(await service.comment('c1', 'T-2', 'Hi', user)).toMatchObject({ ok: true });
     expect(await service.assign('c1', 'T-2', { role: 'DEVELOPER', roleName: 'Dev', delegationId: 'd' })).toMatchObject({ ok: true });
     await service.release('c1', 'T-2', 'd', 'finished');

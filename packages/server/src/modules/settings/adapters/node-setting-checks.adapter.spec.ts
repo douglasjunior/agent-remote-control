@@ -33,18 +33,18 @@ describe('NodeSettingChecksAdapter', () => {
     });
 
     it.each(['/', '/usr/local/arc', '/Users', '/home', '/etc/arc', '/opt'])('should refuse the system folder %s', async (folder) => {
-      await expect(adapter.projectsFolderProblem(folder)).resolves.toContain('folder of the system');
+      await expect(adapter.projectsFolderProblem(folder)).resolves.toBe('settings.folder.system');
     });
 
     it('should refuse a relative path', async () => {
-      await expect(adapter.projectsFolderProblem('projects')).resolves.toBe('Use the full path of a folder');
+      await expect(adapter.projectsFolderProblem('projects')).resolves.toBe('settings.folder.relative');
     });
 
     it('should refuse the folders of ARC itself', async () => {
       rs.stubEnv('ARC_TOOLCHAIN_DIR', join(directory, 'resources', 'toolchain'));
 
-      await expect(adapter.projectsFolderProblem(join(directory, 'data', 'projects'))).resolves.toContain('belongs to ARC');
-      await expect(adapter.projectsFolderProblem(join(directory, 'resources', 'projects'))).resolves.toContain('belongs to ARC');
+      await expect(adapter.projectsFolderProblem(join(directory, 'data', 'projects'))).resolves.toBe('settings.folder.app');
+      await expect(adapter.projectsFolderProblem(join(directory, 'resources', 'projects'))).resolves.toBe('settings.folder.app');
     });
 
     it('should refuse a folder it cannot create', async () => {
@@ -52,14 +52,14 @@ describe('NodeSettingChecksAdapter', () => {
       const file = join(directory, 'file');
       await import('node:fs/promises').then(fs => fs.writeFile(file, ''));
 
-      await expect(adapter.projectsFolderProblem(join(file, 'projects'))).resolves.toContain('cannot create or write');
+      await expect(adapter.projectsFolderProblem(join(file, 'projects'))).resolves.toBe('settings.folder.notWritable');
     });
 
     it.skipIf(process.getuid?.() === 0)('should refuse a folder under one it cannot write to', async () => {
       const locked = join(directory, 'locked');
       await import('node:fs/promises').then(fs => fs.mkdir(locked, { mode: 0o500 }));
 
-      await expect(adapter.projectsFolderProblem(join(locked, 'projects'))).resolves.toContain('cannot create or write');
+      await expect(adapter.projectsFolderProblem(join(locked, 'projects'))).resolves.toBe('settings.folder.notWritable');
       chmodSync(locked, 0o700);
     });
   });

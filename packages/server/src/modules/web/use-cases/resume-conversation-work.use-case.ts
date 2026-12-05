@@ -1,3 +1,4 @@
+import { detailOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import type { TurnRequest } from '../../orchestrator/models/turn-request.model.js';
@@ -52,7 +53,7 @@ export class ResumeConversationWorkUseCase {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Error resuming work for ${conversationId}: ${message}`);
-      await this.events.publishEntry(conversationId, this.entries.notice('error', `An error occurred while resuming the work: ${message}`));
+      await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.resumeFailed', { detail: message, ...detailOf(error) })));
       this.turns.end(conversationId, turnId);
     }
   }
