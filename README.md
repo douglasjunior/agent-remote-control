@@ -629,6 +629,14 @@ Start the NestJS application in watch mode:
 pnpm dev:server
 ```
 
+To run the desktop app (an Electron window and tray around the same server and web app), build everything and start Electron:
+
+```bash
+pnpm dev:desktop
+```
+
+The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`~/.config/ARC`, `~/Library/Application Support/ARC` or `%APPDATA%\ARC`).
+
 To build and run the production bundle:
 
 ```bash

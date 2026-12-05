@@ -1,0 +1,46 @@
+export type NavigationEvent = { preventDefault(): void };
+
+export type WindowOpenDetails = { url: string };
+
+/** The part of a window's web contents the guard watches. */
+export interface IGuardedContents {
+  on(event: 'will-navigate' | 'will-redirect', listener: (event: NavigationEvent, url: string) => void): void;
+  setWindowOpenHandler(handler: (details: WindowOpenDetails) => { action: 'deny' }): void;
+}
+
+/**
+ * Keeps the window on the server's origin: the page is the web app and nothing else. Any other web address, such as the
+ * preview's "open in a new tab", an agent login page or a documentation link, opens in the system browser.
+ */
+export class NavigationGuard {
+  constructor(
+    private readonly origin: () => string | undefined,
+    private readonly openExternal: (url: string) => void,
+  ) {}
+
+  attach(contents: IGuardedContents): void {
+    const block = (event: NavigationEvent, url: string) => {
+      if (!this.isInternal(url)) {
+        event.preventDefault();
+        this.openInBrowser(url);
+      }
+    };
+    contents.on('will-navigate', block);
+    contents.on('will-redirect', block);
+    contents.setWindowOpenHandler(({ url }) => {
+      this.openInBrowser(url);
+      return { action: 'deny' };
+    });
+  }
+
+  private isInternal(url: string): boolean {
+    const origin = this.origin();
+    return origin !== undefined && URL.canParse(url) && new URL(url).origin === origin;
+  }
+
+  private openInBrowser(url: string): void {
+    if (URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
+      this.openExternal(url);
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@agent-remote-control/desktop",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Electron shell that runs the Agent Remote Control server as a child process and shows the web app in a window.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "dev": "node scripts/dev.mjs",
+    "postinstall": "node scripts/sign-dev-electron.mjs",
+    "ts": "node ../../node_modules/typescript-native/bin/tsc --noEmit"
+  },
+  "dependencies": {
+    "@agent-remote-control/protocol": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

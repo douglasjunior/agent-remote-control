@@ -1,0 +1,255 @@
+import { ServerSupervisor, SupervisorEvent } from './server-supervisor.js';
+import { FakeServerLauncher, ManualTimers } from './testing/fake-server-process.js';
+
+
+const READY = { type: 'ready', port: 4317, token: 'tok', wayIn: {} };
+
+function create(options: { exitsOnShutdown?: boolean } = {}) {
+  const launcher = new FakeServerLauncher();
+  launcher.exitsOnShutdown = options.exitsOnShutdown ?? true;
+  const timers = new ManualTimers();
+  const written: string[] = [];
+  const hidden: string[] = [];
+  const killed: number[] = [];
+  let port = 4317;
+  const supervisor = new ServerSupervisor({
+    launcher,
+    launch: () => ({ entry: '/main.js', nodePath: '/node', env: { PORT: String(port) } }),
+    output: { write: (source, chunk) => written.push(`${source}:${chunk}`), hide: secret => hidden.push(secret) },
+    killTree: async (pid) => {
+      killed.push(pid);
+    },
+    timers,
+  });
+  const events: SupervisorEvent[] = [];
+  supervisor.subscribe(event => events.push(event));
+  const setPort = (value: number) => {
+    port = value;
+  };
+  return { launcher, timers, supervisor, events, written, hidden, killed, setPort };
+}
+
+describe('ServerSupervisor', () => {
+  it('should start the server once with the current launch and send its output to the sink', () => {
+    const { launcher, supervisor, written } = create();
+
+    supervisor.start();
+    supervisor.start();
+    launcher.current.print('stdout', 'hello\n');
+
+    expect(launcher.launches).toHaveLength(1);
+    expect(launcher.launches[0].env.PORT).toBe('4317');
+    expect(written).toEqual(['stdout:hello\n']);
+  });
+
+  it('should hide the token from the output and tell the app the server is ready', () => {
+    const { launcher, supervisor, events, hidden } = create();
+    supervisor.start();
+
+    launcher.current.receive(READY);
+
+    expect(hidden).toEqual(['tok']);
+    expect(events).toEqual([READY]);
+  });
+
+  it.each([
+    [{ type: 'portInUse', port: 4317 }],
+    [{ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' }],
+    [{ type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' }],
+  ])('should pass %j on to the app', (message) => {
+    const { launcher, supervisor, events } = create();
+    supervisor.start();
+
+    launcher.current.receive(message);
+
+    expect(events).toEqual([message]);
+  });
+
+  it('should drop a message that does not parse', () => {
+    const { launcher, supervisor, events } = create();
+    supervisor.start();
+
+    launcher.current.receive({ type: 'nope' });
+    launcher.current.receive('text');
+
+    expect(events).toEqual([]);
+  });
+
+  it('should send messages to the running server only', () => {
+    const { launcher, supervisor } = create();
+    supervisor.send({ type: 'setting', key: 'PORT', value: 1 });
+    supervisor.start();
+
+    supervisor.send({ type: 'setting', key: 'PORT', value: 4400 });
+
+    expect(launcher.current.sent).toEqual([{ type: 'setting', key: 'PORT', value: 4400 }]);
+  });
+
+  it('should restart the server with the new configuration when it asks to restart', async () => {
+    const { launcher, supervisor, killed, setPort } = create();
+    supervisor.start();
+    const first = launcher.current;
+    setPort(4400);
+
+    first.receive({ type: 'restart' });
+    await rs.waitFor(() => expect(launcher.processes).toHaveLength(2));
+
+    expect(first.sent).toEqual([{ type: 'shutdown' }]);
+    expect(killed).toContain(first.pid);
+    expect(launcher.launches.map(launch => launch.env.PORT)).toEqual(['4317', '4400']);
+  });
+
+  it('should ignore messages of a server that is stopping or already replaced', async () => {
+    const { launcher, supervisor, events } = create({ exitsOnShutdown: false });
+    supervisor.start();
+    const first = launcher.current;
+    const stopped = supervisor.restart();
+
+    first.receive(READY);
+    first.exit(0);
+    await stopped;
+    supervisor.send({ type: 'shutdown' });
+    first.receive({ type: 'portInUse', port: 1 });
+    first.exit(1);
+
+    expect(events).toEqual([]);
+  });
+
+  it('should restart after a crash with a growing wait and give up after the third', () => {
+    const { launcher, timers, supervisor, events } = create();
+    supervisor.start();
+
+    launcher.current.exit(1);
+    expect(timers.delays).toEqual([1_000]);
+    timers.fire();
+    launcher.current.exit(1);
+    expect(timers.delays).toEqual([5_000]);
+    timers.fire();
+    launcher.current.exit(null);
+    expect(timers.delays).toEqual([30_000]);
+    timers.fire();
+    launcher.current.exit(1);
+
+    expect(launcher.processes).toHaveLength(4);
+    expect(timers.pending.size).toBe(0);
+    expect(events).toEqual([{ type: 'failed' }]);
+  });
+
+  it('should kill what a crashed server left behind', () => {
+    const { launcher, supervisor, killed } = create();
+    supervisor.start();
+
+    launcher.current.exit(1);
+
+    expect(killed).toEqual([100]);
+  });
+
+  it('should count the failures again once the server is ready', () => {
+    const { launcher, timers, supervisor } = create();
+    supervisor.start();
+    launcher.current.exit(1);
+    timers.fire();
+    launcher.current.exit(1);
+    timers.fire();
+
+    launcher.current.receive(READY);
+    launcher.current.exit(1);
+
+    expect(timers.delays).toEqual([1_000]);
+  });
+
+  it('should start again on retry after giving up', () => {
+    const { launcher, timers, supervisor } = create();
+    supervisor.start();
+    for (let crash = 0; crash < 3; crash++) {
+      launcher.current.exit(1);
+      timers.fire();
+    }
+    launcher.current.exit(1);
+    expect(launcher.processes).toHaveLength(4);
+
+    supervisor.retry();
+
+    expect(launcher.processes).toHaveLength(5);
+    launcher.current.exit(1);
+    expect(timers.delays).toEqual([1_000]);
+  });
+
+  it('should not start a second server while a restart is waiting', () => {
+    const { launcher, timers, supervisor } = create();
+    supervisor.start();
+    launcher.current.exit(1);
+
+    supervisor.start();
+
+    expect(launcher.processes).toHaveLength(1);
+    expect(timers.pending.size).toBe(1);
+  });
+
+  it('should drop the wait for a restart when the server is stopped for good', async () => {
+    const { launcher, timers, supervisor } = create();
+    supervisor.start();
+    launcher.current.exit(1);
+
+    await supervisor.close();
+    supervisor.start();
+
+    expect(timers.pending.size).toBe(0);
+    expect(launcher.processes).toHaveLength(1);
+  });
+
+  it('should close by sending shutdown, waiting for the exit and ending the tree', async () => {
+    const { launcher, timers, supervisor, killed } = create();
+    supervisor.start();
+
+    await supervisor.close();
+
+    expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
+    expect(killed).toEqual([100]);
+    expect(timers.pending.size).toBe(0);
+    supervisor.start();
+    expect(launcher.processes).toHaveLength(1);
+  });
+
+  it('should end the tree when the server does not exit before the deadline', async () => {
+    const { launcher, timers, supervisor, killed } = create({ exitsOnShutdown: false });
+    supervisor.start();
+
+    const closing = supervisor.close();
+    expect(timers.delays).toEqual([10_000]);
+    expect(killed).toEqual([]);
+    timers.fire();
+    await closing;
+
+    expect(killed).toEqual([100]);
+    expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
+  });
+
+  it('should share one shutdown between simultaneous stops', async () => {
+    const { launcher, supervisor, killed } = create();
+    supervisor.start();
+
+    await Promise.all([supervisor.close(), supervisor.close()]);
+
+    expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
+    expect(killed).toEqual([100]);
+  });
+
+  it('should do nothing when closed without a server', async () => {
+    const { supervisor, killed } = create();
+
+    await supervisor.close();
+
+    expect(killed).toEqual([]);
+  });
+
+  it('should skip ending the tree of a server that has no pid', async () => {
+    const { launcher, supervisor, killed } = create();
+    launcher.pidless = true;
+    supervisor.start();
+
+    await supervisor.close();
+
+    expect(killed).toEqual([]);
+  });
+});

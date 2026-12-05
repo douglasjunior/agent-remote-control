@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "types": ["@rstest/core/globals", "node"],
+    "customConditions": ["source"],
+    "emitDecoratorMetadata": false,
+    "experimentalDecorators": false
+  },
+  "exclude": ["node_modules", "dist"]
+}

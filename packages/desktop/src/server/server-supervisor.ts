@@ -1,0 +1,178 @@
+import { AppToServerMessage, serverToAppMessageSchema, ServerToAppMessage } from '@agent-remote-control/protocol/supervisor-message';
+
+import { IServerLauncher, IServerProcess, ServerLaunch } from './server-launch.js';
+import { OutputSource } from './server-output.js';
+
+
+export interface ITimers {
+  set(callback: () => void, delayMs: number): unknown;
+  clear(handle: unknown): void;
+}
+
+export interface IServerOutputSink {
+  write(source: OutputSource, chunk: string): void;
+  hide(secret: string): void;
+}
+
+/** What the supervisor tells the app: the server's messages the app acts on, and that the server keeps failing. */
+export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' }> | { type: 'failed' };
+
+export type ServerSupervisorOptions = {
+  launcher: IServerLauncher;
+  /** Read at every start, so a restart picks up the projects folder and the port the person changed. */
+  launch: () => ServerLaunch;
+  output: IServerOutputSink;
+  killTree: (pid: number) => Promise<void>;
+  timers: ITimers;
+  /** The wait before each restart after a crash. A crash after the last one gives up. */
+  backoffMs?: readonly number[];
+  shutdownDeadlineMs?: number;
+};
+
+const DEFAULT_BACKOFF_MS = [1_000, 5_000, 30_000];
+const DEFAULT_SHUTDOWN_DEADLINE_MS = 10_000;
+
+type Listener = (event: SupervisorEvent) => void;
+
+/** Runs the server as a child process: starts it, restarts it after a crash, and stops it with its whole process tree. */
+export class ServerSupervisor {
+  private readonly listeners = new Set<Listener>();
+  private readonly backoffMs: readonly number[];
+  private readonly shutdownDeadlineMs: number;
+  private child?: IServerProcess;
+  private stopping?: Promise<void>;
+  private shuttingDown = false;
+  private resolveExit?: () => void;
+  private retryTimer?: unknown;
+  private failures = 0;
+  private closed = false;
+
+  constructor(private readonly options: ServerSupervisorOptions) {
+    this.backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
+    this.shutdownDeadlineMs = options.shutdownDeadlineMs ?? DEFAULT_SHUTDOWN_DEADLINE_MS;
+  }
+
+  subscribe(listener: Listener): void {
+    this.listeners.add(listener);
+  }
+
+  start(): void {
+    if (this.closed || this.child || this.retryTimer !== undefined) {
+      return;
+    }
+    const child = this.options.launcher.launch(this.options.launch());
+    this.child = child;
+    child.onOutput((source, chunk) => this.options.output.write(source, chunk));
+    child.onMessage(message => this.handleMessage(child, message));
+    child.onExit(() => this.handleExit(child));
+  }
+
+  send(message: AppToServerMessage): void {
+    this.child?.send(message);
+  }
+
+  /** Starts again after the failures ended in `failed`, as "Try again" asks. */
+  retry(): void {
+    this.failures = 0;
+    this.start();
+  }
+
+  /** Stops the server and starts it again, with the configuration as it is now. */
+  async restart(): Promise<void> {
+    await this.stop();
+    this.start();
+  }
+
+  /** Stops the server for good: the app is quitting. */
+  async close(): Promise<void> {
+    this.closed = true;
+    await this.stop();
+  }
+
+  private async stop(): Promise<void> {
+    if (this.retryTimer !== undefined) {
+      this.options.timers.clear(this.retryTimer);
+      this.retryTimer = undefined;
+    }
+    const child = this.child;
+    if (!child) {
+      return;
+    }
+    this.stopping ??= this.shutDown(child).finally(() => {
+      this.stopping = undefined;
+      this.shuttingDown = false;
+    });
+    await this.stopping;
+  }
+
+  private async shutDown(child: IServerProcess): Promise<void> {
+    this.shuttingDown = true;
+    const exited = new Promise<void>((resolve) => {
+      this.resolveExit = resolve;
+    });
+    child.send({ type: 'shutdown' });
+    await this.waitForExit(exited);
+    this.child = undefined;
+    // Agent CLIs and dev servers the server left behind share its process group.
+    await this.killTree(child);
+  }
+
+  private async waitForExit(exited: Promise<void>): Promise<void> {
+    let deadline: unknown;
+    const expired = new Promise<void>((resolve) => {
+      deadline = this.options.timers.set(resolve, this.shutdownDeadlineMs);
+    });
+    await Promise.race([exited, expired]);
+    this.options.timers.clear(deadline);
+  }
+
+  private async killTree(child: IServerProcess): Promise<void> {
+    if (child.pid !== undefined) {
+      await this.options.killTree(child.pid);
+    }
+  }
+
+  private handleMessage(child: IServerProcess, raw: unknown): void {
+    const parsed = serverToAppMessageSchema.safeParse(raw);
+    if (child !== this.child || this.shuttingDown || !parsed.success) {
+      return;
+    }
+    const message = parsed.data;
+    if (message.type === 'restart') {
+      void this.restart();
+      return;
+    }
+    if (message.type === 'ready') {
+      this.failures = 0;
+      this.options.output.hide(message.token);
+    }
+    this.emit(message);
+  }
+
+  private handleExit(child: IServerProcess): void {
+    if (child !== this.child) {
+      return;
+    }
+    if (this.shuttingDown) {
+      this.resolveExit?.();
+      return;
+    }
+    this.child = undefined;
+    void this.killTree(child);
+    this.failures++;
+    if (this.failures > this.backoffMs.length) {
+      this.emit({ type: 'failed' });
+      return;
+    }
+    this.retryTimer = this.options.timers.set(() => {
+      this.retryTimer = undefined;
+      this.start();
+    }, this.backoffMs[this.failures - 1]);
+  }
+
+  private emit(event: SupervisorEvent): void {
+    for (const listener of this.listeners) {
+      listener(event);
+    }
+  }
+}
