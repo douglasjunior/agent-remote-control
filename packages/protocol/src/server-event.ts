@@ -11,6 +11,7 @@ import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
 import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -216,6 +217,14 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('agents.install'),
     agentId: z.string(),
     state: z.enum(['installing', 'installed', 'failed']),
+    error: z.string().optional(),
+  }),
+  z.object({ type: z.literal('requirements'), ...requirementsReportSchema.shape }),
+  z.object({
+    type: z.literal('requirements.install'),
+    name: requirementInstallNameSchema,
+    /** `started`: the system installer is open and the user finishes it there. */
+    state: z.enum(['started', 'failed']),
     error: z.string().optional(),
   }),
   z.object({ type: z.literal('models.list'), agentId: z.string(), models: z.array(agentOptionSchema) }),

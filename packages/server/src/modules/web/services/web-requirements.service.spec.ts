@@ -1,0 +1,52 @@
+import { Logger } from '@nestjs/common';
+
+import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
+import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
+import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { FakeClientConnection } from '../testing/fake-client-connection.js';
+
+import { WebRequirementsService } from './web-requirements.service.js';
+
+
+describe('WebRequirementsService', () => {
+  let fileSystem: StubFileSystem;
+  let runner: StubProcessRunner;
+  let connection: FakeClientConnection;
+  let service: WebRequirementsService;
+
+  beforeEach(() => {
+    rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    fileSystem = new StubFileSystem();
+    runner = new StubProcessRunner();
+    connection = new FakeClientConnection('requester');
+    const check = new CheckRequirementsUseCase(fileSystem, new StubUserPath());
+    check.platform = 'darwin';
+    const install = new InstallRequirementUseCase(runner);
+    install.platform = 'darwin';
+    service = new WebRequirementsService(check, install);
+  });
+
+  it('should answer the requester with the report, which turns ok once git is found', async () => {
+    await service.get(connection);
+    fileSystem.addBinary('git');
+    await service.get(connection, true);
+
+    expect(connection.sent).toEqual([
+      { type: 'requirements', git: { ok: false, hint: expect.any(String) }, installable: ['xcode-clt'] },
+      { type: 'requirements', git: { ok: true }, installable: [] },
+    ]);
+  });
+
+  it('should tell the requester that the installer started, or why it did not', async () => {
+    await service.install(connection, 'xcode-clt');
+    runner.runResult = async () => ({ exitCode: 1, output: 'no luck' });
+    await service.install(connection, 'xcode-clt');
+
+    expect(connection.sent).toEqual([
+      { type: 'requirements.install', name: 'xcode-clt', state: 'started' },
+      { type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: 'no luck' },
+    ]);
+  });
+});

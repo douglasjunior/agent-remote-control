@@ -16,6 +16,7 @@ import {
 import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
 import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
+import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
 
 
@@ -134,6 +135,10 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agents.installs'), refresh: z.boolean().optional() }),
   /** Installs an agent CLI, or installs it again with `update`; every connection follows it with `agents.install`. */
   z.object({ type: z.literal('agents.install'), agentId: z.string(), update: z.boolean().optional() }),
+  /** Checks what the server needs from the machine (`git`); `refresh` reads the user's `PATH` again first. */
+  z.object({ type: z.literal('requirements.get'), refresh: z.boolean().optional() }),
+  /** Starts the install of a missing requirement; only macOS has one (`xcode-clt`). */
+  z.object({ type: z.literal('requirements.install'), name: requirementInstallNameSchema }),
   z.object({ type: z.literal('models.list'), agentId: z.string() }),
   z.object({ type: z.literal('efforts.list'), agentId: z.string(), modelId: z.string() }),
   z.object({ type: z.literal('profiles.get'), conversationId: z.string() }),

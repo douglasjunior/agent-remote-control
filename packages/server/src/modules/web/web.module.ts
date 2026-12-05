@@ -39,6 +39,7 @@ import { WebFileSearchSessionsService } from './services/web-file-search-session
 import { WebPreviewService } from './services/web-preview.service.js';
 import { WebProjectsService } from './services/web-projects.service.js';
 import { WebPushService } from './services/web-push.service.js';
+import { WebRequirementsService } from './services/web-requirements.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -98,6 +99,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebAgentQuotaService,
     WebAgentAuthService,
     WebAgentInstallService,
+    WebRequirementsService,
     WebArtifactsService,
     WebPreviewService,
     WebProjectsService,

@@ -18,6 +18,7 @@ import { WebFileSearchSessionsService } from '../services/web-file-search-sessio
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebPushService } from '../services/web-push.service.js';
+import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -53,6 +54,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'auth.login',
   'auth.cancel',
   'agents.install',
+  'requirements.install',
   'artifact.create',
   'artifact.update',
   'artifact.comment',
@@ -115,6 +117,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly projects: WebProjectsService,
     private readonly previews: WebPreviewService,
     private readonly agentInstalls: WebAgentInstallService,
+    private readonly requirements: WebRequirementsService,
   ) {}
 
   onModuleInit(): void {
@@ -295,6 +298,10 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       case 'agents.installs':
         return this.agentInstalls.list(connection, command.refresh);
+      case 'requirements.get':
+        return this.requirements.get(connection, command.refresh);
+      case 'requirements.install':
+        return this.requirements.install(connection, command.name);
       case 'agents.install':
         return this.agentInstalls.install(command.agentId, command.update);
       case 'models.list': {
