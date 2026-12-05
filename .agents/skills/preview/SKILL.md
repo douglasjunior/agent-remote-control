@@ -31,9 +31,11 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - `ListPreviewTasksUseCase` answers `preview.targets` with the ids of the conversation's tasks whose folder exists.
 - The workspace module owns the news of task folders: `GitTaskFoldersAdapter` calls `ITaskFoldersChangeNotifierPort.notify({ conversationId, taskId, change })`
   with `created` when a folder appears (not when an existing one is completed) and `released` when a release removed one
-  that existed (not when it kept it). `ReleasedTaskPreviewsService` (preview) stops the dev and bundled sessions of a
-  released folder through `PreviewSessionsService.stop`, so nothing keeps running in a folder that is gone, and
-  `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
+  that existed (not when it kept it). `ReleaseTaskFoldersUseCase` runs `ITaskFoldersPort.release` inside
+  `IPreviewReleasePort.duringRelease` (`PreviewSessionsService`): while a folder's release runs, new previews in it are
+  blocked (`open`, `start` and `show` refuse with `PREVIEW_RELEASING_ERROR`; `PreviewSessionsService.start` returns
+  `stopped` with reason `released`) and its dev and bundled sessions are stopped and awaited before `release` deletes
+  the folder. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, timeoutMs?, signal? })` resolves the target, starts its dev preview, waits until it is running or fails (up to `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify` when running or still starting after timeout so open web pages of that conversation open the preview panel on that target.
 - Previews of different folders run at once, each on its own port.
 
@@ -87,9 +89,9 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   of that step's output travel with it: `logs` holds the tail within `LOG_BYTES_KEPT` (64 KiB, ANSI sequences removed),
   and `logsCut` marks that earlier output was dropped. Each phase keeps its own log: the setup output is cleared when the dev server starts, and a single line over the cap keeps its end by bytes, on a character boundary. A failed session stays until a retry.
 - `stopped`: no session, and it says why in `reason`: `not-started` for a folder with no session, `idle` after the idle stop,
-  `shutdown` with the server (a start during shutdown answers it too) and `released` with its task folder. `stop(folder,
-  project, mode, task, reason)` ends the process, removes the session and publishes `stopped` with the reason; only the
-  idle stop, the shutdown and `ReleasedTaskPreviewsService` call it.
+  `shutdown` with the server (a start during shutdown answers it too) and `released` with its task folder (a start during
+  release answers it too). `stop(folder, project, mode, task, reason)` ends the process, removes the session and
+  publishes `stopped` with the reason; only the idle stop, the shutdown and `duringRelease` call it.
 - `devPort(folder)` and `bundleDirectory(folder)` tell where a running preview is served from. `onChange(listener)`
   hears every change; a throwing listener is logged and the others still run.
 - `LocalPreviewBundleAdapter` (`IPreviewBundlePort`) reads files of the output folder only: `/` and a path ending in `/`
@@ -120,7 +122,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   mode, revision, configured, status }` plus the fields of the status (a union on `status`: `stopped` has `reason`, `starting` has `phase`,
   `running` an optional `proxyPort`, `failed` has `phase`, `error`, `logs` and `logsCut`) to every connection on each
   change, so a second browser and the idle stop stay in sync; `configured` is decided by the server from the recorded
-  commands. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation. The log line of `preview.open`, `preview.retry` and
+  commands. `WebPreviewService` also subscribes to `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target }` when a preview is shown for a conversation, and to `IPreviewReloadNotifierPort` and broadcasts `preview.reload { project, task? }` when a direct-change run settles cleanly as `DONE` so open panels showing that target reload their page. The log line of `preview.open`, `preview.retry` and
   `preview.rebuild` is the type only. `WebPreviewService` also subscribes to `IProjectSettingsPort.onCommandsChange` and
   broadcasts `preview.commands { project }` whenever an agent or a template records the commands of a project (a save of
   the preview port does not count), so open panels of that project, its task folders included, open it again at once.
@@ -147,8 +149,9 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - `usePreview(target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the mode or the
   connection changes (a reconnection after a restart of the server included), and every minute (`PREVIEW_POLL_MS`); its
   event listener sends one more when its own target is reported `stopped` with reason `idle` while configured; `shutdown` waits for the reconnection and `released` is not opened again. It keeps the last `preview.state` of every target and
-  mode, takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives, and offers `retry`
-  (`preview.retry`) and `rebuild`; a `preview.commands` of its project opens the preview again at once. There is no start or stop button: a set-up preview is always open.
+  mode, takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives, increments
+  `reloadCount` on a `preview.reload` of its own target so both `ProxyPreview` (with a fresh ticket) and
+  `TunnelPreview`/`TunnelFrame` remount the iframe, and offers `retry` (`preview.retry`) and `rebuild`; a `preview.commands` of its project opens the preview again at once. There is no start or stop button: a set-up preview is always open.
 - `PreviewBody` renders every state but the running one, the same for both panels: checking ("Checking the preview…"
   until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to set up the
   preview", which hands `setUpPreviewPrompt(project)` to the composer of the conversation through `onDraft`), starting

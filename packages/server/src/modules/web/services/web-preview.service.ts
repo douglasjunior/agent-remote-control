@@ -5,6 +5,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import type { PreviewState } from '../../preview/models/preview-state.model.js';
 import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-view.model.js';
 import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
+import { IPreviewReloadNotifierPort, type PreviewReloadEvent } from '../../preview/ports/preview-reload-notifier.port.js';
 import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
 import { IssuePreviewTicketUseCase } from '../../preview/use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
@@ -30,6 +31,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WebPreviewService.name);
   private unsubscribe?: () => void;
   private unsubscribeFocus?: () => void;
+  private unsubscribeReload?: () => void;
   private unsubscribeCommands?: () => void;
   private unsubscribeFolders?: () => void;
 
@@ -42,12 +44,14 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
     private readonly registry: WebConnectionRegistryService,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
+    @Inject(IPreviewReloadNotifierPort) private readonly reloadNotifier: IPreviewReloadNotifierPort,
     @Inject(ITaskFoldersChangeNotifierPort) private readonly folderChanges: ITaskFoldersChangeNotifierPort,
   ) {}
 
   onModuleInit(): void {
     this.unsubscribe = this.sessions.onChange(state => void this.broadcast(state));
     this.unsubscribeFocus = this.focusNotifier.onFocus(event => this.broadcastFocus(event));
+    this.unsubscribeReload = this.reloadNotifier.onReload(event => this.broadcastReload(event));
     this.unsubscribeFolders = this.folderChanges.onChange(({ conversationId }) => this.broadcastTargets(conversationId));
     this.unsubscribeCommands = this.projectSettings.onCommandsChange(project => this.registry.broadcast({ type: 'preview.commands', project }));
   }
@@ -55,6 +59,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     this.unsubscribe?.();
     this.unsubscribeFocus?.();
+    this.unsubscribeReload?.();
     this.unsubscribeCommands?.();
     this.unsubscribeFolders?.();
   }
@@ -98,6 +103,14 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
         project: event.project,
         ...(event.task !== undefined && { task: event.task }),
       },
+    });
+  }
+
+  private broadcastReload(event: PreviewReloadEvent): void {
+    this.registry.broadcast({
+      type: 'preview.reload',
+      project: event.project,
+      ...(event.task !== undefined && { task: event.task }),
     });
   }
 

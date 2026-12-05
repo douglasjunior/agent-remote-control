@@ -19,6 +19,8 @@ export type StartPreviewInput = {
 
 export const PREVIEW_CLOSING_ERROR = 'The server is shutting down.';
 
+export const PREVIEW_RELEASING_ERROR = 'This task folder is being released.';
+
 export const PREVIEW_NOT_CONFIGURED_ERROR = 'This app isn\'t ready to preview yet. Ask in the chat to set up the preview.';
 
 /**
@@ -42,6 +44,9 @@ export class StartPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
+    if (this.sessions.isReleasing(target.folder)) {
+      return { ok: false, error: PREVIEW_RELEASING_ERROR };
+    }
     const mode = input.mode ?? 'dev';
     const { setupCommand, buildCommand, outputDir, workingDir } = target;
     const command = mode === 'dev' ? target.devCommand : buildCommand;

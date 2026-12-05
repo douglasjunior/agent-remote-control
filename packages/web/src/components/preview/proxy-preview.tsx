@@ -56,7 +56,8 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
-  const { view, refusal, retry } = usePreview(choice?.target ?? null, 'dev', true);
+  const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', true);
+  const frameKey = frame + reloadCount;
   const proxyPort = view?.status === 'running' ? view.proxyPort : undefined;
   const targetProject = choice?.target.project;
   const targetConversationId = choice?.target.task?.conversationId;
@@ -71,15 +72,15 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
       : undefined;
     const unsubscribe = connection.onEvent((event) => {
       if (event.type === 'preview.ticket' && event.project === targetProject && sameTask(event.task, targetTask) && event.port === proxyPort) {
-        setTicket({ project: event.project, task: event.task, port: event.port, ticket: event.ticket, frame });
+        setTicket({ project: event.project, task: event.task, port: event.port, ticket: event.ticket, frame: frameKey });
       }
     });
     connection.send({ type: 'preview.ticket', project: targetProject, ...(targetTask !== undefined && { task: targetTask }), host });
     return unsubscribe;
-  }, [connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frame]);
+  }, [connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
 
   const activeTicket = targetProject !== undefined && proxyPort !== undefined && ticket !== null
-    && ticket.port === proxyPort && ticket.frame === frame && ticket.project === targetProject
+    && ticket.port === proxyPort && ticket.frame === frameKey && ticket.project === targetProject
     && ticket.task?.conversationId === targetConversationId && ticket.task?.taskId === targetTaskId
     ? ticket
     : null;
@@ -117,7 +118,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
           {frameUrl !== undefined
             ? (
               <iframe
-                key={`${activeTicket!.port}:${activeTicket!.ticket}:${frame}`}
+                key={`${activeTicket!.port}:${activeTicket!.ticket}:${frameKey}`}
                 src={frameUrl}
                 title={`Preview of ${choice.label}`}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups"

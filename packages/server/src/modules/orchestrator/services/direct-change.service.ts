@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { SYSTEM_ACTOR } from '../../artifacts/constants/artifact-catalog.constant.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { IPreviewReloadNotifierPort } from '../../preview/ports/preview-reload-notifier.port.js';
 import { IProjectGitPort } from '../../workspace/ports/project-git.port.js';
 import type { DelegationEnd } from '../models/delegation-control.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
@@ -46,6 +47,7 @@ export class DirectChangeService {
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(IProjectGitPort) private readonly projectGit: IProjectGitPort,
     @Inject(IAgentRegistryPort) private readonly agentRegistry: IAgentRegistryPort,
+    @Inject(IPreviewReloadNotifierPort) private readonly previewReload: IPreviewReloadNotifierPort,
   ) {}
 
   async preflight(conversationId: string, taskId: string, projectName: string): Promise<DirectChangePreflightResult> {
@@ -133,6 +135,9 @@ export class DirectChangeService {
     }
     if (outcome === 'finished' && rawVerdict && (rawVerdict === doneVerdict || retreatVerdicts.has(rawVerdict))) {
       await this.artifacts.update(conversationId, taskId, { directClaim: null }, SYSTEM_ACTOR);
+      if (rawVerdict === doneVerdict) {
+        this.previewReload.notify({ project: projectName });
+      }
       return { effectiveVerdict: rawVerdict };
     }
     return rawVerdict ? { effectiveVerdict: rawVerdict } : {};

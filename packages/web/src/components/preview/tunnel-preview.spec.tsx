@@ -227,6 +227,22 @@ describe('TunnelPreview', () => {
       expect(await within(panel).findByTitle('Preview of shop')).not.toBe(frame);
     });
 
+    it('should reload the tunnel iframe on preview.reload for the active target only', async () => {
+      const { app, panel } = await openRemote();
+      await connect(app);
+      const relay = await within(panel).findByTitle('Preview relay') as HTMLIFrameElement;
+      const origin = new URL(relay.src).origin;
+      act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
+      const initialFrame = await within(panel).findByTitle('Preview of shop');
+
+      act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'blog' }));
+      act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop', task: { conversationId: 'c1', taskId: 'T-3' } }));
+      expect(await within(panel).findByTitle('Preview of shop')).toBe(initialFrame);
+
+      act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
+      expect(await within(panel).findByTitle('Preview of shop')).not.toBe(initialFrame);
+    });
+
     it('should not take messages of a page that is not one of its frames', async () => {
       const { app, panel } = await openRemote();
       await connect(app);

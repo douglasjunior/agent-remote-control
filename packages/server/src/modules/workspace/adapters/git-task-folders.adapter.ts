@@ -31,7 +31,7 @@ type CreatedWorktree = {
   readonly branchCreated: boolean;
 };
 
-type Inspected = { readonly clone: string; readonly branch: string };
+type Inspected = { readonly clone: string; readonly branch: string; readonly adminDir: string };
 
 /**
  * Task folders as git worktrees. A folder mirrors its project: the project itself when it is a repository, and each
@@ -95,7 +95,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
         kept.push(`${name}: its repository is gone`);
         break;
       }
-      const refusal = await this.removeWorktree(inspected.clone, worktree);
+      const refusal = await this.removeWorktree(inspected.clone, worktree, inspected.adminDir);
       if (refusal !== undefined) {
         kept.push(`${name}: ${refusal}`);
         break;
@@ -281,15 +281,16 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
   private async inspect(worktree: string): Promise<Inspected | undefined> {
     try {
       const commonDirectory = (await this.git(worktree, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
+      const adminDir = (await this.git(worktree, ['rev-parse', '--path-format=absolute', '--git-dir'])).trim();
       const branch = (await this.git(worktree, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
-      return { clone: dirname(commonDirectory), branch };
+      return { clone: dirname(commonDirectory), branch, adminDir };
     } catch {
       return undefined;
     }
   }
 
   /** `undefined` once the worktree is gone, otherwise why git kept it. */
-  private removeWorktree(clone: string, worktree: string): Promise<string | undefined> {
+  private removeWorktree(clone: string, worktree: string, adminDir: string): Promise<string | undefined> {
     return this.withCloneLock(clone, async () => {
       const status = await this.commands.run(worktree, 'git', ['status', '--porcelain']);
       if (status.exitCode !== 0) {
@@ -299,7 +300,15 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
         return 'contains modified or untracked files';
       }
       const result = await this.commands.run(clone, 'git', ['worktree', 'remove', '--force', worktree]);
-      return result.exitCode === 0 ? undefined : result.output.trim();
+      if (result.exitCode === 0) {
+        return undefined;
+      }
+      if (await this.isDirectory(adminDir) && await this.isWorktree(worktree)) {
+        return result.output.trim();
+      }
+      await rm(worktree, { recursive: true, force: true });
+      await this.commands.run(clone, 'git', ['worktree', 'prune']);
+      return undefined;
     });
   }
 

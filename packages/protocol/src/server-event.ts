@@ -150,6 +150,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */
   z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema }),
+  /** Sent when the server wants open panels showing this preview target to reload their page. */
+  z.object({ type: z.literal('preview.reload'), project: z.string().min(1), task: previewTaskSchema.optional() }),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */

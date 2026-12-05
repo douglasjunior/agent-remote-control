@@ -2,6 +2,8 @@ import type { IPreviewBundlePort, PreviewBundleFile } from '../ports/preview-bun
 import type { IPreviewFocusNotifierPort, PreviewFocusEvent, PreviewFocusListener } from '../ports/preview-focus-notifier.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort, PreviewProcessOptions } from '../ports/preview-process.port.js';
+import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
+import type { IPreviewReloadNotifierPort, PreviewReloadEvent, PreviewReloadListener } from '../ports/preview-reload-notifier.port.js';
 
 
 export class StubPreviewProcess implements IPreviewProcess {
@@ -97,5 +99,33 @@ export class StubPreviewFocusNotifierPort implements IPreviewFocusNotifierPort {
     for (const listener of this.listeners) {
       void listener(event);
     }
+  }
+}
+
+export class StubPreviewReloadNotifierPort implements IPreviewReloadNotifierPort {
+  readonly events: PreviewReloadEvent[] = [];
+  private readonly listeners = new Set<PreviewReloadListener>();
+
+  onReload(listener: PreviewReloadListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  notify(event: PreviewReloadEvent): void {
+    this.events.push(event);
+    for (const listener of this.listeners) {
+      void listener(event);
+    }
+  }
+}
+
+export class StubPreviewReleasePort implements IPreviewReleasePort {
+  readonly folders: string[] = [];
+  beforeWork?: (folder: string) => Promise<void> | void;
+
+  async duringRelease<T>(folder: string, work: () => Promise<T>): Promise<T> {
+    this.folders.push(folder);
+    await this.beforeWork?.(folder);
+    return work();
   }
 }

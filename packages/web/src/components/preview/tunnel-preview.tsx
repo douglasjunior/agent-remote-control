@@ -32,7 +32,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
-  const { view, refusal, retry, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
+  const { view, refusal, reloadCount, retry, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
   const running = view?.status === 'running';
 
   return (
@@ -74,6 +74,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
               task={choice.target.task}
               mode={mode}
               revision={view?.revision ?? 0}
+              reloadCount={reloadCount}
               label={choice.label}
             />
           </PreviewBody>

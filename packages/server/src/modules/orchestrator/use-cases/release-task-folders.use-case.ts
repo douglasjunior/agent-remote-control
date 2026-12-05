@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import { CLOSED_ARTIFACT_STATUSES } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { ArtifactChangeEvent } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { IPreviewReleasePort } from '../../preview/ports/preview-release.port.js';
 import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 
 
@@ -20,6 +21,7 @@ export class ReleaseTaskFoldersUseCase implements OnModuleInit, OnModuleDestroy 
   constructor(
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
+    @Inject(IPreviewReleasePort) private readonly previewRelease: IPreviewReleasePort,
   ) {}
 
   onModuleInit(): void {
@@ -47,7 +49,8 @@ export class ReleaseTaskFoldersUseCase implements OnModuleInit, OnModuleDestroy 
       if (!(await this.taskFolders.exists(event.conversationId, id))) {
         return;
       }
-      const released = await this.taskFolders.release(event.conversationId, id);
+      const folder = this.taskFolders.resolvePath(event.conversationId, id);
+      const released = await this.previewRelease.duringRelease(folder, () => this.taskFolders.release(event.conversationId, id));
       if (released.kept.length > 0) {
         this.logger.warn(`[Task Folder Kept] Conversation=${event.conversationId}, Folder=${id}: ${released.kept.join('; ')}`);
       } else if (released.deletedBranches.length > 0) {

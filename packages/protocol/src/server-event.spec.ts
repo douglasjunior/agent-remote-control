@@ -59,6 +59,8 @@ describe('parseServerEvent', () => {
     { type: 'preview.refused', project: 'shop', reason: 'This project has no dev command' },
     { type: 'preview.refused', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, mode: 'bundled', reason: 'The task has no folder yet' },
     { type: 'preview.targets', conversationId: 'web-1', taskIds: ['T-3'] },
+    { type: 'preview.reload', project: 'shop' },
+    { type: 'preview.reload', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' } },
     { type: 'skills.list', skills: [{ name: 'api-testing', description: 'API.', roles: ['QA'], builtIn: true }] },
     { type: 'skill.detail', name: 'api-testing', skill: { name: 'api-testing', description: 'API.', roles: ['QA'], builtIn: true, content: '# API' } },
     { type: 'skill.detail', name: 'missing', skill: null },

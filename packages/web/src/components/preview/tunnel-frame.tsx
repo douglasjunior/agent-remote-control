@@ -22,12 +22,13 @@ function newSessionId(): string {
  * that relays the requests of the service worker for this session, and the visible one, which loads the page. Both talk
  * only to this page, through `PreviewBridge`, which sends their requests over the preview connection.
  */
-export function TunnelFrame({ origin, project, task, mode, revision, label }: {
+export function TunnelFrame({ origin, project, task, mode, revision, reloadCount = 0, label }: {
   readonly origin: string;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
   readonly revision: number;
+  readonly reloadCount?: number;
   readonly label: string;
 }) {
   const [sessionId] = useState(() => newSessionId());
@@ -89,7 +90,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, label }: {
       {relayReady
         ? (
           <iframe
-            key={revision}
+            key={`${revision}:${reloadCount}`}
             ref={frame}
             src={`${origin}/?__arc_session=${encodeURIComponent(sessionId)}`}
             title={`Preview of ${label}`}

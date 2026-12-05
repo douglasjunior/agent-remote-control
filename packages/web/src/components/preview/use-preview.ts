@@ -37,6 +37,7 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
   const { connection, status } = useConnection();
   const [views, setViews] = useState<Readonly<Record<string, PreviewView>>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const project = target?.project;
   const conversationId = target?.task?.conversationId;
   const taskId = target?.task?.taskId;
@@ -63,6 +64,8 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
       }
     } else if (event.type === 'preview.commands' && watching && current !== null && event.project === current.project) {
       open();
+    } else if (event.type === 'preview.reload' && watching && current !== null && sameTarget(event, current)) {
+      setReloadCount(count => count + 1);
     } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
       setRefusal(event.reason);
     }
@@ -91,7 +94,7 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
     }
   }, [connection, current]);
 
-  return { view, refusal, retry, rebuild };
+  return { view, refusal, reloadCount, retry, rebuild };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
-import { PREVIEW_CLOSING_ERROR, PREVIEW_NOT_CONFIGURED_ERROR } from './start-preview.use-case.js';
+import { PREVIEW_CLOSING_ERROR, PREVIEW_NOT_CONFIGURED_ERROR, PREVIEW_RELEASING_ERROR } from './start-preview.use-case.js';
 
 
 const DEV_COMMAND = 'pnpm dev -- --port {port}';
@@ -140,6 +140,18 @@ describe('the preview use cases', () => {
       expect(kit.processes.started).toHaveLength(0);
     });
 
+    it('should refuse start, retry, rebuild and open while the task folder is being released', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, buildCommand: 'pnpm build' });
+
+      await kit.sessions.duringRelease(TASK_FOLDER, async () => {
+        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+      });
+
+      expect(kit.processes.started).toHaveLength(0);
+    });
+
     it('should refuse an unknown project', async () => {
       await expect(kit.start.execute({ project: 'missing' })).resolves.toEqual({ ok: false, error: 'Unknown project "missing"' });
     });
@@ -248,6 +260,18 @@ describe('the preview use cases', () => {
       await kit.open.execute({ project: 'shop' });
 
       expect(touch).toHaveBeenCalledWith('/workspaces/shop', 'dev');
+    });
+
+    it('should refuse start, retry, rebuild and open while the task folder is being released', async () => {
+      await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND, buildCommand: 'pnpm build' });
+
+      await kit.sessions.duringRelease(TASK_FOLDER, async () => {
+        await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+      });
+
+      expect(kit.processes.started).toHaveLength(0);
     });
 
     it('should refuse an unknown project', async () => {

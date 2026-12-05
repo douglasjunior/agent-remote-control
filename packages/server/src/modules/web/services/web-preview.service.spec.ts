@@ -26,7 +26,7 @@ describe('WebPreviewService', () => {
     registry.register(other);
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
     folderChanges = new TaskFoldersChangeNotifierService();
-    service = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier, folderChanges);
+    service = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.sessions, kit.projectSettings, registry, kit.focusNotifier, kit.reloadNotifier, folderChanges);
     service.onModuleInit();
   });
 
@@ -196,5 +196,18 @@ describe('WebPreviewService', () => {
     };
     expect(requester.sent).toContainEqual(expected);
     expect(other.sent).toContainEqual(expected);
+  });
+
+  it('should broadcast preview.reload to all connections when reloadNotifier notifies and stop after destroy', () => {
+    kit.reloadNotifier.notify({ project: 'shop' });
+    kit.reloadNotifier.notify({ project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' } });
+
+    expect(requester.sent).toContainEqual({ type: 'preview.reload', project: 'shop' });
+    expect(other.sent).toContainEqual({ type: 'preview.reload', project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' } });
+
+    service.onModuleDestroy();
+    const before = requester.sent.length;
+    kit.reloadNotifier.notify({ project: 'shop' });
+    expect(requester.sent).toHaveLength(before);
   });
 });

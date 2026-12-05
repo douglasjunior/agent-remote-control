@@ -56,9 +56,14 @@ class RecordingCommands implements IWorkspaceCommandPort {
   exitCode = 0;
   /** Git commands, by their first arguments, that fail instead of running. */
   failing: string[] = [];
+  onRun?: (cwd: string, command: string, args: readonly string[]) => WorkspaceCommandResult | undefined;
   private readonly real = new NodeWorkspaceCommandAdapter();
 
   async run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
+    const intercepted = this.onRun?.(cwd, command, args);
+    if (intercepted !== undefined) {
+      return intercepted;
+    }
     const line = args.join(' ');
     if (this.failing.some(prefix => line.startsWith(prefix))) {
       return { exitCode: 1, output: `${prefix(line)} failed` };
@@ -311,6 +316,46 @@ describe('GitTaskFoldersAdapter', () => {
 
       expect(removeFailed).toEqual({ released: false, kept: ['.: worktree remove failed'], deletedBranches: [] });
       expect(existsSync(folder.path)).toBe(true);
+      expect(existsSync(join(project('shop'), '.git', 'worktrees', 'T-3'))).toBe(true);
+      expect(changes.filter(change => change.change === 'released')).toEqual([]);
+    });
+
+    it('should complete folder removal and prune when git worktree remove fails after dropping the admin entry', async () => {
+      addRemote(project('shop'), join(base, 'remote.git'));
+      const folder = await adapter.prepare(request());
+      const adminDir = join(project('shop'), '.git', 'worktrees', 'T-3');
+      commands.onRun = (_cwd, _command, args) => {
+        if (args[0] === 'worktree' && args[1] === 'remove') {
+          rmSync(adminDir, { recursive: true, force: true });
+          return { exitCode: 1, output: 'error: failed to delete: Directory not empty' };
+        }
+        return undefined;
+      };
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released).toEqual({ released: true, kept: [], deletedBranches: ['feat/t-3-login'] });
+      expect(existsSync(folder.path)).toBe(false);
+      expect(git(project('shop'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
+      await rs.waitFor(() => expect(changes.filter(change => change.change === 'released')).toHaveLength(1));
+    });
+
+    it('should complete folder removal and prune when git worktree remove fails after deleting the worktree .git file', async () => {
+      const folder = await adapter.prepare(request());
+      commands.onRun = (_cwd, _command, args) => {
+        if (args[0] === 'worktree' && args[1] === 'remove') {
+          rmSync(join(folder.path, '.git'), { force: true });
+          return { exitCode: 1, output: 'error: failed to delete: Directory not empty' };
+        }
+        return undefined;
+      };
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released).toEqual({ released: true, kept: [], deletedBranches: [] });
+      expect(existsSync(folder.path)).toBe(false);
+      expect(existsSync(join(project('shop'), '.git', 'worktrees', 'T-3'))).toBe(false);
+      await rs.waitFor(() => expect(changes.filter(change => change.change === 'released')).toHaveLength(1));
     });
 
     it('should never force the removal of a worktree with uncommitted work', async () => {

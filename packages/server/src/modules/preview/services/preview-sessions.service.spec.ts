@@ -935,4 +935,84 @@ describe('PreviewSessionsService', () => {
 
     expect(proxies.started[0]!.closed).toBe(true);
   });
+
+  describe('duringRelease', () => {
+    it('should stop and await dev and bundled previews before work, block starts during work, and unblock after resolve or reject', async () => {
+      network.listening.add(5200);
+      bundles.entries.add(`${FOLDER}/dist`);
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND, mode: 'dev' });
+      await service.start({ folder: FOLDER, project: 'shop', command: 'pnpm build', mode: 'bundled' });
+      await rs.advanceTimersByTimeAsync(0);
+
+      let releaseDevStop!: () => void;
+      const devStopGate = new Promise<void>((resolve) => {
+        releaseDevStop = resolve;
+      });
+      rs.spyOn(processes.started[0]!, 'stop').mockImplementationOnce(async () => {
+        await devStopGate;
+        processes.started[0]!.stopped = true;
+      });
+
+      const order: string[] = [];
+      let releaseWork!: () => void;
+      const workGate = new Promise<void>((resolve) => {
+        releaseWork = resolve;
+      });
+      const releasePromise = service.duringRelease(FOLDER, async () => {
+        order.push('work-start');
+        await workGate;
+        order.push('work-end');
+        return 'done';
+      });
+
+      await rs.advanceTimersByTimeAsync(0);
+      expect(order).toEqual([]);
+      expect(service.isReleasing(FOLDER)).toBe(true);
+
+      releaseDevStop();
+      await rs.waitFor(() => expect(order).toEqual(['work-start']));
+      expect(processes.started[0]!.stopped).toBe(true);
+      expect(processes.started[1]!.stopped).toBe(true);
+
+      const blocked = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+      expect(blocked).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', revision: 0, status: 'stopped', reason: 'released' });
+      expect(processes.started).toHaveLength(2);
+
+      releaseWork();
+      await expect(releasePromise).resolves.toBe('done');
+      expect(service.isReleasing(FOLDER)).toBe(false);
+
+      await expect(service.duringRelease(FOLDER, async () => {
+        throw new Error('release failed');
+      })).rejects.toThrow('release failed');
+      expect(service.isReleasing(FOLDER)).toBe(false);
+
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
+      expect(processes.started).toHaveLength(3);
+    });
+
+    it('should stay blocked until overlapping duringRelease calls all finish', async () => {
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      let releaseSecond!: () => void;
+      const secondGate = new Promise<void>((resolve) => {
+        releaseSecond = resolve;
+      });
+
+      const first = service.duringRelease(FOLDER, () => firstGate);
+      const second = service.duringRelease(FOLDER, () => secondGate);
+      await rs.advanceTimersByTimeAsync(0);
+      expect(service.isReleasing(FOLDER)).toBe(true);
+
+      releaseFirst();
+      await first;
+      expect(service.isReleasing(FOLDER)).toBe(true);
+
+      releaseSecond();
+      await second;
+      expect(service.isReleasing(FOLDER)).toBe(false);
+    });
+  });
 });

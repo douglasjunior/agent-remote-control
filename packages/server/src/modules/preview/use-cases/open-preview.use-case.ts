@@ -6,7 +6,7 @@ import { PreviewSessionsService } from '../services/preview-sessions.service.js'
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { isPreviewConfigured } from '../utils/preview-configured.util.js';
 
-import { StartPreviewUseCase } from './start-preview.use-case.js';
+import { PREVIEW_RELEASING_ERROR, StartPreviewUseCase } from './start-preview.use-case.js';
 
 
 /**
@@ -28,6 +28,9 @@ export class OpenPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
+    if (this.sessions.isReleasing(target.folder)) {
+      return { ok: false, error: PREVIEW_RELEASING_ERROR };
+    }
     const mode = input.mode ?? 'dev';
     const configured = isPreviewConfigured(target, mode);
     const state = this.sessions.state(target.folder, target.project, mode, target.task);

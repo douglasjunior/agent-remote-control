@@ -578,4 +578,24 @@ describe('PreviewPanel', () => {
 
     expect(sentOf(app, 'preview.open')).toHaveLength(before + 1);
   });
+
+  it('should reload the proxy iframe on preview.reload for the active target only', async () => {
+    const { app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'ticket-1' }));
+    const initialFrame = within(panel).getByTitle('Preview of shop');
+    expect(initialFrame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=ticket-1`);
+    const ticketsBefore = sentOf(app, 'preview.ticket').length;
+
+    act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'blog' }));
+    act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop', task: { conversationId: 'c1', taskId: 'T-1' } }));
+    expect(sentOf(app, 'preview.ticket')).toHaveLength(ticketsBefore);
+
+    act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
+    expect(sentOf(app, 'preview.ticket')).toHaveLength(ticketsBefore + 1);
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'ticket-2' }));
+    const reloadedFrame = within(panel).getByTitle('Preview of shop');
+    expect(reloadedFrame).not.toBe(initialFrame);
+    expect(reloadedFrame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=ticket-2`);
+  });
 });

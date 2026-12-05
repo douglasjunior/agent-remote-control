@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { Logger } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import type { ArtifactActor } from '../../artifacts/models/artifact.model.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubPreviewReleasePort } from '../../preview/testing/stub-preview-ports.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 
 import { ReleaseTaskFoldersUseCase } from './release-task-folders.use-case.js';
@@ -15,6 +17,7 @@ const USER: ArtifactActor = { kind: 'user', channel: 'web' };
 describe('ReleaseTaskFoldersUseCase', () => {
   let artifacts: ArtifactsService;
   let taskFolders: StubTaskFoldersPort;
+  let previewRelease: StubPreviewReleasePort;
   let useCase: ReleaseTaskFoldersUseCase;
 
   beforeEach(() => {
@@ -24,7 +27,8 @@ describe('ReleaseTaskFoldersUseCase', () => {
     }));
     taskFolders = new StubTaskFoldersPort();
     taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-1'));
-    useCase = new ReleaseTaskFoldersUseCase(artifacts, taskFolders);
+    previewRelease = new StubPreviewReleasePort();
+    useCase = new ReleaseTaskFoldersUseCase(artifacts, taskFolders, previewRelease);
     useCase.onModuleInit();
   });
 
@@ -74,6 +78,17 @@ describe('ReleaseTaskFoldersUseCase', () => {
     expect(taskFolders.released).toEqual([]);
   });
 
+  it('should warn about a folder the release had to keep', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    taskFolders.releaseResult = { released: false, kept: ['.: uncommitted changes'], deletedBranches: [] };
+
+    await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
+    await useCase.settled();
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[Task Folder Kept] Conversation=conv-1, Folder=T-1: .: uncommitted changes'));
+    warn.mockRestore();
+  });
+
   it('should release the folder again on a later change of the task, which retries what stayed', async () => {
     taskFolders.releaseResult = { released: false, kept: ['.: contains modified or untracked files'], deletedBranches: [] };
     await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
@@ -106,5 +121,25 @@ describe('ReleaseTaskFoldersUseCase', () => {
     await useCase.settled();
 
     expect(taskFolders.released).toEqual(['conv-1/T-1']);
+  });
+
+  it('should stop and await running previews before releasing the task folder', async () => {
+    const events: string[] = [];
+    previewRelease.beforeWork = async (folder) => {
+      events.push(`preview-stopped:${folder}`);
+    };
+    const originalRelease = taskFolders.release.bind(taskFolders);
+    taskFolders.release = async (conversationId, name) => {
+      events.push(`folder-released:${conversationId}/${name}`);
+      return originalRelease(conversationId, name);
+    };
+
+    await artifacts.update(CONVERSATION, 'T-1', { status: 'done' }, USER);
+    await useCase.settled();
+
+    expect(events).toEqual([
+      `preview-stopped:${taskFolders.resolvePath(CONVERSATION, 'T-1')}`,
+      'folder-released:conv-1/T-1',
+    ]);
   });
 });

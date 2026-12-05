@@ -8,7 +8,8 @@ import type { PreviewState, PreviewStateBase, StoppedPreviewState } from '../mod
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
-import { type IPreviewProxy, IPreviewProxyPort } from '../ports/preview-proxy.port.js';
+import { IPreviewProxy, IPreviewProxyPort } from '../ports/preview-proxy.port.js';
+import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
@@ -98,10 +99,11 @@ export type PreviewStartRequest = {
  * each. A preview stops on request, when nobody has asked about it for the idle timeout, or when the server shuts down.
  */
 @Injectable()
-export class PreviewSessionsService implements OnModuleDestroy {
+export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleasePort {
   private readonly logger = new Logger(PreviewSessionsService.name);
   private readonly sessions = new Map<string, Session>();
   private readonly activeSetups = new Map<string, Promise<SetupOutcome>>();
+  private readonly releasingFolders = new Map<string, number>();
   private readonly listeners = new Set<(state: PreviewState) => void>();
   private closing = false;
 
@@ -122,6 +124,27 @@ export class PreviewSessionsService implements OnModuleDestroy {
   /** Whether the server is shutting down, which no preview may start in. */
   get isClosing(): boolean {
     return this.closing;
+  }
+
+  /** Whether a task folder is currently being released, which no preview may start in. */
+  isReleasing(folder: string): boolean {
+    return (this.releasingFolders.get(folder) ?? 0) > 0;
+  }
+
+  /** Stops and awaits every preview of `folder`, keeping new starts blocked while `work` runs. */
+  async duringRelease<T>(folder: string, work: () => Promise<T>): Promise<T> {
+    this.releasingFolders.set(folder, (this.releasingFolders.get(folder) ?? 0) + 1);
+    try {
+      await Promise.all((['dev', 'bundled'] as const).map(mode => this.stop(folder, '', mode, undefined, 'released')));
+      return await work();
+    } finally {
+      const remaining = this.releasingFolders.get(folder)! - 1;
+      if (remaining === 0) {
+        this.releasingFolders.delete(folder);
+      } else {
+        this.releasingFolders.set(folder, remaining);
+      }
+    }
   }
 
   /** `listener` hears every state change of every preview; the returned function removes it. */
@@ -174,6 +197,9 @@ export class PreviewSessionsService implements OnModuleDestroy {
   async start({ folder, runFolder = folder, project, task, setupCommand, command, mode = 'dev', preferredPort, onPortAllocated, outputDir, rebuild = false }: PreviewStartRequest): Promise<PreviewState> {
     if (this.closing) {
       return stoppedState(folder, project, mode, 'shutdown', task);
+    }
+    if (this.isReleasing(folder)) {
+      return stoppedState(folder, project, mode, 'released', task);
     }
     const current = this.sessions.get(key(folder, mode));
     if (current?.state.status === 'running' && mode === 'bundled' && rebuild) {

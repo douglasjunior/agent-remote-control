@@ -1,6 +1,7 @@
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
 import { SHOW_PREVIEW_TIMEOUT_MS } from './show-preview.use-case.js';
+import { PREVIEW_RELEASING_ERROR } from './start-preview.use-case.js';
 
 
 const DEV_COMMAND = 'pnpm dev -- --port {port}';
@@ -141,5 +142,15 @@ describe('ShowPreviewUseCase', () => {
       project: 'shop',
       starting: true,
     });
+  });
+
+  it('should refuse preview_show while the task folder is being released', async () => {
+    await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
+    const folder = kit.taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1');
+
+    const outcome = await kit.sessions.duringRelease(folder, () => kit.show.execute({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }));
+
+    expect(outcome).toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+    expect(kit.processes.started).toHaveLength(0);
   });
 });

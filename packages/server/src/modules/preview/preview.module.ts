@@ -16,12 +16,14 @@ import { IPreviewFocusNotifierPort } from './ports/preview-focus-notifier.port.j
 import { IPreviewNetworkPort } from './ports/preview-network.port.js';
 import { IPreviewProcessPort } from './ports/preview-process.port.js';
 import { IPreviewProxyPort } from './ports/preview-proxy.port.js';
+import { IPreviewReleasePort } from './ports/preview-release.port.js';
+import { IPreviewReloadNotifierPort } from './ports/preview-reload-notifier.port.js';
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
 import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
+import { PreviewReloadNotifierService } from './services/preview-reload-notifier.service.js';
 import { PreviewSessionsService } from './services/preview-sessions.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
-import { ReleasedTaskPreviewsService } from './services/released-task-previews.service.js';
 import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
@@ -38,8 +40,9 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     { provide: IPreviewBundlePort, useClass: LocalPreviewBundleAdapter },
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
+    { provide: IPreviewReloadNotifierPort, useClass: PreviewReloadNotifierService },
     PreviewSessionsService,
-    ReleasedTaskPreviewsService,
+    { provide: IPreviewReleasePort, useExisting: PreviewSessionsService },
     PreviewTunnelService,
     PreviewTargetService,
     StartPreviewUseCase,
@@ -50,6 +53,8 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
   ],
   exports: [
     IPreviewFocusNotifierPort,
+    IPreviewReloadNotifierPort,
+    IPreviewReleasePort,
     PreviewSessionsService,
     PreviewTargetService,
     StartPreviewUseCase,

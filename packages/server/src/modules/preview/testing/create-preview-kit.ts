@@ -13,7 +13,13 @@ import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
 
-import { StubPreviewBundlePort, StubPreviewFocusNotifierPort, StubPreviewNetworkPort, StubPreviewProcessPort } from './stub-preview-ports.js';
+import {
+  StubPreviewBundlePort,
+  StubPreviewFocusNotifierPort,
+  StubPreviewNetworkPort,
+  StubPreviewProcessPort,
+  StubPreviewReloadNotifierPort,
+} from './stub-preview-ports.js';
 import { StubPreviewProxyPort } from './stub-preview-proxy.js';
 
 
@@ -34,6 +40,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const taskFolders = new StubTaskFoldersPort();
   const folderWatch = new StubFolderWatchPort();
   const focusNotifier = new StubPreviewFocusNotifierPort();
+  const reloadNotifier = new StubPreviewReloadNotifierPort();
   const { service: artifacts } = createArtifactsService({
     conversationId: PREVIEW_CONVERSATION,
     initial: [
@@ -57,6 +64,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     taskFolders,
     folderWatch,
     focusNotifier,
+    reloadNotifier,
     sessions,
     targets,
     start,

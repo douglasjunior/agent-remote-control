@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubPreviewReloadNotifierPort } from '../../preview/testing/stub-preview-ports.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 
 import { DirectChangeService } from './direct-change.service.js';
@@ -12,8 +13,9 @@ function setup(initial = [buildArtifact({ id: 'T-1', status: 'ready', projectNam
   const { service: artifacts } = createArtifactsService({ conversationId: 'c1', initial });
   const projectGit = new StubProjectGitPort();
   const agentRegistry = new AgentRegistryService();
-  const service = new DirectChangeService(artifacts, projectGit, agentRegistry);
-  return { service, artifacts, projectGit, agentRegistry };
+  const previewReload = new StubPreviewReloadNotifierPort();
+  const service = new DirectChangeService(artifacts, projectGit, agentRegistry, previewReload);
+  return { service, artifacts, projectGit, agentRegistry, previewReload };
 }
 
 describe('DirectChangeService', () => {
@@ -176,5 +178,30 @@ describe('DirectChangeService', () => {
     });
     expect(await service.settle(begin.start, { outcome: 'cancelled' })).toEqual({});
     expect((await artifacts.get('c1', 'T-1'))?.directClaim).not.toBeNull();
+  });
+
+  it('should notify preview reload only when a direct-change run settles cleanly as DONE', async () => {
+    const { service, projectGit, previewReload } = setup();
+    projectGit.state = { kind: 'ready', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, head: 'h1', dirty: false };
+    const begun = await service.begin('c1', 'T-1', 'shop', 'DEVELOPER');
+    if (!begun.ok) {
+      throw new Error(begun.reason);
+    }
+
+    projectGit.commitsByProject.set('shop', ['c1']);
+    await service.settle(begun.start, { outcome: 'finished', rawVerdict: 'DONE' });
+    expect(previewReload.events).toEqual([{ project: 'shop' }]);
+
+    previewReload.events.length = 0;
+    const begunRetreat = await service.begin('c1', 'T-1', 'shop', 'DEVELOPER');
+    if (!begunRetreat.ok) {
+      throw new Error(begunRetreat.reason);
+    }
+    projectGit.commitsByProject.set('shop', []);
+    await service.settle(begunRetreat.start, { outcome: 'finished', rawVerdict: 'TOO_BIG' });
+    await service.settle(begunRetreat.start, { outcome: 'cancelled' });
+    projectGit.state = { kind: 'ready', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, head: 'h1', dirty: true };
+    await service.settle(begunRetreat.start, { outcome: 'finished', rawVerdict: 'DONE' });
+    expect(previewReload.events).toEqual([]);
   });
 });
