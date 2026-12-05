@@ -40,4 +40,10 @@ export class FakeWorkspaceUpload implements IWorkspaceUploadPort {
   async fileSize(relativePath: string): Promise<number | null> {
     return this.files.get(relativePath) ?? null;
   }
+
+  readonly removedDirectories: string[] = [];
+
+  async removeDirectory(directory: string): Promise<void> {
+    this.removedDirectories.push(directory);
+  }
 }

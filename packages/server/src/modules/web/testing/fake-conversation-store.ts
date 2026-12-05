@@ -11,7 +11,7 @@ export class FakeConversationStore implements IConversationStorePort {
   private counter = 0;
 
   async list(): Promise<readonly ConversationSummary[]> {
-    return [...this.conversations.values()].reverse();
+    return [...this.conversations.values()].filter(({ id }) => this.hasUserMessage(id)).reverse();
   }
 
   async create(): Promise<ConversationSummary> {
@@ -21,7 +21,7 @@ export class FakeConversationStore implements IConversationStorePort {
   }
 
   /** Registers a conversation without going through `create`. */
-  seed(id: string, title = 'New conversation'): ConversationSummary {
+  seed(id: string, title = 'New conversation', withMessage = false): ConversationSummary {
     const summary: ConversationSummary = {
       id,
       title,
@@ -29,7 +29,7 @@ export class FakeConversationStore implements IConversationStorePort {
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
     this.conversations.set(id, summary);
-    this.histories.set(id, []);
+    this.histories.set(id, withMessage ? [{ id: `${id}-message`, at: summary.createdAt, type: 'user_message', text: 'Hello' }] : []);
     return summary;
   }
 
@@ -47,6 +47,23 @@ export class FakeConversationStore implements IConversationStorePort {
 
   async exists(id: string): Promise<boolean> {
     return this.conversations.has(id);
+  }
+
+  async hasMessages(id: string): Promise<boolean> {
+    return this.hasUserMessage(id);
+  }
+
+  async deleteDraft(id: string): Promise<boolean> {
+    if (!this.conversations.has(id) || this.hasUserMessage(id)) {
+      return false;
+    }
+    this.conversations.delete(id);
+    this.histories.delete(id);
+    return true;
+  }
+
+  async draftsCreatedBefore(cutoff: string): Promise<readonly string[]> {
+    return [...this.conversations.values()].filter(({ id, createdAt }) => createdAt < cutoff && !this.hasUserMessage(id)).map(({ id }) => id);
   }
 
   async history(id: string): Promise<readonly ConversationEntry[]> {
@@ -67,6 +84,10 @@ export class FakeConversationStore implements IConversationStorePort {
 
   async flush(id: string): Promise<void> {
     this.flushed.push(id);
+  }
+
+  private hasUserMessage(id: string): boolean {
+    return (this.histories.get(id) ?? []).some(entry => entry.type === 'user_message');
   }
 
   private update(id: string, change: (current: ConversationSummary) => ConversationSummary): ConversationSummary {

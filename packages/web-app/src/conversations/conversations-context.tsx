@@ -31,6 +31,8 @@ type ConversationsContextValue = {
   readonly startConversation: (prompt: string) => void;
   /** Creates a conversation that stays on the page, for the attachments of a first message to upload to; rejects while the connection is not open. */
   readonly createDraftConversation: () => Promise<string>;
+  /** Deletes a draft made by `createDraftConversation` that no message was sent to, with its uploads. */
+  readonly discardDraftConversation: (conversationId: string) => void;
   /** Creates a conversation, or takes the one made by `createDraftConversation`, applies its squad, sends the message and opens it. */
   readonly sendInNewConversation: (message: FirstMessage) => void;
   readonly renameConversation: (conversationId: string, title: string) => void;
@@ -133,6 +135,10 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
     connection.send({ type: 'conversation.create', requestId });
   }), [connection, status]);
 
+  const discardDraftConversation = useCallback((conversationId: string) => {
+    connection.send({ type: 'conversation.discard', conversationId });
+  }, [connection]);
+
   const sendInNewConversation = useCallback((message: FirstMessage) => {
     if (message.conversationId !== undefined) {
       begin(message.conversationId, message);
@@ -155,8 +161,8 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   }, [connection]);
 
   const value = useMemo(
-    () => ({ state, createConversation, startConversation, createDraftConversation, sendInNewConversation, renameConversation, archiveConversation }),
-    [state, createConversation, startConversation, createDraftConversation, sendInNewConversation, renameConversation, archiveConversation],
+    () => ({ state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, renameConversation, archiveConversation }),
+    [state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, renameConversation, archiveConversation],
   );
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;
 }

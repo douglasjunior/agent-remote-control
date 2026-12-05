@@ -188,16 +188,24 @@ describe('WebConversationEventsService', () => {
     });
   });
 
-  it('should broadcast conversation updates except to the excluded connection', () => {
-    const { events, registry, observer } = createWebHarness();
+  it('should broadcast conversation updates except to the excluded connection', async () => {
+    const { events, registry, observer, store } = createWebHarness();
     const requester = new FakeClientConnection('requester');
     registry.register(requester);
-    const conversation = { id: 'web-1', title: 'T', createdAt: entry.at, updatedAt: entry.at };
+    const conversation = store.seed('web-1', 'T', true);
 
-    events.publishConversation(conversation, 'requester');
+    await events.publishConversation(conversation, 'requester');
 
     expect(observer.sent).toEqual([{ type: 'conversation.updated', conversation }]);
     expect(requester.sent).toEqual([]);
+  });
+
+  it('should tell no one about a conversation that has no message yet', async () => {
+    const { events, observer, store } = createWebHarness();
+
+    await events.publishConversation(store.seed('web-1'));
+
+    expect(observer.sent).toEqual([]);
   });
 
   it('should broadcast the profiles of a conversation', () => {

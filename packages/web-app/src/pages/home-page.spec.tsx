@@ -225,6 +225,64 @@ describe('HomePage', () => {
       expect(sentOf(app, 'message.send')).toEqual([{ type: 'message.send', conversationId: 'new', text: 'Read this', attachments: [attachment] }]);
     });
 
+    describe('a draft made for the first attachment', () => {
+      async function attachFirstFile() {
+        const app = openHome([]);
+        const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+        fireEvent.change(picker, { target: { files: [new File(['data'], 'notes.txt')] } });
+        await waitFor(() => expect(sentOf(app, 'conversation.create')).toHaveLength(1));
+        created(app);
+        await screen.findByText('notes.txt');
+        return app;
+      }
+
+      it('should be discarded once every attachment is removed', async () => {
+        const app = await attachFirstFile();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
+
+        await waitFor(() => expect(sentOf(app, 'conversation.discard')).toEqual([{ type: 'conversation.discard', conversationId: 'new' }]));
+      });
+
+      it('should be discarded when the page is left without a message', async () => {
+        const app = await attachFirstFile();
+
+        await act(() => app.router.navigate('/settings'));
+
+        await waitFor(() => expect(sentOf(app, 'conversation.discard')).toEqual([{ type: 'conversation.discard', conversationId: 'new' }]));
+      });
+
+      it('should be kept once the first message is sent', async () => {
+        const app = await attachFirstFile();
+        const start = (await waitFor(() => {
+          const found = sentOf(app, 'upload.start');
+          expect(found).toHaveLength(1);
+          return found[0];
+        })) as { uploadId: string };
+        emit(app, { type: 'upload.ready', uploadId: start.uploadId });
+        await waitFor(() => expect(sentOf(app, 'upload.chunk')).toHaveLength(1));
+        emit(app, { type: 'upload.ack', uploadId: start.uploadId, index: 0 });
+        await waitFor(() => expect(sentOf(app, 'upload.finish')).toHaveLength(1));
+        emit(app, { type: 'upload.done', uploadId: start.uploadId, attachment: { path: '.arc-uploads/new/notes.txt', name: 'notes.txt' } });
+
+        await app.user.type(field(), 'Read this{Enter}');
+        await act(() => app.router.navigate('/'));
+
+        expect(app.router.state.location.pathname).toBe('/');
+        expect(sentOf(app, 'conversation.discard')).toEqual([]);
+      });
+
+      it('should not be discarded when its creation failed', async () => {
+        const app = openHome([]);
+        act(() => app.connection.emitStatus('closed'));
+        fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, { target: { files: [new File(['data'], 'notes.txt')] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
+        await act(() => Promise.resolve());
+
+        expect(sentOf(app, 'conversation.discard')).toEqual([]);
+      });
+    });
+
     it('should mark an attachment as failed when the connection is lost, and try again once it is back', async () => {
       const app = openHome([]);
       act(() => app.connection.emitStatus('closed'));

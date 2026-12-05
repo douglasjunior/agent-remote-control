@@ -22,8 +22,8 @@ const question = (id: string, at: string, overrides: Partial<Extract<Conversatio
 describe('ListPendingQuestionsUseCase', () => {
   it('should list the open questions of every conversation with its title, oldest first', async () => {
     const { store, events } = createWebHarness();
-    store.seed('web-1');
-    store.seed('web-2');
+    store.seed('web-1', 'First', true);
+    store.seed('web-2', 'Second', true);
     await events.publishEntry('web-1', question('q2', '2026-01-02T00:00:00.000Z', { projectName: 'web' }));
     await events.publishEntry('web-2', question('q1', '2026-01-01T00:00:00.000Z'));
     const titles = new Map((await store.list()).map(({ id, title }) => [id, title]));

@@ -58,6 +58,7 @@ import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-s
 import { ArchiveConversationUseCase } from '../use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from '../use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from '../use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from '../use-cases/discard-draft-conversation.use-case.js';
 import { GetConversationHistoryUseCase } from '../use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-profiles.use-case.js';
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
@@ -193,6 +194,7 @@ describe('WebConnectionHandler', () => {
         new InstallRequirementUseCase(new StubProcessRunner()),
       ),
       webSpeech,
+      new DiscardDraftConversationUseCase(store, uploads),
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -285,7 +287,7 @@ describe('WebConnectionHandler', () => {
     });
 
     it('should answer questions.pending with the questions waiting in every conversation', async () => {
-      harness.store.seed('web-1');
+      harness.store.seed('web-1', 'New conversation', true);
       await harness.events.publishEntry('web-1', {
         id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
         text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
@@ -465,7 +467,7 @@ describe('WebConnectionHandler', () => {
     });
 
     it('should rename and archive a conversation, telling every connection, the requester included', async () => {
-      harness.store.seed('web-1', 'Old title');
+      harness.store.seed('web-1', 'Old title', true);
       const other = new FakeClientConnection('other');
       transport.connect(other);
       other.receive({ type: 'auth', token: 'secret' });
@@ -674,8 +676,9 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
     });
 
-    it('should answer conversation.list to the requester', async () => {
-      harness.store.seed('web-1');
+    it('should answer conversation.list with the conversations that have a message', async () => {
+      harness.store.seed('web-1', 'New conversation', true);
+      harness.store.seed('web-2');
 
       connection.receive({ type: 'conversation.list' });
       await settle();
@@ -683,7 +686,7 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'conversation.list', conversations: [expect.objectContaining({ id: 'web-1' })] }]);
     });
 
-    it('should answer conversation.create to the requester and tell the others', async () => {
+    it('should answer conversation.create to the requester only, since a draft is not listed', async () => {
       const other = new FakeClientConnection('other');
       transport.connect(other);
       other.receive({ type: 'auth', token: 'secret' });
@@ -692,7 +695,21 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([{ type: 'conversation.created', requestId: 'r1', conversation: expect.objectContaining({ id: 'web-1' }) }]);
-      expect(other.sent).toContainEqual({ type: 'conversation.updated', conversation: expect.objectContaining({ id: 'web-1' }) });
+      expect(other.sent.filter(event => event.type === 'conversation.updated')).toEqual([]);
+    });
+
+    it('should discard a draft with its uploads on conversation.discard, and leave a conversation with a message', async () => {
+      harness.store.seed('web-1');
+      harness.store.seed('web-2', 'Started', true);
+
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-1' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-2' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-unknown' });
+      await settle();
+
+      expect([...harness.store.conversations.keys()]).toEqual(['web-2']);
+      expect(harness.uploads.removedDirectories).toEqual(['.arc-uploads/web-1']);
+      expect(sent()).toEqual([]);
     });
 
     it('should answer prompts.history with the stored prompts, most recent first', async () => {

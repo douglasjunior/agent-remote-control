@@ -21,7 +21,7 @@ import { useConversations } from '../conversations/conversations-context.js';
  */
 export function HomePage() {
   const { status } = useConnection();
-  const { sendInNewConversation, createDraftConversation } = useConversations();
+  const { sendInNewConversation, createDraftConversation, discardDraftConversation } = useConversations();
   const { conversationListVisible, showConversations } = useAppOutlet();
   const location = useLocation();
   const squads = useSquads();
@@ -44,6 +44,11 @@ export function HomePage() {
     });
     return draft.current;
   }, [createDraftConversation]);
+  const abandonDraft = useCallback(() => {
+    const pending = draft.current;
+    draft.current = null;
+    void pending?.then(discardDraftConversation, () => undefined);
+  }, [discardDraftConversation]);
   const squadId = squads === null ? CUSTOM_SQUAD : resolveSquad(squads, choice);
   const input = usePromptInput({
     conversationId: null,
@@ -66,6 +71,14 @@ export function HomePage() {
       }
     },
   });
+  const attached = input.attachments.items.length;
+  // Without attachments or a message the draft has no reason to exist, whether the files were removed or the page was left.
+  useEffect(() => {
+    if (attached === 0) {
+      abandonDraft();
+    }
+  }, [attached, abandonDraft]);
+  useEffect(() => abandonDraft, [abandonDraft]);
   const focusRequest = homeFocusRequest(location.state);
   const { focus } = input;
 

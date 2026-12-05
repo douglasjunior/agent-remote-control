@@ -31,7 +31,6 @@ describe('SqliteConversationStoreAdapter', () => {
     expect(summary.title).toBe('New conversation');
     expect(summary.createdAt).toBe(summary.updatedAt);
     expect(summary).not.toHaveProperty('archivedAt');
-    expect(await store.list()).toEqual([summary]);
     expect(await store.exists(summary.id)).toBe(true);
     expect(await store.exists('web-unknown')).toBe(false);
   });
@@ -42,6 +41,8 @@ describe('SqliteConversationStoreAdapter', () => {
     const first = await store.create();
     rs.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
     const second = await store.create();
+    await store.upsertEntry(first.id, message('a'));
+    await store.upsertEntry(second.id, message('b'));
     rs.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
 
     const touched = await store.touch(first.id);
@@ -56,12 +57,51 @@ describe('SqliteConversationStoreAdapter', () => {
     const first = await store.create();
     rs.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
     const second = await store.create();
+    await store.upsertEntry(first.id, message('a'));
+    await store.upsertEntry(second.id, message('b'));
     rs.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
 
     expect(await store.rename(first.id, 'Renamed')).toEqual({ ...first, title: 'Renamed' });
     expect(await store.archive(first.id, true)).toEqual({ ...first, title: 'Renamed', archivedAt: '2026-01-01T00:00:02.000Z' });
     expect((await store.list()).map(summary => summary.id)).toEqual([second.id, first.id]);
     expect(await store.archive(first.id, false)).toEqual({ ...first, title: 'Renamed' });
+  });
+
+  it('should list a conversation only once a user message is stored', async () => {
+    const draft = await store.create();
+    const started = await store.create();
+    await store.upsertEntry(draft.id, { id: 'r', at: '2026-01-01T00:00:00.000Z', type: 'interim', text: 'x' });
+    await store.upsertEntry(started.id, message('a'));
+
+    expect(await store.hasMessages(draft.id)).toBe(false);
+    expect(await store.hasMessages(started.id)).toBe(true);
+    expect(await store.hasMessages('web-unknown')).toBe(false);
+    expect((await store.list()).map(summary => summary.id)).toEqual([started.id]);
+  });
+
+  it('should delete a draft with its entries but keep a conversation that has a message', async () => {
+    const draft = await store.create();
+    const started = await store.create();
+    await store.upsertEntry(started.id, message('a'));
+
+    expect(await store.deleteDraft(draft.id)).toBe(true);
+    expect(await store.deleteDraft(started.id)).toBe(false);
+    expect(await store.deleteDraft('web-unknown')).toBe(false);
+
+    expect(await store.exists(draft.id)).toBe(false);
+    expect(await store.exists(started.id)).toBe(true);
+  });
+
+  it('should find the drafts created before a cutoff', async () => {
+    rs.useFakeTimers({ toFake: ['Date'] });
+    rs.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    const old = await store.create();
+    const oldStarted = await store.create();
+    await store.upsertEntry(oldStarted.id, message('a'));
+    rs.setSystemTime(new Date('2026-01-03T00:00:00.000Z'));
+    await store.create();
+
+    expect(await store.draftsCreatedBefore('2026-01-02T00:00:00.000Z')).toEqual([old.id]);
   });
 
   it('should reject changes to an unknown conversation', async () => {

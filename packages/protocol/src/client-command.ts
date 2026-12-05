@@ -36,6 +36,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   /** Archives the conversation, or brings it back with `archived: false`; the answer is a `conversation.updated` to every connection. */
   z.object({ type: z.literal('conversation.archive'), conversationId: z.string(), archived: z.boolean() }),
+  /** Deletes a conversation that has no message yet, with its uploads; a conversation with a message is left as it is and no event answers. */
+  z.object({ type: z.literal('conversation.discard'), conversationId: z.string() }),
   z.object({
     type: z.literal('message.send'),
     conversationId: z.string(),

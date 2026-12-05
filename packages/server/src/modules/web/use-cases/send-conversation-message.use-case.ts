@@ -92,7 +92,7 @@ export class SendConversationMessageUseCase {
     if (isFirstMessage) {
       await this.store.rename(conversationId, this.titleFrom(text || attachments[0].name));
     }
-    this.events.publishConversation(await this.store.touch(conversationId));
+    await this.events.publishConversation(await this.store.touch(conversationId));
     return message;
   }
 

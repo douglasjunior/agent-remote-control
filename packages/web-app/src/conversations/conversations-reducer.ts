@@ -133,8 +133,6 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
   switch (event.type) {
     case 'conversation.list':
       return { ...state, list: sortByUpdatedAt(event.conversations) };
-    case 'conversation.created':
-      return { ...state, list: upsertSummary(state.list, event.conversation) };
     case 'conversation.updated':
       return { ...state, list: upsertSummary(state.list, event.conversation) };
     case 'conversation.history':
@@ -170,6 +168,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
         customized: event.customized,
         profilesLoaded: true,
       }));
+    case 'conversation.created':
     case 'auth.ok':
     case 'upload.limits':
     case 'auth.failed':

@@ -28,13 +28,13 @@ describe('conversationsReducer', () => {
     expect(state.list.map(item => item.id)).toEqual(['b', 'a']);
   });
 
-  it('should add created conversations and reorder updated ones in place', () => {
+  it('should leave a created conversation out of the list until it is updated, and reorder updated ones in place', () => {
     const state = reduce([
       { type: 'conversation.list', conversations: [summary('a', '2026-01-01T00:00:00.000Z')] },
       { type: 'conversation.created', requestId: 'r', conversation: summary('b', '2026-01-02T00:00:00.000Z') },
       { type: 'conversation.updated', conversation: summary('a', '2026-01-03T00:00:00.000Z', 'renamed') },
     ]);
-    expect(state.list.map(item => item.id)).toEqual(['a', 'b']);
+    expect(state.list.map(item => item.id)).toEqual(['a']);
     expect(state.list[0].title).toBe('renamed');
   });
 

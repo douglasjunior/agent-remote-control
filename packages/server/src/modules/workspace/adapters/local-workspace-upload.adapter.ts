@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, open, stat, unlink } from 'node:fs/promises';
+import { link, mkdir, open, rm, stat, unlink } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { IWorkspaceUploadPort, UploadWriter } from '../ports/workspace-upload.port.js';
@@ -53,6 +53,10 @@ export class LocalWorkspaceUploadAdapter implements IWorkspaceUploadPort {
     } catch {
       return null;
     }
+  }
+
+  async removeDirectory(directory: string): Promise<void> {
+    await rm(this.resolveInside(directory), { recursive: true, force: true });
   }
 
   /** Keeps the last path segment, drops control and reserved characters and leading dots, and bounds the length keeping the extension. */

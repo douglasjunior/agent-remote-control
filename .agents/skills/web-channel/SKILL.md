@@ -69,7 +69,14 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   channel owns its history through `IConversationStorePort`; Discord keeps its own.
 - `WebConnectionHandler` routes authenticated commands. `conversation.list`, `conversation.history` and
   `conversation.entries` answer the requester only; `conversation.create` answers the requester with `conversation.created` and
-  broadcasts `conversation.updated` to the other connections.
+  tells no one else.
+- A conversation with no stored `user_message` is a draft: `IConversationStorePort.list` leaves it out and
+  `WebConversationEventsService.publishConversation` (async, awaited by its callers) broadcasts nothing for it, so every
+  device shows the same list; the first message's `conversation.updated` makes it appear everywhere.
+  `conversation.discard { conversationId }` (`DiscardDraftConversationUseCase`, handled before the unknown-conversation
+  check, no event answers) deletes a draft with its `.arc-uploads/<id>` directory (`IWorkspaceUploadPort.removeDirectory`)
+  and leaves a conversation that has a message. `SweepAbandonedDraftsUseCase` does the same at start for drafts created
+  more than 24 hours ago.
 - `conversation.rename { conversationId, title }` (`RenameConversationUseCase`, title trimmed, up to
   `MAX_CONVERSATION_TITLE_LENGTH`) and `conversation.archive { conversationId, archived }`
   (`ArchiveConversationUseCase`, stamping or clearing `archivedAt`) publish `conversation.updated` to every

@@ -147,4 +147,15 @@ describe('LocalWorkspaceUploadAdapter', () => {
     expect(await uploads.fileSize('up/missing.txt')).toBeNull();
     expect(await uploads.fileSize('../a.txt')).toBeNull();
   });
+
+  it('should remove a directory with its files, and accept one that is missing', async () => {
+    mkdirSync(join(baseDirectory, 'up'), { recursive: true });
+    writeFileSync(join(baseDirectory, 'up', 'a.txt'), 'four');
+
+    await uploads.removeDirectory('up');
+    await uploads.removeDirectory('up');
+
+    expect(existsSync(join(baseDirectory, 'up'))).toBe(false);
+    await expect(uploads.removeDirectory('../outside')).rejects.toThrow('outside the workspace');
+  });
 });

@@ -52,6 +52,7 @@ import { ApplyConversationSquadUseCase } from './use-cases/apply-conversation-sq
 import { ArchiveConversationUseCase } from './use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from './use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from './use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from './use-cases/discard-draft-conversation.use-case.js';
 import { FinishRestoredQuestionTimeoutUseCase } from './use-cases/finish-restored-question-timeout.use-case.js';
 import { GetConversationHistoryUseCase } from './use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from './use-cases/get-conversation-profiles.use-case.js';
@@ -65,6 +66,7 @@ import { ResumeConversationWorkUseCase } from './use-cases/resume-conversation-w
 import { RetryConversationTurnUseCase } from './use-cases/retry-conversation-turn.use-case.js';
 import { SendConversationMessageUseCase } from './use-cases/send-conversation-message.use-case.js';
 import { SetConversationProfilesUseCase } from './use-cases/set-conversation-profiles.use-case.js';
+import { SweepAbandonedDraftsUseCase } from './use-cases/sweep-abandoned-drafts.use-case.js';
 import { WebStaticModule } from './web-static.module.js';
 
 
@@ -121,6 +123,8 @@ import { WebStaticModule } from './web-static.module.js';
     WebUploadSessionsService,
     CreateConversationUseCase,
     ListConversationsUseCase,
+    DiscardDraftConversationUseCase,
+    SweepAbandonedDraftsUseCase,
     ListPendingQuestionsUseCase,
     GetConversationHistoryUseCase,
     ListEarlierConversationEntriesUseCase,

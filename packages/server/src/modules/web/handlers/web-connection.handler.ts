@@ -30,6 +30,7 @@ import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-s
 import { ArchiveConversationUseCase } from '../use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from '../use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from '../use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from '../use-cases/discard-draft-conversation.use-case.js';
 import { GetConversationHistoryUseCase } from '../use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-profiles.use-case.js';
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
@@ -122,6 +123,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly agentAvailability: WebAgentAvailabilityService,
     private readonly requirements: WebRequirementsService,
     private readonly speech: WebSpeechService,
+    private readonly discardDraft: DiscardDraftConversationUseCase,
   ) {}
 
   onModuleInit(): void {
@@ -331,9 +333,11 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'conversation.create': {
         const conversation = await this.createConversation.execute();
         connection.send({ type: 'conversation.created', requestId: command.requestId, conversation });
-        this.events.publishConversation(conversation, connection.id);
         return;
       }
+    }
+    if (command.type === 'conversation.discard') {
+      return this.discardDraft.execute(command.conversationId);
     }
     if (!await this.store.exists(command.conversationId)) {
       connection.send({ type: 'error', message: 'Unknown conversation', conversationId: command.conversationId });

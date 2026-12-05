@@ -7,11 +7,13 @@ import { ListConversationsUseCase } from './list-conversations.use-case.js';
 
 
 describe('conversation query use cases', () => {
-  it('should create and list conversations through the store', async () => {
+  it('should list a created conversation once it has a message', async () => {
     const { store } = createWebHarness();
 
     const created = await new CreateConversationUseCase(store).execute();
+    expect(await new ListConversationsUseCase(store).execute()).toEqual([]);
 
+    await store.upsertEntry(created.id, { id: 'm', at: created.createdAt, type: 'user_message', text: 'hi' });
     expect(await new ListConversationsUseCase(store).execute()).toEqual([created]);
   });
 

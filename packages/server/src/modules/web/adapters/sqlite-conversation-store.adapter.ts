@@ -22,6 +22,8 @@ const UPSERT_ENTRY = `
   ON CONFLICT ("conversation_id", "entry_id") DO UPDATE SET "at" = excluded."at", "type" = excluded."type", "payload" = excluded."payload"
   RETURNING "position"`;
 
+const HAS_MESSAGE = `EXISTS (SELECT 1 FROM "conversation_entry" WHERE "conversation_entry"."conversation_id" = "conversation"."id" AND "conversation_entry"."type" = 'user_message')`;
+
 /** Every change is written by the call that makes it. */
 @Injectable()
 export class SqliteConversationStoreAdapter implements IConversationStorePort {
@@ -35,7 +37,12 @@ export class SqliteConversationStoreAdapter implements IConversationStorePort {
   }
 
   async list(): Promise<readonly ConversationSummary[]> {
-    const rows = await this.conversations.find({ order: { updatedAt: 'DESC', createdAt: 'DESC' } });
+    const rows = await this.conversations
+      .createQueryBuilder('conversation')
+      .where(HAS_MESSAGE)
+      .orderBy('conversation.updatedAt', 'DESC')
+      .addOrderBy('conversation.createdAt', 'DESC')
+      .getMany();
     return rows.map(row => this.toSummary(row));
   }
 
@@ -60,6 +67,20 @@ export class SqliteConversationStoreAdapter implements IConversationStorePort {
 
   exists(id: string): Promise<boolean> {
     return this.conversations.existsBy({ id });
+  }
+
+  async hasMessages(id: string): Promise<boolean> {
+    return await this.conversations.createQueryBuilder('conversation').where('conversation.id = :id', { id }).andWhere(HAS_MESSAGE).getExists();
+  }
+
+  async deleteDraft(id: string): Promise<boolean> {
+    const rows: unknown[] = await this.dataSource.query(`DELETE FROM "conversation" WHERE "id" = ? AND NOT ${HAS_MESSAGE} RETURNING "id"`, [id]);
+    return rows.length > 0;
+  }
+
+  async draftsCreatedBefore(cutoff: string): Promise<readonly string[]> {
+    const rows: { id: string }[] = await this.dataSource.query(`SELECT "id" FROM "conversation" WHERE "created_at" < ? AND NOT ${HAS_MESSAGE}`, [cutoff]);
+    return rows.map(({ id }) => id);
   }
 
   async history(id: string): Promise<readonly ConversationEntry[]> {
