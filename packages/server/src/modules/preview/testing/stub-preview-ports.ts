@@ -123,7 +123,7 @@ export class StubPreviewReleasePort implements IPreviewReleasePort {
   readonly folders: string[] = [];
   beforeWork?: (folder: string) => Promise<void> | void;
 
-  async duringRelease<T>(folder: string, work: () => Promise<T>): Promise<T> {
+  async duringRelease<T extends { readonly released: boolean }>(folder: string, work: () => Promise<T>): Promise<T> {
     this.folders.push(folder);
     await this.beforeWork?.(folder);
     return work();

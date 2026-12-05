@@ -131,8 +131,8 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
     }
   }, [chatShown]);
 
-  const handleAnswer = (questionId: string | undefined, answer: QuestionAnswer) => {
-    connection.send({ type: 'question.answer', conversationId, ...(questionId !== undefined && { questionId }), answer });
+  const handleAnswer = (questionId: string, answer: QuestionAnswer) => {
+    connection.send({ type: 'question.answer', conversationId, questionId, answer });
   };
 
   const handleRetryNow = () => {

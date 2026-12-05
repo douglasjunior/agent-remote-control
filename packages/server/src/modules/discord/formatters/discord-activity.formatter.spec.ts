@@ -776,7 +776,7 @@ describe('DiscordActivityFormatter', () => {
           '❓ **Question 2/2** · Product Owner Agent (`my-app`)',
           '**What is the limit?**',
           '-# Reply with the option number or type another answer. /cancel stops everything.',
-          '-# Answer in any order: start a reply with the question number and a colon, like `2: 1`. A reply without one answers the first open question.',
+          '-# Answer in any order: to pick a question, start a reply with its number and a colon, like `2: 1`. A reply without one answers the first open question.',
           '-# ⏱️ Without a reply <t:1700000000:R>, the agent carries on without an answer.',
           '-# ⏳ 1 more agent(s) waiting for answers after this one.',
         ].join('\n'));
@@ -792,6 +792,10 @@ describe('DiscordActivityFormatter', () => {
       it('should confirm the answer recorded and name the questions still open', () => {
         expect(formatter.formatAnswerRecorded({ question: prompt.question, number: 2, answer: 'Manager', optionNumber: 1 }, [open, { ...typed, number: 3 }]))
           .toBe('✅ Answer to question 2 recorded. Still open: 1, 3.');
+      });
+
+      it('should say a question is answered already', () => {
+        expect(formatter.formatAnswerAlreadyGiven()).toBe('⚠️ That question was already answered.');
       });
     });
 

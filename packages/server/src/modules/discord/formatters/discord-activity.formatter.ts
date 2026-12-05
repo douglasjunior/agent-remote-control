@@ -146,7 +146,7 @@ export class DiscordActivityFormatter {
       ? '-# Reply with the option number or type another answer. /cancel stops everything.'
       : '-# Type your answer. /cancel stops everything.');
     if (several) {
-      lines.push('-# Answer in any order: start a reply with the question number and a colon, like `2: 1`. A reply without one answers the first open question.');
+      lines.push('-# Answer in any order: to pick a question, start a reply with its number and a colon, like `2: 1`. A reply without one answers the first open question.');
     }
     if (first?.timeout) {
       const unixSeconds = Math.round(first.timeout.expiresAt / 1000);
@@ -165,6 +165,10 @@ export class DiscordActivityFormatter {
   formatAnswerRecorded(answered: AnsweredQuestion, remaining: readonly QuestionPrompt[]): string {
     const open = remaining.map(({ number }) => number).join(', ');
     return `✅ Answer to question ${answered.number} recorded. Still open: ${open}.`;
+  }
+
+  formatAnswerAlreadyGiven(): string {
+    return '⚠️ That question was already answered.';
   }
 
   formatQuestionTimedOut({ asker, answered, timeoutMs }: QuestionTimedOut): string {

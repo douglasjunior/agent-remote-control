@@ -356,13 +356,43 @@ describe('UserQuestionQueueService', () => {
       expect(timedOut).not.toHaveBeenCalled();
     });
 
-    it('should not count down for a request restored after a restart', () => {
+    it('should time out a request restored after a restart, with the answers its work is waiting for', () => {
+      const heard = rs.fn();
+      queue.onRestoredTimedOut(heard);
+      const kept = { question: OPEN, number: 1, answer: '42' };
+      queue.restore('conv-1', 'work-1', OWNER, { message: '', questions: [OPEN, RECOMMENDED], answers: [kept] }, rs.fn());
+      expect(queue.open('conv-1')).toMatchObject([{ timeout: { durationMs: 60_000 } }]);
+
+      rs.advanceTimersByTime(60_000);
+
+      const assumed = { question: RECOMMENDED, number: 2, answer: 'Postgres', optionNumber: 2, timedOut: true };
+      expect(heard).toHaveBeenCalledWith('conv-1', {
+        asker: OWNER,
+        answered: [assumed],
+        timeoutMs: 60_000,
+        restoredWork: { workId: 'work-1', answers: [kept, assumed] },
+      });
+      expect(queue.hasPending('conv-1')).toBe(false);
+    });
+
+    it('should start the countdown of a restored request when the round before it ends', () => {
+      void queue.ask('conv-1', LEAD, '', [RECOMMENDED], questionListener());
+      queue.restore('conv-1', 'work-1', OWNER, { message: '', questions: [RECOMMENDED], answers: [] }, rs.fn());
+      expect(queue.open('conv-1')).toMatchObject([{ asker: LEAD }]);
+
+      queue.submit('conv-1', { kind: 'option', optionIndex: 1 });
+
+      expect(queue.open('conv-1')).toMatchObject([{ asker: OWNER, timeout: { durationMs: 60_000 } }]);
+    });
+
+    it('should stop telling a listener about restored rounds once it is removed', () => {
+      const heard = rs.fn();
+      queue.onRestoredTimedOut(heard)();
       queue.restore('conv-1', 'work-1', OWNER, { message: '', questions: [RECOMMENDED], answers: [] }, rs.fn());
 
-      rs.advanceTimersByTime(120_000);
+      rs.advanceTimersByTime(60_000);
 
-      expect(queue.open('conv-1')).toEqual([expect.not.objectContaining({ timeout: expect.anything() })]);
-      expect(queue.hasPending('conv-1')).toBe(true);
+      expect(heard).not.toHaveBeenCalled();
     });
 
     it('should open only the questions a restored request has left, and hand its answers over once complete', () => {
@@ -370,7 +400,7 @@ describe('UserQuestionQueueService', () => {
       const kept = { question: OPEN, number: 1, answer: '42' };
       queue.restore('conv-1', 'work-1', OWNER, { message: 'Hi', questions: [OPEN, RECOMMENDED], answers: [kept] }, answersChanged);
 
-      expect(queue.open('conv-1')).toEqual([{ asker: OWNER, question: RECOMMENDED, number: 2, total: 2, waitingAskers: 0 }]);
+      expect(queue.open('conv-1')).toMatchObject([{ asker: OWNER, question: RECOMMENDED, number: 2, total: 2, waitingAskers: 0 }]);
       expect(queue.submit('conv-1', { kind: 'option', optionIndex: 1 })).toMatchObject({
         kind: 'answered',
         restoredWork: { workId: 'work-1', answers: [kept, { question: RECOMMENDED, number: 2, answer: 'SQLite', optionNumber: 1 }] },

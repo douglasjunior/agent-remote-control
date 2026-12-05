@@ -61,17 +61,6 @@ describe('AnswerConversationQuestionUseCase', () => {
     expect(history()).toEqual([open]);
   });
 
-  it('should answer the first open question when questionId is omitted by an older client', async () => {
-    const { useCase, openRound, questions, types } = setup();
-    await openRound(prompt);
-    questions.submission = { kind: 'answered', asker, answered: answered(1, 'a', 1) };
-
-    await expect(useCase.execute('web-1', undefined, { kind: 'option', optionIndex: 1 })).resolves.toBe(true);
-
-    expect(questions.answers).toEqual([{ conversationId: 'web-1', answer: { kind: 'option', optionIndex: 1 } }]);
-    expect(types()).toEqual(['question', 'notice']);
-  });
-
   it('should refuse a second concurrent answer for the same question after the first closes it', async () => {
     const { useCase, openRound, questions, uploads } = setup();
     const [open] = await openRound(prompt);

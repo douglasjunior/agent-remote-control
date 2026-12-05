@@ -50,8 +50,12 @@ My understanding is: ... (free text, shown with the first question)
     (that question is answered already or not in the round, so a stale answer changes nothing); with no pending
     question, `undefined`;
   - `restore(conversationKey, workId, asker, questions, onAnswer)`: queues a request a restart left unanswered, with
-    the answers already given. It has no countdown. Nothing waits on it: its `answered` submission carries `restoredWork` (`workId` and
-    `answers`), and the channel hands it to `IAgentTurnPort.deliverAnswers`;
+    the answers already given. Nothing waits on it: its `answered` submission carries `restoredWork` (`workId` and
+    `answers`), and the channel hands it to `IAgentTurnPort.deliverAnswers`. It has the round timeout like any other,
+    started afresh when the round reaches the front, so an unattended restored round still completes with the recommended
+    answers: `onRestoredTimedOut(listener)` (`IUserQuestionPort.onRestoredTimedOut`) hears the `QuestionTimedOut`, which
+    carries the same `restoredWork`, and the web channel's `FinishRestoredQuestionTimeoutUseCase` closes the cards, tells
+    what was assumed and delivers the answers;
   - **Timeout**: the round at the front has one countdown of `QUESTION_TIMEOUT_MS` (`QuestionTimeoutConfigService`,
     default 300000 ms, `0` disables it), started when the request reaches the front and not restarted by answers. When
     it ends, every question still open is answered with its recommended option, or with nothing when it has none
@@ -103,7 +107,7 @@ and the next change of the conversation writes its records again. A conversation
 Each delegation and each CEO loop has an `OpenWork` record (`models/open-work.model.ts`): role, project, `artifactId?`, `summary`,
 `taskSpec` (the task as first delegated, or the root's prompt), `updates?` (every instruction the delegation received after it: steered, kept,
 interrupting or a follow-up, with `summary` following the last one; for the root, every user message that joined its turn,
-steered, read or still waiting, after those it resumed with), `cwd`, `round`, `root` (the CEO) and `questions` with the answers so far (each `AnsweredQuestion` with its `number`; records written before rounds were answered in any order hold them without it, and `open-work-schema.constant.ts` numbers them by their order). The last answer of a request is
+steered, read or still waiting, after those it resumed with), `cwd`, `round`, `root` (the CEO) and `questions` with the answers so far (each `AnsweredQuestion` with its `number`; an answer stored without a number is positional: `open-work-schema.constant.ts` numbers it by its place among the answers). The last answer of a request is
 never written. A resumed record keeps its questions until the prompt with the answers is sent: a restart before that asks
 the question left open again, and from then on the agent has the answers and counts as working. The record is closed when that work
 ends, however it ends, and `CancelAgentTurnUseCase` closes every record of the conversation.

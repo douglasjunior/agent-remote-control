@@ -40,7 +40,7 @@ interface FeedContext {
   readonly onFocus: (role: string) => void;
   readonly onHover: (role: string | null) => void;
   readonly onExpandedChange: (id: string, open: boolean) => void;
-  readonly onAnswer: (questionId: string | undefined, answer: QuestionAnswer) => void;
+  readonly onAnswer: (questionId: string, answer: QuestionAnswer) => void;
   readonly onRetryNow: () => void;
   readonly onStopRetrying: () => void;
 }
@@ -100,7 +100,7 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
   readonly focus: string | null;
   readonly onFocus: (role: string) => void;
   readonly onHover: (role: string | null) => void;
-  readonly onAnswer: (questionId: string | undefined, answer: QuestionAnswer) => void;
+  readonly onAnswer: (questionId: string, answer: QuestionAnswer) => void;
   readonly onRetryNow: () => void;
   readonly onStopRetrying: () => void;
 }) {
@@ -181,7 +181,7 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
     }
   }), [connection]);
 
-  const handleAnswer = useCallback((questionId: string | undefined, answer: QuestionAnswer) => {
+  const handleAnswer = useCallback((questionId: string, answer: QuestionAnswer) => {
     suppressFollow.current = true;
     lastEntryIdAtAnswer.current = last?.id;
     onAnswer(questionId, answer);

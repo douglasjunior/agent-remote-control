@@ -12,7 +12,7 @@ interface AnswerInputValue {
   readonly markSubmitting: () => void;
 }
 
-type OnAnswer = (questionId: string | undefined, answer: QuestionAnswer) => void;
+type OnAnswer = (questionId: string, answer: QuestionAnswer) => void;
 
 /** The inputs of the open questions, read by their cards without rendering anything else. */
 class AnswerInputStore {

@@ -131,18 +131,30 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
     return (this.releasingFolders.get(folder) ?? 0) > 0;
   }
 
-  /** Stops and awaits every preview of `folder`, keeping new starts blocked while `work` runs. */
-  async duringRelease<T>(folder: string, work: () => Promise<T>): Promise<T> {
+  /**
+   * Stops and awaits every preview of `folder` and keeps new starts blocked while `work` runs. The previews stop as
+   * `idle` meanwhile; when `work` ends with the folder released they are reported `released`, and when the folder stays
+   * (or `work` fails) they are reported `idle` again, which makes their panels open them once more.
+   */
+  async duringRelease<T extends { readonly released: boolean }>(folder: string, work: () => Promise<T>): Promise<T> {
     this.releasingFolders.set(folder, (this.releasingFolders.get(folder) ?? 0) + 1);
+    const stopped: StoppedPreviewState[] = [];
+    let released = false;
     try {
-      await Promise.all((['dev', 'bundled'] as const).map(mode => this.stop(folder, '', mode, undefined, 'released')));
-      return await work();
+      const outcomes = await Promise.all((['dev', 'bundled'] as const).map(mode => this.stop(folder, '', mode, undefined, 'idle')));
+      stopped.push(...outcomes.filter((state): state is StoppedPreviewState => state.status === 'stopped' && state.reason !== 'not-started'));
+      const result = await work();
+      released = result.released;
+      return result;
     } finally {
       const remaining = this.releasingFolders.get(folder)! - 1;
       if (remaining === 0) {
         this.releasingFolders.delete(folder);
       } else {
         this.releasingFolders.set(folder, remaining);
+      }
+      for (const state of stopped) {
+        this.notify({ ...state, reason: released ? 'released' : 'idle' });
       }
     }
   }
@@ -658,6 +670,10 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
     if ('phase' in state) {
       session.step = state.phase;
     }
+    this.notify(state);
+  }
+
+  private notify(state: PreviewState): void {
     for (const listener of this.listeners) {
       try {
         listener(state);

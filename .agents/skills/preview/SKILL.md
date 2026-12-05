@@ -34,8 +34,11 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   that existed (not when it kept it). `ReleaseTaskFoldersUseCase` runs `ITaskFoldersPort.release` inside
   `IPreviewReleasePort.duringRelease` (`PreviewSessionsService`): while a folder's release runs, new previews in it are
   blocked (`open`, `start` and `show` refuse with `PREVIEW_RELEASING_ERROR`; `PreviewSessionsService.start` returns
-  `stopped` with reason `released`) and its dev and bundled sessions are stopped and awaited before `release` deletes
-  the folder. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
+  `stopped` with reason `released`) and its dev and bundled sessions are stopped (as `idle`, a stop panels reopen)
+  and awaited before `release` deletes the folder. `duringRelease` returns the work's result
+  (`{ released: boolean }`) and decides the outcome once the block ends: the stopped sessions are published again as
+  `stopped` with `released` when the folder was removed, and as `idle` when it stayed (uncommitted work, a git refusal,
+  a missing repository) or the work failed, which makes their panels open the previews again. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, timeoutMs?, signal? })` resolves the target, starts its dev preview, waits until it is running or fails (up to `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify` when running or still starting after timeout so open web pages of that conversation open the preview panel on that target.
 - Previews of different folders run at once, each on its own port.
 
@@ -150,7 +153,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   connection changes (a reconnection after a restart of the server included), and every minute (`PREVIEW_POLL_MS`); its
   event listener sends one more when its own target is reported `stopped` with reason `idle` while configured; `shutdown` waits for the reconnection and `released` is not opened again. It keeps the last `preview.state` of every target and
   mode, takes a `preview.refused` of its own target and mode as `refusal` until the next state arrives, increments
-  `reloadCount` on a `preview.reload` of its own target so both `ProxyPreview` (with a fresh ticket) and
+  `reloadCount` on a `preview.reload` of its own target (also while the panel is hidden, so it shows the saved version when it becomes visible) so both `ProxyPreview` (with a fresh ticket) and
   `TunnelPreview`/`TunnelFrame` remount the iframe, and offers `retry` (`preview.retry`) and `rebuild`; a `preview.commands` of its project opens the preview again at once. There is no start or stop button: a set-up preview is always open.
 - `PreviewBody` renders every state but the running one, the same for both panels: checking ("Checking the preview…"
   until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to set up the

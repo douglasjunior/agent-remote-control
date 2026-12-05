@@ -2,6 +2,7 @@ import type {
   AnsweredQuestion,
   QuestionAsker,
   QuestionPrompt,
+  RestoredWorkAnswers,
 } from './user-question.model.js';
 
 
@@ -11,6 +12,8 @@ export type QuestionTimedOut = {
   readonly answered: readonly AnsweredQuestion[];
   readonly timeoutMs: number;
   readonly next?: readonly QuestionPrompt[];
+  /** Present on a round restored after a restart: no turn is waiting for its answers, so the channel delivers them. */
+  readonly restoredWork?: RestoredWorkAnswers;
 };
 
 /** What a channel hears about the questions of its turn. */

@@ -43,7 +43,7 @@ export const openWorkSchema: z.ZodType<OpenWork> = z.object({
   questions: z.object({
     message: z.string(),
     questions: z.array(userQuestionSchema),
-    /** Records written before rounds were answered in any order hold the answers in the order of the questions. */
+    /** An answer stored without a number is positional: its number is its place among the answers. */
     answers: z.array(answeredQuestionSchema).transform(answers =>
       answers.map((answered, index) => ({ ...answered, number: answered.number ?? index + 1 }))),
   }).optional(),

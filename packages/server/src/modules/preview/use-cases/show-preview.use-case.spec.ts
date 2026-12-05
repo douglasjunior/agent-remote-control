@@ -148,7 +148,11 @@ describe('ShowPreviewUseCase', () => {
     await kit.projectSettings.save('shop', { devCommand: DEV_COMMAND });
     const folder = kit.taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1');
 
-    const outcome = await kit.sessions.duringRelease(folder, () => kit.show.execute({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }));
+    let outcome: unknown;
+    await kit.sessions.duringRelease(folder, async () => {
+      outcome = await kit.show.execute({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' });
+      return { released: false };
+    });
 
     expect(outcome).toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
     expect(kit.processes.started).toHaveLength(0);

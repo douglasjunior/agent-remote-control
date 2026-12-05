@@ -125,7 +125,7 @@ export class ResolveConversationInputUseCase {
     const target = addressedPrompt || open[0]!;
     const answerText = addressedPrompt ? addressed[2]! : text;
     const submission = this.userQuestions.answerQuestion(conversationId, this.readAnswer(target.question, answerText, attachments), target.number)!;
-    return this.describeSubmission(submission, target);
+    return this.describeSubmission(submission);
   }
 
   /** A whole number picks an option of a question that has them; any other text is the user's own answer. */
@@ -165,7 +165,7 @@ export class ResolveConversationInputUseCase {
     return { kind: 'agent_auth_selected', agent };
   }
 
-  private describeSubmission(submission: QuestionSubmission, target: QuestionPrompt): ConversationInputResolution {
+  private describeSubmission(submission: QuestionSubmission): ConversationInputResolution {
     switch (submission.kind) {
       case 'answered':
         return { kind: 'answered', asker: submission.asker, ...(submission.next && { next: submission.next }) };
@@ -174,7 +174,7 @@ export class ResolveConversationInputUseCase {
       case 'invalid':
         return { kind: 'invalid_answer', prompt: submission.prompt };
       case 'closed':
-        return { kind: 'invalid_answer', prompt: target };
+        return { kind: 'already_answered' };
     }
   }
 }

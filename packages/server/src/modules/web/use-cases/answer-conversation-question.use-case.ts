@@ -26,13 +26,12 @@ export class AnswerConversationQuestionUseCase {
   ) {}
 
   /**
-   * Answers the question when `questionId` is still open (or the first open question when `questionId` is omitted by
-   * an older client), returning false when it was already answered or closed. The other questions of the round stay
+   * Answers the question when `questionId` is still open, returning false when it was already answered or closed. The other questions of the round stay
    * open until they are answered or the round times out. Re-checking after attachment resolution prevents two
    * concurrent commands for the same id from answering twice.
    */
-  async execute(conversationId: string, questionId: string | undefined, answer: QuestionAnswer): Promise<boolean> {
-    if (questionId !== undefined && !this.events.openQuestion(conversationId, questionId)) {
+  async execute(conversationId: string, questionId: string, answer: QuestionAnswer): Promise<boolean> {
+    if (!this.events.openQuestion(conversationId, questionId)) {
       return false;
     }
     const attachments = answer.kind === 'text' ? answer.attachments ?? [] : [];
@@ -41,11 +40,11 @@ export class AnswerConversationQuestionUseCase {
       await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
       return true;
     }
-    const open = questionId === undefined ? undefined : this.events.openQuestion(conversationId, questionId);
-    if (questionId !== undefined && !open) {
+    const open = this.events.openQuestion(conversationId, questionId);
+    if (!open) {
       return false;
     }
-    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files), open?.number);
+    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files), open.number);
     if (!submission) {
       await this.events.closeUnanswerableQuestions(conversationId);
       return false;

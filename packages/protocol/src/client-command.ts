@@ -155,7 +155,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('question.answer'),
     conversationId: z.string(),
-    questionId: z.string().optional(),
+    questionId: z.string(),
     answer: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('option'), optionIndex: z.number().int().min(1) }),
       z.object({

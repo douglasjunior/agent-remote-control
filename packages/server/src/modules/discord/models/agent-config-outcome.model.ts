@@ -37,6 +37,7 @@ export type ConversationInputResolution =
   | { readonly kind: 'configured'; readonly settings: AgentSettings }
   | { readonly kind: 'answer_recorded'; readonly answered: AnsweredQuestion; readonly remaining: readonly QuestionPrompt[] }
   | { readonly kind: 'invalid_answer'; readonly prompt: QuestionPrompt }
+  | { readonly kind: 'already_answered' }
   | { readonly kind: 'answered'; readonly asker: QuestionAsker; readonly next?: readonly QuestionPrompt[] }
   | { readonly kind: 'retry_requested' }
   | { readonly kind: 'language_set'; readonly language: string }

@@ -961,15 +961,6 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
     });
 
-    it('should reject an answer without questionId as an error when no question is waiting', async () => {
-      harness.store.seed('web-1');
-
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'option', optionIndex: 1 } });
-      await settle();
-
-      expect(sent()).toEqual([{ type: 'error', message: 'There is no open question', conversationId: 'web-1' }]);
-    });
-
     it('should log the command and its rejection under the conversation, without what the user wrote', async () => {
       harness.store.seed('web-1');
       const logged: (readonly [string, string | undefined])[] = [];

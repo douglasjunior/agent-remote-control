@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PromptCancelledError } from '../../agent/ports/agent.port.js';
 import { Countdown } from '../models/countdown.model.js';
 import type { OpenWorkQuestions } from '../models/open-work.model.js';
-import type { QuestionListener } from '../models/question-event.model.js';
+import type { QuestionListener, QuestionTimedOut } from '../models/question-event.model.js';
 import type {
   AnsweredQuestion,
   QuestionAnswerInput,
@@ -45,6 +45,7 @@ function ignore(): undefined {
 export class UserQuestionQueueService {
   private readonly logger = new Logger(UserQuestionQueueService.name);
   private readonly queues = new Map<string, QuestionRequest[]>();
+  private readonly restoredTimeoutListeners = new Set<(conversationKey: string, timedOut: QuestionTimedOut) => void>();
 
   constructor(private readonly timeoutConfig: QuestionTimeoutConfigService) {}
 
@@ -75,7 +76,11 @@ export class UserQuestionQueueService {
     });
   }
 
-  /** Queues a request a restart left unanswered. Nothing waits on it: the answered submission carries the answers. */
+  /**
+   * Queues a request a restart left unanswered. Nothing waits on it: the answered submission carries the answers. Its
+   * round has the same timeout as any other, started when it reaches the front, and a round that times out is reported
+   * to the listeners of `onRestoredTimedOut` with the answers to deliver.
+   */
   restore(
     conversationKey: string,
     workId: string,
@@ -84,9 +89,18 @@ export class UserQuestionQueueService {
     answersChanged: (answers: readonly AnsweredQuestion[]) => void,
   ): void {
     const queue = this.queues.get(conversationKey) ?? [];
-    queue.push({ asker, message, questions, answers: [...answers], listener: { asked: ignore, timedOut: ignore, answersChanged }, restoredWorkId: workId, resolve: ignore, reject: ignore, countdown: new Countdown() });
+    queue.push({ asker, message, questions, answers: [...answers], listener: { asked: ignore, timedOut: timedOut => this.restoredTimeoutListeners.forEach(listener => listener(conversationKey, timedOut)), answersChanged }, restoredWorkId: workId, resolve: ignore, reject: ignore, countdown: new Countdown() });
     this.queues.set(conversationKey, queue);
     this.logger.log(`[Questions Restored] Conversation=${conversationKey}, Role=${asker.role}, Questions=${questions.length}, Answered=${answers.length}`);
+    if (queue.length === 1) {
+      this.startTimer(conversationKey);
+    }
+  }
+
+  /** `listener` hears every restored round that timed out; the returned function removes it. */
+  onRestoredTimedOut(listener: (conversationKey: string, timedOut: QuestionTimedOut) => void): () => void {
+    this.restoredTimeoutListeners.add(listener);
+    return () => this.restoredTimeoutListeners.delete(listener);
   }
 
   /** The questions of the round at the head of the queue that are not answered yet. */
@@ -191,11 +205,11 @@ export class UserQuestionQueueService {
     return { answers, next: this.open(conversationKey) };
   }
 
-  /** Starts the one countdown of the round at the front, unless the timeout is disabled or nothing is waiting on it. */
+  /** Starts the one countdown of the round at the front, unless the timeout is disabled. */
   private startTimer(conversationKey: string): void {
     const request = this.queues.get(conversationKey)?.[0];
     const timeoutMs = this.timeoutConfig.getTimeoutMs();
-    if (!request || request.restoredWorkId || timeoutMs <= 0) {
+    if (!request || timeoutMs <= 0) {
       return;
     }
     request.countdown.start(timeoutMs, () => this.expire(conversationKey, request, timeoutMs));
@@ -213,8 +227,14 @@ export class UserQuestionQueueService {
       `[Questions Timed Out] Conversation=${conversationKey}, Role=${request.asker.role}, Assumed=${answered.length}`,
     );
     request.answers.push(...answered);
-    const { next } = this.complete(conversationKey, queue, request);
-    request.listener.timedOut({ asker: request.asker, answered, timeoutMs, ...(next.length > 0 && { next }) });
+    const { answers, next } = this.complete(conversationKey, queue, request);
+    request.listener.timedOut({
+      asker: request.asker,
+      answered,
+      timeoutMs,
+      ...(next.length > 0 && { next }),
+      ...(request.restoredWorkId && { restoredWork: { workId: request.restoredWorkId, answers } }),
+    });
   }
 
   private assume(question: UserQuestion, number: number): AnsweredQuestion {

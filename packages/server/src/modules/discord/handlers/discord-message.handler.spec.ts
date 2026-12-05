@@ -2354,6 +2354,15 @@ describe('DiscordMessageHandler', () => {
       expect(send).toHaveBeenCalledWith(expect.stringMatching(/^⚠️ Invalid option/));
     });
 
+    it('should say when the question is answered already', async () => {
+      const send = rs.fn().mockResolvedValue(undefined);
+      conversationService.resolution = { kind: 'already_answered' };
+
+      await handler.handleMessage(threadMessage(send, '1'));
+
+      expect(send).toHaveBeenCalledWith('⚠️ That question was already answered.');
+    });
+
     it('should confirm the answers and show the question of the next waiting agent', async () => {
       const send = rs.fn().mockResolvedValue(undefined);
       const next = [{ ...prompt, asker: { role: 'TECH_LEAD', roleName: 'Tech Lead Agent', projectName: 'my-app' } }];

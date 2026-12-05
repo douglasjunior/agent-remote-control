@@ -162,6 +162,10 @@ export class DiscordMessageHandler implements OnModuleInit {
         await this.sendChunks(targetChannel, this.activityFormatter.formatInvalidAnswer(resolution.prompt));
         return;
       }
+      if (resolution.kind === 'already_answered') {
+        await targetChannel.send(this.activityFormatter.formatAnswerAlreadyGiven());
+        return;
+      }
       if (resolution.kind === 'answered') {
         await targetChannel.send(this.activityFormatter.formatAnswersSent(resolution.asker));
         if (resolution.next) {

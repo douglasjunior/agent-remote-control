@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -356,6 +356,25 @@ describe('GitTaskFoldersAdapter', () => {
       expect(existsSync(folder.path)).toBe(false);
       expect(existsSync(join(project('shop'), '.git', 'worktrees', 'T-3'))).toBe(false);
       await rs.waitFor(() => expect(changes.filter(change => change.change === 'released')).toHaveLength(1));
+    });
+
+    it('should not delete a half-removed worktree that lies outside the task folders', async () => {
+      const folder = await adapter.prepare(request());
+      const elsewhere = join(base, 'elsewhere');
+      renameSync(folder.path, elsewhere);
+      symlinkSync(elsewhere, folder.path);
+      commands.onRun = (_cwd, _command, args) => {
+        if (args[0] === 'worktree' && args[1] === 'remove') {
+          rmSync(join(project('shop'), '.git', 'worktrees', 'T-3'), { recursive: true, force: true });
+          return { exitCode: 1, output: 'error: failed to delete: Directory not empty' };
+        }
+        return undefined;
+      };
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released).toEqual({ released: false, kept: ['.: it is outside the task folders, so it is not deleted'], deletedBranches: [] });
+      expect(existsSync(join(elsewhere, 'README.md'))).toBe(true);
     });
 
     it('should never force the removal of a worktree with uncommitted work', async () => {

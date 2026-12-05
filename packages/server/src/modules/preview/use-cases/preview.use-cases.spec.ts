@@ -147,6 +147,7 @@ describe('the preview use cases', () => {
         await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
         await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
         await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        return { released: false };
       });
 
       expect(kit.processes.started).toHaveLength(0);
@@ -269,6 +270,7 @@ describe('the preview use cases', () => {
         await expect(kit.open.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
         await expect(kit.start.execute({ project: 'shop', task: TASK })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
         await expect(kit.start.execute({ project: 'shop', task: TASK, mode: 'bundled', rebuild: true })).resolves.toEqual({ ok: false, error: PREVIEW_RELEASING_ERROR });
+        return { released: false };
       });
 
       expect(kit.processes.started).toHaveLength(0);

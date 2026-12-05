@@ -16,7 +16,7 @@ type IssuedTicket = {
   readonly task?: PreviewTask;
   readonly port: number;
   readonly ticket: string;
-  readonly frame: number;
+  readonly frame: string;
 };
 
 export const MIXED_CONTENT_NOTICE = 'Preview over this connection needs the page to be opened over http, or a direct remote connection.';
@@ -57,7 +57,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
   const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', true);
-  const frameKey = frame + reloadCount;
+  const frameKey = `${frame}:${reloadCount}`;
   const proxyPort = view?.status === 'running' ? view.proxyPort : undefined;
   const targetProject = choice?.target.project;
   const targetConversationId = choice?.target.task?.conversationId;

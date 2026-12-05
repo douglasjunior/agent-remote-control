@@ -962,7 +962,7 @@ describe('PreviewSessionsService', () => {
         order.push('work-start');
         await workGate;
         order.push('work-end');
-        return 'done';
+        return { released: false };
       });
 
       await rs.advanceTimersByTimeAsync(0);
@@ -979,7 +979,7 @@ describe('PreviewSessionsService', () => {
       expect(processes.started).toHaveLength(2);
 
       releaseWork();
-      await expect(releasePromise).resolves.toBe('done');
+      await expect(releasePromise).resolves.toEqual({ released: false });
       expect(service.isReleasing(FOLDER)).toBe(false);
 
       await expect(service.duringRelease(FOLDER, async () => {
@@ -989,6 +989,42 @@ describe('PreviewSessionsService', () => {
 
       await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
       expect(processes.started).toHaveLength(3);
+    });
+
+    it('should report the stopped previews as released when the folder was removed, and only those that ran', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND, mode: 'dev' });
+      const heard: unknown[] = [];
+      service.onChange(state => heard.push(state));
+
+      await service.duringRelease(FOLDER, async () => ({ released: true }));
+
+      expect(heard).toEqual([
+        expect.objectContaining({ mode: 'dev', status: 'stopped', reason: 'idle' }),
+        expect.objectContaining({ mode: 'dev', status: 'stopped', reason: 'released' }),
+      ]);
+    });
+
+    it('should report the stopped previews as idle again, after the block ends, when the folder stays or the work fails', async () => {
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND, mode: 'dev' });
+      const heard: { reason: string; releasing: boolean }[] = [];
+      service.onChange((state) => {
+        if (state.status === 'stopped') {
+          heard.push({ reason: state.reason, releasing: service.isReleasing(FOLDER) });
+        }
+      });
+
+      await service.duringRelease(FOLDER, async () => ({ released: false }));
+      await service.start({ folder: FOLDER, project: 'shop', command: COMMAND, mode: 'dev' });
+      await expect(service.duringRelease(FOLDER, async () => {
+        throw new Error('release failed');
+      })).rejects.toThrow('release failed');
+
+      expect(heard).toEqual([
+        { reason: 'idle', releasing: true },
+        { reason: 'idle', releasing: false },
+        { reason: 'idle', releasing: true },
+        { reason: 'idle', releasing: false },
+      ]);
     });
 
     it('should stay blocked until overlapping duringRelease calls all finish', async () => {
@@ -1001,8 +1037,8 @@ describe('PreviewSessionsService', () => {
         releaseSecond = resolve;
       });
 
-      const first = service.duringRelease(FOLDER, () => firstGate);
-      const second = service.duringRelease(FOLDER, () => secondGate);
+      const first = service.duringRelease(FOLDER, () => firstGate.then(() => ({ released: false })));
+      const second = service.duringRelease(FOLDER, () => secondGate.then(() => ({ released: false })));
       await rs.advanceTimersByTimeAsync(0);
       expect(service.isReleasing(FOLDER)).toBe(true);
 

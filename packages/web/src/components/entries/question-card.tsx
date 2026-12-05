@@ -25,7 +25,7 @@ export type QuestionAnswer = Extract<ClientCommand, { type: 'question.answer' }>
  */
 export function QuestionCard({ entry, onAnswer }: {
   readonly entry: QuestionEntry;
-  readonly onAnswer: (questionId: string | undefined, answer: QuestionAnswer) => void;
+  readonly onAnswer: (questionId: string, answer: QuestionAnswer) => void;
 }) {
   const { connection } = useConnection();
   const answering = useQuestionInput(entry.id);

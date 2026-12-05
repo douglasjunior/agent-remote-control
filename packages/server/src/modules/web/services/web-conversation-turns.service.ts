@@ -135,6 +135,11 @@ export class WebConversationTurnsService {
 
   private async publishQuestionTimedOut(conversationId: string, turnId: string, timedOut: QuestionTimedOut): Promise<void> {
     this.markRunning(conversationId, turnId);
+    await this.publishTimedOutRound(conversationId, timedOut);
+  }
+
+  /** Closes the cards of the questions the timeout answered, then tells what was assumed and shows the round that follows. */
+  async publishTimedOutRound(conversationId: string, timedOut: QuestionTimedOut): Promise<void> {
     for (const answered of timedOut.answered) {
       await this.events.closeQuestion(conversationId, answered.number, this.entries.questionAnswer(answered));
     }

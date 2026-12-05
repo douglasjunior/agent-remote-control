@@ -777,13 +777,10 @@ describe('agent configuration selection', () => {
           expect(userQuestions.answers).toEqual([{ conversationId: 'conv-1', answer: { kind: 'text', text: '7: sevens' }, number: 2 }]);
         });
 
-        it('should repeat the question the queue says is no longer open', async () => {
+        it('should say the question is answered already when the queue says it is no longer open', async () => {
           userQuestions.submission = { kind: 'closed' };
 
-          await expect(resolve.execute({ conversationId: 'conv-1', prompt: '2: late' })).resolves.toMatchObject({
-            kind: 'invalid_answer',
-            prompt: { number: 2 },
-          });
+          await expect(resolve.execute({ conversationId: 'conv-1', prompt: '2: late' })).resolves.toEqual({ kind: 'already_answered' });
         });
 
         it('should hand over the round of the next agent with the last answer', async () => {

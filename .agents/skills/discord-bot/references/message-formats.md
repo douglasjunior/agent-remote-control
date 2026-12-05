@@ -16,6 +16,7 @@ response footer and each turn outcome.
 - **`formatAnswerRecorded(answered, remaining)`**: `✅ Answer to question <n> recorded. Still open: <numbers>.`
 - **`formatInvalidAnswer(prompt)`**: `⚠️ Invalid option. Reply with a number from 1 to <N> or type another answer.`
   followed by that question, without the agent's free text.
+- **`formatAnswerAlreadyGiven()`**: `⚠️ That question was already answered.`
 - **`formatAnswersSent(asker)`**: `✅ Answers sent to **<roleName>** (\`<project>\`).`
 - **`formatQuestionTimedOut(event)`**: `⏱️ **No reply in <n> min** · <roleName> (\`<project>\`)` and one line per
   question the timeout answered: `<n>. <question> → assumed **<option number>. <option>**` or

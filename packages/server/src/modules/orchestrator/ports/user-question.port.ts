@@ -1,3 +1,4 @@
+import type { QuestionTimedOut } from '../models/question-event.model.js';
 import type { QuestionAnswerInput, QuestionPrompt, QuestionSubmission } from '../models/user-question.model.js';
 
 
@@ -11,6 +12,8 @@ export interface IUserQuestionPort {
    * conversation has no question waiting.
    */
   answerQuestion(conversationId: string, answer: QuestionAnswerInput, number?: number): QuestionSubmission | undefined;
+  /** `listener` hears a round restored after a restart that timed out, with the answers to deliver; the returned function removes it. */
+  onRestoredTimedOut(listener: (conversationId: string, timedOut: QuestionTimedOut) => void): () => void;
 }
 
 export const IUserQuestionPort = Symbol('IUserQuestionPort');

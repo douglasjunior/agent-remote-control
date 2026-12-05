@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import type { QuestionTimedOut } from '../models/question-event.model.js';
 import type { QuestionAnswerInput, QuestionPrompt, QuestionSubmission } from '../models/user-question.model.js';
 import type { IUserQuestionPort } from '../ports/user-question.port.js';
 
@@ -20,5 +21,9 @@ export class UserQuestionService implements IUserQuestionPort {
 
   answerQuestion(conversationId: string, answer: QuestionAnswerInput, number?: number): QuestionSubmission | undefined {
     return this.questionQueue.submit(conversationId, answer, number);
+  }
+
+  onRestoredTimedOut(listener: (conversationId: string, timedOut: QuestionTimedOut) => void): () => void {
+    return this.questionQueue.onRestoredTimedOut(listener);
   }
 }

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { appendFile, cp, mkdir, readdir, readFile, rm, rmdir, stat } from 'node:fs/promises';
-import { dirname, join, relative, sep } from 'node:path';
+import { appendFile, cp, mkdir, readdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { IFileLockPort } from '../../storage/ports/file-lock.port.js';
 import type { TaskFolder, TaskFolderRelease, TaskFolderRequest } from '../models/task-folder.model.js';
@@ -306,6 +306,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
       if (await this.isDirectory(adminDir) && await this.isWorktree(worktree)) {
         return result.output.trim();
       }
+      if (!(await this.isInsideTaskFolders(worktree))) {
+        return 'it is outside the task folders, so it is not deleted';
+      }
       await rm(worktree, { recursive: true, force: true });
       await this.commands.run(clone, 'git', ['worktree', 'prune']);
       return undefined;
@@ -363,6 +366,13 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
 
   private async isWorktree(path: string): Promise<boolean> {
     return stat(join(path, '.git')).then(stats => stats.isFile(), () => false);
+  }
+
+  /** Whether `path`, symbolic links resolved, lies under the directory that holds every task folder. */
+  private async isInsideTaskFolders(path: string): Promise<boolean> {
+    const [target, root] = await Promise.all([realpath(path), realpath(join(this.workspace.getBaseDirectory(), TASK_FOLDERS_DIRECTORY))]);
+    const inside = relative(root, target);
+    return inside !== '' && inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside);
   }
 
   private async isDirectory(path: string): Promise<boolean> {
