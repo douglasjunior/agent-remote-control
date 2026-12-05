@@ -26,6 +26,7 @@ const MESSAGE: NotifyMessage = { type: 'notify', title: 'Question', body: 'Pick 
 function create(options: { supported?: boolean; showing?: boolean } = {}) {
   const created: FakeNotification[] = [];
   const opened: string[] = [];
+  const logged: string[] = [];
   const notifications = new Notifications({
     isSupported: () => options.supported ?? true,
     create: (title, body) => {
@@ -35,11 +36,30 @@ function create(options: { supported?: boolean; showing?: boolean } = {}) {
     },
     isShowingConversation: id => (options.showing ?? false) && id === 'c 1',
     open: path => opened.push(path),
+    log: text => logged.push(text),
   });
-  return { notifications, created, opened };
+  return { notifications, created, opened, logged };
 }
 
 describe('Notifications', () => {
+  it('should log that a notification was requested and shown, without its text', () => {
+    const { notifications, logged } = create();
+
+    notifications.notify(MESSAGE);
+
+    expect(logged).toEqual(['Notification requested by the server', 'Notification shown']);
+  });
+
+  it('should log why a notification was skipped', () => {
+    const unsupported = create({ supported: false });
+    unsupported.notifications.notify(MESSAGE);
+    const showing = create({ showing: true });
+    showing.notifications.notify(MESSAGE);
+
+    expect(unsupported.logged).toEqual(['Notification requested by the server', 'Notification skipped: the system cannot show notifications']);
+    expect(showing.logged).toEqual(['Notification requested by the server', 'Notification skipped: the window shows that conversation']);
+  });
+
   it('should show the title and body and open the conversation on click', () => {
     const { notifications, created, opened } = create();
 

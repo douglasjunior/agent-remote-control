@@ -1,3 +1,4 @@
+import { DesktopStartupGate } from '@agent-remote-control/web-app/components/desktop/desktop-startup-gate.js';
 import { ConnectionProvider } from '@agent-remote-control/web-app/connection/connection-context.js';
 import { createAppConnection } from '@agent-remote-control/web-app/connection/create-server-connection.js';
 import { routes } from '@agent-remote-control/web-app/router.js';
@@ -19,7 +20,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <ConnectionProvider connection={app.connection}>
-        <RouterProvider router={createBrowserRouter(routes, { basename: app.basename })} />
+        <DesktopStartupGate>
+          <RouterProvider router={createBrowserRouter(routes, { basename: app.basename })} />
+        </DesktopStartupGate>
       </ConnectionProvider>
     </ThemeProvider>
   </StrictMode>,

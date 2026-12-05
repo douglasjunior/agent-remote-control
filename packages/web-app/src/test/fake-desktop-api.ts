@@ -1,19 +1,26 @@
-import type { DesktopAddress, DesktopUpdateState, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
+import type { DesktopAddress, DesktopStartupAction, DesktopStartupState, DesktopUpdateState, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
 
 
 export type FakeDesktopApi = IArcDesktopApi & {
   readonly restarted: number;
   readonly opened: string[];
   readonly connected: number;
+  readonly actions: DesktopStartupAction[];
+  /** The folders the dialog is opened at, and the answer of the next one. */
+  readonly folderRequests: string[];
+  nextFolder: string | null;
+  changeStartup(state: DesktopStartupState): void;
   changeAddress(address: DesktopAddress | null): void;
   navigate(path: string): void;
   changeUpdate(state: DesktopUpdateState): void;
 };
 
 /** A desktop bridge that keeps its state in memory and lets a spec push the events the main process would. */
-export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState } = {}): FakeDesktopApi {
+export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState } = {}): FakeDesktopApi {
   let address = initial.address === undefined ? { url: 'ws://127.0.0.1:4317', token: 'desktop-token' } : initial.address;
   let update: DesktopUpdateState = initial.update ?? { kind: 'none' };
+  let startup: DesktopStartupState = initial.startup ?? { kind: 'ready' };
+  const startupListeners = new Set<(state: DesktopStartupState) => void>();
   const addressListeners = new Set<(address: DesktopAddress | null) => void>();
   const navigateListeners = new Set<(path: string) => void>();
   const updateListeners = new Set<(state: DesktopUpdateState) => void>();
@@ -26,6 +33,22 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     restarted: 0,
     opened: [] as string[],
     connected: 0,
+    actions: [] as DesktopStartupAction[],
+    folderRequests: [] as string[],
+    nextFolder: null as string | null,
+    chooseFolder: async (startAt: string) => {
+      api.folderRequests.push(startAt);
+      return api.nextFolder;
+    },
+    startupState: () => startup,
+    onStartupState: (listener: (state: DesktopStartupState) => void) => subscribe(startupListeners, listener),
+    startupAction: (action: DesktopStartupAction) => {
+      api.actions.push(action);
+    },
+    changeStartup: (next: DesktopStartupState) => {
+      startup = next;
+      startupListeners.forEach(listener => listener(next));
+    },
     address: () => address,
     onAddressChange: (listener: (address: DesktopAddress | null) => void) => subscribe(addressListeners, listener),
     onNavigate: (listener: (path: string) => void) => subscribe(navigateListeners, listener),

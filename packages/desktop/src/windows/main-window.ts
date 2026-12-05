@@ -1,13 +1,19 @@
 import { IGuardedContents, NavigationGuard } from './navigation-guard.js';
 import { originOf } from './origin.js';
+import { windowTitle } from './window-title.js';
 
+
+/** The app's `--background` in each theme, so the window shows no other color before the page paints. */
+const LIGHT_BACKGROUND = '#ffffff';
+const DARK_BACKGROUND = '#0c0e0f';
 
 /**
  * The window shows the renderer, whose preload script is the only bridge to the app: the page is isolated, sandboxed
  * and has no access to Node.js.
  */
-export function mainWindowOptions(preload: string) {
+export function mainWindowOptions(preload: string, dark: boolean) {
   return {
+    backgroundColor: dark ? DARK_BACKGROUND : LIGHT_BACKGROUND,
     title: 'ARC',
     width: 1280,
     height: 840,
@@ -34,6 +40,9 @@ export interface IAppWindow {
   readonly contents: IGuardedContents;
   /** The id of the web contents of the page. */
   readonly contentsId: number;
+  setTitle(title: string): void;
+  /** The file the title bar stands for; macOS shows it as the proxy icon of the title. */
+  setRepresentedFilename(path: string): void;
   loadURL(url: string): Promise<void>;
   show(): void;
   focus(): void;
@@ -54,12 +63,16 @@ export type MainWindowOptions = {
   onClosed?: () => void;
   /** The channel that asks the renderer to show a path of the app. */
   navigateChannel: string;
+  home: string;
+  platform: string;
 };
 
 /** The window of the renderer. Closing it leaves the server running; showing it again makes a new one. */
 export class MainWindow {
   private window?: IAppWindow;
   private loading: Promise<void> = Promise.resolve();
+  private folder?: string;
+  private pageTitle = 'ARC';
   private readonly guard: NavigationGuard;
 
   constructor(
@@ -92,6 +105,14 @@ export class MainWindow {
     }
   }
 
+  /** The projects folder the title shows; the open window follows. */
+  setFolder(folder: string | undefined): void {
+    this.folder = folder;
+    if (this.window) {
+      this.retitle(this.window);
+    }
+  }
+
   /** Whether the web contents with that id is the page of the window. */
   owns(contentsId: number): boolean {
     return this.window?.contentsId === contentsId;
@@ -113,9 +134,24 @@ export class MainWindow {
     return pathname === conversation || pathname.startsWith(`${conversation}/`);
   }
 
+  private retitle(window: IAppWindow): void {
+    const { home, platform } = this.options;
+    window.setTitle(windowTitle(this.pageTitle, this.folder, home, platform));
+    if (this.folder && platform === 'darwin') {
+      window.setRepresentedFilename(this.folder);
+    }
+  }
+
   private create(): IAppWindow {
     const window = this.createWindow();
     this.guard.attach(window.contents);
+    // The page's own titles stay; the folder is added to each.
+    window.contents.on('page-title-updated', (event, title) => {
+      event.preventDefault();
+      this.pageTitle = title;
+      this.retitle(window);
+    });
+    this.retitle(window);
     window.onClosed(() => {
       this.window = undefined;
       this.options.onClosed?.();

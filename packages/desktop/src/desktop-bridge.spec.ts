@@ -11,6 +11,11 @@ function create() {
     origins: ['app://arc'],
     isWindowContents: contentsId => contentsId === 7,
     connected: () => calls.push('connected'),
+    chooseFolder: async (startAt) => {
+      calls.push(`choose ${startAt}`);
+      return startAt === 'cancel' ? undefined : '/home/ana/New';
+    },
+    startupAction: action => calls.push(`action ${String(action)}`),
     send: (channel, payload) => sent.push({ channel, payload }),
     restartToUpdate: () => calls.push('restart'),
     openExternal: url => calls.push(`open ${url}`),
@@ -21,15 +26,17 @@ function create() {
 describe('DesktopBridge', () => {
   it('should give a starting renderer the version, the address and the update', () => {
     const { bridge } = create();
-    expect(bridge.init(PAGE)).toEqual({ version: '1.2.3', address: null, update: { kind: 'none' } });
+    expect(bridge.init(PAGE)).toEqual({ version: '1.2.3', address: null, update: { kind: 'none' }, startup: { kind: 'starting' } });
 
     bridge.setAddress({ url: 'ws://127.0.0.1:4317', token: 't' });
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
+    bridge.setStartup({ kind: 'ready' });
 
     expect(bridge.init(PAGE)).toEqual({
       version: '1.2.3',
       address: { url: 'ws://127.0.0.1:4317', token: 't' },
       update: { kind: 'ready', version: '2.0.0', action: 'restart' },
+      startup: { kind: 'ready' },
     });
   });
 
@@ -38,11 +45,13 @@ describe('DesktopBridge', () => {
 
     bridge.setAddress({ url: 'ws://127.0.0.1:4400', token: 'next' });
     bridge.setAddress(null);
+    bridge.setStartup({ kind: 'error', lines: ['x'] });
     bridge.setUpdate({ kind: 'none' });
 
     expect(sent).toEqual([
       { channel: 'desktop:address', payload: { url: 'ws://127.0.0.1:4400', token: 'next' } },
       { channel: 'desktop:address', payload: null },
+      { channel: 'desktop:startup', payload: { kind: 'error', lines: ['x'] } },
       { channel: 'desktop:update', payload: { kind: 'none' } },
     ]);
   });
@@ -68,8 +77,36 @@ describe('DesktopBridge', () => {
     bridge.restartToUpdate(other);
     bridge.openExternal(other, 'https://example.com');
     bridge.connected(other);
+    bridge.startupAction(other, 'quit');
 
     expect(calls).toEqual([]);
+  });
+
+  it('should open the folder dialog for the renderer and answer with the folder, or null', async () => {
+    const { bridge, calls } = create();
+
+    await expect(bridge.chooseFolder(PAGE, '/home/ana/Old')).resolves.toBe('/home/ana/New');
+    await expect(bridge.chooseFolder(PAGE, 'cancel')).resolves.toBeNull();
+    await expect(bridge.chooseFolder(PAGE, 42)).resolves.toBe('/home/ana/New');
+
+    expect(calls).toEqual(['choose /home/ana/Old', 'choose cancel', 'choose ']);
+  });
+
+  it('should open no folder dialog for another page or web contents', async () => {
+    const { bridge, calls } = create();
+
+    await expect(bridge.chooseFolder({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 }, '/p')).resolves.toBeNull();
+    await expect(bridge.chooseFolder({ pageUrl: PAGE.pageUrl, contentsId: 8 }, '/p')).resolves.toBeNull();
+
+    expect(calls).toEqual([]);
+  });
+
+  it('should pass a startup action of the renderer on', () => {
+    const { bridge, calls } = create();
+
+    bridge.startupAction(PAGE, 'try-again');
+
+    expect(calls).toEqual(['action try-again']);
   });
 
   it('should tell the app when the renderer reports its connection', () => {

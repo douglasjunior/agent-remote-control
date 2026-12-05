@@ -56,6 +56,11 @@ export class DesktopServerConnection extends ChannelServerConnection {
     }
   }
 
+  /** Without an address the token is still to come from the main process, so the page waits instead of asking for one. */
+  override hasAccessToken(): boolean {
+    return this.address === null || super.hasAccessToken();
+  }
+
   override disconnect(): void {
     this.wanted = false;
     super.disconnect();

@@ -4,7 +4,7 @@ description: >
   The Electron desktop app in packages/desktop: the main process that supervises the server as a child process (fork,
   restart with backoff, shutdown with a deadline, process tree kill), the server output log, the free port picked at every
   start, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
-  protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main and splash windows, the navigation guard,
+  protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main window and its startup screens, the navigation guard, the renderer's Content-Security-Policy,
   the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
   the packaging (toolchain download, staging, electron-builder, fuses) and the updates (electron-updater). Use when touching
   packages/desktop, how the app starts or stops the server, how the window reaches the server, how it is packaged or
@@ -29,11 +29,10 @@ a WebSocket at the address the main process gives it through the preload script.
 - `src/main.ts` is the only file that imports `electron` and builds real windows, dialogs, the tray and the fork. It
   holds wiring and no logic, and is outside the tests. Every other file receives Electron, `child_process` and file
   system access through its constructor or a small interface (`IFolderFileSystem`, `IServerLauncher`, `ITray`,
-  `ISplashBrowserWindow`, `IAppWindow`, `IDesktopDialogs`), so Rstest covers it with fakes and no `rs.mock`.
+  `IAppWindow`, `IDesktopDialogs`), so Rstest covers it with fakes and no `rs.mock`.
 - Fakes shared by specs live in `testing/` folders (`FakeServerLauncher`, `ManualTimers`, `FakeAppWindow`).
 - Specs wait on `rs.waitFor`, never on real timers; the supervisor takes its timers as `ITimers`.
-- `src/windows/splash/` and `src/windows/main/` are plain files (HTML, CSS, a script, CommonJS preloads).
-  `scripts/copy-assets.mjs` copies them and the tray icons (from `build/`) into `dist` after `tsc` (TypeScript 6, like
+- `src/windows/main/` holds the CommonJS preload, a plain file. `scripts/copy-assets.mjs` copies it and the tray icons (from `build/`) into `dist` after `tsc` (TypeScript 6, like
   `protocol`; `build:main`). `rsbuild build` (`rsbuild.config.ts`) builds the renderer into `dist/renderer`; `build` runs both.
   Type checking uses TypeScript 7: `pnpm ts` checks the main process with `tsconfig.json` and the renderer with
   `src/renderer/tsconfig.json` (bundler resolution, JSX, DOM).
@@ -80,10 +79,10 @@ a WebSocket at the address the main process gives it through the preload script.
 
 ## First launch, port and folders
 
-- `Bootstrap.run` order: projects folder, port, splash "starting", `supervisor.start()`.
-- Projects folder: asked on the splash window (suggested `~/ARC Projects`, "Choose another folder…" opens the directory
+- `Bootstrap.run` order: the main window (it shows the startup screens), projects folder, port, "starting" state, `supervisor.start()`.
+- Projects folder: asked on a startup screen of the renderer (suggested `~/ARC Projects`, "Choose another folder…" opens the directory
   dialog) until `ProjectsFolder.check` returns no `problem`; a `warning` (cloud-synced folder, long Windows path) needs the
-  person's confirmation. A saved folder that no longer exists is reported on the splash window before the server starts.
+  person's confirmation. A saved folder that no longer exists is reported on the "missing folder" screen before the server starts.
   The tray's "Change…" runs the same check, restarts the server and says the old projects stay.
 - Port: nothing saves it. `PortPicker.pick()` asks `findFreePort` for a free port on the address the server will bind
   (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`) before the first start, after a crash (`down`) and before
@@ -97,9 +96,26 @@ a WebSocket at the address the main process gives it through the preload script.
 
 - `mainWindowOptions(preload)`: `contextIsolation`, `sandbox`, no `nodeIntegration`, and the preload
   `windows/main/preload.cjs` (CommonJS, sandboxed, so it loads no module of the app and repeats the channel names of
-  `@agent-remote-control/protocol/desktop-api`). The splash window has only its own preload, which exposes
-  `arcSplash.onState` and `arcSplash.act`; its page uses `textContent` and a restrictive CSP, and `SplashWindow.handleAction`
-  accepts only the four known actions.
+  `@agent-remote-control/protocol/desktop-api`). `mainWindowOptions(preload, dark)` also sets `backgroundColor` to the
+  app's `--background` of the system theme (`nativeTheme`), so no other color shows before the page paints.
+- The window is shown at once and there is no other window. `StartupScreen` (`src/startup/`) keeps what the renderer waits
+  for or asks as a `DesktopStartupState` (`starting` with a note, `choose-folder`, `missing-folder`, `error` with the last
+  output lines, `ready`), publishes it through `DesktopBridge.setStartup` and `ask` resolves with the action the person
+  presses (`use-suggested`, `choose-folder`, `try-again`, `open-logs`; `quit` calls `app.quit` itself; anything else is
+  dropped). A question or an error brings the window forward; `hide()` publishes `ready`. The screens are in `web-app`
+  (`DesktopStartupScreen`). `FolderChoice` runs the folder dialog (`openDirectory`, `createDirectory`, starting at a given
+  folder) and the checks of `ProjectsFolder` (a problem is shown and the dialog opens again; a warning needs the person's
+  consent); Settings › General uses it through `chooseFolder(startAt)`.
+- The title bar reads `<page title> — <projects folder>` (`windowTitle`: the home folder as `~`, the full path on Windows).
+  `MainWindow` stops the default `page-title-updated`, keeps the page's title and sets the combined one; on macOS it also
+  sets `setRepresentedFilename(folder)`. `Bootstrap.useProjectsFolder(folder)` saves the folder and updates the title: the
+  first-launch choice, the tray's "Change…" and the Settings native picker (`chooseFolder`) call it.
+- The renderer page has a `Content-Security-Policy` (`rendererContentSecurityPolicy`): sent as a header by the `app://`
+  handler and by the Rsbuild dev server (`server.headers`); `script-src 'self'`, so the theme script is the file
+  `public/theme-init.js`; connections and images only to the loopback address and `frame-src http://127.0.0.1:*` for the
+  preview iframe (the desktop connection is a WebSocket, so previews are the proxy's, never the remote preview origin). The
+  development policy also lets react-grab reach its version check and font. `ARC_DEV_RENDERER_URL` is read only when the
+  app is not packaged. `ARC_USER_DATA_DIR` points a test run at another user data folder.
 - Packaged, the window loads `app://arc/`. `main.ts` calls `protocol.registerSchemesAsPrivileged` (`standard`, `secure`,
   `supportFetchAPI`) before ready and `protocol.handle('app', …)` answers with `resolveRendererFile`: files of
   `dist/renderer` inside the asar (served with `net.fetch` of the `file:` URL), `index.html` for an address with no file
@@ -107,18 +123,23 @@ a WebSocket at the address the main process gives it through the preload script.
   separators, a NUL, an absolute Windows path) or another host.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `version`, `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `updateState()`,
-  `onUpdateState`, `restartToUpdate()`, `openExternal(url)`. The preload reads the initial state with one synchronous
-  `desktop:init` message. `DesktopBridge` (main process) answers `init`, `restartToUpdate` and `openExternal` only for a
-  page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only `http` and `https` addresses.
+  `onUpdateState`, `restartToUpdate()`, `openExternal(url)`, `startupState()`, `onStartupState`, `startupAction(action)`,
+  `chooseFolder(startAt)` and `reportConnected()`. The preload reads the initial state with one synchronous
+  `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
+  (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only
+  `http` and `https` addresses.
   The token travels only through this bridge: no URL, no `localStorage`, no log.
-- `Bootstrap` gives the bridge the address at every `ready` (the window is shown once; the renderer follows a restart by
-  itself) and `null` on `down` and `failed`, since another program may take the port; the splash window shows "starting" or
-  the error screen until the next `ready`.
-- Notification clicks and "Open on another device" call `openWindow(path)`: a new window loads `<app url><path>`, an open one
+- `Bootstrap` gives the bridge the address at every `ready` (the renderer follows a restart by itself) and `null` on
+  `stopping` (a restart the server or the tray asked for), `down` and `failed`, since another program may take the port; the
+  renderer shows the "starting" or the error screen until the next `ready`. When the server keeps failing the screen offers
+  "Try again", "Choose another folder…", "Open the log folder" and "Quit". `desktop.log` records, with timestamps, `Window
+  loaded`, `Starting the server`, `Server ready on port N` and `Renderer connected to the server` (the renderer calls
+  `reportConnected()` at its first authenticated connection), so the time to connect reads off the log.
+- Notification clicks and "Open on another device" call `openWindow(path)`: a new window loads `<app url><path>` (also while the server is down: the startup screen covers it), an open one
   receives `desktop:navigate` and the renderer navigates with its router (`useDesktopNavigation`). No script is executed in
   the page.
 - `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but `app://arc` (and the dev server's), and
-  denies every `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
+  denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
   `will-navigate` covers the main frame only, so the preview's iframe on another origin keeps working; `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
   `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is

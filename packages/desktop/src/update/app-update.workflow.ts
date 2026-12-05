@@ -38,6 +38,8 @@ type Listener = (state: UpdateState) => void;
 export class AppUpdateWorkflow {
   private current: UpdateState = { kind: 'idle' };
   private readonly listeners = new Set<Listener>();
+  /** The updater reports a failed check twice, as an event and as a rejection; one line is enough. */
+  private warnedInCheck = false;
 
   constructor(private readonly options: AppUpdateWorkflowOptions) {}
 
@@ -64,10 +66,11 @@ export class AppUpdateWorkflow {
       return;
     }
     this.set({ kind: 'checking' });
+    this.warnedInCheck = false;
     try {
       await this.options.port.check();
     } catch (error) {
-      this.options.log(`Update check failed: ${messageOf(error)}`);
+      this.warnOnce(`Update check failed: ${shortMessage(messageOf(error))}`);
     }
     // No `available` event means there is nothing newer.
     if (this.state.kind === 'checking') {
@@ -105,7 +108,14 @@ export class AppUpdateWorkflow {
     } else if (event.kind === 'downloaded') {
       this.set({ kind: 'ready', version: event.version, action: this.options.mustMoveToApplications() ? 'move' : 'restart' });
     } else {
-      this.options.log(`Update error: ${event.message}`);
+      this.warnOnce(`Update error: ${shortMessage(event.message)}`);
+    }
+  }
+
+  private warnOnce(text: string): void {
+    if (!this.warnedInCheck) {
+      this.warnedInCheck = true;
+      this.options.log(text);
     }
   }
 
@@ -121,6 +131,15 @@ export class AppUpdateWorkflow {
       listener(state);
     }
   }
+}
+
+/** The first line of a message, and for a release feed that answered 404 (no release published yet) a plain sentence. */
+function shortMessage(message: string): string {
+  const feed = /(latest[\w-]*\.yml)/.exec(message)?.[1];
+  if (feed && message.includes('404')) {
+    return `no release feed yet (${feed} answered 404)`;
+  }
+  return message.split('\n')[0];
 }
 
 function messageOf(error: unknown): string {

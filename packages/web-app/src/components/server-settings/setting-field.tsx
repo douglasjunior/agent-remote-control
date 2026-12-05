@@ -2,6 +2,7 @@ import { USER_LANGUAGE_KEY, type SettingSource, type SettingView } from '@agent-
 import { CircleHelp, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 
+import { desktopApi } from '../../lib/desktop-app.js';
 import { formatDuration } from '../../lib/format.js';
 import { ChoiceSelect } from '../artifacts/choice-select.js';
 import { Badge } from '../ui/badge.js';
@@ -129,6 +130,10 @@ function FieldControl({ id, labelId, describedBy, view, text, draft, invalid, di
 }) {
   const shown = draft ?? initialDraft(view);
   const timeUnit = timeUnitOf(view);
+  const desktop = desktopApi();
+  if (view.key === PROJECTS_FOLDER_KEY && view.kind === 'text' && desktop) {
+    return <FolderControl id={id} describedBy={describedBy} folder={shown as string} disabled={disabled} choose={startAt => desktop.chooseFolder(startAt)} onDraft={onDraft} />;
+  }
   switch (view.kind) {
     case 'boolean':
       return (
@@ -166,6 +171,34 @@ function FieldControl({ id, labelId, describedBy, view, text, draft, invalid, di
         </div>
       );
   }
+}
+
+const PROJECTS_FOLDER_KEY = 'WORKSPACE_DIR';
+
+/** The projects folder in the desktop app: shown, not typed, and changed through the system's folder dialog. */
+function FolderControl({ id, describedBy, folder, disabled, choose, onDraft }: {
+  readonly id: string;
+  readonly describedBy: string;
+  readonly folder: string;
+  readonly disabled?: boolean;
+  readonly choose: (startAt: string) => Promise<string | null>;
+  readonly onDraft: (draft: SettingDraft | undefined) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <output id={id} aria-describedby={describedBy} className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm break-all">
+        {folder === '' ? 'Not set' : folder}
+      </output>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={() => void choose(folder).then(chosen => chosen && onDraft(chosen))}
+      >
+        Choose…
+      </Button>
+    </div>
+  );
 }
 
 /** What a typed duration comes to where the unit alone does not say it: `off` for 0, or the minutes and seconds. */

@@ -2,7 +2,7 @@ import { mainWindowOptions, MainWindow } from './main-window.js';
 import { FakeAppWindow } from './testing/fake-app-window.js';
 
 
-function create(appUrl = 'app://arc', loadGate?: Promise<void>) {
+function create(appUrl = 'app://arc', loadGate?: Promise<void>, platform = 'darwin') {
   const windows: FakeAppWindow[] = [];
   const opened: string[] = [];
   const closed: string[] = [];
@@ -10,17 +10,64 @@ function create(appUrl = 'app://arc', loadGate?: Promise<void>) {
     const window = new FakeAppWindow(loadGate);
     windows.push(window);
     return window;
-  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', onClosed: () => closed.push('closed') });
+  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', home: '/Users/ana', platform, onClosed: () => closed.push('closed') });
   return { mainWindow, windows, opened, closed };
 }
 
 describe('MainWindow', () => {
   it('should run the page isolated and sandboxed, with the preload script as its only bridge', () => {
-    expect(mainWindowOptions('/app/preload.cjs').webPreferences).toEqual({
+    expect(mainWindowOptions('/app/preload.cjs', false).webPreferences).toEqual({
       preload: '/app/preload.cjs',
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+    });
+  });
+
+  it('should paint the window in the color of the theme before the page loads', () => {
+    expect(mainWindowOptions('/app/preload.cjs', false).backgroundColor).toBe('#ffffff');
+    expect(mainWindowOptions('/app/preload.cjs', true).backgroundColor).toBe('#0c0e0f');
+  });
+
+  describe('title', () => {
+    it('should add the projects folder to the title of the page, from the home folder, and follow the page', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder('/Users/ana/ARC Projects');
+      await mainWindow.show();
+
+      expect(windows[0].titles).toEqual(['ARC — ~/ARC Projects']);
+      expect(windows[0].represented).toEqual(['/Users/ana/ARC Projects']);
+      expect(windows[0].retitle('Agent Remote Control')).toBe(true);
+
+      expect(windows[0].titles.at(-1)).toBe('Agent Remote Control — ~/ARC Projects');
+    });
+
+    it('should change the title of the open window when the folder changes', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder('/Users/ana/A');
+      await mainWindow.show();
+
+      mainWindow.setFolder('/mnt/drive/B');
+
+      expect(windows[0].titles.at(-1)).toBe('ARC — /mnt/drive/B');
+      expect(windows[0].represented.at(-1)).toBe('/mnt/drive/B');
+    });
+
+    it('should keep the plain title while there is no folder, and set a folder before any window exists', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder(undefined);
+      await mainWindow.show();
+
+      expect(windows[0].titles).toEqual(['ARC']);
+      expect(windows[0].represented).toEqual([]);
+    });
+
+    it('should set the proxy icon of the title on macOS only', async () => {
+      const { mainWindow, windows } = create('app://arc', undefined, 'linux');
+      mainWindow.setFolder('/home/ana/p');
+      await mainWindow.show();
+
+      expect(windows[0].represented).toEqual([]);
     });
   });
 

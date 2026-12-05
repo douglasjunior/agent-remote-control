@@ -78,17 +78,22 @@ packages/web-app/src/
 ## Connection
 
 - Components depend on `IServerConnection` (`transport`, `connect`, `disconnect`, `send`, `onEvent`, `onStatus`, `onTransport`,
-  `hasAccessToken`, `setAccessToken`), never on a transport. Status is `'connecting' | 'open' | 'unauthorized' | 'closed' |
+  `hasAccessToken`, `setAccessToken`), never on a transport. Status is `'starting' | 'connecting' | 'open' | 'unauthorized' | 'closed' |
   'incompatible' | 'untrusted'`; transport is `'websocket' | 'webrtc' | 'turn'`. The `on*` methods return an unsubscribe function.
   `hasAccessToken()` says whether a token is at hand (in storage or in a link the page was opened with)
   and `setAccessToken(token)` keeps the one the user typed.
 - `createAppConnection` picks the connection: `DesktopServerConnection` when `window.arcDesktop` exists (the desktop
   renderer, `lib/desktop-app.ts`), which opens a WebSocket at `<address.url>/ws` with the token of the bridge, moves to
-  the new address on `onAddressChange` and attempts nothing while the address is `null`; the hosted app's WebRTC
+  the new address on `onAddressChange` and attempts nothing while the address is `null`, where its status is `starting` (not `closed`) and `hasAccessToken()` is true since the token is still to come; it calls `reportConnected()` at every `open`; the hosted app's WebRTC
   connection for the `p2p` target with a remote link; the relative `/ws` WebSocket otherwise.
 - In the desktop app `isDesktopApp()` hides "Notify me on this device", `useDesktopNavigation` turns the bridge's
   `onNavigate` (a clicked notification) into router navigation, `DesktopUpdateNotice` offers the update that is ready and
-  `serverHostname()` gives previews the server's host. `test/fake-desktop-api.ts` is the bridge for specs.
+  `serverHostname()` gives previews the server's host. `DesktopStartupGate` (wrapping the router in the desktop entry)
+  covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start error, all strings
+  English, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in ("Connecting…");
+  the app stays mounted underneath, `inert`. In Settings › General the `WORKSPACE_DIR` field is read-only with a "Choose…"
+  button that calls `chooseFolder(current)` and puts the folder in the draft, saved from the bar; a browser keeps the text
+  field. `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
   reports through `ChannelHandlers` (`onOpen`, `onMessage` with one whole JSON text, `onClose` with a reason, `onTransport`).

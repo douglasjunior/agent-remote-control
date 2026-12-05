@@ -118,6 +118,27 @@ describe('AppUpdateWorkflow', () => {
     expect(log).toEqual(['Update error: bad signature']);
   });
 
+  it('should log a missing release feed as one short line, without the stack', async () => {
+    const { port, log, workflow } = create();
+    const message = 'Cannot find latest-mac.yml in the latest release artifacts (https://example.test/x): HttpError: 404\n    at stack';
+    port.checkError = new Error(message);
+    workflow.start();
+    port.emit({ kind: 'error', message });
+    await settle(workflow);
+
+    expect(log).toEqual(['Update error: no release feed yet (latest-mac.yml answered 404)']);
+  });
+
+  it('should keep only the first line of a failure', async () => {
+    const { port, log, workflow } = create();
+    port.checkError = new Error('first line\nsecond line');
+
+    workflow.start();
+    await settle(workflow);
+
+    expect(log).toEqual(['Update check failed: first line']);
+  });
+
   it('should log what is not an Error', async () => {
     const { port, log, workflow } = create();
     port.checkError = 'text' as unknown as Error;

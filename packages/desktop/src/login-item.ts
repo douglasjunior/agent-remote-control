@@ -19,20 +19,39 @@ export type LoginItemDependencies = {
   files: IAutostartFiles;
   /** The program the autostart entry starts: the AppImage while there is one, the installed executable otherwise. */
   executable: string;
+  /** Writes a line to the desktop log. */
+  log(text: string): void;
 };
 
 const AUTOSTART_FILE = 'arc.desktop';
 
 /** Opens ARC when the person signs in to the computer. */
 export class LoginItem {
+  private failed = false;
+
   constructor(private readonly deps: LoginItemDependencies) {}
+
+  /** False once the system refused the login item (an app outside Applications, an ad hoc build): the switch is unavailable. */
+  get available(): boolean {
+    return !this.failed;
+  }
 
   /** Makes the system match the preference, which is idempotent: the app calls it at every launch. */
   apply(enabled: boolean): void {
-    const { platform, isPackaged, files } = this.deps;
-    if (!isPackaged) {
+    const { isPackaged } = this.deps;
+    if (!isPackaged || this.failed) {
       return;
     }
+    try {
+      this.write(enabled);
+    } catch (error) {
+      this.failed = true;
+      this.deps.log(`Start at login is unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private write(enabled: boolean): void {
+    const { platform, files } = this.deps;
     if (platform !== 'linux') {
       this.deps.setSystemLoginItem(enabled);
       return;

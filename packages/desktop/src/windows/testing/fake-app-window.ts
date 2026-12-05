@@ -12,7 +12,10 @@ export class FakeAppWindow implements IAppWindow {
   readonly contentsId = 11;
   readonly contents: IGuardedContents & { preventedNavigations: string[]; navigate(url: string): void };
   private closedListener: () => void = () => undefined;
+  titles: string[] = [];
+  represented: string[] = [];
   private navigationListener: (event: NavigationEvent, url: string) => void = () => undefined;
+  private titleListener: (event: NavigationEvent, title: string) => void = () => undefined;
   private openHandler: (details: WindowOpenDetails) => { action: 'deny' } = () => ({ action: 'deny' });
 
   /** `loadGate` holds every load until it resolves. */
@@ -20,9 +23,11 @@ export class FakeAppWindow implements IAppWindow {
     const preventedNavigations: string[] = [];
     this.contents = {
       preventedNavigations,
-      on: (event: string, listener: (event: NavigationEvent, url: string) => void) => {
+      on: (event: string, listener: (event: NavigationEvent, value: string) => void) => {
         if (event === 'will-navigate') {
           this.navigationListener = listener;
+        } else if (event === 'page-title-updated') {
+          this.titleListener = listener;
         }
       },
       setWindowOpenHandler: (handler) => {
@@ -32,6 +37,21 @@ export class FakeAppWindow implements IAppWindow {
         this.navigationListener({ preventDefault: () => preventedNavigations.push(url) }, url);
       },
     };
+  }
+
+  setTitle(title: string) {
+    this.titles.push(title);
+  }
+
+  setRepresentedFilename(path: string) {
+    this.represented.push(path);
+  }
+
+  /** The page reports its title; returns whether the default title change was stopped. */
+  retitle(title: string) {
+    let prevented = false;
+    this.titleListener({ preventDefault: () => (prevented = true) }, title);
+    return prevented;
   }
 
   async loadURL(url: string) {

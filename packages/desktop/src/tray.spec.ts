@@ -101,4 +101,16 @@ describe('trayIconFile', () => {
     expect(trayIconFile('win32')).toBe('tray.png');
     expect(trayIconFile('linux')).toBe('tray.png');
   });
+
+  it('should grey out the login switch once the system refuses it, and enable it when it is available', () => {
+    const fixture = create();
+    const login = () => fixture.menu.find(item => item.label === 'Start at login');
+    expect(login()?.enabled).toBe(true);
+
+    fixture.controller.setStartAtLoginAvailable(false);
+    expect(login()?.enabled).toBe(false);
+
+    fixture.controller.setStartAtLoginAvailable(true);
+    expect(login()?.enabled).toBe(true);
+  });
 });

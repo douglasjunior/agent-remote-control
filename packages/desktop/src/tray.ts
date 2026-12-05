@@ -2,6 +2,7 @@ export type TrayMenuItem = {
   label?: string;
   type?: 'separator' | 'checkbox';
   checked?: boolean;
+  enabled?: boolean;
   click?: () => void;
   submenu?: TrayMenuItem[];
 };
@@ -33,14 +34,17 @@ export function trayIconFile(platform: NodeJS.Platform): string {
 export type TrayUpdateOffer = { label: string; click: () => void };
 
 export type TrayController = {
+  /** Greys out the "Start at login" switch once the system refuses the login item. */
+  setStartAtLoginAvailable(available: boolean): void;
   /** Puts the update's action at the top of the menu, or takes it away when there is none. */
   setUpdateOffer(offer: TrayUpdateOffer | undefined): void;
 };
 
 /** The icon in the menu bar or the notification area, where ARC stays while its window is closed. */
-export function createTray(tray: ITray, actions: TrayActions, initial: { startAtLogin: boolean }): TrayController {
+export function createTray(tray: ITray, actions: TrayActions, initial: { startAtLogin: boolean; startAtLoginAvailable?: boolean }): TrayController {
   tray.setToolTip('ARC');
   let startAtLogin = initial.startAtLogin;
+  let startAtLoginAvailable = initial.startAtLoginAvailable ?? true;
   let current: TrayUpdateOffer | undefined;
   const render = (offer?: TrayUpdateOffer) => {
     current = offer;
@@ -61,6 +65,7 @@ export function createTray(tray: ITray, actions: TrayActions, initial: { startAt
       label: 'Start at login',
       type: 'checkbox',
       checked: startAtLogin,
+      enabled: startAtLoginAvailable,
       click: () => {
         startAtLogin = !startAtLogin;
         actions.setStartAtLogin(startAtLogin);
@@ -72,5 +77,11 @@ export function createTray(tray: ITray, actions: TrayActions, initial: { startAt
   ];
   render();
   tray.onClick(actions.open);
-  return { setUpdateOffer: render };
+  return {
+    setUpdateOffer: render,
+    setStartAtLoginAvailable: (available) => {
+      startAtLoginAvailable = available;
+      render(current);
+    },
+  };
 }

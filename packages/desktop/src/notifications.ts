@@ -17,6 +17,8 @@ export type NotificationsDependencies = {
   isShowingConversation(conversationId: string): boolean;
   /** Shows the window on `path` of the web app. */
   open(path: string): void;
+  /** Writes a line to the desktop log. */
+  log(text: string): void;
 };
 
 /** Shows the server's `notify` messages as system notifications; a click opens the conversation. */
@@ -28,7 +30,13 @@ export class Notifications {
 
   notify(message: NotifyMessage): void {
     const { deps } = this;
-    if (!deps.isSupported() || deps.isShowingConversation(message.conversationId)) {
+    deps.log('Notification requested by the server');
+    if (!deps.isSupported()) {
+      deps.log('Notification skipped: the system cannot show notifications');
+      return;
+    }
+    if (deps.isShowingConversation(message.conversationId)) {
+      deps.log('Notification skipped: the window shows that conversation');
       return;
     }
     const notification = deps.create(message.title, message.body);
@@ -39,5 +47,6 @@ export class Notifications {
       deps.open(`/c/${encodeURIComponent(message.conversationId)}`);
     });
     notification.show();
+    deps.log('Notification shown');
   }
 }

@@ -1,8 +1,10 @@
 import {
   DESKTOP_ADDRESS_CHANNEL,
+  DESKTOP_STARTUP_CHANNEL,
   DESKTOP_UPDATE_CHANNEL,
   type DesktopAddress,
   type DesktopInit,
+  type DesktopStartupState,
   type DesktopUpdateState,
 } from '@agent-remote-control/protocol/desktop-api';
 
@@ -21,6 +23,10 @@ export type DesktopBridgeDependencies = {
   origins: readonly string[];
   /** Whether the web contents with that id is the main window's. */
   isWindowContents(contentsId: number): boolean;
+  /** Lets the person choose a projects folder, starting at `startAt`; undefined when none is chosen. */
+  chooseFolder(startAt: string): Promise<string | undefined>;
+  /** Passes what a startup screen asked to the app, which validates it. */
+  startupAction(action: unknown): void;
   /** Called when the renderer reports an authenticated connection to the server. */
   connected(): void;
   /** Sends a message to the renderer's preload script. */
@@ -38,6 +44,7 @@ export type DesktopBridgeDependencies = {
 export class DesktopBridge {
   private address: DesktopAddress | null = null;
   private update: DesktopUpdateState = { kind: 'none' };
+  private startup: DesktopStartupState = { kind: 'starting' };
 
   constructor(private readonly deps: DesktopBridgeDependencies) {}
 
@@ -47,6 +54,12 @@ export class DesktopBridge {
     this.deps.send(DESKTOP_ADDRESS_CHANNEL, address);
   }
 
+  /** What the renderer shows until the server runs. */
+  setStartup(startup: DesktopStartupState): void {
+    this.startup = startup;
+    this.deps.send(DESKTOP_STARTUP_CHANNEL, startup);
+  }
+
   setUpdate(update: DesktopUpdateState): void {
     this.update = update;
     this.deps.send(DESKTOP_UPDATE_CHANNEL, update);
@@ -54,7 +67,7 @@ export class DesktopBridge {
 
   /** What a renderer reads when it starts; `null` for a page that is not the renderer. */
   init(sender: DesktopSender): DesktopInit | null {
-    return this.trusts(sender) ? { version: this.deps.version, address: this.address, update: this.update } : null;
+    return this.trusts(sender) ? { version: this.deps.version, address: this.address, update: this.update, startup: this.startup } : null;
   }
 
   restartToUpdate(sender: DesktopSender): void {
@@ -68,6 +81,20 @@ export class DesktopBridge {
     if (this.trusts(sender) && typeof url === 'string' && URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
       this.deps.openExternal(url);
     }
+  }
+
+  startupAction(sender: DesktopSender, action: unknown): void {
+    if (this.trusts(sender)) {
+      this.deps.startupAction(action);
+    }
+  }
+
+  /** The folder the person chooses in the system's dialog, checked; `null` for none, and for a page that is not the renderer. */
+  async chooseFolder(sender: DesktopSender, startAt: unknown): Promise<string | null> {
+    if (!this.trusts(sender)) {
+      return null;
+    }
+    return await this.deps.chooseFolder(typeof startAt === 'string' ? startAt : '') ?? null;
   }
 
   connected(sender: DesktopSender): void {

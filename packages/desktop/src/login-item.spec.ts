@@ -17,6 +17,7 @@ class MemoryFiles implements IAutostartFiles {
 function create(overrides: Partial<LoginItemDependencies> = {}) {
   const files = new MemoryFiles();
   const system: boolean[] = [];
+  const logged: string[] = [];
   const item = new LoginItem({
     platform: 'darwin',
     isPackaged: true,
@@ -24,12 +25,40 @@ function create(overrides: Partial<LoginItemDependencies> = {}) {
     autostartFolder: '/home/ana/.config/autostart',
     files,
     executable: '/home/ana/Apps/ARC-x64.AppImage',
+    log: text => logged.push(text),
     ...overrides,
   });
-  return { item, files, system };
+  return { item, files, system, logged };
 }
 
 describe('LoginItem', () => {
+  it('should log one warning and become unavailable when the system refuses the login item', () => {
+    const { item, logged } = create({
+      setSystemLoginItem: () => {
+        throw new Error('Operation not permitted');
+      },
+    });
+    expect(item.available).toBe(true);
+
+    item.apply(true);
+    item.apply(false);
+
+    expect(item.available).toBe(false);
+    expect(logged).toEqual(['Start at login is unavailable: Operation not permitted']);
+  });
+
+  it('should log what is not an Error the same way', () => {
+    const { item, logged } = create({
+      setSystemLoginItem: () => {
+        throw 'denied';
+      },
+    });
+
+    item.apply(true);
+
+    expect(logged).toEqual(['Start at login is unavailable: denied']);
+  });
+
   it.each(['darwin', 'win32'] as const)('should set the login item of the system on %s', (platform) => {
     const { item, system, files } = create({ platform });
 

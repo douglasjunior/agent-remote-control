@@ -1,13 +1,15 @@
 import {
   DESKTOP_APP_ORIGIN,
+  DESKTOP_CHOOSE_FOLDER_CHANNEL,
   DESKTOP_CONNECTED_CHANNEL,
+  DESKTOP_STARTUP_ACTION_CHANNEL,
   DESKTOP_INIT_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
   DESKTOP_RESTART_TO_UPDATE_CHANNEL,
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -23,6 +25,7 @@ import { chromiumSwitches } from './command-line-switches.js';
 import { DesktopBridge } from './desktop-bridge.js';
 import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
+import { FolderChoice } from './folder-choice.js';
 import { LoginItem } from './login-item.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
@@ -40,6 +43,7 @@ import { ServerOutput } from './server/server-output.js';
 import { ITimers, ServerSupervisor } from './server/server-supervisor.js';
 import { Shutdown } from './shutdown.js';
 import { claimSingleInstance } from './single-instance.js';
+import { StartupScreen } from './startup/startup-screen.js';
 import { TrayNotice } from './tray-notice.js';
 import { createTray, TrayController, trayIconFile } from './tray.js';
 import { createAppUpdate } from './update/app-update.factory.js';
@@ -49,7 +53,6 @@ import { rendererContentSecurityPolicy } from './windows/content-security-policy
 import { IAppWindow, mainWindowOptions, MainWindow } from './windows/main-window.js';
 import { originOf } from './windows/origin.js';
 import { PermissionPolicy } from './windows/permission-policy.js';
-import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindowOptions } from './windows/splash-window.js';
 
 
 const RELEASES_URL = 'https://github.com/douglasjunior/agent-remote-control/releases/latest';
@@ -67,8 +70,8 @@ for (const name of chromiumSwitches(process.platform, app.isPackaged)) {
 }
 
 app.setName('ARC');
-// Set before anything reads the user data folder, and before the single-instance lock, which lives in it.
-app.setPath('userData', userDataFolder(app.getPath('appData'), app.isPackaged));
+// Set before anything reads the user data folder, and before the single-instance lock, which lives in it. `ARC_USER_DATA_DIR` points a test run at a folder of its own.
+app.setPath('userData', process.env.ARC_USER_DATA_DIR ?? userDataFolder(app.getPath('appData'), app.isPackaged));
 // Toast notifications on Windows need the id.
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
@@ -84,7 +87,7 @@ const layout = resolveAppLayout({
   developmentNode: process.env.ARC_DEV_NODE,
 });
 
-const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'));
+const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'), 1024 * 1024);
 const reporter = new FatalErrorReporter({
   log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
   showErrorBox: (title, content) => dialog.showErrorBox(title, content),
@@ -137,7 +140,6 @@ function start() {
     killsAfterExit: platform !== 'win32',
   });
 
-  const splash = new SplashWindow(createSplashBrowserWindow, join(import.meta.dirname, 'windows', 'splash', 'index.html'), () => app.quit());
   const trayNotice = new TrayNotice({
     platform,
     preferences,
@@ -147,16 +149,31 @@ function start() {
   const mainWindow = new MainWindow(createMainBrowserWindow, url => void shell.openExternal(url).catch(() => undefined), {
     appUrl,
     navigateChannel: DESKTOP_NAVIGATE_CHANNEL,
+    home: homedir(),
+    platform,
     onClosed: () => trayNotice.windowClosed(),
   });
   const bridge = new DesktopBridge({
     version: app.getVersion(),
     origins: rendererOrigins,
+    chooseFolder: async (startAt) => {
+      const folder = await folderChoice.choose(startAt);
+      if (folder) {
+        bootstrap?.useProjectsFolder(folder);
+      }
+      return folder;
+    },
+    startupAction: action => startup.handleAction(action),
     isWindowContents: contentsId => mainWindow.owns(contentsId),
     connected: () => bootstrap?.rendererConnected(),
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
     openExternal: url => void shell.openExternal(url).catch(() => undefined),
+  });
+  const startup = new StartupScreen({
+    publish: state => bridge.setStartup(state),
+    showWindow: () => mainWindow.show(),
+    quit: () => app.quit(),
   });
   const loginItem = new LoginItem({
     platform,
@@ -165,6 +182,7 @@ function start() {
     autostartFolder: join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'autostart'),
     files: new NodeAutostartFiles(),
     executable: process.env.APPIMAGE ?? process.execPath,
+    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
   });
   loginItem.apply(preferences.get().startAtLogin);
   const folders = new ProjectsFolder({
@@ -174,15 +192,18 @@ function start() {
     fileSystem: new NodeFolderFileSystem(),
   });
 
+  const dialogs = createDialogs();
+  const folderChoice = new FolderChoice({ folders, dialogs });
+
   bootstrap = new Bootstrap({
     preferences,
     folders,
     ports,
     supervisor,
-    splash,
+    startup,
     mainWindow,
     bridge,
-    dialogs: createDialogs(),
+    dialogs,
     notifications: new Notifications({
       isSupported: () => Notification.isSupported(),
       create: (title, body) => {
@@ -195,6 +216,7 @@ function start() {
       },
       isShowingConversation: id => mainWindow.showsConversation(id),
       open: path => void bootstrap?.openWindow(path),
+      log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
     }),
     output,
     openPath: path => void shell.openPath(path),
@@ -203,20 +225,23 @@ function start() {
     reportFatal: error => reporter.report(error),
   });
 
-  ipcMain.on(SPLASH_ACTION_CHANNEL, (_event, action) => splash.handleAction(action));
-  const senderOf = (event: Electron.IpcMainEvent) => ({ pageUrl: event.senderFrame?.url ?? '', contentsId: event.sender.id });
+  const senderOf = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => ({ pageUrl: event.senderFrame?.url ?? '', contentsId: event.sender.id });
   ipcMain.on(DESKTOP_INIT_CHANNEL, (event) => {
     event.returnValue = bridge.init(senderOf(event));
   });
   ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(senderOf(event)));
   ipcMain.on(DESKTOP_OPEN_EXTERNAL_CHANNEL, (event, url) => bridge.openExternal(senderOf(event), url));
+  ipcMain.on(DESKTOP_STARTUP_ACTION_CHANNEL, (event, action) => bridge.startupAction(senderOf(event), action));
+  ipcMain.handle(DESKTOP_CHOOSE_FOLDER_CHANNEL, (event, startAt) => bridge.chooseFolder(senderOf(event), startAt));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
   const shutdown = new Shutdown(() => supervisor.close(), () => app.exit(0));
+  app.on('will-quit', () => trayHandle?.destroy());
   app.on('before-quit', (event) => {
     quitting = true;
+    desktopLog.append(`${new Date().toISOString()} Quitting\n`);
     shutdown.handleBeforeQuit(event);
   });
 
@@ -272,9 +297,10 @@ function start() {
       development: !app.isPackaged,
       toggleReactGrab: () => mainWindow.send(DESKTOP_TOGGLE_REACT_GRAB_CHANNEL, null),
     }) as Electron.MenuItemConstructorOptions[]));
-    const tray = createAppTray(preferences.get().startAtLogin, (enabled) => {
+    const tray = createAppTray(preferences.get().startAtLogin, loginItem.available, (enabled) => {
       preferences.update({ startAtLogin: enabled });
       loginItem.apply(enabled);
+      tray.setStartAtLoginAvailable(loginItem.available);
     });
     updates.subscribe((state) => {
       bridge.setUpdate(state.kind === 'ready' ? { kind: 'ready', version: state.version, action: state.action } : { kind: 'none' });
@@ -299,9 +325,13 @@ function isFile(path: string): boolean {
   }
 }
 
-function createAppTray(startAtLogin: boolean, setStartAtLogin: (enabled: boolean) => void): TrayController {
+// The Electron tray vanishes from the menu bar once it is garbage collected, so the app keeps it for its whole life.
+let trayHandle: Tray | undefined;
+
+function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, setStartAtLogin: (enabled: boolean) => void): TrayController {
   const icon = nativeImage.createFromPath(join(import.meta.dirname, 'assets', trayIconFile(platform)));
   const tray = new Tray(icon);
+  trayHandle = tray;
   return createTray({
     setToolTip: text => tray.setToolTip(text),
     setMenu: items => tray.setContextMenu(Menu.buildFromTemplate(items)),
@@ -313,15 +343,17 @@ function createAppTray(startAtLogin: boolean, setStartAtLogin: (enabled: boolean
     changeProjectsFolder: () => void bootstrap?.changeProjectsFolder(),
     setStartAtLogin,
     quit: () => app.quit(),
-  }, { startAtLogin });
+  }, { startAtLogin, startAtLoginAvailable });
 }
 
 function createMainBrowserWindow(): IAppWindow {
-  const options = mainWindowOptions(join(import.meta.dirname, 'windows', 'main', 'preload.cjs'));
+  const options = mainWindowOptions(join(import.meta.dirname, 'windows', 'main', 'preload.cjs'), nativeTheme.shouldUseDarkColors);
   const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
   return {
     contents: window.webContents,
     contentsId: window.webContents.id,
+    setTitle: title => window.setTitle(title),
+    setRepresentedFilename: path => window.setRepresentedFilename(path),
     loadURL: url => window.loadURL(url),
     show: () => window.show(),
     focus: () => window.focus(),
@@ -330,18 +362,6 @@ function createMainBrowserWindow(): IAppWindow {
     isFocused: () => window.isFocused(),
     url: () => window.webContents.getURL(),
     send: (channel, payload) => window.webContents.send(channel, payload),
-    onClosed: listener => window.on('closed', listener),
-  };
-}
-
-function createSplashBrowserWindow(): ISplashBrowserWindow {
-  const options = splashWindowOptions(join(import.meta.dirname, 'windows', 'splash', 'preload.cjs'));
-  const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
-  return {
-    loadFile: path => window.loadFile(path),
-    send: (channel, state) => window.webContents.send(channel, state),
-    show: () => window.show(),
-    close: () => window.close(),
     onClosed: listener => window.on('closed', listener),
   };
 }

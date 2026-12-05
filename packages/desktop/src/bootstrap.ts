@@ -4,8 +4,8 @@ import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { PortPicker } from './server/port-picker.js';
 import { ServerSupervisor, SupervisorEvent } from './server/server-supervisor.js';
+import { StartupScreen } from './startup/startup-screen.js';
 import { MainWindow } from './windows/main-window.js';
-import { SplashWindow } from './windows/splash-window.js';
 
 
 export interface IDesktopDialogs {
@@ -22,8 +22,8 @@ export type BootstrapDependencies = {
   folders: ProjectsFolder;
   ports: Pick<PortPicker, 'pick'>;
   supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'subscribe'>;
-  splash: Pick<SplashWindow, 'ask' | 'show' | 'hide'>;
-  mainWindow: Pick<MainWindow, 'show'>;
+  startup: Pick<StartupScreen, 'ask' | 'show' | 'hide'>;
+  mainWindow: Pick<MainWindow, 'show' | 'setFolder'>;
   bridge: Pick<DesktopBridge, 'setAddress'>;
   dialogs: IDesktopDialogs;
   notifications: Pick<Notifications, 'notify'>;
@@ -38,43 +38,41 @@ export type BootstrapDependencies = {
 
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
 export class Bootstrap {
-  private serving = false;
-  private windowShown = false;
-  /** A window asked for while the server was not running, opened at the next `ready`. */
-  private pendingOpen?: { path?: string };
-
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
   }
 
-  /** Asks for the projects folder when there is none, picks the port, and starts the server. */
+  /**
+   * Shows the window, whose screens follow the startup, asks for the projects folder when there is none, picks the port,
+   * and starts the server.
+   */
   async run(): Promise<void> {
     await this.guard(async () => {
+      this.deps.mainWindow.setFolder(this.deps.preferences.get().projectsFolder);
+      await this.deps.mainWindow.show();
+      this.deps.log('Window loaded');
       await this.resolveProjectsFolder();
       await this.deps.ports.pick();
-      await this.deps.splash.show({ kind: 'starting' });
+      await this.deps.startup.show({ kind: 'starting' });
       this.deps.log('Starting the server');
       this.deps.supervisor.start();
     });
   }
 
-  /**
-   * Shows the window of the web app, on `path` when given. While the server is not running the request waits: the
-   * splash window is on screen and the window opens at the next `ready`.
-   */
+  /** Shows the window, on `path` of the web app when given; while the server is not running it shows the startup screen. */
   async openWindow(path?: string): Promise<void> {
-    await this.guard(async () => {
-      if (this.serving) {
-        await this.deps.mainWindow.show(path);
-      } else {
-        this.pendingOpen = { path: path ?? this.pendingOpen?.path };
-      }
-    });
+    await this.guard(() => this.deps.mainWindow.show(path));
   }
 
   /** The renderer reported an authenticated connection to the server. */
   rendererConnected(): void {
     this.deps.log('Renderer connected to the server');
+  }
+
+  /** Keeps the folder the projects live in, and shows it in the title of the window. */
+  useProjectsFolder(folder: string): void {
+    this.deps.preferences.update({ projectsFolder: folder });
+    this.deps.mainWindow.setFolder(folder);
   }
 
   openProjectsFolder(): void {
@@ -101,7 +99,7 @@ export class Bootstrap {
       if (check.warning && !await dialogs.confirmWarning(check.warning)) {
         return;
       }
-      preferences.update({ projectsFolder: chosen });
+      this.useProjectsFolder(chosen);
       await supervisor.restart();
       if (current && await dialogs.announceFolderChange(current)) {
         this.deps.openPath(current);
@@ -117,20 +115,23 @@ export class Bootstrap {
     }
     // The server never starts on a missing folder, and never creates an empty one in its place.
     while (!await this.deps.folders.exists(saved)) {
-      const action = await this.deps.splash.ask({ kind: 'missing-folder', folder: saved });
+      const action = await this.deps.startup.ask({ kind: 'missing-folder', folder: saved });
       if (action === 'choose-folder') {
         await this.askForFolder();
         return;
+      }
+      if (action === 'open-logs') {
+        this.deps.openPath(this.deps.logsDir);
       }
     }
   }
 
   private async askForFolder(): Promise<void> {
-    const { dialogs, folders, preferences, splash } = this.deps;
+    const { dialogs, folders, startup } = this.deps;
     const suggested = folders.suggested();
     let message: string | undefined;
     for (;;) {
-      const action = await splash.ask({ kind: 'choose-folder', suggested, message });
+      const action = await startup.ask({ kind: 'choose-folder', suggested, message });
       message = undefined;
       const candidate = action === 'choose-folder' ? await dialogs.pickDirectory(suggested) : suggested;
       if (!candidate) {
@@ -140,7 +141,7 @@ export class Bootstrap {
       if (check.problem) {
         message = check.problem;
       } else if (!check.warning || await dialogs.confirmWarning(check.warning)) {
-        preferences.update({ projectsFolder: candidate });
+        this.useProjectsFolder(candidate);
         return;
       }
     }
@@ -154,54 +155,46 @@ export class Bootstrap {
         this.deps.notifications.notify(event);
         return;
       case 'stopping':
-        this.forgetAddress();
-        await this.deps.splash.show({ kind: 'starting', note: 'Restarting…' });
+        this.deps.log('Server restarting');
+        this.deps.bridge.setAddress(null);
+        await this.deps.startup.show({ kind: 'starting', note: 'Restarting…' });
         return;
       case 'down':
         return this.handleDown();
       case 'failed':
-        this.forgetAddress();
+        this.deps.log('Server failed to start after repeated restarts');
+        this.deps.bridge.setAddress(null);
         return this.handleFailed();
       default:
         return;
     }
   }
 
-  /** The window is shown once, and again for a request that waited; after a restart the renderer follows the new address the bridge gives it. */
-  private async handleReady(port: number, token: string): Promise<void> {
-    const { bridge, mainWindow, splash } = this.deps;
+  /** The renderer follows each new address the bridge gives it, after a restart too. */
+  private handleReady(port: number, token: string): void {
     this.deps.log(`Server ready on port ${port}`);
-    this.serving = true;
-    bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
-    splash.hide();
-    const pending = this.pendingOpen;
-    this.pendingOpen = undefined;
-    if (!this.windowShown || pending) {
-      this.windowShown = true;
-      await mainWindow.show(pending?.path);
-      this.deps.log('Window loaded');
-    }
+    this.deps.bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
+    this.deps.startup.hide();
   }
 
   /** The server crashed and restarts, possibly on another port, which the next start picks: the renderer has no address meanwhile. */
   private async handleDown(): Promise<void> {
-    this.forgetAddress();
-    await this.deps.ports.pick();
-    await this.deps.splash.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
-  }
-
-  private forgetAddress(): void {
-    this.serving = false;
+    this.deps.log('Server stopped unexpectedly');
     this.deps.bridge.setAddress(null);
+    await this.deps.ports.pick();
+    await this.deps.startup.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
   }
 
   private async handleFailed(): Promise<void> {
-    const { openPath, logsDir, output, splash, supervisor } = this.deps;
+    const { openPath, logsDir, output, startup, supervisor } = this.deps;
     for (;;) {
-      const action = await splash.ask({ kind: 'error', lines: output.last() });
-      if (action === 'try-again') {
+      const action = await startup.ask({ kind: 'error', lines: output.last() });
+      if (action === 'try-again' || action === 'choose-folder') {
+        if (action === 'choose-folder') {
+          await this.askForFolder();
+        }
         await this.deps.ports.pick();
-        await splash.show({ kind: 'starting' });
+        await startup.show({ kind: 'starting' });
         supervisor.retry();
         return;
       }

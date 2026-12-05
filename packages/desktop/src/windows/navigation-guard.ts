@@ -8,6 +8,7 @@ export type WindowOpenDetails = { url: string };
 /** The part of a window's web contents the guard watches. */
 export interface IGuardedContents {
   on(event: 'will-navigate' | 'will-redirect', listener: (event: NavigationEvent, url: string) => void): void;
+  on(event: 'page-title-updated', listener: (event: NavigationEvent, title: string) => void): void;
   on(event: 'will-attach-webview', listener: (event: NavigationEvent) => void): void;
   setWindowOpenHandler(handler: (details: WindowOpenDetails) => { action: 'deny' }): void;
 }

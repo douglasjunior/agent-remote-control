@@ -89,7 +89,7 @@ describe('DesktopServerConnection', () => {
 
   it('should wait for the server to start when the page opens before it has an address', () => {
     const { api, connection } = create(fakeDesktopApi({ address: null }));
-    expect(connection.hasAccessToken()).toBe(false);
+    expect(connection.hasAccessToken()).toBe(true);
 
     connection.connect();
     expect(sockets()).toHaveLength(0);

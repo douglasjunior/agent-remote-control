@@ -14,11 +14,15 @@ function subscribe(channel, listener) {
 if (init) {
   let address = init.address;
   let update = init.update;
+  let startup = init.startup;
   subscribe('desktop:address', (value) => {
     address = value;
   });
   subscribe('desktop:update', (value) => {
     update = value;
+  });
+  subscribe('desktop:startup', (value) => {
+    startup = value;
   });
   // The development menu's "Toggle React Grab": the renderer reads the flag when it starts.
   subscribe('desktop:toggle-react-grab', () => {
@@ -38,8 +42,12 @@ if (init) {
     onNavigate: listener => subscribe('desktop:navigate', listener),
     updateState: () => update,
     onUpdateState: listener => subscribe('desktop:update', listener),
+    startupState: () => startup,
+    onStartupState: listener => subscribe('desktop:startup', listener),
+    startupAction: action => ipcRenderer.send('desktop:startup-action', action),
     restartToUpdate: () => ipcRenderer.send('desktop:restart-to-update'),
     openExternal: url => ipcRenderer.send('desktop:open-external', url),
+    chooseFolder: startAt => ipcRenderer.invoke('desktop:choose-folder', startAt),
     reportConnected: () => ipcRenderer.send('desktop:connected'),
   });
 }
