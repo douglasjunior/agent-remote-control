@@ -2,11 +2,13 @@
 name: desktop
 description: >
   The Electron desktop app in packages/desktop: the main process that supervises the server as a child process (fork,
-  restart with backoff, shutdown with a deadline, process tree kill), the server output log, the port picker, the projects
-  folder chosen on the first launch, the main and splash windows, the navigation guard, the tray, single instance,
-  preferences, the fatal error reporter, pnpm dev:desktop, the packaging (toolchain download, staging, electron-builder, fuses)
-  and the updates (electron-updater). Use when touching packages/desktop, how the app starts or stops the server, how the
-  window reaches the web app, how it is packaged or released, or how it updates.
+  restart with backoff, shutdown with a deadline, process tree kill), the server output log, the free port picked at every
+  start, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
+  protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main and splash windows, the navigation guard,
+  the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
+  the packaging (toolchain download, staging, electron-builder, fuses) and the updates (electron-updater). Use when touching
+  packages/desktop, how the app starts or stops the server, how the window reaches the server, how it is packaged or
+  released, or how it updates.
 ---
 
 # Desktop app
@@ -17,8 +19,10 @@ description: >
 > passes to it, how the window is secured or signed in, the tray, the preferences or the layout of the package. A
 > refactor that keeps the described behaviour leaves it alone.
 
-The app is an Electron shell around the server and the web app that Docker and `pnpm dev` also run. It has no renderer
-of its own: the main window loads `http://127.0.0.1:<port>/`, the page the server serves.
+The app is an Electron shell around the server that Docker and `pnpm dev` also run. The main window is a standard
+renderer: `src/renderer/` (`index.html`, `main.tsx`) renders the app of `packages/web-app` and connects to the server over
+a WebSocket at the address the main process gives it through the preload script. The server still serves the build of
+`packages/web` on its port for other devices.
 
 ## Layout and testing
 
@@ -28,11 +32,25 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
   `ISplashBrowserWindow`, `IAppWindow`, `IDesktopDialogs`), so Rstest covers it with fakes and no `rs.mock`.
 - Fakes shared by specs live in `testing/` folders (`FakeServerLauncher`, `ManualTimers`, `FakeAppWindow`).
 - Specs wait on `rs.waitFor`, never on real timers; the supervisor takes its timers as `ITimers`.
-- `src/windows/splash/` is static (HTML, CSS, a plain script and a CommonJS preload). `scripts/copy-assets.mjs` copies it
-  and the tray icons (from `build/`) into `dist/assets` after `tsc` (TypeScript 6, like `protocol`). Type checking uses TypeScript 7.
+- `src/windows/splash/` and `src/windows/main/` are plain files (HTML, CSS, a script, CommonJS preloads).
+  `scripts/copy-assets.mjs` copies them and the tray icons (from `build/`) into `dist` after `tsc` (TypeScript 6, like
+  `protocol`; `build:main`). `rsbuild build` (`rsbuild.config.ts`) builds the renderer into `dist/renderer`; `build` runs both.
+  Type checking uses TypeScript 7: `pnpm ts` checks the main process with `tsconfig.json` and the renderer with
+  `src/renderer/tsconfig.json` (bundler resolution, JSX, DOM).
 - Imports of `@agent-remote-control/protocol` resolve to its build at runtime, so `protocol` is built first.
-  `pnpm dev:desktop` builds protocol, server, web and desktop, then runs Electron with `ARC_DEV_NODE` set to the Node.js
-  that runs the script. `scripts/sign-dev-electron.mjs` (postinstall) signs the development `Electron.app` ad hoc on macOS.
+  `pnpm dev:desktop` builds protocol, server, web and the main process, starts the Rsbuild dev server of the renderer on
+  `127.0.0.1:5174` (`ARC_DEV_RENDERER_PORT`, `strictPort`), then runs Electron with `ARC_DEV_NODE` set to the Node.js that
+  runs the script and `ARC_DEV_RENDERER_URL` set to the dev server: the window loads it, with hot reloading, and the
+  dev origin joins `app://arc` in the server's allowed origins, the navigation guard and the permission policy.
+  `import.meta.env.DEV` loads `react-grab` in the renderer (never in a production build); the View menu's "Toggle React
+  Grab" (development only) flips `localStorage` `arc:react-grab-disabled` through the preload and reloads.
+  `scripts/sign-dev-electron.mjs` (postinstall) signs the development `Electron.app` ad hoc on macOS. A run from source
+  on macOS passes `use-mock-keychain` to Chromium (`chromiumSwitches`, before ready), so development never touches the
+  keychain. A packaged app cannot: the `enableCookieEncryption` fuse makes Chromium keep its key in the keychain item
+  "ARC Safe Storage", and macOS lets an app read an item without asking only when its code signature matches the one that
+  created it. A release signed with the same Developer ID certificate on every build matches, so it asks once (or never).
+  An ad hoc signature is the hash of that build, so each new build is a stranger to the item and asks again: expect the
+  prompt when verifying a locally packaged app.
 
 ## The server process
 
@@ -40,13 +58,14 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
   installed `<resources>/server/dist/main.js`, `<resources>/web` and `<resources>/toolchain/bin/node`.
 - `buildServerLaunch` is the whole configuration of the server, passed as environment variables: `ARC_ENV_FILE` empty (no
   `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `HOST` (`127.0.0.1`, or `0.0.0.0` with `lanAccess`),
-  `WEB_STATIC_DIR` and, when installed, `ARC_TOOLCHAIN_DIR`. The access token is never an argument or a variable.
+  `WEB_STATIC_DIR`, `WEB_ALLOWED_ORIGINS` (the renderer's origins, so the server accepts their WebSocket) and, when
+  installed, `ARC_TOOLCHAIN_DIR`. The access token is never an argument or a variable.
 - `ForkServerLauncher` calls `child_process.spawn` on the bundled Node.js with the server entry and `stdio: ['ignore',
   'pipe', 'pipe', 'ipc']` (`fork` throws once the `runAsNode` fuse is off), `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
 - `ServerSupervisor` parses every message with `serverToAppMessageSchema` and drops what does not parse:
   - `ready` tells `ServerOutput` to hide the token and starts a 60 s timer; the failure count resets only when the
-    timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `portInUse`,
-    `wayIn` and `notify` reach the subscribers. `restart` stops the server and starts it again with the configuration as
+    timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `wayIn` and
+    `notify` reach the subscribers. `restart` stops the server and starts it again with the configuration as
     it is then.
   - A crash emits `down` and restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
   - `close()` sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
@@ -66,43 +85,68 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
   dialog) until `ProjectsFolder.check` returns no `problem`; a `warning` (cloud-synced folder, long Windows path) needs the
   person's confirmation. A saved folder that no longer exists is reported on the splash window before the server starts.
   The tray's "Change…" runs the same check, restarts the server and says the old projects stay.
-- Port: `PortPicker.first()` saves 4317 or the first free port after it in the preferences. On `portInUse` the app saves
-  `PortPicker.after(busy)`, shows a note and sends `setting { key: 'PORT' }`; the server answers `restart`. The port of
-  every `ready` is saved, so the origin stays the same between launches. If the server answers neither `ready` nor a
-  restart within 20 s of that `setting`, the app restarts the server itself (a refused setting would leave the splash
-  waiting). `PortPicker` probes the address the server will bind (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`).
-- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `port`, `projectsFolder`,
-  `lanAccess`, `prereleases`. An unreadable file means the defaults.
+- Port: nothing saves it. `PortPicker.pick()` asks `findFreePort` for a free port on the address the server will bind
+  (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`) before the first start, after a crash (`down`) and before
+  "Try again"; `launch` passes `PortPicker.current` as `PORT`. The renderer's origin is `app://arc`, which does not depend on
+  the port, and each `ready` sends the renderer the new address, so the port may differ at every start. A port taken
+  between the pick and the listen makes the server exit, which is a crash that picks again.
+- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `lanAccess`,
+  `prereleases`, `startAtLogin`, `trayNoticeShown`. An unreadable file means the defaults; unknown keys are dropped.
 
-## Window
+## Window and renderer
 
-- `MAIN_WINDOW_OPTIONS`: `contextIsolation`, `sandbox`, no `nodeIntegration`, no preload. The splash window has only its
-  preload, which exposes `arcSplash.onState` and `arcSplash.act`; its page uses `textContent` and a restrictive CSP, and
-  `SplashWindow.handleAction` accepts only the four known actions.
-- `down` and `failed` clear the address the window would load, since another program may take the port; the splash
-  window shows "starting" or the error screen until the next `ready`.
-- Every load goes to `http://127.0.0.1:<port><path>#token=<token>`; the web app stores the token and clears the hash.
-- `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but the server's, and denies every
-  `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `will-navigate` covers
-  the main frame only, so the preview's iframe on another origin keeps working; `PermissionPolicy` (set on the default
-  session's request and check handlers) grants only `media` for the microphone alone and `notifications`, and only to
-  the server's origin.
+- `mainWindowOptions(preload)`: `contextIsolation`, `sandbox`, no `nodeIntegration`, and the preload
+  `windows/main/preload.cjs` (CommonJS, sandboxed, so it loads no module of the app and repeats the channel names of
+  `@agent-remote-control/protocol/desktop-api`). The splash window has only its own preload, which exposes
+  `arcSplash.onState` and `arcSplash.act`; its page uses `textContent` and a restrictive CSP, and `SplashWindow.handleAction`
+  accepts only the four known actions.
+- Packaged, the window loads `app://arc/`. `main.ts` calls `protocol.registerSchemesAsPrivileged` (`standard`, `secure`,
+  `supportFetchAPI`) before ready and `protocol.handle('app', …)` answers with `resolveRendererFile`: files of
+  `dist/renderer` inside the asar (served with `net.fetch` of the `file:` URL), `index.html` for an address with no file
+  extension (the router takes over), 404 for a missing asset, and 404 for a path that leaves the folder (`..`, encoded
+  separators, a NUL, an absolute Windows path) or another host.
+- `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `version`, `address()` (`{ url:
+  'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `updateState()`,
+  `onUpdateState`, `restartToUpdate()`, `openExternal(url)`. The preload reads the initial state with one synchronous
+  `desktop:init` message. `DesktopBridge` (main process) answers `init`, `restartToUpdate` and `openExternal` only for a
+  page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only `http` and `https` addresses.
+  The token travels only through this bridge: no URL, no `localStorage`, no log.
+- `Bootstrap` gives the bridge the address at every `ready` (the window is shown once; the renderer follows a restart by
+  itself) and `null` on `down` and `failed`, since another program may take the port; the splash window shows "starting" or
+  the error screen until the next `ready`.
+- Notification clicks and "Open on another device" call `openWindow(path)`: a new window loads `<app url><path>`, an open one
+  receives `desktop:navigate` and the renderer navigates with its router (`useDesktopNavigation`). No script is executed in
+  the page.
+- `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but `app://arc` (and the dev server's), and
+  denies every `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
+  `will-navigate` covers the main frame only, so the preview's iframe on another origin keeps working; `PermissionPolicy`
+  (set on the default session's request and check handlers) grants only `media` for the microphone alone and
+  `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is
+  `null` for `app://`.
+- The renderer detects the desktop app by `window.arcDesktop` (`lib/desktop-app.ts` in `web-app`): "Notify me on this
+  device" is hidden, the connection is `DesktopServerConnection`, previews reach the server's host, and the header shows
+  the update offer.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
-  `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`); a click runs `openWindow('/c/<id>')`.
-  `main.ts` sets `app.userAgentFallback` to end with `ARCDesktop/<version>` (the web app hides "Notify me on this
-  device" on it) and, for Windows toasts, `app.setAppUserModelId('work.douglasjunior.arc')`.
+  `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
+  `app.setAppUserModelId('work.douglasjunior.arc')`.
 - `main.ts` sets `userData` before anything reads it: `<appData>/ARC` packaged, `<appData>/ARC Dev` from source
   (`userDataFolder`).
+- The application menu (`buildAppMenu`) keeps the standard edit, view and window roles, and the application menu on macOS.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
-- The tray offers Open ARC, Open on another device (loads `/?share=1`), Projects folder (Open, Change…) and Quit ARC, with
-  the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
+- The tray offers Open ARC, Open on another device (opens `/?share=1`), Projects folder (Open, Change…), Start at login
+  (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
+- Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
+  registers itself. macOS and Windows use `app.setLoginItemSettings({ openAtLogin })`; Linux writes or removes
+  `$XDG_CONFIG_HOME/autostart/arc.desktop` (default `~/.config/autostart`) that starts `$APPIMAGE` or the executable.
+- Linux: the first time the window closes (not while quitting) `TrayNotice` shows a notification that ARC keeps running in
+  the tray, once (`trayNoticeShown`).
 - A second launch shows the window of the running app (`claimSingleInstance`). A fatal error is logged to
   `<DATA_DIR>/logs/desktop.log`, shown once in a dialog and ends the app with code 1 (`FatalErrorReporter`).
 
 ## Packaging
 
 `pnpm package:desktop` runs, in `packages/desktop`: `scripts/fetch-toolchain.mjs`, `scripts/stage-resources.mjs`, the build
-and `electron-builder --publish never`. Everything lands in `build/resources` (ignored by git), laid out as `resolveAppLayout`
+(main process and renderer into `dist`, which the asar holds) and `electron-builder --publish never`. Everything lands in `build/resources` (ignored by git), laid out as `resolveAppLayout`
 expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on Windows, with `npm.cmd` beside it).
 
 - The logic of both scripts is in `scripts/lib/*.mjs` and takes `fetch`, the file system and process runners as `deps`; the
@@ -140,7 +184,7 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - The adapter turns `autoDownload`, `autoInstallOnAppQuit` and `allowDowngrade` off and `allowPrerelease` from the
   `prereleases` preference.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
-  then reports `ready`. It installs only when `install()` is called from the tray's "Restart to update": a restart ends
+  then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`: a restart ends
   the turns in progress, so it is the person's choice. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".

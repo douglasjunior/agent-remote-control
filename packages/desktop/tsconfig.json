@@ -9,5 +9,5 @@
     "emitDecoratorMetadata": false,
     "experimentalDecorators": false
   },
-  "exclude": ["node_modules", "dist", "build", "release"]
+  "exclude": ["node_modules", "dist", "build", "release", "src/renderer", "rsbuild.config.ts"]
 }

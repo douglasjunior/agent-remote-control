@@ -123,7 +123,7 @@ server {
 |---|---|---|
 | `WEB_ENABLED` | Set to `false` to leave the web channel out of the server | `true` |
 | `WEB_ACCESS_TOKEN` | Access token; generated into `DATA_DIR/web/access-token` when empty | *(generated)* |
-| `WEB_ALLOWED_ORIGINS` | Extra browser origins (comma-separated) allowed to open the WebSocket | *(same origin only)* |
+| `WEB_ALLOWED_ORIGINS` | Extra origins (comma-separated, such as `https://arc.example.com`; the desktop app passes `app://arc`) allowed to open the WebSocket | *(same origin only)* |
 | `WEB_UPLOAD_MAX_MB` | Largest file a message from the web may attach, in MB (up to `1024`) | `10` |
 | `WEB_MAX_ATTACHMENTS` | Files a message from the web may attach (up to `100`) | `10` |
 | `PUSH_ENABLED` | Set to `false` to stop sending push notifications to the devices that subscribed (see [Push notifications](#-push-notifications)) | `true` |
@@ -631,13 +631,13 @@ Start the NestJS application in watch mode:
 pnpm dev:server
 ```
 
-To run the desktop app (an Electron window and tray around the same server and web app), build everything and start Electron:
+To run the desktop app (an Electron window and tray around the same server, rendering the app of `packages/web-app`), build everything, start the renderer's dev server on port 5174 (hot reloading) and start Electron:
 
 ```bash
 pnpm dev:desktop
 ```
 
-The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`~/.config/ARC`, `~/Library/Application Support/ARC` or `%APPDATA%\ARC`).
+The window is a renderer that reaches the server over a WebSocket at an address the app hands it, so the server listens on a free port picked at every start. The View menu has "Toggle React Grab" in development. The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`~/.config/ARC`, `~/Library/Application Support/ARC` or `%APPDATA%\ARC`).
 
 To build an installer of the desktop app for this machine (downloads the pinned Node.js, so it needs internet access), see [Build and release](docs/build-and-release.md):
 

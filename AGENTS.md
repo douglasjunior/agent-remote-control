@@ -19,7 +19,7 @@ agent-remote-control/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
 │   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (connection, conversations, components, pages, router, theme, push, styles), exported by file subpath
 │   ├── web/                        # @agent-remote-control/web: the browser entry of the web app (main.tsx, index.html, public/, Rsbuild config) served to browsers and phones; its `p2p` build is the hosted web app of remote access
-│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a window (supervisor, port, projects folder, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
+│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a renderer window built from `web-app` (supervisor, free port, projects folder, preload bridge, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
 │   ├── p2p-server/                 # @agent-remote-control/p2p-server: NestJS signaling server of remote access; serves the `p2p` build of the web app
 │   └── server/                     # @agent-remote-control/server: the NestJS application
 │       ├── src/                    # NestJS application source code
@@ -127,7 +127,7 @@ All commands run from the repository root and apply to every package in `package
 
 - Install dependencies: `pnpm install`
 - Development mode with watch, server and web together: `pnpm dev` (`pnpm dev:server` or `pnpm dev:web` for one of them)
-- Desktop app in development (builds protocol, server, web and desktop, then starts Electron): `pnpm dev:desktop`
+- Desktop app in development (builds protocol, server, web and the main process, starts the renderer's Rsbuild dev server, then starts Electron): `pnpm dev:desktop`
 - Desktop installer for this machine (downloads the pinned Node.js, stages the server and the web app, runs electron-builder): `pnpm package:desktop`
 - Remote access locally: `pnpm dev:p2p-server` and `pnpm dev:web:p2p` (the web app in `p2p` mode)
 - Preview the built web app: `pnpm preview:web`

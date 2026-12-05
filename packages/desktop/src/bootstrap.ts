@@ -1,8 +1,9 @@
+import type { DesktopBridge } from './desktop-bridge.js';
 import { Notifications } from './notifications.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { PortPicker } from './server/port-picker.js';
-import { ITimers, ServerSupervisor, SupervisorEvent } from './server/server-supervisor.js';
+import { ServerSupervisor, SupervisorEvent } from './server/server-supervisor.js';
 import { MainWindow } from './windows/main-window.js';
 import { SplashWindow } from './windows/splash-window.js';
 
@@ -19,10 +20,11 @@ export interface IDesktopDialogs {
 export type BootstrapDependencies = {
   preferences: Preferences;
   folders: ProjectsFolder;
-  ports: PortPicker;
-  supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'send' | 'subscribe'>;
+  ports: Pick<PortPicker, 'pick'>;
+  supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'subscribe'>;
   splash: Pick<SplashWindow, 'ask' | 'show' | 'hide'>;
-  mainWindow: Pick<MainWindow, 'show' | 'follow' | 'forget'>;
+  mainWindow: Pick<MainWindow, 'show'>;
+  bridge: Pick<DesktopBridge, 'setAddress'>;
   dialogs: IDesktopDialogs;
   notifications: Pick<Notifications, 'notify'>;
   output: { last(): string[] };
@@ -30,18 +32,12 @@ export type BootstrapDependencies = {
   openPath(path: string): void;
   logsDir: string;
   reportFatal(error: unknown): void;
-  timers: ITimers;
-  /** How long the server has to restart on a port the app sent before the app restarts it. */
-  settingWatchdogMs?: number;
 };
-
-const DEFAULT_SETTING_WATCHDOG_MS = 20_000;
 
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
 export class Bootstrap {
-  private address?: { port: number; token: string };
+  private serving = false;
   private windowShown = false;
-  private watchdog?: unknown;
 
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
@@ -51,24 +47,19 @@ export class Bootstrap {
   async run(): Promise<void> {
     await this.guard(async () => {
       await this.resolveProjectsFolder();
-      await this.resolvePort();
+      await this.deps.ports.pick();
       await this.deps.splash.show({ kind: 'starting' });
       this.deps.supervisor.start();
     });
   }
 
-  /** Shows the window of the web app, on `path` when given. */
+  /** Shows the window of the web app, on `path` when given, once the server is running. */
   async openWindow(path?: string): Promise<void> {
     await this.guard(async () => {
-      if (this.address) {
-        await this.deps.mainWindow.show(this.address, path);
+      if (this.serving) {
+        await this.deps.mainWindow.show(path);
       }
     });
-  }
-
-  /** Drops the timer that would restart the server, as the app quits. */
-  close(): void {
-    this.clearWatchdog();
   }
 
   openProjectsFolder(): void {
@@ -140,18 +131,10 @@ export class Bootstrap {
     }
   }
 
-  private async resolvePort(): Promise<void> {
-    if (this.deps.preferences.get().port === undefined) {
-      this.deps.preferences.update({ port: await this.deps.ports.first() });
-    }
-  }
-
   private async handle(event: SupervisorEvent): Promise<void> {
     switch (event.type) {
       case 'ready':
         return this.handleReady(event.port, event.token);
-      case 'portInUse':
-        return this.handlePortInUse(event.port);
       case 'notify':
         this.deps.notifications.notify(event);
         return;
@@ -165,53 +148,28 @@ export class Bootstrap {
     }
   }
 
+  /** The window is shown once; after a restart the renderer follows the new address the bridge gives it. */
   private async handleReady(port: number, token: string): Promise<void> {
-    const { mainWindow, preferences, splash } = this.deps;
-    this.clearWatchdog();
-    if (preferences.get().port !== port) {
-      preferences.update({ port });
-    }
-    this.address = { port, token };
+    const { bridge, mainWindow, splash } = this.deps;
+    this.serving = true;
+    bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
     splash.hide();
-    if (this.windowShown) {
-      await mainWindow.follow(this.address);
-      return;
+    if (!this.windowShown) {
+      this.windowShown = true;
+      await mainWindow.show();
     }
-    this.windowShown = true;
-    await mainWindow.show(this.address);
   }
 
-  /** Another program holds the port: a free one is saved as a setting, and saving it restarts the server on it. */
-  private async handlePortInUse(busy: number): Promise<void> {
-    const port = await this.deps.ports.after(busy);
-    this.deps.preferences.update({ port });
-    await this.deps.splash.show({ kind: 'starting', note: `Another program uses port ${busy}. ARC is switching to port ${port}.` });
-    this.deps.supervisor.send({ type: 'setting', key: 'PORT', value: port });
-    // A server that refuses the setting says nothing more and the splash window would wait for good.
-    this.clearWatchdog();
-    this.watchdog = this.deps.timers.set(() => {
-      this.watchdog = undefined;
-      void this.guard(() => this.deps.supervisor.restart());
-    }, this.deps.settingWatchdogMs ?? DEFAULT_SETTING_WATCHDOG_MS);
-  }
-
-  /** The server crashed and restarts: the port it held may now belong to another program, so the window has no address to open. */
+  /** The server crashed and restarts, possibly on another port, which the next start picks: the renderer has no address meanwhile. */
   private async handleDown(): Promise<void> {
     this.forgetAddress();
+    await this.deps.ports.pick();
     await this.deps.splash.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
   }
 
   private forgetAddress(): void {
-    this.address = undefined;
-    this.deps.mainWindow.forget();
-    this.clearWatchdog();
-  }
-
-  private clearWatchdog(): void {
-    if (this.watchdog !== undefined) {
-      this.deps.timers.clear(this.watchdog);
-      this.watchdog = undefined;
-    }
+    this.serving = false;
+    this.deps.bridge.setAddress(null);
   }
 
   private async handleFailed(): Promise<void> {
@@ -219,6 +177,7 @@ export class Bootstrap {
     for (;;) {
       const action = await splash.ask({ kind: 'error', lines: output.last() });
       if (action === 'try-again') {
+        await this.deps.ports.pick();
         await splash.show({ kind: 'starting' });
         supervisor.retry();
         return;

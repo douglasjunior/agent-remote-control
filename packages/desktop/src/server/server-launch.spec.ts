@@ -9,6 +9,7 @@ const inputs: ServerLaunchInputs = {
   port: 4317,
   lanAccess: false,
   webStaticDir: '/app/web',
+  allowedOrigins: ['app://arc'],
 };
 
 describe('buildServerLaunch', () => {
@@ -23,8 +24,13 @@ describe('buildServerLaunch', () => {
         PORT: '4317',
         HOST: '127.0.0.1',
         WEB_STATIC_DIR: '/app/web',
+        WEB_ALLOWED_ORIGINS: 'app://arc',
       },
     });
+  });
+
+  it('should accept several renderer origins, as the development window adds its own', () => {
+    expect(buildServerLaunch({ ...inputs, allowedOrigins: ['app://arc', 'http://localhost:5174'] }).env.WEB_ALLOWED_ORIGINS).toBe('app://arc,http://localhost:5174');
   });
 
   it('should listen on every address when LAN access is on', () => {

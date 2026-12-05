@@ -1,11 +1,11 @@
 import { PermissionPolicy } from './permission-policy.js';
 
 
-const ORIGIN = 'http://127.0.0.1:4317';
+const ORIGIN = 'app://arc';
 const APP = `${ORIGIN}/c/c1`;
 
 describe('PermissionPolicy', () => {
-  const policy = new PermissionPolicy(() => ORIGIN);
+  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174']);
 
   it('should grant the microphone and notifications to the web app', () => {
     expect(policy.allows({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).toBe(true);
@@ -37,12 +37,12 @@ describe('PermissionPolicy', () => {
   });
 
   it('should deny any other origin, such as the preview frame, and an address that does not parse', () => {
-    expect(policy.allows({ permission: 'notifications', requestingUrl: 'http://127.0.0.1:5173/' })).toBe(false);
+    expect(policy.allows({ permission: 'notifications', requestingUrl: 'http://127.0.0.1:4317/' })).toBe(false);
     expect(policy.allows({ permission: 'media', requestingUrl: 'https://example.com/', mediaTypes: ['audio'] })).toBe(false);
     expect(policy.allows({ permission: 'notifications', requestingUrl: 'nope' })).toBe(false);
   });
 
-  it('should deny everything while the server has no origin', () => {
-    expect(new PermissionPolicy(() => undefined).allows({ permission: 'notifications', requestingUrl: APP })).toBe(false);
+  it('should grant the development server origin the same permissions', () => {
+    expect(policy.allows({ permission: 'notifications', requestingUrl: 'http://localhost:5174/c/1' })).toBe(true);
   });
 });

@@ -5,5 +5,5 @@
     "customConditions": []
   },
   "include": ["src"],
-  "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/testing/**"]
+  "exclude": ["node_modules", "dist", "src/renderer", "**/*.spec.ts", "**/testing/**"]
 }

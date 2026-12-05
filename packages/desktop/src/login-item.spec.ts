@@ -1,0 +1,78 @@
+import { IAutostartFiles, LoginItem, LoginItemDependencies } from './login-item.js';
+
+
+class MemoryFiles implements IAutostartFiles {
+  written = new Map<string, string>();
+  removed: string[] = [];
+
+  write(path: string, text: string) {
+    this.written.set(path, text);
+  }
+
+  remove(path: string) {
+    this.removed.push(path);
+  }
+}
+
+function create(overrides: Partial<LoginItemDependencies> = {}) {
+  const files = new MemoryFiles();
+  const system: boolean[] = [];
+  const item = new LoginItem({
+    platform: 'darwin',
+    isPackaged: true,
+    setSystemLoginItem: enabled => system.push(enabled),
+    autostartFolder: '/home/ana/.config/autostart',
+    files,
+    executable: '/home/ana/Apps/ARC-x64.AppImage',
+    ...overrides,
+  });
+  return { item, files, system };
+}
+
+describe('LoginItem', () => {
+  it.each(['darwin', 'win32'] as const)('should set the login item of the system on %s', (platform) => {
+    const { item, system, files } = create({ platform });
+
+    item.apply(true);
+    item.apply(false);
+
+    expect(system).toEqual([true, false]);
+    expect(files.written.size).toBe(0);
+  });
+
+  it('should write an autostart entry that starts the app on Linux', () => {
+    const { item, files, system } = create({ platform: 'linux' });
+
+    item.apply(true);
+
+    expect(system).toEqual([]);
+    expect(files.written.get('/home/ana/.config/autostart/arc.desktop')).toBe([
+      '[Desktop Entry]',
+      'Type=Application',
+      'Name=ARC',
+      'Comment=Agent Remote Control',
+      'Exec="/home/ana/Apps/ARC-x64.AppImage"',
+      'Terminal=false',
+      'X-GNOME-Autostart-enabled=true',
+      '',
+    ].join('\n'));
+  });
+
+  it('should remove the autostart entry on Linux when the preference is off', () => {
+    const { item, files } = create({ platform: 'linux' });
+
+    item.apply(false);
+
+    expect(files.removed).toEqual(['/home/ana/.config/autostart/arc.desktop']);
+  });
+
+  it.each(['darwin', 'linux'] as const)('should register nothing from source on %s', (platform) => {
+    const { item, files, system } = create({ platform, isPackaged: false });
+
+    item.apply(true);
+    item.apply(false);
+
+    expect(system).toEqual([]);
+    expect(files.written.size + files.removed.length).toBe(0);
+  });
+});

@@ -1,6 +1,7 @@
 export type TrayMenuItem = {
   label?: string;
-  type?: 'separator';
+  type?: 'separator' | 'checkbox';
+  checked?: boolean;
   click?: () => void;
   submenu?: TrayMenuItem[];
 };
@@ -16,6 +17,8 @@ export type TrayActions = {
   openOnAnotherDevice(): void;
   openProjectsFolder(): void;
   changeProjectsFolder(): void;
+  /** The person turned "Start at login" on or off. */
+  setStartAtLogin(enabled: boolean): void;
   quit(): void;
 };
 
@@ -35,9 +38,15 @@ export type TrayController = {
 };
 
 /** The icon in the menu bar or the notification area, where ARC stays while its window is closed. */
-export function createTray(tray: ITray, actions: TrayActions): TrayController {
+export function createTray(tray: ITray, actions: TrayActions, initial: { startAtLogin: boolean }): TrayController {
   tray.setToolTip('ARC');
-  const render = (offer?: TrayUpdateOffer) => tray.setMenu([
+  let startAtLogin = initial.startAtLogin;
+  let current: TrayUpdateOffer | undefined;
+  const render = (offer?: TrayUpdateOffer) => {
+    current = offer;
+    tray.setMenu(menu(offer));
+  };
+  const menu = (offer?: TrayUpdateOffer): TrayMenuItem[] => [
     ...(offer ? [{ label: offer.label, click: offer.click }, { type: 'separator' as const }] : []),
     { label: 'Open ARC', click: actions.open },
     { label: 'Open on another device', click: actions.openOnAnotherDevice },
@@ -48,9 +57,19 @@ export function createTray(tray: ITray, actions: TrayActions): TrayController {
         { label: 'Change…', click: actions.changeProjectsFolder },
       ],
     },
+    {
+      label: 'Start at login',
+      type: 'checkbox',
+      checked: startAtLogin,
+      click: () => {
+        startAtLogin = !startAtLogin;
+        actions.setStartAtLogin(startAtLogin);
+        render(current);
+      },
+    },
     { type: 'separator' },
     { label: 'Quit ARC', click: actions.quit },
-  ]);
+  ];
   render();
   tray.onClick(actions.open);
   return { setUpdateOffer: render };

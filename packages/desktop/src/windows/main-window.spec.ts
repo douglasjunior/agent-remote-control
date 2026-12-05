@@ -1,112 +1,100 @@
-import { MAIN_WINDOW_OPTIONS, MainWindow } from './main-window.js';
+import { mainWindowOptions, MainWindow } from './main-window.js';
 import { FakeAppWindow } from './testing/fake-app-window.js';
 
 
-function create() {
+function create(appUrl = 'app://arc', loadGate?: Promise<void>) {
   const windows: FakeAppWindow[] = [];
   const opened: string[] = [];
+  const closed: string[] = [];
   const mainWindow = new MainWindow(() => {
-    const window = new FakeAppWindow();
+    const window = new FakeAppWindow(loadGate);
     windows.push(window);
     return window;
-  }, url => opened.push(url));
-  return { mainWindow, windows, opened };
+  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', onClosed: () => closed.push('closed') });
+  return { mainWindow, windows, opened, closed };
 }
 
-const ADDRESS = { port: 4317, token: 'a b/c' };
-
 describe('MainWindow', () => {
-  it('should run the page isolated and sandboxed, without Node.js or a preload script', () => {
-    expect(MAIN_WINDOW_OPTIONS.webPreferences).toEqual({ contextIsolation: true, sandbox: true, nodeIntegration: false });
+  it('should run the page isolated and sandboxed, with the preload script as its only bridge', () => {
+    expect(mainWindowOptions('/app/preload.cjs').webPreferences).toEqual({
+      preload: '/app/preload.cjs',
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    });
   });
 
-  it('should show the server origin with the token in the hash', async () => {
+  it('should load the renderer and show the window', async () => {
     const { mainWindow, windows } = create();
 
-    await mainWindow.show(ADDRESS);
+    await mainWindow.show();
 
-    expect(windows[0].loaded).toEqual(['http://127.0.0.1:4317/#token=a%20b%2Fc']);
+    expect(windows[0].loaded).toEqual(['app://arc/']);
     expect(windows[0].actions).toEqual(['show', 'focus']);
   });
 
-  it('should tell the origin of the server once shown', async () => {
-    const { mainWindow } = create();
-    expect(mainWindow.serverOrigin).toBeUndefined();
-
-    await mainWindow.show(ADDRESS);
-
-    expect(mainWindow.serverOrigin).toBe('http://127.0.0.1:4317');
-  });
-
-  it('should load a path of the web app, such as the share dialog', async () => {
+  it('should load a path of the app, such as the share dialog', async () => {
     const { mainWindow, windows } = create();
 
-    await mainWindow.show(ADDRESS, '/?share=1');
+    await mainWindow.show('/?share=1');
 
-    expect(windows[0].loaded).toEqual(['http://127.0.0.1:4317/?share=1#token=a%20b%2Fc']);
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
   });
 
-  it('should reuse the open window and restore it when minimized', async () => {
+  it('should load the development server while developing', async () => {
+    const { mainWindow, windows } = create('http://localhost:5174');
+
+    await mainWindow.show('/c/1');
+
+    expect(windows[0].loaded).toEqual(['http://localhost:5174/c/1']);
+  });
+
+  it('should reuse the open window, restore it when minimized and ask the renderer to move to the path', async () => {
     const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
+    await mainWindow.show();
     windows[0].minimized = true;
 
-    await mainWindow.show(ADDRESS, '/c/1');
+    await mainWindow.show('/c/1');
+    await mainWindow.show();
 
     expect(windows).toHaveLength(1);
-    expect(windows[0].actions).toEqual(['show', 'focus', 'restore', 'show', 'focus']);
-    expect(windows[0].navigated).toEqual(['/c/1']);
-  });
-
-  it('should move a page of the server to the path inside the web app, without loading the token again', async () => {
-    const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
-
-    await mainWindow.show(ADDRESS, '/c/1');
-    await mainWindow.show(ADDRESS);
-
     expect(windows[0].loaded).toHaveLength(1);
-    expect(windows[0].navigated).toEqual(['/c/1']);
+    expect(windows[0].actions).toEqual(['show', 'focus', 'restore', 'show', 'focus', 'show', 'focus']);
+    expect(windows[0].sent).toEqual([{ channel: 'navigate', payload: '/c/1' }]);
   });
 
-  it('should load the token again when the window shows no page of the server', async () => {
-    const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
-    windows[0].currentUrl = 'about:blank';
+  it('should wait for the page to load before asking it to move', async () => {
+    let finish: () => void = () => undefined;
+    const { mainWindow, windows } = create('app://arc', new Promise<void>((resolve) => {
+      finish = resolve;
+    }));
+    const first = mainWindow.show();
 
-    await mainWindow.show(ADDRESS, '/c/1');
+    const second = mainWindow.show('/c/2');
+    await Promise.resolve();
+    expect(windows[0].sent).toEqual([]);
+    finish();
+    await Promise.all([first, second]);
 
-    expect(windows[0].loaded.at(-1)).toBe('http://127.0.0.1:4317/c/1#token=a%20b%2Fc');
-    expect(windows[0].navigated).toEqual([]);
+    expect(windows[0].sent).toEqual([{ channel: 'navigate', payload: '/c/2' }]);
   });
 
-  it('should load the token again after forgetting the server', async () => {
-    const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
-
-    mainWindow.forget();
-    expect(mainWindow.serverOrigin).toBeUndefined();
-    await mainWindow.show(ADDRESS, '/c/1');
-
-    expect(windows[0].loaded).toHaveLength(2);
-    expect(mainWindow.serverOrigin).toBe('http://127.0.0.1:4317');
-  });
-
-  it('should make a new window after the last one closed', async () => {
-    const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
+  it('should make a new window after the last one closed, and tell it closed', async () => {
+    const { mainWindow, windows, closed } = create();
+    await mainWindow.show();
 
     windows[0].close();
-    await mainWindow.show(ADDRESS);
+    await mainWindow.show();
 
     expect(windows).toHaveLength(2);
+    expect(closed).toEqual(['closed']);
   });
 
-  it('should keep the window on the server origin and send other addresses to the browser', async () => {
+  it('should keep the window on the renderer origin and send other addresses to the browser', async () => {
     const { mainWindow, windows, opened } = create();
-    await mainWindow.show(ADDRESS);
+    await mainWindow.show();
 
-    windows[0].contents.navigate('http://127.0.0.1:4317/c/2');
+    windows[0].contents.navigate('app://arc/c/2');
     windows[0].contents.navigate('https://example.com');
     windows[0].open('https://claude.ai/login');
 
@@ -114,27 +102,23 @@ describe('MainWindow', () => {
     expect(opened).toEqual(['https://example.com', 'https://claude.ai/login']);
   });
 
-  it('should follow a restarted server only while a window is open', async () => {
+  it('should send a message to the page only while there is a window', async () => {
     const { mainWindow, windows } = create();
+    mainWindow.send('desktop:address', null);
+    await mainWindow.show();
 
-    await mainWindow.follow(ADDRESS);
-    expect(windows).toHaveLength(0);
+    mainWindow.send('desktop:address', { url: 'ws://127.0.0.1:1', token: 't' });
 
-    await mainWindow.show(ADDRESS);
-    await mainWindow.follow({ port: 4400, token: 't2' });
-    expect(windows[0].loaded.at(-1)).toBe('http://127.0.0.1:4400/#token=t2');
-
-    windows[0].contents.navigate('http://127.0.0.1:4400/x');
-    expect(windows[0].contents.preventedNavigations).toEqual([]);
+    expect(windows[0].sent).toEqual([{ channel: 'desktop:address', payload: { url: 'ws://127.0.0.1:1', token: 't' } }]);
   });
 });
 
 describe('MainWindow.showsConversation', () => {
-  const OPEN = 'http://127.0.0.1:4317/c/c%201';
+  const OPEN = 'app://arc/c/c%201';
 
   async function shown(configure: (window: FakeAppWindow) => void) {
     const { mainWindow, windows } = create();
-    await mainWindow.show(ADDRESS);
+    await mainWindow.show();
     configure(windows[0]);
     return mainWindow;
   }
@@ -156,7 +140,7 @@ describe('MainWindow.showsConversation', () => {
   it('should say yes for a sub-path of the conversation and no for a longer id', async () => {
     const mainWindow = await shown((window) => {
       window.focused = true;
-      window.currentUrl = 'http://127.0.0.1:4317/c/c1/files';
+      window.currentUrl = 'app://arc/c/c1/files';
     });
 
     expect(mainWindow.showsConversation('c1')).toBe(true);

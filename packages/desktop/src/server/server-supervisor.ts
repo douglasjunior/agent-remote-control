@@ -1,4 +1,4 @@
-import { AppToServerMessage, serverToAppMessageSchema, ServerToAppMessage } from '@agent-remote-control/protocol/supervisor-message';
+import { serverToAppMessageSchema, ServerToAppMessage } from '@agent-remote-control/protocol/supervisor-message';
 
 import { IServerLauncher, IServerProcess, ServerLaunch } from './server-launch.js';
 import { OutputSource } from './server-output.js';
@@ -22,7 +22,7 @@ export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' }> |
 
 export type ServerSupervisorOptions = {
   launcher: IServerLauncher;
-  /** Read at every start, so a restart picks up the projects folder and the port the person changed. */
+  /** Read at every start, so a restart picks up the projects folder the person changed and the port picked last. */
   launch: () => ServerLaunch;
   output: IServerOutputSink;
   killTree: (pid: number) => Promise<void>;
@@ -81,10 +81,6 @@ export class ServerSupervisor {
     child.onOutput((source, chunk) => this.options.output.write(source, chunk));
     child.onMessage(message => this.handleMessage(child, message));
     child.onExit(() => this.handleExit(child));
-  }
-
-  send(message: AppToServerMessage): void {
-    this.child?.send(message);
   }
 
   /** Starts again after the failures ended in `failed`, as "Try again" asks. */

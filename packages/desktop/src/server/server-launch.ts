@@ -15,8 +15,10 @@ export type ServerLaunchInputs = {
   workspaceDir: string;
   port: number;
   lanAccess: boolean;
-  /** The built web app the server serves on its own port. */
+  /** The built web app the server serves on its own port, for the devices that open it in a browser. */
   webStaticDir: string;
+  /** The origins of the renderer, which the server accepts on its WebSocket besides its own. */
+  allowedOrigins: readonly string[];
   /** The bundled Node.js, npm and pnpm, which the server pins at the front of its `PATH`. Unset while developing. */
   toolchainDir?: string;
 };
@@ -35,6 +37,7 @@ export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
     PORT: String(inputs.port),
     HOST: serverHost(inputs.lanAccess),
     WEB_STATIC_DIR: inputs.webStaticDir,
+    WEB_ALLOWED_ORIGINS: inputs.allowedOrigins.join(','),
   };
   if (inputs.toolchainDir) {
     env.ARC_TOOLCHAIN_DIR = inputs.toolchainDir;

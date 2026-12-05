@@ -1,3 +1,6 @@
+import { originOf } from './origin.js';
+
+
 export type NavigationEvent = { preventDefault(): void };
 
 export type WindowOpenDetails = { url: string };
@@ -9,12 +12,13 @@ export interface IGuardedContents {
 }
 
 /**
- * Keeps the window on the server's origin: the page is the web app and nothing else. Any other web address, such as the
- * preview's "open in a new tab", an agent login page or a documentation link, opens in the system browser.
+ * Keeps the window on the origin of the renderer (`app://arc`, or the development server's): the page is the web app and
+ * nothing else. Any other web address, such as the preview's "open in a new tab", an agent login page or a
+ * documentation link, opens in the system browser.
  */
 export class NavigationGuard {
   constructor(
-    private readonly origin: () => string | undefined,
+    private readonly origins: readonly string[],
     private readonly openExternal: (url: string) => void,
   ) {}
 
@@ -34,8 +38,8 @@ export class NavigationGuard {
   }
 
   private isInternal(url: string): boolean {
-    const origin = this.origin();
-    return origin !== undefined && URL.canParse(url) && new URL(url).origin === origin;
+    const origin = originOf(url);
+    return origin !== undefined && this.origins.includes(origin);
   }
 
   private openInBrowser(url: string): void {

@@ -55,7 +55,6 @@ describe('ServerSupervisor', () => {
   });
 
   it.each([
-    [{ type: 'portInUse', port: 4317 }],
     [{ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' }],
     [{ type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' }],
   ])('should pass %j on to the app', (message) => {
@@ -75,16 +74,6 @@ describe('ServerSupervisor', () => {
     launcher.current.receive('text');
 
     expect(events).toEqual([]);
-  });
-
-  it('should send messages to the running server only', () => {
-    const { launcher, supervisor } = create();
-    supervisor.send({ type: 'setting', key: 'PORT', value: 1 });
-    supervisor.start();
-
-    supervisor.send({ type: 'setting', key: 'PORT', value: 4400 });
-
-    expect(launcher.current.sent).toEqual([{ type: 'setting', key: 'PORT', value: 4400 }]);
   });
 
   it('should restart the server with the new configuration when it asks to restart', async () => {
@@ -110,8 +99,7 @@ describe('ServerSupervisor', () => {
     first.receive(READY);
     first.exit(0);
     await stopped;
-    supervisor.send({ type: 'shutdown' });
-    first.receive({ type: 'portInUse', port: 1 });
+    first.receive({ type: 'restart' });
     first.exit(1);
 
     expect(events).toEqual([]);

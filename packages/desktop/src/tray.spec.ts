@@ -1,7 +1,7 @@
 import { createTray, ITray, TrayMenuItem, trayIconFile } from './tray.js';
 
 
-function create() {
+function create(startAtLogin = false) {
   const calls: string[] = [];
   let menu: TrayMenuItem[] = [];
   let click: () => void = () => undefined;
@@ -19,8 +19,9 @@ function create() {
     openOnAnotherDevice: () => calls.push('share'),
     openProjectsFolder: () => calls.push('open folder'),
     changeProjectsFolder: () => calls.push('change folder'),
+    setStartAtLogin: enabled => calls.push(`login ${enabled}`),
     quit: () => calls.push('quit'),
-  });
+  }, { startAtLogin });
   return {
     calls,
     get menu() {
@@ -35,7 +36,7 @@ describe('createTray', () => {
   it('should offer open, share, the projects folder and quit', () => {
     const { menu } = create();
 
-    expect(menu.map(item => item.label ?? item.type)).toEqual(['Open ARC', 'Open on another device', 'Projects folder', 'separator', 'Quit ARC']);
+    expect(menu.map(item => item.label ?? item.type)).toEqual(['Open ARC', 'Open on another device', 'Projects folder', 'Start at login', 'separator', 'Quit ARC']);
     expect(menu[2].submenu?.map(item => item.label)).toEqual(['Open', 'Change…']);
   });
 
@@ -46,9 +47,31 @@ describe('createTray', () => {
     menu[1].click!();
     menu[2].submenu![0].click!();
     menu[2].submenu![1].click!();
-    menu[4].click!();
+    menu[3].click!();
+    menu[5].click!();
 
-    expect(calls).toEqual(['tooltip ARC', 'open', 'share', 'open folder', 'change folder', 'quit']);
+    expect(calls).toEqual(['tooltip ARC', 'open', 'share', 'open folder', 'change folder', 'login true', 'quit']);
+  });
+
+  it('should show "Start at login" as a switch that follows the person\'s choice', () => {
+    const created = create(true);
+    expect(created.menu[3]).toMatchObject({ label: 'Start at login', type: 'checkbox', checked: true });
+
+    created.menu[3].click!();
+    expect(created.menu[3].checked).toBe(false);
+    created.menu[3].click!();
+
+    expect(created.calls.slice(-2)).toEqual(['login false', 'login true']);
+    expect(created.menu[3].checked).toBe(true);
+  });
+
+  it('should keep the update offer when the switch changes', () => {
+    const created = create();
+    created.controller.setUpdateOffer({ label: 'Restart to update', click: () => undefined });
+
+    created.menu[5].click!();
+
+    expect(created.menu[0].label).toBe('Restart to update');
   });
 
   it('should open the window when the icon is clicked', () => {

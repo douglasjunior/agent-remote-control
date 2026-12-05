@@ -1,10 +1,7 @@
 import { Bootstrap, BootstrapDependencies, IDesktopDialogs } from './bootstrap.js';
 import { Preferences } from './preferences.js';
 import { IFolderFileSystem, ProjectsFolder } from './projects-folder.js';
-import { PortPicker } from './server/port-picker.js';
 import { SupervisorEvent } from './server/server-supervisor.js';
-import { ManualTimers } from './server/testing/fake-server-process.js';
-import { ServerAddress } from './windows/main-window.js';
 import { SplashAction, SplashState } from './windows/splash-window.js';
 
 
@@ -52,7 +49,7 @@ class FakeDialogs implements IDesktopDialogs {
   }
 }
 
-function create(preferences: { port?: number; projectsFolder?: string } = {}) {
+function create(preferences: { projectsFolder?: string } = {}) {
   const files = {
     text: JSON.stringify(preferences),
     read() {
@@ -69,22 +66,24 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   const answers: SplashAction[] = [];
   const states: SplashState[] = [];
   const calls: string[] = [];
-  const shown: { address: ServerAddress; path?: string }[] = [];
-  const followed: ServerAddress[] = [];
-  let forgotten = 0;
-  const sent: unknown[] = [];
+  const shown: (string | undefined)[] = [];
+  const addresses: unknown[] = [];
   const opened: string[] = [];
   const notified: unknown[] = [];
   const fatal: unknown[] = [];
-  const busyPorts = new Set<number>();
-  const timers = new ManualTimers();
+  let picks = 0;
   let asked = 0;
   let onAsk: (count: number) => void = () => undefined;
   let listener: (event: SupervisorEvent) => void = () => undefined;
   const dependencies: BootstrapDependencies = {
     preferences: prefs,
     folders,
-    ports: new PortPicker(async port => !busyPorts.has(port), () => '127.0.0.1'),
+    ports: {
+      pick: async () => {
+        picks++;
+        return 4300 + picks;
+      },
+    },
     supervisor: {
       subscribe: (next) => {
         listener = next;
@@ -94,7 +93,6 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
       restart: async () => {
         calls.push('restart');
       },
-      send: message => sent.push(message),
     },
     splash: {
       ask: async (state) => {
@@ -113,27 +111,21 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
       hide: () => calls.push('hide'),
     },
     mainWindow: {
-      show: async (address, path) => {
-        shown.push({ address, path });
-      },
-      follow: async (address) => {
-        followed.push(address);
-      },
-      forget: () => {
-        forgotten++;
+      show: async (path) => {
+        shown.push(path);
       },
     },
+    bridge: { setAddress: address => addresses.push(address) },
     dialogs,
     notifications: { notify: message => notified.push(message) },
     output: { last: () => ['last line'] },
     openPath: path => opened.push(path),
     logsDir: '/data/logs',
     reportFatal: error => fatal.push(error),
-    timers,
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, forgotten: () => forgotten, sent, opened, notified, fatal, busyPorts, timers,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, notified, fatal, picks: () => picks,
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -146,25 +138,25 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
 const READY = { type: 'ready', port: 4317, token: 'tok', wayIn: {} } as const;
 
 describe('Bootstrap startup', () => {
-  it('should start the server on the saved folder and port without asking anything', async () => {
-    const { bootstrap, fileSystem, states, calls } = create({ projectsFolder: '/projects', port: 4400 });
+  it('should pick a port and start the server on the saved folder without asking anything', async () => {
+    const { bootstrap, fileSystem, states, calls, picks } = create({ projectsFolder: '/projects' });
     fileSystem.directories.add('/projects');
 
     await bootstrap.run();
 
     expect(states).toEqual([{ kind: 'starting' }]);
+    expect(picks()).toBe(1);
     expect(calls).toEqual(['start']);
   });
 
-  it('should ask for the folder on the first launch and save the suggested one and the first free port', async () => {
-    const { bootstrap, prefs, answers, states, calls, busyPorts } = create();
-    busyPorts.add(4317);
+  it('should ask for the folder on the first launch and save the suggested one', async () => {
+    const { bootstrap, prefs, answers, states, calls } = create();
     answers.push('use-suggested');
 
     await bootstrap.run();
 
     expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', message: undefined });
-    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', port: 4318, lanAccess: false, prereleases: false });
+    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', lanAccess: false, prereleases: false, startAtLogin: false, trayNoticeShown: false });
     expect(calls).toEqual(['start']);
   });
 
@@ -201,7 +193,7 @@ describe('Bootstrap startup', () => {
   });
 
   it('should say a saved folder is missing, retry, and start once it is back', async () => {
-    const { bootstrap, fileSystem, answers, states, calls, whenAsked } = create({ projectsFolder: '/mnt/drive/p', port: 4400 });
+    const { bootstrap, fileSystem, answers, states, calls, whenAsked } = create({ projectsFolder: '/mnt/drive/p' });
     answers.push('open-logs', 'try-again');
     whenAsked((count) => {
       if (count === 2) {
@@ -216,7 +208,7 @@ describe('Bootstrap startup', () => {
   });
 
   it('should offer another folder when the saved one is missing', async () => {
-    const { bootstrap, prefs, answers, states } = create({ projectsFolder: '/mnt/drive/p', port: 4400 });
+    const { bootstrap, prefs, answers, states } = create({ projectsFolder: '/mnt/drive/p' });
     answers.push('choose-folder', 'use-suggested');
 
     await bootstrap.run();
@@ -230,10 +222,10 @@ describe('Bootstrap startup', () => {
     fileSystem.directories.add('/projects');
     const error = new Error('probe broke');
     dependencies.ports = {
-      first: async () => {
+      pick: async () => {
         throw error;
       },
-    } as unknown as PortPicker;
+    };
 
     await bootstrap.run();
 
@@ -242,18 +234,18 @@ describe('Bootstrap startup', () => {
 });
 
 describe('Bootstrap server events', () => {
-  it('should hide the splash and show the window signed in when the server is ready', async () => {
-    const { emit, calls, shown, prefs } = create({ port: 4317 });
+  it('should hide the splash, give the renderer the address and show the window when the server is ready', async () => {
+    const { emit, calls, shown, addresses } = create();
 
     await emit(READY);
 
     expect(calls).toEqual(['hide']);
-    expect(shown).toEqual([{ address: { port: 4317, token: 'tok' }, path: undefined }]);
-    expect(prefs.get().port).toBe(4317);
+    expect(addresses).toEqual([{ url: 'ws://127.0.0.1:4317', token: 'tok' }]);
+    expect(shown).toEqual([undefined]);
   });
 
   it('should hand a notify message to the notifications', async () => {
-    const { emit, notified } = create({ port: 4317 });
+    const { emit, notified } = create();
     const message = { type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' } as const;
 
     await emit(message);
@@ -261,103 +253,46 @@ describe('Bootstrap server events', () => {
     expect(notified).toEqual([message]);
   });
 
-  it('should follow a restarted server with its new port and keep the port it listens on', async () => {
-    const { emit, followed, prefs } = create({ port: 4317 });
+  it('should show the window once and give the renderer the new address when the server restarts', async () => {
+    const { emit, shown, addresses } = create();
     await emit(READY);
 
     await emit({ ...READY, port: 4500, token: 't2' });
 
-    expect(followed).toEqual([{ port: 4500, token: 't2' }]);
-    expect(prefs.get().port).toBe(4500);
+    expect(shown).toHaveLength(1);
+    expect(addresses).toEqual([{ url: 'ws://127.0.0.1:4317', token: 'tok' }, { url: 'ws://127.0.0.1:4500', token: 't2' }]);
   });
 
-  it('should save a free port, say so and send it to the server when the port is in use', async () => {
-    const { emit, states, sent, prefs, busyPorts } = create({ port: 4317 });
-    busyPorts.add(4318);
-
-    await emit({ type: 'portInUse', port: 4317 });
-
-    expect(prefs.get().port).toBe(4319);
-    expect(states).toEqual([{ kind: 'starting', note: 'Another program uses port 4317. ARC is switching to port 4319.' }]);
-    expect(sent).toEqual([{ type: 'setting', key: 'PORT', value: 4319 }]);
-  });
-
-  it('should restart the server itself when it does not answer the port setting', async () => {
-    const { emit, timers, calls } = create({ port: 4317 });
-
-    await emit({ type: 'portInUse', port: 4317 });
-    expect(timers.delays).toEqual([20_000]);
-    timers.fire();
-
-    await rs.waitFor(() => expect(calls).toEqual(['restart']));
-  });
-
-  it('should not restart the server when it answers the port setting, or on a second one in a row', async () => {
-    const { emit, timers, calls } = create({ port: 4317 });
-
-    await emit({ type: 'portInUse', port: 4317 });
-    await emit({ type: 'portInUse', port: 4318 });
-    expect(timers.pending.size).toBe(1);
-    await emit(READY);
-
-    expect(timers.pending.size).toBe(0);
-    expect(calls).not.toContain('restart');
-  });
-
-  it('should report a failed restart by the watchdog as fatal', async () => {
-    const { emit, timers, fatal, dependencies } = create({ port: 4317 });
-    dependencies.supervisor.restart = async () => {
-      throw new Error('stuck');
-    };
-
-    await emit({ type: 'portInUse', port: 4317 });
-    timers.fire();
-
-    await rs.waitFor(() => expect(fatal).toHaveLength(1));
-  });
-
-  it('should drop the port setting watchdog when the app closes', async () => {
-    const { bootstrap, emit, timers, calls } = create({ port: 4317 });
-    await emit({ type: 'portInUse', port: 4317 });
-    expect(timers.pending.size).toBe(1);
-
-    bootstrap.close();
-    bootstrap.close();
-
-    expect(timers.pending.size).toBe(0);
-    expect(calls).not.toContain('restart');
-  });
-
-  it('should show the splash window and forget the address when the server crashes', async () => {
-    const { bootstrap, emit, states, shown, followed, forgotten } = create({ port: 4317 });
+  it('should take the address from the renderer, pick another port and show the splash window when the server crashes', async () => {
+    const { bootstrap, emit, states, shown, addresses, picks } = create();
     await emit(READY);
 
     await emit({ type: 'down' });
     await bootstrap.openWindow();
 
-    expect(forgotten()).toBe(1);
+    expect(addresses.at(-1)).toBeNull();
+    expect(picks()).toBe(1);
     expect(states).toEqual([{ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' }]);
     expect(shown).toHaveLength(1);
     await emit({ ...READY, port: 4500 });
-    expect(followed).toEqual([{ port: 4500, token: 'tok' }]);
+    expect(addresses.at(-1)).toEqual({ url: 'ws://127.0.0.1:4500', token: 'tok' });
+    expect(shown).toHaveLength(1);
   });
 
-  it('should forget the address when the server keeps failing', async () => {
-    const { bootstrap, emit, answers, shown, timers, forgotten } = create({ port: 4317 });
+  it('should take the address from the renderer when the server keeps failing', async () => {
+    const { bootstrap, emit, answers, shown, addresses } = create();
     answers.push('try-again');
     await emit(READY);
-    await emit({ type: 'portInUse', port: 4317 });
 
     await emit({ type: 'failed' });
     await bootstrap.openWindow();
 
-    expect(forgotten()).toBe(1);
+    expect(addresses.at(-1)).toBeNull();
     expect(shown).toHaveLength(1);
-    expect(timers.pending.size).toBe(0);
   });
 
-  it('should show the last output when the server keeps failing, open the logs and try again', async () => {
-    const { emit, answers, states, opened, calls } = create();
+  it('should show the last output when the server keeps failing, open the logs and try again on a fresh port', async () => {
+    const { emit, answers, states, opened, calls, picks } = create();
     answers.push('open-logs', 'use-suggested', 'try-again');
 
     await emit({ type: 'failed' });
@@ -370,6 +305,7 @@ describe('Bootstrap server events', () => {
     ]);
     expect(states.at(-1)).toEqual({ kind: 'starting' });
     expect(opened).toEqual(['/data/logs']);
+    expect(picks()).toBe(1);
   });
 
   it('should ignore the messages the app does not act on yet', async () => {
@@ -382,13 +318,11 @@ describe('Bootstrap server events', () => {
   });
 
   it('should report a failure while handling an event as fatal', async () => {
-    const { emit, fatal, dependencies } = create({ port: 4317 });
+    const { emit, fatal, dependencies } = create();
     dependencies.mainWindow = {
       show: async () => {
         throw new Error('no window');
       },
-      follow: async () => undefined,
-      forget: () => undefined,
     };
 
     await emit(READY);
@@ -399,14 +333,14 @@ describe('Bootstrap server events', () => {
 
 describe('Bootstrap window and tray actions', () => {
   it('should show the window on a path once the server is ready, and do nothing before', async () => {
-    const { bootstrap, emit, shown } = create({ port: 4317 });
+    const { bootstrap, emit, shown } = create();
     await bootstrap.openWindow('/?share=1');
     expect(shown).toEqual([]);
 
     await emit(READY);
     await bootstrap.openWindow('/?share=1');
 
-    expect(shown.at(-1)).toEqual({ address: { port: 4317, token: 'tok' }, path: '/?share=1' });
+    expect(shown.at(-1)).toBe('/?share=1');
   });
 
   it('should open the projects folder in the file manager when there is one', () => {
@@ -421,7 +355,7 @@ describe('Bootstrap window and tray actions', () => {
 
   describe('changing the projects folder', () => {
     function change(chosen: string | undefined, check: Partial<{ confirm: boolean; opensOld: boolean }> = {}) {
-      const fixture = create({ projectsFolder: '/projects', port: 4317 });
+      const fixture = create({ projectsFolder: '/projects' });
       fixture.dialogs.picks.push(chosen);
       fixture.dialogs.confirmations.push(check.confirm ?? false);
       fixture.dialogs.opensOldFolder = check.opensOld ?? false;

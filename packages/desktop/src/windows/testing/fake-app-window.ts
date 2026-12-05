@@ -4,7 +4,7 @@ import { IGuardedContents, NavigationEvent, WindowOpenDetails } from '../navigat
 
 export class FakeAppWindow implements IAppWindow {
   loaded: string[] = [];
-  navigated: string[] = [];
+  sent: { channel: string; payload: unknown }[] = [];
   actions: string[] = [];
   minimized = false;
   focused = false;
@@ -14,7 +14,8 @@ export class FakeAppWindow implements IAppWindow {
   private navigationListener: (event: NavigationEvent, url: string) => void = () => undefined;
   private openHandler: (details: WindowOpenDetails) => { action: 'deny' } = () => ({ action: 'deny' });
 
-  constructor() {
+  /** `loadGate` holds every load until it resolves. */
+  constructor(private readonly loadGate: Promise<void> = Promise.resolve()) {
     const preventedNavigations: string[] = [];
     this.contents = {
       preventedNavigations,
@@ -31,6 +32,7 @@ export class FakeAppWindow implements IAppWindow {
   }
 
   async loadURL(url: string) {
+    await this.loadGate;
     this.loaded.push(url);
     this.currentUrl = url;
   }
@@ -43,8 +45,8 @@ export class FakeAppWindow implements IAppWindow {
     return this.currentUrl;
   }
 
-  async navigateTo(path: string) {
-    this.navigated.push(path);
+  send(channel: string, payload: unknown) {
+    this.sent.push({ channel, payload });
   }
 
   show() {

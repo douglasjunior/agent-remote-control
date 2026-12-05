@@ -27,7 +27,7 @@ export default defineConfig([
     settings: {
       'import/resolver': {
         typescript: {
-          project: 'packages/*/tsconfig.json',
+          project: ['packages/*/tsconfig.json', 'packages/desktop/src/renderer/tsconfig.json'],
           conditionNames: ['source', 'types', 'import', 'default'],
         },
       },
@@ -174,7 +174,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/desktop/src/windows/splash/*.js'],
+    files: ['packages/desktop/src/windows/**/*.{js,cjs}'],
     languageOptions: {
       globals: globals.browser,
     },

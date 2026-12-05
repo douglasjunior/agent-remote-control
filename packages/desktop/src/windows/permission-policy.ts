@@ -1,3 +1,6 @@
+import { originOf } from './origin.js';
+
+
 export type PermissionRequest = {
   permission: string;
   /** The address of the page or frame that asks. */
@@ -16,14 +19,14 @@ export type PermissionCheck = {
 
 /**
  * The permissions the window grants: the microphone (the composer's voice input) and notifications, and only to the web
- * app of the server. Every other permission, and any other page or frame such as the preview, is denied.
+ * renderer's origin. Every other permission, and any other page or frame such as the preview, is denied.
  */
 export class PermissionPolicy {
-  constructor(private readonly origin: () => string | undefined) {}
+  constructor(private readonly origins: readonly string[]) {}
 
   allows({ permission, requestingUrl, mediaTypes }: PermissionRequest): boolean {
-    const origin = this.origin();
-    if (origin === undefined || !URL.canParse(requestingUrl) || new URL(requestingUrl).origin !== origin) {
+    const origin = originOf(requestingUrl);
+    if (origin === undefined || !this.origins.includes(origin)) {
       return false;
     }
     if (permission === 'media') {
