@@ -1,12 +1,16 @@
 import { z } from 'zod';
 
 import { attachmentSchema } from './attachment.js';
+import { codedFieldsShape, messageParamsSchema } from './message-text.js';
 
 
 /** The id of the warning recorded when a message arrives before the conversation has its agents; the web hides it once they are configured. */
 export const NOT_CONFIGURED_NOTICE_ID = 'not-configured';
 
 const entryBase = { id: z.string(), at: z.iso.datetime() };
+
+/** The code and parameters the web app translates an `errorMessage` from. */
+const errorCodedFieldsShape = { errorCode: z.string().optional(), errorParams: messageParamsSchema.optional() };
 
 const agentInfoSchema = z.object({
   roleName: z.string(),
@@ -77,6 +81,7 @@ export const conversationEntrySchema = z.discriminatedUnion('type', [
     response: z.string().optional(),
     /** Why the agent stopped; present when `phase` is `failed`. */
     errorMessage: z.string().optional(),
+    ...errorCodedFieldsShape,
     agentInfo: agentInfoSchema.optional(),
     durationMs: z.number().optional(),
   }),
@@ -115,6 +120,7 @@ export const conversationEntrySchema = z.discriminatedUnion('type', [
     /** The agent that failed. */
     roleName: z.string(),
     errorMessage: z.string(),
+    ...errorCodedFieldsShape,
     /** The number of the retry the wait leads to, from 1. */
     attempt: z.number().int(),
     /** `expiresAt` is epoch milliseconds: when the retry happens without anyone asking for it. */
@@ -127,6 +133,7 @@ export const conversationEntrySchema = z.discriminatedUnion('type', [
     type: z.literal('notice'),
     level: z.enum(['info', 'warning', 'error']),
     text: z.string(),
+    ...codedFieldsShape,
   }),
   z.object({
     ...entryBase,
@@ -134,6 +141,7 @@ export const conversationEntrySchema = z.discriminatedUnion('type', [
     status: z.enum(['completed', 'cancelled', 'failed']),
     response: z.string(),
     errorMessage: z.string().optional(),
+    ...errorCodedFieldsShape,
     agentInfo: agentInfoSchema.optional(),
   }),
 ]);

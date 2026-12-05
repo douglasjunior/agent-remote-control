@@ -1,0 +1,21 @@
+/** Why setting up or removing speech recognition failed. */
+export const SPEECH_MESSAGES = {
+  'speech.cancelled': 'The setup was cancelled.',
+  'speech.installFailed': 'Speech recognition could not be installed.',
+  'speech.removeFailed': 'Speech recognition could not be removed.',
+  'speech.notOffered': 'Speech recognition is not offered for this system yet.',
+  'speech.modelNotOffered': 'Speech model "{{model}}" is not offered',
+  'speech.downloadRefused': 'The download server refused the file (answer {{status}}).',
+  'speech.downloadUnreachable': 'ARC could not reach the download server. Check the internet connection and try again.',
+  'speech.downloadInsecure': 'The download server pointed to an address that is not secure, so nothing was downloaded.',
+  'speech.noDiskSpace': 'There is not enough free disk space: about {{megabytes}} MB are needed.',
+  'speech.toolsIncomplete': 'The downloaded speech tools were incomplete. Try again.',
+  'speech.gpuFilesIncomplete': 'The downloaded NVIDIA GPU files were incomplete. Try again.',
+  'speech.checksumMismatch': 'A downloaded file did not match what was expected, so it was discarded. Try again.',
+  'speech.unpackFailed': 'The downloaded files could not be unpacked.',
+  'speech.archiveEscapes': 'A downloaded archive held files outside its own folder, so it was discarded.',
+  'speech.transcribing': 'Speech recognition is transcribing right now. Try again in a moment.',
+  'speech.noGpu': 'No GPU is available to speech recognition, and the speech device is set to use one.',
+  'speech.gpuFailed': 'The GPU could not run speech recognition, and the speech device is set to use one.',
+  'speech.warmUpFailed': 'Speech recognition was installed but did not run on this computer.',
+} as const;

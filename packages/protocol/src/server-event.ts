@@ -9,6 +9,7 @@ import { artifactDetailSchema, artifactSummarySchema } from './artifact.js';
 import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
+import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
 import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
@@ -114,14 +115,14 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('upload.ready'), uploadId: z.string() }),
   z.object({ type: z.literal('upload.ack'), uploadId: z.string(), index: z.number().int().min(0) }),
   z.object({ type: z.literal('upload.done'), uploadId: z.string(), attachment: attachmentSchema }),
-  z.object({ type: z.literal('upload.failed'), uploadId: z.string(), reason: z.string() }),
+  z.object({ type: z.literal('upload.failed'), uploadId: z.string(), reason: z.string(), ...codedFieldsShape }),
   z.object({ type: z.literal('agents.list'), agents: z.array(agentOptionSchema) }),
   /** The project folders of the workspace, the values an artifact's project takes. */
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
   /** Answers the requester of `project.create`; `setupError` is the end of the output of the setup command when it failed and the project exists anyway. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(true), project: z.string(), setupError: z.string().optional() }),
-    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   /**
    * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
@@ -135,7 +136,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     previewStateBase.extend({ status: z.literal('stopped'), reason: previewStopReasonSchema }),
     previewStateBase.extend({ status: z.literal('starting'), phase: previewPhaseSchema }),
     previewStateBase.extend({ status: z.literal('running'), proxyPort: z.number().int().positive().optional() }),
-    previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), logs: z.array(z.string()), logsCut: z.boolean() }),
+    previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), ...codedFieldsShape, logs: z.array(z.string()), logsCut: z.boolean() }),
   ]),
   /** The commands of a project changed: panels showing a preview of it (its folder or a task folder) open it again. */
   z.object({ type: z.literal('preview.commands'), project: z.string() }),
@@ -148,7 +149,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     ticket: z.string().min(1),
   }),
   /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
-  z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),
+  z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string(), ...codedFieldsShape }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */
@@ -162,7 +163,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /** Answers the requester of `skill.delete`. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('skill.result'), requestId: z.string(), ok: z.literal(true) }),
-    z.object({ type: z.literal('skill.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('skill.result'), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   /** Broadcast when a skill is deleted, so every open skills page drops it. */
   z.object({ type: z.literal('skill.deleted'), name: z.string() }),
@@ -175,19 +176,19 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /** Answers the requester of `artifact.create`, `artifact.update`, `artifact.comment` and `artifact.delete`. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('artifact.result'), conversationId: z.string(), requestId: z.string(), ok: z.literal(true), id: z.string() }),
-    z.object({ type: z.literal('artifact.result'), conversationId: z.string(), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('artifact.result'), conversationId: z.string(), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   /** Every setting, answering `settings.get` and broadcast to every connection after a change. */
   z.object({ type: z.literal('settings'), settings: z.array(settingViewSchema), restart: settingsRestartSchema.optional() }),
   /** Answers the requester of `settings.set` and `settings.reset`, after the change was broadcast. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('settings.result'), requestId: z.string(), ok: z.literal(true) }),
-    z.object({ type: z.literal('settings.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('settings.result'), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   /** Answers the requester of `settings.discord.test`. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(true), botName: z.string(), guildName: z.string().optional() }),
-    z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   /** Answers `questions.pending`, oldest first. */
   z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
@@ -198,7 +199,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /** Answers the requester of `push.subscribe` and `push.unsubscribe`. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(true) }),
-    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
   ]),
   z.object({
     type: z.literal('quota.report'),
@@ -221,6 +222,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** `started`: the system installer is open and the user finishes it there. */
     state: z.enum(['started', 'failed']),
     error: z.string().optional(),
+    ...codedFieldsShape,
   }),
   /** Speech recognition on the host, sent after `auth.ok` and to every connection on each change; `model` is `STT_MODEL`. */
   z.object({
@@ -261,10 +263,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     conversationId: z.string(),
     questionId: z.string(),
     message: z.string(),
+    ...codedFieldsShape,
   }),
   z.object({
     type: z.literal('error'),
     message: z.string(),
+    ...codedFieldsShape,
     conversationId: z.string().optional(),
   }),
 ]);

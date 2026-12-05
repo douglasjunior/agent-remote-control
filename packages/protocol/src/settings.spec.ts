@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
+import { describeIssue } from './schema-message.js';
 import { SETTING_SCHEMAS, settingViewSchema, userLanguageSchema } from './settings.js';
 
 
@@ -51,14 +52,14 @@ describe('settings', () => {
     ['CURSOR_API_ENDPOINT', 'api.example.com', 'Use an HTTP or HTTPS URL'],
     ['AGENT_CLI_CREDENTIAL_STORE', 'a b', 'Use a store name such as file or keychain'],
   ] as const)('should refuse %s = %j with a message for the user', (key, value, message) => {
-    expect(SETTING_SCHEMAS[key].safeParse(value).error?.issues[0]?.message).toBe(message);
+    expect(describeIssue(SETTING_SCHEMAS[key].safeParse(value).error?.issues[0]?.message ?? '').text).toBe(message);
   });
 
   it('should normalize a language name and refuse one that could break a prompt', () => {
     expect(userLanguageSchema.parse('  Brazilian   Portuguese ')).toBe('Brazilian Portuguese');
-    expect(userLanguageSchema.safeParse(' ').error?.issues[0]?.message).toBe('Name a language');
-    expect(userLanguageSchema.safeParse('x'.repeat(65)).error?.issues[0]?.message).toBe('A language name is shorter');
-    expect(userLanguageSchema.safeParse('<script>').error?.issues[0]?.message).toBe('Leave out < > [ ] and backticks');
+    expect(describeIssue(userLanguageSchema.safeParse(' ').error?.issues[0]?.message ?? '').text).toBe('Name a language');
+    expect(describeIssue(userLanguageSchema.safeParse('x'.repeat(65)).error?.issues[0]?.message ?? '').text).toBe('A language name is shorter');
+    expect(describeIssue(userLanguageSchema.safeParse('<script>').error?.issues[0]?.message ?? '').text).toBe('Leave out < > [ ] and backticks');
   });
 
   it('should show a secret only as whether it holds a value', () => {

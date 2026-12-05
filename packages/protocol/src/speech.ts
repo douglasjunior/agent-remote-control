@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { codedFieldsShape } from './message-text.js';
+
 
 /**
  * What speech recognition is made of: the whisper.cpp and ffmpeg executables, the model and, on Apple Silicon, the
@@ -27,7 +29,7 @@ export const speechSetupStateSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('disabled') }),
   z.object({ state: z.literal('missing'), parts: z.array(speechMissingPartSchema).readonly(), bytes: z.number().int().nonnegative() }),
   z.object({ state: z.literal('installing'), part: speechStepSchema, progress: z.number().min(0).max(1) }),
-  z.object({ state: z.literal('failed'), reason: z.string() }),
+  z.object({ state: z.literal('failed'), reason: z.string(), ...codedFieldsShape }),
 ]);
 export type SpeechSetupState = z.infer<typeof speechSetupStateSchema>;
 
