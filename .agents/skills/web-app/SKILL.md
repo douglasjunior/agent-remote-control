@@ -106,7 +106,8 @@ packages/web/src/
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
-  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill).
+  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The query
+  `?share=1` opens the dialog and is removed from the address: the desktop app's tray loads `/?share=1`.
 - `AccessTokenStore` (`connection/access-token-store.ts`) keeps the token in `localStorage` under its key (`arc.accessToken`,
   or `arc.accessToken.<instance id>` for a remote host) with `read`, `store`, `clear` and `load`. `load` first takes the
   `token` fragment parameter into storage; `takeFragmentParam` removes the parameter it reads with

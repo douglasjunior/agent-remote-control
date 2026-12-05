@@ -16,6 +16,13 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ShareDialog', () => {
+  it('should open the dialog from the share query and remove the query', () => {
+    const { router } = renderApp('/?share=1&keep=1');
+
+    expect(screen.getByRole('dialog', { name: 'Open on another device' })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?keep=1');
+  });
+
   it('should ask for the link only once opened and show nothing until the host answers', async () => {
     const user = userEvent.setup();
     const { connection } = renderApp('/');
