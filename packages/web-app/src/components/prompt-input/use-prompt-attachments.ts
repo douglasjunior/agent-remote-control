@@ -108,10 +108,16 @@ const PROTOCOL_LIMITS: UploadLimits = { maxBytes: MAX_UPLOAD_MB * BYTES_PER_MB, 
 /**
  * Files attached to the message being written. Each file uploads as soon as it is added (picked,
  * dropped on the frame or pasted); the message may be sent once none is still uploading, and carries
- * the ones that are `ready`. Leaving the conversation cancels the uploads still running. Without a conversation
- * there is nowhere to upload to: `enabled` is false and added files are ignored.
+ * the ones that are `ready`. Leaving the conversation cancels the uploads still running. Without a conversation,
+ * `createConversation` makes the one the files upload to, when the first file is added; without it there is nowhere to
+ * upload to: `enabled` is false and added files are ignored.
  */
-export function usePromptAttachments(connection: IServerConnection, conversationId: string | null, limits: UploadLimits | null) {
+export function usePromptAttachments(
+  connection: IServerConnection,
+  conversationId: string | null,
+  limits: UploadLimits | null,
+  createConversation?: () => Promise<string>,
+) {
   const { maxBytes, maxAttachments } = limits ?? PROTOCOL_LIMITS;
   const [items, setItems] = useState<readonly AttachmentItem[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -128,10 +134,10 @@ export function usePromptAttachments(connection: IServerConnection, conversation
     setItems(current => current.map(item => (item.id === id ? { ...item, ...changes } : item)));
   }, []);
 
-  const start = useCallback((id: string, file: File, target: string) => {
+  const start = useCallback((id: string, file: File, target: string | Promise<string>) => {
     const controller = new AbortController();
     running.current.set(id, controller);
-    uploadFile(connection, target, file, controller.signal)
+    (typeof target === 'string' ? uploadFile(connection, target, file, controller.signal) : target.then(conversation => uploadFile(connection, conversation, file, controller.signal)))
       .then(attachment => update(id, { status: 'ready', attachment }))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -142,7 +148,7 @@ export function usePromptAttachments(connection: IServerConnection, conversation
   }, [connection, update]);
 
   const addFiles = useCallback((files: readonly File[]) => {
-    if (conversationId === null) {
+    if (conversationId === null && !createConversation) {
       return;
     }
     const accepted = files.slice(0, Math.max(0, maxAttachments - count.current));
@@ -158,8 +164,12 @@ export function usePromptAttachments(connection: IServerConnection, conversation
       return { item, file };
     });
     setItems(current => [...current, ...added.map(({ item }) => item)]);
-    added.filter(({ item }) => item.status === 'uploading').forEach(({ item, file }) => start(item.id, file, conversationId));
-  }, [start, conversationId, maxAttachments, maxBytes]);
+    const uploading = added.filter(({ item }) => item.status === 'uploading');
+    if (uploading.length > 0) {
+      const target = conversationId ?? createConversation!();
+      uploading.forEach(({ item, file }) => start(item.id, file, target));
+    }
+  }, [start, conversationId, createConversation, maxAttachments, maxBytes]);
 
   const remove = useCallback((id: string) => {
     running.current.get(id)?.abort();
@@ -213,7 +223,7 @@ export function usePromptAttachments(connection: IServerConnection, conversation
   };
 
   return {
-    enabled: conversationId !== null,
+    enabled: conversationId !== null || createConversation !== undefined,
     items,
     uploading: items.some(item => item.status === 'uploading'),
     ready: items.flatMap(item => (item.attachment ? [item.attachment] : [])),

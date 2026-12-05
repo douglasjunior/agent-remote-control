@@ -171,17 +171,15 @@ describe('InstallSpeechToolsUseCase', () => {
     expect(whisperRuns()).toHaveLength(1);
   });
 
-  it('should install the model where there are no tools to download, and say so when that is all that is missing', async () => {
+  it('should download nothing, and say so, where there are no tools to download', async () => {
     const noTools = speechCatalogOf({ tools: undefined });
-
-    await expect(useCase(noTools).execute()).resolves.toEqual({ ok: true });
-    expect(downloader.downloads.map(download => download.url)).toEqual([modelUrl('small')]);
 
     await expect(useCase(noTools).execute()).resolves.toEqual({
       ok: false,
       cancelled: false,
       reason: 'Speech recognition is not offered for this system yet.',
     });
+    expect(downloader.downloads).toEqual([]);
   });
 
   describe('disk space', () => {

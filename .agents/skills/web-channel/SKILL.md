@@ -79,7 +79,10 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
 - `message.send` returns immediately while the turn streams: `SendConversationMessageUseCase` never rejects,
   records the `user_message` and runs the turn as the CEO only when the conversation is configured. A message sent
   while a turn runs joins it in the orchestrator: its `user_message` shows how it reached the CEO (`delivery`) and it
-  gets no `agent_response` of its own.
+  gets no `agent_response` of its own. When the conversation is not configured the message is recorded nowhere: a `notice`
+  warning with the fixed id `not-configured` (`NOT_CONFIGURED_NOTICE_ID`, one entry however many messages) is published, and the web hides it once the
+  conversation is configured. The web holds a first message back until `profiles` says `configured`, so it does not reach this refusal.
+  `upload.start` accepts any conversation id, so a conversation that has no messages yet (the home screen's draft) can receive uploads.
 - Turn callbacks become entries with stable ids (`thought:<turnId>:<role>:<id>`, `tool:<turnId>:<role>:<toolCallId>`,
   `delegation:<delegationId>:<phase>`, `delegation:<delegationId>:steered:<uuid>` for each new instruction) so the store and the client upsert by id. `ConversationEntryService` builds
   every entry and owns the clock and the random ids.

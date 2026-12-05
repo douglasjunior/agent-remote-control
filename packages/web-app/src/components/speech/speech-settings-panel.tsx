@@ -9,7 +9,11 @@ import { deviceLabel, formatDownloadSize, installSize, isInstallable, percentOf,
 import { useSpeech } from './use-speech.js';
 
 
-const UNAVAILABLE_NOTE = 'The speech tools are not offered for this system yet. Install whisper-cli and ffmpeg yourself, or set their paths below.';
+/** What to do on a system the speech tools cannot be downloaded for: provide `whisper-cli` and `ffmpeg` on the host. */
+function unavailableNote(platform: string): string {
+  const install = platform === 'darwin' ? 'run brew install whisper-cpp ffmpeg on the host' : 'install whisper-cli and ffmpeg on the host';
+  return `Speech recognition is not offered for this system yet. To use it, ${install}, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages reach the agents as audio files.`;
+}
 
 function summary(setup: SpeechSetupState, platform: string): string {
   switch (setup.state) {
@@ -20,7 +24,7 @@ function summary(setup: SpeechSetupState, platform: string): string {
     case 'missing':
       return isInstallable(setup)
         ? `Not installed. ARC downloads it to this computer once (${installSize(setup)}).`
-        : UNAVAILABLE_NOTE;
+        : unavailableNote(platform);
     case 'installing':
       return `${stepLabel(setup.part, platform)}.`;
     case 'failed':

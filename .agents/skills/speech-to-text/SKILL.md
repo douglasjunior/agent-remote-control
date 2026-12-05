@@ -51,8 +51,8 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
   `unavailable` otherwise. Replacing the tools archive swaps `bin/` as a whole, which removes the CUDA files, so `cuda()`
   offers the backend again (the warm-up that ends that run records the CPU meanwhile).
 - **A platform with no entry in `SPEECH_TOOLS`** has no downloadable tools part: the part is reported `available: false`
-  ("not offered for this system yet") and the setup installs the others. Binaries from the settings or the `PATH`
-  still make the tools part present.
+  ("not offered for this system yet") and so are the model and encoder (`available: false`, 0 bytes): the model would download and still not
+  run, so nothing downloads and the install run reports "not offered for this system yet". Binaries from the settings or the `PATH` make the tools part present.
 
 ### Downloads constant
 
@@ -137,7 +137,7 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
   (`missing` with something to download, `installing`, `failed`); otherwise it records at once. When the state becomes
   `ready` with the dialog open, the dialog closes and recording starts. "Not now" records anyway. A closed dialog leaves
   a `SpeechRing` on the button while installing.
-- Settings › Speech (`SpeechSettingsPanel`): state, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
+- Settings › Speech (`SpeechSettingsPanel`): while no part is available it says speech recognition is not offered for this system yet and how to provide the tools (`brew install whisper-cpp ffmpeg` on `darwin`, else install `whisper-cli` and `ffmpeg`, or set `STT_WHISPER_BIN` and `STT_FFMPEG_BIN`) and offers no Install; the microphone then records and attaches the audio at once. State, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
   "Use the NVIDIA GPU (download about 600 MB)" while `cuda.state` is `offered` (sends `speech.install { cuda: true }`)
   and the model select, whose choice sends `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of
   the section. `stepLabel(step, platform)` words the progress ("Preparing speech recognition for this Mac" for the

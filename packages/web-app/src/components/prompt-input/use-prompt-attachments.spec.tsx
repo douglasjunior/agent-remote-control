@@ -1,5 +1,6 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import { BYTES_PER_MB, MAX_ATTACHMENTS, MAX_UPLOAD_MB, UPLOAD_CHUNK_BYTES } from '@agent-remote-control/protocol/limits';
+import { rs } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { UploadLimits } from '../../connection/connection-context.js';
@@ -42,11 +43,11 @@ type Api = ReturnType<typeof usePromptAttachments>;
 
 const LIMITS: UploadLimits = { maxBytes: 2.5 * BYTES_PER_MB, maxAttachments: 4 };
 
-function setup(conversationId: string | null = 'c1', limits: UploadLimits | null = LIMITS) {
+function setup(conversationId: string | null = 'c1', limits: UploadLimits | null = LIMITS, createConversation?: () => Promise<string>) {
   const connection = new UploadingConnection();
   const api: { current: Api } = { current: undefined as unknown as Api };
   function Harness() {
-    api.current = usePromptAttachments(connection, conversationId, limits);
+    api.current = usePromptAttachments(connection, conversationId, limits, createConversation);
     return (
       <div data-testid="drop" {...api.current.dropHandlers} onPaste={api.current.onPaste}>
         {api.current.items.map(item => <span key={item.id}>{`${item.name}:${item.status}${item.error ? `:${item.error}` : ''}`}</span>)}
@@ -72,6 +73,42 @@ describe('usePromptAttachments', () => {
     expect(api.current.enabled).toBe(false);
     expect(api.current.items).toEqual([]);
     expect(connection.sent).toEqual([]);
+  });
+
+  it('should create the conversation once, when the first file is added, and upload every file to it', async () => {
+    const createConversation = rs.fn(async () => 'draft');
+    const { api, add, settle, sent } = setup(null, LIMITS, createConversation);
+
+    expect(api.current.enabled).toBe(true);
+    await add(file('a.txt'));
+    await add(file('b.txt'));
+    await settle();
+
+    expect(createConversation).toHaveBeenCalledTimes(2);
+    expect(sent('upload.start')).toEqual([
+      expect.objectContaining({ conversationId: 'draft', name: 'a.txt' }),
+      expect.objectContaining({ conversationId: 'draft', name: 'b.txt' }),
+    ]);
+    expect(api.current.ready).toHaveLength(2);
+  });
+
+  it('should mark the file as failed when the conversation cannot be created', async () => {
+    const { api, add, settle } = setup(null, LIMITS, () => Promise.reject(new Error('Connection lost')));
+
+    await add(file('a.txt'));
+    await settle();
+
+    expect(screen.getByText('a.txt:error:Connection lost')).toBeInTheDocument();
+    expect(api.current.ready).toEqual([]);
+  });
+
+  it('should not create a conversation for a file that is too large', async () => {
+    const createConversation = rs.fn(async () => 'draft');
+    const { add } = setup(null, { maxBytes: 1, maxAttachments: 4 }, createConversation);
+
+    await add(file('a.txt'));
+
+    expect(createConversation).not.toHaveBeenCalled();
   });
 
   it('should upload each added file and expose the stored attachments', async () => {

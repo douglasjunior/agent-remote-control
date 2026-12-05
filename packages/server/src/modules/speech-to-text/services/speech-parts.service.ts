@@ -70,7 +70,8 @@ export class SpeechPartsService {
 
   /**
    * The parts speech recognition lacks for `model`, with the download size of each; a part this system has nothing to
-   * download for is `available: false`.
+   * download for is `available: false`. While the tools are missing and not offered, the model and encoder are not
+   * offered either: they would download and still not run.
    */
   missing(model = this.modelName()): SpeechMissingPart[] {
     const missing: SpeechMissingPart[] = [];
@@ -86,7 +87,8 @@ export class SpeechPartsService {
     if (offer && this.catalog.encoderOffered() && !this.files.exists(this.encoderDirectory(model))) {
       missing.push({ part: 'encoder', bytes: offer.encoderBytes, available: true });
     }
-    return missing;
+    const toolsNotOffered = missing.some(item => item.part === 'tools' && !item.available);
+    return toolsNotOffered ? missing.map(item => ({ ...item, bytes: 0, available: false })) : missing;
   }
 
   private resolve(setting: 'STT_WHISPER_BIN' | 'STT_FFMPEG_BIN', name: SpeechExecutable): string | null {

@@ -43,7 +43,7 @@ export function HostsHomePage({ store = new KnownHostStore(), create = createHos
               ? (
                 <p className="rounded-xl bg-card px-4 py-4 text-sm text-muted-foreground ring-1 ring-foreground/10">
                   This browser has not opened a computer yet. Open the link your server prints at startup, or scan its QR code
-                  from Settings, Advanced, Remote access, and it appears here.
+                  from Settings, Network, Remote access, and it appears here.
                 </p>
               )
               : (

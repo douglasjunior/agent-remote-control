@@ -18,9 +18,11 @@ export type PromptInputState = ReturnType<typeof usePromptInput>;
  * `PromptInput` so an owner that outlives the field keeps it, because the feed unmounts its off-screen rows and a
  * recording or an upload must survive that.
  */
-export function usePromptInput({ conversationId, initialText = '', disabled = false, onSubmit }: {
-  /** The conversation attachments upload to; `null` writes a message before its conversation exists, without attachments. */
+export function usePromptInput({ conversationId, createConversation, initialText = '', disabled = false, onSubmit }: {
+  /** The conversation attachments upload to; `null` writes a message before its conversation exists. */
   readonly conversationId: string | null;
+  /** Makes the conversation the first attachment uploads to, when `conversationId` is `null`; without it there are no attachments. */
+  readonly createConversation?: () => Promise<string>;
   readonly initialText?: string;
   readonly disabled?: boolean;
   readonly onSubmit: (text: string, attachments: readonly Attachment[]) => void;
@@ -28,7 +30,7 @@ export function usePromptInput({ conversationId, initialText = '', disabled = fa
   const { connection, uploadLimits } = useConnection();
   const [text, setText] = useState(initialText);
   const history = usePromptHistory(connection, setText);
-  const attachments = usePromptAttachments(connection, conversationId, uploadLimits);
+  const attachments = usePromptAttachments(connection, conversationId, uploadLimits, createConversation);
   const recorder = useVoiceRecorder();
   const microphones = useMicrophones();
   const { start: startRecording } = recorder;

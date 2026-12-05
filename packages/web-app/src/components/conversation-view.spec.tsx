@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 
 import { audioInput, FakeMediaDevices } from '../test/fake-media-devices.js';
-import { AT, openConversation, renderApp, userEntry } from '../test/render-app.js';
+import { AT, openConversation, renderApp, roleProfiles, userEntry } from '../test/render-app.js';
 
 
 describe('ConversationView', () => {
@@ -112,6 +112,15 @@ describe('ConversationView', () => {
     expect(screen.getByText('fyi')).toBeInTheDocument();
     expect(screen.getByText('careful')).toBeInTheDocument();
     expect(screen.getByText('bad')).toBeInTheDocument();
+  });
+
+  it('should hide the not-configured warning once the conversation is configured', () => {
+    const warning = { id: 'not-configured', at: AT, type: 'notice' as const, level: 'warning' as const, text: 'Choose an agent, model and effort for this conversation before sending messages.' };
+    const { connection } = openConversation({ configured: false, entries: [warning] });
+    expect(screen.getByText(/Choose an agent, model and effort/)).toBeInTheDocument();
+
+    act(() => connection.emitEvent({ type: 'profiles', conversationId: 'c1', configured: true, profiles: roleProfiles, customized: false }));
+    expect(screen.queryByText(/Choose an agent, model and effort/)).not.toBeInTheDocument();
   });
 
   it('should show what a working agent does in its delegation row and keep its steps inside', async () => {

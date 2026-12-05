@@ -1,5 +1,5 @@
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
@@ -45,9 +45,8 @@ describe('HomePage', () => {
 
     expect(screen.getByRole('heading', { name: 'What should your squad build today?' })).toBeInTheDocument();
     expect(field()).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Attach' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Record audio' })).not.toBeInTheDocument();
-    expect(screen.getByText('Attachments and audio are available once the conversation starts.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Attach' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Record audio' })).toBeEnabled();
   });
 
   it('should ask for the squads once connected', () => {
@@ -161,7 +160,7 @@ describe('HomePage', () => {
       expect(sentOf(app, 'message.send')).toHaveLength(1);
     });
 
-    it('should send at once and apply nothing for Custom', async () => {
+    it('should send once configured and apply nothing for Custom', async () => {
       const app = openHome();
       await app.user.click(screen.getByRole('combobox', { name: 'Squad' }));
       await app.user.click(await screen.findByRole('option', { name: 'Custom (inherit)' }));
@@ -169,17 +168,75 @@ describe('HomePage', () => {
 
       created(app);
       expect(sentOf(app, 'squads.apply')).toEqual([]);
-      expect(sentOf(app, 'message.send')).toEqual([{ type: 'message.send', conversationId: 'new', text: 'Just do it' }]);
+      expect(sentOf(app, 'profiles.get')).toContainEqual({ type: 'profiles.get', conversationId: 'new' });
+      expect(sentOf(app, 'message.send')).toEqual([]);
       expect(app.router.state.location.pathname).toBe('/c/new');
+
+      emit(app, { type: 'profiles', conversationId: 'new', configured: true, profiles: roleProfiles, customized: false });
+      expect(sentOf(app, 'message.send')).toEqual([{ type: 'message.send', conversationId: 'new', text: 'Just do it' }]);
     });
 
-    it('should send at once without squads', async () => {
+    it('should keep the first message until the conversation is configured, and open the settings meanwhile', async () => {
       const app = openHome([]);
-      await app.user.type(field(), 'Hello{Enter}');
-
+      await app.user.type(field(), 'reply ok{Enter}');
       created(app);
-      expect(sentOf(app, 'squads.apply')).toEqual([]);
+
+      emit(app, { type: 'profiles', conversationId: 'new', configured: false, profiles: roleProfiles, customized: false });
+      expect(sentOf(app, 'message.send')).toEqual([]);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+      emit(app, { type: 'profiles', conversationId: 'other', configured: true, profiles: roleProfiles, customized: false });
+      expect(sentOf(app, 'message.send')).toEqual([]);
+
+      emit(app, { type: 'profiles', conversationId: 'new', configured: true, profiles: roleProfiles, customized: false });
+      expect(sentOf(app, 'message.send')).toEqual([{ type: 'message.send', conversationId: 'new', text: 'reply ok' }]);
+
+      emit(app, { type: 'profiles', conversationId: 'new', configured: true, profiles: roleProfiles, customized: false });
       expect(sentOf(app, 'message.send')).toHaveLength(1);
+    });
+
+    it('should upload the first attachments to a conversation made for them and send them with the first message', async () => {
+      const app = openHome([]);
+      const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      fireEvent.change(picker, { target: { files: [new File(['data'], 'notes.txt')] } });
+
+      await waitFor(() => expect(sentOf(app, 'conversation.create')).toHaveLength(1));
+      created(app);
+      const start = (await waitFor(() => {
+        const found = sentOf(app, 'upload.start');
+        expect(found).toHaveLength(1);
+        return found[0];
+      })) as { uploadId: string; conversationId: string };
+      expect(start.conversationId).toBe('new');
+      expect(app.router.state.location.pathname).toBe('/');
+      emit(app, { type: 'upload.ready', uploadId: start.uploadId });
+      await waitFor(() => expect(sentOf(app, 'upload.chunk')).toHaveLength(1));
+      emit(app, { type: 'upload.ack', uploadId: start.uploadId, index: 0 });
+      await waitFor(() => expect(sentOf(app, 'upload.finish')).toHaveLength(1));
+      const attachment = { path: '.arc-uploads/new/notes.txt', name: 'notes.txt' };
+      emit(app, { type: 'upload.done', uploadId: start.uploadId, attachment });
+
+      await app.user.type(field(), 'Read this{Enter}');
+      expect(sentOf(app, 'conversation.create')).toHaveLength(1);
+      expect(sentOf(app, 'message.send')).toEqual([]);
+      expect(app.router.state.location.pathname).toBe('/c/new');
+
+      emit(app, { type: 'profiles', conversationId: 'new', configured: true, profiles: roleProfiles, customized: false });
+      expect(sentOf(app, 'message.send')).toEqual([{ type: 'message.send', conversationId: 'new', text: 'Read this', attachments: [attachment] }]);
+    });
+
+    it('should mark an attachment as failed when the connection is lost, and try again once it is back', async () => {
+      const app = openHome([]);
+      act(() => app.connection.emitStatus('closed'));
+      const picker = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      fireEvent.change(picker(), { target: { files: [new File(['data'], 'notes.txt')] } });
+
+      expect(await screen.findByText(/Connection lost/)).toBeInTheDocument();
+      expect(sentOf(app, 'conversation.create')).toEqual([]);
+
+      act(() => app.connection.emitStatus('open'));
+      fireEvent.change(picker(), { target: { files: [new File(['data'], 'again.txt')] } });
+      await waitFor(() => expect(sentOf(app, 'conversation.create')).toHaveLength(1));
     });
 
     it('should report a squad that could not be applied and send the message anyway', async () => {

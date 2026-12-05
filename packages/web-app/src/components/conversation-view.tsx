@@ -1,3 +1,4 @@
+import { NOT_CONFIGURED_NOTICE_ID } from '@agent-remote-control/protocol/conversation-entry';
 import { MonitorPlay, PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
@@ -174,7 +175,10 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   };
 
   const running = view.state !== 'idle';
-  const entries = useMemo(() => view.entryIds.map(id => view.entries[id]), [view.entryIds, view.entries]);
+  const entries = useMemo(
+    () => view.entryIds.filter(id => !(view.configured && id === NOT_CONFIGURED_NOTICE_ID)).map(id => view.entries[id]),
+    [view.entryIds, view.entries, view.configured],
+  );
   const earlier = useEarlierEntries(conversationId, view);
   const questionIds = useMemo(() => openQuestions(entries).map(({ id }) => id), [entries]);
   const team = useMemo(() => deriveTeam(entries, running, view.interrupted), [entries, running, view.interrupted]);

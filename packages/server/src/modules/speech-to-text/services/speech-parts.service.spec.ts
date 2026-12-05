@@ -65,6 +65,14 @@ describe('SpeechPartsService', () => {
     expect(parts(speechCatalogOf({ tools: undefined })).missing()[0]).toEqual({ part: 'tools', bytes: 0, available: false });
   });
 
+  it('should offer no model download while the tools are missing and not offered', () => {
+    expect(parts(speechCatalogOf({ tools: undefined, encoder: true })).missing()).toEqual([
+      { part: 'tools', bytes: 0, available: false },
+      { part: 'model', bytes: 0, available: false },
+      { part: 'encoder', bytes: 0, available: false },
+    ]);
+  });
+
   it('should be complete with the binaries from the settings or the PATH and the model file', () => {
     settings.set('STT_WHISPER_BIN', '/opt/whisper');
     fileSystem.addBinary('ffmpeg');

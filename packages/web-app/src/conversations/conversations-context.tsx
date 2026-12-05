@@ -1,3 +1,4 @@
+import type { Attachment } from '@agent-remote-control/protocol/attachment';
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode,
 } from 'react';
@@ -12,17 +13,25 @@ import {
 } from './conversations-reducer.js';
 
 
-/** The first message of a conversation created for it: sent to the CEO once the squad, when one is chosen, is applied. */
-export type FirstMessage = { readonly text: string; readonly squadId?: string };
+/** The first message of a conversation created for it: sent to the CEO once the squad, when one is chosen, is applied, else once the conversation is configured. */
+export type FirstMessage = {
+  readonly text: string;
+  readonly attachments?: readonly Attachment[];
+  readonly squadId?: string;
+  /** The conversation `createDraftConversation` made for the attachments; none is created when it is set. */
+  readonly conversationId?: string;
+};
 
-type PendingStart = { readonly prompt: string } | { readonly message: FirstMessage };
+type PendingStart = { readonly prompt: string } | { readonly message: FirstMessage } | { readonly draft: (conversationId: string) => void };
 
 type ConversationsContextValue = {
   readonly state: ConversationsState;
   readonly createConversation: () => void;
   /** Opens a new conversation with `prompt` in its composer, for the user to finish and send. */
   readonly startConversation: (prompt: string) => void;
-  /** Creates a conversation, applies its squad, sends the message and opens it. */
+  /** Creates a conversation that stays on the page, for the attachments of a first message to upload to; rejects while the connection is not open. */
+  readonly createDraftConversation: () => Promise<string>;
+  /** Creates a conversation, or takes the one made by `createDraftConversation`, applies its squad, sends the message and opens it. */
   readonly sendInNewConversation: (message: FirstMessage) => void;
   readonly renameConversation: (conversationId: string, title: string) => void;
   readonly archiveConversation: (conversationId: string, archived: boolean) => void;
@@ -37,10 +46,28 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   const pendingRequests = useRef(new Map<string, PendingStart>());
   /** First messages held back until the squad they ask for is applied: the commands of a connection run concurrently. */
   const awaitingSquad = useRef(new Map<string, FirstMessage>());
+  /** First messages of conversations with no squad, held back until the user configures their agents: the server refuses a message before that. */
+  const awaitingConfiguration = useRef(new Map<string, FirstMessage>());
+
+  /** Holds the first message back until the squad it asks for is applied or, with none, the conversation is configured. */
+  const begin = useCallback((id: string, message: FirstMessage) => {
+    if (message.squadId === undefined) {
+      awaitingConfiguration.current.set(id, message);
+      connection.send({ type: 'profiles.get', conversationId: id });
+    } else {
+      awaitingSquad.current.set(id, message);
+      connection.send({ type: 'squads.apply', conversationId: id, squadId: message.squadId });
+    }
+  }, [connection]);
 
   useEffect(() => {
-    const sendMessage = (conversationId: string, { text }: FirstMessage) => {
-      connection.send({ type: 'message.send', conversationId, text });
+    const sendMessage = (conversationId: string, { text, attachments }: FirstMessage) => {
+      connection.send({
+        type: 'message.send',
+        conversationId,
+        text,
+        ...(attachments && attachments.length > 0 && { attachments: [...attachments] }),
+      });
     };
     const release = (conversationId: string) => {
       const message = awaitingSquad.current.get(conversationId);
@@ -59,16 +86,20 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
         }
         pendingRequests.current.delete(event.requestId);
         const { id } = event.conversation;
+        if ('draft' in start) {
+          start.draft(id);
+          return;
+        }
         if ('message' in start) {
-          if (start.message.squadId === undefined) {
-            sendMessage(id, start.message);
-          } else {
-            awaitingSquad.current.set(id, start.message);
-            connection.send({ type: 'squads.apply', conversationId: id, squadId: start.message.squadId });
-          }
+          begin(id, start.message);
         }
         void navigate(`/c/${id}`, 'prompt' in start && start.prompt ? { state: { prompt: start.prompt } } : undefined);
       } else if (event.type === 'profiles') {
+        const configuring = awaitingConfiguration.current.get(event.conversationId);
+        if (configuring && event.configured) {
+          awaitingConfiguration.current.delete(event.conversationId);
+          sendMessage(event.conversationId, configuring);
+        }
         const waiting = awaitingSquad.current.get(event.conversationId);
         if (waiting && event.appliedSquad?.id === waiting.squadId) {
           release(event.conversationId);
@@ -78,7 +109,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
         release(event.conversationId);
       }
     });
-  }, [connection, navigate]);
+  }, [connection, navigate, begin]);
 
   useEffect(() => {
     if (status === 'open') {
@@ -92,11 +123,26 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
     connection.send({ type: 'conversation.create', requestId });
   }, [connection]);
 
+  const createDraftConversation = useCallback(() => new Promise<string>((resolve, reject) => {
+    if (status !== 'open') {
+      reject(new Error('Connection lost'));
+      return;
+    }
+    const requestId = randomId();
+    pendingRequests.current.set(requestId, { draft: resolve });
+    connection.send({ type: 'conversation.create', requestId });
+  }), [connection, status]);
+
   const sendInNewConversation = useCallback((message: FirstMessage) => {
+    if (message.conversationId !== undefined) {
+      begin(message.conversationId, message);
+      void navigate(`/c/${message.conversationId}`);
+      return;
+    }
     const requestId = randomId();
     pendingRequests.current.set(requestId, { message });
     connection.send({ type: 'conversation.create', requestId });
-  }, [connection]);
+  }, [connection, navigate, begin]);
 
   const createConversation = useCallback(() => startConversation(''), [startConversation]);
 
@@ -109,8 +155,8 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   }, [connection]);
 
   const value = useMemo(
-    () => ({ state, createConversation, startConversation, sendInNewConversation, renameConversation, archiveConversation }),
-    [state, createConversation, startConversation, sendInNewConversation, renameConversation, archiveConversation],
+    () => ({ state, createConversation, startConversation, createDraftConversation, sendInNewConversation, renameConversation, archiveConversation }),
+    [state, createConversation, startConversation, createDraftConversation, sendInNewConversation, renameConversation, archiveConversation],
   );
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import type { Attachment } from '@agent-remote-control/protocol/attachment';
+import { NOT_CONFIGURED_NOTICE_ID } from '@agent-remote-control/protocol/conversation-entry';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import type { TurnAttachment } from '../../orchestrator/models/turn-attachment.model.js';
@@ -47,7 +48,7 @@ export class SendConversationMessageUseCase {
     let turnId: string | undefined;
     try {
       if (!await this.isConfigured(conversationId)) {
-        await this.events.publishEntry(conversationId, this.entries.notice('warning', NOT_CONFIGURED_NOTICE));
+        await this.events.publishEntry(conversationId, { ...this.entries.notice('warning', NOT_CONFIGURED_NOTICE), id: NOT_CONFIGURED_NOTICE_ID });
         return;
       }
       const maxAttachments = this.uploadLimits.maxAttachments;

@@ -94,7 +94,7 @@ describe('ShareDialog', () => {
     expect(screen.getByText('https://arc.example.com/i/0123456789abcdef0123/c/c1#fp=AAAA&token=secret')).toBeInTheDocument();
   });
 
-  it('should explain how to turn remote access on and lead to the advanced settings', async () => {
+  it('should explain how to turn remote access on and lead to the network settings', async () => {
     const user = userEvent.setup();
     const { connection, router } = renderApp('/');
     await openDialog(user);
@@ -102,9 +102,9 @@ describe('ShareDialog', () => {
 
     expect(screen.getByText(/Remote access is off/)).toBeInTheDocument();
     expect(screen.queryByRole('img', QR)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Settings, Advanced' }));
+    await user.click(screen.getByRole('link', { name: 'Settings, Network' }));
 
-    expect(router.state.location.pathname).toBe('/settings/advanced');
+    expect(router.state.location.pathname).toBe('/settings/network');
     expect(screen.queryByRole('dialog', { name: 'Open on another device' })).not.toBeInTheDocument();
   });
 });

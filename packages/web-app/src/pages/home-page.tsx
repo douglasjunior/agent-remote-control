@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { AgentMark } from '../components/agent/agent-mark.js';
@@ -21,7 +21,7 @@ import { useConversations } from '../conversations/conversations-context.js';
  */
 export function HomePage() {
   const { status } = useConnection();
-  const { sendInNewConversation } = useConversations();
+  const { sendInNewConversation, createDraftConversation } = useConversations();
   const { conversationListVisible, showConversations } = useAppOutlet();
   const location = useLocation();
   const squads = useSquads();
@@ -35,13 +35,35 @@ export function HomePage() {
       setStarting(false);
     }
   }
+  /** The conversation made for the first attachment, which the first message then takes instead of creating one. */
+  const draft = useRef<Promise<string> | null>(null);
+  const attachmentsConversation = useCallback(() => {
+    draft.current ??= createDraftConversation().catch((error: unknown) => {
+      draft.current = null;
+      throw error;
+    });
+    return draft.current;
+  }, [createDraftConversation]);
   const squadId = squads === null ? CUSTOM_SQUAD : resolveSquad(squads, choice);
   const input = usePromptInput({
     conversationId: null,
+    createConversation: attachmentsConversation,
     disabled: status !== 'open' || starting,
-    onSubmit: (text) => {
+    onSubmit: (text, attachments) => {
       setStarting(true);
-      sendInNewConversation({ text, ...(squadId !== CUSTOM_SQUAD && { squadId }) });
+      const pending = draft.current;
+      draft.current = null;
+      const send = (conversationId?: string) => sendInNewConversation({
+        text,
+        ...(attachments.length > 0 && { attachments }),
+        ...(squadId !== CUSTOM_SQUAD && { squadId }),
+        ...(conversationId !== undefined && { conversationId }),
+      });
+      if (pending) {
+        void pending.then(send);
+      } else {
+        send();
+      }
     },
   });
   const focusRequest = homeFocusRequest(location.state);
@@ -75,7 +97,6 @@ export function HomePage() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {squads !== null && squads.length > 0 && <SquadPicker squads={squads} value={squadId} onChange={setChoice} />}
             <NewProjectButton />
-            <p className="text-xs text-muted-foreground @md:ml-auto">Attachments and audio are available once the conversation starts.</p>
           </div>
         </div>
         <RecentConversations onSeeAll={conversationListVisible ? undefined : showConversations} />

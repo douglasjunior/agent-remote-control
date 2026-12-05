@@ -53,10 +53,21 @@ describe('the Speech section of the settings', () => {
   });
 
   it('should say when the tools are not offered for this system yet, with nothing to install', () => {
-    speak({ state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 });
+    speak(
+      { state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }, { part: 'model', bytes: 0, available: false }], bytes: 0 },
+      { platform: 'darwin' },
+    );
 
     expect(screen.getByText(/not offered for this system yet/)).toBeInTheDocument();
+    expect(screen.getByText(/brew install whisper-cpp ffmpeg/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument();
+  });
+
+  it('should tell other systems to install the tools or set their paths', () => {
+    speak({ state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 }, { platform: 'linux' });
+
+    expect(screen.getByText(/install whisper-cli and ffmpeg on the host/)).toBeInTheDocument();
+    expect(screen.getByText(/STT_WHISPER_BIN and STT_FFMPEG_BIN/)).toBeInTheDocument();
   });
 
   it('should show the progress of the setup, with "Cancel"', async () => {

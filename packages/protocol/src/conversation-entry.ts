@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { attachmentSchema } from './attachment.js';
 
 
+/** The id of the warning recorded when a message arrives before the conversation has its agents; the web hides it once they are configured. */
+export const NOT_CONFIGURED_NOTICE_ID = 'not-configured';
+
 const entryBase = { id: z.string(), at: z.iso.datetime() };
 
 const agentInfoSchema = z.object({

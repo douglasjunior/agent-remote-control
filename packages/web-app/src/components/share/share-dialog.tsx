@@ -66,8 +66,8 @@ function ShareDialogBody({ onNavigate }: { readonly onNavigate: () => void }) {
       <p className="text-sm leading-snug text-muted-foreground">
         Remote access is off. Turn it on and set the address of a signaling server (REMOTE_URL) in
         {' '}
-        <Link to={settingsPath('advanced')} state={settingsState(location)} onClick={onNavigate} className="font-medium text-foreground underline underline-offset-2">
-          Settings, Advanced
+        <Link to={settingsPath('network')} state={settingsState(location)} onClick={onNavigate} className="font-medium text-foreground underline underline-offset-2">
+          Settings, Network
         </Link>
         {' '}
         to get a code here.

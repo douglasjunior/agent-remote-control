@@ -199,7 +199,7 @@ describe('SendConversationMessageUseCase', () => {
 
       await useCase.execute('web-1', 'hello');
 
-      expect(entries()).toEqual([expect.objectContaining({ type: 'notice', level: 'warning', text: expect.stringContaining('Choose an agent') })]);
+      expect(entries()).toEqual([expect.objectContaining({ id: 'not-configured', type: 'notice', level: 'warning', text: expect.stringContaining('Choose an agent') })]);
       expect(agentTurn.turnRequests).toHaveLength(0);
       expect(states()).toEqual([]);
     });
