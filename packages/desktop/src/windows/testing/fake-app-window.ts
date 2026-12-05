@@ -4,6 +4,7 @@ import { IGuardedContents, NavigationEvent, WindowOpenDetails } from '../navigat
 
 export class FakeAppWindow implements IAppWindow {
   loaded: string[] = [];
+  navigated: string[] = [];
   actions: string[] = [];
   minimized = false;
   focused = false;
@@ -40,6 +41,10 @@ export class FakeAppWindow implements IAppWindow {
 
   url() {
     return this.currentUrl;
+  }
+
+  async navigateTo(path: string) {
+    this.navigated.push(path);
   }
 
   show() {

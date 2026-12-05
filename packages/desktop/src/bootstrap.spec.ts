@@ -71,6 +71,7 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   const calls: string[] = [];
   const shown: { address: ServerAddress; path?: string }[] = [];
   const followed: ServerAddress[] = [];
+  let forgotten = 0;
   const sent: unknown[] = [];
   const opened: string[] = [];
   const notified: unknown[] = [];
@@ -118,6 +119,9 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
       follow: async (address) => {
         followed.push(address);
       },
+      forget: () => {
+        forgotten++;
+      },
     },
     dialogs,
     notifications: { notify: message => notified.push(message) },
@@ -129,7 +133,7 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, sent, opened, notified, fatal, busyPorts, timers,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, forgotten: () => forgotten, sent, opened, notified, fatal, busyPorts, timers,
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -312,13 +316,26 @@ describe('Bootstrap server events', () => {
     await rs.waitFor(() => expect(fatal).toHaveLength(1));
   });
 
+  it('should drop the port setting watchdog when the app closes', async () => {
+    const { bootstrap, emit, timers, calls } = create({ port: 4317 });
+    await emit({ type: 'portInUse', port: 4317 });
+    expect(timers.pending.size).toBe(1);
+
+    bootstrap.close();
+    bootstrap.close();
+
+    expect(timers.pending.size).toBe(0);
+    expect(calls).not.toContain('restart');
+  });
+
   it('should show the splash window and forget the address when the server crashes', async () => {
-    const { bootstrap, emit, states, shown, followed } = create({ port: 4317 });
+    const { bootstrap, emit, states, shown, followed, forgotten } = create({ port: 4317 });
     await emit(READY);
 
     await emit({ type: 'down' });
     await bootstrap.openWindow();
 
+    expect(forgotten()).toBe(1);
     expect(states).toEqual([{ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' }]);
     expect(shown).toHaveLength(1);
     await emit({ ...READY, port: 4500 });
@@ -326,7 +343,7 @@ describe('Bootstrap server events', () => {
   });
 
   it('should forget the address when the server keeps failing', async () => {
-    const { bootstrap, emit, answers, shown, timers } = create({ port: 4317 });
+    const { bootstrap, emit, answers, shown, timers, forgotten } = create({ port: 4317 });
     answers.push('try-again');
     await emit(READY);
     await emit({ type: 'portInUse', port: 4317 });
@@ -334,6 +351,7 @@ describe('Bootstrap server events', () => {
     await emit({ type: 'failed' });
     await bootstrap.openWindow();
 
+    expect(forgotten()).toBe(1);
     expect(shown).toHaveLength(1);
     expect(timers.pending.size).toBe(0);
   });
@@ -370,6 +388,7 @@ describe('Bootstrap server events', () => {
         throw new Error('no window');
       },
       follow: async () => undefined,
+      forget: () => undefined,
     };
 
     await emit(READY);

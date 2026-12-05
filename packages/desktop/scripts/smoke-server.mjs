@@ -28,7 +28,7 @@ await runSmoke({
     removeDir: path => rm(path, { recursive: true, force: true }),
     exists: path => access(path).then(() => true, () => false),
     start: (command, args, options) => {
-      const child = spawn(command, args, { ...options, env: { ...process.env, ...options.env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      const child = spawn(command, args, { ...options, env: { ...process.env, ...options.env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
       let output = '';
       for (const stream of [child.stdout, child.stderr]) {
         stream.setEncoding('utf8').on('data', (chunk) => {
@@ -43,9 +43,28 @@ await runSmoke({
         exited,
         output: () => output,
         stop: async () => {
-          child.kill();
-          await Promise.race([exited, sleep(5_000)]);
-          child.kill('SIGKILL');
+          const signal = (name) => {
+            try {
+              // The server's children share its process group on POSIX.
+              if (process.platform === 'win32') {
+                child.kill(name);
+              } else {
+                process.kill(-child.pid, name);
+              }
+            } catch {
+              // The process is already gone.
+            }
+          };
+          signal('SIGTERM');
+          const timer = new AbortController();
+          const exitedInTime = await Promise.race([
+            exited.then(() => true),
+            sleep(5_000, undefined, { signal: timer.signal }).then(() => false, () => true),
+          ]);
+          timer.abort();
+          if (!exitedInTime) {
+            signal('SIGKILL');
+          }
         },
       };
     },

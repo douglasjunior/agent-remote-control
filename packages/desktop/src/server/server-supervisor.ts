@@ -111,14 +111,12 @@ export class ServerSupervisor {
       this.options.timers.clear(this.retryTimer);
       this.retryTimer = undefined;
     }
-    const child = this.child;
-    if (!child) {
-      return;
+    if (!this.stopping && this.child) {
+      this.stopping = this.shutDown(this.child).finally(() => {
+        this.stopping = undefined;
+        this.shuttingDown = false;
+      });
     }
-    this.stopping ??= this.shutDown(child).finally(() => {
-      this.stopping = undefined;
-      this.shuttingDown = false;
-    });
     await this.stopping;
   }
 

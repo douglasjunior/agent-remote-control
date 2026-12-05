@@ -4,7 +4,7 @@ import { FakeServerLauncher, ManualTimers } from './testing/fake-server-process.
 
 const READY = { type: 'ready', port: 4317, token: 'tok', wayIn: {} };
 
-function create(options: { exitsOnShutdown?: boolean; killsAfterExit?: boolean } = {}) {
+function create(options: { exitsOnShutdown?: boolean; killsAfterExit?: boolean; killGate?: Promise<void> } = {}) {
   const launcher = new FakeServerLauncher();
   launcher.exitsOnShutdown = options.exitsOnShutdown ?? true;
   const timers = new ManualTimers();
@@ -18,6 +18,7 @@ function create(options: { exitsOnShutdown?: boolean; killsAfterExit?: boolean }
     output: { write: (source, chunk) => written.push(`${source}:${chunk}`), hide: secret => hidden.push(secret) },
     killTree: async (pid) => {
       killed.push(pid);
+      await options.killGate;
     },
     timers,
     killsAfterExit: options.killsAfterExit,
@@ -285,6 +286,29 @@ describe('ServerSupervisor', () => {
 
     expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
     expect(killed).toEqual([100]);
+  });
+
+  it('should wait for a shutdown that is still ending the tree', async () => {
+    let release: () => void = () => undefined;
+    const { supervisor } = create({
+      killGate: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    supervisor.start();
+    const restarting = supervisor.restart();
+    await rs.waitFor(() => expect(supervisor['child']).toBeUndefined());
+    let closed = false;
+
+    const closing = supervisor.close().then(() => {
+      closed = true;
+    });
+    await Promise.resolve();
+    expect(closed).toBe(false);
+    release();
+    await Promise.all([restarting, closing]);
+
+    expect(closed).toBe(true);
   });
 
   it('should do nothing when closed without a server', async () => {

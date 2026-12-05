@@ -22,7 +22,7 @@ export type BootstrapDependencies = {
   ports: PortPicker;
   supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'send' | 'subscribe'>;
   splash: Pick<SplashWindow, 'ask' | 'show' | 'hide'>;
-  mainWindow: Pick<MainWindow, 'show' | 'follow'>;
+  mainWindow: Pick<MainWindow, 'show' | 'follow' | 'forget'>;
   dialogs: IDesktopDialogs;
   notifications: Pick<Notifications, 'notify'>;
   output: { last(): string[] };
@@ -64,6 +64,11 @@ export class Bootstrap {
         await this.deps.mainWindow.show(this.address, path);
       }
     });
+  }
+
+  /** Drops the timer that would restart the server, as the app quits. */
+  close(): void {
+    this.clearWatchdog();
   }
 
   openProjectsFolder(): void {
@@ -198,6 +203,7 @@ export class Bootstrap {
 
   private forgetAddress(): void {
     this.address = undefined;
+    this.deps.mainWindow.forget();
     this.clearWatchdog();
   }
 

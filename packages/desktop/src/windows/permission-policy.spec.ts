@@ -21,6 +21,17 @@ describe('PermissionPolicy', () => {
     expect(policy.allows({ permission: 'media', requestingUrl: APP, mediaTypes })).toBe(false);
   });
 
+  it.each([['audio'], ['unknown'], [undefined]])('should pass a media check for the microphone or an unspecified one (%s)', (mediaType) => {
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: ORIGIN, mediaType })).toBe(true);
+  });
+
+  it('should deny a media check for the camera or from another origin, and decide other checks like requests', () => {
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: ORIGIN, mediaType: 'video' })).toBe(false);
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: 'https://example.com', mediaType: 'audio' })).toBe(false);
+    expect(policy.allowsCheck({ permission: 'notifications', requestingUrl: ORIGIN })).toBe(true);
+    expect(policy.allowsCheck({ permission: 'geolocation', requestingUrl: ORIGIN })).toBe(false);
+  });
+
   it.each(['geolocation', 'clipboard-read', 'midi', 'openExternal', 'fullscreen'])('should deny %s', (permission) => {
     expect(policy.allows({ permission, requestingUrl: APP })).toBe(false);
   });

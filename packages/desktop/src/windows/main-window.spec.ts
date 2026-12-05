@@ -55,7 +55,41 @@ describe('MainWindow', () => {
 
     expect(windows).toHaveLength(1);
     expect(windows[0].actions).toEqual(['show', 'focus', 'restore', 'show', 'focus']);
+    expect(windows[0].navigated).toEqual(['/c/1']);
+  });
+
+  it('should move a page of the server to the path inside the web app, without loading the token again', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show(ADDRESS);
+
+    await mainWindow.show(ADDRESS, '/c/1');
+    await mainWindow.show(ADDRESS);
+
+    expect(windows[0].loaded).toHaveLength(1);
+    expect(windows[0].navigated).toEqual(['/c/1']);
+  });
+
+  it('should load the token again when the window shows no page of the server', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show(ADDRESS);
+    windows[0].currentUrl = 'about:blank';
+
+    await mainWindow.show(ADDRESS, '/c/1');
+
+    expect(windows[0].loaded.at(-1)).toBe('http://127.0.0.1:4317/c/1#token=a%20b%2Fc');
+    expect(windows[0].navigated).toEqual([]);
+  });
+
+  it('should load the token again after forgetting the server', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show(ADDRESS);
+
+    mainWindow.forget();
+    expect(mainWindow.serverOrigin).toBeUndefined();
+    await mainWindow.show(ADDRESS, '/c/1');
+
     expect(windows[0].loaded).toHaveLength(2);
+    expect(mainWindow.serverOrigin).toBe('http://127.0.0.1:4317');
   });
 
   it('should make a new window after the last one closed', async () => {
@@ -117,6 +151,16 @@ describe('MainWindow.showsConversation', () => {
 
     expect(mainWindow.showsConversation('c 1')).toBe(true);
     expect(mainWindow.showsConversation('c2')).toBe(false);
+  });
+
+  it('should say yes for a sub-path of the conversation and no for a longer id', async () => {
+    const mainWindow = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = 'http://127.0.0.1:4317/c/c1/files';
+    });
+
+    expect(mainWindow.showsConversation('c1')).toBe(true);
+    expect(mainWindow.showsConversation('c')).toBe(false);
   });
 
   it('should say no when the window is not focused, is minimized or shows another page', async () => {

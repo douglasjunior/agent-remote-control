@@ -25,6 +25,8 @@ export interface IAppWindow {
   isFocused(): boolean;
   /** The address the page shows now, which follows the web app's own navigation. */
   url(): string;
+  /** Moves the page to `path` through the web app's own router, without a reload. */
+  navigateTo(path: string): Promise<void>;
   onClosed(listener: () => void): void;
 }
 
@@ -51,22 +53,40 @@ export class MainWindow {
     return this.origin;
   }
 
-  /** Shows the window on `path` of the server, signed in. */
-  async show(address: ServerAddress, path = '/'): Promise<void> {
-    this.origin = `http://127.0.0.1:${address.port}`;
+  /** Forgets the origin when the server is gone, since another program may take its port. */
+  forget(): void {
+    this.origin = undefined;
+  }
+
+  /**
+   * Shows the window on `path` of the server, signed in. A page already on the server's origin keeps its state and moves
+   * to `path` inside the web app; only a window with no page of the server loads the address with the token.
+   */
+  async show(address: ServerAddress, path?: string): Promise<void> {
+    await this.present(address, path, false);
+  }
+
+  private async present(address: ServerAddress, path: string | undefined, reload: boolean): Promise<void> {
+    const origin = `http://127.0.0.1:${address.port}`;
     const window = this.window ?? this.create();
+    const showsServer = !reload && this.origin === origin && this.isOnOrigin(window.url());
+    this.origin = origin;
     if (window.isMinimized()) {
       window.restore();
     }
     window.show();
     window.focus();
-    await window.loadURL(this.urlOf(address, path));
+    if (!showsServer) {
+      await window.loadURL(this.urlOf(address, path ?? '/'));
+    } else if (path !== undefined) {
+      await window.navigateTo(path);
+    }
   }
 
   /** Loads the page again when the server restarted, so the window follows its new port and token. */
   async follow(address: ServerAddress): Promise<void> {
     if (this.window) {
-      await this.show(address);
+      await this.present(address, undefined, true);
     }
   }
 
@@ -76,7 +96,13 @@ export class MainWindow {
     if (!window || window.isMinimized() || !window.isFocused() || !URL.canParse(window.url())) {
       return false;
     }
-    return new URL(window.url()).pathname === `/c/${encodeURIComponent(conversationId)}`;
+    const conversation = `/c/${encodeURIComponent(conversationId)}`;
+    const { pathname } = new URL(window.url());
+    return pathname === conversation || pathname.startsWith(`${conversation}/`);
+  }
+
+  private isOnOrigin(url: string): boolean {
+    return URL.canParse(url) && new URL(url).origin === this.origin;
   }
 
   private create(): IAppWindow {

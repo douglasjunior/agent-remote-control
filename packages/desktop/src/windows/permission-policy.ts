@@ -6,6 +6,14 @@ export type PermissionRequest = {
   mediaTypes?: readonly string[];
 };
 
+export type PermissionCheck = {
+  permission: string;
+  /** The origin of the page or frame that is checked. */
+  requestingUrl: string;
+  /** What a `media` check is about; Chromium leaves it unset or `unknown` when the check does not say. */
+  mediaType?: string;
+};
+
 /**
  * The permissions the window grants: the microphone (the composer's voice input) and notifications, and only to the web
  * app of the server. Every other permission, and any other page or frame such as the preview, is denied.
@@ -22,5 +30,14 @@ export class PermissionPolicy {
       return mediaTypes?.length === 1 && mediaTypes[0] === 'audio';
     }
     return permission === 'notifications';
+  }
+
+  /** A check asks about one kind of media at a time: the microphone, or an unspecified one, passes; the camera does not. */
+  allowsCheck({ permission, requestingUrl, mediaType }: PermissionCheck): boolean {
+    if (permission !== 'media') {
+      return this.allows({ permission, requestingUrl });
+    }
+    const forMicrophone = mediaType === undefined || mediaType === 'unknown' || mediaType === 'audio';
+    return forMicrophone && this.allows({ permission, requestingUrl, mediaTypes: ['audio'] });
   }
 }

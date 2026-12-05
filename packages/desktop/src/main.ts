@@ -144,7 +144,10 @@ function start() {
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
-  const shutdown = new Shutdown(() => supervisor.close(), () => app.exit(0));
+  const shutdown = new Shutdown(async () => {
+    bootstrap?.close();
+    await supervisor.close();
+  }, () => app.exit(0));
   app.on('before-quit', event => shutdown.handleBeforeQuit(event));
 
   const updates = new AppUpdateWorkflow({
@@ -181,8 +184,7 @@ function start() {
       }));
     });
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
-      const mediaType = (details as { mediaType?: string }).mediaType;
-      return permissions.allows({ permission, requestingUrl: requestingOrigin, mediaTypes: mediaType ? [mediaType] : undefined });
+      return permissions.allowsCheck({ permission, requestingUrl: requestingOrigin, mediaType: (details as { mediaType?: string }).mediaType });
     });
     const tray = createAppTray();
     updates.subscribe((state) => {
@@ -226,6 +228,9 @@ function createMainBrowserWindow(): IAppWindow {
     isMinimized: () => window.isMinimized(),
     isFocused: () => window.isFocused(),
     url: () => window.webContents.getURL(),
+    navigateTo: path => window.webContents.executeJavaScript(
+      `history.pushState(null, '', ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent('popstate'));`,
+    ).then(() => undefined),
     onClosed: listener => window.on('closed', listener),
   };
 }
