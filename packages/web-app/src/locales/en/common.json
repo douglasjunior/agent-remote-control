@@ -1,0 +1,29 @@
+{
+  "language": {
+    "label": "Interface language",
+    "description": "The language of menus, buttons and messages on this device.",
+    "alignAgents": "Write to me in {{language}} too",
+    "alignAgentsHint": "Agents currently write to you in {{current}}."
+  },
+  "actions": {
+    "add": "Add",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "copy": "Copy",
+    "copied": "Copied",
+    "delete": "Delete",
+    "done": "Done",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "no": "No",
+    "open": "Open",
+    "remove": "Remove",
+    "retry": "Try again",
+    "save": "Save",
+    "saving": "Saving…",
+    "search": "Search",
+    "yes": "Yes"
+  }
+}

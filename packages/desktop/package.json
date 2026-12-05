@@ -17,6 +17,7 @@
   "dependencies": {
     "@agent-remote-control/protocol": "workspace:*",
     "electron-updater": "^6.8.11",
+    "i18next": "^27.2.11",
     "zod": "^4.6.5"
   },
   "devDependencies": {

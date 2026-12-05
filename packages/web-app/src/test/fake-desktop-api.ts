@@ -6,6 +6,8 @@ export type FakeDesktopApi = IArcDesktopApi & {
   readonly opened: string[];
   readonly connected: number;
   readonly actions: DesktopStartupAction[];
+  /** The languages saved through `setLanguage`. */
+  readonly languages: string[];
   /** The folders the dialog is opened at, and the answer of the next one. */
   readonly folderRequests: string[];
   nextFolder: string | null;
@@ -16,10 +18,11 @@ export type FakeDesktopApi = IArcDesktopApi & {
 };
 
 /** A desktop bridge that keeps its state in memory and lets a spec push the events the main process would. */
-export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState } = {}): FakeDesktopApi {
+export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string | null } = {}): FakeDesktopApi {
   let address = initial.address === undefined ? { url: 'ws://127.0.0.1:4317', token: 'desktop-token' } : initial.address;
   let update: DesktopUpdateState = initial.update ?? { kind: 'none' };
   let startup: DesktopStartupState = initial.startup ?? { kind: 'ready' };
+  let language = initial.language ?? null;
   const startupListeners = new Set<(state: DesktopStartupState) => void>();
   const addressListeners = new Set<(address: DesktopAddress | null) => void>();
   const navigateListeners = new Set<(path: string) => void>();
@@ -34,6 +37,12 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     opened: [] as string[],
     connected: 0,
     actions: [] as DesktopStartupAction[],
+    languages: [] as string[],
+    language: () => language,
+    setLanguage: (next: string) => {
+      language = next;
+      api.languages.push(next);
+    },
     folderRequests: [] as string[],
     nextFolder: null as string | null,
     chooseFolder: async (startAt: string) => {

@@ -18,6 +18,8 @@ export const DESKTOP_STARTUP_ACTION_CHANNEL = 'desktop:startup-action';
 /** Invoked by the renderer: opens the folder dialog and answers with the folder chosen, or `null`. */
 export const DESKTOP_CHOOSE_FOLDER_CHANNEL = 'desktop:choose-folder';
 export const DESKTOP_CONNECTED_CHANNEL = 'desktop:connected';
+/** Sent by the renderer when the person chooses the language of the interface. */
+export const DESKTOP_LANGUAGE_CHANNEL = 'desktop:language';
 /** Sent by the development menu: the renderer flips `arc:react-grab-disabled` and reloads. */
 export const DESKTOP_TOGGLE_REACT_GRAB_CHANNEL = 'desktop:toggle-react-grab';
 
@@ -52,6 +54,8 @@ export type DesktopInit = {
   readonly address: DesktopAddress | null;
   readonly update: DesktopUpdateState;
   readonly startup: DesktopStartupState;
+  /** The language the person chose (`en`, `pt` or `es`), or `null` while the system's language applies. */
+  readonly language: string | null;
 };
 
 export interface IArcDesktopApi {
@@ -76,4 +80,8 @@ export interface IArcDesktopApi {
   chooseFolder(startAt: string): Promise<string | null>;
   /** Tells the app the connection to the server is authenticated, which its log records. */
   reportConnected(): void;
+  /** The language the person chose, or `null` while the system's language applies. */
+  language(): string | null;
+  /** Saves the language of the interface; the tray, the menu and the native notifications follow it. */
+  setLanguage(language: string): void;
 }

@@ -2,12 +2,17 @@ import { afterEach, expect } from '@rstest/core';
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 
+import { initializeI18n } from '../i18n/i18n.js';
+
 
 expect.extend(jestDomMatchers);
+
+initializeI18n('en');
 
 
 afterEach(() => {
   cleanup();
+  initializeI18n('en');
 });
 
 class ResizeObserverStub {
