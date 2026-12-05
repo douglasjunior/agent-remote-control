@@ -41,10 +41,10 @@ RUN git clone --depth 1 --branch "$WHISPER_CPP_VERSION" https://github.com/ggml-
   && cmake -B build -DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
   && cmake --build build --config Release -j --target whisper-cli
 
-# Final stage that runs the application. Codex comes with the application dependencies; Claude
-# Code (linked from the SDK binary), Copilot, Cursor, Antigravity and OpenCode are made available at startup
-# by the entrypoint according to ARC_AGENTS. Cursor and Antigravity ship glibc binaries, hence
-# a Debian base.
+# Final stage that runs the application. The agent CLIs (Claude Code, Codex, Copilot, Cursor,
+# Antigravity and OpenCode) are installed at startup by the entrypoint according to ARC_AGENTS. Cursor
+# and Antigravity ship glibc binaries, hence a Debian base. The dependencies' own bin folders are
+# not on the PATH, so no CLI that an ACP bridge brings along is taken for the user's.
 FROM base AS runner
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg git gh openssh-client \
@@ -57,7 +57,7 @@ ENV NODE_ENV=production \
   WEB_STATIC_DIR=/app/packages/web/dist \
   STT_WHISPER_BIN=/usr/local/bin/whisper-cli \
   STT_FFMPEG_BIN=/usr/bin/ffmpeg \
-  PATH=/home/node/.local/bin:/app/node_modules/.bin:/app/node_modules/.pnpm/node_modules/.bin:$PATH
+  PATH=/home/node/.local/bin:$PATH
 
 COPY --chown=node:node --from=prod-deps /deploy/node_modules ./node_modules
 COPY --chown=node:node --from=prod-deps /deploy/package.json ./packages/server/package.json

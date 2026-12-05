@@ -24,7 +24,7 @@ agent-remote-control/
 │       ├── src/                    # NestJS application source code
 │       │   ├── modules/                    # Vertical modules segregated by domain
 │       │   │   ├── access-token/           # The access token of the web channel, local and remote alike
-│       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the detection of the agent CLIs on the PATH (IAgentAvailabilityPort)
+│       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the resolution of the agent CLIs on the machine (IAgentCliResolverPort) and their availability list
 │       │   │   ├── agent-definitions/      # Agent catalog (CEO, GIT_OPS, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, DEVELOPER, CODE_REVIEWER, QA, IT_SUPPORT), their access to the board, prompts, skills and registry
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the one-time import of legacy JSON files

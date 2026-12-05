@@ -10,6 +10,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { CopilotAdapter } from './copilot.adapter.js';
 
@@ -19,12 +20,12 @@ rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
 function buildAdapter() {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CopilotAdapter(runner), spawn };
+  return { adapter: new CopilotAdapter(new StubAgentCliResolver({ copilot: '/usr/bin/copilot' }), runner), spawn };
 }
 
 function buildAdapterWithRunner() {
   const { runner } = createProcessRunnerMock();
-  return { runner, adapter: new CopilotAdapter(runner) };
+  return { runner, adapter: new CopilotAdapter(new StubAgentCliResolver({ copilot: '/usr/bin/copilot' }), runner) };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -69,8 +70,17 @@ describe('CopilotAdapter', () => {
       await adapter.connect();
 
       const { command, args } = spawnCall(spawn);
-      expect(command).toBe('copilot');
+      expect(command).toBe('/usr/bin/copilot');
       expect(args).toEqual(['--acp', '--stdio']);
+    });
+
+    it('should not start the CLI when GitHub Copilot is not installed', async () => {
+      const { runner, spawn } = createProcessRunnerMock();
+
+      await expect(new CopilotAdapter(new StubAgentCliResolver(), runner).connect()).rejects.toThrow(
+        'GitHub Copilot is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
 
     it('should run outside the host application directory with piped stdio', async () => {

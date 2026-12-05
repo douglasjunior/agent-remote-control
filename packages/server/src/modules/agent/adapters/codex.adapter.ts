@@ -3,10 +3,9 @@ import type { ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
-import { missingCliError } from '../utils/missing-cli-error.util.js';
 
 import {
   AbstractAcpAdapter,
@@ -44,12 +43,12 @@ export class CodexAdapter extends AbstractAcpAdapter {
   readonly agentName = 'codex';
 
   constructor(
-    @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   /**
@@ -61,7 +60,7 @@ export class CodexAdapter extends AbstractAcpAdapter {
     try {
       const cwd = tmpdir();
       const env = this.buildAgentEnv(cwd);
-      const codexPath = env.CODEX_PATH || this.fileSystem.resolveInPath('codex');
+      const codexPath = this.cliResolver.resolve(this.agentName);
       if (!codexPath) {
         return undefined;
       }
@@ -191,8 +190,8 @@ export class CodexAdapter extends AbstractAcpAdapter {
 
   /**
    * The bridge ignores command-line arguments and reads its options from the environment. `CODEX_PATH` makes it run
-   * the user's `codex`: one set in the environment, else the one on the `PATH`. Without either the agent does not
-   * start, since the bridge would run the binary of its own dependencies, which the desktop app does not ship.
+   * the user's `codex`. Without a CLI the agent does not start, because the bridge would run the binary of its own
+   * dependencies, which the desktop app does not ship.
    */
   private buildCodexEnv(cwd: string): NodeJS.ProcessEnv {
     const env = this.buildAgentEnv(cwd);
@@ -200,11 +199,7 @@ export class CodexAdapter extends AbstractAcpAdapter {
       'skills.max_context_tokens': SKILL_LISTING_TOKEN_BUDGET,
       ...this.parseUserConfig(env.CODEX_CONFIG),
     });
-    const codexPath = env.CODEX_PATH || this.fileSystem.resolveInPath('codex');
-    if (!codexPath) {
-      throw missingCliError('codex');
-    }
-    env.CODEX_PATH = codexPath;
+    env.CODEX_PATH = this.requireCli();
     return env;
   }
 

@@ -1,14 +1,11 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
-import { resolveCmdShim } from '../utils/cmd-shim.util.js';
-import { missingCliError } from '../utils/missing-cli-error.util.js';
 
 import {
   AbstractAcpAdapter,
@@ -44,12 +41,12 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   readonly agentName = 'claude';
 
   constructor(
-    @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   override async getQuota(): Promise<AgentQuota | undefined> {
@@ -189,20 +186,16 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   }
 
   /**
-   * `CLAUDE_CODE_EXECUTABLE` makes the Claude Agent SDK run the user's `claude`: one set in the environment, else the
-   * one on the `PATH`. Without either the agent does not start, since the SDK would run the binary of its own
-   * dependencies, which the desktop app does not ship. The SDK runs the path directly, so an npm `.cmd` shim on
-   * Windows gives way to the script it points to.
+   * `CLAUDE_CODE_EXECUTABLE` makes the Claude Agent SDK run the user's `claude`. One inherited from the server's
+   * environment is replaced, since a Claude Code session that started the server exports its own. Without a CLI the
+   * agent does not start, because the SDK would run the binary of its own dependencies, which the desktop app does
+   * not ship.
    */
   private buildClaudeEnv(cwd: string): NodeJS.ProcessEnv {
     const env = this.buildAgentEnv(cwd);
     env.SLASH_COMMAND_TOOL_CHAR_BUDGET = SKILL_LISTING_CHAR_BUDGET;
     env.CLAUDE_CODE_ARTIFACT = ARTIFACT_ENABLED;
-    const claudePath = env.CLAUDE_CODE_EXECUTABLE || this.fileSystem.resolveInPath('claude');
-    if (!claudePath) {
-      throw missingCliError('claude');
-    }
-    env.CLAUDE_CODE_EXECUTABLE = resolveCmdShim(claudePath, file => readFileSync(file, 'utf8'));
+    env.CLAUDE_CODE_EXECUTABLE = this.requireCli();
     return env;
   }
 }

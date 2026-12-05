@@ -182,7 +182,7 @@ A device can get a notification when an agent asks you a question, a turn ends, 
 | **Google Antigravity** | `agy` | Native ACP mode (`agy acp`) | Log in from the web interface or with `/agent-auth` |
 | **OpenCode** | `opencode` | Native ACP mode (`opencode acp`) | Works with its free and local models without a login |
 
-You only need one of them. An agent is listed only when its command is on the `PATH` (including Claude Code and Codex, whose adapters ship with the dependencies). The bot lists the available agents on the first message and you can switch at any time with `/agent`; an agent installed while the bot runs shows up on the next listing.
+You only need one of them. An agent is listed only when its command is on the `PATH` (the app installs none: each agent is installed with its vendor's instructions, linked from Settings › Agents). The bot lists the available agents on the first message and you can switch at any time with `/agent`; an agent installed while the bot runs shows up on the next listing.
 
 ## 👥 Meet the Team
 
@@ -299,8 +299,8 @@ sequenceDiagram
 - **pnpm**: the repository pins its version in the `packageManager` field, so `corepack enable` is enough.
 - **Git** installed and configured
 - At least one agent installed and authenticated, with its command on the `PATH` (an agent without it is not offered):
-  - **Claude Code CLI** (`claude` on the `PATH`, installed and authenticated by the user). The official ACP adapter `@agentclientprotocol/claude-agent-acp` ships with the dependencies and uses the `claude` from the `PATH`; when it is missing, it falls back to the binary bundled in the Claude Agent SDK. Claude Code sessions load the user's settings (`~/.claude/settings.json`, `CLAUDE.md`, hooks and skills) and run in `bypassPermissions` mode, which Claude Code refuses when the process runs as `root` without `IS_SANDBOX=1`;
-  - **OpenAI Codex CLI** (`codex` on the `PATH`, authenticated with `codex login`). The ACP adapter `@agentclientprotocol/codex-acp` ships with the dependencies; sessions run in full-access mode, with no approval requests and no sandbox;
+  - **Claude Code CLI** (`claude` on the `PATH`, installed and authenticated by the user). The official ACP adapter `@agentclientprotocol/claude-agent-acp` ships with the dependencies and always runs the `claude` the server finds on the machine, never a binary bundled with an npm dependency. Claude Code sessions load the user's settings (`~/.claude/settings.json`, `CLAUDE.md`, hooks and skills) and run in `bypassPermissions` mode, which Claude Code refuses when the process runs as `root` without `IS_SANDBOX=1`;
+  - **OpenAI Codex CLI** (`codex` on the `PATH`, authenticated with `codex login`). The ACP adapter `@agentclientprotocol/codex-acp` ships with the dependencies and runs the `codex` the server finds (`CODEX_PATH` first, then the `PATH`); sessions run in full-access mode, with no approval requests and no sandbox;
   - **GitHub Copilot CLI** (`copilot` on the `PATH`, authenticated with `copilot login`). Sessions run with tool autonomy (`allow_all`) enabled;
   - **Cursor CLI** (`cursor-agent` or `agent` on the `PATH`, authenticated with `cursor-agent login`). Sessions run without interactive approvals and without a sandbox;
   - **Google Antigravity CLI** (`agy` on the `PATH`);
@@ -336,7 +336,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `PARALLEL_DEVELOPERS` | Lets the CEO run one developer on each of several tasks at the same time, every one in its own task folder; otherwise a conversation runs one developer. Each extra developer costs tokens and can conflict with the others when it merges | Local machine configuration | `false` | Yes |
 | `AGENT_MCP_ENABLED` | Gives each agent whose CLI takes an HTTP MCP server the board and the skills as tools it calls during its turn, served at `/mcp` on `PORT` and open only to a credential the server hands that agent while it works. `false` leaves every agent on the requests it writes as tags in its answers, which also work with the tools on, for when an agent CLI misbehaves with MCP | Local machine configuration | `true` | Yes |
 | `AGENT_CLI_CREDENTIAL_STORE` | Where the agent CLIs that support it keep their login (`file`, `keychain`, ...); empty lets each CLI choose | Local machine configuration | *(each CLI's own)* | Yes (on restart) |
-| `CODEX_PATH` / `CODEX_CONFIG` | Path of the Codex ACP adapter, and a JSON object of Codex options for every Codex session | Local machine configuration | *(on the `PATH`)* / *(none)* | Yes (on restart) |
+| `CODEX_PATH` / `CODEX_CONFIG` | Path of the Codex CLI, and a JSON object of Codex options for every Codex session | Local machine configuration | *(on the `PATH`)* / *(none)* | Yes (on restart) |
 | `CURSOR_API_ENDPOINT` / `CURSOR_AUTH_TOKEN` | Cursor API the Cursor agent calls, and a token used in place of the Cursor CLI's login | Local machine configuration | *(Cursor's own)* | Yes (on restart) |
 | `AGENT_AUTH_ENABLED` | Enables logging the agent CLIs in from the web interface and `/agent-auth` on Discord. The login runs the CLI on the host and hands its login link to whoever asks, so keep it disabled when you do not trust everyone who can reach the bot or the web access token | Local machine configuration | `true` | Yes |
 | `AGENT_AUTH_LOGIN_TIMEOUT_MS` | Time (ms) after which a login that was not finished in the browser is stopped | Local machine configuration | `900000` | Yes |
@@ -354,7 +354,6 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `PORT` | Port for the NestJS HTTP server | Local machine configuration | `3000` | Yes (on restart) |
 | `HOST` | Address the server listens on: `0.0.0.0` (every interface) or `127.0.0.1` (this machine only, with no LAN link in the banner) | Local machine configuration | `0.0.0.0` | Yes (on restart) |
 | `ARC_ENV_FILE` | The env file the server reads: unset, the repository root's `.env`; empty, none; a path, that file | Local machine configuration | *(the root `.env`)* | Read-only |
-| `AGENT_TOOLS_DIR` | Folder the agent CLIs are installed into from Settings › Agents and by `install-agents.js`; its executables come first on the `PATH` | Local machine configuration | `DATA_DIR/agents` | Read-only |
 | `ARC_TOOLCHAIN_DIR` | Folder whose `bin/` the server puts first on its `PATH` and on the `PATH` of every process it starts; the desktop app sets it to its bundled Node.js | Local machine configuration | *(unset)* | Read-only |
 | `WEB_ENABLED` / `WEB_ACCESS_TOKEN` / `WEB_ALLOWED_ORIGINS` | Web interface settings; see [Web interface](#-web-interface) | Local machine configuration | `true` / *(generated)* / *(same origin only)* | `WEB_ENABLED` and `WEB_ACCESS_TOKEN`: Yes (on restart); `WEB_ALLOWED_ORIGINS`: Yes |
 | `WEB_UPLOAD_MAX_MB` / `WEB_MAX_ATTACHMENTS` | Largest attachment (MB, up to `1024`) and attachments per message (up to `100`) of the web interface | Local machine configuration | `10` / `10` | Yes |
@@ -367,8 +366,8 @@ Every release is published to Docker Hub as [`douglasjunior/agent-remote-control
 
 **Agent CLIs**
 
-- **OpenAI Codex** is always available: it comes with the application dependencies.
-- **Claude Code**, **GitHub Copilot**, **Cursor**, **Antigravity** and **OpenCode** are made available when the container starts, according to `ARC_AGENTS` (comma-separated: `claude`, `copilot`, `cursor`, `antigravity`, `opencode`). The entrypoint runs `install-agents.js`, the installer of the server's Settings › Agents: Claude Code uses the binary bundled with the dependencies; the others are downloaded by their installers, which fetch the latest version, into `AGENT_TOOLS_DIR` (`/home/node/.local`). An already installed CLI is kept; set `ARC_AGENTS_UPDATE=true` to install it again on startup. Settings › Agents of the web interface also installs, updates and checks again for each agent while the container runs.
+- The image carries no agent CLI. When the container starts, the entrypoint installs the vendor's CLI of each agent listed in `ARC_AGENTS` (comma-separated: `claude`, `codex`, `copilot`, `cursor`, `antigravity`, `opencode`) into `/home/node/.local`: Claude Code with its official installer, Cursor and Antigravity with their install scripts, and Codex, Copilot and OpenCode with `npm install --global`. Each one is the latest version. An already installed CLI is kept; set `ARC_AGENTS_UPDATE=true` to install it again on startup.
+- Settings › Agents of the web interface lists the agents, links to the install instructions of the missing ones and has "Check again" for a CLI installed while the container runs.
 - By default the installation is lost when the container is recreated. To install each CLI only once, mount a volume at `/home/node/.local` (optional; it also keeps the installed versions fixed until you update them).
 
 **Authentication**
@@ -396,7 +395,7 @@ docker run -d --name agent-remote-control \
   --restart unless-stopped \
   -e DISCORD_BOT_TOKEN=your-discord-bot-token-here \
   -e DISCORD_GUILD_ID=your-server-id \
-  -e ARC_AGENTS=claude,copilot,antigravity \
+  -e ARC_AGENTS=claude,codex,copilot,antigravity \
   -e COPILOT_GITHUB_TOKEN="$(gh auth token)" \
   -e GH_TOKEN="$(gh auth token)" \
   -v arc-agents:/home/node/.local \
@@ -456,7 +455,7 @@ services:
     environment:
       DISCORD_BOT_TOKEN: your-discord-bot-token-here
       DISCORD_GUILD_ID: your-server-id
-      ARC_AGENTS: claude,copilot,antigravity
+      ARC_AGENTS: claude,codex,copilot,antigravity
       COPILOT_GITHUB_TOKEN: ${COPILOT_GITHUB_TOKEN}
       GH_TOKEN: ${GH_TOKEN}
       # Rootless Docker only

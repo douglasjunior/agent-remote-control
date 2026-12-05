@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
+import { emitAvailability, emitInstalledStatus, emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
 import { stubClipboard } from '../../test/clipboard.js';
 import { renderApp } from '../../test/render-app.js';
 
@@ -13,24 +13,35 @@ function openAgents() {
 }
 
 describe('AgentLogins', () => {
-  it('should say it is checking until the first answer, and list nothing for an empty one', async () => {
+  it('should say it is checking the login until the first answer, and show no sign-in for an agent without one', () => {
     const { connection } = openAgents();
-    expect(screen.getByText('Checking the agents…')).toBeInTheDocument();
+    emitAvailability(connection, ['claude', true], ['codex', true]);
+    expect(screen.getAllByText('Checking the login…')).toHaveLength(2);
 
-    emitStatus(connection);
+    emitStatus(connection, ['claude', 'authenticated']);
 
-    expect(await screen.findByText('No agent supports login here.')).toBeInTheDocument();
+    expect(screen.queryByText('Checking the login…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Re-authenticate Claude Code' })).toBeInTheDocument();
+    expect(within(screen.getByText('OpenAI Codex', { selector: 'span.truncate' }).closest('li')!).queryByRole('button', { name: /uthenticate/ })).not.toBeInTheDocument();
+  });
+
+  it('should show no sign-in for an agent that is not installed', () => {
+    const { connection } = openAgents();
+    emitAvailability(connection, ['claude', false]);
+    emitStatus(connection, ['claude', 'unauthenticated']);
+
+    expect(screen.queryByRole('button', { name: 'Authenticate Claude Code' })).not.toBeInTheDocument();
   });
 
   it('should list every agent with its state, account and button', () => {
     const { connection } = openAgents();
-    emitStatus(connection, ['claude', 'authenticated', 'me@example.com'], ['codex', 'unauthenticated'], ['cursor', 'unknown']);
+    emitInstalledStatus(connection, ['claude', 'authenticated', 'me@example.com'], ['codex', 'unauthenticated'], ['cursor', 'unknown']);
 
-    const claude = screen.getByText('Claude Code').closest('li')!;
+    const claude = screen.getByText('Claude Code', { selector: 'span.truncate' }).closest('li')!;
     expect(within(claude).getByText('Logged in')).toBeInTheDocument();
     expect(within(claude).getByText('me@example.com')).toBeInTheDocument();
     expect(within(claude).getByRole('button', { name: 'Re-authenticate Claude Code' })).toBeInTheDocument();
-    const codex = screen.getAllByText('OpenAI Codex')[0]!.closest('li')!;
+    const codex = screen.getByText('OpenAI Codex', { selector: 'span.truncate' }).closest('li')!;
     expect(within(codex).getByText('Not logged in')).toBeInTheDocument();
     expect(within(codex).getByRole('button', { name: 'Authenticate OpenAI Codex' })).toBeInTheDocument();
     expect(screen.getAllByText('Unknown').length).toBeGreaterThan(0);
@@ -38,7 +49,7 @@ describe('AgentLogins', () => {
 
   it('should start a login from its button and show the card with link, code and waiting state', async () => {
     const { connection, user } = openAgents();
-    emitStatus(connection, ['claude', 'authenticated']);
+    emitInstalledStatus(connection, ['claude', 'authenticated']);
 
     await user.click(screen.getByRole('button', { name: 'Re-authenticate Claude Code' }));
     expect(sentOfType(connection, 'auth.login')).toEqual([{ type: 'auth.login', agentId: 'claude' }]);
@@ -57,7 +68,7 @@ describe('AgentLogins', () => {
 
   it('should copy the one-time code', async () => {
     const { connection, user } = openAgents();
-    emitStatus(connection, ['claude', 'authenticated']);
+    emitInstalledStatus(connection, ['claude', 'authenticated']);
     const writeText = rs.fn(async () => undefined);
     stubClipboard({ secure: true, writeText });
     await user.click(screen.getByRole('button', { name: 'Re-authenticate Claude Code' }));
@@ -71,7 +82,7 @@ describe('AgentLogins', () => {
 
   it('should say when the one-time code could not be copied', async () => {
     const { connection, user } = openAgents();
-    emitStatus(connection, ['claude', 'authenticated']);
+    emitInstalledStatus(connection, ['claude', 'authenticated']);
     stubClipboard({ secure: false });
     await user.click(screen.getByRole('button', { name: 'Re-authenticate Claude Code' }));
     emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
@@ -84,7 +95,7 @@ describe('AgentLogins', () => {
 
   it('should show the reason a login failed and let the user start again', async () => {
     const { connection, user } = openAgents();
-    emitStatus(connection, ['claude', 'unauthenticated']);
+    emitInstalledStatus(connection, ['claude', 'unauthenticated']);
     emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.');

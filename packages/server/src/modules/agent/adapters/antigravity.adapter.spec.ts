@@ -10,6 +10,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { AntigravityAdapter } from './antigravity.adapter.js';
 
@@ -20,7 +21,7 @@ rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 function buildAdapter(preferredConfig?: { modelId?: string }) {
   const { runner, spawn } = createProcessRunnerMock();
   return {
-    adapter: new AntigravityAdapter(runner, preferredConfig),
+    adapter: new AntigravityAdapter(new StubAgentCliResolver({ agy: '/usr/bin/agy' }), runner, preferredConfig),
     spawn,
     runner,
   };
@@ -61,7 +62,7 @@ describe('AntigravityAdapter', () => {
 
       expect(acpHarness.spawnedProcs).toHaveLength(1);
       expect(spawn).toHaveBeenCalledWith(
-        'agy',
+        '/usr/bin/agy',
         ['acp', '--process-per-session', '--dangerously-skip-permissions'],
         expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] }),
       );
@@ -69,6 +70,15 @@ describe('AntigravityAdapter', () => {
         protocolVersion: 'mock-protocol-version',
         clientCapabilities: { session: { notices: {} } },
       });
+    });
+
+    it('should not start the CLI when Antigravity is not installed', async () => {
+      const { runner, spawn } = createProcessRunnerMock();
+
+      await expect(new AntigravityAdapter(new StubAgentCliResolver(), runner).connect()).rejects.toThrow(
+        'Antigravity is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
 
     it('should support preferredConfig when passed', async () => {

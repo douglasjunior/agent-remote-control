@@ -76,13 +76,14 @@ row, and nothing while the web channel is off.
 - `HOST` (`ServerEnvironmentService.host()`, default `0.0.0.0`) is passed to `app.listen`. `loopbackOnly()` is true for
   `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
 - `IUserPathPort` (`paths` module, `UserPathService`) sets `process.env.PATH`, which every child process inherits:
-  the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows), the user's `PATH`, then the process `PATH`, each folder once (case-insensitive and without the trailing
+  the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows), the user's `PATH`, the process `PATH`, then `~/.local/bin` on macOS and Linux (the native Claude Code installer and the Cursor and Antigravity scripts install there, and a login shell does not always list it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
   slash on Windows). `IUserPathSourcePort` reads the user's `PATH`: `LoginShellPathSourceAdapter` (`$SHELL -ilc env`,
   stdin closed, the last `PATH=` line, `SIGKILL` after 5 s) or `WindowsRegistryPathSourceAdapter` (PowerShell printing
   the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables). A failed read
   keeps the folders already there; simultaneous calls share one read.
 - `main.ts` refreshes the `PATH` before listening. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
-  for a missing agent, which reads again in the background at most once a minute.
+  for a missing agent, which reads again in the background at most once a minute, and `ListAgentAvailabilityUseCase`
+  awaits `refresh()` on "Check again" in Settings › Agents.
 
 ## Testing
 

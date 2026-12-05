@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { IUserPathSourcePort } from '../ports/user-path-source.port.js';
@@ -33,7 +34,7 @@ export class UserPathService implements IUserPathPort {
     this.lastRefresh = Date.now();
     const user = await this.source.read();
     const separator = this.source.windows ? ';' : ':';
-    const folders = [...this.pinned(), ...this.split(user, separator), ...this.split(process.env.PATH, separator)];
+    const folders = [...this.pinned(), ...this.split(user, separator), ...this.split(process.env.PATH, separator), ...this.userBin()];
     const seen = new Set<string>();
     const merged = folders.filter((folder) => {
       const key = this.key(folder);
@@ -54,6 +55,14 @@ export class UserPathService implements IUserPathPort {
   private pinned(): string[] {
     const toolchain = process.env.ARC_TOOLCHAIN_DIR?.trim();
     return toolchain ? [join(toolchain, 'bin'), ...(this.source.windows ? [join(toolchain, 'git', 'cmd')] : [])] : [];
+  }
+
+  /**
+   * The native Claude Code installer and the Cursor and Antigravity scripts install into `~/.local/bin`, which a login
+   * shell does not always list. It comes last, so a CLI the user put earlier on the `PATH` still wins.
+   */
+  private userBin(): string[] {
+    return this.source.windows ? [] : [join(homedir(), '.local', 'bin')];
   }
 
   private split(path: string | null | undefined, separator: string): string[] {

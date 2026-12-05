@@ -12,6 +12,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 import { StubFileSystem } from '../testing/stub-file-system.port.js';
 import { StubProcessRunner } from '../testing/stub-process-runner.port.js';
 
@@ -21,15 +22,9 @@ import { CursorAdapter } from './cursor.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binariesInPath: readonly string[] = []): StubFileSystem {
-  const fileSystem = new StubFileSystem();
-  binariesInPath.forEach(binary => fileSystem.addBinary(binary));
-  return fileSystem;
-}
-
-function buildAdapter(fileSystem: StubFileSystem = fileSystemStub(['cursor-agent'])) {
+function buildAdapter(resolver: StubAgentCliResolver = new StubAgentCliResolver({ cursor: '/usr/bin/cursor-agent' })) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CursorAdapter(fileSystem, runner, new RuntimeSettingsService()), spawn };
+  return { adapter: new CursorAdapter(resolver, new StubFileSystem(), runner, new RuntimeSettingsService()), spawn };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -63,25 +58,18 @@ describe('CursorAdapter', () => {
       await adapter.connect();
 
       const { command, args, options } = spawnCall(spawn);
-      expect(command).toBe('cursor-agent');
+      expect(command).toBe('/usr/bin/cursor-agent');
       expect(args).toEqual(['--force', '--sandbox', 'disabled', '--trust', '--approve-mcps', 'acp']);
       expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     });
 
-    it('should fall back to the agent binary when only it is installed', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub(['agent']));
+    it('should not start the CLI when Cursor is not installed', async () => {
+      const { adapter, spawn } = buildAdapter(new StubAgentCliResolver());
 
-      await adapter.connect();
-
-      expect(spawnCall(spawn).command).toBe('agent');
-    });
-
-    it('should try cursor-agent when no Cursor binary is in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub());
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).command).toBe('cursor-agent');
+      await expect(adapter.connect()).rejects.toThrow(
+        'Cursor is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
 
     it('should withhold host credentials from the agent', async () => {
@@ -181,7 +169,7 @@ describe('CursorAdapter quota', () => {
 
   const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform });
   const respond = (body: unknown, status = 200) => fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
-  const quota = () => new CursorAdapter(fileSystem, runner, new RuntimeSettingsService()).getQuota();
+  const quota = () => new CursorAdapter(new StubAgentCliResolver(), fileSystem, runner, new RuntimeSettingsService()).getQuota();
 
   beforeEach(() => {
     fetchMock = rs.fn();

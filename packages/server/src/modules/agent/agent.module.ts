@@ -5,17 +5,18 @@ import { SettingsModule } from '../settings/settings.module.js';
 
 import { AcpAgentPortFactoryAdapter } from './adapters/acp-agent-port-factory.adapter.js';
 import { CliAgentAuthAdapter } from './adapters/cli-agent-auth.adapter.js';
-import { CliAgentAvailabilityAdapter } from './adapters/cli-agent-availability.adapter.js';
 import { NodeFileSystemAdapter } from './adapters/node-file-system.adapter.js';
 import { NodeProcessRunnerAdapter } from './adapters/node-process-runner.adapter.js';
+import { PathAgentCliResolverAdapter } from './adapters/path-agent-cli-resolver.adapter.js';
 import { IAgentAuthPort } from './ports/agent-auth.port.js';
-import { IAgentAvailabilityPort } from './ports/agent-availability.port.js';
+import { IAgentCliResolverPort } from './ports/agent-cli-resolver.port.js';
 import { IAgentPortFactory } from './ports/agent-port-factory.port.js';
 import { IFileSystemPort } from './ports/file-system.port.js';
 import { IProcessRunnerPort } from './ports/process-runner.port.js';
 import { AgentAuthConfigService } from './services/agent-auth-config.service.js';
 import { CheckRequirementsUseCase } from './use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from './use-cases/install-requirement.use-case.js';
+import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availability.use-case.js';
 
 
 @Module({
@@ -24,9 +25,10 @@ import { InstallRequirementUseCase } from './use-cases/install-requirement.use-c
     AgentAuthConfigService,
     CheckRequirementsUseCase,
     InstallRequirementUseCase,
+    ListAgentAvailabilityUseCase,
     {
-      provide: IAgentAvailabilityPort,
-      useClass: CliAgentAvailabilityAdapter,
+      provide: IAgentCliResolverPort,
+      useClass: PathAgentCliResolverAdapter,
     },
     {
       provide: IAgentAuthPort,
@@ -45,6 +47,6 @@ import { InstallRequirementUseCase } from './use-cases/install-requirement.use-c
       useClass: NodeFileSystemAdapter,
     },
   ],
-  exports: [IAgentAuthPort, IAgentAvailabilityPort, IAgentPortFactory, IProcessRunnerPort, IFileSystemPort, CheckRequirementsUseCase, InstallRequirementUseCase],
+  exports: [IAgentAuthPort, IAgentPortFactory, IProcessRunnerPort, IFileSystemPort, CheckRequirementsUseCase, InstallRequirementUseCase, ListAgentAvailabilityUseCase],
 })
 export class AgentModule {}

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
-import { emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
+import { emitInstalledStatus as emitStatus, emitLogin, sentOfType } from '../../test/auth-fixtures.js';
 import type { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { renderApp } from '../../test/render-app.js';
 

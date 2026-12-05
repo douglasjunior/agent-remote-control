@@ -12,6 +12,7 @@ describe('UserPathService', () => {
   beforeEach(() => {
     rs.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
     rs.stubEnv('ARC_TOOLCHAIN_DIR', '');
+    rs.stubEnv('HOME', '/home/me');
   });
 
   afterEach(() => {
@@ -29,12 +30,28 @@ describe('UserPathService', () => {
     expect(process.env.PATH).toBe([join('/app/toolchain', 'bin'), '/opt/homebrew/bin', '/usr/bin', '/home/me/.local/bin', '/bin'].join(':'));
   });
 
-  it('should keep the process PATH when the read fails', async () => {
+  it('should put ~/.local/bin last on macOS and Linux when no earlier folder has it', async () => {
+    rs.stubEnv('PATH', '/usr/bin:/bin');
+
+    await create(new StubUserPathSource(['/opt/homebrew/bin'])).refresh();
+
+    expect(process.env.PATH).toBe('/opt/homebrew/bin:/usr/bin:/bin:/home/me/.local/bin');
+  });
+
+  it('should keep ~/.local/bin where the user\'s PATH has it, so a CLI the user put earlier still wins', async () => {
+    rs.stubEnv('PATH', '/usr/bin:/home/me/.local/bin');
+
+    await create(new StubUserPathSource(['/home/me/.local/bin:/opt/homebrew/bin'])).refresh();
+
+    expect(process.env.PATH).toBe('/home/me/.local/bin:/opt/homebrew/bin:/usr/bin');
+  });
+
+  it('should keep the process PATH, with ~/.local/bin last, when the read fails', async () => {
     rs.stubEnv('PATH', '/usr/bin');
 
     await create(new StubUserPathSource([null])).refresh();
 
-    expect(process.env.PATH).toBe('/usr/bin');
+    expect(process.env.PATH).toBe('/usr/bin:/home/me/.local/bin');
   });
 
   it('should compare folders on Windows case-insensitively, without the trailing slash, and pin MinGit', async () => {

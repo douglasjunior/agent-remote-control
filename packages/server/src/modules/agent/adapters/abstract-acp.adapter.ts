@@ -18,9 +18,12 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 
+import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AgentStreamDemux } from '../demux/agent-stream-demux.js';
+import type { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import {
   AgentAuthRequiredError,
+  AgentCliMissingError,
   PromptCancelledError,
   type AgentActivity,
   type AgentConfig,
@@ -110,8 +113,20 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
 
   readonly keepsSessionDirectory: boolean = false;
 
-  constructor(preferredConfig: AgentConfig = {}) {
+  constructor(
+    protected readonly cliResolver: IAgentCliResolverPort,
+    preferredConfig: AgentConfig = {},
+  ) {
     this.preferredConfig = preferredConfig;
+  }
+
+  /** The path of this agent's CLI; without one nothing is spawned. */
+  protected requireCli(): string {
+    const path = this.cliResolver.resolve(this.agentName);
+    if (!path) {
+      throw new AgentCliMissingError(AGENT_CLIS[this.agentName]!.displayName);
+    }
+    return path;
   }
 
   async getLastRoundUsage(): Promise<AgentUsage | undefined> {
@@ -248,9 +263,12 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       );
       this.connection = connection;
     } catch (err) {
-      const missingBinary = this.missingBinaryError ?? (this.isMissingBinaryError(err) ? err : null);
-      const error = missingBinary
-        ? this.buildMissingBinaryError(missingBinary)
+      if (err instanceof AgentCliMissingError) {
+        this.releaseTransport();
+        throw err;
+      }
+      const error = this.missingBinaryError
+        ? this.buildMissingBinaryError(this.missingBinaryError)
         : this.buildTransportError(err, 'connect');
       this.releaseTransport();
       throw error;

@@ -114,6 +114,14 @@ export class AgentAuthRequiredError extends Error {
   }
 }
 
+/** The agent's CLI does not resolve on this machine, so nothing was spawned. */
+export class AgentCliMissingError extends Error {
+  constructor(displayName: string) {
+    super(`${displayName} is not installed on this computer. Install it, then press Check again in Settings › Agents.`);
+    this.name = 'AgentCliMissingError';
+  }
+}
+
 export interface IAgentPort {
   readonly agentName: string;
   readonly lastAgentMessage: string;

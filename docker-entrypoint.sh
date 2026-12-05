@@ -1,8 +1,8 @@
 #!/bin/sh
-# Makes the agent CLIs listed in ARC_AGENTS (comma-separated: claude, copilot, cursor,
-# antigravity, opencode) available in ~/.local, then starts the application. An already available CLI is
-# kept unless ARC_AGENTS_UPDATE=true. It also installs speech recognition (the model) when
-# STT_PROVIDER is whisper-cpp.
+# Installs the vendor's CLI of each agent listed in ARC_AGENTS (comma-separated: claude, codex,
+# copilot, cursor, antigravity, opencode) into ~/.local, then starts the application. An already
+# available CLI is kept unless ARC_AGENTS_UPDATE=true. It also installs speech recognition (the model)
+# when STT_PROVIDER is whisper-cpp.
 
 install_agent() {
   binary="$1"
@@ -18,7 +18,8 @@ install_agent() {
 
 for agent in $(echo "$ARC_AGENTS" | tr ',' ' '); do
   case "$agent" in
-    claude) install_agent claude sh -c 'for binary in /app/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude /app/node_modules/.pnpm/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude; do [ -x "$binary" ] && ln -sf "$binary" "$HOME/.local/bin/claude" && exit 0; done; exit 1' ;;
+    claude) install_agent claude bash -o pipefail -c 'curl -fsSL https://claude.ai/install.sh | bash' ;;
+    codex) install_agent codex npm install --global --prefix "$HOME/.local" @openai/codex ;;
     copilot) install_agent copilot npm install --global --prefix "$HOME/.local" @github/copilot ;;
     cursor) install_agent cursor-agent bash -o pipefail -c 'curl -fsSL https://cursor.com/install | bash' ;;
     antigravity) install_agent agy bash -o pipefail -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' ;;

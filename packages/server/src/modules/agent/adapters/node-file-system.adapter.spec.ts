@@ -14,9 +14,13 @@ function enoent(): NodeJS.ErrnoException {
 
 rs.mock('node:fs', () => ({
   accessSync: rs.fn(),
+  closeSync: rs.fn(),
   constants: { R_OK: 4 },
   existsSync: rs.fn(),
+  openSync: rs.fn(),
   readdirSync: rs.fn(),
+  readFileSync: rs.fn(),
+  readSync: rs.fn(),
   statSync: rs.fn(),
   watch: rs.fn(),
 }));
@@ -33,7 +37,7 @@ rs.mock('node:os', () => ({
   homedir: rs.fn(() => '/home/user'),
 }));
 
-const { accessSync, existsSync, readdirSync, statSync, watch } =
+const { accessSync, closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, watch } =
   await import('node:fs');
 const { chmod, mkdir, readFile, rm, writeFile } = await import('node:fs/promises');
 const { homedir } = await import('node:os');
@@ -458,6 +462,69 @@ describe('NodeFileSystemAdapter', () => {
 
       expect(await adapter.readText('/forbidden.md')).toBeNull();
       expect(debugSpy).toHaveBeenCalledWith('read_text_failed: /forbidden.md');
+    });
+  });
+
+  describe('readTextSync', () => {
+    it('should return the text content of the file', () => {
+      rs.mocked(readFileSync).mockReturnValueOnce('@echo off\n');
+
+      expect(new NodeFileSystemAdapter().readTextSync('/npm/claude.cmd')).toBe('@echo off\n');
+      expect(readFileSync).toHaveBeenCalledWith('/npm/claude.cmd', 'utf-8');
+    });
+
+    it('should return null without logging when the file does not exist (ENOENT)', () => {
+      rs.mocked(readFileSync).mockImplementationOnce(() => {
+        throw enoent();
+      });
+
+      expect(new NodeFileSystemAdapter().readTextSync('/missing.cmd')).toBeNull();
+      expect(debugSpy).not.toHaveBeenCalled();
+    });
+
+    it('should return null and log when the read fails for another reason', () => {
+      rs.mocked(readFileSync).mockImplementationOnce(() => {
+        throw new Error('EACCES');
+      });
+
+      expect(new NodeFileSystemAdapter().readTextSync('/forbidden.cmd')).toBeNull();
+      expect(debugSpy).toHaveBeenCalledWith('read_text_sync_failed: /forbidden.cmd');
+    });
+  });
+
+  describe('readFileStart', () => {
+    it('should return only the bytes the read filled and close the file', () => {
+      rs.mocked(openSync).mockReturnValueOnce(7);
+      rs.mocked(readSync).mockImplementationOnce((_descriptor, buffer) => {
+        (buffer as Buffer).write('MZ');
+        return 2;
+      });
+
+      const start = new NodeFileSystemAdapter().readFileStart('/npm/claude.exe', 2);
+
+      expect([...start]).toEqual([0x4d, 0x5a]);
+      expect(readSync).toHaveBeenCalledWith(7, expect.any(Buffer), 0, 2, 0);
+      expect(closeSync).toHaveBeenCalledWith(7);
+    });
+
+    it('should close the file and return nothing when the read fails', () => {
+      rs.mocked(openSync).mockReturnValueOnce(8);
+      rs.mocked(readSync).mockImplementationOnce(() => {
+        throw new Error('EIO');
+      });
+
+      expect(new NodeFileSystemAdapter().readFileStart('/bad.exe', 2)).toHaveLength(0);
+      expect(closeSync).toHaveBeenCalledWith(8);
+      expect(debugSpy).toHaveBeenCalledWith('read_file_start_failed: /bad.exe');
+    });
+
+    it('should return nothing without logging when the file does not exist (ENOENT)', () => {
+      rs.mocked(openSync).mockImplementationOnce(() => {
+        throw enoent();
+      });
+
+      expect(new NodeFileSystemAdapter().readFileStart('/missing.exe', 2)).toHaveLength(0);
+      expect(debugSpy).not.toHaveBeenCalled();
     });
   });
 

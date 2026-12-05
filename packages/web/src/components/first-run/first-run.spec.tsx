@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
+import { emitAvailability, emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
 import type { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { renderApp } from '../../test/render-app.js';
 
@@ -75,6 +75,7 @@ describe('FirstRun', () => {
     const { connection, user } = openFirstRun();
     emitStatus(connection, ['claude', 'unauthenticated']);
     await goToStep(user, 'Agent');
+    emitAvailability(connection, ['claude', true]);
 
     emitLogin(connection, 'claude', { kind: 'completed' });
     emitStatus(connection, ['claude', 'authenticated']);
@@ -151,19 +152,14 @@ describe('FirstRun', () => {
     it('should list the agents found, link to the instructions of the missing ones, check again and sign in', async () => {
       const { connection, user } = openFirstRun();
       emitStatus(connection, ['claude', 'unauthenticated']);
-      act(() => connection.emitEvent({
-        type: 'agents.installs',
-        agents: [
-          { agentId: 'claude', displayName: 'Claude Code', installed: true, version: '2.1.0' },
-          { agentId: 'cursor', displayName: 'Cursor', installed: false, instructionsUrl: 'https://cursor.com/docs/cli/installation' },
-        ],
-      }));
 
       const step = await goToStep(user, 'Agent');
+      expect(sentOfType(connection, 'agents.availability')).toEqual([{ type: 'agents.availability' }]);
+      emitAvailability(connection, ['claude', true], ['cursor', false]);
 
-      expect(step.getByRole('link', { name: 'Install instructions for Cursor' })).toHaveAttribute('href', 'https://cursor.com/docs/cli/installation');
+      expect(step.getByRole('link', { name: 'How to install Cursor' })).toHaveAttribute('href', 'https://example.com/install/cursor');
       await user.click(step.getByRole('button', { name: 'Check again' }));
-      expect(sentOfType(connection, 'agents.installs')).toContainEqual({ type: 'agents.installs', refresh: true });
+      expect(sentOfType(connection, 'agents.availability')).toContainEqual({ type: 'agents.availability', refresh: true });
       await user.click(step.getByRole('button', { name: 'Authenticate Claude Code' }));
       expect(sentOfType(connection, 'auth.login')).toEqual([{ type: 'auth.login', agentId: 'claude' }]);
     });

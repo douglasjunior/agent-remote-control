@@ -21,17 +21,67 @@ rs.mock('node:child_process', () => ({
   }),
 }));
 
+rs.mock('cross-spawn', () => ({
+  spawn: rs.fn(() => {
+    const proc = new EventEmitter() as ChildProcessLike;
+    proc.stdout = new EventEmitter();
+    proc.stderr = new EventEmitter();
+    spawnedProcs.push(proc);
+    return proc;
+  }),
+}));
+
 const { spawn } = await import('node:child_process');
+const { spawn: crossSpawn } = await import('cross-spawn');
 const spawnMock = rs.mocked(spawn);
+const crossSpawnMock = rs.mocked(crossSpawn);
+const originalPlatform = process.platform;
 
 describe('NodeProcessRunnerAdapter', () => {
   beforeEach(() => {
     spawnedProcs = [];
     spawnMock.mockClear();
+    crossSpawnMock.mockClear();
   });
 
   afterEach(() => {
     rs.restoreAllMocks();
+    Object.defineProperty(process, 'platform', { value: originalPlatform });
+  });
+
+  describe('on Windows', () => {
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+    });
+
+    it('should spawn a .cmd shim through cross-spawn with its arguments untouched', () => {
+      const adapter = new NodeProcessRunnerAdapter();
+      const command = 'C:\\Users\\Ana Souza\\AppData\\Roaming\\npm\\codex.cmd';
+      const args = ['--config', 'name="Ana & Co"', 'C:\\My Projects\\app'];
+
+      adapter.spawn(command, args, { cwd: 'C:\\work', stdio: ['pipe', 'pipe', 'pipe'] });
+
+      expect(crossSpawnMock).toHaveBeenCalledWith(command, args, expect.objectContaining({ cwd: 'C:\\work' }));
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+
+    it('should run a command through cross-spawn too', async () => {
+      const promise = new NodeProcessRunnerAdapter().run('claude.cmd', ['-p', '/usage']);
+
+      spawnedProcs[0].emit('close', 0);
+      await promise;
+
+      expect(crossSpawnMock).toHaveBeenCalledWith('claude.cmd', ['-p', '/usage'], expect.anything());
+    });
+  });
+
+  it('should spawn plainly outside Windows', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+
+    new NodeProcessRunnerAdapter().spawn('claude', ['-p']);
+
+    expect(spawnMock).toHaveBeenCalledTimes(1);
+    expect(crossSpawnMock).not.toHaveBeenCalled();
   });
 
   describe('spawn', () => {

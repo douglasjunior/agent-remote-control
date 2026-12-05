@@ -27,3 +27,24 @@ export function emitLogin(connection: FakeServerConnection, agentId: string, eve
 
 export const sentOfType = (connection: FakeServerConnection, type: string) =>
   connection.sent.filter(command => command.type === type);
+
+const NAMES: Record<string, string> = { claude: 'Claude Code', codex: 'OpenAI Codex', cursor: 'Cursor', agy: 'Antigravity' };
+
+/** The answer to `agents.availability`: each entry is an agent id and whether its CLI is installed. */
+export function emitAvailability(connection: FakeServerConnection, ...entries: [string, boolean][]) {
+  act(() => connection.emitEvent({
+    type: 'agents.availability',
+    agents: entries.map(([agentId, installed]) => ({
+      agentId,
+      displayName: NAMES[agentId] ?? agentId,
+      installed,
+      instructionsUrl: `https://example.com/install/${agentId}`,
+    })),
+  }));
+}
+
+/** Every agent installed and its login state: what the rows of Settings › Agents need to show a sign-in. */
+export function emitInstalledStatus(connection: FakeServerConnection, ...entries: [string, Status, string?][]) {
+  emitAvailability(connection, ...entries.map(([agentId]): [string, boolean] => [agentId, true]));
+  emitStatus(connection, ...entries);
+}

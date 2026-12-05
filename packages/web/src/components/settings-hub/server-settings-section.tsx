@@ -1,8 +1,7 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
 
 import { isDesktopApp } from '../../lib/desktop-app.js';
-import { AgentInstalls } from '../auth/agent-installs.js';
-import { AgentLogins } from '../auth/agent-logins.js';
+import { AgentAvailability } from '../auth/agent-availability.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
@@ -29,7 +28,7 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
 
 /**
  * The settings of one section, by group: each field shows where its value comes from, and a setting that applies on
- * restart says so. The Agents section starts with the installs and the logins of the agent CLIs. The desktop app's
+ * restart says so. The Agents section starts with one row per agent CLI: installed or not, and its sign-in. The desktop app's
  * window has no push control: the app shows native notifications itself.
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
@@ -40,8 +39,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6">
         <SettingsSectionHeader title={label} description={description} />
-        {section === 'agents' && <AgentInstalls />}
-        {section === 'agents' && <AgentLogins />}
+        {section === 'agents' && <AgentAvailability />}
         {section === 'general' && !isDesktopApp() && <PushNotificationsControl />}
         {section === 'speech' && <SpeechSettingsPanel />}
         {views === null

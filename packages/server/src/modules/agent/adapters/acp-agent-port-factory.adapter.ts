@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { IUserPathPort } from '../../paths/ports/user-path.port.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type {
   AgentProviderInfo,
   IAgentPortFactory,
@@ -14,12 +16,11 @@ import { AntigravityAdapter } from './antigravity.adapter.js';
 import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 import { CodexAdapter } from './codex.adapter.js';
 import { CopilotAdapter } from './copilot.adapter.js';
-import { CURSOR_BINARIES, CursorAdapter } from './cursor.adapter.js';
+import { CursorAdapter } from './cursor.adapter.js';
 import { OpenCodeAdapter } from './opencode.adapter.js';
 
 
 type AgentProvider = AgentProviderInfo & {
-  readonly binaries: readonly string[];
   readonly build: () => IAgentPort;
 };
 
@@ -30,6 +31,8 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
   private readonly providers: readonly AgentProvider[];
 
   constructor(
+    @Inject(IAgentCliResolverPort)
+    private readonly cliResolver: IAgentCliResolverPort,
     @Inject(IFileSystemPort)
     private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
@@ -40,42 +43,12 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     private readonly settings: IRuntimeSettingsPort,
   ) {
     this.providers = [
-      {
-        agentId: 'agy',
-        displayName: 'Antigravity',
-        binaries: ['agy'],
-        build: () => new AntigravityAdapter(this.processRunner),
-      },
-      {
-        agentId: 'claude',
-        displayName: 'Claude Code',
-        binaries: ['claude'],
-        build: () => new ClaudeCodeAdapter(this.fileSystem, this.processRunner),
-      },
-      {
-        agentId: 'copilot',
-        displayName: 'GitHub Copilot',
-        binaries: ['copilot'],
-        build: () => new CopilotAdapter(this.processRunner),
-      },
-      {
-        agentId: 'codex',
-        displayName: 'OpenAI Codex',
-        binaries: ['codex'],
-        build: () => new CodexAdapter(this.fileSystem, this.processRunner),
-      },
-      {
-        agentId: 'cursor',
-        displayName: 'Cursor',
-        binaries: CURSOR_BINARIES,
-        build: () => new CursorAdapter(this.fileSystem, this.processRunner, this.settings),
-      },
-      {
-        agentId: 'opencode',
-        displayName: 'OpenCode',
-        binaries: ['opencode'],
-        build: () => new OpenCodeAdapter(this.processRunner),
-      },
+      this.provider('agy', () => new AntigravityAdapter(this.cliResolver, this.processRunner)),
+      this.provider('claude', () => new ClaudeCodeAdapter(this.cliResolver, this.processRunner)),
+      this.provider('copilot', () => new CopilotAdapter(this.cliResolver, this.processRunner)),
+      this.provider('codex', () => new CodexAdapter(this.cliResolver, this.processRunner)),
+      this.provider('cursor', () => new CursorAdapter(this.cliResolver, this.fileSystem, this.processRunner, this.settings)),
+      this.provider('opencode', () => new OpenCodeAdapter(this.cliResolver, this.processRunner)),
     ];
   }
 
@@ -94,7 +67,7 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
   /** Evaluated on every call, so an agent installed while the application runs appears without a restart. */
   listAvailableAgents(): readonly AgentProviderInfo[] {
     return this.providers
-      .filter(provider => this.hasBinaryInPath(provider))
+      .filter(provider => this.cliResolver.resolve(provider.agentId) !== null)
       .map(provider => this.toInfo(provider));
   }
 
@@ -104,22 +77,11 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     if (!provider) {
       return false;
     }
-    const available = this.hasBinaryInPath(provider);
+    const available = this.cliResolver.resolve(agentId) !== null;
     if (!available) {
       this.userPath.refreshStale();
     }
     return available;
-  }
-
-  resolveCommand(agentId: string): string | null {
-    const provider = this.providers.find(candidate => candidate.agentId === agentId);
-    for (const binary of provider?.binaries ?? []) {
-      const path = this.fileSystem.resolveInPath(binary);
-      if (path) {
-        return path;
-      }
-    }
-    return null;
   }
 
   create(agentId: string): IAgentPort {
@@ -131,8 +93,8 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     return provider.build();
   }
 
-  private hasBinaryInPath(provider: AgentProvider): boolean {
-    return provider.binaries.some(binary => this.fileSystem.isInPath(binary));
+  private provider(agentId: string, build: () => IAgentPort): AgentProvider {
+    return { agentId, displayName: AGENT_CLIS[agentId]!.displayName, build };
   }
 
   private toInfo({ agentId, displayName }: AgentProvider): AgentProviderInfo {

@@ -301,7 +301,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'auth.cancel':
         this.agentAuth.cancel(command.agentId);
         return;
-      case 'agents.installs':
+      case 'agents.availability':
         return this.agentAvailability.list(connection, command.refresh);
       case 'requirements.get':
         return this.requirements.get(connection, command.refresh);

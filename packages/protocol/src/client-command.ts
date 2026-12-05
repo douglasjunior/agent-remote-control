@@ -132,7 +132,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.input'), agentId: z.string(), text: agentLoginInputSchema }),
   z.object({ type: z.literal('auth.cancel'), agentId: z.string() }),
   /** Lists the agents and whether each is installed; `refresh` reads the user's `PATH` again first ("Check again"). */
-  z.object({ type: z.literal('agents.installs'), refresh: z.boolean().optional() }),
+  z.object({ type: z.literal('agents.availability'), refresh: z.boolean().optional() }),
   /** Checks what the server needs from the machine (`git`); `refresh` reads the user's `PATH` again first. */
   z.object({ type: z.literal('requirements.get'), refresh: z.boolean().optional() }),
   /** Starts the install of a missing requirement; only macOS has one (`xcode-clt`). */

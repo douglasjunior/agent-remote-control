@@ -37,10 +37,6 @@ export class StubAgentPortFactory implements IAgentPortFactory {
     return !this.unavailableAgentIds.has(agentId);
   }
 
-  resolveCommand(agentId: string): string | null {
-    return this.isAgentAvailable(agentId) ? `/usr/local/bin/${agentId}` : null;
-  }
-
   create(agentId: string): IAgentPort {
     this.createdAgentIds.push(agentId);
     return this.build(agentId);

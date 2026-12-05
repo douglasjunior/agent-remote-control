@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { z } from 'zod';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentModelInfo, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
@@ -14,9 +15,6 @@ import {
   type AgentExtensionRequest,
 } from './abstract-acp.adapter.js';
 
-
-/** Older installations only ship `cursor-agent`; the generic `agent` comes last because it may belong to another tool. */
-export const CURSOR_BINARIES = ['cursor-agent', 'agent'] as const;
 
 /**
  * Global flags, so they come before the `acp` subcommand. A remote session has no one to answer
@@ -73,13 +71,14 @@ export class CursorAdapter extends AbstractAcpAdapter {
   readonly agentName = 'cursor';
 
   constructor(
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   /**
@@ -119,7 +118,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(this.resolveBinary(), CURSOR_ARGS, {
+    return this.processRunner.spawn(this.requireCli(), CURSOR_ARGS, {
       cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: this.buildAgentEnv(cwd),
@@ -270,10 +269,6 @@ export class CursorAdapter extends AbstractAcpAdapter {
       return totalPercentUsed;
     }
     return limit && includedSpend !== undefined ? (includedSpend / limit) * 100 : 0;
-  }
-
-  private resolveBinary(): string {
-    return CURSOR_BINARIES.find(binary => this.fileSystem.resolveInPath(binary)) ?? CURSOR_BINARIES[0];
   }
 
   private parseModelParams(modelId: string): Map<string, string> {

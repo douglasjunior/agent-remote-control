@@ -1,16 +1,14 @@
-import { AgentInstalls } from '../auth/agent-installs.js';
-import { AgentLogins } from '../auth/agent-logins.js';
+import { AgentAvailability } from '../auth/agent-availability.js';
 
 
-/** The agents the server found, the install instructions of the missing ones, and the logins: the blocks of Settings › Agents. */
+/** The same agent rows as Settings › Agents: install state, instructions and sign-in. */
 export function AgentStep() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Install at least one agent with its instructions, choose Check again, then sign in to it. You can add the others later in Settings.
       </p>
-      <AgentInstalls />
-      <AgentLogins />
+      <AgentAvailability />
     </div>
   );
 }

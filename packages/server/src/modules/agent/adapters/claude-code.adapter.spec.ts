@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import {
   acpHarness,
@@ -12,7 +11,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 
@@ -20,17 +19,9 @@ import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binaryPath: string | null = '/usr/local/bin/claude'): StubFileSystem {
-  const fileSystem = new StubFileSystem();
-  if (binaryPath) {
-    fileSystem.addBinary('claude', binaryPath);
-  }
-  return fileSystem;
-}
-
-function buildAdapter(fileSystem: StubFileSystem = fileSystemStub()) {
+function buildAdapter(resolver: StubAgentCliResolver = new StubAgentCliResolver({ claude: '/usr/local/bin/claude' })) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new ClaudeCodeAdapter(fileSystem, runner), spawn, runner };
+  return { adapter: new ClaudeCodeAdapter(resolver, runner), spawn, runner };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -144,39 +135,30 @@ describe('ClaudeCodeAdapter', () => {
   });
 
   describe('Claude Code executable', () => {
-    it('should point the agent at the claude CLI found in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/claude'));
+    it('should point the agent at the claude CLI the resolver found', async () => {
+      const { adapter, spawn } = buildAdapter(new StubAgentCliResolver({ claude: 'C:\\Users\\me\\.local\\bin\\claude.exe' }));
+
+      await adapter.connect();
+
+      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('C:\\Users\\me\\.local\\bin\\claude.exe');
+    });
+
+    it('should drop an executable inherited from the server environment, which a Claude Code session exports', async () => {
+      process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
+      const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/usr/local/bin/claude');
     });
 
-    it('should keep an executable set in the environment over the claude CLI in PATH', async () => {
+    it('should not start the agent, whose SDK would run its bundled binary, when claude is not installed', async () => {
       process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/claude'));
+      const { adapter, spawn } = buildAdapter(new StubAgentCliResolver());
 
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/custom/bin/claude');
-    });
-
-    it('should hand the SDK the script an npm .cmd shim runs, since it runs the path directly', async () => {
-      const folder = mkdtempSync(join(tmpdir(), 'claude-shim-'));
-      const shim = join(folder, 'claude.cmd');
-      writeFileSync(shim, '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*');
-      const { adapter, spawn } = buildAdapter(fileSystemStub(shim));
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe(join(folder, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js'));
-      rmSync(folder, { recursive: true, force: true });
-    });
-
-    it('should not start the agent, whose SDK would run its bundled binary, when claude is not in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
-
-      await expect(adapter.connect()).rejects.toThrow('The claude agent CLI was not found in PATH (claude is not on the PATH).');
+      await expect(adapter.connect()).rejects.toThrow(
+        'Claude Code is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
       expect(spawn).not.toHaveBeenCalled();
     });
   });
