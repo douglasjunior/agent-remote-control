@@ -48,25 +48,9 @@ AI coding agents are great, as long as you are sitting in front of the terminal 
 > [!WARNING]
 > **The agents run with full autonomy on your machine.** Claude Code runs in `bypassPermissions` mode, Copilot with `allow_all`, and Codex and Cursor without approvals or sandbox. Anyone who can message the Discord bot, or who has the **access token** of the web interface, can run commands with your credentials. Keep the bot in a **private server** with people you trust, never share the token or a link that carries it, and consider a dedicated machine, VM or container for anything sensitive.
 
-## ✅ Requirements
-
-- **At least one supported agent CLI, installed and logged in.** ARC installs none of them: install each one with its vendor's instructions. You can log in from ARC itself.
-
-| Agent | Install |
-|---|---|
-| Claude Code | [code.claude.com](https://code.claude.com/docs/en/setup) |
-| OpenAI Codex | [developers.openai.com](https://developers.openai.com/codex/cli) |
-| GitHub Copilot | [docs.github.com](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) |
-| Cursor | [cursor.com](https://cursor.com/cli) |
-| Google Antigravity | [antigravity.google](https://antigravity.google/) |
-| OpenCode | [opencode.ai](https://opencode.ai/docs/) (works with its free and local models without a login) |
-
-- **[Git](https://git-scm.com/downloads).** The first-run wizard checks for it; on macOS it can open the Xcode Command Line Tools installer.
-- macOS (Apple Silicon or Intel), Windows or Linux (x64).
-
 ## 📦 Install
 
-**[Download the latest release from GitHub Releases](https://github.com/douglasjunior/agent-remote-control/releases/latest)** and pick the file for your system:
+ARC runs on macOS (Apple Silicon or Intel), Windows and Linux (x64). **[Download the latest release from GitHub Releases](https://github.com/douglasjunior/agent-remote-control/releases/latest)** and pick the file for your system:
 
 | System | File |
 |---|---|
@@ -78,13 +62,28 @@ AI coding agents are great, as long as you are sitting in front of the terminal 
 - **Windows:** run the installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
 - **Linux:** for the AppImage, make it executable (`chmod +x ARC-*.AppImage`) and run it. For the `.deb`, install it with `sudo apt install ./ARC-*.deb`.
 
-ARC checks for updates on its own and installs them when you quit (the `.deb` needs a new download).
+ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu (the `.deb` updates by installing the new `.deb`).
 
 **Other ways to run it:** [Docker](docs/DOCKER.md) for a server or a headless machine, or [from source](docs/DEVELOPMENT.md) if you want to hack on it.
 
+## 🤖 Supported agents
+
+ARC runs the agent CLIs already on your computer and installs none of them. On first launch it lists the ones it finds and links to the install page of the missing ones; you need at least one, and you can log in to it from ARC itself.
+
+| Agent | Install |
+|---|---|
+| Claude Code | [code.claude.com](https://code.claude.com/docs/en/setup) |
+| OpenAI Codex | [developers.openai.com](https://developers.openai.com/codex/cli) |
+| GitHub Copilot | [docs.github.com](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) |
+| Cursor | [cursor.com](https://cursor.com/cli) |
+| Google Antigravity | [antigravity.google](https://antigravity.google/) |
+| OpenCode | [opencode.ai](https://opencode.ai/docs/) (works with its free and local models without a login) |
+
+ARC also needs [Git](https://git-scm.com/downloads); the first launch checks for it and, on macOS, can open the Xcode Command Line Tools installer.
+
 ## 🚀 First run
 
-The first launch asks **where to keep your projects** (the folder ARC creates repositories in; the tray menu changes it later) and then opens a short wizard:
+The first launch asks **where to keep your projects** (the folder ARC creates repositories in; Settings and the tray menu change it later) and then opens a short wizard:
 
 1. **Git check.** ARC verifies that `git` is installed.
 2. **Agents.** It lists the agent CLIs it found, links to the install page of the missing ones and signs you in to one.
