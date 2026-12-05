@@ -20,19 +20,20 @@ const SERVER_UNUSED_ENTRIES = [
   'tsconfig.json', 'tsconfig.build.json', 'tsconfig.build.tsbuildinfo',
 ];
 
-/** Packages of the agent CLIs that the ACP bridges carry as dependencies, by scope and by the name their platform packages start with. */
+/** The platform packages that carry an agent CLI binary, by scope and by the start of the folder name. */
 const AGENT_PACKAGE_PREFIXES = [
   { scope: '@anthropic-ai', prefix: 'claude-agent-sdk-' },
   { scope: '@openai', prefix: 'codex-' },
 ];
 
-/** Folders inside the bridges' packages that may vendor a CLI binary. */
-const AGENT_VENDOR_FOLDERS = ['@anthropic-ai/claude-agent-sdk/vendor', '@anthropic-ai/claude-agent-sdk/cli', '@openai/codex/vendor'];
+/** Whether a folder is a platform package of an agent CLI: `@anthropic-ai/claude-agent-sdk-*` or `@openai/codex-*`. */
+export function isAgentCliFolder(scope, name) {
+  return AGENT_PACKAGE_PREFIXES.some(entry => entry.scope === scope && name.startsWith(entry.prefix));
+}
 
 /**
- * The agent CLIs inside a deployed server's `node_modules`: the platform packages of `@anthropic-ai/claude-agent-sdk`
- * (`claude-agent-sdk-<platform>-<arch>[-musl]`) and of `@openai/codex`, and the binary folders those packages may vendor.
- * The app runs the CLI the person installed, so these are several hundred MB it never executes.
+ * The agent CLI packages directly inside a deployed server's `node_modules`. `@anthropic-ai/claude-agent-sdk` and
+ * `@openai/codex` themselves stay: the Claude bridge imports the first, and the second is a launcher without a binary.
  *
  * @param {string} nodeModules
  * @param {StagingDependencies} deps
@@ -40,27 +41,36 @@ const AGENT_VENDOR_FOLDERS = ['@anthropic-ai/claude-agent-sdk/vendor', '@anthrop
  */
 export async function selectAgentCliPaths(nodeModules, deps) {
   const paths = [];
-  for (const { scope, prefix } of AGENT_PACKAGE_PREFIXES) {
-    for (const name of await deps.list(join(nodeModules, scope))) {
-      if (name.startsWith(prefix)) {
+  for (const { scope } of AGENT_PACKAGE_PREFIXES) {
+    for (const name of await deps.listDirectories(join(nodeModules, scope))) {
+      if (isAgentCliFolder(scope, name)) {
         paths.push(join(nodeModules, scope, name));
       }
     }
   }
-  for (const folder of AGENT_VENDOR_FOLDERS) {
-    const path = join(nodeModules, ...folder.split('/'));
-    if (await deps.exists(path)) {
-      paths.push(path);
+  return paths;
+}
+
+/** Every folder under `root`, at any depth, that is an agent CLI package. Symbolic links are not followed. */
+export async function findAgentCliFolders(root, deps, scope = '') {
+  const found = [];
+  for (const name of await deps.listDirectories(root)) {
+    const path = join(root, name);
+    if (isAgentCliFolder(scope, name)) {
+      found.push(path);
+    } else {
+      found.push(...await findAgentCliFolders(path, deps, name));
     }
   }
-  return paths;
+  return found;
 }
 
 /**
  * @typedef {object} StagingDependencies
  * @property {(command: string, args: string[], options: { cwd: string, env: Record<string, string | undefined> }) => Promise<void>} run
  * @property {(path: string) => Promise<boolean>} exists
- * @property {(path: string) => Promise<string[]>} list The names in a folder, none when it is missing.
+ * @property {(path: string) => Promise<string[]>} listDirectories The folders inside a folder, none when it is missing.
+ * @property {(path: string) => Promise<number>} sizeOf The bytes a folder holds.
  * @property {(path: string) => Promise<void>} remove
  * @property {(from: string, to: string) => Promise<void>} copy
  * @property {(message: string) => void} log
@@ -118,6 +128,13 @@ export async function stageResources({ repoRoot, outDir, platform, pnpm, env, de
     deps.log(`Removing ${path}`);
     await deps.remove(path);
   }
+
+  // A new release of a bridge must not slip a CLI back in, at any depth.
+  const leftovers = await findAgentCliFolders(serverDir, deps);
+  if (leftovers.length > 0) {
+    throw new Error(`The staged server still carries agent CLIs:\n${leftovers.join('\n')}`);
+  }
+  deps.log(`Staged server: ${(await deps.sizeOf(serverDir) / 1024 / 1024).toFixed(1)} MB`);
 
   deps.log('Checking the native modules against the toolchain');
   await deps.run(node, ['-e', 'new (require("better-sqlite3"))(":memory:").close()'], { cwd: serverDir, env });

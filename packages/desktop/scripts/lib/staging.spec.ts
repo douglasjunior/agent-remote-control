@@ -1,29 +1,33 @@
 import { delimiter, join } from 'node:path';
 
 
-import { selectAgentCliPaths, stageResources, toolchainNode, withPathInFront } from './staging.mjs';
+import { findAgentCliFolders, isAgentCliFolder, selectAgentCliPaths, stageResources, toolchainNode, withPathInFront } from './staging.mjs';
 
 
 type Run = { command: string; args: string[]; cwd: string; env: Record<string, string | undefined> };
 
-function createDependencies(existing: string[], folders: Record<string, string[]> = {}) {
+function createDependencies(existing: string[], folders: Record<string, string[]> = {}, size = 0) {
   const runs: Run[] = [];
   const calls: string[] = [];
+  const logs: string[] = [];
   const deps: StagingDependencies = {
     run: async (command, args, options) => {
       runs.push({ command, args, ...options });
     },
     exists: async path => existing.includes(path),
-    list: async path => folders[path] ?? [],
+    listDirectories: async path => folders[path] ?? [],
+    sizeOf: async () => size,
     remove: async (path) => {
       calls.push(`remove ${path}`);
     },
     copy: async (from, to) => {
       calls.push(`copy ${from} -> ${to}`);
     },
-    log: () => undefined,
+    log: (message) => {
+      logs.push(message);
+    },
   };
-  return { deps, runs, calls };
+  return { deps, runs, calls, logs };
 }
 
 type StagingDependencies = Parameters<typeof stageResources>[0]['deps'];
@@ -119,11 +123,26 @@ describe('stageResources', () => {
   });
 });
 
+describe('isAgentCliFolder', () => {
+  it.each([
+    ['@anthropic-ai', 'claude-agent-sdk-linux-x64', true],
+    ['@anthropic-ai', 'claude-agent-sdk-linux-x64-musl', true],
+    ['@openai', 'codex-darwin-arm64', true],
+    ['@anthropic-ai', 'claude-agent-sdk', false],
+    ['@openai', 'codex', false],
+    ['@anthropic-ai', 'codex-linux-x64', false],
+    ['@other', 'codex-linux-x64', false],
+    ['', 'claude-agent-sdk-linux-x64', false],
+  ])('should match %s/%s: %s', (scope, name, expected) => {
+    expect(isAgentCliFolder(scope, name)).toBe(expected);
+  });
+});
+
 describe('selectAgentCliPaths', () => {
   const modules = join('/server', 'node_modules');
 
-  it('should select the platform packages of the Claude and Codex CLIs and the folders they vendor', async () => {
-    const { deps } = createDependencies([join(modules, '@openai', 'codex', 'vendor')], {
+  it('should select the platform packages and keep the packages that carry no binary', async () => {
+    const { deps } = createDependencies([], {
       [join(modules, '@anthropic-ai')]: ['claude-agent-sdk', 'claude-agent-sdk-linux-x64', 'claude-agent-sdk-linux-x64-musl', 'sdk'],
       [join(modules, '@openai')]: ['codex', 'codex-darwin-arm64'],
     });
@@ -132,7 +151,6 @@ describe('selectAgentCliPaths', () => {
       join(modules, '@anthropic-ai', 'claude-agent-sdk-linux-x64'),
       join(modules, '@anthropic-ai', 'claude-agent-sdk-linux-x64-musl'),
       join(modules, '@openai', 'codex-darwin-arm64'),
-      join(modules, '@openai', 'codex', 'vendor'),
     ]);
   });
 
@@ -143,17 +161,61 @@ describe('selectAgentCliPaths', () => {
   });
 });
 
-describe('stageResources without agent CLIs', () => {
-  it('should remove the agent CLIs after the deploy and before the native check', async () => {
-    const outDir2 = join('/repo', 'packages', 'desktop', 'build', 'resources');
-    const node = join(outDir2, 'toolchain', 'bin', 'node');
-    const modules = join(outDir2, 'server', 'node_modules');
-    const { deps, calls, runs } = createDependencies([node], { [join(modules, '@openai')]: ['codex-linux-x64'] });
+describe('findAgentCliFolders', () => {
+  const root = join('/server');
+
+  it('should find an agent CLI package at any depth', async () => {
+    const { deps } = createDependencies([], {
+      [root]: ['node_modules', 'dist'],
+      [join(root, 'node_modules')]: ['@openai', 'zod'],
+      [join(root, 'node_modules', '@openai')]: ['codex', 'codex-linux-x64'],
+      [join(root, 'node_modules', 'zod')]: ['node_modules'],
+      [join(root, 'node_modules', 'zod', 'node_modules')]: ['@anthropic-ai'],
+      [join(root, 'node_modules', 'zod', 'node_modules', '@anthropic-ai')]: ['claude-agent-sdk-win32-x64'],
+    });
+
+    expect(await findAgentCliFolders(root, deps)).toEqual([
+      join(root, 'node_modules', '@openai', 'codex-linux-x64'),
+      join(root, 'node_modules', 'zod', 'node_modules', '@anthropic-ai', 'claude-agent-sdk-win32-x64'),
+    ]);
+  });
+
+  it('should find nothing in a clean server', async () => {
+    const { deps } = createDependencies([], { [root]: ['node_modules'], [join(root, 'node_modules')]: ['@openai'], [join(root, 'node_modules', '@openai')]: ['codex'] });
+
+    expect(await findAgentCliFolders(root, deps)).toEqual([]);
+  });
+});
+
+describe('stageResources and the agent CLIs', () => {
+  const outDir2 = join('/repo', 'packages', 'desktop', 'build', 'resources');
+  const node = join(outDir2, 'toolchain', 'bin', 'node');
+  const server = join(outDir2, 'server');
+  const modules = join(server, 'node_modules');
+
+  it('should remove the platform packages after the deploy and print the size of the staged server', async () => {
+    const { deps, calls, logs } = createDependencies([node], { [join(modules, '@openai')]: ['codex', 'codex-linux-x64'] }, 5 * 1024 * 1024);
 
     await stageResources({ repoRoot, outDir: outDir2, platform: 'linux', pnpm: 'pnpm', env: {}, deps });
 
-    expect(calls.at(-1)).toBe(`remove ${join(modules, '@openai', 'codex-linux-x64')}`);
-    expect(calls.indexOf(`remove ${join(outDir2, 'server', 'src')}`)).toBeLessThan(calls.length - 1);
-    expect(runs.at(-1)!.command).toBe(node);
+    expect(calls).toContain(`remove ${join(modules, '@openai', 'codex-linux-x64')}`);
+    expect(calls).not.toContain(`remove ${join(modules, '@openai', 'codex')}`);
+    expect(logs).toContain('Staged server: 5.0 MB');
+  });
+
+  it('should fail the build when an agent CLI is still in the staged server', async () => {
+    const nested = join(modules, 'bridge', 'node_modules', '@openai');
+    const { deps, runs } = createDependencies([node], {
+      [server]: ['node_modules'],
+      [modules]: ['bridge'],
+      [join(modules, 'bridge')]: ['node_modules'],
+      [join(modules, 'bridge', 'node_modules')]: ['@openai'],
+      [nested]: ['codex-linux-x64'],
+    });
+
+    await expect(stageResources({ repoRoot, outDir: outDir2, platform: 'linux', pnpm: 'pnpm', env: {}, deps }))
+      .rejects.toThrow(`The staged server still carries agent CLIs:\n${join(nested, 'codex-linux-x64')}`);
+
+    expect(runs.every(run => run.command !== node)).toBe(true);
   });
 });

@@ -59,7 +59,7 @@ pnpm package:desktop    # toolchain, staging, build and electron-builder for thi
 `SHASUMS256.txt`. On Windows it also downloads MinGit (the version pinned in `scripts/lib/toolchain.mjs`) and checks it
 against the SHA-256 digest that its GitHub release publishes. `stage-resources.mjs` installs the server's production
 dependencies with the downloaded Node.js first on the `PATH`, so `better-sqlite3` matches the runtime that loads it, and
-removes the agent CLIs that the ACP bridges carry as dependencies, since the app runs the CLI the person installed.
+removes the platform packages of the agent CLIs that the ACP bridges carry (`claude-agent-sdk-*`, `codex-*`), since the app runs the CLI the person installed. A guard fails the build if one is left, and the staged server's size is printed.
 Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app.
 
 An unsigned build on macOS is quarantined when downloaded: remove the flag with `xattr -dr com.apple.quarantine ARC.app`

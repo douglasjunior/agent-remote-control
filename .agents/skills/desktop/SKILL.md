@@ -94,9 +94,10 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   the server's `PATH`).
 - `stage-resources.mjs` builds protocol, server and web, runs `pnpm deploy --prod --config.node-linker=hoisted` with the
   toolchain's Node.js first on the `PATH` (so `better-sqlite3` is the binary of that runtime), copies `dist`, `templates` and
-  the web build, removes the server's sources and the agent CLIs the ACP bridges carry (`@anthropic-ai/claude-agent-sdk-*`,
-  `@openai/codex-*` and vendored folders: the app runs the CLI the person installed), and loads `better-sqlite3` with the
-  toolchain's Node.js as a check.
+  the web build, removes the server's sources and the platform packages of the agent CLIs (`@anthropic-ai/claude-agent-sdk-*`,
+  `@openai/codex-*`; `claude-agent-sdk` and `codex` stay, the app runs the CLI the person installed), fails if any folder
+  of the staged server still matches those patterns at any depth, prints the server's size and loads `better-sqlite3` with
+  the toolchain's Node.js as a check.
 - `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
