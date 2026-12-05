@@ -5,6 +5,8 @@
 node_modules
 .pnpm-store
 /build
+/packages/*/build
+/packages/*/release
 
 # TypeScript build cache
 *.tsbuildinfo
