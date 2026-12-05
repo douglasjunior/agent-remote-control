@@ -41,8 +41,11 @@ the Actions tab:
 | `windows-latest` | Windows x64 NSIS installer |
 | `ubuntu-22.04` | Linux x64 `AppImage` and `deb`, built on the oldest supported glibc |
 
-Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, the desktop build and `electron-builder`, so the native
-modules and the toolchain match the runner. The release version is the tag without `v`. Only the AppImage updates itself
+Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
+toolchain's Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
+the installer), the desktop build and `electron-builder`, so the native modules and the toolchain match the runner.
+The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
+`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Only the AppImage updates itself
 on Linux; the `deb` is updated by the system.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or

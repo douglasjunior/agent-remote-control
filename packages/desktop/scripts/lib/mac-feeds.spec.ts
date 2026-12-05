@@ -12,7 +12,7 @@ const feed = (arch: string) => [
   '    size: 20',
   `path: ARC-${arch}.zip`,
   `sha512: zip-${arch}`,
-  "releaseDate: '2026-12-05T00:00:00.000Z'",
+  'releaseDate: \'2026-12-05T00:00:00.000Z\'',
   '',
 ].join('\n');
 
@@ -35,7 +35,7 @@ describe('mergeMacFeeds', () => {
       '    size: 20',
       'path: ARC-arm64.zip',
       'sha512: zip-arm64',
-      "releaseDate: '2026-12-05T00:00:00.000Z'",
+      'releaseDate: \'2026-12-05T00:00:00.000Z\'',
       '',
     ].join('\n'));
   });

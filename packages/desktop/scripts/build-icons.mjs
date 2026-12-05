@@ -1,7 +1,7 @@
 // Renders the icons of the app into build/ from branding/arc.svg. Run it by hand when the art changes and commit the PNGs.
 // Resvg comes from the web package, which renders its own icons with it.
-import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
 import { iconRenders } from './lib/icons.mjs';

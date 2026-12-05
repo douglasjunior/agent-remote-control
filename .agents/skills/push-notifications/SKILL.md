@@ -32,7 +32,8 @@ server of the project takes part. The push service sees metadata only: a payload
 - `IPushNotifierPort` is `NotifiersService`: it hands each notification to `PushNotifierService` and, while an app
   supervises the server (`ISupervisorPort.attached`), sends the supervisor message `notify { title, body,
   conversationId }` with the texts of `NOTIFICATION_TEXTS` (the ones of `push-sw.js`), whatever the subscriptions and
-  `PUSH_ENABLED`; the desktop app shows it as a native notification.
+  `PUSH_ENABLED`; the desktop app shows it as a native notification (`notifications.ts`): not while its window is focused
+  on that conversation, and a click opens `/c/<conversation id>` signed in through the hash token.
 - `PushNotifierService` sends to every subscription when `PUSH_ENABLED` is on. A question, a
   `setup`, a `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
   characters of the base64url SHA-256 of `<type>:<conversation id>`, so repeats collapse at the push service. A `2xx`

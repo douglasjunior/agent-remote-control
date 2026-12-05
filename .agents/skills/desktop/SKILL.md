@@ -29,7 +29,7 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
 - Fakes shared by specs live in `testing/` folders (`FakeServerLauncher`, `ManualTimers`, `FakeAppWindow`).
 - Specs wait on `rs.waitFor`, never on real timers; the supervisor takes its timers as `ITimers`.
 - `src/windows/splash/` is static (HTML, CSS, a plain script and a CommonJS preload). `scripts/copy-assets.mjs` copies it
-  and the tray icon into `dist/` after `tsc` (TypeScript 6, like `protocol`). Type checking uses TypeScript 7.
+  and the tray icons (from `build/`) into `dist/assets` after `tsc` (TypeScript 6, like `protocol`). Type checking uses TypeScript 7.
 - Imports of `@agent-remote-control/protocol` resolve to its build at runtime, so `protocol` is built first.
   `pnpm dev:desktop` builds protocol, server, web and desktop, then runs Electron with `ARC_DEV_NODE` set to the Node.js
   that runs the script. `scripts/sign-dev-electron.mjs` (postinstall) signs the development `Electron.app` ad hoc on macOS.
@@ -44,11 +44,16 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
 - `ForkServerLauncher` calls `child_process.fork` with `execPath` the bundled Node.js, `stdio: ['ignore', 'pipe', 'pipe',
   'ipc']`, `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
 - `ServerSupervisor` parses every message with `serverToAppMessageSchema` and drops what does not parse:
-  - `ready` resets the failure count and tells `ServerOutput` to hide the token. `portInUse`, `wayIn` and `notify` reach
-    the subscribers. `restart` stops the server and starts it again with the configuration as it is then.
-  - A crash restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
+  - `ready` tells `ServerOutput` to hide the token and starts a 60 s timer; the failure count resets only when the
+    timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `portInUse`,
+    `wayIn` and `notify` reach the subscribers. `restart` stops the server and starts it again with the configuration as
+    it is then.
+  - A crash emits `down` and restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
   - `close()` sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
-    off Windows, `taskkill /PID <pid> /T /F` on Windows). The tree is also ended after a crash, for what the server left.
+    off Windows, `taskkill /PID <pid> /T /F` on Windows). A server that missed the deadline is killed while alive on
+    every platform. After an exit (clean or a crash) the tree is ended only where `killsAfterExit` is true (not
+    Windows): `taskkill /T` needs the live parent, and its pid may belong to another process by then, so what a server
+    leaves behind after exiting on its own survives on Windows.
 - `ServerOutput` keeps the last 200 lines for the error screen and appends every line to `<DATA_DIR>/logs/server-output.log`
   (rotating at 5 MB to `.log.1`). The output must not hold the token.
 - `Shutdown` handles `before-quit` once: it prevents the quit, runs `supervisor.close()`, then `app.exit(0)`. Closing the
@@ -63,7 +68,9 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
   The tray's "Change…" runs the same check, restarts the server and says the old projects stay.
 - Port: `PortPicker.first()` saves 4317 or the first free port after it in the preferences. On `portInUse` the app saves
   `PortPicker.after(busy)`, shows a note and sends `setting { key: 'PORT' }`; the server answers `restart`. The port of
-  every `ready` is saved, so the origin stays the same between launches.
+  every `ready` is saved, so the origin stays the same between launches. If the server answers neither `ready` nor a
+  restart within 20 s of that `setting`, the app restarts the server itself (a refused setting would leave the splash
+  waiting). `PortPicker` probes the address the server will bind (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`).
 - `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `port`, `projectsFolder`,
   `lanAccess`, `prereleases`. An unreadable file means the defaults.
 
@@ -72,9 +79,21 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
 - `MAIN_WINDOW_OPTIONS`: `contextIsolation`, `sandbox`, no `nodeIntegration`, no preload. The splash window has only its
   preload, which exposes `arcSplash.onState` and `arcSplash.act`; its page uses `textContent` and a restrictive CSP, and
   `SplashWindow.handleAction` accepts only the four known actions.
+- `down` and `failed` clear the address the window would load, since another program may take the port; the splash
+  window shows "starting" or the error screen until the next `ready`.
 - Every load goes to `http://127.0.0.1:<port><path>#token=<token>`; the web app stores the token and clears the hash.
 - `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but the server's, and denies every
-  `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
+  `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `will-navigate` covers
+  the main frame only, so the preview's iframe on another origin keeps working; `PermissionPolicy` (set on the default
+  session's request and check handlers) grants only `media` for the microphone alone and `notifications`, and only to
+  the server's origin.
+- Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
+  `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`); a click runs `openWindow('/c/<id>')`.
+  `main.ts` sets `app.userAgentFallback` to end with `ARCDesktop/<version>` (the web app hides "Notify me on this
+  device" on it) and, for Windows toasts, `app.setAppUserModelId('work.douglasjunior.arc')`.
+- `main.ts` sets `userData` before anything reads it: `<appData>/ARC` packaged, `<appData>/ARC Dev` from source
+  (`userDataFolder`).
+- The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
 - The tray offers Open ARC, Open on another device (loads `/?share=1`), Projects folder (Open, Change…) and Quit ARC, with
   the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
 - A second launch shows the window of the running app (`claimSingleInstance`). A fatal error is logged to
@@ -98,6 +117,11 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   `@openai/codex-*`; `claude-agent-sdk` and `codex` stay, the app runs the CLI the person installed), fails if any folder
   of the staged server still matches those patterns at any depth, prints the server's size and loads `better-sqlite3` with
   the toolchain's Node.js as a check.
+- `smoke-server.mjs` (logic in `scripts/lib/smoke.mjs`) starts the staged server with the toolchain's Node.js on a free
+  port and a temporary `DATA_DIR`, waits for `GET /health` and stops it; `desktop.yml` runs it before `electron-builder`.
+- Icons: `branding/arc.svg` is the source; `scripts/build-icons.mjs` (Resvg from the web package) writes `icon-mac.png`
+  (824 px square centered in 1024), `icon.png`, `trayTemplate.png`, `trayTemplate@2x.png` and `tray.png` into
+  `packages/desktop/build/`, committed (`.gitignore` excepts these PNGs; `build/resources` stays ignored).
 - `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
