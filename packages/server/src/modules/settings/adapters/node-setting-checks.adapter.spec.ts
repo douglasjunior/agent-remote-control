@@ -32,7 +32,7 @@ describe('NodeSettingChecksAdapter', () => {
       expect(existsSync(folder)).toBe(false);
     });
 
-    it.each(['/', '/usr/local/arc', '/Users', '/home', '/var/lib/arc', '/opt'])('should refuse the system folder %s', async (folder) => {
+    it.each(['/', '/usr/local/arc', '/Users', '/home', '/etc/arc', '/opt'])('should refuse the system folder %s', async (folder) => {
       await expect(adapter.projectsFolderProblem(folder)).resolves.toContain('folder of the system');
     });
 

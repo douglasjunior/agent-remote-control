@@ -10,7 +10,7 @@ import type { ISettingChecksPort } from '../ports/setting-checks.port.js';
 
 
 /** Folders of the system that never hold projects; the folders inside them are refused too, except the user's own. */
-const SYSTEM_FOLDERS = ['/', '/Applications', '/System', '/Library', '/bin', '/sbin', '/usr', '/etc', '/var', '/opt', '/proc', '/sys', '/dev', '/boot', 'C:\\', 'C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData'];
+const SYSTEM_FOLDERS = ['/', '/Applications', '/System', '/Library', '/bin', '/sbin', '/usr', '/etc', '/opt', '/proc', '/sys', '/dev', '/boot', 'C:\\', 'C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData'];
 /** Only the folder itself is refused: the user's projects live under them. */
 const SYSTEM_ROOTS = new Set(['/', 'C:\\', '/Users', '/home', 'C:\\Users']);
 
