@@ -6,7 +6,7 @@
 
 The project follows **Clean Architecture with Ports & Adapters**, decoupling the business core from external technologies (Discord, the ACP SDK, the file system and processes). Behavior and business rules are orchestrated directly by independent, cohesive **Use Cases**.
 
-Everything in the repository is written in **English**: source code, identifiers, tests, comments, documentation (`AGENTS.md`, README, skills) and commit messages.
+Everything in the repository is written in **English**: source code, identifiers, tests, comments, documentation (`AGENTS.md`, README, skills) and commit messages. The interface the person reads is translated into English (the default), Brazilian Portuguese and Spanish: every user-visible text of `packages/web-app` and of the desktop main process comes from the locale files, never from a literal (see the `i18n` skill).
 
 ## Repository Structure
 
@@ -17,7 +17,7 @@ agent-remote-control/
 ├── data/                           # Runtime data persisted in DATA_DIR (outside Git): the SQLite database (arc.sqlite: web conversations, prompt history, global preferences such as the user language, per-conversation agent settings, agent sessions, open work and board, and the settings saved from the web), the user's own agent skills (skills/) and the JSON files the database imported (legacy-json-backup/)
 ├── packages/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
-│   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (connection, conversations, components, pages, router, theme, push, styles), exported by file subpath
+│   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (connection, conversations, components, pages, router, theme, push, i18n and locale files, styles), exported by file subpath
 │   ├── web/                        # @agent-remote-control/web: the browser entry of the web app (main.tsx, index.html, public/, Rsbuild config) served to browsers and phones; its `p2p` build is the hosted web app of remote access
 │   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a renderer window built from `web-app` (supervisor, free port, projects folder, preload bridge, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
 │   ├── p2p-server/                 # @agent-remote-control/p2p-server: NestJS signaling server of remote access; serves the `p2p` build of the web app

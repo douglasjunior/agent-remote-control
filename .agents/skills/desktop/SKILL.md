@@ -94,7 +94,7 @@ a WebSocket at the address the main process gives it through the preload script.
   the port (below), so the first pick comes before the window loads, and a later pick that differs from the previous one
   loads the page again (`MainWindow.reload`).
 - `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `lanAccess`,
-  `prereleases`, `startAtLogin`, `trayNoticeShown`. An unreadable file means the defaults; unknown keys are dropped.
+  `prereleases`, `startAtLogin`, `trayNoticeShown`, `language` (`en`, `pt` or `es`; absent until the person chooses one). An unreadable file means the defaults; unknown keys and an unsupported language are dropped.
 
 ## Window and renderer
 
@@ -132,7 +132,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `version`, `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `updateState()`,
   `onUpdateState`, `restartToUpdate()`, `openExternal(url)`, `startupState()`, `onStartupState`, `startupAction(action)`,
-  `chooseFolder(startAt)` and `reportConnected()`. The preload reads the initial state with one synchronous
+  `chooseFolder(startAt)`, `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
   (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only
   `http` and `https` addresses.
@@ -160,7 +160,8 @@ a WebSocket at the address the main process gives it through the preload script.
   `app.setAppUserModelId('work.douglasjunior.arc')`.
 - `main.ts` sets `userData` before anything reads it: `<appData>/Agent Remote Control` packaged, `<appData>/Agent Remote Control Dev` from source (never `ARC`: on the case-insensitive file systems of macOS and Windows that is the Arc browser's folder)
   (`userDataFolder`).
-- The application menu (`buildAppMenu`) keeps the standard edit, view and window roles, and the application menu on macOS.
+- The application menu (`buildAppMenu`) has the standard edit, view and window items, and the application menu on macOS; every item keeps its role and carries a label from the `Translator`.
+- Language: the main process translates its own texts (menu, tray, dialogs, tray notice, fatal error box, native notifications) with `src/i18n/translator.ts`, in the language of the `language` preference or the first supported system language. The renderer chooses it (`setLanguage`), the main process saves it and rebuilds the menu and the tray. States that name a reason reach the renderer as codes (`DesktopStartingNote`, `DesktopFolderProblem`) and each side writes the text. The [i18n](../i18n/SKILL.md) skill holds the rules.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
 - `MainWindow.show(path)` takes only an app path: one slash that no second slash or backslash follows, no control characters (URL parsing strips tabs and newlines, so `/\t/host` would become `//host`), and an address that resolves to the app's own origin; anything else opens the root.
 - The tray offers Open ARC, Open on another device (opens `/?share=1`), Projects folder (Open, Change…), Start at login

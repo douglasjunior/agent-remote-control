@@ -36,7 +36,7 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 | Server → app | `ready { port, token, workspaceDir, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link, the token and the projects folder the server runs with (`WorkspaceDirectoryService.resolve`, the saved `WORKSPACE_DIR` over the app's variable); the LAN URL and the remote link it knows by then are in `wayIn` |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, when the LAN URL or the remote link becomes known or changes after `ready` |
 | Server → app | `restart` | `HostSupervisorService`, for "Restart now" |
-| Server → app | `notify` | Native notifications |
+| Server → app | `notify { kind, title, body, conversationId }` | Native notifications; the app writes the text of `kind` in its own language |
 | App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
 
 - The token travels over the channel only, never on a command line or in a log.

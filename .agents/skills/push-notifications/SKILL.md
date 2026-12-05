@@ -30,9 +30,9 @@ server of the project takes part. The push service sees metadata only: a payload
   endpoint (one per device), `failure_count` and `failing_since`. `save` upserts and clears the failures;
   `recordFailure` counts in one `SqliteTransactionService.run`.
 - `IPushNotifierPort` is `NotifiersService`: it hands each notification to `PushNotifierService` and, while an app
-  supervises the server (`ISupervisorPort.attached`), sends the supervisor message `notify { title, body,
-  conversationId }` with the texts of `NOTIFICATION_TEXTS` (the ones of `push-sw.js`), whatever the subscriptions and
-  `PUSH_ENABLED`; the desktop app shows it as a native notification (`notifications.ts`): not while its window is focused
+  supervises the server (`ISupervisorPort.attached`), sends the supervisor message `notify { kind, title, body,
+  conversationId }` with the English texts of `NOTIFICATION_TEXTS`, whatever the subscriptions and
+  `PUSH_ENABLED`; the desktop app shows it as a native notification (`notifications.ts`), writing the text of the `kind` in the language of the app (the `title` and `body` are for a kind it does not know): not while its window is focused
   on that conversation, and a click sends the renderer the path `/c/<conversation id>` through the preload bridge, which navigates with its router.
 - `PushNotifierService` sends to every subscription when `PUSH_ENABLED` is on. A question, a
   `setup`, a `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
@@ -66,7 +66,9 @@ server of the project takes part. The push service sees metadata only: a payload
 - `public/push-sw.js` is one script registered once per host with the scope `/push/<instance id>/` (`/push/local/` for
   a build that serves the page itself). The servers answer it with `Service-Worker-Allowed: /push/`, so the scope can
   be wider than the script's directory. Each host has its own registration because a registration holds one
-  subscription bound to one key.
+  subscription bound to one key. The worker writes the three languages of the push texts (the `TEXTS` table) and reads
+  the language of the interface from the `arc-language` cache that the pages keep (see the [i18n](../i18n/SKILL.md) skill),
+  falling back to the browser's language and to English.
 - The page waits on `registration.active`: `navigator.serviceWorker.ready` never resolves for a scope that controls no
   page. It subscribes only after a click ("Notify me on this device", hidden in the desktop app's renderer, which
   has `window.arcDesktop`: `isDesktopApp()`), sends `push.subscribe` over the connection every

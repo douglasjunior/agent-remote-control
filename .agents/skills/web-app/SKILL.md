@@ -4,7 +4,7 @@ description: >
   React web app in packages/web-app (shared) and packages/web (browser entry): folder layout, the IServerConnection interface and its WebSocket and
   WebRTC implementations, the p2p build, the connection badge, access token handling, conversation state, the feed and composer, the mission
   board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, network, Discord, speech and advanced sections), the import convention,
-  testing with Testing Library and fake connections, and vendored shadcn/ui components. Use when
+  testing with Testing Library and fake connections, vendored shadcn/ui components, and the translated interface (see the i18n skill). Use when
   working with the web package, React components, the browser connection to the server or the
   access token form.
 ---
@@ -38,6 +38,8 @@ packages/web/
 packages/web-app/src/
 ├── index.css                # Tailwind and the theme variables, imported by each entry
 ├── router.tsx               # route table (`routes`)
+├── i18n/                    # the i18next instance, language detection and choice, the bundled locale resources, the push worker's copy of the language
+├── locales/                 # `<language>/<namespace>.json`: en, pt and es, one namespace per area of the app
 ├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
@@ -164,6 +166,8 @@ packages/web-app/src/
   timers cover only the clock the code reads, never with `shouldAdvanceTime`). Read
   [references/testing.md](references/testing.md) before writing or fixing a component or hook spec.
 - Specs that render the feed wrap it in `VirtuosoMockContext` (`renderApp` already does); the scrolling specs are described in [references/conversation-feed.md](references/conversation-feed.md).
+- Specs render in English: `src/test/setup.ts` runs `initializeI18n('en')` before the specs and after each one. A spec of a translated detail calls `initializeI18n('pt')` or `('es')`.
+- Every text the person reads comes from `useTranslation(<namespace>)`, never a literal in the component; the [i18n](../i18n/SKILL.md) skill holds the namespaces, key rules and the language choice.
 - Target 100% coverage outside `components/ui`.
 
 ## Conversation state

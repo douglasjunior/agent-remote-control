@@ -56,7 +56,7 @@ the drafts, the saving state and the Discord test above the sections, so a draft
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
   `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network, `speech` in Speech), and
   anything else, including a group a newer server adds, goes to `advanced`.
-  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language, `PUSH_ENABLED` and the projects folder.
+  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then `UiLanguageField` (the language of the interface on this device, with the offer to set the agents' language to match), then the agents' language (`USER_LANGUAGE`, labeled "Agent language"), `PUSH_ENABLED` and the projects folder.
   - **Agents**: `AgentAvailability`, one row per agent with its install state and, once installed, its sign-in (see
     [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
