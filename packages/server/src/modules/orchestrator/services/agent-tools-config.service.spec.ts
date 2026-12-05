@@ -1,25 +1,17 @@
-import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { describe, expect, it } from '@rstest/core';
+
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 
 import { AgentToolsConfigService } from './agent-tools-config.service.js';
 
 
 describe('AgentToolsConfigService', () => {
-  afterEach(() => {
-    rs.unstubAllEnvs();
-  });
+  it('should follow the AGENT_MCP_ENABLED setting, on by default', () => {
+    const settings = new StubRuntimeSettings();
+    const config = new AgentToolsConfigService(settings);
 
-  it('should be enabled by default', () => {
-    rs.stubEnv('AGENT_MCP_ENABLED', undefined);
-
-    expect(new AgentToolsConfigService().isEnabled()).toBe(true);
-  });
-
-  it('should be disabled only by the value false', () => {
-    const config = new AgentToolsConfigService();
-
-    rs.stubEnv('AGENT_MCP_ENABLED', ' FALSE ');
-    expect(config.isEnabled()).toBe(false);
-    rs.stubEnv('AGENT_MCP_ENABLED', '0');
     expect(config.isEnabled()).toBe(true);
+    settings.set('AGENT_MCP_ENABLED', false);
+    expect(config.isEnabled()).toBe(false);
   });
 });

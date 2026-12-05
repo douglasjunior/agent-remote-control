@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 
 import { AccessTokenService } from './access-token.service.js';
@@ -11,7 +12,7 @@ import { AccessTokenService } from './access-token.service.js';
 describe('AccessTokenService', () => {
   let dataDir: string;
   const tokenFile = () => join(dataDir, 'web', 'access-token');
-  const createService = () => new AccessTokenService(dataDirectoryAt(dataDir), createNodeLockedFiles());
+  const createService = () => new AccessTokenService(dataDirectoryAt(dataDir), createNodeLockedFiles(), new RuntimeSettingsService());
   const startService = async () => {
     const service = createService();
     await service.onModuleInit();

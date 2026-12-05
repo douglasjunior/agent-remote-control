@@ -31,7 +31,7 @@ import { ConversationRuntimeService } from './conversation-runtime.service.js';
 function setup() {
   const registry = new AgentRegistryService();
   const skills = new StubAgentSkillsPort();
-  const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService());
+  const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings()));
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());

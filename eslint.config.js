@@ -150,6 +150,32 @@ export default defineConfig([
     },
   },
   {
+    files: ['packages/server/src/**/*.ts'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/testing/**',
+      'packages/server/src/env-config.ts',
+      'packages/server/src/modules/settings/**',
+      'packages/server/src/modules/paths/**',
+      // These build the environment of a child process: they pass variables on and read no configuration.
+      'packages/server/src/modules/agent/utils/agent-env.util.ts',
+      'packages/server/src/modules/agent/adapters/node-file-system.adapter.ts',
+      'packages/server/src/modules/projects/adapters/shell-project-setup.adapter.ts',
+      'packages/server/src/modules/preview/adapters/shell-preview-process.adapter.ts',
+      'packages/server/src/modules/workspace/adapters/node-workspace-command.adapter.ts',
+      'packages/server/src/modules/way-in/adapters/process-terminal.adapter.ts',
+    ],
+    rules: {
+      'no-restricted-properties': [
+        'error', {
+          object: 'process',
+          property: 'env',
+          message: 'Read a setting through IRuntimeSettingsPort, whose catalog lists every variable the server reads, or a path through the paths module.',
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/web/src/components/ui/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',

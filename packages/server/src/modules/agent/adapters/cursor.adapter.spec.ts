@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -28,7 +29,7 @@ function fileSystemStub(binariesInPath: readonly string[] = []): StubFileSystem 
 
 function buildAdapter(fileSystem: StubFileSystem = fileSystemStub(['cursor-agent'])) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CursorAdapter(fileSystem, runner), spawn };
+  return { adapter: new CursorAdapter(fileSystem, runner, new RuntimeSettingsService()), spawn };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -180,7 +181,7 @@ describe('CursorAdapter quota', () => {
 
   const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform });
   const respond = (body: unknown, status = 200) => fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
-  const quota = () => new CursorAdapter(fileSystem, runner).getQuota();
+  const quota = () => new CursorAdapter(fileSystem, runner, new RuntimeSettingsService()).getQuota();
 
   beforeEach(() => {
     fetchMock = rs.fn();

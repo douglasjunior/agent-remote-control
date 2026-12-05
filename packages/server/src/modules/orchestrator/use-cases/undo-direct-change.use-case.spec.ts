@@ -22,7 +22,7 @@ function setup(initial = [buildArtifact({ id: 'T-1', status: 'done', projectName
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(
     new StubAgentPortFactory(),
-    new AgentToolSessionsService(new AgentToolsConfigService()),
+    new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())),
     new StubRuntimeSettings(),
   );
   const useCase = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);

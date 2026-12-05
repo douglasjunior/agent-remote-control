@@ -4,6 +4,7 @@ import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'reac
 import { useMediaQuery } from '../../lib/use-media-query.js';
 import { IconButton } from '../icon-button.js';
 import { settingText } from '../server-settings/setting-texts.js';
+import { Button } from '../ui/button.js';
 
 import { ServerSettingsProvider, useServerSettings } from './server-settings-provider.js';
 import { SettingsNav } from './settings-nav.js';
@@ -16,7 +17,7 @@ import { DEFAULT_SECTION, HUB_WIDE_QUERY, isSettingsSection } from './settings-s
 const LEGACY_SECTION_PARAM = 'tab';
 
 function HubFrame() {
-  const { marks, restartKeys } = useServerSettings();
+  const { marks, restart, restarting, restartServer } = useServerSettings();
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useMediaQuery(HUB_WIDE_QUERY);
@@ -49,12 +50,19 @@ function HubFrame() {
                 Back
               </Link>
             )}
-            {restartKeys.length > 0 && (
+            {restart.pending.length > 0 && (
               <div className="mx-auto w-full max-w-3xl px-4 pt-4 sm:px-6">
-                <p role="status" className="flex items-start gap-2 rounded-xl border border-attention bg-[color-mix(in_oklab,var(--attention)_9%,var(--card))] px-3 py-2.5 text-sm">
-                  <RotateCw aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {`Restart the server to apply ${restartKeys.map(key => settingText(key).label).join(', ')}.`}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-attention bg-[color-mix(in_oklab,var(--attention)_9%,var(--card))] px-3 py-2.5 text-sm">
+                  <p role="status" className="flex min-w-0 flex-1 items-start gap-2">
+                    <RotateCw aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    {`Restart the server to apply ${restart.pending.map(key => settingText(key).label).join(', ')}.`}
+                  </p>
+                  {restart.available && (
+                    <Button size="sm" variant="outline" disabled={restarting} onClick={restartServer}>
+                      {restarting ? 'Restarting…' : 'Restart now'}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
             <Outlet />

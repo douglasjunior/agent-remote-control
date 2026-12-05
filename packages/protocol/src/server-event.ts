@@ -10,7 +10,7 @@ import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
 import { pendingQuestionSchema } from './pending-question.js';
 import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
-import { settingViewSchema } from './settings.js';
+import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
 
@@ -175,7 +175,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('artifact.result'), conversationId: z.string(), requestId: z.string(), ok: z.literal(false), error: z.string() }),
   ]),
   /** Every setting, answering `settings.get` and broadcast to every connection after a change. */
-  z.object({ type: z.literal('settings'), settings: z.array(settingViewSchema) }),
+  z.object({ type: z.literal('settings'), settings: z.array(settingViewSchema), restart: settingsRestartSchema.optional() }),
   /** Answers the requester of `settings.set` and `settings.reset`, after the change was broadcast. */
   z.discriminatedUnion('ok', [
     z.object({ type: z.literal('settings.result'), requestId: z.string(), ok: z.literal(true) }),

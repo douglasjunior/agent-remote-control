@@ -1,5 +1,5 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
-import { BookOpenText, Bot, type LucideIcon, MessagesSquare, SlidersHorizontal, Users, Wrench } from 'lucide-react';
+import { BookOpenText, Bot, Globe, type LucideIcon, MessagesSquare, SlidersHorizontal, Users, Wrench } from 'lucide-react';
 
 
 export const SETTINGS_SECTIONS = [
@@ -7,8 +7,9 @@ export const SETTINGS_SECTIONS = [
   { id: 'agents', label: 'Agents', description: 'Log in to the agent CLIs and tune the login check.', icon: Bot },
   { id: 'squads', label: 'Squads', description: 'Who runs each role, set in one go.', icon: Users },
   { id: 'skills', label: 'Skills', description: 'What the agents read on demand.', icon: BookOpenText },
+  { id: 'network', label: 'Network', description: 'The port, who may reach this server and remote access.', icon: Globe },
   { id: 'discord', label: 'Discord', description: 'The bot that brings the conversations to Discord.', icon: MessagesSquare },
-  { id: 'advanced', label: 'Advanced', description: 'Origins, attachments, remote access, sessions, shell commands, retries and speech-to-text.', icon: Wrench },
+  { id: 'advanced', label: 'Advanced', description: 'Attachments, sessions, shell commands, retries, speech-to-text and the folders set at start.', icon: Wrench },
 ] as const satisfies readonly { readonly id: string; readonly label: string; readonly description: string; readonly icon: LucideIcon }[];
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id'];
@@ -24,11 +25,14 @@ export const HUB_WIDE_QUERY = '(min-width: 1024px)';
 const KEY_SECTIONS: Readonly<Record<string, ServerSectionId>> = {
   USER_LANGUAGE: 'general',
   PUSH_ENABLED: 'general',
+  WORKSPACE_DIR: 'general',
 };
 
 const GROUP_SECTIONS: Readonly<Record<string, ServerSectionId>> = {
   discord: 'discord',
   agents: 'agents',
+  network: 'network',
+  remote: 'network',
 };
 
 export function isSettingsSection(value: string | null): value is SettingsSectionId {

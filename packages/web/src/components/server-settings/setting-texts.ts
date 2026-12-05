@@ -10,6 +10,7 @@ export type SettingText = {
 
 export const GROUP_TITLES: Readonly<Record<string, string>> = {
   general: 'General',
+  network: 'Server',
   discord: 'Discord',
   web: 'Web interface',
   remote: 'Remote access',
@@ -17,6 +18,7 @@ export const GROUP_TITLES: Readonly<Record<string, string>> = {
   shell: 'Shell commands',
   turns: 'Turns and delegations',
   speech: 'Speech-to-text',
+  system: 'Set at start',
 };
 
 /** The `general` group of the server holds the language and the session and log options, which sit in two sections. */
@@ -28,6 +30,23 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
   USER_LANGUAGE: {
     label: 'Language',
     description: 'The language agents write to you in. Reset it and the CEO takes it from your next message.',
+  },
+  WORKSPACE_DIR: {
+    label: 'Projects folder',
+    description: 'The folder that holds your projects. Leave it empty for the workspaces folder of the server.',
+  },
+  PORT: { label: 'Port', description: 'The port the server listens on, for the web interface and the agent tools.' },
+  HOST: {
+    label: 'Listen on',
+    description: '0.0.0.0 lets other devices of your network open the web interface; 127.0.0.1 keeps it to this machine.',
+  },
+  WEB_ENABLED: {
+    label: 'Web interface',
+    description: 'Serve the web interface. Turning it off leaves only Discord, so it needs the Discord bot set up.',
+  },
+  WEB_ACCESS_TOKEN: {
+    label: 'Access token',
+    description: 'The token a browser signs in with. Leave it empty to use the one generated on the first start. Remote access needs at least 32 characters.',
   },
   DISCORD_ENABLED: {
     label: 'Discord bot',
@@ -140,6 +159,23 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
   STT_TIMEOUT_MS: { label: 'Step timeout', description: 'The longest each transcription step may take.' },
   STT_WHISPER_BIN: { label: 'whisper-cli executable', description: 'Its name on the PATH, or its path.' },
   STT_FFMPEG_BIN: { label: 'ffmpeg executable', description: 'Its name on the PATH, or its path.' },
+  AGENT_MCP_ENABLED: {
+    label: 'Agent tools over MCP',
+    description: 'Give the agents that take MCP servers the board and skill tools. Off, every agent writes its requests as tags.',
+  },
+  AGENT_CLI_CREDENTIAL_STORE: {
+    label: 'Credential store',
+    description: 'Where the agent CLIs that support it keep their login, such as file or keychain. Empty lets each CLI choose.',
+  },
+  CODEX_PATH: { label: 'Codex executable', description: 'The path of the Codex ACP adapter. Empty finds it on the PATH.' },
+  CODEX_CONFIG: { label: 'Codex configuration', description: 'A JSON object of Codex options passed to every Codex session.' },
+  CURSOR_API_ENDPOINT: { label: 'Cursor API endpoint', description: 'The Cursor API the Cursor agent calls. Empty uses Cursor\'s own.' },
+  CURSOR_AUTH_TOKEN: { label: 'Cursor token', description: 'A Cursor token used in place of the login of the Cursor CLI.' },
+  DATA_DIR: { label: 'Data folder', description: 'Where the database, logs, skills and keys of this server live.' },
+  ARC_ENV_FILE: { label: 'Environment file', description: 'The .env file read at start; empty reads none.' },
+  ARC_TOOLCHAIN_DIR: { label: 'Bundled tools', description: 'The Node.js and Git the desktop app ships, put first on the PATH.' },
+  AGENT_TOOLS_DIR: { label: 'Agent CLIs folder', description: 'Where the agent CLIs installed from this interface live.' },
+  WEB_STATIC_DIR: { label: 'Web app folder', description: 'The built web app the server serves.' },
 };
 
 /** A setting this web app does not know yet reads as its key. */

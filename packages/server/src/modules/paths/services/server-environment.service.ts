@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { existsSync } from 'node:fs';
 
 
 const DEFAULT_PORT = 3000;
@@ -30,5 +31,10 @@ export class ServerEnvironmentService {
   /** Undefined when the server does not serve the web app. */
   staticDirectory(): string | undefined {
     return process.env.WEB_STATIC_DIR?.trim() || undefined;
+  }
+
+  /** Docker writes `/.dockerenv` into every container. */
+  runsInContainer(): boolean {
+    return existsSync('/.dockerenv');
   }
 }

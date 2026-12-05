@@ -11,6 +11,7 @@ export const serverEnvironmentOf = (port: number, staticDirectory?: string, webE
   port: () => port,
   host: () => host,
   loopbackOnly: () => host === '127.0.0.1',
+  runsInContainer: () => false,
   webEnabled: () => webEnabled,
   staticDirectory: () => staticDirectory,
 });

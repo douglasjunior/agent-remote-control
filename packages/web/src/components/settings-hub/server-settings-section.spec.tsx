@@ -103,7 +103,7 @@ describe('ServerSettingsSection', () => {
     const user = userEvent.setup();
     const { connection } = openSettings([
       { key: 'SHELL_COMMAND_ENABLED', env: 'SHELL_COMMAND_ENABLED', envOnly: true, group: 'shell', apply: 'live', source: 'env', kind: 'boolean', value: true, defaultValue: false },
-      { key: 'REMOTE_URL', env: 'REMOTE_URL', envOnly: true, group: 'remote', apply: 'live', source: 'default', kind: 'text', value: '', defaultValue: '' },
+      { key: 'DATA_DIR', env: 'DATA_DIR', envOnly: true, group: 'system', apply: 'restart', source: 'default', kind: 'text', value: '', defaultValue: '' },
       { key: 'STT_FFMPEG_BIN', envOnly: true, group: 'speech', apply: 'live', source: 'default', kind: 'text', value: 'ffmpeg', defaultValue: 'ffmpeg' },
       { key: 'SHELL_COMMAND_TIMEOUT_MS', envOnly: true, group: 'shell', apply: 'live', source: 'env', kind: 'integer', value: 60_000, defaultValue: 60_000 },
       { key: 'TURN_RETRY_MAX_DELAY_MS', envOnly: true, group: 'turns', apply: 'live', source: 'env', kind: 'integer', value: 5_400_000, defaultValue: 7_200_000 },
@@ -121,8 +121,8 @@ describe('ServerSettingsSection', () => {
     expect(within(shell).getByText('Environment')).toBeInTheDocument();
     expect(within(shell).queryByRole('switch')).not.toBeInTheDocument();
     expect(within(shell).queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
-    expect(within(field('Signaling server')).getByText('Not set')).toBeInTheDocument();
-    expect(within(field('Signaling server')).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(field('Data folder')).getByText('Not set')).toBeInTheDocument();
+    expect(within(field('Data folder')).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(field('ffmpeg executable')).getByText('ffmpeg')).toBeInTheDocument();
     expect(within(field('Command timeout')).getByText('1 minute')).toBeInTheDocument();
     expect(within(field('Longest wait')).getByText('90 minutes')).toBeInTheDocument();
@@ -333,16 +333,50 @@ describe('ServerSettingsSection', () => {
     expect(lastSent(connection)).toEqual({ type: 'settings.set', requestId: expect.any(String), changes: { DISCORD_BOT_TOKEN: '' } });
   });
 
-  it('should tell to restart the server once a setting that applies on restart is saved', async () => {
+  it('should tell to restart the server while a saved setting waits for it, and restart it when it can', async () => {
     const user = userEvent.setup();
     const { connection } = openSettings(SETTINGS, 'advanced');
 
     await user.click(within(field('Provider')).getByRole('combobox', { name: 'Provider' }));
     await user.click(await screen.findByRole('option', { name: 'none' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    answerChange(connection, withSetting('STT_PROVIDER', { source: 'saved', value: 'none' }));
+    act(() => {
+      const { requestId } = lastSent(connection) as { requestId: string };
+      connection.emitEvent({ type: 'settings', settings: withSetting('STT_PROVIDER', { source: 'saved', value: 'none' }), restart: { pending: ['STT_PROVIDER'], available: false } });
+      connection.emitEvent({ type: 'settings.result', requestId, ok: true });
+    });
 
     expect(screen.getByText('Restart the server to apply Provider.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restart now' })).not.toBeInTheDocument();
+
+    act(() => connection.emitEvent({ type: 'settings', settings: SETTINGS, restart: { pending: ['STT_PROVIDER'], available: true } }));
+    await user.click(screen.getByRole('button', { name: 'Restart now' }));
+
+    expect(lastSent(connection)).toEqual({ type: 'server.restart', requestId: expect.any(String) });
+    expect(screen.getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+
+    act(() => connection.emitStatus('connecting'));
+    act(() => connection.emitStatus('open'));
+    act(() => connection.emitEvent({ type: 'settings', settings: SETTINGS, restart: { pending: [], available: true } }));
+
+    expect(connection.sent.filter(command => command.type === 'settings.get')).toHaveLength(2);
+    expect(screen.queryByText(/Restart the server to apply/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('should show why the server refused to restart', async () => {
+    const user = userEvent.setup();
+    const { connection } = openSettings(SETTINGS, 'advanced');
+    act(() => connection.emitEvent({ type: 'settings', settings: SETTINGS, restart: { pending: ['STT_PROVIDER'], available: true } }));
+
+    await user.click(screen.getByRole('button', { name: 'Restart now' }));
+    act(() => connection.emitEvent({ type: 'settings.result', requestId: 'other', ok: true }));
+    expect(screen.getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    const { requestId } = lastSent(connection) as { requestId: string };
+    act(() => connection.emitEvent({ type: 'settings.result', requestId, ok: false, error: 'Restart the server yourself.' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Restart the server yourself.');
+    expect(screen.getByRole('button', { name: 'Restart now' })).toBeEnabled();
   });
 
   it('should test the Discord token typed in the form with the server of the form, before saving', async () => {

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IUserPathPort } from '../../paths/ports/user-path.port.js';
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import type {
   AgentProviderInfo,
   IAgentPortFactory,
@@ -35,6 +36,8 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     private readonly processRunner: IProcessRunnerPort,
     @Inject(IUserPathPort)
     private readonly userPath: IUserPathPort,
+    @Inject(IRuntimeSettingsPort)
+    private readonly settings: IRuntimeSettingsPort,
   ) {
     this.providers = [
       {
@@ -65,7 +68,7 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
         agentId: 'cursor',
         displayName: 'Cursor',
         binaries: CURSOR_BINARIES,
-        build: () => new CursorAdapter(this.fileSystem, this.processRunner),
+        build: () => new CursorAdapter(this.fileSystem, this.processRunner, this.settings),
       },
       {
         agentId: 'opencode',

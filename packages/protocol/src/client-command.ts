@@ -112,6 +112,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   /** Removes the saved values, so the environment variable or the default applies again. */
   z.object({ type: z.literal('settings.reset'), requestId: z.string(), keys: z.array(z.string().max(64)).min(1) }),
+  /** Restarts the server so the settings saved for a restart apply; `settings.result` answers only a refusal. */
+  z.object({ type: z.literal('server.restart'), requestId: z.string() }),
   /** Tests a bot token typed in the form before it is saved (the saved one when absent), and the server id given. */
   z.object({ type: z.literal('settings.discord.test'), token: z.string().max(4096).optional(), guildId: z.string().max(64).optional() }),
   /** Asks for every question waiting for the user, in all conversations; `questions.pending` answers. */

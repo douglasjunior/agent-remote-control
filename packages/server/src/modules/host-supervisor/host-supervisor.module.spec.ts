@@ -1,3 +1,4 @@
+import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
 
 import { DetachedSupervisorAdapter } from './adapters/detached-supervisor.adapter.js';
@@ -8,6 +9,7 @@ import { ISupervisorPort } from './ports/supervisor.port.js';
 
 describe('HostSupervisorModule', () => {
   const originalSend = process.send;
+  useTemporaryDataDir();
 
   afterEach(() => {
     process.send = originalSend;

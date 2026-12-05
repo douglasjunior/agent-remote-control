@@ -12,6 +12,12 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const positiveDuration = positiveInteger.max(MAX_TIMER_DELAY_MS, 'Use at most about 24 days');
 const nonNegativeDuration = nonNegativeInteger.max(MAX_TIMER_DELAY_MS, 'Use at most about 24 days');
 const executable = z.string().trim().min(1, 'Name the executable or its path');
+/** Empty leaves the variable unset, so the server or the CLI uses its own default. */
+const optionalText = z.string().trim().max(4096, 'Use a shorter value');
+const absoluteFolder = z.string().trim().refine(
+  text => text === '' || /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(text),
+  'Use the full path of a folder',
+);
 
 const origins = z.string().trim().refine(
   text => text.split(',').map(origin => origin.trim()).filter(Boolean).every((origin) => {
@@ -29,6 +35,14 @@ const origins = z.string().trim().refine(
  * with these schemas, and the web app checks the form with them.
  */
 export const SETTING_SCHEMAS = {
+  WORKSPACE_DIR: absoluteFolder,
+  PORT: z.number().int('Use a whole number').min(1, 'Use a port from 1 to 65535').max(65_535, 'Use a port from 1 to 65535'),
+  HOST: z.enum(['0.0.0.0', '127.0.0.1']),
+  WEB_ENABLED: z.boolean(),
+  WEB_ACCESS_TOKEN: z.string().trim().refine(
+    text => text.length <= 512 && !/\s/.test(text),
+    'Use up to 512 characters without spaces, or leave it empty to generate one',
+  ),
   DISCORD_ENABLED: z.boolean(),
   DISCORD_BOT_TOKEN: z.string().trim().max(200, 'A bot token is shorter'),
   DISCORD_GUILD_ID: z.string().trim().regex(/^(\d{17,20})?$/, 'A server ID is a number of 17 to 20 digits'),
@@ -68,6 +82,27 @@ export const SETTING_SCHEMAS = {
   STT_TIMEOUT_MS: positiveDuration,
   STT_WHISPER_BIN: executable,
   STT_FFMPEG_BIN: executable,
+  AGENT_MCP_ENABLED: z.boolean(),
+  AGENT_CLI_CREDENTIAL_STORE: z.string().trim().regex(/^[\w-]*$/, 'Use a store name such as file or keychain'),
+  CODEX_PATH: optionalText,
+  CODEX_CONFIG: optionalText.refine((text) => {
+    if (text === '') {
+      return true;
+    }
+    try {
+      const value: unknown = JSON.parse(text);
+      return typeof value === 'object' && value !== null && !Array.isArray(value);
+    } catch {
+      return false;
+    }
+  }, 'Use a JSON object'),
+  CURSOR_API_ENDPOINT: optionalText.refine(text => text === '' || /^https?:\/\/\S+$/.test(text), 'Use an HTTP or HTTPS URL'),
+  CURSOR_AUTH_TOKEN: optionalText,
+  DATA_DIR: z.string(),
+  ARC_ENV_FILE: z.string(),
+  ARC_TOOLCHAIN_DIR: z.string(),
+  AGENT_TOOLS_DIR: z.string(),
+  WEB_STATIC_DIR: z.string(),
 };
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -114,3 +149,12 @@ export const settingViewSchema = z.discriminatedUnion('kind', [
   z.object({ ...settingBase, kind: z.literal('secret'), value: z.object({ set: z.boolean() }) }),
 ]);
 export type SettingView = z.infer<typeof settingViewSchema>;
+
+/** The settings saved since the server started that apply on restart, and whether this server can restart itself. */
+export const settingsRestartSchema = z.object({
+  /** The keys whose saved value waits for a restart. */
+  pending: z.array(z.string()),
+  /** An app supervises the server, or a container's restart policy starts it again, so `server.restart` works. */
+  available: z.boolean(),
+});
+export type SettingsRestart = z.infer<typeof settingsRestartSchema>;

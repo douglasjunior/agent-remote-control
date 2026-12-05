@@ -12,15 +12,15 @@ const REMOTE: SettingView = { key: 'REMOTE_ENABLED', group: 'remote', apply: 'li
 
 stubWideHub();
 
-function openAdvanced() {
-  const app = renderApp('/settings/advanced');
+function openNetwork() {
+  const app = renderApp('/settings/network');
   act(() => app.connection.emitEvent({ type: 'settings', settings: [REMOTE] }));
   return app;
 }
 
 describe('RemotePairing', () => {
   it('should ask for the link once connected and again when the settings change', () => {
-    const { connection } = openAdvanced();
+    const { connection } = openNetwork();
 
     expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(1);
     act(() => connection.emitEvent({ type: 'settings', settings: [{ ...REMOTE, value: false }] }));
@@ -28,14 +28,14 @@ describe('RemotePairing', () => {
   });
 
   it('should show nothing until the host answers', () => {
-    openAdvanced();
+    openNetwork();
 
     expect(screen.queryByRole('button', { name: 'Show QR code' })).not.toBeInTheDocument();
     expect(screen.queryByText(/turn remote access on/)).not.toBeInTheDocument();
   });
 
   it('should explain what is missing while the host has no link', () => {
-    const { connection } = openAdvanced();
+    const { connection } = openNetwork();
     act(() => connection.emitEvent({ type: 'remote.link', link: null }));
 
     expect(screen.getByText(/turn remote access on and set the address of a signaling server/)).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe('RemotePairing', () => {
 
   it('should keep the QR code hidden until asked, then draw the link in the page', async () => {
     const user = userEvent.setup();
-    const { connection } = openAdvanced();
+    const { connection } = openNetwork();
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
 
     expect(screen.queryByRole('img', { name: 'QR code with the link to this server' })).not.toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('RemotePairing', () => {
     const user = userEvent.setup();
     const writeText = rs.fn(async () => undefined);
     stubClipboard({ secure: true, writeText });
-    const { connection } = openAdvanced();
+    const { connection } = openNetwork();
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
 
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
@@ -74,7 +74,7 @@ describe('RemotePairing', () => {
       throw new Error('denied');
     });
     stubClipboard({ secure: true, writeText: write });
-    const { connection } = openAdvanced();
+    const { connection } = openNetwork();
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
 
     await user.click(screen.getByRole('button', { name: 'Copy link' }));

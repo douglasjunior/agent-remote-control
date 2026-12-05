@@ -17,18 +17,36 @@ describe('SETTINGS_CATALOG', () => {
     expect(schema.parse(defaultValue)).toEqual(defaultValue);
   });
 
-  it('should apply every setting live except the speech-to-text provider', () => {
-    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].apply === 'restart')).toEqual(['STT_PROVIDER']);
+  it('should apply on restart only what the server or the agent CLIs read as they start', () => {
+    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].apply === 'restart' && !SETTINGS_CATALOG[key].envOnly)).toEqual([
+      'WORKSPACE_DIR',
+      'PORT',
+      'HOST',
+      'WEB_ENABLED',
+      'WEB_ACCESS_TOKEN',
+      'STT_PROVIDER',
+      'AGENT_CLI_CREDENTIAL_STORE',
+      'CODEX_PATH',
+      'CODEX_CONFIG',
+      'CURSOR_API_ENDPOINT',
+      'CURSOR_AUTH_TOKEN',
+    ]);
     expect(SETTINGS_CATALOG.STT_PROVIDER.options).toEqual(['whisper-cpp', 'none']);
+    expect(SETTINGS_CATALOG.HOST.options).toEqual(['0.0.0.0', '127.0.0.1']);
   });
 
-  it('should leave only the environment to set what widens exposure or names a program to run', () => {
+  it('should leave only the environment to set what is read before the database opens', () => {
     expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].envOnly)).toEqual([
-      'WEB_ALLOWED_ORIGINS',
-      'REMOTE_URL',
-      'SHELL_COMMAND_ENABLED',
-      'STT_WHISPER_BIN',
-      'STT_FFMPEG_BIN',
+      'DATA_DIR',
+      'ARC_ENV_FILE',
+      'ARC_TOOLCHAIN_DIR',
+      'AGENT_TOOLS_DIR',
+      'WEB_STATIC_DIR',
     ]);
+    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].group === 'system')).toHaveLength(5);
+  });
+
+  it('should keep secrets for the tokens', () => {
+    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].kind === 'secret')).toEqual(['WEB_ACCESS_TOKEN', 'DISCORD_BOT_TOKEN', 'CURSOR_AUTH_TOKEN']);
   });
 });

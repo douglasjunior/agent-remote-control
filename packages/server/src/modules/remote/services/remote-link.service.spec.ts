@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 
@@ -25,7 +26,7 @@ describe('RemoteLinkService', () => {
     settings = new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' });
     const files = createNodeLockedFiles();
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), files, settings);
-    link = new RemoteLinkService(identity, new AccessTokenService(dataDirectoryAt(dataDir), files));
+    link = new RemoteLinkService(identity, new AccessTokenService(dataDirectoryAt(dataDir), files, new RuntimeSettingsService()));
     rs.stubEnv('WEB_ACCESS_TOKEN', LONG_TOKEN);
   });
 

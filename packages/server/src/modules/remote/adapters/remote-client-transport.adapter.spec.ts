@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
@@ -69,7 +70,7 @@ describe('RemoteClientTransportAdapter', () => {
     settings = new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'http://localhost:3100' });
     settingsChanges = new SettingsChangeNotifierService();
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), createNodeLockedFiles(), settings);
-    accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake());
+    accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     presenter = new RecordingWayInPresenter();
     wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), [presenter]);
     await wayIn.announce();
@@ -130,7 +131,7 @@ describe('RemoteClientTransportAdapter', () => {
   it('should stay off with an access token too short to face the Internet', async () => {
     const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     rs.stubEnv('WEB_ACCESS_TOKEN', 'short');
-    accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake());
+    accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     const idle = new FakeSignalingClient();
     await create(idle).onApplicationBootstrap();
 

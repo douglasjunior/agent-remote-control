@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 import { ServerEnvironmentService } from './server-environment.service.js';
 
 
@@ -38,5 +40,9 @@ describe('ServerEnvironmentService', () => {
     rs.stubEnv('HOST', ' 127.0.0.1 ');
     expect(new ServerEnvironmentService().host()).toBe('127.0.0.1');
     expect(new ServerEnvironmentService().loopbackOnly()).toBe(true);
+  });
+
+  it('should tell whether the server runs in a Docker container', () => {
+    expect(new ServerEnvironmentService().runsInContainer()).toBe(existsSync('/.dockerenv'));
   });
 });

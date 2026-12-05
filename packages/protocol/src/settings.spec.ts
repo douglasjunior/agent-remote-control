@@ -16,6 +16,13 @@ describe('settings', () => {
     ['QUESTION_TIMEOUT_MS', 0, 0],
     ['PREVIEW_IDLE_TIMEOUT_MS', 0, 0],
     ['SESSION_IDLE_TIMEOUT_MS', 2_147_483_647, 2_147_483_647],
+    ['WORKSPACE_DIR', ' /home/me/projects ', '/home/me/projects'],
+    ['WORKSPACE_DIR', 'C:\\Users\\me', 'C:\\Users\\me'],
+    ['WORKSPACE_DIR', '', ''],
+    ['WEB_ACCESS_TOKEN', ' short ', 'short'],
+    ['CODEX_CONFIG', '', ''],
+    ['CODEX_CONFIG', '{"model":"o3"}', '{"model":"o3"}'],
+    ['CURSOR_API_ENDPOINT', 'https://api.example.com', 'https://api.example.com'],
   ] as const)('should accept %s = %j', (key, value, parsed) => {
     expect(SETTING_SCHEMAS[key].parse(value)).toEqual(parsed);
   });
@@ -33,6 +40,13 @@ describe('settings', () => {
     ['QUESTION_TIMEOUT_MS', 1.5, 'Use a whole number'],
     ['SESSION_IDLE_TIMEOUT_MS', 2_147_483_648, 'Use at most about 24 days'],
     ['TURN_RETRY_MAX_DELAY_MS', 2_147_483_648, 'Use at most about 24 days'],
+    ['WORKSPACE_DIR', 'projects', 'Use the full path of a folder'],
+    ['WEB_ACCESS_TOKEN', 'with space', 'Use up to 512 characters without spaces, or leave it empty to generate one'],
+    ['PORT', 0, 'Use a port from 1 to 65535'],
+    ['CODEX_CONFIG', '[1]', 'Use a JSON object'],
+    ['CODEX_CONFIG', '{', 'Use a JSON object'],
+    ['CURSOR_API_ENDPOINT', 'api.example.com', 'Use an HTTP or HTTPS URL'],
+    ['AGENT_CLI_CREDENTIAL_STORE', 'a b', 'Use a store name such as file or keychain'],
   ] as const)('should refuse %s = %j with a message for the user', (key, value, message) => {
     expect(SETTING_SCHEMAS[key].safeParse(value).error?.issues[0]?.message).toBe(message);
   });

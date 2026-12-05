@@ -13,7 +13,7 @@ const SETTINGS: SettingView[] = [
   { key: 'DISCORD_ENABLED', group: 'discord', apply: 'live', envOnly: false, source: 'default', kind: 'boolean', value: true, defaultValue: true },
 ];
 
-const SECTIONS = ['General', 'Agents', 'Squads', 'Skills', 'Discord', 'Advanced'];
+const SECTIONS = ['General', 'Agents', 'Squads', 'Skills', 'Network', 'Discord', 'Advanced'];
 
 const nav = () => screen.getByRole('navigation', { name: 'Settings sections' });
 const section = (name: string) => within(nav()).getByRole('link', { name: new RegExp(`^${name}`) });
@@ -41,6 +41,7 @@ describe('SettingsHubLayout on a wide screen', () => {
     ['Agents', '/settings/agents'],
     ['Squads', '/settings/squads'],
     ['Skills', '/settings/skills'],
+    ['Network', '/settings/network'],
     ['Discord', '/settings/discord'],
     ['Advanced', '/settings/advanced'],
   ])('should open %s on its own route, under the same header', async (name, route) => {
@@ -52,7 +53,7 @@ describe('SettingsHubLayout on a wide screen', () => {
     expect(path(app)).toBe(route);
     expect(section(name)).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('heading', { name, level: 3 })).toBeInTheDocument();
-    expect(screen.getByText(/^(How the agents talk|Log in to the agent|Who runs each|What the agents read|The bot that|Origins, attachments)/)).toBeInTheDocument();
+    expect(screen.getByText(/^(How the agents talk|Log in to the agent|Who runs each|What the agents read|The port, who may|The bot that|Attachments, sessions)/)).toBeInTheDocument();
   });
 
   it.each([
