@@ -146,11 +146,11 @@ A person who does not program installs ARC like any other app: download, open, s
 | Where the window points | **The server's own origin**, `http://127.0.0.1:<port>/` | The window is the web app a browser opens: no preload script, no IPC between page and app. |
 | New shared packages | **None** | `protocol`, `web` and `server` are packages already. The desktop package consumes the server's deploy folder and the web app's build. |
 | Network exposure | **Loopback by default** | The phone reaches the desktop over remote access, which only makes outbound connections. Listening on the LAN is an opt-in preference. |
-| Platforms | macOS arm64 and x64, Windows x64, Linux x64 (AppImage) | Linux arm64 and a `deb` package come later. |
+| Platforms | **macOS, Windows and Linux from the first release**: macOS arm64 and x64, Windows x64, Linux x64 (AppImage) | [Platform support](#platform-support) lists what differs on each one. Linux arm64 and a `deb` package come later. |
 
 ### The server process
 
-The main process starts the server with `child_process.fork(<resources>/server/dist/main.js, { execPath: <resources>/toolchain/node, stdio: 'pipe', detached: true })`.
+The main process starts the server with `child_process.fork(<resources>/server/dist/main.js, { execPath: <resources>/toolchain/node, stdio: 'pipe', windowsHide: true, detached: process.platform !== 'win32' })`.
 
 Electron's own Node.js is not used for the server:
 
@@ -159,7 +159,7 @@ Electron's own Node.js is not used for the server:
 
 With the bundled Node.js, the server process runs the same `dist/` with the same native binaries as Docker. The app can then turn off Electron's `runAsNode` fuse (see [Hardening](#hardening)).
 
-**Process tree.** `detached: true` puts the server and everything it spawns (agent CLIs, setup and dev commands) in a process group on macOS and Linux, so the app can end the whole tree. On Windows the app ends it with `taskkill /PID <pid> /T /F`.
+**Process tree.** On macOS and Linux, `detached` puts the server and everything it spawns (agent CLIs, setup and dev commands) in a process group, which `process.kill(-pid)` ends as a whole. On Windows, `detached` would open a console window, so the app ends the tree with `taskkill /PID <pid> /T /F`.
 
 **Output.** The server's stdout and stderr go through pipes to the main process. The main process keeps the last 200 lines for the error screen and appends them to `DATA_DIR/logs/server-output.log`, which rotates at 5 MB. Stdout is a pipe there, not a terminal, so the terminal banner stays off and the access token never reaches that file (see [Talking to the server](#talking-to-the-server)).
 
@@ -208,7 +208,6 @@ The desktop app configures the server with the environment variables the server 
 | `HOST` | `127.0.0.1`, or `0.0.0.0` with "Reachable from devices on this Wi-Fi" on |
 | `WEB_STATIC_DIR` | `<resources>/web` |
 | `ARC_TOOLCHAIN_DIR` | `<resources>/toolchain` |
-| `STT_PROVIDER` | `none` until the app ships whisper.cpp (see [Later](#later)) |
 
 Server side:
 
@@ -322,6 +321,23 @@ packages/desktop/
 
 The Electron binary then runs only the app. Everything Node.js runs comes from the toolchain and from `extraResources`, outside the asar archive.
 
+### Platform support
+
+Every delivery runs on the three systems, and CI runs the desktop package's tests on `macos-15`, `windows-latest` and `ubuntu-latest`. What differs:
+
+| Concern | macOS | Windows | Linux |
+|---|---|---|---|
+| Installer | `dmg`, drag to Applications | NSIS, per user, no admin rights | AppImage, no install |
+| Update | `zip` through Squirrel.Mac, signed app inside Applications | NSIS through electron-updater | Replaces the AppImage |
+| `git` | Xcode Command Line Tools, offered by the first run | MinGit in the toolchain | System package, checked by the first run |
+| `PATH` | Login shell | Registry, through PowerShell | Login shell |
+| Ending the server | Process group | `taskkill /T` | Process group |
+| Tray | Menu bar icon (template image, light and dark) | Notification area icon | AppIndicator. GNOME shows it only with the AppIndicator extension. Without it, a second launch of the app shows the window again, and the first close of the window says, in a notification, that ARC keeps running |
+| Start at login | `app.setLoginItemSettings` | `app.setLoginItemSettings` | An XDG autostart file in `~/.config/autostart/arc.desktop`, which Electron does not write on Linux |
+| Notifications | Notification Center, after the system asks once | Toast, which needs `app.setAppUserModelId('work.douglasjunior.arc')` | libnotify |
+| Paths | `~/Library/Application Support/ARC` | `%APPDATA%\ARC`, long paths on in MinGit | `~/.config/ARC` |
+| Speech to text | whisper.cpp with Metal on arm64 | whisper.cpp on CPU, `.exe` | whisper.cpp on CPU |
+
 ### Agents and first run
 
 The agent install recipes of `docker-entrypoint.sh` move into the server behind **`IAgentInstallerPort`** (agent module). Docker and the desktop app then install agents the same way:
@@ -343,6 +359,52 @@ The agent install recipes of `docker-entrypoint.sh` move into the server behind 
 2. **Agent.** It installs one agent and signs in to it.
 3. **Phone.** It turns on remote access and shows the QR code.
 4. **First project.** The "New project" dialog.
+
+### Speech to text
+
+The server transcribes voice messages with whisper.cpp (`whisper-cli`), and ffmpeg converts the audio first. The Docker image builds both and downloads a model on boot. A desktop install, or a server run with `pnpm dev`, has neither. The setup is therefore part of the server and runs the first time someone uses the microphone, from any device and over any connection.
+
+**What is installed**, in `DATA_DIR/speech/`:
+
+| Part | Source | Size |
+|---|---|---|
+| `whisper-cli` | Built by ARC's `speech-tools.yml` workflow from a pinned whisper.cpp tag, per platform and architecture: Metal and the embedded Metal library on macOS arm64, `GGML_NATIVE=OFF` everywhere so it runs on any CPU of the architecture | A few MB |
+| `ffmpeg` | Built by the same workflow from a pinned FFmpeg release, LGPL, with only what voice messages need: the WebM, Ogg, MP4 and WAV demuxers, the Opus, Vorbis, AAC, MP3 and PCM decoders, the PCM encoder and the resampler | A few MB |
+| Model | `ggml-<STT_MODEL>.bin` from the whisper.cpp model repository on Hugging Face, into `DATA_DIR/models/`, the folder Docker uses | 466 MB for `small` |
+
+- **Publishing.** `speech-tools.yml` runs on a change of the pinned versions. It uploads `speech-tools-<os>-<arch>.tar.gz` (`.zip` on Windows) to a GitHub release tagged `speech-tools-<version>`.
+- **Checksums.** The server holds, in a constant of the speech-to-text module, the archive URL and the SHA-256 of every platform and of every model it offers. Nothing is unpacked or used before its checksum matches.
+- **Signing.** The macOS binaries are signed and notarized by the workflow when the certificate exists. Files downloaded by the server get no quarantine attribute.
+
+**The server.**
+
+- **`ISpeechSetupPort`** (speech-to-text module) reports the state: `ready`, `missing` (with the parts and the download size), `installing` (with the part and the progress) or `failed` (with the reason). It also installs and removes.
+- **`InstallSpeechToolsUseCase`** runs the setup:
+  - It checks the free disk space first.
+  - It downloads to `.part` files and resumes them with `Range`.
+  - It verifies the checksum, unpacks into a temporary folder, and renames that folder into place, so a half-done setup is never used.
+  - On Windows it stops before unpacking if a running `whisper-cli.exe` would lock the files.
+  - Setups started from several devices share one run.
+- **Binary resolution.** `WhisperCppAdapter` resolves its binaries in this order:
+  1. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN`, when set. Their default is empty, and the Docker image sets them.
+  2. `DATA_DIR/speech/bin`.
+  3. The `PATH`.
+- **`isEnabled()`.** It is true only in the `ready` state.
+- **Docker.** The model download moves from the entrypoint to the same use case, run by `node dist/install-speech.js` from the entrypoint when `STT_PROVIDER` is `whisper-cpp`.
+
+**Protocol.**
+- The `speech.status` event carries the state, and every connection receives it after `auth.ok` and on each change.
+- `speech.install`, `speech.cancel` and `speech.remove` are the commands.
+
+**The web app.**
+
+1. **Microphone in the `missing` state.** Pressing the microphone opens a dialog instead of recording: "To understand your voice, ARC downloads speech recognition to this computer once (about 480 MB). Install now?". The options are "Install" and "Not now".
+   - "Not now" records anyway, and the audio goes to the agent as an attachment, which is what happens without speech recognition.
+   - The dialog says "this computer" even on a phone over remote access, since the host downloads it.
+2. **During the setup.** The dialog shows the part being installed and a progress bar. It can be closed and the setup continues: the microphone button shows a ring with the progress, and "Cancel" stops it.
+3. **When it is ready.** The dialog closes and recording starts, so the first voice message is not lost to a second tap.
+4. **On failure.** It says what failed in plain words (no disk space, no connection, a file that did not match) and offers "Try again".
+5. **Settings › Speech.** It shows the same state, with "Install", "Remove" and the model (`base`, `small`, `medium`, with their sizes and a recommendation). Changing the model downloads the new one.
 
 ### Packaging
 
@@ -398,7 +460,7 @@ The stages run in this order, on a runner of the target's platform and architect
 | `macos-15` | macOS arm64 `dmg` and `zip` |
 | `macos-15-intel` | macOS x64 `dmg` and `zip` |
 | `windows-latest` | Windows x64 NSIS installer |
-| `ubuntu-latest` | Linux x64 AppImage |
+| `ubuntu-22.04` | Linux x64 AppImage, built on the oldest supported glibc so it runs on older distributions |
 
 - **Assets.** Each job uploads its installer and its `latest*.yml` to the GitHub release.
 - **Pre-releases** build too, and reach only installations that opt in.
@@ -423,30 +485,34 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
 | 5.4 | **Agent installer** | `IAgentInstallerPort`, `AGENT_TOOLS_DIR`, `install-agents.ts`, the `agents.install` commands, Settings › Agents, the Docker entrypoint and its documentation. CI builds the Docker image | 5.1 |
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
-| 5.6 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
-| 5.7 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.6 |
-| 5.8 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.7 |
+| 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 and x64, Windows x64 and Linux x64, and the first `speech-tools-<version>` release | — |
+| 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
+| 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
+| 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.8 |
+| 5.10 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.9 |
 
-5.2 and 5.4 can run in parallel after 5.1, and so can 5.3 and 5.6 after 5.2.
+5.1 and 5.6 can start together. After 5.1, 5.2, 5.4 and 5.7 can run in parallel, and after 5.2, so can 5.3 and 5.8.
 
 ### Verification
 
 **Coverage.** 100% on:
-- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, `ARC_ENV_FILE` unset, empty and set.
+- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), `ARC_ENV_FILE` unset, empty and set.
 - **Desktop:** restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
 
-**End to end, on clean machines.** A new macOS user account and a Windows VM, with no Node.js, pnpm or developer tools:
+**End to end, on clean machines.** A new macOS user account on Apple Silicon and on an Intel Mac, a Windows 11 VM, an Ubuntu 24.04 VM with GNOME and a Fedora VM with KDE, none with Node.js, pnpm or developer tools. On each one:
 - Install, open, and see the window signed in; quit and open again, and stay signed in.
 - Install and sign in to one agent from the wizard; install a second one from a terminal while the app is open, then "Check again".
 - Create a project in `~/ARC Projects` (a folder name with a space) and see its preview. Run a task in a worktree on Windows with a long project name.
 - Close the window and get a native notification when a question opens; click it and land on the conversation.
 - Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
-- Quit, and find no `node`, agent or dev server process left.
+- Press the microphone, install speech recognition from the dialog, and see the first message transcribed. Cut the network halfway and see it resume.
+- Quit, and find no `node`, agent, dev server or `whisper-cli` process left.
+- Turn on start at login, restart the machine, and reach ARC from the phone without opening it.
 - Update from one pre-release to the next, and find conversations, projects and sign-in intact.
 
 ### Later
 
-- **Speech to text.** whisper.cpp built per platform into the toolchain, with the model downloaded on first use, as the Docker entrypoint does.
+- **GPU speech to text** on Windows and Linux (CUDA, Vulkan), offered as a separate download.
 - **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
 - **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
 
