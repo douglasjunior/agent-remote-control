@@ -5,7 +5,7 @@ import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { groupEntries, itemId, type EntryItem } from '../../conversations/group-entries.js';
-import { openQuestion } from '../../conversations/open-question.js';
+import { openQuestions } from '../../conversations/open-question.js';
 import type { TeamMember } from '../../conversations/team-state.js';
 import { IconButton } from '../icon-button.js';
 import { Button } from '../ui/button.js';
@@ -35,7 +35,6 @@ interface FeedContext {
   readonly running: boolean;
   readonly working: boolean;
   readonly team: readonly TeamMember[];
-  readonly openQuestionId: string | undefined;
   readonly expanded: ReadonlySet<string>;
   readonly focus: string | null;
   readonly onFocus: (role: string) => void;
@@ -82,7 +81,7 @@ function lastUserMessageId(entries: readonly ConversationEntry[]) {
 }
 
 export interface FeedHandle {
-  /** Scrolls to the open question and moves focus to its first control. */
+  /** Scrolls to the open questions and moves focus to the first control of the first one. */
   readonly goToQuestion: () => void;
 }
 
@@ -120,23 +119,26 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
   const itemIds = useMemo(() => items.map(itemId), [items]);
   const firstItemIndex = useFirstItemIndex(itemIds);
   const last = entries.at(-1);
-  const open = openQuestion(entries);
-  const openQuestionId = open?.id;
-  const openIndex = items.findIndex(item => item.kind === 'entry' && item.entry.id === openQuestionId);
-  const lastIsOpenQuestion = open !== undefined && last?.id === open.id;
+  const open = useMemo(() => openQuestions(entries), [entries]);
+  const firstOpen = open[0];
+  const openIndexes = useMemo(
+    () => items.flatMap((item, index) => (item.kind === 'entry' && open.some(({ id }) => id === item.entry.id) ? [index] : [])),
+    [items, open],
+  );
+  const openIndex = openIndexes[0] ?? -1;
   const lastIsOpenRetry = last?.type === 'retry' && !last.closed;
   const lastEndedTurn = last?.type === 'agent_response' && last.id !== stateAfter;
-  const working = running && draft === '' && items.at(-1)?.kind !== 'activity' && !lastIsOpenQuestion && !lastIsOpenRetry && !lastEndedTurn;
-  const questionOutOfView = open !== undefined && range !== null
-    && (openIndex + firstItemIndex < range.startIndex || openIndex + firstItemIndex > range.endIndex);
+  const working = running && draft === '' && items.at(-1)?.kind !== 'activity' && open.length === 0 && !lastIsOpenRetry && !lastEndedTurn;
+  const questionOutOfView = range !== null && openIndexes.length > 0
+    && !openIndexes.some(index => index + firstItemIndex >= range.startIndex && index + firstItemIndex <= range.endIndex);
 
   const focusQuestion = useCallback(() => {
-    const control = viewport?.querySelector(`[data-question-id="${openQuestionId}"]`)?.querySelector<HTMLElement>(FOCUSABLE);
+    const control = viewport?.querySelector(`[data-question-id="${firstOpen?.id}"]`)?.querySelector<HTMLElement>(FOCUSABLE);
     if (control) {
       control.focus({ preventScroll: true });
       focusPending.current = false;
     }
-  }, [viewport, openQuestionId]);
+  }, [viewport, firstOpen?.id]);
 
   const goToQuestion = useCallback(() => {
     if (openIndex === -1) {
@@ -198,8 +200,8 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
   }, []);
 
   const context = useMemo<FeedContext>(() => ({
-    items, earlier, draft, running, working, team, openQuestionId, expanded, focus, onFocus, onHover, onExpandedChange, onAnswer: handleAnswer, onRetryNow, onStopRetrying,
-  }), [items, earlier, draft, running, working, team, openQuestionId, expanded, focus, onFocus, onHover, onExpandedChange, handleAnswer, onRetryNow, onStopRetrying]);
+    items, earlier, draft, running, working, team, expanded, focus, onFocus, onHover, onExpandedChange, onAnswer: handleAnswer, onRetryNow, onStopRetrying,
+  }), [items, earlier, draft, running, working, team, expanded, focus, onFocus, onHover, onExpandedChange, handleAnswer, onRetryNow, onStopRetrying]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -221,7 +223,6 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
                   item={item}
                   activityRunning={ctx.running && ctx.draft === '' && item === ctx.items.at(-1)}
                   running={ctx.running}
-                  openQuestionId={ctx.openQuestionId}
                   expanded={ctx.expanded}
                   focus={ctx.focus}
                   onFocus={ctx.onFocus}
@@ -249,7 +250,7 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
           </IconButton>
         )}
       </div>
-      {questionOutOfView && <WaitingLine question={open} onGo={goToQuestion} />}
+      {questionOutOfView && <WaitingLine questions={open} onGo={goToQuestion} />}
     </div>
   );
 }

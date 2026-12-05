@@ -49,7 +49,7 @@ export class WebConversationEventsService implements OnModuleDestroy {
     if (this.frozen) {
       return Promise.resolve();
     }
-    const asksUser = entry.type === 'question' && !entry.closed && !this.openQuestions.get(conversationId)?.has(entry.id);
+    const asksUser = entry.type === 'question' && !entry.closed && !this.hasOpenQuestion(conversationId);
     const failure = this.failureOf(conversationId, entry);
     this.trackQuestion(conversationId, entry);
     this.trackRetry(conversationId, entry);
@@ -73,8 +73,16 @@ export class WebConversationEventsService implements OnModuleDestroy {
 
   /** Closes, in place, every question of the conversation that is still open. */
   async closeOpenQuestions(conversationId: string): Promise<void> {
-    const open = [...this.openQuestions.get(conversationId)?.values() ?? []];
+    const open = this.openQuestionEntries(conversationId);
     await Promise.all(open.map(question => this.publishEntry(conversationId, { ...question, closed: true })));
+  }
+
+  /** Closes, in place, the open question with that 1-based number in its round, recording how it was answered. */
+  async closeQuestion(conversationId: string, number: number, answer: QuestionEntry['answer']): Promise<void> {
+    const question = this.openQuestionEntries(conversationId).find(entry => entry.number === number);
+    if (question) {
+      await this.publishEntry(conversationId, { ...question, closed: true, ...(answer && { answer }) });
+    }
   }
 
   /** Closes, in place, every retry of the conversation that is still shown as waiting. */
@@ -121,8 +129,13 @@ export class WebConversationEventsService implements OnModuleDestroy {
     return (this.openQuestions.get(conversationId)?.size ?? 0) > 0;
   }
 
-  isOpenQuestion(conversationId: string, questionId: string): boolean {
-    return this.openQuestions.get(conversationId)?.has(questionId) ?? false;
+  openQuestion(conversationId: string, questionId: string): QuestionEntry | undefined {
+    return this.openQuestions.get(conversationId)?.get(questionId);
+  }
+
+  /** The questions of the conversation that are still open, which belong to one round. */
+  openQuestionEntries(conversationId: string): readonly QuestionEntry[] {
+    return [...this.openQuestions.get(conversationId)?.values() ?? []];
   }
 
   /** Closes every open question of a conversation whose agents are not waiting for an answer. */

@@ -379,7 +379,7 @@ describe('FeedList', () => {
       expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
     });
 
-    it('should keep the agents shown as working unless the open question is the last entry', () => {
+    it('should not show the agents as working while a question is open, whatever follows it', () => {
       const { unmount } = render(
         <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
           <FeedList team={[]} entries={[question(false)]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
@@ -393,7 +393,45 @@ describe('FeedList', () => {
           <FeedList team={[]} entries={[question(false), userEntry('u2')]} draft="" running focus={null} onFocus={rs.fn()} onHover={rs.fn()} onAnswer={rs.fn()} onRetryNow={rs.fn()} onStopRetrying={rs.fn()} />
         </VirtuosoMockContext.Provider>,
       );
-      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('should show every question of a round at once, with all their options', () => {
+      renderQuestionFeed([
+        { ...question(false), id: 'q1', number: 1, total: 2, text: 'First?' },
+        { ...question(false), id: 'q2', number: 2, total: 2, text: 'Second?', options: ['left', 'right'] },
+      ], 100_000);
+
+      expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+      expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /main|dev|left|right/ })).toHaveLength(4);
+    });
+
+    it('should answer the questions of a round in any order, each by its own id', async () => {
+      const user = userEvent.setup();
+      const { onAnswer } = renderQuestionFeed([
+        { ...question(false), id: 'q1', number: 1, total: 2, text: 'First?' },
+        { ...question(false), id: 'q2', number: 2, total: 2, text: 'Second?', options: ['left', 'right'] },
+      ], 100_000);
+
+      await user.click(screen.getByRole('button', { name: 'right' }));
+      await user.click(screen.getByRole('button', { name: 'main' }));
+
+      expect(onAnswer.mock.calls).toEqual([
+        ['q2', { kind: 'option', optionIndex: 2 }],
+        ['q1', { kind: 'option', optionIndex: 1 }],
+      ]);
+    });
+
+    it('should keep the options of the answered questions in place while the others stay open', () => {
+      renderQuestionFeed([
+        { ...question(true), id: 'q1', number: 1, total: 2, answer: { text: 'main', optionNumber: 1 } },
+        { ...question(false), id: 'q2', number: 2, total: 2, options: ['left', 'right'] },
+      ], 100_000);
+
+      expect(screen.getByRole('button', { name: /main/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /dev/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'left' })).toBeEnabled();
     });
 
     it('should focus the first control of the question card through the handle', () => {

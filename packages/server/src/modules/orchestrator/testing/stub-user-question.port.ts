@@ -3,27 +3,27 @@ import type { IUserQuestionPort } from '../ports/user-question.port.js';
 
 
 export class StubUserQuestionPort implements IUserQuestionPort {
-  /** The question waiting for the user; when set, the conversation has a pending question. */
-  prompt?: QuestionPrompt;
+  /** The questions of the round waiting for the user; when any, the conversation has a pending question. */
+  prompts: readonly QuestionPrompt[] = [];
   /** Forces `hasPendingQuestions` without a prompt. */
   pending?: boolean;
   /** What answering returns; `undefined` behaves as "no question waiting". */
   submission?: QuestionSubmission;
 
   readonly pendingLookups: string[] = [];
-  readonly answers: { conversationId: string; answer: QuestionAnswerInput }[] = [];
+  readonly answers: { conversationId: string; answer: QuestionAnswerInput; number?: number }[] = [];
 
   hasPendingQuestions(conversationId: string): boolean {
     this.pendingLookups.push(conversationId);
-    return this.pending ?? this.prompt !== undefined;
+    return this.pending ?? this.prompts.length > 0;
   }
 
-  currentQuestion(): QuestionPrompt | undefined {
-    return this.prompt;
+  openQuestions(): readonly QuestionPrompt[] {
+    return this.prompts;
   }
 
-  answerQuestion(conversationId: string, answer: QuestionAnswerInput): QuestionSubmission | undefined {
-    this.answers.push({ conversationId, answer });
+  answerQuestion(conversationId: string, answer: QuestionAnswerInput, number?: number): QuestionSubmission | undefined {
+    this.answers.push({ conversationId, answer, ...(number !== undefined && { number }) });
     return this.submission;
   }
 }

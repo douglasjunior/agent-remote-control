@@ -26,12 +26,13 @@ export class AnswerConversationQuestionUseCase {
   ) {}
 
   /**
-   * Answers the question when `questionId` is still the open one (or whichever question is open when `questionId` is
-   * omitted by an older client), returning false when it was already answered or closed. Re-checking after attachment
-   * resolution prevents two concurrent commands for the same id from answering a later question.
+   * Answers the question when `questionId` is still open (or the first open question when `questionId` is omitted by
+   * an older client), returning false when it was already answered or closed. The other questions of the round stay
+   * open until they are answered or the round times out. Re-checking after attachment resolution prevents two
+   * concurrent commands for the same id from answering twice.
    */
   async execute(conversationId: string, questionId: string | undefined, answer: QuestionAnswer): Promise<boolean> {
-    if (questionId !== undefined && !this.events.isOpenQuestion(conversationId, questionId)) {
+    if (questionId !== undefined && !this.events.openQuestion(conversationId, questionId)) {
       return false;
     }
     const attachments = answer.kind === 'text' ? answer.attachments ?? [] : [];
@@ -40,19 +41,20 @@ export class AnswerConversationQuestionUseCase {
       await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
       return true;
     }
-    if (questionId !== undefined && !this.events.isOpenQuestion(conversationId, questionId)) {
+    const open = questionId === undefined ? undefined : this.events.openQuestion(conversationId, questionId);
+    if (questionId !== undefined && !open) {
       return false;
     }
-    const question = this.userQuestions.currentQuestion(conversationId)?.question;
-    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files));
+    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files), open?.number);
     if (!submission) {
       await this.events.closeUnanswerableQuestions(conversationId);
       return false;
     }
-    await this.events.closeOpenQuestions(conversationId);
-    const answerText = answer.kind === 'text' ? answer.text : question?.options[answer.optionIndex - 1];
-    if (answerText !== undefined && submission.kind !== 'invalid') {
-      await this.events.publishEntry(conversationId, this.entries.userMessage(answerText, attachments));
+    if (submission.kind === 'closed') {
+      return false;
+    }
+    if (submission.kind !== 'invalid') {
+      await this.events.closeQuestion(conversationId, submission.answered.number, this.entries.questionAnswer(submission.answered, attachments));
     }
     for (const entry of this.entries.submission(submission)) {
       await this.events.publishEntry(conversationId, entry);

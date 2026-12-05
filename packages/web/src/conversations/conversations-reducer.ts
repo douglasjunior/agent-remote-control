@@ -199,6 +199,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'preview.refused':
     case 'preview.targets':
     case 'preview.focus':
+    case 'preview.reload':
     case 'skills.list':
     case 'skill.detail':
     case 'skill.result':

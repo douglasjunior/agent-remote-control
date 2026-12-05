@@ -32,7 +32,6 @@ interface FeedItemProps {
   readonly item: EntryItem;
   readonly activityRunning: boolean;
   readonly running: boolean;
-  readonly openQuestionId: string | undefined;
   readonly expanded: ReadonlySet<string>;
   /** The role the feed is focused on; items of other agents are dimmed. */
   readonly focus: string | null;
@@ -58,7 +57,7 @@ function DeliveryStatus({ delivery }: { readonly delivery: keyof typeof DELIVERY
   );
 }
 
-function FeedItemBody({ item, activityRunning, running, openQuestionId, expanded, focus, onFocus, onHover, onExpandedChange, onAnswer, onRetryNow, onStopRetrying }: FeedItemProps) {
+function FeedItemBody({ item, activityRunning, running, expanded, focus, onFocus, onHover, onExpandedChange, onAnswer, onRetryNow, onStopRetrying }: FeedItemProps) {
   if (item.kind === 'activity') {
     return (
       <ActivityGroup
@@ -95,7 +94,7 @@ function FeedItemBody({ item, activityRunning, running, openQuestionId, expanded
     case 'interim':
       return <AgentMessage role="CEO" onFocus={onFocus}><Markdown text={entry.text} className="text-muted-foreground" /></AgentMessage>;
     case 'question':
-      return <QuestionCard entry={entry} active={entry.id === openQuestionId} onAnswer={onAnswer} />;
+      return <QuestionCard entry={entry} onAnswer={onAnswer} />;
     case 'retry':
       return <RetryCard entry={entry} onFocus={onFocus} onRetryNow={onRetryNow} onStopRetrying={onStopRetrying} />;
     case 'notice':

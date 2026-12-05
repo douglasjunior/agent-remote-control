@@ -14,11 +14,11 @@ export class UserQuestionService implements IUserQuestionPort {
     return this.questionQueue.hasPending(conversationId);
   }
 
-  currentQuestion(conversationId: string): QuestionPrompt | undefined {
-    return this.questionQueue.current(conversationId);
+  openQuestions(conversationId: string): readonly QuestionPrompt[] {
+    return this.questionQueue.open(conversationId);
   }
 
-  answerQuestion(conversationId: string, answer: QuestionAnswerInput): QuestionSubmission | undefined {
-    return this.questionQueue.submit(conversationId, answer);
+  answerQuestion(conversationId: string, answer: QuestionAnswerInput, number?: number): QuestionSubmission | undefined {
+    return this.questionQueue.submit(conversationId, answer, number);
   }
 }

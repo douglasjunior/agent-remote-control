@@ -8,8 +8,8 @@ const question = { text: 'Which "name"?', options: ['A', 'B'] };
 describe('user-answers.prompt', () => {
   it('should repeat each question with the option chosen or the user\'s own text', () => {
     expect(buildUserAnswersPrompt([
-      { question, answer: 'A', optionNumber: 1 },
-      { question, answer: 'Something else' },
+      { question, number: 1, answer: 'A', optionNumber: 1 },
+      { question, number: 2, answer: 'Something else' },
     ])).toBe([
       '<user_answers>',
       '<answer question="Which &quot;name&quot;?" option="1">A</answer>',
@@ -20,8 +20,8 @@ describe('user-answers.prompt', () => {
 
   it('should mark the answers assumed while the user was away and attach the files sent', () => {
     const prompt = buildUserAnswersPrompt([
-      { question, answer: 'B', optionNumber: 2, timedOut: true },
-      { question, answer: '', timedOut: true, attachments: [{ name: 'a.png', path: '/tmp/a.png', contentType: 'image/png', size: 1 }] },
+      { question, number: 1, answer: 'B', optionNumber: 2, timedOut: true },
+      { question, number: 2, answer: '', timedOut: true, attachments: [{ name: 'a.png', path: '/tmp/a.png', contentType: 'image/png', size: 1 }] },
     ]);
 
     expect(prompt).toContain('<answer question="Which &quot;name&quot;?" option="2" status="timed_out">B</answer>');

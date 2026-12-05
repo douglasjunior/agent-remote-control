@@ -35,8 +35,10 @@ function ignore(): undefined {
 }
 
 /**
- * Questions agents ask the user, one at a time and in the order the agents asked them. While a conversation has
- * questions waiting, every message the user sends there is an answer.
+ * Questions agents ask the user. An agent asks a round of questions: the user sees every question of the round at
+ * once, answers them in any order, and the agent receives all the answers together. Rounds of different agents wait
+ * in the order they were asked, one open at a time, each with a single timeout. While a conversation has questions
+ * waiting, every message the user sends there is an answer.
  */
 
 @Injectable()
@@ -47,10 +49,10 @@ export class UserQuestionQueueService {
   constructor(private readonly timeoutConfig: QuestionTimeoutConfigService) {}
 
   /**
-   * Resolves once the user has answered every question of this request. `listener.asked` shows the first question
-   * when the request reaches the head of the queue on its own; one reached by answering the previous request is
-   * shown with that answer instead. A question the user leaves unanswered for `QUESTION_TIMEOUT_MS` is answered on
-   * their behalf and reported to `listener.timedOut`.
+   * Resolves once every question of this round is answered, in the order they were asked. `listener.asked` opens the
+   * round when it reaches the head of the queue on its own; one reached by completing the previous round is opened
+   * by that answer instead. A round the user leaves unanswered for `QUESTION_TIMEOUT_MS` has every open question
+   * answered on their behalf and reported to `listener.timedOut`.
    */
   ask(
     conversationKey: string,
@@ -87,9 +89,10 @@ export class UserQuestionQueueService {
     this.logger.log(`[Questions Restored] Conversation=${conversationKey}, Role=${asker.role}, Questions=${questions.length}, Answered=${answers.length}`);
   }
 
-  current(conversationKey: string): QuestionPrompt | undefined {
+  /** The questions of the round at the head of the queue that are not answered yet. */
+  open(conversationKey: string): readonly QuestionPrompt[] {
     const queue = this.queues.get(conversationKey);
-    return queue?.[0] && this.buildPrompt(queue[0], queue.length - 1);
+    return queue?.[0] ? this.openPrompts(queue[0], queue.length - 1) : [];
   }
 
   hasPending(conversationKey: string): boolean {
@@ -102,22 +105,42 @@ export class UserQuestionQueueService {
   }
 
   /**
-   * An option index picks an option of a question that has them; text is the user's own answer. Attached files go
-   * with the answer either way, and are an answer on their own.
+   * Answers the question of the open round with that 1-based `number`, or the first one still open when it is left
+   * out. An option index picks an option of a question that has them; text is the user's own answer. Attached files
+   * go with the answer either way, and are an answer on their own.
    */
-  submit(conversationKey: string, input: QuestionAnswerInput): QuestionSubmission | undefined {
+  submit(conversationKey: string, input: QuestionAnswerInput, number?: number): QuestionSubmission | undefined {
     const queue = this.queues.get(conversationKey);
     const request = queue?.[0];
     if (!queue || !request) {
       return undefined;
     }
 
-    const question = request.questions[request.answers.length]!;
-    const answer = this.readAnswer(question, input);
-    if (!answer) {
-      return { kind: 'invalid', prompt: this.buildPrompt(request, queue.length - 1) };
+    const target = number ?? this.openNumbers(request)[0]!;
+    const question = request.questions[target - 1];
+    if (!question || this.isAnswered(request, target)) {
+      return { kind: 'closed' };
     }
-    return this.advance(conversationKey, queue, request, answer);
+    const answer = this.readAnswer(question, target, input);
+    if (!answer) {
+      return { kind: 'invalid', prompt: this.buildPrompt(request, target, queue.length - 1) };
+    }
+
+    request.answers.push(answer);
+    if (request.answers.length < request.questions.length) {
+      request.listener.answersChanged?.([...request.answers]);
+      return { kind: 'recorded', answered: answer, remaining: this.openPrompts(request, queue.length - 1) };
+    }
+
+    const completed = this.complete(conversationKey, queue, request);
+    this.logger.log(`[Questions Answered] Conversation=${conversationKey}, Role=${request.asker.role}`);
+    return {
+      kind: 'answered',
+      asker: request.asker,
+      answered: answer,
+      ...(completed.next.length > 0 ? { next: completed.next } : {}),
+      ...(request.restoredWorkId ? { restoredWork: { workId: request.restoredWorkId, answers: completed.answers } } : {}),
+    };
   }
 
   /** Rejects every waiting agent with a cancellation, so the turns waiting on them end as cancelled. */
@@ -153,37 +176,22 @@ export class UserQuestionQueueService {
     }
   }
 
-  /** Records the answer, then moves to the request's next question or resolves it and promotes the next request. */
-  private advance(
+  /** Resolves the round with its answers in the order of the questions and opens the round of the next agent. */
+  private complete(
     conversationKey: string,
     queue: QuestionRequest[],
     request: QuestionRequest,
-    answer: AnsweredQuestion,
-  ): Extract<QuestionSubmission, { kind: 'next' | 'answered' }> {
+  ): { readonly answers: readonly AnsweredQuestion[]; readonly next: readonly QuestionPrompt[] } {
     this.stopTimer(request);
-    request.answers.push(answer);
-
-    if (request.answers.length < request.questions.length) {
-      request.listener.answersChanged?.([...request.answers]);
-      this.startTimer(conversationKey);
-      return { kind: 'next', prompt: this.buildPrompt(request, queue.length - 1) };
-    }
-
     queue.shift();
     this.cleanUp(conversationKey, queue);
-    this.logger.log(`[Questions Answered] Conversation=${conversationKey}, Role=${request.asker.role}`);
-    request.resolve(request.answers);
+    const answers = request.answers.toSorted((first, second) => first.number - second.number);
+    request.resolve(answers);
     this.startTimer(conversationKey);
-    const next = queue[0] && this.buildPrompt(queue[0], queue.length - 1);
-    return {
-      kind: 'answered',
-      asker: request.asker,
-      ...(next ? { next } : {}),
-      ...(request.restoredWorkId ? { restoredWork: { workId: request.restoredWorkId, answers: request.answers } } : {}),
-    };
+    return { answers, next: this.open(conversationKey) };
   }
 
-  /** Starts the countdown of the question at the front, unless the timeout is disabled or nothing is waiting on it. */
+  /** Starts the one countdown of the round at the front, unless the timeout is disabled or nothing is waiting on it. */
   private startTimer(conversationKey: string): void {
     const request = this.queues.get(conversationKey)?.[0];
     const timeoutMs = this.timeoutConfig.getTimeoutMs();
@@ -197,48 +205,62 @@ export class UserQuestionQueueService {
     request.countdown.stop();
   }
 
-  /** The recommended option stands in for the user's answer; a question without one is answered with nothing. */
+  /** The recommended option stands in for the user's answer to each open question; one without it is answered with nothing. */
   private expire(conversationKey: string, request: QuestionRequest, timeoutMs: number): void {
     const queue = this.queues.get(conversationKey)!;
-    const question = request.questions[request.answers.length]!;
-    const recommended = question.recommendedIndex;
-    const answered: AnsweredQuestion = recommended
-      ? { question, answer: question.options[recommended - 1]!, optionNumber: recommended, timedOut: true }
-      : { question, answer: '', timedOut: true };
+    const answered = this.openNumbers(request).map(number => this.assume(request.questions[number - 1]!, number));
     this.logger.log(
-      `[Questions Timed Out] Conversation=${conversationKey}, Role=${request.asker.role}, Recommended=${recommended ?? 'none'}`,
+      `[Questions Timed Out] Conversation=${conversationKey}, Role=${request.asker.role}, Assumed=${answered.length}`,
     );
-    const submission = this.advance(conversationKey, queue, request, answered);
-    const next = submission.kind === 'next' ? submission.prompt : submission.next;
-    request.listener.timedOut({ asker: request.asker, answered, timeoutMs, ...(next && { next }) });
+    request.answers.push(...answered);
+    const { next } = this.complete(conversationKey, queue, request);
+    request.listener.timedOut({ asker: request.asker, answered, timeoutMs, ...(next.length > 0 && { next }) });
+  }
+
+  private assume(question: UserQuestion, number: number): AnsweredQuestion {
+    const recommended = question.recommendedIndex;
+    return recommended
+      ? { question, number, answer: question.options[recommended - 1]!, optionNumber: recommended, timedOut: true }
+      : { question, number, answer: '', timedOut: true };
   }
 
   private notifyHead(conversationKey: string): void {
     const queue = this.queues.get(conversationKey);
     const head = queue?.[0];
     if (head) {
-      head.listener.asked(this.buildPrompt(head, queue.length - 1));
+      head.listener.asked(this.openPrompts(head, queue.length - 1));
     }
   }
 
-  private readAnswer(question: UserQuestion, input: QuestionAnswerInput): AnsweredQuestion | undefined {
+  private readAnswer(question: UserQuestion, number: number, input: QuestionAnswerInput): AnsweredQuestion | undefined {
     const attachments = input.attachments?.length ? { attachments: input.attachments } : {};
     if (input.kind === 'option') {
       const option = question.options[input.optionIndex - 1];
-      return option ? { question, answer: option, optionNumber: input.optionIndex, ...attachments } : undefined;
+      return option ? { question, number, answer: option, optionNumber: input.optionIndex, ...attachments } : undefined;
     }
     const text = input.text.trim();
-    return text || input.attachments?.length ? { question, answer: text, ...attachments } : undefined;
+    return text || input.attachments?.length ? { question, number, answer: text, ...attachments } : undefined;
   }
 
-  private buildPrompt(request: QuestionRequest, waitingAskers: number): QuestionPrompt {
-    const answered = request.answers.length;
+  private isAnswered(request: QuestionRequest, number: number): boolean {
+    return request.answers.some(answered => answered.number === number);
+  }
+
+  private openNumbers(request: QuestionRequest): readonly number[] {
+    return request.questions.map((_, index) => index + 1).filter(number => !this.isAnswered(request, number));
+  }
+
+  private openPrompts(request: QuestionRequest, waitingAskers: number): readonly QuestionPrompt[] {
+    return this.openNumbers(request).map(number => this.buildPrompt(request, number, waitingAskers));
+  }
+
+  private buildPrompt(request: QuestionRequest, number: number, waitingAskers: number): QuestionPrompt {
     return {
       asker: request.asker,
-      question: request.questions[answered]!,
-      number: answered + 1,
+      question: request.questions[number - 1]!,
+      number,
       total: request.questions.length,
-      ...(answered === 0 && request.message ? { message: request.message } : {}),
+      ...(number === 1 && request.message ? { message: request.message } : {}),
       waitingAskers,
       ...(request.countdown.deadline ? { timeout: request.countdown.deadline } : {}),
     };

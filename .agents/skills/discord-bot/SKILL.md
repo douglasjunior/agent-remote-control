@@ -126,12 +126,16 @@ conversation (channel + thread) and in memory
 While there are pending questions, the conversation is locked as in the selection: every message is an answer, with
 or without attachments, and nothing reaches the CEO.
 
-- **First question**: the turn's `onQuestion` callback, on an `asked` event, posts `formatQuestion(prompt)` in the same
-  queue as the delegation announcements and interim messages, so it appears after the notice that the agent took over
+- **The round**: the turn's `onQuestion` callback, on an `asked` event, posts `formatQuestions(prompts)`, every question
+  of the round in one message, in the same queue as the delegation announcements and interim messages, so it appears after the notice that the agent took over
   the task. It calls `keepAlive()` like the other callbacks.
-- **Following questions**: arrive as the `resolveInput` outcome on the message that answered the previous one.
-- **Timeout**: a `timedOut` event posts `formatQuestionTimedOut(event)` and then `formatQuestion(next)` when another
-  question follows.
+- **Answering**: `ResolveConversationInputUseCase` reads a reply that starts with the number of an open question and a
+  colon (`2: 1`, `3: my own words`) as the answer to that question, so a round is answered in any order; any other reply
+  answers the first open question. A number picks an option of a question that has options. The agent hears
+  nothing until the round is complete; the next round of another agent arrives as the `resolveInput` outcome on the
+  message that completed this one.
+- **Timeout**: one for the round. A `timedOut` event posts `formatQuestionTimedOut(event)` and then
+  `formatQuestions(next)` when another agent's round follows.
 - **Attachments as an answer**: the message's files are downloaded to the temporary attachments directory and go with
   the answer to the agent, which receives the path of each one.
 

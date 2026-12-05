@@ -7,98 +7,104 @@ import { ConnectionProvider } from '../../connection/connection-context.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { PromptInput } from '../prompt-input/prompt-input.js';
 
-import { AnswerInputProvider, useAnswerInput, useQuestionSubmitting } from './answer-input.js';
+import { AnswerInputProvider, useQuestionInput } from './answer-input.js';
 
 
-function Field() {
-  return <PromptInput input={useAnswerInput()} layout="inline" label="Your answer" placeholder="" submitLabel="Answer" />;
+function Field({ questionId }: { readonly questionId: string }) {
+  const answering = useQuestionInput(questionId);
+  return answering ? <PromptInput input={answering.input} layout="inline" label={`Answer ${questionId}`} placeholder="" submitLabel="Answer" /> : null;
 }
 
-/** Mounts and unmounts the field as the virtualized feed does, and moves on to another question. */
-function Harness({ onAnswer, initialQuestionId = 'q1' }: {
-  readonly onAnswer: () => void;
-  readonly initialQuestionId?: string | null;
-}) {
+/** Mounts and unmounts the fields as the virtualized feed does, and closes questions as they are answered. */
+function Harness({ onAnswer }: { readonly onAnswer: () => void }) {
   const [mounted, setMounted] = useState(true);
-  const [question, setQuestion] = useState<string | undefined>(initialQuestionId ?? undefined);
+  const [open, setOpen] = useState(['q1', 'q2']);
   return (
-    <AnswerInputProvider conversationId="c1" questionId={question} onAnswer={onAnswer}>
+    <AnswerInputProvider conversationId="c1" questionIds={open} onAnswer={onAnswer}>
       <button type="button" onClick={() => setMounted(current => !current)}>Toggle</button>
-      <button type="button" onClick={() => setQuestion('q2')}>Next question</button>
-      {mounted && <Field />}
+      <button type="button" onClick={() => setOpen(['q2'])}>Close first</button>
+      {mounted && (
+        <>
+          <Field questionId="q1" />
+          <Field questionId="q2" />
+        </>
+      )}
     </AnswerInputProvider>
   );
 }
 
-function setup(initialQuestionId: string | null = 'q1') {
+function setup() {
   const onAnswer = rs.fn();
   const connection = new FakeServerConnection();
-  render(<ConnectionProvider connection={connection}><Harness onAnswer={onAnswer} initialQuestionId={initialQuestionId} /></ConnectionProvider>);
+  render(<ConnectionProvider connection={connection}><Harness onAnswer={onAnswer} /></ConnectionProvider>);
   return { onAnswer, connection };
 }
 
 describe('AnswerInputProvider', () => {
-  it('should submit the text as an answer, without attachments when there are none', async () => {
+  it('should submit the text as an answer to its own question, without attachments when there are none', async () => {
     const { onAnswer } = setup();
 
-    await userEvent.type(screen.getByLabelText('Your answer'), 'my own{Enter}');
+    await userEvent.type(screen.getByLabelText('Answer q2'), 'my own{Enter}');
 
-    expect(onAnswer).toHaveBeenCalledWith('q1', { kind: 'text', text: 'my own' });
-    expect(screen.getByLabelText('Your answer')).toHaveValue('');
-    expect(screen.getByLabelText('Your answer')).toBeDisabled();
+    expect(onAnswer).toHaveBeenCalledWith('q2', { kind: 'text', text: 'my own' });
+    expect(screen.getByLabelText('Answer q2')).toHaveValue('');
+    expect(screen.getByLabelText('Answer q2')).toBeDisabled();
+    expect(screen.getByLabelText('Answer q1')).toBeEnabled();
   });
 
-  it('should still submit when questionId is undefined', async () => {
-    const { onAnswer } = setup(null);
+  it('should keep what is written to each question apart', async () => {
+    setup();
 
-    await userEvent.type(screen.getByLabelText('Your answer'), 'my own{Enter}');
+    await userEvent.type(screen.getByLabelText('Answer q1'), 'first');
+    await userEvent.type(screen.getByLabelText('Answer q2'), 'second');
 
-    expect(onAnswer).toHaveBeenCalledWith(undefined, { kind: 'text', text: 'my own' });
+    expect(screen.getByLabelText('Answer q1')).toHaveValue('first');
+    expect(screen.getByLabelText('Answer q2')).toHaveValue('second');
   });
 
   it('should re-enable the field when the answer is rejected or the connection leaves open', async () => {
     const { connection } = setup();
 
-    await userEvent.type(screen.getByLabelText('Your answer'), 'first{Enter}');
-    expect(screen.getByLabelText('Your answer')).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Answer q1'), 'first{Enter}');
+    expect(screen.getByLabelText('Answer q1')).toBeDisabled();
+
+    act(() => connection.emitEvent({ type: 'question.rejected', conversationId: 'c1', questionId: 'q2', message: 'Another question' }));
+    expect(screen.getByLabelText('Answer q1')).toBeDisabled();
 
     act(() => connection.emitEvent({ type: 'question.rejected', conversationId: 'c1', questionId: 'q1', message: 'This question was already answered' }));
-    expect(screen.getByLabelText('Your answer')).toBeEnabled();
+    expect(screen.getByLabelText('Answer q1')).toBeEnabled();
 
-    await userEvent.type(screen.getByLabelText('Your answer'), 'second{Enter}');
-    expect(screen.getByLabelText('Your answer')).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Answer q1'), 'second{Enter}');
+    expect(screen.getByLabelText('Answer q1')).toBeDisabled();
 
     act(() => connection.emitStatus('closed'));
-    expect(screen.getByLabelText('Your answer')).toBeEnabled();
+    expect(screen.getByLabelText('Answer q1')).toBeEnabled();
   });
 
   it('should keep what was written while the card is off screen', async () => {
     setup();
-    await userEvent.type(screen.getByLabelText('Your answer'), 'half an answer');
+    await userEvent.type(screen.getByLabelText('Answer q1'), 'half an answer');
 
     await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
-    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Answer q1')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
 
-    expect(screen.getByLabelText('Your answer')).toHaveValue('half an answer');
+    expect(screen.getByLabelText('Answer q1')).toHaveValue('half an answer');
   });
 
-  it('should forget what was written when the question changes', async () => {
+  it('should drop the input of a question that closes and keep the others', async () => {
     setup();
-    await userEvent.type(screen.getByLabelText('Your answer'), 'for the first');
+    await userEvent.type(screen.getByLabelText('Answer q2'), 'still writing');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close first' }));
 
-    expect(screen.getByLabelText('Your answer')).toHaveValue('');
+    expect(screen.queryByLabelText('Answer q1')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Answer q2')).toHaveValue('still writing');
   });
 
-  it('should refuse a field outside the provider', () => {
+  it('should refuse a reader outside the provider', () => {
     rs.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    expect(() => render(<Field />)).toThrow('useAnswerInput needs an AnswerInputProvider');
-    function SubmittingReader() {
-      return <span>{String(useQuestionSubmitting().submitting)}</span>;
-    }
-    expect(() => render(<SubmittingReader />)).toThrow('useQuestionSubmitting needs an AnswerInputProvider');
+    expect(() => render(<Field questionId="q1" />)).toThrow('useQuestionInput needs an AnswerInputProvider');
   });
 });

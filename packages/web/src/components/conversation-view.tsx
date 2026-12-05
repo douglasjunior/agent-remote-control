@@ -8,7 +8,7 @@ import { useConnection } from '../connection/connection-context.js';
 import { conversationPath } from '../conversations/conversation-paths.js';
 import { useConversations } from '../conversations/conversations-context.js';
 import { emptyConversationView } from '../conversations/conversations-reducer.js';
-import { openQuestion } from '../conversations/open-question.js';
+import { openQuestions } from '../conversations/open-question.js';
 import { deriveTeam } from '../conversations/team-state.js';
 import { useDelivery } from '../conversations/use-delivery.js';
 import { useEarlierEntries } from '../conversations/use-earlier-entries.js';
@@ -158,7 +158,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const running = view.state !== 'idle';
   const entries = useMemo(() => view.entryIds.map(id => view.entries[id]), [view.entryIds, view.entries]);
   const earlier = useEarlierEntries(conversationId, view);
-  const questionId = useMemo(() => openQuestion(entries)?.id, [entries]);
+  const questionIds = useMemo(() => openQuestions(entries).map(({ id }) => id), [entries]);
   const team = useMemo(() => deriveTeam(entries, running, view.interrupted), [entries, running, view.interrupted]);
   usePresence(team);
   const delivery = useDelivery(entries, running);
@@ -228,7 +228,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
         {entries.length === 0 && !running && view.loaded
           ? <div className="min-h-0 flex-1"><TeamIntro onPick={draftMessage} /></div>
           : (
-            <AnswerInputProvider conversationId={conversationId} questionId={questionId} onAnswer={handleAnswer}>
+            <AnswerInputProvider conversationId={conversationId} questionIds={questionIds} onAnswer={handleAnswer}>
               <FeedList
                 ref={feed}
                 entries={entries}

@@ -7,11 +7,12 @@ import type { DelegationEvent } from '../../orchestrator/models/delegation-event
 import type { TurnActivity } from '../../orchestrator/models/turn-activity.model.js';
 import type { TurnResult, TurnStatus } from '../../orchestrator/models/turn-result.model.js';
 import type { RetryPrompt } from '../../orchestrator/models/turn-retry.model.js';
-import type { QuestionAsker, QuestionPrompt, QuestionSubmission } from '../../orchestrator/models/user-question.model.js';
+import type { AnsweredQuestion, QuestionAsker, QuestionPrompt, QuestionSubmission } from '../../orchestrator/models/user-question.model.js';
 
 
 type NoticeLevel = Extract<ConversationEntry, { type: 'notice' }>['level'];
 export type UserMessageEntry = Extract<ConversationEntry, { type: 'user_message' }>;
+export type QuestionAnswerRecord = NonNullable<Extract<ConversationEntry, { type: 'question' }>['answer']>;
 
 /** Builds the entries a conversation records; it owns the clock and the random ids, so the same inputs make different entries. */
 @Injectable()
@@ -138,6 +139,16 @@ export class ConversationEntryService {
     };
   }
 
+  /** What a question card shows once the question is closed with this answer. */
+  questionAnswer({ answer, optionNumber, timedOut }: AnsweredQuestion, attachments: readonly Attachment[] = []): QuestionAnswerRecord {
+    return {
+      text: answer,
+      ...(optionNumber !== undefined && { optionNumber }),
+      ...(timedOut && { assumed: true }),
+      ...(attachments.length > 0 && { attachments: [...attachments] }),
+    };
+  }
+
   retry({ roleName, errorMessage, attempt, timeout }: RetryPrompt): ConversationEntry {
     return {
       id: randomUUID(),
@@ -169,18 +180,15 @@ export class ConversationEntryService {
     return this.notice('info', `Answers sent to ${asker.roleName}${project}.`);
   }
 
-  /** Entries that follow an answer to a question: the next question, a retry or the confirmation. */
-  submission(submission: QuestionSubmission): ConversationEntry[] {
+  /** Entries that follow an answer to a question: a retry notice, or the confirmation and the next agent's round. */
+  submission(submission: Exclude<QuestionSubmission, { kind: 'closed' }>): ConversationEntry[] {
     switch (submission.kind) {
-      case 'next':
-        return [this.question(submission.prompt)];
+      case 'recorded':
+        return [];
       case 'invalid':
-        return [
-          this.notice('warning', `Invalid option. Reply with a number from 1 to ${submission.prompt.question.options.length} or type another answer.`),
-          this.question(submission.prompt),
-        ];
+        return [this.notice('warning', `Invalid option. Pick a number from 1 to ${submission.prompt.question.options.length} or write another answer.`)];
       case 'answered':
-        return [this.answersSentNotice(submission.asker), ...(submission.next ? [this.question(submission.next)] : [])];
+        return [this.answersSentNotice(submission.asker), ...(submission.next ?? []).map(prompt => this.question(prompt))];
     }
   }
 

@@ -95,6 +95,15 @@ export const conversationEntrySchema = z.discriminatedUnion('type', [
     total: z.number().int(),
     /** Whether the question can no longer be answered; the server closes it in place. */
     closed: z.boolean(),
+    /** What the question was closed with; absent when it was closed without an answer. */
+    answer: z.object({
+      text: z.string(),
+      /** 1-based option picked; absent when the user wrote their own answer. */
+      optionNumber: z.number().int().optional(),
+      /** The recommended option was taken because the round timed out. */
+      assumed: z.boolean().optional(),
+      attachments: z.array(attachmentSchema).optional(),
+    }).optional(),
     message: z.string().optional(),
   }),
   z.object({

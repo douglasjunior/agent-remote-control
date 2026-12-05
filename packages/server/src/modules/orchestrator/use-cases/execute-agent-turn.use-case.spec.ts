@@ -213,7 +213,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const projectSettings = new StubProjectSettingsPort();
     const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
     const previewKit = createPreviewKit();
-    const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry);
+    const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
     const taskFlow = new TaskFlowService(taskFolders);
     const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort, previewKit.show, undoDirectChange, taskFlow);
@@ -4139,7 +4139,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
   describe('questions to the user', () => {
     const readAnswer = (text: string): QuestionAnswerInput => {
-      const hasOptions = (questionQueue.current('conv-1')?.question.options.length ?? 0) > 0;
+      const hasOptions = (questionQueue.open('conv-1')[0]?.question.options.length ?? 0) > 0;
       return hasOptions && /^\d+$/.test(text.trim())
         ? { kind: 'option', optionIndex: Number(text.trim()) }
         : { kind: 'text', text };
@@ -4165,7 +4165,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       const result = await useCase.execute(turnRequest({
         onQuestion: (event) => {
           if (event.kind === 'asked') {
-            prompts.push(event.prompt);
+            prompts.push(...event.prompts);
           }
           answer();
         },
@@ -4179,6 +4179,13 @@ describe('ExecuteAgentTurnUseCase', () => {
           number: 1,
           total: 2,
           message: 'I understood X.',
+          waitingAskers: 0,
+        },
+        {
+          asker: { role: 'DEVELOPER', roleName: 'DEVELOPER', projectName: 'my-app' },
+          question: { text: 'What is the "limit"?', options: [] },
+          number: 2,
+          total: 2,
           waitingAskers: 0,
         },
       ]);
@@ -4372,7 +4379,7 @@ describe('ExecuteAgentTurnUseCase', () => {
           if (event.kind !== 'asked') {
             return;
           }
-          shown.push(`${event.prompt.question.text} (${event.prompt.waitingAskers} waiting)`);
+          shown.push(...event.prompts.map(({ question, waitingAskers }) => `${question.text} (${waitingAskers} waiting)`));
           if (shown.length === 1) {
             releaseSecond();
             void rs.advanceTimersByTimeAsync(0).then(answers);
@@ -4515,7 +4522,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       ceo.mockResponses = ['All done.'];
       developer.mockResponses = ['Built in blue.'];
 
-      expect(questionQueue.current('conv-1')).toMatchObject({ question: { text: 'Which colour?' }, asker: { role: 'DEVELOPER', projectName: 'my-app' } });
+      expect(questionQueue.open('conv-1')).toMatchObject([{ question: { text: 'Which colour?' }, asker: { role: 'DEVELOPER', projectName: 'my-app' } }]);
       const submission = questionQueue.submit('conv-1', { kind: 'option', optionIndex: 2 });
       expect(submission).toMatchObject({ kind: 'answered' });
       const { restoredWork } = submission as { restoredWork: RestoredWorkAnswers };

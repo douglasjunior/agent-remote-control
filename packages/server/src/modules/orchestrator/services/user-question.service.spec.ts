@@ -27,16 +27,20 @@ describe('UserQuestionService', () => {
     expect(service.hasPendingQuestions('conv-1')).toBe(true);
   });
 
-  it('should expose the open question and take structured answers', async () => {
-    const answers = queue.ask('conv-1', ASKER, '', [{ text: 'Which?', options: ['A', 'B'] }], questionListener());
+  it('should expose the open questions and take structured answers to each', async () => {
+    const answers = queue.ask('conv-1', ASKER, '', [{ text: 'Which?', options: ['A', 'B'] }, { text: 'Why?', options: [] }], questionListener());
 
-    expect(service.currentQuestion('conv-1')?.question.text).toBe('Which?');
+    expect(service.openQuestions('conv-1').map(({ question }) => question.text)).toEqual(['Which?', 'Why?']);
+    expect(service.answerQuestion('conv-1', { kind: 'text', text: 'Because' }, 2)).toMatchObject({ kind: 'recorded' });
     expect(service.answerQuestion('conv-1', { kind: 'option', optionIndex: 2 })).toMatchObject({ kind: 'answered' });
-    await expect(answers).resolves.toEqual([{ question: { text: 'Which?', options: ['A', 'B'] }, answer: 'B', optionNumber: 2 }]);
+    await expect(answers).resolves.toEqual([
+      { question: { text: 'Which?', options: ['A', 'B'] }, number: 1, answer: 'B', optionNumber: 2 },
+      { question: { text: 'Why?', options: [] }, number: 2, answer: 'Because' },
+    ]);
   });
 
   it('should have nothing to answer without a question', () => {
-    expect(service.currentQuestion('conv-1')).toBeUndefined();
+    expect(service.openQuestions('conv-1')).toEqual([]);
     expect(service.answerQuestion('conv-1', { kind: 'text', text: 'x' })).toBeUndefined();
   });
 });

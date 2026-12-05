@@ -246,6 +246,35 @@ describe('WebConversationEventsService', () => {
     });
   });
 
+  describe('closeQuestion', () => {
+    const question = (id: string, number: number): ConversationEntry => ({
+      id, at: entry.at, type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Dev', text: id, options: [], number, total: 2, closed: false,
+    });
+
+    it('should close only the question with that number in place, recording its answer', async () => {
+      const { events, store } = createWebHarness();
+      store.seed('web-1');
+      await events.publishEntry('web-1', question('q1', 1));
+      await events.publishEntry('web-1', question('q2', 2));
+
+      await events.closeQuestion('web-1', 2, { text: 'because' });
+
+      expect(await store.history('web-1')).toEqual([question('q1', 1), { ...question('q2', 2), closed: true, answer: { text: 'because' } }]);
+      expect(events.openQuestionEntries('web-1')).toEqual([question('q1', 1)]);
+    });
+
+    it('should do nothing for a question that is not open', async () => {
+      const { events, store, observer } = createWebHarness();
+      store.seed('web-1');
+      await events.publishEntry('web-1', question('q1', 1));
+      observer.sent.length = 0;
+
+      await events.closeQuestion('web-1', 2, { text: 'x' });
+
+      expect(observer.sent).toEqual([]);
+    });
+  });
+
   describe('push notifications', () => {
     const question: ConversationEntry = { id: 'q', at: entry.at, type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Dev', text: 'Which?', options: [], number: 1, total: 1, closed: false };
 
@@ -263,6 +292,16 @@ describe('WebConversationEventsService', () => {
         { type: 'question', conversationId: 'web-1' },
         { type: 'question', conversationId: 'web-1' },
       ]);
+    });
+
+    it('should notify once for a round of questions that open together', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', question);
+      await events.publishEntry('web-1', { ...question, id: 'q2', number: 2 });
+
+      expect(push.notifications).toEqual([{ type: 'question', conversationId: 'web-1' }]);
     });
 
     it('should notify when a turn ends, not when the conversation was already idle', () => {
@@ -447,11 +486,11 @@ describe('WebConversationEventsService', () => {
 
       expect(await store.history('web-1')).toEqual([question]);
       expect(events.hasOpenQuestion('web-1')).toBe(true);
-      expect(events.isOpenQuestion('web-1', question.id)).toBe(true);
-      expect(events.isOpenQuestion('web-1', 'other')).toBe(false);
+      expect(events.openQuestion('web-1', question.id)).toEqual(question);
+      expect(events.openQuestion('web-1', 'other')).toBeUndefined();
       await events.closeOpenQuestions('web-1');
       expect(events.hasOpenQuestion('web-1')).toBe(false);
-      expect(events.isOpenQuestion('web-1', question.id)).toBe(false);
+      expect(events.openQuestion('web-1', question.id)).toBeUndefined();
     });
   });
 

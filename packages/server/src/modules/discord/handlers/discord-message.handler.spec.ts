@@ -2331,13 +2331,17 @@ describe('DiscordMessageHandler', () => {
       },
     }) as unknown as Message;
 
-    it('should show the next question instead of running a turn', async () => {
+    it('should confirm an answer that leaves questions open, naming them, instead of running a turn', async () => {
       const send = rs.fn().mockResolvedValue(undefined);
-      conversationService.resolution = { kind: 'question', prompt };
+      conversationService.resolution = {
+        kind: 'answer_recorded',
+        answered: { question: prompt.question, number: 2, answer: 'Finance', optionNumber: 2 },
+        remaining: [prompt],
+      };
 
-      await handler.handleMessage(threadMessage(send, '2'));
+      await handler.handleMessage(threadMessage(send, '2: 2'));
 
-      expect(send).toHaveBeenCalledWith(expect.stringContaining('❓ **Question 1/2** · Product Owner Agent'));
+      expect(send).toHaveBeenCalledWith('✅ Answer to question 2 recorded. Still open: 1.');
       expect(agentTurn.lastRequest).toBeUndefined();
     });
 
@@ -2352,7 +2356,7 @@ describe('DiscordMessageHandler', () => {
 
     it('should confirm the answers and show the question of the next waiting agent', async () => {
       const send = rs.fn().mockResolvedValue(undefined);
-      const next = { ...prompt, asker: { role: 'TECH_LEAD', roleName: 'Tech Lead Agent', projectName: 'my-app' } };
+      const next = [{ ...prompt, asker: { role: 'TECH_LEAD', roleName: 'Tech Lead Agent', projectName: 'my-app' } }];
       conversationService.resolution = { kind: 'answered', asker: prompt.asker, next };
 
       await handler.handleMessage(threadMessage(send, 'Finance'));
@@ -2393,7 +2397,7 @@ describe('DiscordMessageHandler', () => {
     it('should accept an answer without mention in an unmanaged thread with questions waiting', async () => {
       const send = rs.fn().mockResolvedValue(undefined);
       questions.pending = true;
-      conversationService.resolution = { kind: 'question', prompt };
+      conversationService.resolution = { kind: 'answered', asker: prompt.asker };
 
       await handler.handleMessage(threadMessage(send, '1', 'someone-else'));
 
@@ -2409,7 +2413,7 @@ describe('DiscordMessageHandler', () => {
       });
       agentTurn.executeTurn = async (request: TurnRequest) => {
         request.onDelegation?.({ delegationId: 'dl-1', round: 1, role: 'PRODUCT_OWNER', roleName: 'Product Owner Agent', taskSpec: 'Do the work', summary: 'Doing the work', phase: 'started' });
-        request.onQuestion?.({ kind: 'asked', prompt });
+        request.onQuestion?.({ kind: 'asked', prompts: [prompt] });
         return { response: 'Done.', status: 'completed' };
       };
 
@@ -2432,9 +2436,9 @@ describe('DiscordMessageHandler', () => {
         request.onQuestion?.({
           kind: 'timedOut',
           asker: prompt.asker,
-          answered: { question: prompt.question, answer: 'Finance', optionNumber: 2, timedOut: true },
+          answered: [{ question: prompt.question, number: 1, answer: 'Finance', optionNumber: 2, timedOut: true }],
           timeoutMs: 300_000,
-          next: { ...prompt, number: 2 },
+          next: [{ ...prompt, number: 2 }],
         });
         return { response: 'Done.', status: 'completed' };
       };
@@ -2458,7 +2462,7 @@ describe('DiscordMessageHandler', () => {
         request.onQuestion?.({
           kind: 'timedOut',
           asker: prompt.asker,
-          answered: { question: prompt.question, answer: '', timedOut: true },
+          answered: [{ question: prompt.question, number: 1, answer: '', timedOut: true }],
           timeoutMs: 300_000,
         });
         return { response: 'Done.', status: 'completed' };
@@ -2471,6 +2475,26 @@ describe('DiscordMessageHandler', () => {
       expect(contents.some(content => content.includes('❓'))).toBe(false);
     });
 
+    it('should show every question of a round in one message', async () => {
+      const contents: string[] = [];
+      const send = rs.fn().mockImplementation(async (content: string) => {
+        contents.push(content);
+        return { content, edit: rs.fn().mockResolvedValue(undefined) };
+      });
+      agentTurn.executeTurn = async (request: TurnRequest) => {
+        request.onQuestion?.({ kind: 'asked', prompts: [prompt, { ...prompt, question: { text: 'What limit?', options: [] }, number: 2 }] });
+        return { response: 'Done.', status: 'completed' };
+      };
+
+      await handler.handleMessage(threadMessage(send, 'Plan refunds'));
+      await rs.runAllTimersAsync();
+
+      const round = contents.filter(content => content.includes('❓'));
+      expect(round).toHaveLength(1);
+      expect(round[0]).toContain('❓ **Question 1/2**');
+      expect(round[0]).toContain('❓ **Question 2/2**');
+    });
+
     it('should proceed gracefully when the question cannot be sent', async () => {
       const send = rs.fn().mockImplementation(async (content: string) => {
         if (content.includes('❓')) {
@@ -2479,7 +2503,7 @@ describe('DiscordMessageHandler', () => {
         return { content, edit: rs.fn().mockResolvedValue(undefined) };
       });
       agentTurn.executeTurn = async (request: TurnRequest) => {
-        request.onQuestion?.({ kind: 'asked', prompt });
+        request.onQuestion?.({ kind: 'asked', prompts: [prompt] });
         return { response: 'Done.', status: 'completed' };
       };
 

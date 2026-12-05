@@ -12,7 +12,7 @@ export function FeedProviders({ children }: { readonly children: ReactNode }) {
   return (
     <MemoryRouter>
       <ConnectionProvider connection={new FakeServerConnection()}>
-        <AnswerInputProvider conversationId="c1" questionId={undefined} onAnswer={rs.fn()}>
+        <AnswerInputProvider conversationId="c1" questionIds={[]} onAnswer={rs.fn()}>
           {children}
         </AnswerInputProvider>
       </ConnectionProvider>

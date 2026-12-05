@@ -107,6 +107,7 @@ describe('WebConnectionHandler', () => {
       previewKit.projectSettings,
       harness.registry,
       previewKit.focusNotifier,
+      previewKit.reloadNotifier,
       new TaskFoldersChangeNotifierService(),
     );
     const projectNotifier = new StubProjectsChangeNotifierPort();
@@ -906,7 +907,8 @@ describe('WebConnectionHandler', () => {
       const asker = { role: 'CEO', roleName: 'CEO', projectName: null };
       const q1 = entries.question({ asker, question: { text: 'First?', options: ['a', 'b'] }, number: 1, total: 2, waitingAskers: 0 });
       const q2 = entries.question({ asker, question: { text: 'Second?', options: [] }, number: 2, total: 2, waitingAskers: 0 });
-      harness.questions.submission = { kind: 'answered', asker };
+      const answered = { question: { text: 'First?', options: ['a', 'b'] }, number: 1, answer: 'b', optionNumber: 2 };
+      harness.questions.submission = { kind: 'answered', asker, answered };
 
       await harness.events.publishEntry('web-1', q1);
       connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: q1.id, answer: { kind: 'option', optionIndex: 2 } });

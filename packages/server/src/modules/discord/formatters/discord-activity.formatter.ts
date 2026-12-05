@@ -11,7 +11,7 @@ import type { ShellCommandResult } from '../../orchestrator/models/shell-command
 import type { SkillActivity, TurnActivity } from '../../orchestrator/models/turn-activity.model.js';
 import type { TurnAgentInfo } from '../../orchestrator/models/turn-agent-info.model.js';
 import type { RetryPrompt } from '../../orchestrator/models/turn-retry.model.js';
-import type { QuestionAsker, QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
+import type { AnsweredQuestion, QuestionAsker, QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
 import { resolveProfile } from '../../orchestrator/utils/agent-profile.util.js';
 import type { AgentAuthMenuEntry } from '../models/agent-auth-choice.model.js';
 import type { AgentConfigSelection, SelectedValue } from '../models/agent-config-selection.model.js';
@@ -136,39 +136,43 @@ export class DiscordActivityFormatter {
     return usage ? `${footer} · 🪙 ${this.formatTokenCount(usage.totalTokens)} tokens` : footer;
   }
 
-  formatQuestion(prompt: QuestionPrompt): string {
-    const { question, asker } = prompt;
-    const lines = [
-      `❓ **Question ${prompt.number}/${prompt.total}** · ${asker.roleName}${this.formatAskerProject(asker)}`,
-      `**${question.text}**`,
-    ];
-    if (question.rationale) {
-      lines.push(`_Why it matters: ${question.rationale}_`);
-    }
-    lines.push(...question.options.map((option, index) =>
-      `**${index + 1}.** ${option}${question.recommendedIndex === index + 1 ? ' _(recommended)_' : ''}`));
-    lines.push(question.options.length > 0
+  /** Every open question of a round in one message: the agent's text once, the questions in order, then how to reply. */
+  formatQuestions(prompts: readonly QuestionPrompt[]): string {
+    const [first] = prompts;
+    const lines = prompts.flatMap(prompt => this.formatQuestionBlock(prompt));
+    const several = prompts.length > 1;
+    const hasOptions = prompts.some(({ question }) => question.options.length > 0);
+    lines.push(hasOptions
       ? '-# Reply with the option number or type another answer. /cancel stops everything.'
       : '-# Type your answer. /cancel stops everything.');
-    if (prompt.timeout) {
-      const unixSeconds = Math.round(prompt.timeout.expiresAt / 1000);
-      lines.push(question.recommendedIndex
-        ? `-# ⏱️ Without a reply <t:${unixSeconds}:R>, the recommended answer is assumed.`
+    if (several) {
+      lines.push('-# Answer in any order: start a reply with the question number and a colon, like `2: 1`. A reply without one answers the first open question.');
+    }
+    if (first?.timeout) {
+      const unixSeconds = Math.round(first.timeout.expiresAt / 1000);
+      const assumes = prompts.some(({ question }) => question.recommendedIndex);
+      lines.push(assumes
+        ? `-# ⏱️ Without a reply <t:${unixSeconds}:R>, the recommended answer is assumed for each open question.`
         : `-# ⏱️ Without a reply <t:${unixSeconds}:R>, the agent carries on without an answer.`);
     }
-    if (prompt.waitingAskers > 0) {
-      lines.push(`-# ⏳ ${prompt.waitingAskers} more agent(s) waiting for answers after this one.`);
+    if (first && first.waitingAskers > 0) {
+      lines.push(`-# ⏳ ${first.waitingAskers} more agent(s) waiting for answers after this one.`);
     }
     const formatted = lines.join('\n');
-    return prompt.message ? `${prompt.message}\n\n${formatted}` : formatted;
+    return first?.message ? `${first.message}\n\n${formatted}` : formatted;
+  }
+
+  formatAnswerRecorded(answered: AnsweredQuestion, remaining: readonly QuestionPrompt[]): string {
+    const open = remaining.map(({ number }) => number).join(', ');
+    return `✅ Answer to question ${answered.number} recorded. Still open: ${open}.`;
   }
 
   formatQuestionTimedOut({ asker, answered, timeoutMs }: QuestionTimedOut): string {
     const minutes = Math.max(1, Math.round(timeoutMs / 60_000));
-    const outcome = answered.optionNumber
-      ? `assumed the recommended answer **${answered.optionNumber}. ${answered.answer}**`
-      : 'no answer assumed, the agent decides how to proceed';
-    return `⏱️ **No reply in ${minutes} min** · ${asker.roleName}${this.formatAskerProject(asker)} — ${outcome}\n-# Question: ${answered.question.text}`;
+    const outcomes = answered.map(({ question, number, answer, optionNumber }) => optionNumber
+      ? `${number}. ${question.text} → assumed **${optionNumber}. ${answer}**`
+      : `${number}. ${question.text} → no answer assumed, the agent decides how to proceed`);
+    return [`⏱️ **No reply in ${minutes} min** · ${asker.roleName}${this.formatAskerProject(asker)}`, ...outcomes].join('\n');
   }
 
   formatRetry({ roleName, errorMessage, attempt, timeout }: RetryPrompt): string {
@@ -184,7 +188,7 @@ export class DiscordActivityFormatter {
   }
 
   formatInvalidAnswer(prompt: QuestionPrompt): string {
-    return `⚠️ Invalid option. Reply with a number from 1 to ${prompt.question.options.length} or type another answer.\n\n${this.formatQuestion({ ...prompt, message: undefined })}`;
+    return `⚠️ Invalid option. Reply with a number from 1 to ${prompt.question.options.length} or type another answer.\n\n${this.formatQuestions([{ ...prompt, message: undefined }])}`;
   }
 
   formatTranscripts(transcripts: readonly AudioTranscript[]): string {
@@ -484,6 +488,16 @@ export class DiscordActivityFormatter {
 
     chunks.push(lines.join('\n') + (openFence ? CLOSE_FENCE : ''));
     return chunks;
+  }
+
+  private formatQuestionBlock({ question, asker, number, total }: QuestionPrompt): string[] {
+    return [
+      `❓ **Question ${number}/${total}** · ${asker.roleName}${this.formatAskerProject(asker)}`,
+      `**${question.text}**`,
+      ...(question.rationale ? [`_Why it matters: ${question.rationale}_`] : []),
+      ...question.options.map((option, index) =>
+        `**${index + 1}.** ${option}${question.recommendedIndex === index + 1 ? ' _(recommended)_' : ''}`),
+    ];
   }
 
   private formatAskerProject(asker: QuestionAsker): string {

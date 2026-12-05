@@ -7,7 +7,7 @@ import { AGENT_ROLES } from '../../agent-definitions/models/agent-role.type.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import type { AgentProfileSettings, AgentSettings } from '../../orchestrator/models/agent-settings.model.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
-import type { QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
+import type { AnsweredQuestion, QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
 import { StubAgentConfigurationPort } from '../../orchestrator/testing/stub-agent-configuration.port.js';
 import { buildStubProfile, StubAgentSettingsStore } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubTurnRetryPort } from '../../orchestrator/testing/stub-turn-retry.port.js';
@@ -719,34 +719,82 @@ describe('agent configuration selection', () => {
       waitingAskers: 0,
     });
     const answerOf = (position = 0) => userQuestions.answers[position]?.answer;
+    const answeredOf = (index: number, answer = 'x'): AnsweredQuestion => ({ question: questions[index]!, number: index + 1, answer });
 
     describe('with a question waiting', () => {
       it('should read a whole number as an option when the question has options', async () => {
-        userQuestions.prompt = promptFor(0);
-        userQuestions.submission = { kind: 'next', prompt: promptFor(1) };
+        userQuestions.prompts = [promptFor(0)];
+        userQuestions.submission = { kind: 'recorded', answered: answeredOf(0, 'Finance'), remaining: [promptFor(1)] };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: ' 2 ' })).resolves.toMatchObject({
-          kind: 'question',
-          prompt: { number: 2, total: 2, question: { text: 'What is the limit?' } },
+          kind: 'answer_recorded',
+          answered: { number: 1 },
+          remaining: [{ number: 2, total: 2, question: { text: 'What is the limit?' } }],
         });
 
         expect(answerOf()).toEqual({ kind: 'option', optionIndex: 2 });
       });
 
       it('should read any other text as the free answer, even a number when the question has no options', async () => {
-        userQuestions.prompt = promptFor(1);
-        userQuestions.submission = { kind: 'answered', asker };
+        userQuestions.prompts = [promptFor(1)];
+        userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(1) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '200' })).resolves.toEqual({ kind: 'answered', asker });
-        userQuestions.prompt = promptFor(0);
+        userQuestions.prompts = [promptFor(0)];
         await resolve.execute({ conversationId: 'conv-1', prompt: 'Neither' });
 
         expect(answerOf(0)).toEqual({ kind: 'text', text: '200' });
         expect(answerOf(1)).toEqual({ kind: 'text', text: 'Neither' });
       });
 
+      describe('in a round of several questions', () => {
+        beforeEach(() => {
+          userQuestions.prompts = [promptFor(0), promptFor(1)];
+          userQuestions.submission = { kind: 'recorded', answered: answeredOf(1, 'x'), remaining: [promptFor(0)] };
+        });
+
+        it('should answer the first open question when the reply names none', async () => {
+          await resolve.execute({ conversationId: 'conv-1', prompt: '1' });
+
+          expect(userQuestions.answers).toEqual([{ conversationId: 'conv-1', answer: { kind: 'option', optionIndex: 1 }, number: 1 }]);
+        });
+
+        it('should answer the question a reply starts with the number of, in any order', async () => {
+          await resolve.execute({ conversationId: 'conv-1', prompt: '2: 200 reais' });
+          await resolve.execute({ conversationId: 'conv-1', prompt: ' 1 : 2' });
+
+          expect(userQuestions.answers).toEqual([
+            { conversationId: 'conv-1', answer: { kind: 'text', text: '200 reais' }, number: 2 },
+            { conversationId: 'conv-1', answer: { kind: 'option', optionIndex: 2 }, number: 1 },
+          ]);
+        });
+
+        it('should take a reply that starts with a number that is not an open question as the answer itself', async () => {
+          userQuestions.prompts = [promptFor(1)];
+
+          await resolve.execute({ conversationId: 'conv-1', prompt: '7: sevens' });
+
+          expect(userQuestions.answers).toEqual([{ conversationId: 'conv-1', answer: { kind: 'text', text: '7: sevens' }, number: 2 }]);
+        });
+
+        it('should repeat the question the queue says is no longer open', async () => {
+          userQuestions.submission = { kind: 'closed' };
+
+          await expect(resolve.execute({ conversationId: 'conv-1', prompt: '2: late' })).resolves.toMatchObject({
+            kind: 'invalid_answer',
+            prompt: { number: 2 },
+          });
+        });
+
+        it('should hand over the round of the next agent with the last answer', async () => {
+          userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(0), next: [promptFor(0)] };
+
+          await expect(resolve.execute({ conversationId: 'conv-1', prompt: '1: 1' })).resolves.toEqual({ kind: 'answered', asker, next: [promptFor(0)] });
+        });
+      });
+
       it('should repeat the question when the answer is invalid', async () => {
-        userQuestions.prompt = promptFor(0);
+        userQuestions.prompts = [promptFor(0)];
         userQuestions.submission = { kind: 'invalid', prompt: promptFor(0) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '7' })).resolves.toMatchObject({
@@ -757,8 +805,8 @@ describe('agent configuration selection', () => {
 
       it('should send attached files with the answer, and take them as the answer on their own', async () => {
         const file = { name: 'flow.png', path: '/tmp/flow.png', contentType: 'image/png', size: 10 };
-        userQuestions.prompt = promptFor(1);
-        userQuestions.submission = { kind: 'answered', asker };
+        userQuestions.prompts = [promptFor(1)];
+        userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(1) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '', attachments: [file] })).resolves.toEqual({ kind: 'answered', asker });
 
@@ -768,8 +816,8 @@ describe('agent configuration selection', () => {
       it('should take the message as the answer before a selection or a language change', async () => {
         await resolve.execute({ conversationId: 'conv-1', prompt: 'Build it' });
         languageChangeRequests.request('conv-1');
-        userQuestions.prompt = promptFor(1);
-        userQuestions.submission = { kind: 'answered', asker };
+        userQuestions.prompts = [promptFor(1)];
+        userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(1) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '200' })).resolves.toEqual({ kind: 'answered', asker });
 
@@ -798,8 +846,8 @@ describe('agent configuration selection', () => {
       });
 
       it('should answer a waiting question before retrying', async () => {
-        userQuestions.prompt = promptFor(1);
-        userQuestions.submission = { kind: 'answered', asker };
+        userQuestions.prompts = [promptFor(1)];
+        userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(1) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '200' })).resolves.toEqual({ kind: 'answered', asker });
 
@@ -929,8 +977,8 @@ describe('agent configuration selection', () => {
       });
 
       it('should answer the waiting question with the audio attached and no text', async () => {
-        userQuestions.prompt = promptFor(1);
-        userQuestions.submission = { kind: 'answered', asker };
+        userQuestions.prompts = [promptFor(1)];
+        userQuestions.submission = { kind: 'answered', asker, answered: answeredOf(1) };
 
         await expect(resolve.execute({ conversationId: 'conv-1', prompt: '', attachments: [voice] })).resolves.toEqual({
           kind: 'answered',

@@ -75,7 +75,7 @@ export class WebConversationTurnsService {
       onInterimMessage: message => publish(this.entries.interim(message)),
       onQuestion: (event) => {
         if (event.kind === 'asked') {
-          publish(this.entries.question(event.prompt));
+          event.prompts.forEach(prompt => publish(this.entries.question(prompt)));
         } else {
           void this.publishQuestionTimedOut(conversationId, turnId, event);
         }
@@ -135,22 +135,27 @@ export class WebConversationTurnsService {
 
   private async publishQuestionTimedOut(conversationId: string, turnId: string, timedOut: QuestionTimedOut): Promise<void> {
     this.markRunning(conversationId, turnId);
-    await this.events.closeOpenQuestions(conversationId);
+    for (const answered of timedOut.answered) {
+      await this.events.closeQuestion(conversationId, answered.number, this.entries.questionAnswer(answered));
+    }
     for (const entry of this.timedOutEntries(timedOut)) {
       await this.events.publishEntry(conversationId, entry);
     }
   }
 
-  /** What was assumed on the user's behalf, then the question that follows. */
+  /** What was assumed on the user's behalf, then the round that follows. */
   private timedOutEntries({ asker, answered, timeoutMs, next }: QuestionTimedOut): ConversationEntry[] {
     const project = asker.projectName ? ` (${asker.projectName})` : '';
     const minutes = Math.max(1, Math.round(timeoutMs / 60_000));
-    const outcome = answered.optionNumber
-      ? `assumed the recommended answer: ${answered.answer}`
-      : 'no answer assumed, the agent decides how to proceed';
+    const assumed = answered.filter(({ optionNumber }) => optionNumber !== undefined).length;
+    const outcome = assumed === 0
+      ? 'no answer assumed, the agent decides how to proceed'
+      : assumed === answered.length
+        ? `assumed the recommended answer${assumed > 1 ? 's' : ''}`
+        : `assumed the recommended answer for ${assumed} of ${answered.length} questions, the agent decides the rest`;
     return [
       this.entries.notice('warning', `No reply in ${minutes} min, ${asker.roleName}${project}: ${outcome}.`),
-      ...(next ? [this.entries.question(next)] : []),
+      ...(next ?? []).map(prompt => this.entries.question(prompt)),
     ];
   }
 
