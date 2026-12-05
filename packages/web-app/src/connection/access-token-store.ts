@@ -3,6 +3,9 @@ import { takeFragmentParam } from './url-fragment.js';
 
 const DEFAULT_STORAGE_KEY = 'arc.accessToken';
 
+/** Where a connection keeps the access token it authenticates with. */
+export type TokenSource = Pick<AccessTokenStore, 'read' | 'store' | 'clear' | 'load'>;
+
 /** The access token in the browser's `localStorage`, which may be blocked (private windows). */
 export class AccessTokenStore {
   /** Each remote host has its own token, so the hosted web app keeps one key per instance. */

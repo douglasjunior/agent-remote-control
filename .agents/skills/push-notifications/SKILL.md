@@ -33,7 +33,7 @@ server of the project takes part. The push service sees metadata only: a payload
   supervises the server (`ISupervisorPort.attached`), sends the supervisor message `notify { title, body,
   conversationId }` with the texts of `NOTIFICATION_TEXTS` (the ones of `push-sw.js`), whatever the subscriptions and
   `PUSH_ENABLED`; the desktop app shows it as a native notification (`notifications.ts`): not while its window is focused
-  on that conversation, and a click opens `/c/<conversation id>` signed in through the hash token.
+  on that conversation, and a click sends the renderer the path `/c/<conversation id>` through the preload bridge, which navigates with its router.
 - `PushNotifierService` sends to every subscription when `PUSH_ENABLED` is on. A question, a
   `setup`, a `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
   characters of the base64url SHA-256 of `<type>:<conversation id>`, so repeats collapse at the push service. A `2xx`
@@ -68,8 +68,8 @@ server of the project takes part. The push service sees metadata only: a payload
   be wider than the script's directory. Each host has its own registration because a registration holds one
   subscription bound to one key.
 - The page waits on `registration.active`: `navigator.serviceWorker.ready` never resolves for a scope that controls no
-  page. It subscribes only after a click ("Notify me on this device", hidden in the desktop app's window, whose user agent
-  carries `ARCDesktop/`: `isDesktopApp()`), sends `push.subscribe` over the connection every
+  page. It subscribes only after a click ("Notify me on this device", hidden in the desktop app's renderer, which
+  has `window.arcDesktop`: `isDesktopApp()`), sends `push.subscribe` over the connection every
   time it opens, and the worker re-subscribes on `pushsubscriptionchange`.
 - The worker shows the notification from the type (the title and body are English, like the rest of the interface), and
   a click opens `/i/<instance id>/c/<conversation id>` (`/c/<conversation id>` without an instance).

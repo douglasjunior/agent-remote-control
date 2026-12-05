@@ -1,7 +1,7 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import { parseServerEvent, type ServerEvent } from '@agent-remote-control/protocol/server-event';
 
-import type { AccessTokenStore } from './access-token-store.js';
+import type { TokenSource } from './access-token-store.js';
 import type { ConnectionStatus, ConnectionTransport, IServerConnection } from './server-connection.js';
 
 
@@ -60,7 +60,7 @@ export abstract class ChannelServerConnection implements IServerConnection {
     }
   };
 
-  protected constructor(protected readonly tokens: AccessTokenStore, transport: ConnectionTransport) {
+  protected constructor(protected readonly tokens: TokenSource, transport: ConnectionTransport) {
     this.currentTransport = transport;
   }
 

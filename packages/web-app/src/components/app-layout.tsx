@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ArtifactsProvider } from '../artifacts/artifacts-context.js';
 import { useConnection } from '../connection/connection-context.js';
 import { ConversationsProvider, useConversations } from '../conversations/conversations-context.js';
+import { useDesktopNavigation } from '../lib/use-desktop-navigation.js';
 import { useMediaQuery } from '../lib/use-media-query.js';
 import { useStoredFlag } from '../lib/use-stored-flag.js';
 import { cn } from '../lib/utils.js';
@@ -15,6 +16,7 @@ import type { AppOutletContext } from './app-outlet-context.js';
 import { AgentAuthProvider, useAgentAuth } from './auth/agent-auth-provider.js';
 import { ConnectionBadge } from './connection-badge.js';
 import { ConversationList } from './conversation-list.js';
+import { DesktopUpdateNotice } from './desktop/desktop-update-notice.js';
 import { FirstRun } from './first-run/first-run.js';
 import { HOME_PATH, homeFocusState } from './home/home-paths.js';
 import { IconButton } from './icon-button.js';
@@ -58,6 +60,7 @@ function AppShell() {
   const { needsLogin } = useAgentAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  useDesktopNavigation();
   const { createConversation } = useConversations();
   const docked = useMediaQuery(DOCKED_QUERY);
   const [dockOpen, setDockOpen] = useStoredFlag('arc.conversationListOpen', false);
@@ -104,6 +107,7 @@ function AppShell() {
               </TooltipTrigger>
               <TooltipContent>Settings</TooltipContent>
             </Tooltip>
+            <DesktopUpdateNotice />
             <UsageIndicator />
             <ConnectionBadge status={status} transport={transport} />
             <ThemeToggle />

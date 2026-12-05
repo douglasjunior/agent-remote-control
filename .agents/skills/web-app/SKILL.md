@@ -82,6 +82,13 @@ packages/web-app/src/
   'incompatible' | 'untrusted'`; transport is `'websocket' | 'webrtc' | 'turn'`. The `on*` methods return an unsubscribe function.
   `hasAccessToken()` says whether a token is at hand (in storage or in a link the page was opened with)
   and `setAccessToken(token)` keeps the one the user typed.
+- `createAppConnection` picks the connection: `DesktopServerConnection` when `window.arcDesktop` exists (the desktop
+  renderer, `lib/desktop-app.ts`), which opens a WebSocket at `<address.url>/ws` with the token of the bridge, moves to
+  the new address on `onAddressChange` and attempts nothing while the address is `null`; the hosted app's WebRTC
+  connection for the `p2p` target with a remote link; the relative `/ws` WebSocket otherwise.
+- In the desktop app `isDesktopApp()` hides "Notify me on this device", `useDesktopNavigation` turns the bridge's
+  `onNavigate` (a clicked notification) into router navigation, `DesktopUpdateNotice` offers the update that is ready and
+  `serverHostname()` gives previews the server's host. `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
   reports through `ChannelHandlers` (`onOpen`, `onMessage` with one whole JSON text, `onClose` with a reason, `onTransport`).

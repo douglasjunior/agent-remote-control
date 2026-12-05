@@ -113,10 +113,11 @@ export class ChangeSettingsUseCase {
     return undefined;
   }
 
-  /** The origin as `new URL` writes it, so case and a trailing slash do not matter. */
+  /** The origin as `new URL` writes it, so case and a trailing slash do not matter; a scheme URL does not know is the scheme and host. */
   private origin(text: string): string {
     try {
-      return new URL(text.trim()).origin;
+      const { origin, protocol, host } = new URL(text.trim());
+      return origin === 'null' ? `${protocol}//${host}` : origin;
     } catch {
       return text.trim();
     }

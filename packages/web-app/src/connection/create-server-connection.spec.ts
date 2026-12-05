@@ -1,4 +1,7 @@
+import { fakeDesktopApi } from '../test/fake-desktop-api.js';
+
 import { createAppConnection } from './create-server-connection.js';
+import { DesktopServerConnection } from './desktop-server-connection.js';
 import { WebRtcServerConnection } from './webrtc-server-connection.js';
 import { WebSocketServerConnection } from './websocket-server-connection.js';
 
@@ -13,6 +16,15 @@ describe('createAppConnection', () => {
 
   afterEach(() => {
     history.replaceState(null, '', '/');
+    delete window.arcDesktop;
+  });
+
+  it('should reach the server of the desktop app through its bridge, in any build', () => {
+    window.arcDesktop = fakeDesktopApi();
+    const app = createAppConnection('server');
+
+    expect(app?.connection).toBeInstanceOf(DesktopServerConnection);
+    expect(app?.basename).toBe('/');
   });
 
   it('should reach the server of the page over WebSocket outside the p2p build', () => {

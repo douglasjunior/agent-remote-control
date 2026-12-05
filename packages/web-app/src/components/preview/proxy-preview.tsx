@@ -3,6 +3,7 @@ import { ExternalLink, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { serverHostname } from '../../lib/desktop-app.js';
 import { IconButton } from '../icon-button.js';
 import { buttonVariants } from '../ui/button.js';
 
@@ -52,7 +53,7 @@ export function ProxyPreview(props: ProxyPreviewProps) {
 }
 
 function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
-  const host = location.hostname;
+  const host = serverHostname();
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);

@@ -15,6 +15,7 @@ describe('settings', () => {
     ['STT_MODEL', 'large-v3-turbo-q5_0', 'large-v3-turbo-q5_0'],
     ['STT_WHISPER_BIN', '', ''],
     ['STT_FFMPEG_BIN', ' /opt/ffmpeg ', '/opt/ffmpeg'],
+    ['WEB_ALLOWED_ORIGINS', 'app://arc, http://127.0.0.1:5174', 'app://arc, http://127.0.0.1:5174'],
     ['QUESTION_TIMEOUT_MS', 0, 0],
     ['PREVIEW_IDLE_TIMEOUT_MS', 0, 0],
     ['SESSION_IDLE_TIMEOUT_MS', 2_147_483_647, 2_147_483_647],
@@ -31,6 +32,7 @@ describe('settings', () => {
 
   it.each([
     ['DISCORD_GUILD_ID', 'home', 'A server ID is a number of 17 to 20 digits'],
+    ['WEB_ALLOWED_ORIGINS', 'app://arc/page', 'List origins such as https://arc.example.com, separated by commas'],
     ['WEB_ALLOWED_ORIGINS', 'localhost:5173', 'List origins such as https://arc.example.com, separated by commas'],
     ['WEB_ALLOWED_ORIGINS', 'https://arc.example.com/app', 'List origins such as https://arc.example.com, separated by commas'],
     ['WEB_ALLOWED_ORIGINS', 'http://', 'List origins such as https://arc.example.com, separated by commas'],

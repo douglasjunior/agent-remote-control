@@ -18,10 +18,14 @@ const absoluteFolder = z.string().trim().refine(
   'Use the full path of a folder',
 );
 
+/** `new URL(...).origin` is `null` for a scheme such as the desktop app's `app://arc`, which is the scheme and the host. */
+const CUSTOM_SCHEME_ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[a-z0-9.-]+$/;
+
 const origins = z.string().trim().refine(
   text => text.split(',').map(origin => origin.trim()).filter(Boolean).every((origin) => {
+    const bare = origin.replace(/\/+$/, '');
     try {
-      return new URL(origin).origin === origin.replace(/\/+$/, '');
+      return new URL(origin).origin === bare || CUSTOM_SCHEME_ORIGIN.test(bare);
     } catch {
       return false;
     }

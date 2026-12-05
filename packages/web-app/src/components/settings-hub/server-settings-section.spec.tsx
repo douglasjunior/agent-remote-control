@@ -3,6 +3,7 @@ import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
+import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { renderApp } from '../../test/render-app.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
@@ -51,10 +52,10 @@ describe('ServerSettingsSection', () => {
     expect(screen.getByRole('group', { name: 'Notifications on this device' })).toBeInTheDocument();
     cleanup();
 
-    const userAgent = rs.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Electron/38.0 ARCDesktop/0.1.0');
+    window.arcDesktop = fakeDesktopApi();
     openSettings();
     expect(screen.queryByRole('group', { name: 'Notifications on this device' })).not.toBeInTheDocument();
-    userAgent.mockRestore();
+    delete window.arcDesktop;
   });
 
   it('should ask for the settings once connected and show them by section and group, with where each value comes from', async () => {

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
 import { stubClipboard } from '../../test/clipboard.js';
+import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { MIXED_CONTENT_NOTICE } from './proxy-preview.js';
@@ -137,6 +138,18 @@ describe('PreviewPanel', () => {
 
     act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
+  });
+
+  it('should reach the proxy on the host of the server address in the desktop app', async () => {
+    window.arcDesktop = fakeDesktopApi({ address: { url: 'ws://127.0.0.1:4317', token: 't' } });
+    try {
+      const { app } = await openPanel();
+      act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '127.0.0.1' }]);
+    } finally {
+      delete window.arcDesktop;
+    }
   });
 
   it('should show the running dev server in a sandboxed frame via a proxy ticket, reload it and open it in a new tab', async () => {

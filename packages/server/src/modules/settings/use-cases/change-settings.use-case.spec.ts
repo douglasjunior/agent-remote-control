@@ -129,6 +129,13 @@ describe('ChangeSettingsUseCase', () => {
       await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: '' } })).resolves.toEqual({ ok: true });
     });
 
+    it('should keep the desktop app origin, which the URL standard has no origin for, in the allowed origins', async () => {
+      const context = { crossOrigin: 'app://arc' };
+
+      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'https://other.example.com' } }, context)).resolves.toMatchObject({ ok: false });
+      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'app://arc,https://other.example.com' } }, context)).resolves.toEqual({ ok: true });
+    });
+
     it('should refuse a port another program holds, but not the one this server listens on', async () => {
       checks.busyPorts.add(4317);
 
