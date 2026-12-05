@@ -202,12 +202,33 @@ The desktop app configures the server with the environment variables the server 
 | Variable | Desktop value |
 |---|---|
 | `ARC_ENV_FILE` | Empty: no `.env` is read |
-| `DATA_DIR` | `<userData>/data` (`app.getPath('userData')`) |
-| `WORKSPACE_DIR` | `~/ARC Projects`, changeable in the preferences |
+| `DATA_DIR` | `<userData>/data`, the system's folder for app data (`app.getPath('userData')`): `~/Library/Application Support/ARC` on macOS, `%APPDATA%\ARC` on Windows, `~/.config/ARC` on Linux. Not configurable: the person never needs to see it, and "Open the log folder" reaches it |
+| `WORKSPACE_DIR` | The projects folder the person chose on the first launch (see [Projects folder](#projects-folder)) |
 | `PORT` | The saved port (see below) |
 | `HOST` | `127.0.0.1`, or `0.0.0.0` with "Reachable from devices on this Wi-Fi" on |
 | `WEB_STATIC_DIR` | `<resources>/web` |
 | `ARC_TOOLCHAIN_DIR` | `<resources>/toolchain` |
+
+#### Projects folder
+
+The projects are the person's work, so the first launch asks where to keep them before the server starts:
+
+1. **Ask.** The splash window asks "Where should ARC keep your projects?". It suggests `~/ARC Projects` (`%USERPROFILE%\ARC Projects` on Windows), with "Use this folder" and "Choose another folder…". The second option opens `dialog.showOpenDialog` with `openDirectory` and `createDirectory`.
+2. **Check.** The app checks the chosen folder and names any problem in plain words, with another choice offered:
+   - It must be writable, and it is created when missing.
+   - It cannot be inside the app's own folders (`<resources>`, `<userData>`) or a system folder (the root, `/Applications`, `C:\Windows`, `C:\Program Files`).
+   - A cloud-synced folder (iCloud Drive with Desktop and Documents, OneDrive, Dropbox, Google Drive) gets a warning but can still be used. Syncing `node_modules` and git worktrees is slow and can corrupt them.
+   - On Windows, a path longer than 60 characters gets a warning, because task worktrees nest deep under it.
+3. **Save.** The folder is stored in `preferences.ts`, and the server starts with it as `WORKSPACE_DIR`.
+
+**Changing the folder.** The tray's "Projects folder" submenu has "Open" and "Change…".
+- "Change…" runs the same checks, then restarts the server with the new folder.
+- Projects are not moved. The old folder stays on disk, and the app says so, with "Open the old folder".
+- A conversation whose project is outside the new folder shows the project as missing, as it does for a deleted folder.
+
+**A folder that disappears.** If the saved folder is missing at launch (an external drive not plugged in, a folder renamed), the splash window says so before starting the server, with "Try again" and "Choose another folder…". The server never starts on a missing workspace and never creates an empty one in its place.
+
+**Docker and `pnpm dev`.** These keep `WORKSPACE_DIR` from the environment, with no question.
 
 Server side:
 
@@ -226,6 +247,54 @@ Server side:
 
 The WebSocket origin check accepts `http://127.0.0.1:<port>` because it matches the request's `Host`. The verification covers it.
 
+### Every setting from the interface
+
+The person running the desktop app never edits a `.env`, so every variable the server reads can be set from Settings in the web app. That includes the ones that only an environment variable sets today. Docker and `pnpm dev` get the same screens, and their environment variables keep working under the same precedence: saved value, then environment variable, then default.
+
+**Three kinds of variables:**
+
+| Kind | Variables | Where they are set |
+|---|---|---|
+| **Live** | Most of the catalog | Settings, applied at once (as `apply: 'live'` settings are) |
+| **On restart** | `PORT`, `HOST`, `WORKSPACE_DIR`, `WEB_ENABLED`, `WEB_ALLOWED_ORIGINS`, `STT_PROVIDER`, the agent CLI variables and every other value read once at boot | Settings, saved in the database and applied on the next start |
+| **Before the database** | `DATA_DIR`, and what the desktop app sets for its own layout (`ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR`, `WEB_STATIC_DIR`) | The environment only. Settings shows them read-only, since the database lives in `DATA_DIR` |
+
+**Server.**
+
+- **The catalog is the only reader.** Every variable the server reads gets an entry in `SETTINGS_CATALOG`: key, zod schema, default, group, `apply` and a description shown in the interface. That includes the ones read directly from `process.env` today:
+  - `PORT`, `WORKSPACE_DIR`, `WEB_ENABLED`, `WEB_STATIC_DIR` and `WEB_ACCESS_TOKEN`;
+  - `AGENT_MCP_ENABLED` and `AGENT_CLI_CREDENTIAL_STORE`;
+  - `CLAUDE_CODE_EXECUTABLE`, `CODEX_PATH` and `CODEX_CONFIG`;
+  - `COPILOT_ALLOW_ALL`, `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`.
+- **Lint.** An ESLint rule bans `process.env` outside the settings and paths modules. Building the environment of a child process (`agent-env.util.ts`) is the exception: it passes variables on and reads no configuration.
+- **`envOnly`** keeps a single meaning: "before the database". It applies only to the variables of the third row. `REMOTE_URL`, `SHELL_COMMAND_ENABLED`, `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` become editable settings.
+- **Boot-time reads.** `ServerEnvironmentService` and `WorkspaceDirectoryService` read through `IRuntimeSettingsPort`. `main.ts` opens the settings store before `app.listen`, so a saved `PORT` or `HOST` decides where the server listens.
+- **Secrets.** `kind: 'secret'` covers the Discord token, `WEB_ACCESS_TOKEN` and `CURSOR_AUTH_TOKEN`. Settings never sends their value back: it shows whether they are set, with "Replace" and "Clear".
+- **Validation.** It happens on the server with the catalog's schema before saving.
+  - `WORKSPACE_DIR` runs the checks of [Projects folder](#projects-folder).
+  - `PORT` checks that the port is free.
+  - `HOST` accepts `127.0.0.1` or `0.0.0.0`.
+  - A value that would lock the person out is refused with the reason. Examples are `WEB_ENABLED=false` while the only way in is the web app, or a `WEB_ALLOWED_ORIGINS` that excludes the current origin.
+
+**Applying a setting on restart.**
+
+- **Under the desktop app.** Saving one sends `restart` to the app, which shuts the server down and starts it again with the splash window in between. A changed `PORT` reloads the window on the new origin with `/#token=`, so the person stays signed in.
+- **Docker and `pnpm dev`.** Settings marks the value "Applies after a restart". In Docker the "Restart now" button exits the process, and the container's restart policy starts it again. Under `pnpm dev`, the watch restarts it.
+
+**The web app.** Settings lists every catalog entry in its group (General, Agents, Squads, Skills, Discord, Speech, Remote access, Network, Advanced):
+- Each entry shows its description, its current value and where that value comes from (saved, environment, default), with "Reset to default".
+- "On restart" entries carry a badge.
+- Read-only entries show their value and say why they cannot change.
+- Advanced is closed by default, so a person who does not program sees only what they need.
+
+**Desktop app.** It keeps in `preferences.ts` only what it needs before the server runs:
+- the window state;
+- start at login;
+- pre-releases;
+- the first-launch choices, passed as environment variables on every start: the projects folder (`WORKSPACE_DIR`) and the first free port (`PORT`).
+
+A value saved in Settings wins over them, by the usual precedence. The tray's "Change…" for the projects folder opens the native folder dialog and sends the choice as a `setting` message, so the tray and Settings write the same value.
+
 ### Talking to the server
 
 `fork` opens an IPC channel. The **`host-supervisor`** module of the server owns it, so no other module touches `process.send`:
@@ -235,10 +304,13 @@ The WebSocket origin check accepts `http://127.0.0.1:<port>` because it matches 
 
 | Direction | Message | When |
 |---|---|---|
-| Server → app | `ready { token, wayIn }` | The server listens |
+| Server → app | `ready { port, token, wayIn }` | The server listens. `port` is the one it listens on, which a saved `PORT` setting decides |
+| Server → app | `portInUse { port }` | Listening failed with `EADDRINUSE` |
+| Server → app | `restart` | A setting applied on restart was saved |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The remote link or the LAN address changes |
 | Server → app | `notify { title, body, conversationId }` | A question opens, a turn ends, an agent stops |
 | App → server | `shutdown` | Quit, update, restart |
+| App → server | `setting { key, value }` | The tray changed the projects folder, or the splash window chose a free port |
 
 The token travels over IPC only, never on a command line that `ps` would show.
 
@@ -265,14 +337,16 @@ packages/desktop/
 │   ├── main.ts                       # wiring only (excluded from coverage like the web app's main.tsx)
 │   ├── bootstrap.ts                  # order of startup; fatal errors go to the reporter
 │   ├── fatal-error-reporter.ts       # log, dialog.showErrorBox, app.exit(1)
+│   ├── projects-folder.ts            # suggested folder, checks, change, missing folder
 │   ├── server/
 │   │   ├── server-supervisor.ts      # fork, ready, exit, restart with backoff, shutdown, tree kill
 │   │   ├── server-output.ts          # last lines in memory, server-output.log with rotation
 │   │   └── port-picker.ts            # saved port, free-port fallback
 │   ├── windows/
 │   │   ├── main-window.ts            # BrowserWindow on the server origin, /#token= on every load, window state
-│   │   ├── splash-window.ts          # starting, error with "Try again" and "Open the log folder"
-│   │   └── navigation-guard.ts       # will-navigate, will-redirect, setWindowOpenHandler
+│   │   ├── splash-window.ts          # projects folder on first launch, starting, missing folder, error with "Try again" and "Open the log folder"
+│   │   ├── navigation-guard.ts       # will-navigate, will-redirect, setWindowOpenHandler
+│   │   └── splash/                   # the splash page (static HTML, CSS and script) and its preload
 │   ├── update/
 │   │   ├── app-update.port.ts        # IAppUpdatePort: check, download, install, moveToApplications
 │   │   ├── app-update.factory.ts     # chooses the adapter for the installation
@@ -292,7 +366,7 @@ packages/desktop/
 └── package.json
 ```
 
-- **Build.** The main process is TypeScript compiled to ES modules by the repository's `typescript` (TS 6), like `protocol`. There is no renderer to bundle.
+- **Build.** The main process is TypeScript compiled to ES modules by the repository's `typescript` (TS 6), like `protocol`. The main window has no renderer of its own: it shows the web app. The splash window is a static page in `src/windows/splash/`. Its preload exposes only the splash actions through `contextBridge`: choose the projects folder, try again, and open the log folder.
 - **Tests.** Every file except `main.ts` takes its Electron, `child_process` and file system dependencies through its constructor, and Rstest covers it at 100% like the other packages.
 - **Development.** `pnpm dev:desktop` builds the server and the web app, then runs Electron against them with the system Node.js as the toolchain. `sign-dev-electron.mjs` re-signs the downloaded `Electron.app` ad hoc. macOS refuses notifications from a bundle whose `Info.plist` is not sealed.
 
@@ -336,7 +410,7 @@ Every delivery runs on the three systems, and CI runs the desktop package's test
 | Start at login | `app.setLoginItemSettings` | `app.setLoginItemSettings` | An XDG autostart file in `~/.config/autostart/arc.desktop`, which Electron does not write on Linux |
 | Notifications | Notification Center, after the system asks once | Toast, which needs `app.setAppUserModelId('work.douglasjunior.arc')` | libnotify |
 | Paths | `~/Library/Application Support/ARC` | `%APPDATA%\ARC`, long paths on in MinGit | `~/.config/ARC` |
-| Speech to text | whisper.cpp with Metal on arm64 | whisper.cpp on CPU, `.exe` | whisper.cpp on CPU |
+| Speech to text | The macOS build of whisper.cpp: Metal and Core ML (Neural Engine) on Apple Silicon, Accelerate on Intel | whisper.cpp on CPU, `.exe` | whisper.cpp on CPU |
 
 ### Agents and first run
 
@@ -368,9 +442,10 @@ The server transcribes voice messages with whisper.cpp (`whisper-cli`), and ffmp
 
 | Part | Source | Size |
 |---|---|---|
-| `whisper-cli` | Built by ARC's `speech-tools.yml` workflow from a pinned whisper.cpp tag, per platform and architecture: Metal and the embedded Metal library on macOS arm64, `GGML_NATIVE=OFF` everywhere so it runs on any CPU of the architecture | A few MB |
+| `whisper-cli` | Built by ARC's `speech-tools.yml` workflow from a pinned whisper.cpp tag, per platform and architecture, with `GGML_NATIVE=OFF` so it runs on any CPU of the architecture. See [whisper.cpp on macOS](#whispercpp-on-macos) for the Mac builds | A few MB |
 | `ffmpeg` | Built by the same workflow from a pinned FFmpeg release, LGPL, with only what voice messages need: the WebM, Ogg, MP4 and WAV demuxers, the Opus, Vorbis, AAC, MP3 and PCM decoders, the PCM encoder and the resampler | A few MB |
 | Model | `ggml-<STT_MODEL>.bin` from the whisper.cpp model repository on Hugging Face, into `DATA_DIR/models/`, the folder Docker uses | 466 MB for `small` |
+| Core ML encoder (Apple Silicon only) | `ggml-<STT_MODEL>-encoder.mlmodelc.zip` from the same repository, unpacked beside the model, where `whisper-cli` looks for it | A few hundred MB for `small` |
 
 - **Publishing.** `speech-tools.yml` runs on a change of the pinned versions. It uploads `speech-tools-<os>-<arch>.tar.gz` (`.zip` on Windows) to a GitHub release tagged `speech-tools-<version>`.
 - **Checksums.** The server holds, in a constant of the speech-to-text module, the archive URL and the SHA-256 of every platform and of every model it offers. Nothing is unpacked or used before its checksum matches.
@@ -405,6 +480,21 @@ The server transcribes voice messages with whisper.cpp (`whisper-cli`), and ffmp
 3. **When it is ready.** The dialog closes and recording starts, so the first voice message is not lost to a second tap.
 4. **On failure.** It says what failed in plain words (no disk space, no connection, a file that did not match) and offers "Try again".
 5. **Settings › Speech.** It shows the same state, with "Install", "Remove" and the model (`base`, `small`, `medium`, with their sizes and a recommendation). Changing the model downloads the new one.
+
+#### whisper.cpp on macOS
+
+The Mac uses the whisper.cpp build made for Apple hardware, not the generic CPU build that Docker and the other systems use:
+
+- **Apple Silicon (arm64).**
+  - The build flags are `GGML_METAL=ON` with `GGML_METAL_EMBED_LIBRARY=ON` and `WHISPER_COREML=ON`.
+    - Metal runs the decoder on the GPU. The Metal shaders are embedded in the binary, so no `.metallib` ships beside it.
+    - Core ML runs the encoder on the Neural Engine, from the model's Core ML encoder.
+  - Without that encoder, for example with a model given by `STT_MODEL_PATH`, whisper.cpp falls back to Metal alone, so transcription still works.
+  - The first use of a Core ML encoder compiles it for the Neural Engine, which takes from seconds to minutes. The setup ends with a warm-up transcription of a short silent sample, so the person's first voice message is not the one that waits. The progress shows this step as "Preparing speech recognition for this Mac".
+- **Intel (x64).** Accelerate (`GGML_BLAS=ON` with the Apple BLAS vendor). The Intel Macs that macOS still supports have no Neural Engine, and their GPUs gain little with Metal.
+- **The parts.** The archive of each Mac architecture carries its own `whisper-cli`, and the checksums constant lists the Core ML encoders only for `darwin-arm64`. `ISpeechSetupPort` reports the encoder as one more part to install, with its size in the dialog's total.
+- **Changing the model** downloads both the model and its encoder on Apple Silicon, and the warm-up runs again.
+- **Docker on a Mac** runs a Linux container with no access to Metal or the Neural Engine. The native speed comes from the desktop app or from `pnpm dev` on the Mac itself.
 
 ### Packaging
 
@@ -481,31 +571,33 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | # | Delivery | Scope | Depends on |
 |---|---|---|---|
 | 5.1 | **Server ready to be supervised** | `.node-version` (`ci.yml`, Dockerfile `ARG`, `publish.yml`); `ARC_ENV_FILE`; `HOST`; `IUserPathPort` with `ARC_TOOLCHAIN_DIR`; the `way-in` module replacing `startup-banner`; the `host-supervisor` module, `supervisor-message.ts` and `shutdown`; `IProcessRunnerPort.reexec()` removed (only its tests call it). Skills: logging, remote-access, web-channel, settings, a new `host-supervisor` skill; `AGENTS.md` structure | — |
-| 5.2 | **Desktop shell in development** | `packages/desktop` without update and notifications: supervisor, output, port picker, windows, navigation guard, shutdown, tray, single instance, preferences, fatal error reporter, `sign-dev-electron.mjs`, `pnpm dev:desktop`; the `/?share=1` query in the web app. New `desktop` skill | 5.1 |
+| 5.2 | **Desktop shell in development** | `packages/desktop` without update and notifications: supervisor, output, port picker, projects folder on first launch, windows, navigation guard, shutdown, tray, single instance, preferences, fatal error reporter, `sign-dev-electron.mjs`, `pnpm dev:desktop`; the `/?share=1` query in the web app. New `desktop` skill | 5.1 |
 | 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
 | 5.4 | **Agent installer** | `IAgentInstallerPort`, `AGENT_TOOLS_DIR`, `install-agents.ts`, the `agents.install` commands, Settings › Agents, the Docker entrypoint and its documentation. CI builds the Docker image | 5.1 |
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
-| 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 and x64, Windows x64 and Linux x64, and the first `speech-tools-<version>` release | — |
+| 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
 | 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
 | 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.8 |
 | 5.10 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.9 |
+| 5.11 | **Every setting from the interface** | Catalog entries for every variable the server reads, the ESLint rule, the boot-time reads through the settings store, `kind: 'secret'`, server-side validation, `restart`, `portInUse` and `setting` over the supervisor channel, "Restart now", and the Settings screens with source, badge and reset. Skills: settings, web-app, web-channel; README and the Docker documentation | 5.1 |
 
-5.1 and 5.6 can start together. After 5.1, 5.2, 5.4 and 5.7 can run in parallel, and after 5.2, so can 5.3 and 5.8.
+5.1 and 5.6 can start together. After 5.1, 5.2, 5.4, 5.7 and 5.11 can run in parallel, and after 5.2, so can 5.3 and 5.8.
 
 ### Verification
 
 **Coverage.** 100% on:
-- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), `ARC_ENV_FILE` unset, empty and set.
+- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), the catalog (no `process.env` read outside it, precedence, secrets never sent back, lock-out refusals, restart on save), `ARC_ENV_FILE` unset, empty and set.
 - **Desktop:** restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
 
 **End to end, on clean machines.** A new macOS user account on Apple Silicon and on an Intel Mac, a Windows 11 VM, an Ubuntu 24.04 VM with GNOME and a Fedora VM with KDE, none with Node.js, pnpm or developer tools. On each one:
 - Install, open, and see the window signed in; quit and open again, and stay signed in.
 - Install and sign in to one agent from the wizard; install a second one from a terminal while the app is open, then "Check again".
-- Create a project in `~/ARC Projects` (a folder name with a space) and see its preview. Run a task in a worktree on Windows with a long project name.
+- On the first launch, choose a projects folder with a space and an accent in its name, then create a project and see its preview. Choose a OneDrive or iCloud folder and see the warning. Unplug a drive that holds the projects folder and open the app. Run a task in a worktree on Windows with a long project name.
 - Close the window and get a native notification when a question opens; click it and land on the conversation.
 - Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
 - Press the microphone, install speech recognition from the dialog, and see the first message transcribed. Cut the network halfway and see it resume.
+- Change a live setting, a restart setting (the port) and the projects folder from Settings, and stay signed in after each.
 - Quit, and find no `node`, agent, dev server or `whisper-cli` process left.
 - Turn on start at login, restart the machine, and reach ARC from the phone without opening it.
 - Update from one pre-release to the next, and find conversations, projects and sign-in intact.
