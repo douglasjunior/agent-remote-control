@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { RuntimeSettingsModule } from '../settings/runtime-settings.module.js';
+
 import { LoginShellPathSourceAdapter } from './adapters/login-shell-path-source.adapter.js';
 import { WindowsRegistryPathSourceAdapter } from './adapters/windows-registry-path-source.adapter.js';
 import { IUserPathSourcePort } from './ports/user-path-source.port.js';
@@ -11,6 +13,7 @@ import { WorkspaceDirectoryService } from './services/workspace-directory.servic
 
 
 @Module({
+  imports: [RuntimeSettingsModule],
   providers: [
     DataDirectoryService,
     ServerEnvironmentService,

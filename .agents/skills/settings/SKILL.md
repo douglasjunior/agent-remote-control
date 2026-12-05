@@ -61,8 +61,8 @@ start, any other reads as `get`.
 - A variable set to an empty text is a value for a `text` or `secret` (an empty `DISCORD_BOT_TOKEN` keeps the bot off);
   for the other kinds it reads as unset. Booleans read `true`/`false` in any case, integers digits only, choices in
   lower case. A variable that does not parse is logged once with its value, a secret's never, and skipped.
-- `SettingsModule` loads the saved values in the factory of `RuntimeSettingsService`, so a provider built afterwards
-  reads them, and every change replaces them in memory. A change made by another process on the same `DATA_DIR`
+- `RuntimeSettingsModule` loads the saved values when it is built, so a provider built afterwards reads them, and every
+  change replaces them in memory. A change made by another process on the same `DATA_DIR`
   applies here on restart.
 - Read a setting where the value is used, never in a constructor or a field, so a saved change applies to the next
   use: the config services (`QuestionTimeoutConfigService`, `TurnRetryConfigService`, `DelegationLimitsConfigService`,
@@ -72,15 +72,23 @@ start, any other reads as `get`.
 
 ## Restart settings at boot
 
-`main.ts` reads the saved settings straight from `DATA_DIR/arc.sqlite` (`readSavedSettings`, read-only better-sqlite3,
-`{}` while the file or the table is missing, and `{}` with `saved_settings_unreadable` logged when the file cannot be read) before Nest builds the modules, and `applySavedRestartSettings` puts every
-valid saved restart setting except the secrets into `process.env` (an empty text deletes the variable; a secret stays
-out, since every child process inherits `process.env`, and its readers take it through `IRuntimeSettingsPort`) — so the paths, the port and the
-agent CLIs, which inherit the environment, see it, without the settings module depending on the database before
-`PathsModule` resolves `DATA_DIR`. `environmentVariable(name)` (`utils/boot-environment.util.ts`) returns the variable as
-the environment gave it, before a saved value took its place; `RuntimeSettingsService` reads through it, so the source
-and a reset stay right. `markStarted()` (called by the module factory) remembers each restart setting's value, and
-`pendingRestart()` lists those whose resolved value differs since.
+No saved setting is written into `process.env`. `RuntimeSettingsModule` (`runtime-settings.module.ts`, no imports)
+provides `RuntimeSettingsService` and `IRuntimeSettingsPort` from `loadBootSettings()`: it reads the saved settings straight
+from `DATA_DIR/arc.sqlite` (`readSavedSettings`, read-only better-sqlite3, `{}` while the file or the table is missing, and
+`{}` with `saved_settings_unreadable` logged when the file cannot be read) and calls `markStarted()`. `PathsModule`
+imports it, so `ServerEnvironmentService` (`PORT`, `HOST`, `WEB_ENABLED`, `WEB_STATIC_DIR`) and
+`WorkspaceDirectoryService` (`WORKSPACE_DIR`) read `started(key)` before the database module opens, and `SettingsModule`
+imports and re-exports it with the store, the checks and the changes. `app.module.ts` calls `loadBootSettings()` to decide
+whether `WebModule` loads. `main.ts` only loads the environment file, builds the application and reads the port and host
+from `ServerEnvironmentService`.
+
+- `started(key)` is what the server runs with: `markStarted()` remembers each restart setting's value, `pendingRestart()`
+  lists those whose resolved value differs since. Read a restart setting with `started`, never `get`, so the value in use
+  stays the one the server started with.
+- A child process receives a restart setting only through `IChildEnvironmentPort` (`settings: [...]`, `child-processes`
+  skill), which reads `started`; the agent CLIs' `AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT` travel that way and
+  `CodexAdapter` reads `CODEX_CONFIG` itself. A secret never does.
+- `fallback(key)` reads `process.env` as the environment gave it, since nothing replaces its variables.
 
 ## Changes
 
@@ -132,5 +140,5 @@ replace a variable set empty. A variable already in the environment, empty inclu
 - [ ] It is read through `IRuntimeSettingsPort` where it is used; `apply` says `restart` only when it cannot apply live.
 - [ ] A module that holds state built from a setting listens to `ISettingsChangeNotifierPort` and unsubscribes on destroy.
 - [ ] `envOnly` only for a setting that locates the database, the `.env` or a folder the desktop app ships.
-- [ ] A restart setting a CLI or the boot reads from `process.env` is applied by `applySavedRestartSettings`.
+- [ ] A restart setting is read with `started`, and a child process that needs it lists it in `settings` of its environment.
 - [ ] Secrets have `kind: 'secret'` and never reach a log or an event.

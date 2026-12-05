@@ -5,18 +5,15 @@ import { SETTING_KEYS, SETTINGS_CATALOG } from '../constants/settings-catalog.co
 import type { ResolvedSetting, SavedSettings } from '../models/resolved-setting.model.js';
 import type { SettingDefinition } from '../models/setting-definition.model.js';
 import type { IRuntimeSettingsPort } from '../ports/runtime-settings.port.js';
-import { environmentVariable } from '../utils/boot-environment.util.js';
 
 
 const DIGITS = /^\d+$/;
 const BOOLEANS: ReadonlyMap<string, boolean> = new Map([['true', true], ['false', false]]);
 
 /**
- * Resolves each setting from the saved values it holds, which `SettingsModule` loads before any provider reads them
- * and every change replaces, then from the environment variable as the environment gave it (`environmentVariable`, since
- * a saved restart setting takes the variable's place in `process.env` at boot), then from the catalog default. A setting that is `envOnly` skips
- * the saved values. A variable set to an empty text is
- * a value for a text or a secret, which is how an empty `DISCORD_BOT_TOKEN` turns the bot off; for any other kind it
+ * Resolves each setting from the saved values it holds, which `RuntimeSettingsModule` loads before any provider reads
+ * them and every change replaces, then from the environment variable, then from the catalog default. A setting that is
+ * `envOnly` skips the saved values. A variable set to an empty text is a value for a text or a secret, which is how an empty `DISCORD_BOT_TOKEN` turns the bot off; for any other kind it
  * reads as unset. A value that does not parse is logged once and skipped.
  */
 @Injectable()
@@ -49,7 +46,7 @@ export class RuntimeSettingsService implements IRuntimeSettingsPort {
   /** The value without the saved one: what applies once a saved value is reset. */
   fallback<Key extends SettingKey>(key: Key): ResolvedSetting<Key> {
     const definition: SettingDefinition<Key> = SETTINGS_CATALOG[key];
-    const raw = environmentVariable(definition.env);
+    const raw = process.env[definition.env];
     const fromEnv = raw === undefined ? undefined : this.parseEnv(definition, raw);
     return fromEnv === undefined ? { value: definition.defaultValue, source: 'default' } : { value: fromEnv, source: 'env' };
   }

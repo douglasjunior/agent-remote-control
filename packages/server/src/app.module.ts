@@ -9,7 +9,7 @@ import { HostSupervisorModule } from './modules/host-supervisor/host-supervisor.
 import { LoggingModule } from './modules/logging/logging.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { OrchestratorModule } from './modules/orchestrator/orchestrator.module.js';
-import { ServerEnvironmentService } from './modules/paths/services/server-environment.service.js';
+import { loadBootSettings } from './modules/settings/utils/boot-settings.util.js';
 import { WayInModule } from './modules/way-in/way-in.module.js';
 import { WebModule } from './modules/web/web.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
@@ -26,7 +26,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
     McpModule,
     HostSupervisorModule,
     WayInModule,
-    ...(new ServerEnvironmentService().webEnabled() ? [WebModule] : []),
+    ...(loadBootSettings().get('WEB_ENABLED') ? [WebModule] : []),
   ],
   controllers: [AppController],
   providers: [AppService],
