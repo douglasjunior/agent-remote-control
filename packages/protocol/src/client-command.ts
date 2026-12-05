@@ -130,6 +130,10 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.login'), agentId: z.string() }),
   z.object({ type: z.literal('auth.input'), agentId: z.string(), text: agentLoginInputSchema }),
   z.object({ type: z.literal('auth.cancel'), agentId: z.string() }),
+  /** Lists the agents and whether each is installed; `refresh` reads the user's `PATH` again first ("Check again"). */
+  z.object({ type: z.literal('agents.installs'), refresh: z.boolean().optional() }),
+  /** Installs an agent CLI, or installs it again with `update`; every connection follows it with `agents.install`. */
+  z.object({ type: z.literal('agents.install'), agentId: z.string(), update: z.boolean().optional() }),
   z.object({ type: z.literal('models.list'), agentId: z.string() }),
   z.object({ type: z.literal('efforts.list'), agentId: z.string(), modelId: z.string() }),
   z.object({ type: z.literal('profiles.get'), conversationId: z.string() }),

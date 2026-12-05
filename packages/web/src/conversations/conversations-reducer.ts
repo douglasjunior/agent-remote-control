@@ -192,6 +192,8 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'auth.status':
     case 'auth.status.failed':
     case 'auth.login':
+    case 'agents.installs':
+    case 'agents.install':
     case 'projects.list':
     case 'project.result':
     case 'preview.state':

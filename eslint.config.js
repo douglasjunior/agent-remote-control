@@ -155,6 +155,7 @@ export default defineConfig([
       '**/*.spec.ts',
       '**/testing/**',
       'packages/server/src/env-config.ts',
+      'packages/server/src/install-agents.ts',
       'packages/server/src/modules/settings/**',
       'packages/server/src/modules/paths/**',
       // These build the environment of a child process: they pass variables on and read no configuration.

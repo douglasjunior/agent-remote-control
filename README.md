@@ -352,6 +352,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `PORT` | Port for the NestJS HTTP server | Local machine configuration | `3000` | Yes (on restart) |
 | `HOST` | Address the server listens on: `0.0.0.0` (every interface) or `127.0.0.1` (this machine only, with no LAN link in the banner) | Local machine configuration | `0.0.0.0` | Yes (on restart) |
 | `ARC_ENV_FILE` | The env file the server reads: unset, the repository root's `.env`; empty, none; a path, that file | Local machine configuration | *(the root `.env`)* | Read-only |
+| `AGENT_TOOLS_DIR` | Folder the agent CLIs are installed into from Settings › Agents and by `install-agents.js`; its executables come first on the `PATH` | Local machine configuration | `DATA_DIR/agents` | Read-only |
 | `ARC_TOOLCHAIN_DIR` | Folder whose `bin/` the server puts first on its `PATH` and on the `PATH` of every process it starts; the desktop app sets it to its bundled Node.js | Local machine configuration | *(unset)* | Read-only |
 | `WEB_ENABLED` / `WEB_ACCESS_TOKEN` / `WEB_ALLOWED_ORIGINS` | Web interface settings; see [Web interface](#-web-interface) | Local machine configuration | `true` / *(generated)* / *(same origin only)* | `WEB_ENABLED` and `WEB_ACCESS_TOKEN`: Yes (on restart); `WEB_ALLOWED_ORIGINS`: Yes |
 | `WEB_UPLOAD_MAX_MB` / `WEB_MAX_ATTACHMENTS` | Largest attachment (MB, up to `1024`) and attachments per message (up to `100`) of the web interface | Local machine configuration | `10` / `10` | Yes |
@@ -365,7 +366,7 @@ Every release is published to Docker Hub as [`douglasjunior/agent-remote-control
 **Agent CLIs**
 
 - **OpenAI Codex** is always available: it comes with the application dependencies.
-- **Claude Code**, **GitHub Copilot**, **Cursor**, **Antigravity** and **OpenCode** are made available when the container starts, according to `ARC_AGENTS` (comma-separated: `claude`, `copilot`, `cursor`, `antigravity`, `opencode`). Claude Code uses the binary bundled with the dependencies; the others are downloaded by their installers, which fetch the latest version. An already installed CLI is kept; set `ARC_AGENTS_UPDATE=true` to install it again on startup.
+- **Claude Code**, **GitHub Copilot**, **Cursor**, **Antigravity** and **OpenCode** are made available when the container starts, according to `ARC_AGENTS` (comma-separated: `claude`, `copilot`, `cursor`, `antigravity`, `opencode`). The entrypoint runs `install-agents.js`, the installer of the server's Settings › Agents: Claude Code uses the binary bundled with the dependencies; the others are downloaded by their installers, which fetch the latest version, into `AGENT_TOOLS_DIR` (`/home/node/.local`). An already installed CLI is kept; set `ARC_AGENTS_UPDATE=true` to install it again on startup. Settings › Agents of the web interface also installs, updates and checks again for each agent while the container runs.
 - By default the installation is lost when the container is recreated. To install each CLI only once, mount a volume at `/home/node/.local` (optional; it also keeps the installed versions fixed until you update them).
 
 **Authentication**

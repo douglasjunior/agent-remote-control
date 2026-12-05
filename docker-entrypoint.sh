@@ -1,31 +1,14 @@
 #!/bin/sh
-# Makes the agent CLIs listed in ARC_AGENTS (comma-separated: claude, copilot, cursor,
+# Makes the agent CLIs listed in ARC_AGENTS (comma-separated: claude, codex, copilot, cursor,
 # antigravity, opencode) available in ~/.local, then starts the application. An already available CLI is
 # kept unless ARC_AGENTS_UPDATE=true. It also downloads the speech-to-text model when
 # STT_PROVIDER is whisper-cpp.
 
-install_agent() {
-  binary="$1"
-  shift
-  if [ "$ARC_AGENTS_UPDATE" != "true" ] && command -v "$binary" >/dev/null 2>&1; then
-    return
-  fi
-  echo "[entrypoint] Installing $binary"
-  if ! "$@"; then
-    echo "[entrypoint] Failed to install $binary, continuing without it" >&2
-  fi
-}
-
-for agent in $(echo "$ARC_AGENTS" | tr ',' ' '); do
-  case "$agent" in
-    claude) install_agent claude sh -c 'for binary in /app/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude /app/node_modules/.pnpm/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude; do [ -x "$binary" ] && ln -sf "$binary" "$HOME/.local/bin/claude" && exit 0; done; exit 1' ;;
-    copilot) install_agent copilot npm install --global --prefix "$HOME/.local" @github/copilot ;;
-    cursor) install_agent cursor-agent sh -c 'curl -fsSL https://cursor.com/install | bash' ;;
-    antigravity) install_agent agy sh -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' ;;
-    opencode) install_agent opencode npm install --global --prefix "$HOME/.local" @opencode/cli ;;
-    *) echo "[entrypoint] Unknown agent '$agent' in ARC_AGENTS" >&2 ;;
-  esac
-done
+# The server installs the agents itself, the way its settings page does: Claude Code and Codex from its own
+# dependencies, the others with npm or their vendors' scripts, into AGENT_TOOLS_DIR (~/.local).
+if [ -n "$ARC_AGENTS" ]; then
+  node /app/packages/server/dist/install-agents.js || echo "[entrypoint] Installing the agents failed, continuing" >&2
+fi
 
 # Downloads the whisper.cpp model used for audio transcription when it is not available yet.
 if [ "${STT_PROVIDER:-whisper-cpp}" = "whisper-cpp" ] && [ -z "$STT_MODEL_PATH" ]; then

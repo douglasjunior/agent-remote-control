@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentAuthInfoSchema, agentLoginEventSchema } from './agent-auth.js';
+import { agentInstallInfoSchema } from './agent-install.js';
 import { agentOptionSchema } from './agent-option.js';
 import { roleProfileSchema } from './agent-profile.js';
 import { agentQuotaReportSchema } from './agent-quota.js';
@@ -210,6 +211,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('auth.status.failed') }),
   z.object({ type: z.literal('auth.login'), agentId: z.string(), event: agentLoginEventSchema }),
+  z.object({ type: z.literal('agents.installs'), agents: z.array(agentInstallInfoSchema).readonly() }),
+  z.object({
+    type: z.literal('agents.install'),
+    agentId: z.string(),
+    state: z.enum(['installing', 'installed', 'failed']),
+    error: z.string().optional(),
+  }),
   z.object({ type: z.literal('models.list'), agentId: z.string(), models: z.array(agentOptionSchema) }),
   z.object({
     type: z.literal('efforts.list'),

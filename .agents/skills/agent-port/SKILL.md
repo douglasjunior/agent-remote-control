@@ -4,8 +4,9 @@ description: >
   Integrates AI coding agent CLIs over the Agent Client Protocol (ACP) behind the IAgentPort
   port: session lifecycle and resumption, cancellation, streaming activities, the agent factory
   and the per-CLI adapters (Antigravity, Claude Code, Copilot, Codex, Cursor, OpenCode), plus
-  the CLI login and login-state probes that authenticate them. Use when implementing, extending
-  or consuming agents, ACP subprocesses, session/load, cancellation, quotas or agent login.
+  the CLI login and login-state probes that authenticate them, and the installer that puts the CLIs in
+  AGENT_TOOLS_DIR. Use when implementing, extending or consuming agents, ACP subprocesses,
+  session/load, cancellation, quotas, agent login or agent install.
 ---
 
 # Agent Port and ACP Integration
@@ -188,6 +189,30 @@ Details per agent: [references/cli-login.md](references/cli-login.md).
 
 - The link, the code and the pasted text are never logged; logs carry the agent id and the outcome only.
 - `AGENT_AUTH_ENABLED=false` makes `isEnabled()` false, `listAuthInfo()` empty and `startLogin` throw.
+
+## Agent Install (`IAgentInstallerPort`)
+
+`IAgentInstallerPort` (`ports/agent-installer.port.ts`, `NodeAgentInstallerAdapter`) installs a CLI into
+`AGENT_TOOLS_DIR` (default `DATA_DIR/agents`; the Docker image sets `/home/node/.local`), whose executables folder
+`IUserPathPort` puts first on the `PATH`. `recipe(agentId)` gives the method; `install(agentId)` never rejects and
+answers `{ ok }` or `{ ok: false, error }` with the end of the installer's output.
+
+| Agent | Method |
+|---|---|
+| `claude` | `bundled`: a link (a copy of `claude.exe` on Windows) to the platform binary of `@anthropic-ai/claude-agent-sdk`, resolved through `@agentclientprotocol/claude-agent-acp`; the `-musl` build when the glibc one is absent |
+| `codex` | `bundled`: a launcher (`codex`, `codex.cmd` on Windows) that runs `@openai/codex/bin/codex.js` of `@agentclientprotocol/codex-acp` with the server's Node.js |
+| `copilot`, `opencode` | `package`: `npm install --global --prefix AGENT_TOOLS_DIR` (`@github/copilot`, `@opencode/cli`), through `cmd.exe` on Windows |
+| `cursor`, `agy` | `script`: the vendor's `curl … \| bash`; `manual` on Windows, with the vendor's instructions URL |
+
+- `InstallAgentUseCase.execute(agentId, { update })`: an installed agent is kept unless `update`; requests for one
+  agent share the install in progress; a success reads the `PATH` again (`IUserPathPort.refresh`) and fails with a
+  plain message when the command is still not found.
+- `ListAgentInstallsUseCase.execute({ refresh })`: every agent of `listAgents()` with `installed`, `method` and
+  `instructionsUrl`; `refresh` reads the `PATH` first ("Check again").
+- `InstallListedAgentsUseCase` installs a comma-separated list (`antigravity` names `agy`) in turn and logs a failure
+  (`agent_install_skipped`). `src/install-agents.ts` runs it on `ARC_AGENTS` and `ARC_AGENTS_UPDATE` without starting
+  the server; the Docker entrypoint calls it.
+- `testing/stub-agent-installer.ts`: `StubAgentInstaller` with `recipes`, `outcome`, `release` and `onInstalled`.
 
 ## Prescriptive Rules
 

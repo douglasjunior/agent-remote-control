@@ -28,6 +28,7 @@ import { IConversationStorePort } from './ports/conversation-store.port.js';
 import { IPromptHistoryPort } from './ports/prompt-history.port.js';
 import { ConversationEntryService } from './services/conversation-entry.service.js';
 import { WebAgentAuthService } from './services/web-agent-auth.service.js';
+import { WebAgentInstallService } from './services/web-agent-install.service.js';
 import { WebAgentQuotaService } from './services/web-agent-quota.service.js';
 import { WebArtifactsService } from './services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from './services/web-connection-registry.service.js';
@@ -96,6 +97,7 @@ import { WebStaticModule } from './web-static.module.js';
     { provide: IPromptHistoryPort, useClass: SqlitePromptHistoryAdapter },
     WebAgentQuotaService,
     WebAgentAuthService,
+    WebAgentInstallService,
     WebArtifactsService,
     WebPreviewService,
     WebProjectsService,

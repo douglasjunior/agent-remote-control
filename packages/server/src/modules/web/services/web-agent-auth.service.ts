@@ -75,7 +75,8 @@ export class WebAgentAuthService {
     return this.snapshot;
   }
 
-  private async publishStatus(): Promise<void> {
+  /** Reads the login state again and sends it to every connection, as after an agent was installed. */
+  async publishStatus(): Promise<void> {
     try {
       const { agents, fetchedAt } = await this.read(true);
       this.registry.broadcast({ type: 'auth.status', agents, fetchedAt });
