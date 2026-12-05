@@ -4,6 +4,6 @@ export const AGENT_INSTALL_INSTRUCTIONS: Readonly<Record<string, string>> = {
   claude: 'https://code.claude.com/docs/en/setup',
   codex: 'https://developers.openai.com/codex/cli',
   copilot: 'https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli',
-  cursor: 'https://cursor.com/docs/cli/installation',
+  cursor: 'https://cursor.com/cli',
   opencode: 'https://opencode.ai/docs/',
 };
