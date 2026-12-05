@@ -84,6 +84,7 @@ export function useTargetChoices(
   projects: readonly string[],
   tasks: readonly PreviewTaskOption[],
   defaultProject: string | null = null,
+  active = true,
 ) {
   const { connection } = useConnection();
   const [stored, setStored] = useState(() => readTarget(conversationId));
@@ -95,7 +96,7 @@ export function useTargetChoices(
     }
   }), [connection, conversationId]);
 
-  const { taskIds: folderTaskIds, loaded: tasksLoaded } = usePreviewTasks(conversationId, true);
+  const { taskIds: folderTaskIds, loaded: tasksLoaded } = usePreviewTasks(conversationId, active);
   const choices = useMemo<readonly TargetChoice[]>(() => [
     ...projects.map(project => ({ value: project, label: project, name: project, group: 'project' as const, target: { project } })),
     ...tasks

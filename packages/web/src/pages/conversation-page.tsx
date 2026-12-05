@@ -10,6 +10,7 @@ export function ConversationPage() {
   const { conversationId, artifactId } = useParams();
   const onBoard = useMatch('/c/:conversationId/tasks/*') !== null;
   const onSquad = useMatch('/c/:conversationId/squad') !== null;
+  const onPreview = useMatch('/c/:conversationId/preview') !== null;
   const location = useLocation();
   const navigate = useNavigate();
   const statePrompt = (location.state as { prompt?: unknown } | null)?.prompt;
@@ -28,6 +29,6 @@ export function ConversationPage() {
 
   const pane = artifactId
     ? { kind: 'artifact', artifactId } as const
-    : { kind: onBoard ? 'board' : onSquad ? 'squad' : 'chat' } as const;
+    : { kind: onBoard ? 'board' : onSquad ? 'squad' : onPreview ? 'preview' : 'chat' } as const;
   return <ConversationView key={conversationId} conversationId={conversationId} pane={pane} initialPrompt={initialPrompt} />;
 }

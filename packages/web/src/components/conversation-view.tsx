@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { isClosed } from '../artifacts/artifact-tree.js';
 import { useBoard } from '../artifacts/use-board.js';
 import { useConnection } from '../connection/connection-context.js';
-import { conversationPath } from '../conversations/conversation-paths.js';
+import { conversationPath, previewPath } from '../conversations/conversation-paths.js';
 import { useConversations } from '../conversations/conversations-context.js';
 import { emptyConversationView } from '../conversations/conversations-reducer.js';
 import { openQuestions } from '../conversations/open-question.js';
@@ -37,7 +37,7 @@ import { TeamIntro } from './team-intro.js';
 import { TitleInput } from './title-input.js';
 
 
-/** Below this width the conversation shows one section at a time (chat, tasks or squad) and the squad has no side panel. */
+/** Below this width the conversation shows one section at a time (chat, tasks, preview or squad) and the preview and squad have no side panel. */
 const COMPACT_QUERY = '(max-width: 819px)';
 const SQUAD_PANEL_ID = 'squad-panel';
 const SQUAD_OPEN_KEY = 'arc.squadPanelOpen';
@@ -45,13 +45,14 @@ const PREVIEW_PANEL_ID = 'preview-panel';
 const PREVIEW_OPEN_KEY = 'arc.previewPanelOpen';
 
 /**
- * The section of the conversation the route asks for: the chat, the mission board, one of its artifacts or the squad,
- * which a wide window shows as its side panel next to the chat.
+ * The section of the conversation the route asks for: the chat, the mission board, one of its artifacts, the preview or the
+ * squad, which a wide window shows as side panels next to the chat.
  */
 export type ConversationPane =
   | { readonly kind: 'chat' }
   | { readonly kind: 'board' }
   | { readonly kind: 'artifact'; readonly artifactId: string }
+  | { readonly kind: 'preview' }
   | { readonly kind: 'squad' };
 
 export function ConversationView({ conversationId, pane = { kind: 'chat' }, initialPrompt = '' }: {
@@ -86,9 +87,21 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const [panelOpen, setPanelOpen] = useStoredFlag(SQUAD_OPEN_KEY, true);
   const [previewOpen, setPreviewOpen] = useStoredFlag(PREVIEW_OPEN_KEY, false);
   const squadPane = pane.kind === 'squad' && compact;
-  const chatShown = pane.kind === 'chat' || (pane.kind === 'squad' && !compact);
+  const previewPane = pane.kind === 'preview' && compact;
+  const previewVisible = compact ? previewPane : previewOpen;
+  const [previewMounted, setPreviewMounted] = useState(previewVisible);
+  if (previewVisible && !previewMounted) {
+    setPreviewMounted(true);
+  }
+  const chatShown = pane.kind === 'chat' || ((pane.kind === 'squad' || pane.kind === 'preview') && !compact);
   const [suggestion, setSuggestion] = useState({ text: initialPrompt, nonce: 0 });
   const draftMessage = (text: string) => setSuggestion(current => ({ text, nonce: current.nonce + 1 }));
+  const draftFromPreview = (text: string) => {
+    draftMessage(text);
+    if (compact) {
+      void navigate(conversationPath(conversationId));
+    }
+  };
   const noAgents = state.agents.length === 0;
 
   useEffect(() => {
@@ -112,16 +125,21 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       connection.send({ type: 'profiles.get', conversationId });
     } else if (event.type === 'preview.focus' && event.conversationId === conversationId) {
       rememberPreviewTarget(conversationId, previewTargetValue(event.target));
-      setPreviewOpen(true);
+      if (compact) {
+        void navigate(previewPath(conversationId));
+      } else {
+        setPreviewOpen(true);
+      }
     }
-  }), [connection, conversationId, setPreviewOpen]);
+  }), [connection, conversationId, compact, navigate, setPreviewOpen]);
 
   useEffect(() => {
-    if (pane.kind === 'squad' && !compact) {
-      setPanelOpen(true);
-      void navigate(conversationPath(conversationId), { replace: true });
+    if (compact || (pane.kind !== 'squad' && pane.kind !== 'preview')) {
+      return;
     }
-  }, [pane.kind, compact, setPanelOpen, navigate, conversationId]);
+    (pane.kind === 'squad' ? setPanelOpen : setPreviewOpen)(true);
+    void navigate(conversationPath(conversationId), { replace: true });
+  }, [pane.kind, compact, setPanelOpen, setPreviewOpen, navigate, conversationId]);
 
   // The feed can only scroll to the question once the chat it lives in is shown.
   useEffect(() => {
@@ -179,7 +197,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const tally = squadStatus(team);
   const focusedLabel = focus === null ? null : agentIdentity(focus, team.find(member => member.role === focus)?.roleName).label;
 
-  const section = pane.kind === 'board' || pane.kind === 'artifact' ? 'tasks' : squadPane ? 'squad' : 'chat';
+  const section = pane.kind === 'board' || pane.kind === 'artifact' ? 'tasks' : squadPane ? 'squad' : previewPane ? 'preview' : 'chat';
   const header = (
     <div className={cn('flex items-center gap-3 border-b py-2', compact ? 'min-h-[52px] px-4' : 'min-h-[60px] px-5')}>
       {renaming
@@ -265,6 +283,17 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       {pane.kind === 'artifact' && <div className="min-h-0 flex-1"><ArtifactPane conversationId={conversationId} artifactId={pane.artifactId} /></div>}
     </>
   );
+  const preview = (
+    <PreviewPanel
+      id={PREVIEW_PANEL_ID}
+      conversationId={conversationId}
+      projects={projects}
+      tasks={previewTasks}
+      defaultProject={defaultPreviewProject}
+      active={previewVisible}
+      onDraft={draftFromPreview}
+    />
+  );
   const squad = <SquadPanel members={team} profiles={view.profiles} focus={focus} highlight={hovered} delivery={delivery} onSelect={selectStation} onContinue={handleContinue} onSettings={() => setSettingsRequested(true)} />;
 
   return (
@@ -295,33 +324,39 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
           </IconButton>
         </HeaderActions>
       )}
-      {compact
-        ? (
-          <div className="flex h-full min-w-0 flex-col">
-            {header}
+      <div className={cn('flex h-full', compact && 'min-w-0 flex-col')}>
+        <div className={cn('flex min-w-0 flex-col', compact ? (previewVisible || squadPane ? 'shrink-0' : 'min-h-0 flex-1') : 'h-full flex-1')}>
+          {header}
+          {compact && (
             <div className="border-b px-3 py-2">
               <ConversationNav
                 conversationId={conversationId}
                 active={section}
                 openTasks={openTasks}
+                preview
                 squad={{ working: tally.working, attention, description: tally.live || attention ? tally.text : undefined }}
                 fill
               />
             </div>
-            {panes}
-            <div hidden={!squadPane} className="min-h-0 flex-1">{squad}</div>
-          </div>
-        )
-        : (
-          <div className="flex h-full">
-            <div className="flex h-full min-w-0 flex-1 flex-col">
-              {header}
-              {panes}
-            </div>
-            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} defaultProject={defaultPreviewProject} onDraft={draftMessage} />}
-            <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
+          )}
+          {panes}
+        </div>
+        {previewMounted && (
+          <div
+            hidden={!previewVisible}
+            className={compact ? 'flex min-h-0 flex-1' : 'flex w-[clamp(320px,38vw,640px)] shrink-0 border-l'}
+          >
+            {preview}
           </div>
         )}
+        <aside
+          id={SQUAD_PANEL_ID}
+          hidden={compact ? !squadPane : !panelOpen}
+          className={compact ? 'min-h-0 flex-1' : 'w-[420px] shrink-0 border-l'}
+        >
+          {squad}
+        </aside>
+      </div>
       <SettingsSheet conversationId={conversationId} open={settingsRequested || needsSettings} onOpenChange={handleSettingsOpenChange} />
     </div>
   );
