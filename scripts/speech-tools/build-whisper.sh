@@ -28,6 +28,8 @@ if [ -z "$WHISPER_CPP_COMMIT" ] || [ "$commit" != "$WHISPER_CPP_COMMIT" ]; then
 fi
 
 flags=(-DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DBUILD_SHARED_LIBS=ON)
+# The libraries and the ggml backends land beside whisper-cli, which the copy below takes as one folder.
+flags+=("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$work/build/bin" "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$work/build/bin")
 
 case "$platform-$arch-$variant" in
   darwin-arm64-default)
