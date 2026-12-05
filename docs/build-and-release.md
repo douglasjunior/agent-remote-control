@@ -93,19 +93,38 @@ The `dmg` itself is not signed: Gatekeeper checks the app inside it.
 
 #### Getting the credentials
 
+The certificate is a **Developer ID Application**: it signs an app distributed outside the Mac App Store. The other
+kinds do not fit: Developer ID Installer signs `.pkg` installers, which ARC does not make; Apple Distribution and Mac
+Installer Distribution are for the Mac App Store only; an ad hoc signature (`-`) has no Team ID, so Gatekeeper refuses
+the downloaded app and updates fail.
+
+A certificate is two halves: a private key, made on your Mac and never sent anywhere, and the certificate Apple signs
+for that key. The `.p12` joins them, and only the `.p12` is secret.
+
 Done once, on the Mac that keeps the private key, with an Apple Developer Program membership:
 
-1. **Certificate request.** Keychain Access › Certificate Assistant › Request a Certificate From a Certificate
-   Authority, with your email, saved to disk. The private key stays in that Mac's login keychain.
-2. **Certificate.** At developer.apple.com › Certificates › +, choose **Developer ID Application** (profile type
-   **G2 Sub-CA**) and upload the request. Only the Account Holder of the membership can create it. Download the `.cer`.
-3. **Install.** Install the **Developer ID - G2** intermediate from apple.com/certificateauthority, then open the
-   `.cer`. `security find-identity -v -p codesigning` lists `Developer ID Application: <name> (<Team ID>)`; the Team ID is
-   the value between the parentheses.
-4. **Export.** In Keychain Access, export the certificate with its private key as a `.p12` with a password. Keep the
-   file and the password in a password manager, never in git.
-5. **App-specific password.** At account.apple.com › Sign-In and Security › App-Specific Passwords, create one for
-   notarization.
+1. **Certificate request (CSR).** Open Keychain Access (on macOS 15 and later it lives in
+   `/System/Library/CoreServices/Applications/Keychain Access.app`), then Keychain Access › Certificate Assistant ›
+   Request a Certificate From a Certificate Authority. Fill in your email and a common name for the key (for example
+   `ARC Developer ID`), leave the CA email empty and choose **Saved to disk**. You get
+   `CertificateSigningRequest.certSigningRequest`, and the private key stays in the login keychain of this Mac. The CSR
+   is public.
+2. **Certificate.** At developer.apple.com/account/resources/certificates/list: **+** › **Developer ID Application** ›
+   profile type **G2 Sub-CA (Xcode 11.4.1 or later)** › upload the CSR › Download. Only the Account Holder of the
+   membership can create it. The `developerID_application.cer` is public too: it signs only together with the private key
+   of step 1. If the portal says the account reached its certificate limit, do not revoke a Developer ID that signed
+   apps people use.
+3. **Install.** On the Mac of step 1, install the **Developer ID - G2** intermediate from
+   apple.com/certificateauthority (without it `codesign` does not see the identity), then open the `.cer` into the login
+   keychain. `security find-identity -v -p codesigning` lists `Developer ID Application: <name> (<Team ID>)`; the Team ID
+   is the value between the parentheses.
+4. **Export.** In Keychain Access › login › My Certificates, select the certificate (its private key is under it),
+   then File › Export Items… as a `.p12` with a password. Keep the file and the password in a password manager, never in
+   git: without the private key only a new certificate helps. `openssl x509 -inform der -in developerID_application.cer
+   -noout -dates` shows its validity.
+5. **App-specific password.** At account.apple.com › Sign-In and Security › App-Specific Passwords, with two-factor
+   authentication on the Apple ID of the membership, create one named for notarization. Apple shows it once: to replace
+   it, create a new one, update the secret, then revoke the old one.
 6. **Secrets.**
 
    ```bash
@@ -125,7 +144,9 @@ validate ARC.app` confirms the stapled ticket. A rejected notarization prints a 
 `xcrun notarytool log <id> --apple-id … --password … --team-id …` shows why.
 
 **On your Mac.** With the identity in the login keychain, `pnpm package:desktop` signs with it; export `APPLE_ID`,
-`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` to notarize too.
+`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` in the terminal to notarize too, and the log shows
+`notarization successful` in place of `skipped macOS notarization`. Apple refuses to notarize an app without the hardened
+runtime, which is why `electron-builder.yml` keeps it on.
 
 ### Publishing
 
