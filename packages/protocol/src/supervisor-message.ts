@@ -25,9 +25,9 @@ export const serverToAppMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('wayIn'), ...wayInSchema.shape }),
   /**
    * A question opened, a turn ended or an agent stopped. `kind` names which, so the app shows the text in the language
-   * of its menus; `title` and `body` are the English text for a `kind` the app does not know.
+   * of its menus; `title` and `body` are the English text the app shows when `kind` is absent or one it does not know.
    */
-  z.object({ type: z.literal('notify'), kind: pushPayloadSchema.shape.type, title: z.string(), body: z.string(), conversationId: z.string() }),
+  z.object({ type: z.literal('notify'), kind: pushPayloadSchema.shape.type.optional().catch(undefined), title: z.string(), body: z.string(), conversationId: z.string() }),
 ]);
 export type ServerToAppMessage = z.infer<typeof serverToAppMessageSchema>;
 

@@ -24,9 +24,9 @@ export type NotificationsDependencies = {
   translate: Translate;
 };
 
-/** The text of a notification in the language in use; the message's own English text is not shown. */
-function textOf(kind: NotifyMessage['kind'], t: Translate): { title: string; body: string } {
-  switch (kind) {
+/** The text of a notification in the language in use; a kind the app does not know shows the message's own English text. */
+function textOf(message: NotifyMessage, t: Translate): { title: string; body: string } {
+  switch (message.kind) {
     case 'question':
       return { title: t('notifications.question.title'), body: t('notifications.question.body') };
     case 'turn':
@@ -39,6 +39,8 @@ function textOf(kind: NotifyMessage['kind'], t: Translate): { title: string; bod
       return { title: t('notifications.quota.title'), body: t('notifications.quota.body') };
     case 'failed':
       return { title: t('notifications.failed.title'), body: t('notifications.failed.body') };
+    default:
+      return { title: message.title, body: message.body };
   }
 }
 
@@ -60,7 +62,7 @@ export class Notifications {
       deps.log('Notification skipped: the window shows that conversation');
       return;
     }
-    const { title, body } = textOf(message.kind, deps.translate);
+    const { title, body } = textOf(message, deps.translate);
     const notification = deps.create(title, body);
     this.active.add(notification);
     notification.onClose(() => this.active.delete(notification));

@@ -41,7 +41,7 @@ const TEXTS = {
 
 function languageOf(tag) {
   const code = String(tag ?? '').trim().toLowerCase().split(/[-_.]/)[0];
-  return code in TEXTS ? code : undefined;
+  return Object.hasOwn(TEXTS, code) ? code : undefined;
 }
 
 async function currentLanguage() {
@@ -80,7 +80,7 @@ self.addEventListener('push', (event) => {
   const { type, conversationId } = event.data ? parsePayload(event.data) : { type: 'other', conversationId: undefined };
   event.waitUntil((async () => {
     const texts = TEXTS[await currentLanguage()];
-    const text = texts[type] ?? texts.other;
+    const text = Object.hasOwn(texts, type) ? texts[type] : texts.other;
     await self.registration.showNotification(text.title, {
       body: text.body,
       icon: ICON,

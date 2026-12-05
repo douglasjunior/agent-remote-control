@@ -177,7 +177,7 @@ function start() {
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
     openExternal: url => void shell.openExternal(url).catch(() => undefined),
-    language: () => preferences.get().language ?? null,
+    language: () => translator.language,
     setLanguage: (language) => {
       preferences.update({ language });
       translator.setLanguage(language);

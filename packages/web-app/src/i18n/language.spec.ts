@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
 import { fakeDesktopApi } from '../test/fake-desktop-api.js';
 
@@ -38,6 +38,19 @@ describe('language', () => {
     expect(readStoredLanguage()).toBe('es');
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
     expect(readStoredLanguage()).toBeNull();
+  });
+
+  it('should carry on when the browser blocks its storage', () => {
+    rs.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    rs.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    expect(readStoredLanguage()).toBeNull();
+    expect(() => storeLanguage('pt')).not.toThrow();
+    rs.restoreAllMocks();
   });
 
   it('should keep the choice in the desktop app through its bridge', () => {

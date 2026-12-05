@@ -34,8 +34,8 @@ export type DesktopBridgeDependencies = {
   send(channel: string, payload: unknown): void;
   restartToUpdate(): void;
   openExternal(url: string): void;
-  /** The language the person chose, or `null` while the system's language applies. */
-  language(): UiLanguage | null;
+  /** The language in use: the person's choice, else the system's. */
+  language(): UiLanguage;
   /** Saves the language the person chose in the interface. */
   setLanguage(language: UiLanguage): void;
 };

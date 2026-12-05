@@ -18,7 +18,7 @@ description: >
 > string or a key leaves it alone.
 
 ARC shows its interface in three languages, identified by their short code: `en` (the default and the fallback for a
-missing key), `pt` (Brazilian Portuguese, formatted with `pt-BR`) and `es` (Spanish, formatted with `es-ES`). The list,
+missing key), `pt` (Brazilian Portuguese, formatted with `pt-BR`) and `es` (Spanish, formatted with `es`, the neutral Spanish the texts are written in). The list,
 the language each code is written in and the `Intl` locale of each live in `packages/protocol/src/ui-language.ts`
 (shared by the web app and the desktop main process) and `packages/web-app/src/i18n/language.ts`.
 

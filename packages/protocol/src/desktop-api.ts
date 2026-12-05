@@ -63,8 +63,8 @@ export type DesktopInit = {
   readonly address: DesktopAddress | null;
   readonly update: DesktopUpdateState;
   readonly startup: DesktopStartupState;
-  /** The language the person chose (`en`, `pt` or `es`), or `null` while the system's language applies. */
-  readonly language: string | null;
+  /** The language the main process resolved (`en`, `pt` or `es`): the person's choice, else the system's. */
+  readonly language: string;
 };
 
 export interface IArcDesktopApi {
@@ -89,8 +89,8 @@ export interface IArcDesktopApi {
   chooseFolder(startAt: string): Promise<string | null>;
   /** Tells the app the connection to the server is authenticated, which its log records. */
   reportConnected(): void;
-  /** The language the person chose, or `null` while the system's language applies. */
-  language(): string | null;
+  /** The language the main process resolved: the person's choice, else the system's. */
+  language(): string;
   /** Saves the language of the interface; the tray, the menu and the native notifications follow it. */
   setLanguage(language: string): void;
 }

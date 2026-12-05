@@ -19,6 +19,7 @@ import {
 } from '@agent-remote-control/protocol/preview-frames';
 
 import type { IPreviewChannel } from '../connection/server-connection.js';
+import { i18n } from '../i18n/i18n.js';
 
 
 export type PreviewRequestSink = {
@@ -72,8 +73,8 @@ export class PreviewTunnelClient {
     }
     this.closed = true;
     this.window.open();
-    this.requests.forEach(sink => sink.onError('The preview connection closed'));
-    this.sockets.forEach(sink => sink.onClose(1006, 'The preview connection closed'));
+    this.requests.forEach(sink => sink.onError(i18n.t('tunnel.closed', { ns: 'preview' })));
+    this.sockets.forEach(sink => sink.onClose(1006, i18n.t('tunnel.closed', { ns: 'preview' })));
     this.requests.clear();
     this.sockets.clear();
     this.channel.close();
@@ -208,7 +209,7 @@ export class PreviewTunnelClient {
   }
 
   private fail(frame: PreviewFrame): void {
-    const error = parsePreviewPayload(previewErrorFrameSchema, frame) ?? { message: 'The preview failed' };
+    const error = parsePreviewPayload(previewErrorFrameSchema, frame) ?? { message: i18n.t('tunnel.failed', { ns: 'preview' }) };
     if (frame.requestId === 0) {
       this.events.onRefused(error.message, error.status);
       return;

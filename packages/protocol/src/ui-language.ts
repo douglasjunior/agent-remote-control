@@ -13,7 +13,7 @@ export const DEFAULT_LANGUAGE: UiLanguage = 'en';
 export const LANGUAGE_LOCALES: Readonly<Record<UiLanguage, string>> = {
   en: 'en-US',
   pt: 'pt-BR',
-  es: 'es-ES',
+  es: 'es',
 };
 
 /** The language code of a tag such as `pt-BR`, `en_US.UTF-8` or `ES`, or `null` for an empty one. */

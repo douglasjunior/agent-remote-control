@@ -100,6 +100,14 @@ describe('Notifications', () => {
     ]);
   });
 
+  it('should show the English text of a message with no kind or a kind the app does not know', () => {
+    const { notifications, created } = create({ language: 'pt' });
+
+    notifications.notify({ ...MESSAGE, kind: undefined, title: 'Plain title', body: 'Plain body' });
+
+    expect(created.map(notification => notification.title)).toEqual(['Plain title']);
+  });
+
   it('should stay silent where the system cannot show notifications', () => {
     const { notifications, created } = create({ supported: false });
 

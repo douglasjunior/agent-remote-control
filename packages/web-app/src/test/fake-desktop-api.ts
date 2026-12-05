@@ -18,11 +18,11 @@ export type FakeDesktopApi = IArcDesktopApi & {
 };
 
 /** A desktop bridge that keeps its state in memory and lets a spec push the events the main process would. */
-export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string | null } = {}): FakeDesktopApi {
+export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string } = {}): FakeDesktopApi {
   let address = initial.address === undefined ? { url: 'ws://127.0.0.1:4317', token: 'desktop-token' } : initial.address;
   let update: DesktopUpdateState = initial.update ?? { kind: 'none' };
   let startup: DesktopStartupState = initial.startup ?? { kind: 'ready' };
-  let language = initial.language ?? null;
+  let language = initial.language ?? 'en';
   const startupListeners = new Set<(state: DesktopStartupState) => void>();
   const addressListeners = new Set<(address: DesktopAddress | null) => void>();
   const navigateListeners = new Set<(path: string) => void>();

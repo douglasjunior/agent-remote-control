@@ -56,7 +56,8 @@
     "liveReload": "Recarga automática",
     "refresh": "Actualizar vista previa",
     "checkingServer": "Comprobando el servidor…",
-    "closed": "Se cerró la conexión de la vista previa."
+    "closed": "Se cerró la conexión de la vista previa.",
+    "failed": "La vista previa falló."
   },
   "newProject": {
     "button": "Nuevo proyecto",

@@ -56,7 +56,8 @@
     "liveReload": "Live reload",
     "refresh": "Refresh preview",
     "checkingServer": "Checking the server…",
-    "closed": "The preview connection closed."
+    "closed": "The preview connection closed.",
+    "failed": "The preview failed."
   },
   "newProject": {
     "button": "New project",

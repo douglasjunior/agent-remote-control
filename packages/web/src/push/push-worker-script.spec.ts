@@ -119,6 +119,14 @@ describe('push service worker script', () => {
     expect(unknown.shown[0].title).toBe('The agents finished');
   });
 
+  it('should treat the names of object prototype members as an unknown language and an unknown type', async () => {
+    const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`, { cached: 'constructor', languages: ['pt-BR'] });
+
+    await dispatch('push', payload({ type: 'toString', conversationId: 'web-1' }));
+
+    expect(shown[0]).toMatchObject({ title: 'Agent Remote Control', options: { body: 'Algo precisa da sua atenção.' } });
+  });
+
   it('should fall back to the language of the browser when the cache cannot be read', async () => {
     const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`, { languages: ['pt-BR'], cacheFails: true });
 

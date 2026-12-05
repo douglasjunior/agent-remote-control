@@ -56,7 +56,8 @@
     "liveReload": "Recarga automática",
     "refresh": "Atualizar prévia",
     "checkingServer": "Verificando o servidor…",
-    "closed": "A conexão da prévia foi encerrada."
+    "closed": "A conexão da prévia foi encerrada.",
+    "failed": "A prévia falhou."
   },
   "newProject": {
     "button": "Novo projeto",

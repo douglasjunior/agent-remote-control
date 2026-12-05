@@ -66,7 +66,7 @@ describe('PreviewTunnelClient', () => {
     client.receive(fromHost(FRAME.error, 0, new TextEncoder().encode('not json')));
 
     expect(events.onRefused).toHaveBeenNthCalledWith(1, 'Preview needs a direct connection', 403);
-    expect(events.onRefused).toHaveBeenNthCalledWith(2, 'The preview failed', undefined);
+    expect(events.onRefused).toHaveBeenNthCalledWith(2, 'The preview failed.', undefined);
   });
 
   it('should send a request and give its answer to the sink, acknowledging the body it consumed', () => {
@@ -205,8 +205,8 @@ describe('PreviewTunnelClient', () => {
     client.close();
     client.receive(fromHost(FRAME.ready, 0));
 
-    expect(request.onError).toHaveBeenCalledWith('The preview connection closed');
-    expect(socket.onClose).toHaveBeenCalledWith(1006, 'The preview connection closed');
+    expect(request.onError).toHaveBeenCalledWith('The preview connection closed.');
+    expect(socket.onClose).toHaveBeenCalledWith(1006, 'The preview connection closed.');
     expect(channel.closed).toBe(true);
     expect(events.onReady).not.toHaveBeenCalled();
   });

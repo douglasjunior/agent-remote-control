@@ -11,6 +11,13 @@ describe('serverToAppMessageSchema', () => {
     expect(serverToAppMessageSchema.parse(message)).toEqual(message);
   });
 
+  it('should accept a notify with no kind or a kind it does not know, leaving the English text to show', () => {
+    const base = { type: 'notify', title: 'ARC', body: 'Something', conversationId: 'c1' };
+
+    expect(serverToAppMessageSchema.parse(base)).toEqual(base);
+    expect(serverToAppMessageSchema.parse({ ...base, kind: 'newer' })).toEqual(base);
+  });
+
   it('should refuse a port out of range and an unknown type', () => {
     expect(serverToAppMessageSchema.safeParse({ type: 'ready', port: 70_000, token: 'secret', workspaceDir: '/projects', wayIn: {} }).success).toBe(false);
     expect(serverToAppMessageSchema.safeParse({ type: 'exit' }).success).toBe(false);

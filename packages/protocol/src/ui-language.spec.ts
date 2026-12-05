@@ -26,7 +26,7 @@ describe('ui-language', () => {
 
   it('should map a language to its regional locale, English by default', () => {
     expect(localeOf('pt')).toBe('pt-BR');
-    expect(localeOf('es-AR')).toBe('es-ES');
+    expect(localeOf('es-AR')).toBe('es');
     expect(localeOf('xx')).toBe('en-US');
   });
 });

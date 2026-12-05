@@ -23,18 +23,30 @@ export function localeOf(language: string | null | undefined): string {
   return localeOfLanguage(language);
 }
 
-/** The language the person chose on this device: in the desktop app the one its main process keeps, in a browser `localStorage`. */
+/** The language of this device: in the desktop app the one its main process resolved, in a browser the saved choice in `localStorage`. */
 export function readStoredLanguage(): UiLanguage | null {
   const desktop = desktopApi();
-  return supportedLanguageOf(desktop ? desktop.language() : localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  if (desktop) {
+    return supportedLanguageOf(desktop.language());
+  }
+  try {
+    return supportedLanguageOf(localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  } catch {
+    // Blocked storage leaves the language of the browser to apply.
+    return null;
+  }
 }
 
 export function storeLanguage(language: UiLanguage): void {
   const desktop = desktopApi();
   if (desktop) {
     desktop.setLanguage(language);
-  } else {
+    return;
+  }
+  try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch {
+    // Blocked storage keeps the choice for this page only.
   }
 }
 
