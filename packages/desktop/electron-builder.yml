@@ -1,0 +1,69 @@
+# Packages the app for the machine that runs electron-builder. `pnpm package:desktop` fetches the toolchain and stages
+# the server and the web app into build/resources first (scripts/fetch-toolchain.mjs, scripts/stage-resources.mjs).
+# Signing and notarization are read from the environment alone: CSC_LINK and CSC_KEY_PASSWORD, APPLE_API_KEY,
+# APPLE_API_KEY_ID and APPLE_API_ISSUER on macOS, WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD on Windows. Without them the
+# installers are unsigned.
+appId: work.douglasjunior.arc
+productName: ARC
+# Names the install folder and the Linux executable.
+extraMetadata:
+  name: arc-desktop
+artifactName: ARC-${arch}.${ext}
+icon: ../web/public/icons/icon-512.png
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+asar: true
+# The server, the web app and the toolchain are run and loaded by path, so they stay outside the asar archive. They are
+# copied as one tree because electron-builder drops a node_modules folder at the root of a copied folder, never a nested one.
+extraResources:
+  - from: build/resources
+    to: .
+    filter:
+      - '**/*'
+# The desktop package has no native modules; the server's are built for the toolchain's Node.js, not for Electron.
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableCookieEncryption: true
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip
+  hardenedRuntime: true
+  # The bundled node runs under the hardened runtime, and V8 needs these two entitlements.
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+  notarize: true
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+linux:
+  category: Development
+  maintainer: Douglas Nassif Roma Junior <nassifrroma@gmail.com>
+  target:
+    - target: AppImage
+      arch: x64
+    - target: deb
+      arch: x64
+# The AppImage runtime of this toolset embeds FUSE, which Ubuntu 22.04 and later lack (libfuse2).
+toolsets:
+  appimage: 1.0.3
+publish:
+  provider: github
+  owner: douglasjunior
+  repo: agent-remote-control

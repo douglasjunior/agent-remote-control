@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, shell, Tray } from 'electron';
+import electronUpdater from 'electron-updater';
 import { execFile, fork } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -20,10 +21,15 @@ import { ServerOutput } from './server/server-output.js';
 import { ServerSupervisor } from './server/server-supervisor.js';
 import { Shutdown } from './shutdown.js';
 import { claimSingleInstance } from './single-instance.js';
-import { createTray } from './tray.js';
+import { createTray, TrayController } from './tray.js';
+import { createAppUpdate } from './update/app-update.factory.js';
+import { AppUpdateWorkflow } from './update/app-update.workflow.js';
+import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
 import { IAppWindow, MAIN_WINDOW_OPTIONS, MainWindow } from './windows/main-window.js';
 import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindowOptions } from './windows/splash-window.js';
 
+
+const RELEASES_URL = 'https://github.com/douglasjunior/agent-remote-control/releases/latest';
 
 // The name decides the user data folder: ~/Library/Application Support/ARC, %APPDATA%\ARC and ~/.config/ARC.
 app.setName('ARC');
@@ -118,16 +124,50 @@ function start() {
   const shutdown = new Shutdown(() => supervisor.close(), () => app.exit(0));
   app.on('before-quit', event => shutdown.handleBeforeQuit(event));
 
+  const updates = new AppUpdateWorkflow({
+    port: createAppUpdate({
+      isPackaged: app.isPackaged,
+      platform,
+      appImage: process.env.APPIMAGE,
+      allowPrerelease: preferences.get().prereleases,
+      createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
+    }),
+    timers: { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) },
+    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+    prepareInstall: async () => {
+      // On Linux the new AppImage opens while this one is still quitting, so it must find the lock free.
+      app.releaseSingleInstanceLock();
+      await supervisor.close();
+    },
+    recoverFromFailedInstall: () => {
+      app.relaunch();
+      app.exit(0);
+    },
+    openReleasePage: () => void shell.openExternal(RELEASES_URL).catch(() => undefined),
+    mustMoveToApplications: () => platform === 'darwin' && !app.isInApplicationsFolder(),
+    moveToApplications: () => app.moveToApplicationsFolder(),
+  });
+
   void app.whenReady().then(async () => {
-    createAppTray();
+    const tray = createAppTray();
+    updates.subscribe((state) => {
+      tray.setUpdateOffer(state.kind === 'ready'
+        ? {
+          label: state.action === 'move' ? 'Move to Applications to update' : `Restart to update (${state.version})`,
+          click: () => void updates.install(),
+        }
+        : undefined);
+    });
+    updates.start();
+    powerMonitor.on('resume', () => void updates.check());
     await bootstrap!.run();
   }).catch(error => reporter.report(error));
 }
 
-function createAppTray() {
+function createAppTray(): TrayController {
   const icon = nativeImage.createFromPath(join(import.meta.dirname, 'assets', 'tray.png')).resize({ width: 18, height: 18 });
   const tray = new Tray(icon);
-  createTray({
+  return createTray({
     setToolTip: text => tray.setToolTip(text),
     setMenu: items => tray.setContextMenu(Menu.buildFromTemplate(items)),
     onClick: listener => tray.on('click', listener),

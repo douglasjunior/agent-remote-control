@@ -5,6 +5,8 @@ const preferencesSchema = z.object({
   port: z.number().int().min(1).max(65_535).optional(),
   projectsFolder: z.string().min(1).optional(),
   lanAccess: z.boolean().default(false),
+  /** Whether updates include pre-releases. */
+  prereleases: z.boolean().default(false),
 });
 
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;

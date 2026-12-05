@@ -1,0 +1,122 @@
+# Builds the desktop app installers on a native runner of each platform and architecture.
+#
+# - On a published release the installers and their latest*.yml update feeds are uploaded to the release, which is where
+#   the app looks for updates.
+# - From the Actions tab (workflow_dispatch) the installers are built from any branch and kept as workflow artifacts,
+#   for testing.
+#
+# Signing is optional. Without the secrets below the installers are unsigned: macOS refuses to open them and Windows
+# shows a SmartScreen warning. See docs/build-and-release.md.
+#   CSC_LINK, CSC_KEY_PASSWORD:                      macOS Developer ID Application certificate
+#   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER: macOS notarization (App Store Connect API key)
+#   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD:              Windows code signing certificate
+
+name: Desktop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS arm64
+            runner: macos-15
+            args: --mac --arm64
+          - name: macOS x64
+            runner: macos-15-intel
+            args: --mac --x64
+          - name: Windows x64
+            runner: windows-latest
+            args: --win --x64
+          # The oldest supported glibc, so the AppImage runs on older distributions.
+          - name: Linux x64
+            runner: ubuntu-22.04
+            args: --linux --x64
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Read the version
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$TAG" ]; then
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(node -p "require('./packages/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch the toolchain
+        run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-toolchain.mjs
+      - name: Stage the server and the web app
+        run: pnpm --filter @agent-remote-control/desktop exec node scripts/stage-resources.mjs
+      - run: pnpm --filter @agent-remote-control/desktop build
+      - name: Package
+        shell: bash
+        env:
+          PUBLISH: ${{ github.event_name == 'release' && 'always' || 'never' }}
+        run: >
+          pnpm --filter @agent-remote-control/desktop exec electron-builder
+          ${{ matrix.args }}
+          --publish "$PUBLISH"
+          --config.extraMetadata.version=${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: arc-${{ matrix.runner }}
+          path: |
+            packages/desktop/release/*.dmg
+            packages/desktop/release/*.zip
+            packages/desktop/release/*.exe
+            packages/desktop/release/*.AppImage
+            packages/desktop/release/*.deb
+            packages/desktop/release/latest*.yml
+          if-no-files-found: error
+
+  unsigned-notice:
+    name: Say that the installers are unsigned
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            exit 0
+          fi
+          body="$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)"
+          notice="> The desktop installers of this release are not signed. macOS refuses to open them and Windows shows a SmartScreen warning."
+          gh release edit "$TAG" --repo "$REPO" --notes "$(printf '%s\n\n%s' "$body" "$notice")"

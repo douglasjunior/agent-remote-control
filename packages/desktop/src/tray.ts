@@ -19,10 +19,18 @@ export type TrayActions = {
   quit(): void;
 };
 
+export type TrayUpdateOffer = { label: string; click: () => void };
+
+export type TrayController = {
+  /** Puts the update's action at the top of the menu, or takes it away when there is none. */
+  setUpdateOffer(offer: TrayUpdateOffer | undefined): void;
+};
+
 /** The icon in the menu bar or the notification area, where ARC stays while its window is closed. */
-export function createTray(tray: ITray, actions: TrayActions): void {
+export function createTray(tray: ITray, actions: TrayActions): TrayController {
   tray.setToolTip('ARC');
-  tray.setMenu([
+  const render = (offer?: TrayUpdateOffer) => tray.setMenu([
+    ...(offer ? [{ label: offer.label, click: offer.click }, { type: 'separator' as const }] : []),
     { label: 'Open ARC', click: actions.open },
     { label: 'Open on another device', click: actions.openOnAnotherDevice },
     {
@@ -35,5 +43,7 @@ export function createTray(tray: ITray, actions: TrayActions): void {
     { type: 'separator' },
     { label: 'Quit ARC', click: actions.quit },
   ]);
+  render();
   tray.onClick(actions.open);
+  return { setUpdateOffer: render };
 }

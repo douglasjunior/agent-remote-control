@@ -4,8 +4,9 @@ description: >
   The Electron desktop app in packages/desktop: the main process that supervises the server as a child process (fork,
   restart with backoff, shutdown with a deadline, process tree kill), the server output log, the port picker, the projects
   folder chosen on the first launch, the main and splash windows, the navigation guard, the tray, single instance,
-  preferences, the fatal error reporter and pnpm dev:desktop. Use when touching packages/desktop, how the app starts or
-  stops the server, or how the window reaches the web app.
+  preferences, the fatal error reporter, pnpm dev:desktop, the packaging (toolchain download, staging, electron-builder, fuses)
+  and the updates (electron-updater). Use when touching packages/desktop, how the app starts or stops the server, how the
+  window reaches the web app, how it is packaged or released, or how it updates.
 ---
 
 # Desktop app
@@ -64,7 +65,7 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
   `PortPicker.after(busy)`, shows a note and sends `setting { key: 'PORT' }`; the server answers `restart`. The port of
   every `ready` is saved, so the origin stays the same between launches.
 - `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `port`, `projectsFolder`,
-  `lanAccess`. An unreadable file means the defaults.
+  `lanAccess`, `prereleases`. An unreadable file means the defaults.
 
 ## Window
 
@@ -74,9 +75,48 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
 - Every load goes to `http://127.0.0.1:<port><path>#token=<token>`; the web app stores the token and clears the hash.
 - `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but the server's, and denies every
   `window.open`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
-- The tray offers Open ARC, Open on another device (loads `/?share=1`), Projects folder (Open, Change…) and Quit ARC.
+- The tray offers Open ARC, Open on another device (loads `/?share=1`), Projects folder (Open, Change…) and Quit ARC, with
+  the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
 - A second launch shows the window of the running app (`claimSingleInstance`). A fatal error is logged to
   `<DATA_DIR>/logs/desktop.log`, shown once in a dialog and ends the app with code 1 (`FatalErrorReporter`).
+
+## Packaging
+
+`pnpm package:desktop` runs, in `packages/desktop`: `scripts/fetch-toolchain.mjs`, `scripts/stage-resources.mjs`, the build
+and `electron-builder --publish never`. Everything lands in `build/resources` (ignored by git), laid out as `resolveAppLayout`
+expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on Windows, with `npm.cmd` beside it).
+
+- The logic of both scripts is in `scripts/lib/*.mjs` and takes `fetch`, the file system and process runners as `deps`; the
+  specs cover it with fakes. The `.mjs` entry files only wire the real ones and are outside the tests.
+- `fetch-toolchain.mjs` takes the version from `.node-version`, verifies the archive against the release's
+  `SHASUMS256.txt`, and on Windows verifies MinGit against the `digest` of its GitHub release asset and sets
+  `core.longpaths`. No checksum is written in the repository. MinGit sits in `toolchain/git` (its `cmd` folder is not on
+  the server's `PATH`).
+- `stage-resources.mjs` builds protocol, server and web, runs `pnpm deploy --prod --config.node-linker=hoisted` with the
+  toolchain's Node.js first on the `PATH` (so `better-sqlite3` is the binary of that runtime), copies `dist`, `templates` and
+  the web build, removes the server's sources and the platform packages of the agent CLIs (`@anthropic-ai/claude-agent-sdk-*`,
+  `@openai/codex-*`; `claude-agent-sdk` and `codex` stay, the app runs the CLI the person installed), fails if any folder
+  of the staged server still matches those patterns at any depth, prints the server's size and loads `better-sqlite3` with
+  the toolchain's Node.js as a check.
+- `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
+  folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
+  node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
+  each platform and the GitHub `publish` feed. Signing comes only from environment variables.
+- `.github/workflows/desktop.yml` and `docs/build-and-release.md` describe the release builds.
+
+## Updates
+
+`src/update/` keeps electron-updater behind `IAppUpdatePort` (`check`, `download`, `install`, events).
+
+- `createAppUpdate` returns the electron-updater adapter only for a packaged app that can replace itself: macOS, Windows
+  and a Linux AppImage (`APPIMAGE` set). The app run from source and the `deb` get `UnsupportedAppUpdateAdapter`.
+- The adapter turns `autoDownload`, `autoInstallOnAppQuit` and `allowDowngrade` off and `allowPrerelease` from the
+  `prereleases` preference.
+- `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
+  then reports `ready`. It installs only when `install()` is called from the tray's "Restart to update": a restart ends
+  the turns in progress, so it is the person's choice. `prepareInstall` releases the single-instance lock and closes the
+  server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
+  Applications".
 
 ## Checklist
 

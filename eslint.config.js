@@ -14,6 +14,8 @@ export default defineConfig([
     '**/node_modules/',
     'packages/*/dist/',
     'packages/*/dist-p2p/',
+    'packages/*/build/',
+    'packages/*/release/',
     'packages/*/coverage/',
     'packages/server/templates/',
     '**/.eslintcache/',

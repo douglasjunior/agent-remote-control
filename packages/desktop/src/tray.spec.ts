@@ -14,14 +14,21 @@ function create() {
       click = listener;
     },
   };
-  createTray(tray, {
+  const controller = createTray(tray, {
     open: () => calls.push('open'),
     openOnAnotherDevice: () => calls.push('share'),
     openProjectsFolder: () => calls.push('open folder'),
     changeProjectsFolder: () => calls.push('change folder'),
     quit: () => calls.push('quit'),
   });
-  return { calls, menu, click };
+  return {
+    calls,
+    get menu() {
+      return menu;
+    },
+    click,
+    controller,
+  };
 }
 
 describe('createTray', () => {
@@ -50,5 +57,17 @@ describe('createTray', () => {
     click();
 
     expect(calls.at(-1)).toBe('open');
+  });
+
+  it('should show the update offer above the other items and take it away', () => {
+    const created = create();
+
+    created.controller.setUpdateOffer({ label: 'Restart to update', click: () => created.calls.push('update') });
+    expect(created.menu.map(item => item.label ?? item.type).slice(0, 3)).toEqual(['Restart to update', 'separator', 'Open ARC']);
+    created.menu[0].click!();
+    created.controller.setUpdateOffer(undefined);
+
+    expect(created.calls.at(-1)).toBe('update');
+    expect(created.menu[0].label).toBe('Open ARC');
   });
 });

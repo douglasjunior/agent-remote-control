@@ -155,7 +155,7 @@ describe('Bootstrap startup', () => {
     await bootstrap.run();
 
     expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', message: undefined });
-    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', port: 4318, lanAccess: false });
+    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', port: 4318, lanAccess: false, prereleases: false });
     expect(calls).toEqual(['start']);
   });
 
