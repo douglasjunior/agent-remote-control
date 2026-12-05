@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { localeOf } from '../../i18n/language.js';
+import { serverText } from '../../i18n/server-message.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { formatRelativeTime } from '../../lib/format.js';
 import { useNow } from '../../lib/use-now.js';
@@ -85,7 +86,7 @@ function HistoryItem({ event, now }: { readonly event: ArtifactHistoryEvent; rea
         <p className="text-sm">
           <span className="font-medium">{actorName(event.actor)}</span>
           {' '}
-          <span className="text-muted-foreground">{event.summary}</span>
+          <span className="text-muted-foreground">{serverText(event.summary, event)}</span>
           <time dateTime={event.at} title={new Date(event.at).toLocaleString(localeOf(i18n.language))} className="ml-2 text-xs text-muted-foreground/80">
             {formatRelativeTime(event.at, now)}
           </time>

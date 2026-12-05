@@ -1,6 +1,7 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 import { useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { Button } from '../ui/button.js';
 
 import { AgentMessage } from './agent-message.js';
@@ -20,7 +21,7 @@ export function RetryCard({ entry, onFocus, onRetryNow, onStopRetrying }: {
   return (
     <AgentMessage role="CEO" roleName={entry.roleName} onFocus={onFocus}>
       <div data-retry-id={entry.id} className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
-        <p className="text-destructive [overflow-wrap:anywhere]">{entry.errorMessage}</p>
+        <p className="text-destructive [overflow-wrap:anywhere]">{serverText(entry.errorMessage, { code: entry.errorCode, params: entry.errorParams })}</p>
         {!entry.closed && (
           <>
             <EntryCountdown timeout={entry.timeout} label={t('retryCard.timeLeft')} description={t('retryCard.trying', { attempt: entry.attempt })} />

@@ -2,6 +2,7 @@ import type { ConversationEntry } from '@agent-remote-control/protocol/conversat
 import { useTranslation } from 'react-i18next';
 
 import type { TeamRecap } from '../../conversations/group-entries.js';
+import { serverText } from '../../i18n/server-message.js';
 import { formatDuration } from '../../lib/format.js';
 
 import { AgentMessage } from './agent-message.js';
@@ -28,7 +29,7 @@ export function AgentResponse({ entry, recap, onFocus }: {
       {entry.status === 'failed'
         ? (
           <p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
-            {entry.errorMessage ?? t('agentResponse.failed')}
+            {entry.errorMessage === undefined ? t('agentResponse.failed') : serverText(entry.errorMessage, { code: entry.errorCode, params: entry.errorParams })}
           </p>
         )
         : <Markdown text={entry.response} />}

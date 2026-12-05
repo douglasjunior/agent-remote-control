@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { useConversations } from '../../conversations/conversations-context.js';
+import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import { cn } from '../../lib/utils.js';
 import { SkillDetail } from '../skills/skill-detail.js';
@@ -51,7 +52,7 @@ export function SkillsSection() {
         toast.success(t('skills.deleted', { name }));
         void navigate(skillsPath(), { state: settingsState(location) });
       } else {
-        toast.error(event.error);
+        toast.error(serverText(event.error, event));
       }
     }
   }), [connection, skillName, navigate, location, t]);

@@ -1,6 +1,7 @@
 import { SETTING_SCHEMAS, USER_LANGUAGE_KEY, type SettingView, userLanguageSchema } from '@agent-remote-control/protocol/settings';
 
 import { i18n } from '../../i18n/i18n.js';
+import { issueText } from '../../i18n/server-message.js';
 
 import { parseUnitText, type TimeUnit, timeUnitOf, toUnitText, unitName } from './setting-units.js';
 
@@ -75,5 +76,5 @@ function checkValue(key: string, value: SettingValue): Checked {
     return { ok: true, value };
   }
   const parsed = schema.safeParse(value);
-  return parsed.success ? { ok: true, value: parsed.data as SettingValue } : { ok: false, error: parsed.error.issues[0]!.message };
+  return parsed.success ? { ok: true, value: parsed.data as SettingValue } : { ok: false, error: issueText(parsed.error.issues[0]!.message) };
 }

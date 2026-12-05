@@ -2,6 +2,7 @@ import type { SpeechSetupState } from '@agent-remote-control/protocol/speech';
 import { useTranslation } from 'react-i18next';
 
 import { i18n } from '../../i18n/i18n.js';
+import { serverText } from '../../i18n/server-message.js';
 import { Badge } from '../ui/badge.js';
 import { Button } from '../ui/button.js';
 import { Progress, ProgressLabel, ProgressValue } from '../ui/progress.js';
@@ -31,7 +32,7 @@ function summary(setup: SpeechSetupState, platform: string): string {
     case 'installing':
       return `${stepLabel(setup.part, platform)}.`;
     case 'failed':
-      return setup.reason;
+      return serverText(setup.reason, setup);
   }
 }
 

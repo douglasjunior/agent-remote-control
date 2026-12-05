@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 
 import { artifactPath } from '../../artifacts/artifact-paths.js';
 import type { Handoff, HandoffStatus } from '../../conversations/group-entries.js';
+import { serverText } from '../../i18n/server-message.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { formatDuration } from '../../lib/format.js';
 import { useNow } from '../../lib/use-now.js';
@@ -106,7 +107,7 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
         {handoff.updates.map((update, index) => <HandoffPrompt key={index} prompt={update} kind="update" />)}
         {handoff.steps.length > 0 && <ActivitySteps steps={handoff.steps} />}
         {handoff.response && <Markdown text={handoff.response} className="text-foreground" />}
-        {handoff.errorMessage && <p className="text-destructive">{handoff.errorMessage}</p>}
+        {handoff.errorMessage && <p className="text-destructive">{serverText(handoff.errorMessage, { code: handoff.errorCode, params: handoff.errorParams })}</p>}
       </CollapsibleContent>
     </Collapsible>
   );

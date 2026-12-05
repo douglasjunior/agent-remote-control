@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { useCopyText } from '../../lib/use-copy-text.js';
 import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select.js';
@@ -108,7 +109,7 @@ function FailureAlert({ view, project, task, onRetry, onDraft }: {
       <div className="flex flex-col gap-1">
         <p className="font-medium text-destructive">{t('failure.title')}</p>
         <p>{stepTexts.failed}</p>
-        <p className="text-xs text-muted-foreground">{error}</p>
+        <p className="text-xs text-muted-foreground">{serverText(error, view)}</p>
       </div>
       {logs.length > 0 && (
         <details className="flex flex-col gap-2">

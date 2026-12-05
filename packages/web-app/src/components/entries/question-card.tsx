@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { serverText } from '../../i18n/server-message.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { cn } from '../../lib/utils.js';
 import { AttachmentChip } from '../prompt-input/attachment-chip.js';
@@ -40,7 +41,7 @@ export function QuestionCard({ entry, onAnswer }: {
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'question.rejected' && event.questionId === entry.id) {
-      setError(event.message);
+      setError(serverText(event.message, event));
     }
   }), [connection, entry.id]);
 

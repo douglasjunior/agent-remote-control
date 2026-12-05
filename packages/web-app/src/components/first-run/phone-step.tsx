@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { issueText, serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
 import { useRemoteLink } from '../share/use-remote-link.js';
@@ -34,7 +35,7 @@ export function PhoneStep() {
     if (event.ok) {
       setSaves(count => count + 1);
     } else {
-      setError(event.error);
+      setError(serverText(event.error, event));
     }
   }), [connection]);
 
@@ -42,7 +43,7 @@ export function PhoneStep() {
     event.preventDefault();
     const parsed = SETTING_SCHEMAS.REMOTE_URL.safeParse(url);
     if (!parsed.success || parsed.data === '') {
-      setError(parsed.success ? t('firstRun.phoneStep.enterAddress') : parsed.error.issues[0]!.message);
+      setError(parsed.success ? t('firstRun.phoneStep.enterAddress') : issueText(parsed.error.issues[0]!.message));
       return;
     }
     const requestId = randomId();

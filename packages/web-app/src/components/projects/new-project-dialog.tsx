@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
@@ -33,7 +34,7 @@ export function NewProjectDialog({ open, onOpenChange }: {
     pending.current = null;
     setCreating(false);
     if (!event.ok) {
-      setError(event.error);
+      setError(serverText(event.error, event));
       return;
     }
     if (event.setupError === undefined) {

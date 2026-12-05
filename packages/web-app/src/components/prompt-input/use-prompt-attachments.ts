@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UploadLimits } from '../../connection/connection-context.js';
 import type { IServerConnection } from '../../connection/server-connection.js';
 import { i18n } from '../../i18n/i18n.js';
+import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 
 
@@ -81,7 +82,7 @@ function uploadFile(
       } else if (event.type === 'upload.done') {
         settle(() => resolve(event.attachment));
       } else if (event.type === 'upload.failed') {
-        fail(new Error(event.reason));
+        fail(new Error(serverText(event.reason, event)));
       }
     }));
     cleanups.push(connection.onStatus((status) => {

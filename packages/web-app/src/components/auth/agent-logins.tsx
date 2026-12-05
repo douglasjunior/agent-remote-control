@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { Badge } from '../ui/badge.js';
 import { Button } from '../ui/button.js';
 
@@ -52,7 +53,7 @@ export function AgentLogins({ agentId }: { readonly agentId: string }) {
           </Button>
         </div>
       </div>
-      {state.kind === 'failed' && <p role="alert" className="text-sm text-destructive">{state.reason}</p>}
+      {state.kind === 'failed' && <p role="alert" className="text-sm text-destructive">{serverText(state.reason, state)}</p>}
       <AgentLoginCard
         agentName={agent.displayName}
         state={state}

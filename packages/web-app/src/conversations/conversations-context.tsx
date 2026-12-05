@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
 import { i18n } from '../i18n/i18n.js';
+import { serverText } from '../i18n/server-message.js';
 import { randomId } from '../lib/random-id.js';
 
 import {
@@ -135,7 +136,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
           release(event.conversationId);
         }
       } else if (event.type === 'error' && event.conversationId !== undefined && awaitingSquad.current.has(event.conversationId)) {
-        toast.error(event.message);
+        toast.error(serverText(event.message, event));
         release(event.conversationId);
       }
     });

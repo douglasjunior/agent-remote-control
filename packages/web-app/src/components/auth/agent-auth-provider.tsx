@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
 import { i18n } from '../../i18n/i18n.js';
+import { serverText } from '../../i18n/server-message.js';
 import { settingsPath, settingsState } from '../settings-hub/settings-paths.js';
 import { Button } from '../ui/button.js';
 
@@ -134,7 +135,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
         case 'failed':
           toast.error(t('agentAuth.failed', { name }), {
             ...base,
-            description: state.reason,
+            description: serverText(state.reason, state),
             action: { label: t('actions.retry', { ns: 'common' }), onClick: keepToast(() => login(agent.agentId)) },
           });
           break;

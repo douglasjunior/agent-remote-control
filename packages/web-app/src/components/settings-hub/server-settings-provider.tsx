@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import type { DiscordTestState } from '../server-settings/discord-connection-test.js';
 import { checkDraft, isChanged, type SettingDraft } from '../server-settings/setting-drafts.js';
@@ -79,13 +80,13 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
     } else if (event.type === 'settings.result' && event.requestId === restartRequest.current) {
       restartRequest.current = null;
       setRestarting(false);
-      setFailure(event.ok ? null : event.error);
+      setFailure(event.ok ? null : serverText(event.error, event));
     } else if (event.type === 'settings.result' && event.requestId === pending.current?.requestId) {
       const saved = pending.current.keys;
       pending.current = null;
       setSaving(false);
       if (!event.ok) {
-        setFailure(event.error);
+        setFailure(serverText(event.error, event));
         return;
       }
       setDrafts(current => without(current, saved));

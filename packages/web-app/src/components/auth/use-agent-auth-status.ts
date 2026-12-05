@@ -29,7 +29,7 @@ function nextLoginState(previous: AgentLoginState, event: AgentLoginEvent): Agen
       return { kind: 'prompt', hint: event.hint, ...(previous.kind === 'verifying' && { rejected: true }), url: link?.url, code: link?.code };
     }
     case 'failed':
-      return { kind: 'failed', reason: event.reason };
+      return { kind: 'failed', reason: event.reason, code: event.code, params: event.params };
     case 'completed':
     case 'cancelled':
       return IDLE;

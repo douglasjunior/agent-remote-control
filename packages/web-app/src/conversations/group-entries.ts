@@ -1,4 +1,5 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
 
 
 export type ActivityEntry = Extract<ConversationEntry, { type: 'thought' | 'tool' | 'skill' }>;
@@ -29,6 +30,8 @@ export interface Handoff {
   readonly durationMs?: number;
   readonly response?: string;
   readonly errorMessage?: string;
+  readonly errorCode?: string;
+  readonly errorParams?: MessageParams;
   /** The thoughts, tool calls and skills of the agent while it worked on this delegation. */
   readonly steps: readonly ActivityEntry[];
 }
@@ -91,6 +94,8 @@ function toHandoff(
     ...(closing?.durationMs !== undefined ? { durationMs: closing.durationMs } : {}),
     ...(closing?.response ? { response: closing.response } : {}),
     ...(closing?.errorMessage ? { errorMessage: closing.errorMessage } : {}),
+    ...(closing?.errorCode ? { errorCode: closing.errorCode } : {}),
+    ...(closing?.errorParams ? { errorParams: closing.errorParams } : {}),
   };
 }
 

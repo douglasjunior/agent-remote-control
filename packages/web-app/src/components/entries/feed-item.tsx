@@ -2,6 +2,7 @@ import { Ban, CheckCheck, Clock3 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntryItem } from '../../conversations/group-entries.js';
+import { serverText } from '../../i18n/server-message.js';
 import { cn } from '../../lib/utils.js';
 import { AttachmentChip } from '../prompt-input/attachment-chip.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
@@ -108,7 +109,7 @@ function FeedItemBody({ item, activityRunning, running, expanded, focus, onFocus
     case 'retry':
       return <RetryCard entry={entry} onFocus={onFocus} onRetryNow={onRetryNow} onStopRetrying={onStopRetrying} />;
     case 'notice':
-      return <p className={cn('text-xs', NOTICE_STYLES[entry.level])}>{entry.text}</p>;
+      return <p className={cn('text-xs', NOTICE_STYLES[entry.level])}>{serverText(entry.text, entry)}</p>;
   }
 }
 

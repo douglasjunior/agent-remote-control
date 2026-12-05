@@ -1,6 +1,7 @@
 import type { SpeechSetupState } from '@agent-remote-control/protocol/speech';
 import { useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 import { Progress, ProgressLabel, ProgressValue } from '../ui/progress.js';
@@ -59,7 +60,7 @@ export function SpeechInstallDialog({ open, setup, platform, onInstall, onCancel
           <>
             <DialogHeader>
               <DialogTitle>{t('speechDialog.failedTitle')}</DialogTitle>
-              <DialogDescription role="alert">{setup.reason}</DialogDescription>
+              <DialogDescription role="alert">{serverText(setup.reason, setup)}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={onNotNow}>{t('speechDialog.notNow')}</Button>

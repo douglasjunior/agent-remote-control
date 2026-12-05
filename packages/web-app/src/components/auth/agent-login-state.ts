@@ -1,3 +1,6 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
+
+
 export type AgentLoginState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'starting' }
@@ -11,7 +14,7 @@ export type AgentLoginState =
     readonly code?: string;
   }
   | { readonly kind: 'verifying'; readonly url?: string; readonly code?: string }
-  | { readonly kind: 'failed'; readonly reason: string };
+  | { readonly kind: 'failed'; readonly reason: string; readonly code?: string; readonly params?: MessageParams };
 
 export const IDLE: AgentLoginState = { kind: 'idle' };
 

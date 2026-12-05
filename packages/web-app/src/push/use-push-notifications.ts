@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useConnection } from '../connection/connection-context.js';
 import type { IServerConnection } from '../connection/server-connection.js';
 import { i18n } from '../i18n/i18n.js';
+import { serverText } from '../i18n/server-message.js';
 import { randomId } from '../lib/random-id.js';
 
 import { findPushRegistration, isPushSupported, pushHostId, registerPushWorker, SUBSCRIPTION_CHANGED, subscribeToHost } from './push-worker.js';
@@ -47,7 +48,7 @@ function askKey(connection: IServerConnection) {
 async function askResult(connection: IServerConnection, command: Extract<ClientCommand, { requestId: string }>): Promise<void> {
   const result = await ask(connection, command, event => (event.type === 'push.result' && event.requestId === command.requestId ? event : undefined));
   if (!result.ok) {
-    throw new Error(result.error);
+    throw new Error(serverText(result.error, result));
   }
 }
 

@@ -1,10 +1,12 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
 import { CircleAlert, CircleCheck, LoaderCircle, PlugZap } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { Button } from '../ui/button.js';
 
 
-export type DiscordTestResult = { readonly ok: true; readonly botName: string; readonly guildName?: string } | { readonly ok: false; readonly error: string };
+export type DiscordTestResult = { readonly ok: true; readonly botName: string; readonly guildName?: string } | { readonly ok: false; readonly error: string; readonly code?: string; readonly params?: MessageParams };
 
 export type DiscordTestState = { readonly status: 'idle' | 'testing' } | { readonly status: 'done'; readonly result: DiscordTestResult };
 
@@ -34,7 +36,7 @@ function TestResult({ result }: { readonly result: DiscordTestResult }) {
     return (
       <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
         <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-        {result.error}
+        {serverText(result.error, result)}
       </p>
     );
   }

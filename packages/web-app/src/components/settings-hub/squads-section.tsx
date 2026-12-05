@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { useConversations } from '../../conversations/conversations-context.js';
+import { serverText } from '../../i18n/server-message.js';
 import { cn } from '../../lib/utils.js';
 import { useAgentOptions } from '../settings/use-agent-options.js';
 import { SquadEditor, type SquadSave } from '../squads/squad-editor.js';
@@ -65,9 +66,9 @@ export function SquadsSection() {
       pending.current = null;
       setSaving(false);
       if (refused.kind === 'save') {
-        setFailure({ target: refused.target, message: event.message });
+        setFailure({ target: refused.target, message: serverText(event.message, event) });
       } else {
-        toast.error(event.message);
+        toast.error(serverText(event.message, event));
       }
     }
   }), [connection, navigate, location, t]);

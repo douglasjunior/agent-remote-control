@@ -3,6 +3,7 @@ import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { serverText } from '../../i18n/server-message.js';
 
 
 type PreviewStateEvent = Extract<ServerEvent, { type: 'preview.state' }>;
@@ -67,7 +68,7 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
     } else if (event.type === 'preview.reload' && current !== null && sameTarget(event, current)) {
       setReloadCount(count => count + 1);
     } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
-      setRefusal(event.reason);
+      setRefusal(serverText(event.reason, event));
     }
   }), [connection, current, mode, watching, open]);
 

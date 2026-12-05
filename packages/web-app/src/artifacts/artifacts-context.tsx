@@ -1,5 +1,6 @@
 import type { ArtifactCreateInput, ArtifactUpdateInput } from '@agent-remote-control/protocol/artifact';
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode,
 } from 'react';
@@ -7,12 +8,13 @@ import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
 import { i18n } from '../i18n/i18n.js';
+import { serverText } from '../i18n/server-message.js';
 import { randomId } from '../lib/random-id.js';
 
 import { artifactsReducer, initialArtifactsState, type ArtifactsState } from './artifacts-reducer.js';
 
 
-export type MutationResult = { readonly ok: true; readonly id: string } | { readonly ok: false; readonly error: string };
+export type MutationResult = { readonly ok: true; readonly id: string } | { readonly ok: false; readonly error: string; readonly code?: string; readonly params?: MessageParams };
 
 type ArtifactsContextValue = {
   readonly state: ArtifactsState;
@@ -40,7 +42,7 @@ export function ArtifactsProvider({ children }: { readonly children: ReactNode }
     }
     const settle = pending.current.get(event.requestId);
     pending.current.delete(event.requestId);
-    settle?.(event.ok ? { ok: true, id: event.id } : { ok: false, error: event.error });
+    settle?.(event.ok ? { ok: true, id: event.id } : { ok: false, error: event.error, code: event.code, params: event.params });
   }), [connection]);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export function ArtifactsProvider({ children }: { readonly children: ReactNode }
     const requestId = randomId();
     pending.current.set(requestId, (result) => {
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(serverText(result.error, result));
       }
       resolve(result);
     });

@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useConnection } from '../connection/connection-context.js';
 import { useConversations } from '../conversations/conversations-context.js';
 import { emptyConversationView } from '../conversations/conversations-reducer.js';
+import { serverText } from '../i18n/server-message.js';
 import { agentIdentity } from '../lib/agent-identity.js';
 import { profileSummary } from '../lib/role-profile.js';
 import { cn } from '../lib/utils.js';
@@ -50,7 +51,7 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'error' && (!event.conversationId || event.conversationId === conversationId)) {
-      setError(event.message);
+      setError(serverText(event.message, event));
       savingLabel.current = '';
       setSaving(false);
     } else if (event.type === 'squads') {
