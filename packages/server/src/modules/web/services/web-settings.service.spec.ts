@@ -88,10 +88,11 @@ describe('WebSettingsService', () => {
     expect(settings.tester.tests).toEqual([{ token: 'typed', guildId: '12345678901234567' }]);
   });
 
-  it('should pass the cross origin of the connection and the port the server listens on to the checks', async () => {
+  it('should pass the cross origin and the network of the connection and the port the server listens on to the checks', async () => {
     settings.checks.busyPorts.add(3000);
-    const connection = Object.assign(new FakeClientConnection('remote'), { crossOrigin: 'https://arc.example.com' });
+    const connection = Object.assign(new FakeClientConnection('remote'), { crossOrigin: 'https://arc.example.com', fromNetwork: true });
 
+    await expect(settings.service.set({ HOST: '127.0.0.1' }, connection)).resolves.toMatchObject({ ok: false });
     await expect(settings.service.set({ PORT: 3000 }, connection)).resolves.toEqual({ ok: true });
     await expect(settings.service.set({ WEB_ALLOWED_ORIGINS: 'https://other.example.com' }, connection)).resolves.toMatchObject({ ok: false });
     await expect(settings.service.reset(['WEB_ALLOWED_ORIGINS'], connection)).resolves.toMatchObject({ ok: false });

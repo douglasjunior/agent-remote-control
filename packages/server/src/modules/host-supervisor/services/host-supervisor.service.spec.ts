@@ -8,7 +8,7 @@ import { FakeSettingsStore } from '../../settings/testing/fake-settings-store.js
 import { ChangeSettingsUseCase } from '../../settings/use-cases/change-settings.use-case.js';
 import { FakeSupervisor } from '../testing/fake-supervisor.js';
 
-import { HostSupervisorService } from './host-supervisor.service.js';
+import { CONTAINER_RESTART_EXIT_CODE, HostSupervisorService } from './host-supervisor.service.js';
 
 
 describe('HostSupervisorService', () => {
@@ -23,9 +23,7 @@ describe('HostSupervisorService', () => {
   const create = (attached = true, inContainer = false) => {
     supervisor = new FakeSupervisor(attached);
     const environment = Object.assign(serverEnvironmentOf(4317), { runsInContainer: () => inContainer });
-    const service = new HostSupervisorService(supervisor, new ChangeSettingsUseCase(store, runtime, notifier, checks), notifier, environment);
-    service.onApplicationBootstrap();
-    return service;
+    return new HostSupervisorService(supervisor, new ChangeSettingsUseCase(store, runtime, notifier, checks), environment);
   };
 
   beforeEach(() => {
@@ -87,6 +85,15 @@ describe('HostSupervisorService', () => {
       expect(supervisor.sent).toEqual([]);
     });
 
+    it('should not ask for a restart when a restart setting is saved from the settings page', async () => {
+      const service = create();
+      service.bindLifecycle(close, exit);
+
+      await new ChangeSettingsUseCase(store, runtime, notifier, checks).execute({ values: { PORT: 4318 } });
+
+      expect(supervisor.sent).toEqual([]);
+    });
+
     it('should log a setting it refuses', async () => {
       const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const service = create();
@@ -117,13 +124,13 @@ describe('HostSupervisorService', () => {
       expect(supervisor.sent).toEqual([{ type: 'restart' }]);
     });
 
-    it('should exit in a container, whose restart policy starts it again', async () => {
+    it('should exit with a failure code in a container, so any restart policy starts it again', async () => {
       const service = create(false, true);
       service.bindLifecycle(close, exit);
 
       expect(service.canRestart()).toBe(true);
       await expect(service.restart()).resolves.toBe(true);
-      expect(exit).toHaveBeenCalledWith(0);
+      expect(exit).toHaveBeenCalledWith(CONTAINER_RESTART_EXIT_CODE);
     });
 
     it('should refuse to restart a server nothing would start again', async () => {

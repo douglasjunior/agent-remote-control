@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { execFile, type ExecFileException } from 'node:child_process';
 
+import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandOptions, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 
 
@@ -30,7 +31,7 @@ export class NodeWorkspaceCommandAdapter implements IWorkspaceCommandPort {
         shell,
         timeout: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         maxBuffer: MAX_OUTPUT_BYTES,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+        env: { ...withoutHostSecrets(), GIT_TERMINAL_PROMPT: '0' },
       }, (error: ExecFileException | null, stdout: string, stderr: string) => {
         const output = `${stdout}${stderr}`;
         if (!error) {

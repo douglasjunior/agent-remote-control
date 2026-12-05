@@ -17,7 +17,7 @@ const MAX_PAYLOAD_BYTES = 256 * 1024;
 class WsClientConnection implements IClientConnection {
   readonly id = randomUUID();
 
-  constructor(private readonly socket: WebSocket, readonly crossOrigin?: string) {}
+  constructor(private readonly socket: WebSocket, readonly crossOrigin: string | undefined, readonly fromNetwork: boolean) {}
 
   send(event: ServerEvent): void {
     if (this.socket.readyState === WebSocket.OPEN) {
@@ -87,11 +87,15 @@ export class WsClientTransportAdapter implements IClientTransportPort, OnModuleI
       return;
     }
     this.server.handleUpgrade(request, socket, head, (webSocket) => {
-      const connection = new WsClientConnection(webSocket, sameOrigin ? undefined : origin);
+      const connection = new WsClientConnection(webSocket, sameOrigin ? undefined : origin, !this.isLoopback(request.socket.remoteAddress));
       for (const listener of this.listeners) {
         listener(connection);
       }
     });
+  }
+
+  private isLoopback(address: string | undefined): boolean {
+    return address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
   }
 
   /** Read on every upgrade, so a changed `WEB_ALLOWED_ORIGINS` applies to the next connection. */

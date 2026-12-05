@@ -54,6 +54,7 @@ describe('WsClientTransportAdapter', () => {
     expect(await outcome(client)).toBe('open');
     expect(connections).toHaveLength(1);
     expect(connections[0].crossOrigin).toBeUndefined();
+    expect(connections[0].fromNetwork).toBe(false);
   });
 
   it('should accept an origin listed in WEB_ALLOWED_ORIGINS and remember it on the connection', async () => {

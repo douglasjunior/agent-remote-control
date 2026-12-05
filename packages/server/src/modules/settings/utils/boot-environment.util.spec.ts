@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -37,6 +38,16 @@ describe('boot environment', () => {
       new Database(path).close();
       expect(readSavedSettings(path)).toEqual({});
     });
+
+    it('should log a file it cannot read and start without the saved settings', () => {
+      const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const path = join(directory, 'arc.sqlite');
+      writeFileSync(path, 'not a database');
+
+      expect(readSavedSettings(path)).toEqual({});
+      expect(error).toHaveBeenCalledWith(expect.stringMatching(/^saved_settings_unreadable: .+; starting without the settings saved for a restart$/));
+      error.mockRestore();
+    });
   });
 
   describe('applySavedRestartSettings', () => {
@@ -67,12 +78,19 @@ describe('boot environment', () => {
     });
 
     it('should keep the first value it replaced when applied twice', () => {
-      rs.stubEnv('WEB_ACCESS_TOKEN', 'x'.repeat(32));
-      applySavedRestartSettings({ WEB_ACCESS_TOKEN: 'y'.repeat(32) });
-      applySavedRestartSettings({ WEB_ACCESS_TOKEN: 'z'.repeat(32) });
+      rs.stubEnv('PORT', '3000');
+      applySavedRestartSettings({ PORT: 4318 });
+      applySavedRestartSettings({ PORT: 4319 });
 
-      expect(process.env.WEB_ACCESS_TOKEN).toBe('z'.repeat(32));
-      expect(environmentVariable('WEB_ACCESS_TOKEN')).toBe('x'.repeat(32));
+      expect(process.env.PORT).toBe('4319');
+      expect(environmentVariable('PORT')).toBe('3000');
+    });
+
+    it('should keep a saved secret out of the environment every child process inherits', () => {
+      rs.stubEnv('WEB_ACCESS_TOKEN', undefined);
+
+      expect(applySavedRestartSettings({ WEB_ACCESS_TOKEN: 'y'.repeat(32), CURSOR_AUTH_TOKEN: 'secret' })).toEqual([]);
+      expect(process.env.WEB_ACCESS_TOKEN).toBeUndefined();
     });
   });
 });

@@ -71,8 +71,9 @@ Every module that reads a setting imports `SettingsModule`.
 ## Restart settings at boot
 
 `main.ts` reads the saved settings straight from `DATA_DIR/arc.sqlite` (`readSavedSettings`, read-only better-sqlite3,
-`{}` while the file or the table is missing) before Nest builds the modules, and `applySavedRestartSettings` puts every
-valid saved restart setting into `process.env` (an empty text deletes the variable) — so the paths, the port and the
+`{}` while the file or the table is missing, and `{}` with `saved_settings_unreadable` logged when the file cannot be read) before Nest builds the modules, and `applySavedRestartSettings` puts every
+valid saved restart setting except the secrets into `process.env` (an empty text deletes the variable; a secret stays
+out, since every child process inherits `process.env`, and its readers take it through `IRuntimeSettingsPort`) — so the paths, the port and the
 agent CLIs, which inherit the environment, see it, without the settings module depending on the database before
 `PathsModule` resolves `DATA_DIR`. `environmentVariable(name)` (`utils/boot-environment.util.ts`) returns the variable as
 the environment gave it, before a saved value took its place; `RuntimeSettingsService` reads through it, so the source
@@ -85,11 +86,13 @@ and a reset stay right. `markStarted()` (called by the module factory) remembers
   schema, and saves the parsed values (`reset` removes saved values, so the variable or the default applies again) whole
   or not at all; it answers `{ ok: true }` or `{ ok: false, error }` (`Unknown setting: X`, `X: <schema message>`,
   `X cannot be changed and reset at once`, `X can only be set with its environment variable` for an `envOnly` key,
-  whether changed or reset). It then refuses a change that would lock the user out: `WEB_ENABLED=false` while Discord is
-  off or has no token, `WEB_ALLOWED_ORIGINS` sent from a page whose origin the new list leaves out (`crossOrigin`, the
-  origin of a connection that is not same-origin), a `PORT` another process listens on (other than `listeningPort`), and
-  a `WORKSPACE_DIR` that is relative, a system folder, a folder of ARC itself or cannot be created and written
-  (`ISettingChecksPort`: `projectsFolderProblem(path)` and `isPortFree(port)`, `NodeSettingChecksAdapter`). It logs `[Settings Changed]` with the keys, never the values.
+  whether changed or reset). It then refuses a change that would lock the user out: a change of `WEB_ENABLED`,
+  `DISCORD_ENABLED` or `DISCORD_BOT_TOKEN` that leaves the web interface off and the Discord bot off or without a token,
+  `HOST=127.0.0.1` from a device of the network (`fromNetwork`), `WEB_ALLOWED_ORIGINS` sent from a page whose origin the
+  new list leaves out (`crossOrigin`, the origin of a connection that is not same-origin, compared as `new URL` writes
+  it), a `PORT` another process listens on at `HOST` (other than `listeningPort`), and a `WORKSPACE_DIR` that is
+  relative, a system folder, a folder of ARC itself, or whose nearest existing folder cannot be written; nothing is
+  created (`ISettingChecksPort`: `projectsFolderProblem(path)` and `isPortFree(port)`, `NodeSettingChecksAdapter`). It logs `[Settings Changed]` with the keys, never the values.
 - `ISettingsStorePort` (`SqliteSettingsStoreAdapter`, table `setting`: key, value as JSON, `updated_at`): `load()` and
   `save(values, removed)`, one transaction that resolves to every saved setting.
 - `ISettingsChangeNotifierPort`: `onChange(listener)` returns the unsubscribe function; `notify(keys)` calls each
@@ -106,7 +109,7 @@ and a reset stay right. `markStarted()` (called by the module factory) remembers
 
 ## Environment loading
 
-`loadEnvironment()` (`src/env-config.ts`, used by `AppModule` and `migrate-legacy.ts`) loads the file `ARC_ENV_FILE`
+`loadEnvironment()` (`src/env-config.ts`, called once by `main.ts` before `AppModule` loads, and by `migrate-legacy.ts`) loads the file `ARC_ENV_FILE`
 names (unset: the root `.env`; empty: none, as the desktop app runs the server) with
 `ConfigModule.forRoot`, expanding `${VAR}` against a copy of `process.env`: `dotenv-expand` writes into the object it
 expands against and treats an empty variable as unset, so expanding against `process.env` itself would let the file

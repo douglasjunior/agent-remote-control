@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { execFileSync, spawn } from 'node:child_process';
 
+import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, type IPreviewProcessPort, type PreviewProcessOptions } from '../ports/preview-process.port.js';
 
@@ -55,7 +56,7 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
       shell: true,
       detached: GROUPS_SUPPORTED,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, HOST: PREVIEW_HOST, PORT: String(options.port), BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: { ...withoutHostSecrets(), HOST: PREVIEW_HOST, PORT: String(options.port), BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
     });
     const outputListeners: ((text: string) => void)[] = [];
     const exitListeners: ((code: number | null) => void)[] = [];

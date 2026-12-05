@@ -88,11 +88,28 @@ describe('ChangeSettingsUseCase', () => {
     it('should refuse to turn the web interface off unless the Discord bot is set up', async () => {
       await expect(useCase.execute({ values: { WEB_ENABLED: false } })).resolves.toEqual({
         ok: false,
-        error: 'WEB_ENABLED: turning the web interface off would leave no way in. Set up the Discord bot first',
+        error: 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them',
       });
 
       await expect(useCase.execute({ values: { WEB_ENABLED: false, DISCORD_BOT_TOKEN: 'token' } })).resolves.toEqual({ ok: true });
       await expect(useCase.execute({ values: { WEB_ENABLED: true } })).resolves.toEqual({ ok: true });
+    });
+
+    it('should refuse to turn the Discord bot off while the web interface waits to turn off', async () => {
+      await useCase.execute({ values: { WEB_ENABLED: false, DISCORD_BOT_TOKEN: 'token' } });
+
+      await expect(useCase.execute({ values: { DISCORD_ENABLED: false } })).resolves.toMatchObject({ ok: false });
+      await expect(useCase.execute({ values: { DISCORD_BOT_TOKEN: '' } })).resolves.toMatchObject({ ok: false });
+      await expect(useCase.execute({ values: { DISCORD_GUILD_ID: '12345678901234567' } })).resolves.toEqual({ ok: true });
+    });
+
+    it('should refuse to listen on loopback only for a device of the network, which it would cut off', async () => {
+      await expect(useCase.execute({ values: { HOST: '127.0.0.1' } }, { fromNetwork: true })).resolves.toEqual({
+        ok: false,
+        error: 'HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server',
+      });
+      await expect(useCase.execute({ values: { HOST: '0.0.0.0' } }, { fromNetwork: true })).resolves.toEqual({ ok: true });
+      await expect(useCase.execute({ values: { HOST: '127.0.0.1' } })).resolves.toEqual({ ok: true });
     });
 
     it('should refuse a reset that turns the web interface off without Discord', async () => {
@@ -108,7 +125,7 @@ describe('ChangeSettingsUseCase', () => {
         ok: false,
         error: 'WEB_ALLOWED_ORIGINS: keep https://arc.example.com, the origin of this page, or it could not reach the server again',
       });
-      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'https://other.example.com, https://arc.example.com/' } }, context)).resolves.toEqual({ ok: true });
+      await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: 'https://other.example.com, , https://arc.example.com/' } }, context)).resolves.toEqual({ ok: true });
       await expect(useCase.execute({ values: { WEB_ALLOWED_ORIGINS: '' } })).resolves.toEqual({ ok: true });
     });
 
