@@ -54,7 +54,7 @@ nsis:
   allowElevation: false
 linux:
   category: Development
-  maintainer: Douglas Nassif Roma Junior <nassifrroma@gmail.com>
+  maintainer: Douglas Nassif Roma Junior <opensource@douglasjunior.work>
   target:
     - target: AppImage
       arch: x64
