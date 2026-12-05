@@ -170,11 +170,7 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(process.execPath, [this.resolveAgentEntry()], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildClaudeEnv(cwd),
-    });
+    return this.processRunner.spawn(process.execPath, [this.resolveAgentEntry()], this.agentSpawnOptions(cwd, this.claudeVariables()));
   }
 
   protected override sessionConfigPresets(): readonly SessionConfigPreset[] {
@@ -191,11 +187,11 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
    * agent does not start, because the SDK would run the binary of its own dependencies, which the desktop app does
    * not ship.
    */
-  private buildClaudeEnv(cwd: string): NodeJS.ProcessEnv {
-    const env = this.buildAgentEnv(cwd);
-    env.SLASH_COMMAND_TOOL_CHAR_BUDGET = SKILL_LISTING_CHAR_BUDGET;
-    env.CLAUDE_CODE_ARTIFACT = ARTIFACT_ENABLED;
-    env.CLAUDE_CODE_EXECUTABLE = this.requireCli();
-    return env;
+  private claudeVariables(): NodeJS.ProcessEnv {
+    return {
+      SLASH_COMMAND_TOOL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET,
+      CLAUDE_CODE_ARTIFACT: ARTIFACT_ENABLED,
+      CLAUDE_CODE_EXECUTABLE: this.requireCli(),
+    };
   }
 }

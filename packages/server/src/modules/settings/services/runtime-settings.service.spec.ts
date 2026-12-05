@@ -123,4 +123,14 @@ describe('RuntimeSettingsService', () => {
     settings.replaceSaved({ PORT: 4317 });
     expect(settings.pendingRestart()).toEqual([]);
   });
+
+  it('should keep the value a restart setting started with, and read any other setting as it is now', () => {
+    rs.stubEnv('PORT', '4317');
+    settings.markStarted();
+    settings.replaceSaved({ PORT: 4318, QUESTION_TIMEOUT_MS: 0 });
+
+    expect(settings.started('PORT')).toBe(4317);
+    expect(settings.get('PORT')).toBe(4318);
+    expect(settings.started('QUESTION_TIMEOUT_MS')).toBe(0);
+  });
 });

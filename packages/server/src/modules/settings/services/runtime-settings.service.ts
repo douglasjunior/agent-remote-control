@@ -30,6 +30,10 @@ export class RuntimeSettingsService implements IRuntimeSettingsPort {
     return this.resolve(key).value;
   }
 
+  started<Key extends SettingKey>(key: Key): SettingValues[Key] {
+    return this.atStart.has(key) ? this.atStart.get(key) as SettingValues[Key] : this.get(key);
+  }
+
   resolve<Key extends SettingKey>(key: Key): ResolvedSetting<Key> {
     const definition: SettingDefinition<Key> = SETTINGS_CATALOG[key];
     if (!definition.envOnly && key in this.saved) {

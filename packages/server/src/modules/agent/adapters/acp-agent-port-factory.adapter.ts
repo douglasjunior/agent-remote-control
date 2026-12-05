@@ -46,7 +46,7 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
       this.provider('agy', () => new AntigravityAdapter(this.cliResolver, this.processRunner)),
       this.provider('claude', () => new ClaudeCodeAdapter(this.cliResolver, this.processRunner)),
       this.provider('copilot', () => new CopilotAdapter(this.cliResolver, this.processRunner)),
-      this.provider('codex', () => new CodexAdapter(this.cliResolver, this.processRunner)),
+      this.provider('codex', () => new CodexAdapter(this.cliResolver, this.processRunner, this.settings)),
       this.provider('cursor', () => new CursorAdapter(this.cliResolver, this.fileSystem, this.processRunner, this.settings)),
       this.provider('opencode', () => new OpenCodeAdapter(this.cliResolver, this.processRunner)),
     ];

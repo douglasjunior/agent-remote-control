@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -28,7 +29,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as { cwd?: string; env?: NodeJS.ProcessEnv },
+    options: options as ProcessSpawnOptions,
   };
 }
 
@@ -74,17 +75,6 @@ describe('OpenCodeAdapter', () => {
 
     const { options } = spawnCall(spawn);
     expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
-    expect(options.env?.PWD).toBe(tmpdir());
-  });
-
-  it('should withhold host credentials from the agent', async () => {
-    process.env.DISCORD_BOT_TOKEN = 'bot-token';
-    const { adapter, spawn } = buildAdapter();
-
-    await adapter.connect();
-
-    expect(spawnCall(spawn).options.env?.DISCORD_BOT_TOKEN).toBeUndefined();
-    delete process.env.DISCORD_BOT_TOKEN;
   });
 
   it('should accept a preferred configuration', async () => {

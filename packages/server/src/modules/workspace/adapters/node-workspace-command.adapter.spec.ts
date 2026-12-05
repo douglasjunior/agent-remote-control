@@ -3,11 +3,13 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+
 import { NodeWorkspaceCommandAdapter } from './node-workspace-command.adapter.js';
 
 
 describe('NodeWorkspaceCommandAdapter', () => {
-  const adapter = new NodeWorkspaceCommandAdapter();
+  const adapter = new NodeWorkspaceCommandAdapter(new StubChildEnvironment(process.env));
 
   it('should run a program in a folder and return what it wrote', async () => {
     const folder = realpathSync(mkdtempSync(join(tmpdir(), 'arc-command-')));
@@ -37,6 +39,15 @@ describe('NodeWorkspaceCommandAdapter', () => {
     const result = await adapter.run(tmpdir(), process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { timeoutMs: 100 });
 
     expect(result.exitCode).toBe(1);
+  });
+
+  it('should run a program with the environment built for it', async () => {
+    const environment = new StubChildEnvironment({ ARC_PROBE: 'base' });
+    const result = await new NodeWorkspaceCommandAdapter(environment)
+      .run(tmpdir(), process.execPath, ['-e', 'process.stdout.write(`${process.env.ARC_PROBE}${process.env.GIT_TERMINAL_PROMPT}${process.env.HOME}`)']);
+
+    expect(result.output).toBe('base0undefined');
+    expect(environment.requests).toEqual([{ cwd: tmpdir(), variables: { GIT_TERMINAL_PROMPT: '0' } }]);
   });
 
   it('should run a command line through the shell', async () => {

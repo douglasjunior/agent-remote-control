@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -32,7 +33,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as { cwd?: string; env?: NodeJS.ProcessEnv },
+    options: options as ProcessSpawnOptions,
   };
 }
 
@@ -72,14 +73,12 @@ describe('CursorAdapter', () => {
       expect(spawn).not.toHaveBeenCalled();
     });
 
-    it('should withhold host credentials from the agent', async () => {
-      process.env.DISCORD_BOT_TOKEN = 'bot-token';
+    it('should ask for the settings the CLI reads', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
-      expect(spawnCall(spawn).options.env?.DISCORD_BOT_TOKEN).toBeUndefined();
-      delete process.env.DISCORD_BOT_TOKEN;
+      expect(spawnCall(spawn).options.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
     });
   });
 

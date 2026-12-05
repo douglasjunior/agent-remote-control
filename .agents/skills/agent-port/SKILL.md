@@ -152,18 +152,21 @@ The demux also keeps a trace of each prompt round (`StreamTrace`: message runs w
 ## ACP Adapters
 
 The `AbstractAcpAdapter` base class implements the ACP protocol, sessions and the integration
-with the demux. It also provides `buildAgentEnv(cwd)`, the isolated environment of every agent
-subprocess: credentials and configuration of the host application (`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`,
-`WORKSPACE_DIR`, `DATA_DIR`, `SESSION_IDLE_TIMEOUT_MS`, `QUESTION_TIMEOUT_MS`, `PORT`), the variables that reveal the
-application directory (`PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD`) and those with the `npm_` prefix are
-left out, and `PWD` is rewritten with the subprocess `cwd`. The rest of the environment is passed through, because the
-agent depends on it to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials).
+with the demux. It also provides `agentSpawnOptions(cwd, env?)`, the spawn options of every agent subprocess: the
+`cwd`, piped stdio, `settings: AGENT_CLI_SETTINGS` (`AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT`, the settings
+the CLIs read from their environment) and the adapter's own variables in `env`.
+
+`ManagedProcessRunnerAdapter` is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, gives
+the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
+variables of the settings catalog and the ones its shell and package manager exported, `PWD` set to the `cwd`), then the
+options' `settings`, `defaults` (variables the server's environment may override) and `env` (variables that win). An
+agent depends on the rest to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials).
 
 An adapter's `sessionConfigPresets()` are applied to every created or loaded session, by
 option category (`model`, `thought_level`, `mode`, `permissions`). A preset whose value the agent
 does not publish is logged and ignored.
 
-Every adapter spawns its CLI in `tmpdir()` with `buildAgentEnv`, and turns interactive approval off, since nobody
+Every adapter spawns its CLI in `tmpdir()` with `agentSpawnOptions`, and turns interactive approval off, since nobody
 answers a permission request in a remote session. Per-CLI details: [references/acp-adapters.md](references/acp-adapters.md).
 
 | Adapter | `agentName` | Runs | Quota source |
@@ -241,7 +244,7 @@ dependencies.
 ## Prescriptive Rules
 
 - **Do not instantiate adapters directly in use cases**: obtain instances via `@Inject(IAgentPortFactory)` and `create(agentId)`.
-- **A new agent enters through the factory**: a new adapter extends `AbstractAcpAdapter`, uses `buildAgentEnv` when spawning and is registered in the `AcpAgentPortFactoryAdapter` catalog with an `agentId` equal to its `agentName`, and its display name and `binaries` in `AGENT_CLIS`. It takes its CLI from `requireCli()`, never from a name looked up by the process.
+- **A new agent enters through the factory**: a new adapter extends `AbstractAcpAdapter`, uses `agentSpawnOptions` when spawning and is registered in the `AcpAgentPortFactoryAdapter` catalog with an `agentId` equal to its `agentName`, and its display name and `binaries` in `AGENT_CLIS`. It takes its CLI from `requireCli()`, never from a name looked up by the process.
 - **A new agent with a CLI login joins `AGENT_AUTH_PROVIDERS`** with its login arguments and a status probe verified against the installed CLI.
 - **Offer only available agents**: consumers that present choices use `listAvailableAgents()`; `listAgents()` is the full catalog for resolving names.
 - **Do not couple the core to the ACP SDK**: use cases handle only the types from `agent.port.ts`.

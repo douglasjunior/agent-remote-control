@@ -137,10 +137,6 @@ export class AntigravityAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(this.requireCli(), AGY_ARGS, {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildAgentEnv(cwd),
-    });
+    return this.processRunner.spawn(this.requireCli(), AGY_ARGS, this.agentSpawnOptions(cwd));
   }
 }

@@ -1,0 +1,39 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import { SETTING_KEYS, SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import type { ChildEnvironmentOptions, IChildEnvironmentPort } from '../ports/child-environment.port.js';
+
+
+/** Every variable of the catalog is the server's own, and a secret added to the catalog is held back with no further step. */
+const CATALOG_VARIABLES: ReadonlySet<string> = new Set(SETTING_KEYS.map(key => SETTINGS_CATALOG[key].env));
+
+/** Exported by the shell and the package manager that started the server, and wrong for a child in another directory. */
+const LAUNCHER_VARIABLES: ReadonlySet<string> = new Set(['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD']);
+const LAUNCHER_PREFIX = 'npm_';
+
+@Injectable()
+export class ChildEnvironmentService implements IChildEnvironmentPort {
+  constructor(@Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort) {}
+
+  build({ settings = [], defaults = {}, variables = {}, cwd }: ChildEnvironmentOptions = {}): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {};
+    // eslint-disable-next-line no-restricted-properties -- the base of every child's environment, minus the catalog
+    for (const [name, value] of Object.entries(process.env)) {
+      if (!CATALOG_VARIABLES.has(name) && !LAUNCHER_VARIABLES.has(name) && !name.startsWith(LAUNCHER_PREFIX)) {
+        env[name] = value;
+      }
+    }
+    for (const key of settings) {
+      const { kind, env: name } = SETTINGS_CATALOG[key];
+      const text = String(this.settings.started(key));
+      if (kind !== 'secret' && text !== '') {
+        env[name] = text;
+      }
+    }
+    if (cwd !== undefined) {
+      env.PWD = cwd;
+    }
+    return { ...defaults, ...env, ...variables };
+  }
+}

@@ -1,6 +1,6 @@
 # ACP Adapters
 
-Every adapter extends `AbstractAcpAdapter`, spawns its CLI in `tmpdir()` with `buildAgentEnv` (the session directory is
+Every adapter extends `AbstractAcpAdapter`, spawns its CLI in `tmpdir()` with `agentSpawnOptions` (the session directory is
 the `cwd` of `createSession(cwd)` and `loadSession(cwd, id)`), and applies its `sessionConfigPresets()` to every
 created or loaded session. Nobody answers a `session/request_permission` in a remote session: the adapters turn
 interactive approval off where the CLI allows it, and the `AbstractAcpAdapter` handler approves any permission request
@@ -35,7 +35,7 @@ dependency), with no bridge of its own:
 Integrates the GitHub Copilot CLI through the CLI's own native ACP mode, with no bridge or extra dependency:
 
 - Runs `copilot --acp --stdio` from the `PATH`. Authentication is the user's (`copilot login`).
-- Sets `SKILL_CHAR_BUDGET=100000` when the user has not set another value: at the default of 15 thousand characters, skills that do not fit are listed by name only.
+- Passes `SKILL_CHAR_BUDGET=100000` as a default, which a value in the server's environment overrides: at the default of 15 thousand characters, skills that do not fit are listed by name only.
 - Session preset `permissions = on`: the `allow_all` option turns on tool autonomy, and the agent runs tools without `session/request_permission`.
 - The agent advertises `loadSession`, but not `_meta.steering`: `sendSteeringPrompt` resolves `unsupported` without sending anything, and the cancellation ladder resends `session/cancel`.
 - The published options are `mode` (`agent`, `plan`, `autopilot`, with URL IDs), `model` (models from several providers, including `auto`), `reasoning_effort` (`thought_level` category) and `allow_all` (`permissions` category).

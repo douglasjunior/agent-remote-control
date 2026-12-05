@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { PathsModule } from '../paths/paths.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 
 import { AcpAgentPortFactoryAdapter } from './adapters/acp-agent-port-factory.adapter.js';
 import { CliAgentAuthAdapter } from './adapters/cli-agent-auth.adapter.js';
+import { ManagedProcessRunnerAdapter } from './adapters/managed-process-runner.adapter.js';
 import { NodeFileSystemAdapter } from './adapters/node-file-system.adapter.js';
-import { NodeProcessRunnerAdapter } from './adapters/node-process-runner.adapter.js';
 import { PathAgentCliResolverAdapter } from './adapters/path-agent-cli-resolver.adapter.js';
 import { IAgentAuthPort } from './ports/agent-auth.port.js';
 import { IAgentCliResolverPort } from './ports/agent-cli-resolver.port.js';
@@ -20,7 +21,7 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
 
 
 @Module({
-  imports: [PathsModule, SettingsModule],
+  imports: [ChildProcessesModule, PathsModule, SettingsModule],
   providers: [
     AgentAuthConfigService,
     CheckRequirementsUseCase,
@@ -40,7 +41,7 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
     },
     {
       provide: IProcessRunnerPort,
-      useClass: NodeProcessRunnerAdapter,
+      useClass: ManagedProcessRunnerAdapter,
     },
     {
       provide: IFileSystemPort,

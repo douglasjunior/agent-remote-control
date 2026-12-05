@@ -24,10 +24,6 @@ export class OpenCodeAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(this.requireCli(), ['acp'], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildAgentEnv(cwd),
-    });
+    return this.processRunner.spawn(this.requireCli(), ['acp'], this.agentSpawnOptions(cwd));
   }
 }

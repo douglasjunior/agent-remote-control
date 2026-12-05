@@ -118,11 +118,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(this.requireCli(), CURSOR_ARGS, {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildAgentEnv(cwd),
-    });
+    return this.processRunner.spawn(this.requireCli(), CURSOR_ARGS, this.agentSpawnOptions(cwd));
   }
 
   /**

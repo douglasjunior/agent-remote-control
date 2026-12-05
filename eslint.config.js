@@ -159,12 +159,8 @@ export default defineConfig([
       'packages/server/src/env-config.ts',
       'packages/server/src/modules/settings/**',
       'packages/server/src/modules/paths/**',
-      // These build the environment of a child process: they pass variables on and read no configuration.
-      'packages/server/src/modules/agent/utils/agent-env.util.ts',
+      // Read variables that are not settings: the folders of the system and the terminal's colors.
       'packages/server/src/modules/agent/adapters/node-file-system.adapter.ts',
-      'packages/server/src/modules/projects/adapters/shell-project-setup.adapter.ts',
-      'packages/server/src/modules/preview/adapters/shell-preview-process.adapter.ts',
-      'packages/server/src/modules/workspace/adapters/node-workspace-command.adapter.ts',
       'packages/server/src/modules/way-in/adapters/process-terminal.adapter.ts',
     ],
     rules: {

@@ -266,7 +266,7 @@ The person running the desktop app never edits a `.env`, so every variable the s
   - `AGENT_MCP_ENABLED` and `AGENT_CLI_CREDENTIAL_STORE`;
   - `CODEX_PATH` and `CODEX_CONFIG` (`CLAUDE_CODE_EXECUTABLE` is not a setting: the Claude Code adapter always sets it, see [Running the user's CLI](#running-the-users-cli));
   - `COPILOT_ALLOW_ALL`, `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`.
-- **Lint.** An ESLint rule bans `process.env` outside the settings and paths modules. Building the environment of a child process (`agent-env.util.ts`) is the exception: it passes variables on and reads no configuration.
+- **Lint.** An ESLint rule bans `process.env` outside the settings and paths modules. The environment builder of the child processes (`ChildEnvironmentService`) reads `process.env` once, for the variables it passes on, and nothing else does.
 - **`envOnly`** keeps a single meaning: "before the database". It applies only to the variables of the third row. `REMOTE_URL`, `SHELL_COMMAND_ENABLED`, `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` become editable settings.
 - **Boot-time reads.** `ServerEnvironmentService` and `WorkspaceDirectoryService` read through `IRuntimeSettingsPort`. `main.ts` opens the settings store before `app.listen`, so a saved `PORT` or `HOST` decides where the server listens.
 - **Secrets.** `kind: 'secret'` covers the Discord token, `WEB_ACCESS_TOKEN` and `CURSOR_AUTH_TOKEN`. Settings never sends their value back: it shows whether they are set, with "Replace" and "Clear".

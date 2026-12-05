@@ -8,6 +8,7 @@ import {
   type AgentAuthProvider,
   type AgentStatusParse,
 } from '../constants/agent-auth-providers.constant.js';
+import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import type {
   AgentAuthInfo,
   AgentAuthStatus,
@@ -21,7 +22,6 @@ import { AgentAuthRequiredError, type IAgentPort } from '../ports/agent.port.js'
 import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 import { AgentAuthConfigService } from '../services/agent-auth-config.service.js';
-import { buildAgentProcessEnv } from '../utils/agent-env.util.js';
 import { LoginOutputParser } from '../utils/login-output-parser.util.js';
 
 
@@ -235,14 +235,16 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
 
   private spawnLogin(binary: string, login: AgentAuthProvider['login'], openers: string): ChildProcess {
     const cwd = tmpdir();
-    const env = buildAgentProcessEnv(cwd);
-    env.PATH = [openers, env.PATH].filter(Boolean).join(delimiter);
-    env.BROWSER = this.fileSystem.joinPath(openers, 'xdg-open');
-    env.NO_OPEN_BROWSER = '1';
+    const env = {
+      // eslint-disable-next-line no-restricted-properties -- the PATH the CLI runs with, not a setting
+      PATH: [openers, process.env.PATH].filter(Boolean).join(delimiter),
+      BROWSER: this.fileSystem.joinPath(openers, 'xdg-open'),
+      NO_OPEN_BROWSER: '1',
+    };
     const [command, args] = login.terminal && this.fileSystem.isInPath(TERMINAL_WRAPPER)
       ? this.inTerminal(binary, login.args)
       : [binary, login.args];
-    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
+    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS });
   }
 
   /**

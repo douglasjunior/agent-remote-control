@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+
 import { ShellPreviewProcessAdapter } from './shell-preview-process.adapter.js';
 
 
@@ -25,7 +27,7 @@ const spawnMock = rs.mocked(spawn);
 const OPTIONS = { directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200', port: 5200 };
 
 describe('ShellPreviewProcessAdapter', () => {
-  const adapter = new ShellPreviewProcessAdapter();
+  const adapter = new ShellPreviewProcessAdapter(new StubChildEnvironment());
   let signals: { pid: number; signal: string }[];
 
   beforeEach(() => {
@@ -57,7 +59,7 @@ describe('ShellPreviewProcessAdapter', () => {
       cwd: '/workspaces/shop',
       shell: true,
       detached: true,
-      env: expect.objectContaining({ HOST: '127.0.0.1', PORT: '5200', BROWSER: 'none' }),
+      env: expect.objectContaining({ PWD: '/workspaces/shop', HOST: '127.0.0.1', PORT: '5200', BROWSER: 'none' }),
     }));
   });
 

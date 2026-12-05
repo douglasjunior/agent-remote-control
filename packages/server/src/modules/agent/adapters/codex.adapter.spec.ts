@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -24,9 +26,9 @@ function resolverStub(binaryPath: string | null = '/usr/local/bin/codex'): StubA
   return new StubAgentCliResolver({ codex: binaryPath });
 }
 
-function buildAdapter(resolver: StubAgentCliResolver = resolverStub()) {
+function buildAdapter(resolver: StubAgentCliResolver = resolverStub(), codexConfig = '') {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CodexAdapter(resolver, runner), spawn, runner };
+  return { adapter: new CodexAdapter(resolver, runner, new StubRuntimeSettings({ CODEX_CONFIG: codexConfig })), spawn, runner };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -34,7 +36,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as { cwd?: string; env?: NodeJS.ProcessEnv },
+    options: options as ProcessSpawnOptions,
   };
 }
 
@@ -56,22 +58,8 @@ describe('CodexAdapter', () => {
     await expectHttpMcpServerAttached(buildAdapter().adapter);
   });
 
-  const originalEnv = { CODEX_PATH: process.env.CODEX_PATH, CODEX_CONFIG: process.env.CODEX_CONFIG };
-
   beforeEach(() => {
     resetAcpHarness();
-    delete process.env.CODEX_PATH;
-    delete process.env.CODEX_CONFIG;
-  });
-
-  afterEach(() => {
-    for (const [key, value] of Object.entries(originalEnv)) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
   });
 
   it('should identify itself as the codex agent', () => {
@@ -91,16 +79,13 @@ describe('CodexAdapter', () => {
       expect(existsSync(args[0]!)).toBe(true);
     });
 
-    it('should run outside the host application directory without host credentials', async () => {
-      process.env.DISCORD_BOT_TOKEN = 'bot-token';
+    it('should run outside the host application directory and ask for the settings the CLI reads', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       const { options } = spawnCall(spawn);
-      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
-      expect(options.env?.DISCORD_BOT_TOKEN).toBeUndefined();
-      delete process.env.DISCORD_BOT_TOKEN;
+      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], settings: ['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT'] });
     });
   });
 
@@ -111,15 +96,6 @@ describe('CodexAdapter', () => {
       await adapter.connect();
 
       expect(spawnCall(spawn).options.env?.CODEX_PATH).toBe('/usr/local/bin/codex');
-    });
-
-    it('should replace an executable inherited from the server environment with the resolved one', async () => {
-      process.env.CODEX_PATH = '/opt/codex';
-      const { adapter, spawn } = buildAdapter(resolverStub('/opt/codex'));
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CODEX_PATH).toBe('/opt/codex');
     });
 
     it('should not start the bridge, which would run its bundled binary, when codex is not installed', async () => {
@@ -145,8 +121,7 @@ describe('CodexAdapter', () => {
     });
 
     it('should merge the user config over the budget', async () => {
-      process.env.CODEX_CONFIG = JSON.stringify({ 'skills.max_context_tokens': 4000, model: 'gpt-5' });
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(resolverStub(), JSON.stringify({ 'skills.max_context_tokens': 4000, model: 'gpt-5' }));
 
       await adapter.connect();
 
@@ -154,8 +129,7 @@ describe('CodexAdapter', () => {
     });
 
     it.each([['not json'], ['[1, 2]'], ['null']])('should ignore a user config that is not a JSON object: %s', async (config) => {
-      process.env.CODEX_CONFIG = config;
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(resolverStub(), config);
 
       await adapter.connect();
 

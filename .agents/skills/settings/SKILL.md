@@ -41,7 +41,8 @@ Every module that reads a setting imports `SettingsModule`.
   sending and registering push; `PushNotifierService` and the push use cases read it on every use.
 - `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)
   stay out of the catalog.
-- Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN`, `DISCORD_BOT_TOKEN` and `CURSOR_AUTH_TOKEN`.
+- Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN`, `DISCORD_BOT_TOKEN` and `CURSOR_AUTH_TOKEN`. No child process receives a
+  catalog variable unless it asks for the setting (`child-processes` skill), and a secret is never passed.
 - A new setting is an entry in `SETTING_SCHEMAS` and in `SETTINGS_CATALOG`, a reader through `IRuntimeSettingsPort`,
   its label and description on the web settings page (it opens in the Advanced section unless `settings-sections.ts` places it
   elsewhere; an integer whose key ends in `_MS` is edited in minutes, or in seconds when its default is under a minute, and takes a
@@ -51,7 +52,8 @@ Every module that reads a setting imports `SettingsModule`.
 ## Resolution
 
 `IRuntimeSettingsPort` (`RuntimeSettingsService`): `get(key)` and `resolve(key)` (`{ value, source }`, source `saved`,
-`env` or `default`).
+`env` or `default`), and `started(key)`, the value the server started with: a restart setting keeps it until the next
+start, any other reads as `get`.
 
 - A saved value wins, then the environment variable, then the default. A saved value the schema rejects is logged once
   (`setting_invalid`) and skipped. An `envOnly` setting skips the saved values, so one already saved has no effect:

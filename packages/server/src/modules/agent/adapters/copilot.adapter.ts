@@ -136,9 +136,8 @@ export class CopilotAdapter extends AbstractAcpAdapter {
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
     return this.processRunner.spawn(this.requireCli(), ['--acp', '--stdio'], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET, ...this.buildAgentEnv(cwd), COPILOT_ALLOW_ALL: 'true' },
+      ...this.agentSpawnOptions(cwd, { COPILOT_ALLOW_ALL: 'true' }),
+      defaults: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET },
     });
   }
 

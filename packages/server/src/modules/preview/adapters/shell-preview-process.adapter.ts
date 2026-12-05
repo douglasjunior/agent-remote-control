@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { execFileSync, spawn } from 'node:child_process';
 
-import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
+import { IChildEnvironmentPort } from '../../child-processes/ports/child-environment.port.js';
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, type IPreviewProcessPort, type PreviewProcessOptions } from '../ports/preview-process.port.js';
 
@@ -50,13 +50,18 @@ function descendantGroups(root: number): number[] {
  */
 @Injectable()
 export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
+  constructor(@Inject(IChildEnvironmentPort) private readonly environment: IChildEnvironmentPort) {}
+
   start(options: PreviewProcessOptions): IPreviewProcess {
     const child = spawn(options.command, {
       cwd: options.directory,
       shell: true,
       detached: GROUPS_SUPPORTED,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...withoutHostSecrets(), HOST: PREVIEW_HOST, PORT: String(options.port), BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: this.environment.build({
+        cwd: options.directory,
+        variables: { HOST: PREVIEW_HOST, PORT: String(options.port), BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
+      }),
     });
     const outputListeners: ((text: string) => void)[] = [];
     const exitListeners: ((code: number | null) => void)[] = [];

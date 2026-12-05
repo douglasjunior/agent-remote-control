@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+
 import { ShellProjectSetupAdapter } from './shell-project-setup.adapter.js';
 
 
@@ -15,7 +17,7 @@ const { spawn } = await import('node:child_process');
 const spawnMock = rs.mocked(spawn);
 
 describe('ShellProjectSetupAdapter', () => {
-  const adapter = new ShellProjectSetupAdapter();
+  const adapter = new ShellProjectSetupAdapter(new StubChildEnvironment());
 
   beforeEach(() => {
     child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
@@ -30,7 +32,7 @@ describe('ShellProjectSetupAdapter', () => {
     child.emit('close', 0);
 
     await expect(run).resolves.toEqual({ ok: true });
-    expect(spawnMock).toHaveBeenCalledWith('pnpm install', expect.objectContaining({ cwd: '/workspaces/shop', shell: true }));
+    expect(spawnMock).toHaveBeenCalledWith('pnpm install', expect.objectContaining({ cwd: '/workspaces/shop', shell: true, env: { PWD: '/workspaces/shop', CI: 'true' } }));
   });
 
   it('should fail with the end of the output on a non-zero exit code', async () => {

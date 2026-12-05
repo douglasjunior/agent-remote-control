@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { execFile, type ExecFileException } from 'node:child_process';
 
-import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
+import { IChildEnvironmentPort } from '../../child-processes/ports/child-environment.port.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandOptions, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 
 
@@ -10,6 +10,8 @@ const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 @Injectable()
 export class NodeWorkspaceCommandAdapter implements IWorkspaceCommandPort {
+  constructor(@Inject(IChildEnvironmentPort) private readonly environment: IChildEnvironmentPort) {}
+
   run(cwd: string, command: string, args: readonly string[], options?: WorkspaceCommandOptions): Promise<WorkspaceCommandResult> {
     return this.execute(cwd, command, args, false, options);
   }
@@ -31,7 +33,7 @@ export class NodeWorkspaceCommandAdapter implements IWorkspaceCommandPort {
         shell,
         timeout: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         maxBuffer: MAX_OUTPUT_BYTES,
-        env: { ...withoutHostSecrets(), GIT_TERMINAL_PROMPT: '0' },
+        env: this.environment.build({ cwd, variables: { GIT_TERMINAL_PROMPT: '0' } }),
       }, (error: ExecFileException | null, stdout: string, stderr: string) => {
         const output = `${stdout}${stderr}`;
         if (!error) {

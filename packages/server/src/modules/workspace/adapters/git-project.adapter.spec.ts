@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
@@ -46,7 +47,7 @@ describe('GitProjectAdapter', () => {
     root = mkdtempSync(join(tmpdir(), 'arc-project-git-'));
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
-      new NodeWorkspaceCommandAdapter(),
+      new NodeWorkspaceCommandAdapter(new StubChildEnvironment(process.env)),
       new NodeFileLockAdapter(),
     );
   });

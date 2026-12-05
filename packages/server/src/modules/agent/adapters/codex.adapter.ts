@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
@@ -46,6 +47,7 @@ export class CodexAdapter extends AbstractAcpAdapter {
     @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
+    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
     super(cliResolver, preferredConfig ?? {});
@@ -59,16 +61,11 @@ export class CodexAdapter extends AbstractAcpAdapter {
     let server: ChildProcess | undefined;
     try {
       const cwd = tmpdir();
-      const env = this.buildAgentEnv(cwd);
       const codexPath = this.cliResolver.resolve(this.agentName);
       if (!codexPath) {
         return undefined;
       }
-      server = this.processRunner.spawn(codexPath, ['app-server'], {
-        cwd,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env,
-      });
+      server = this.processRunner.spawn(codexPath, ['app-server'], this.agentSpawnOptions(cwd));
       return this.parseRateLimits(await this.readRateLimits(server));
     } catch (error) {
       this.logger.debug(
@@ -173,11 +170,7 @@ export class CodexAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(process.execPath, [this.resolveBridgeEntry()], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildCodexEnv(cwd),
-    });
+    return this.processRunner.spawn(process.execPath, [this.resolveBridgeEntry()], this.agentSpawnOptions(cwd, this.codexVariables()));
   }
 
   protected override sessionConfigPresets(): readonly SessionConfigPreset[] {
@@ -193,14 +186,14 @@ export class CodexAdapter extends AbstractAcpAdapter {
    * the user's `codex`. Without a CLI the agent does not start, because the bridge would run the binary of its own
    * dependencies, which the desktop app does not ship.
    */
-  private buildCodexEnv(cwd: string): NodeJS.ProcessEnv {
-    const env = this.buildAgentEnv(cwd);
-    env.CODEX_CONFIG = JSON.stringify({
-      'skills.max_context_tokens': SKILL_LISTING_TOKEN_BUDGET,
-      ...this.parseUserConfig(env.CODEX_CONFIG),
-    });
-    env.CODEX_PATH = this.requireCli();
-    return env;
+  private codexVariables(): NodeJS.ProcessEnv {
+    return {
+      CODEX_CONFIG: JSON.stringify({
+        'skills.max_context_tokens': SKILL_LISTING_TOKEN_BUDGET,
+        ...this.parseUserConfig(this.settings.started('CODEX_CONFIG')),
+      }),
+      CODEX_PATH: this.requireCli(),
+    };
   }
 
   private parseUserConfig(config: string | undefined): Record<string, unknown> {

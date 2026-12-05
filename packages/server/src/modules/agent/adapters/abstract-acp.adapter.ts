@@ -18,6 +18,7 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 
+import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AgentStreamDemux } from '../demux/agent-stream-demux.js';
 import type { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
@@ -38,7 +39,7 @@ import {
   type IAgentPort,
   type SteeringOutcome,
 } from '../ports/agent.port.js';
-import { buildAgentProcessEnv } from '../utils/agent-env.util.js';
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 
 import { ResumedSession, type SessionHandle } from './resumed-session.js';
 
@@ -165,12 +166,9 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
     };
   }
 
-  /**
-   * Environment for the agent subprocess without the host application's credentials and
-   * directory, with `PWD` pointing at the subprocess `cwd`.
-   */
-  protected buildAgentEnv(cwd: string): NodeJS.ProcessEnv {
-    return buildAgentProcessEnv(cwd);
+  /** The agent runs in `cwd` with piped stdio, the settings its CLI reads from the environment and `env` on top. */
+  protected agentSpawnOptions(cwd: string, env?: NodeJS.ProcessEnv): ProcessSpawnOptions {
+    return { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS };
   }
 
   protected async collectFallbackUsage(

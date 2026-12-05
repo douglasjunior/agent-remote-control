@@ -1,0 +1,45 @@
+import { EventEmitter } from 'node:events';
+
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+
+import { ManagedProcessRunnerAdapter } from './managed-process-runner.adapter.js';
+
+
+type ChildProcessLike = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
+
+rs.mock('node:child_process', () => ({
+  spawn: rs.fn(() => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() }) as ChildProcessLike),
+}));
+
+const { spawn } = await import('node:child_process');
+const spawnMock = rs.mocked(spawn);
+
+describe('ManagedProcessRunnerAdapter', () => {
+  afterEach(() => {
+    spawnMock.mockClear();
+  });
+
+  it('should start the child with the environment built for it, the given variables over the base', () => {
+    const environment = new StubChildEnvironment({ BASE: '1' });
+
+    new ManagedProcessRunnerAdapter(environment).spawn('claude', ['-p'], {
+      cwd: '/work',
+      env: { CUSTOM: '2' },
+      settings: ['CODEX_CONFIG'],
+      defaults: { DEFAULT: '3' },
+    });
+
+    expect(environment.requests).toEqual([{ cwd: '/work', settings: ['CODEX_CONFIG'], defaults: { DEFAULT: '3' }, variables: { CUSTOM: '2' } }]);
+    expect(spawnMock).toHaveBeenCalledWith('claude', ['-p'], expect.objectContaining({ cwd: '/work', env: { DEFAULT: '3', BASE: '1', PWD: '/work', CUSTOM: '2' } }));
+  });
+
+  it('should give a probe started with run the same managed environment', async () => {
+    const environment = new StubChildEnvironment({ BASE: '1' });
+    const run = new ManagedProcessRunnerAdapter(environment).run('claude', ['--version']);
+    const child = spawnMock.mock.results[0]!.value as ChildProcessLike;
+    child.emit('close', 0);
+
+    await expect(run).resolves.toEqual({ exitCode: 0, output: '' });
+    expect(spawnMock).toHaveBeenCalledWith('claude', ['--version'], expect.objectContaining({ env: { BASE: '1' } }));
+  });
+});

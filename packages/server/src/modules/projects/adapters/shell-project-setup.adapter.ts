@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { spawn } from 'node:child_process';
 
-import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
+import { IChildEnvironmentPort } from '../../child-processes/ports/child-environment.port.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 
 
@@ -10,6 +10,8 @@ const OUTPUT_TAIL_CHARS = 2_000;
 
 @Injectable()
 export class ShellProjectSetupAdapter implements IProjectSetupPort {
+  constructor(@Inject(IChildEnvironmentPort) private readonly environment: IChildEnvironmentPort) {}
+
   run(directory: string, command: string): Promise<ProjectSetupResult> {
     return new Promise((resolve) => {
       const child = spawn(command, {
@@ -17,7 +19,7 @@ export class ShellProjectSetupAdapter implements IProjectSetupPort {
         shell: true,
         stdio: ['ignore', 'pipe', 'pipe'],
         timeout: SETUP_TIMEOUT_MS,
-        env: { ...withoutHostSecrets(), CI: 'true' },
+        env: this.environment.build({ cwd: directory, variables: { CI: 'true' } }),
       });
       let output = '';
       const collect = (chunk: Buffer) => {
