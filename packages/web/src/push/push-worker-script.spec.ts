@@ -7,13 +7,14 @@ const HOST = '0123456789abcdef0123';
 
 type Listener = (event: Record<string, unknown>) => void;
 
-function loadWorker(scope: string) {
+function loadWorker(scope: string, { cached, languages = ['en-US'], cacheFails = false }: { cached?: string; languages?: string[]; cacheFails?: boolean } = {}) {
   const listeners = new Map<string, Listener>();
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const windows: { url: string; focus: ReturnType<typeof rs.fn>; navigate: ReturnType<typeof rs.fn>; postMessage: ReturnType<typeof rs.fn> }[] = [];
   const opened: string[] = [];
   const subscribed: unknown[] = [];
   const worker = {
+    navigator: { languages, language: languages[0] },
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     skipWaiting: rs.fn(),
     registration: {
@@ -28,7 +29,15 @@ function loadWorker(scope: string) {
       openWindow: async (url: string) => opened.push(url),
     },
   };
-  new Function('self', script)(worker);
+  const caches = {
+    open: async () => {
+      if (cacheFails) {
+        throw new Error('denied');
+      }
+      return { match: async () => (cached === undefined ? undefined : new Response(cached)) };
+    },
+  };
+  new Function('self', 'caches', script)(worker, caches);
   const dispatch = async (type: string, event: Record<string, unknown>) => {
     let work: Promise<unknown> = Promise.resolve();
     listeners.get(type)!({ ...event, waitUntil: (promise: Promise<unknown>) => (work = promise) });
@@ -86,6 +95,36 @@ describe('push service worker script', () => {
     await dispatch('push', payload({ type: 'turn', conversationId: 'web-2' }));
 
     expect(shown[0]).toMatchObject({ title: 'The agents finished', options: { tag: 'turn:web-2' } });
+  });
+
+  it.each([
+    ['pt', 'Um agente tem uma pergunta', 'Abra a conversa para responder.'],
+    ['es', 'Un agente tiene una pregunta', 'Abre la conversación para responder.'],
+  ])('should write the notification in the language the page saved: %s', async (cached, title, body) => {
+    const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`, { cached });
+
+    await dispatch('push', payload({ type: 'question', conversationId: 'web-1' }));
+
+    expect(shown[0]).toMatchObject({ title, options: { body } });
+  });
+
+  it('should use the language of the browser until a page saves one, and English for a language it lacks', async () => {
+    const browser = loadWorker(`https://arc.example/push/${HOST}/`, { languages: ['fr-FR', 'es-MX'] });
+    const unknown = loadWorker(`https://arc.example/push/${HOST}/`, { languages: ['de'] });
+
+    await browser.dispatch('push', payload({ type: 'turn', conversationId: 'web-1' }));
+    await unknown.dispatch('push', payload({ type: 'turn', conversationId: 'web-1' }));
+
+    expect(browser.shown[0].title).toBe('Los agentes terminaron');
+    expect(unknown.shown[0].title).toBe('The agents finished');
+  });
+
+  it('should fall back to the language of the browser when the cache cannot be read', async () => {
+    const { dispatch, shown } = loadWorker(`https://arc.example/push/${HOST}/`, { languages: ['pt-BR'], cacheFails: true });
+
+    await dispatch('push', payload({ type: 'turn', conversationId: 'web-1' }));
+
+    expect(shown[0].title).toBe('Os agentes terminaram');
   });
 
   it.each([
