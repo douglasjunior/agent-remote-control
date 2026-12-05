@@ -1,5 +1,5 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
-import { act, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
@@ -45,6 +45,17 @@ afterEach(() => {
 });
 
 describe('ServerSettingsSection', () => {
+  it('should offer push notifications in a browser and leave them to the desktop app in its window', () => {
+    openSettings();
+    expect(screen.getByRole('group', { name: 'Notifications on this device' })).toBeInTheDocument();
+    cleanup();
+
+    const userAgent = rs.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Electron/38.0 ARCDesktop/0.1.0');
+    openSettings();
+    expect(screen.queryByRole('group', { name: 'Notifications on this device' })).not.toBeInTheDocument();
+    userAgent.mockRestore();
+  });
+
   it('should ask for the settings once connected and show them by section and group, with where each value comes from', async () => {
     const user = userEvent.setup();
     const { connection } = renderApp('/settings/general');
