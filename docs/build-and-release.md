@@ -78,3 +78,22 @@ jq -rj '.appDefinitions[] | select(.appName=="arc-preview") | "https://captain.a
 ```
 
 GitHub secrets are write-only: the workflows read them, `gh` and the web page never show them again.
+
+## Speech tools
+
+`speech-tools.yml` builds `whisper-cli` and a minimal LGPL `ffmpeg` and publishes them as the release
+`speech-tools-<version>`, with one archive per platform (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows), the CUDA
+archives (`speech-tools-cuda-<os>-x64`) and `speech-tools-manifest.json`. The versions are pinned in
+`scripts/speech-tools/versions.env`.
+
+To bump a version:
+
+1. Change `WHISPER_CPP_TAG` or `FFMPEG_VERSION` in `scripts/speech-tools/versions.env`, and raise
+   `SPEECH_TOOLS_VERSION`: a release is never rebuilt under the same tag.
+2. Merge into `main`. The workflow runs on a change to that file or to `scripts/speech-tools/`, and can also be started
+   from the Actions tab (`gh workflow run speech-tools.yml`).
+3. Download `speech-tools-manifest.json` from the new release and copy each archive's `url`, `sha256` and `size` into the
+   speech downloads constant in `packages/server/src/modules/speech-to-text/constants/`.
+
+macOS signing and notarization run only when the secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` exist.
