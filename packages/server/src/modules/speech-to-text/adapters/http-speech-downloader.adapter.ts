@@ -27,16 +27,6 @@ export class HttpSpeechDownloaderAdapter implements ISpeechDownloaderPort {
   /** A body that sends nothing for this long has stalled. */
   protected readonly idleTimeoutMs: number = 30_000;
 
-  async checksumOf(url: string, signal: AbortSignal): Promise<string> {
-    const { response, release } = await this.open(url, { method: 'HEAD' }, signal, false);
-    release();
-    const checksum = response.headers.get('x-linked-etag')?.replace(/^W\//, '').replaceAll('"', '').toLowerCase();
-    if (!checksum || !/^[0-9a-f]{64}$/.test(checksum)) {
-      throw new SpeechSetupError('The download server did not say how to verify the file, so it was not downloaded.');
-    }
-    return checksum;
-  }
-
   async download(url: string, partPath: string, { signal, onProgress }: SpeechDownloadOptions): Promise<void> {
     const etagPath = `${partPath}.etag`;
     const have = await stat(partPath).then(file => file.size, () => 0);

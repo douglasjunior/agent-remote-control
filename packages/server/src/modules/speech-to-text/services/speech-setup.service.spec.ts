@@ -44,7 +44,6 @@ describe('SpeechSetupService', () => {
   beforeEach(async () => {
     files = new StubSpeechFiles();
     downloader = new StubSpeechDownloader();
-    downloader.checksums = { [modelUrl('small')]: 'b'.repeat(64) };
     downloader.onDownload = (url, partPath) => {
       files.present.add(partPath);
       files.sha256s.set(partPath, url === TOOLS_ARCHIVE.url ? TOOLS_ARCHIVE.sha256 : 'b'.repeat(64));

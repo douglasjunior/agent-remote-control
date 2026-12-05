@@ -3,7 +3,7 @@ name: speech-to-text
 description: >
   Speech recognition of voice messages and its setup: the speech-to-text module (ISpeechToTextPort with WhisperCppAdapter
   and NoopSpeechToTextAdapter, ISpeechSetupPort, InstallSpeechToolsUseCase, the downloads constant with the checksums,
-  the Hugging Face x-linked-etag rule, the tools archive layout, binary resolution, the warm-up transcription, the
+  the pinned model checksums, the tools archive layout, binary resolution, the warm-up transcription, the
   device whisper.cpp runs on, the CUDA backend and STT_DEVICE), install-speech.ts and the Docker entrypoint, the
   speech.* protocol and the web microphone dialog and Settings › Speech. Use when working with whisper-cli, ffmpeg, the
   speech model, speech.status, the GPU or CPU choice, the microphone install dialog or STT_* settings.
@@ -56,8 +56,8 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
 ### Downloads constant
 
 `constants/speech-downloads.constant.ts` holds `SPEECH_TOOLS_VERSION`, `SPEECH_TOOLS` and `SPEECH_CUDA_TOOLS` (by
-`<os>-<arch>`: `url`, `sha256`, `size`), `SPEECH_MODELS` (`base`, `small`, `medium`, `large-v3-turbo`, with approximate
-sizes), the model URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin` (and
+`<os>-<arch>`: `url`, `sha256`, `size`), `SPEECH_MODELS` (`base`, `small`, `medium`, `large-v3-turbo`, each with the exact size and
+SHA-256 of the model and of its Core ML encoder), the model URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin` (and
 `-encoder.mlmodelc.zip`) and `recommendedModel(key, device)`: `large-v3-turbo` on Apple Silicon and on a Vulkan or CUDA
 GPU with at least 4 GB, `small` otherwise. GPU memory is not in whisper.cpp's output, so only an NVIDIA GPU has it
 (from `nvidia-smi`); any other GPU is recommended `small`.
@@ -69,10 +69,10 @@ GPU with at least 4 GB, `small` otherwise. GPU memory is not in whisper.cpp's ou
   a `bin/` folder holding `whisper-cli`, `ffmpeg` (`.exe` on Windows) and the libraries they load
   (`scripts/speech-tools/package.sh`). The setup unpacks it into a temporary folder and renames its `bin/` to
   `DATA_DIR/speech/bin`. The CUDA archive has the same layout and its `bin/` files are moved beside those of the tools.
-- **Model and encoder checksums** are not held in the constant. Hugging Face sends the SHA-256 of an LFS file in the
-  `x-linked-etag` header of the `resolve` URL (a `HEAD` without following the redirect, quotes stripped).
-  `HttpSpeechDownloaderAdapter.checksumOf` reads it and the file is checked against it before it is renamed into place;
-  a response without a 64-hex value refuses the download.
+- **Model and encoder checksums are pinned** in `SPEECH_MODELS` (`sha256`, `bytes`, `encoderSha256`, `encoderBytes`),
+  taken from the `lfs.oid` and `size` of `https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main`, so the
+  download is trusted for no more than the bytes it must match. Adding a model means adding its four values from that
+  listing.
 
 ### Install run
 

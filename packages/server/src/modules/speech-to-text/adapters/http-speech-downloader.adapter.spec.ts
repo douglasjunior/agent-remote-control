@@ -11,7 +11,6 @@ import { HttpSpeechDownloaderAdapter } from './http-speech-downloader.adapter.js
 
 
 const CONTENT = 'abcdefghij';
-const SHA = 'a'.repeat(64);
 
 /** The local test server speaks plain http, and the timeouts are short enough to wait for. */
 class LocalDownloader extends HttpSpeechDownloaderAdapter {
@@ -57,45 +56,10 @@ describe('HttpSpeechDownloaderAdapter', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  describe('checksumOf', () => {
-    it('should read the SHA-256 of an LFS file from x-linked-etag, without following the redirect', async () => {
-      handler = (_request, response) => {
-        response.writeHead(302, { location: `${base}/cdn`, 'x-linked-etag': `"${SHA.toUpperCase()}"` }).end();
-      };
-
-      await expect(adapter.checksumOf(`${base}/file.bin`, signal())).resolves.toBe(SHA);
-    });
-
-    it('should accept a weak etag mark', async () => {
-      handler = (_request, response) => {
-        response.writeHead(302, { 'x-linked-etag': `W/"${SHA}"` }).end();
-      };
-
-      await expect(adapter.checksumOf(`${base}/file.bin`, signal())).resolves.toBe(SHA);
-    });
-
-    it.each([undefined, 'not-a-sha'])('should refuse an answer whose x-linked-etag is %s', async (etag) => {
-      handler = (_request, response) => {
-        response.writeHead(200, etag ? { 'x-linked-etag': etag } : {}).end();
-      };
-
-      await expect(adapter.checksumOf(`${base}/file.bin`, signal())).rejects.toBeInstanceOf(SpeechSetupError);
-    });
-
-    it('should say the server cannot be reached when the request fails, and rethrow a cancellation', async () => {
-      await expect(adapter.checksumOf('http://127.0.0.1:1/file.bin', signal())).rejects.toThrow('could not reach the download server');
-
-      const controller = new AbortController();
-      controller.abort();
-      await expect(adapter.checksumOf(`${base}/file.bin`, controller.signal)).rejects.not.toBeInstanceOf(SpeechSetupError);
-    });
-  });
-
   describe('addresses', () => {
     it('should refuse an address that is not https', async () => {
       const secure = new HttpSpeechDownloaderAdapter();
 
-      await expect(secure.checksumOf('http://example.test/file.bin', signal())).rejects.toThrow('not secure');
       await expect(secure.download('http://example.test/file.bin', join(root, 'file.part'), { signal: signal(), onProgress: () => undefined }))
         .rejects.toThrow('not secure');
     });

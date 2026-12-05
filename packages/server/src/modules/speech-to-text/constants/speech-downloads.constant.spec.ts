@@ -19,6 +19,15 @@ describe('speech downloads', () => {
     expect(encoderUrl('small')).toBe('https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-encoder.mlmodelc.zip');
   });
 
+  it('should pin the checksum and exact size of every model and encoder', () => {
+    for (const model of SPEECH_MODELS) {
+      expect(model.sha256, model.name).toMatch(/^[0-9a-f]{64}$/);
+      expect(model.encoderSha256, model.name).toMatch(/^[0-9a-f]{64}$/);
+      expect(model.bytes, model.name).toBeGreaterThan(0);
+      expect(model.encoderBytes, model.name).toBeGreaterThan(0);
+    }
+  });
+
   it('should offer base, small, medium and large-v3-turbo', () => {
     expect(SPEECH_MODELS.map(model => model.name)).toEqual(['base', 'small', 'medium', 'large-v3-turbo']);
   });

@@ -6,7 +6,7 @@ import { basename } from 'node:path';
 import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
 import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
-import { encoderUrl, modelUrl, type SpeechToolsArchive } from '../constants/speech-downloads.constant.js';
+import { encoderUrl, modelUrl, type SpeechModelOffer, type SpeechToolsArchive } from '../constants/speech-downloads.constant.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { SpeechWarmUpError } from '../models/speech-warm-up.error.js';
 import { ISpeechDownloaderPort } from '../ports/speech-downloader.port.js';
@@ -288,9 +288,13 @@ export class InstallSpeechToolsUseCase {
     }
   }
 
+  private offerOf(model: string): SpeechModelOffer {
+    return this.catalog.models().find(offer => offer.name === model)!;
+  }
+
   private async installModel(model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
     const url = modelUrl(model);
-    const checksum = await this.downloader.checksumOf(url, signal);
+    const checksum = this.offerOf(model).sha256;
     const file = this.parts.downloadedModelFile(model);
     await this.files.ensureDirectory(this.parts.modelsDirectory());
     await this.fetchVerified(url, checksum, `${file}.part`, signal, onFraction);
@@ -299,7 +303,7 @@ export class InstallSpeechToolsUseCase {
 
   private async installEncoder(model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
     const url = encoderUrl(model);
-    const checksum = await this.downloader.checksumOf(url, signal);
+    const checksum = this.offerOf(model).encoderSha256;
     const destination = this.parts.encoderDirectory(model);
     const archivePath = this.partPath('encoder', model);
     await this.files.ensureDirectory(this.parts.modelsDirectory());

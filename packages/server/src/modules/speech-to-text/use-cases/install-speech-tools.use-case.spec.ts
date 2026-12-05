@@ -17,8 +17,8 @@ import { InstallSpeechToolsUseCase } from './install-speech-tools.use-case.js';
 import { WarmUpSpeechUseCase } from './warm-up-speech.use-case.js';
 
 
-const MODEL_SHA = 'b'.repeat(64);
-const ENCODER_SHA = 'c'.repeat(64);
+const MODEL_SHA = 'd'.repeat(64);
+const ENCODER_SHA = 'f'.repeat(64);
 const ARCHIVE_PART = '/data/speech/downloads/speech-tools-linux-x64.tar.gz.part';
 const UNPACKED = /^\/data\/speech\/\.unpack-[\w-]+$/;
 const MB = 1024 * 1024;
@@ -68,7 +68,6 @@ describe('InstallSpeechToolsUseCase', () => {
   beforeEach(() => {
     files = new StubSpeechFiles();
     downloader = new StubSpeechDownloader();
-    downloader.checksums = { [modelUrl('small')]: MODEL_SHA, [encoderUrl('small')]: ENCODER_SHA, [modelUrl('base')]: MODEL_SHA };
     runner = new StubProcessRunner();
     values = { STT_MODEL: 'small' };
     listing = 'bin/\nbin/whisper-cli\nbin/ffmpeg\n';

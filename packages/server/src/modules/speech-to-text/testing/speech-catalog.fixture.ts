@@ -7,8 +7,8 @@ export const TOOLS_ARCHIVE: SpeechToolsArchive = { url: 'https://example.test/sp
 export const CUDA_ARCHIVE: SpeechToolsArchive = { url: 'https://example.test/speech-tools-cuda-linux-x64.tar.gz', sha256: 'c'.repeat(64), size: 600 };
 
 export const MODEL_OFFERS: readonly SpeechModelOffer[] = [
-  { name: 'base', bytes: 100, encoderBytes: 20 },
-  { name: 'small', bytes: 300, encoderBytes: 60 },
+  { name: 'base', bytes: 100, sha256: 'd'.repeat(64), encoderBytes: 20, encoderSha256: 'f'.repeat(64) },
+  { name: 'small', bytes: 300, sha256: 'd'.repeat(64), encoderBytes: 60, encoderSha256: 'f'.repeat(64) },
 ];
 
 /** A system with a tools archive unless `tools: undefined`, the Core ML encoder with `encoder` and Windows' file lock with `platform: 'win32'`. */
