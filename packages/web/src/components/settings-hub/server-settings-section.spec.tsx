@@ -15,6 +15,7 @@ const SETTINGS: SettingView[] = [
   { key: 'QUESTION_TIMEOUT_MS', group: 'general', apply: 'live', envOnly: false, source: 'saved', kind: 'integer', value: 300_000, defaultValue: 300_000 },
   { key: 'AGENT_AUTH_STATUS_TIMEOUT_MS', group: 'agents', apply: 'live', envOnly: false, source: 'default', kind: 'integer', value: 10_000, defaultValue: 10_000 },
   { key: 'LOG_RETENTION_DAYS', group: 'general', apply: 'live', envOnly: false, source: 'default', kind: 'integer', value: 14, defaultValue: 14 },
+  { key: 'STT_MODEL', group: 'speech', apply: 'live', envOnly: false, source: 'default', kind: 'text', value: 'small', defaultValue: 'small' },
   { key: 'STT_PROVIDER', group: 'speech', apply: 'restart', envOnly: false, source: 'default', kind: 'choice', value: 'whisper-cpp', defaultValue: 'whisper-cpp', options: ['whisper-cpp', 'none'] },
 ];
 
@@ -74,12 +75,16 @@ describe('ServerSettingsSection', () => {
     expect(within(field('Server ID')).getByText('DISCORD_GUILD_ID')).toBeInTheDocument();
 
     await openSection(user, 'Advanced');
-    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Sessions and logs', 'Speech-to-text']);
+    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Sessions and logs']);
     expect(within(field('Question timeout')).getByText('Saved')).toBeInTheDocument();
     expect(within(field('Question timeout')).getByRole('textbox')).toHaveValue('5');
     expect(within(field('Question timeout')).getByText('minutes')).toBeInTheDocument();
     expect(within(field('Log retention')).getByText('days')).toBeInTheDocument();
+
+    await openSection(user, 'Speech');
+    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Speech-to-text']);
     expect(within(field('Provider')).getByText('Applies when the server restarts.')).toBeInTheDocument();
+    expect(screen.queryByText('Model')).not.toBeInTheDocument();
   });
 
   it('should keep the changes of every section, mark the sections that hold one and tell an invalid value apart', async () => {
@@ -115,7 +120,7 @@ describe('ServerSettingsSection', () => {
     const { connection } = openSettings([
       { key: 'SHELL_COMMAND_ENABLED', env: 'SHELL_COMMAND_ENABLED', envOnly: true, group: 'shell', apply: 'live', source: 'env', kind: 'boolean', value: true, defaultValue: false },
       { key: 'DATA_DIR', env: 'DATA_DIR', envOnly: true, group: 'system', apply: 'restart', source: 'default', kind: 'text', value: '', defaultValue: '' },
-      { key: 'STT_FFMPEG_BIN', envOnly: true, group: 'speech', apply: 'live', source: 'default', kind: 'text', value: 'ffmpeg', defaultValue: 'ffmpeg' },
+      { key: 'STT_FFMPEG_BIN', envOnly: true, group: 'general', apply: 'live', source: 'default', kind: 'text', value: 'ffmpeg', defaultValue: 'ffmpeg' },
       { key: 'SHELL_COMMAND_TIMEOUT_MS', envOnly: true, group: 'shell', apply: 'live', source: 'env', kind: 'integer', value: 60_000, defaultValue: 60_000 },
       { key: 'TURN_RETRY_MAX_DELAY_MS', envOnly: true, group: 'turns', apply: 'live', source: 'env', kind: 'integer', value: 5_400_000, defaultValue: 7_200_000 },
       { key: 'TURN_RETRY_MAX_TOTAL_MS', envOnly: true, group: 'turns', apply: 'live', source: 'env', kind: 'integer', value: 90_000, defaultValue: 18_000_000 },
@@ -346,7 +351,7 @@ describe('ServerSettingsSection', () => {
 
   it('should tell to restart the server while a saved setting waits for it, and restart it when it can', async () => {
     const user = userEvent.setup();
-    const { connection } = openSettings(SETTINGS, 'advanced');
+    const { connection } = openSettings(SETTINGS, 'speech');
 
     await user.click(within(field('Provider')).getByRole('combobox', { name: 'Provider' }));
     await user.click(await screen.findByRole('option', { name: 'none' }));

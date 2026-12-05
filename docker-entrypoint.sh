@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes the agent CLIs listed in ARC_AGENTS (comma-separated: claude, copilot, cursor,
 # antigravity, opencode) available in ~/.local, then starts the application. An already available CLI is
-# kept unless ARC_AGENTS_UPDATE=true. It also downloads the speech-to-text model when
+# kept unless ARC_AGENTS_UPDATE=true. It also installs speech recognition (the model) when
 # STT_PROVIDER is whisper-cpp.
 
 install_agent() {
@@ -27,19 +27,10 @@ for agent in $(echo "$ARC_AGENTS" | tr ',' ' '); do
   esac
 done
 
-# Downloads the whisper.cpp model used for audio transcription when it is not available yet.
-if [ "${STT_PROVIDER:-whisper-cpp}" = "whisper-cpp" ] && [ -z "$STT_MODEL_PATH" ]; then
-  model="${STT_MODEL:-small}"
-  model_file="${DATA_DIR:-/app/data}/models/ggml-$model.bin"
-  if [ ! -f "$model_file" ]; then
-    echo "[entrypoint] Downloading the whisper.cpp model '$model'"
-    mkdir -p "$(dirname "$model_file")"
-    if ! curl -fsSL -o "$model_file.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$model.bin" \
-      || ! mv "$model_file.part" "$model_file"; then
-      rm -f "$model_file.part"
-      echo "[entrypoint] Failed to download the model, audio will be sent to the agent as an attachment" >&2
-    fi
-  fi
+# The server's speech setup downloads the whisper.cpp model when it is not available yet; audio is sent to the agent
+# as an attachment until then. whisper-cli and ffmpeg come with the image.
+if [ "${STT_PROVIDER:-whisper-cpp}" = "whisper-cpp" ]; then
+  node /app/packages/server/dist/install-speech.js || echo "[entrypoint] Installing speech recognition failed, audio will be sent to the agent as an attachment" >&2
 fi
 
 exec "$@"

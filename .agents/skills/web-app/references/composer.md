@@ -35,3 +35,4 @@
 - A denied microphone or a failed start shows an inline alert.
 - A chevron attached to the microphone button opens a menu (`useMicrophones`) with "System default" and the audio inputs, the chosen one checked; opening it asks for microphone access once when the browser still hides device names. The choice is kept in `localStorage` (`arc.microphone`) and recording asks for that device exactly; a device that is gone falls back to the default.
 - The microphone is released when the recording ends or the composer unmounts.
+- The microphone button goes through `useSpeechGate` (`usePromptInput` returns it as `speech`): while the host's speech recognition is missing, installing or failed, it opens `SpeechInstallDialog` instead of recording, and a ring (`SpeechRing`) on the button shows the progress of a setup whose dialog was closed. Recording starts when the setup becomes ready, and "Not now" records anyway. See the `speech-to-text` skill.

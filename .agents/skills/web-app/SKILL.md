@@ -3,7 +3,7 @@ name: web-app
 description: >
   React web app in packages/web: folder layout, the IServerConnection interface and its WebSocket and
   WebRTC implementations, the p2p build, the connection badge, access token handling, conversation state, the feed and composer, the mission
-  board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, network, Discord and advanced sections), the import convention,
+  board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, network, Discord, speech and advanced sections), the import convention,
   testing with Testing Library and fake connections, and vendored shadcn/ui components. Use when
   working with the web package, React components, the browser connection to the server or the
   access token form.
@@ -100,7 +100,7 @@ packages/web/src/
   `import.meta.env.ARC_TARGET` from the env mode, because `--env-mode` leaves `import.meta.env.MODE` untouched.
 - `ConnectionProvider` owns the token state and the connection lifecycle: it asks the connection for the token
   (`hasAccessToken`, `setAccessToken`), connects when one exists and
-  exposes `status`, `transport`, `hasToken`, `uploadLimits` (the last `upload.limits`, `null` until the server sends it) and
+  exposes `status`, `transport`, `hasToken`, `uploadLimits` (the last `upload.limits`, `null` until the server sends it), `speech` (the last `speech.status`, `null` until it arrives; read the `speech-to-text` skill) and
   `submitToken` through `useConnection()`. Without a token (or after
   `unauthorized`) `AppLayout` renders `MissingTokenPage`.
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its

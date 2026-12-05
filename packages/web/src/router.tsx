@@ -28,6 +28,7 @@ export const routes = [
           { path: 'skills', element: <SkillsSection />, children: [{ path: ':skillName', element: null }] },
           { path: 'network', element: <ServerSettingsSection section="network" /> },
           { path: 'discord', element: <ServerSettingsSection section="discord" /> },
+          { path: 'speech', element: <ServerSettingsSection section="speech" /> },
           { path: 'advanced', element: <ServerSettingsSection section="advanced" /> },
         ],
       },

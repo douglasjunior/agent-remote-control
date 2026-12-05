@@ -8,11 +8,15 @@ import { DiscordConnectionTest } from '../server-settings/discord-connection-tes
 import { RemotePairing } from '../server-settings/remote-pairing.js';
 import { SettingField } from '../server-settings/setting-field.js';
 import { groupTitle } from '../server-settings/setting-texts.js';
+import { SpeechSettingsPanel } from '../speech/speech-settings-panel.js';
 
 import { useServerSettings } from './server-settings-provider.js';
 import { SettingsSectionHeader } from './settings-section-header.js';
 import { type ServerSectionId, sectionById, sectionOf } from './settings-sections.js';
 
+
+/** The model is chosen in the Speech panel, whose choice also downloads it. */
+const MODEL_KEY = 'STT_MODEL';
 
 /** The groups in the order their first setting comes from the server. */
 function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
@@ -39,9 +43,10 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
         {section === 'agents' && <AgentInstalls />}
         {section === 'agents' && <AgentLogins />}
         {section === 'general' && !isDesktopApp() && <PushNotificationsControl />}
+        {section === 'speech' && <SpeechSettingsPanel />}
         {views === null
           ? <p role="status" className="text-sm text-muted-foreground">Loading settings…</p>
-          : groupsOf(views.filter(view => sectionOf(view) === section)).map(([group, members]) => (
+          : groupsOf(views.filter(view => sectionOf(view) === section && view.key !== MODEL_KEY)).map(([group, members]) => (
             <section key={group} aria-labelledby={`settings-group-${group}`} className="flex flex-col gap-2">
               <h4 id={`settings-group-${group}`} className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                 {groupTitle(section, group)}

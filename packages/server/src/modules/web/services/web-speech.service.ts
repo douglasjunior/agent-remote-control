@@ -1,0 +1,73 @@
+import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { ISpeechSetupPort } from '../../speech-to-text/ports/speech-setup.port.js';
+import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
+import type { IClientConnection } from '../ports/client-transport.port.js';
+
+import { WebConnectionRegistryService } from './web-connection-registry.service.js';
+import { WebSettingsService } from './web-settings.service.js';
+
+
+type SpeechStatusEvent = Extract<ServerEvent, { type: 'speech.status' }>;
+
+/**
+ * Speech recognition for the web channel: the `speech.status` event every connection gets after `auth.ok` and on each
+ * change of the setup, and the commands that install, cancel and remove it. The model is one of the offered ones, and
+ * choosing it saves `STT_MODEL`.
+ */
+@Injectable()
+export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
+  private stop?: () => void;
+
+  constructor(
+    @Inject(ISpeechSetupPort) private readonly setup: ISpeechSetupPort,
+    private readonly catalog: SpeechCatalogService,
+    @Inject(IRuntimeSettingsPort) private readonly runtime: IRuntimeSettingsPort,
+    private readonly settings: WebSettingsService,
+    private readonly registry: WebConnectionRegistryService,
+  ) {}
+
+  onModuleInit(): void {
+    this.stop = this.setup.onChange(() => this.registry.broadcast(this.status()));
+  }
+
+  onModuleDestroy(): void {
+    this.stop?.();
+  }
+
+  status(): SpeechStatusEvent {
+    const recommended = this.catalog.recommendedModel();
+    return {
+      type: 'speech.status',
+      setup: this.setup.state(),
+      model: this.runtime.get('STT_MODEL'),
+      models: this.catalog.models().map(({ name, bytes }) => ({ name, bytes, recommended: name === recommended })),
+    };
+  }
+
+  /** Resolves when the setup ends. */
+  async install(connection: IClientConnection, model?: string): Promise<void> {
+    if (model !== undefined && model !== this.runtime.get('STT_MODEL')) {
+      if (!this.catalog.models().some(offer => offer.name === model)) {
+        connection.send({ type: 'error', message: `Speech model "${model}" is not offered` });
+        return;
+      }
+      const saved = await this.settings.set({ STT_MODEL: model }, connection);
+      if (!saved.ok) {
+        connection.send({ type: 'error', message: saved.error });
+        return;
+      }
+    }
+    await this.setup.install();
+  }
+
+  cancel(): void {
+    this.setup.cancel();
+  }
+
+  remove(): Promise<void> {
+    return this.setup.remove();
+  }
+}

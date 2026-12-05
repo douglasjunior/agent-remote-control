@@ -59,8 +59,8 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   STT_LANGUAGE: define('STT_LANGUAGE', { kind: 'text', group: 'speech', apply: 'live', defaultValue: 'auto' }),
   STT_THREADS: define('STT_THREADS', { kind: 'integer', group: 'speech', apply: 'live', defaultValue: 0 }),
   STT_TIMEOUT_MS: define('STT_TIMEOUT_MS', { kind: 'integer', group: 'speech', apply: 'live', defaultValue: 300_000 }),
-  STT_WHISPER_BIN: define('STT_WHISPER_BIN', { kind: 'text', group: 'speech', apply: 'live', defaultValue: 'whisper-cli' }),
-  STT_FFMPEG_BIN: define('STT_FFMPEG_BIN', { kind: 'text', group: 'speech', apply: 'live', defaultValue: 'ffmpeg' }),
+  STT_WHISPER_BIN: define('STT_WHISPER_BIN', { kind: 'text', group: 'speech', apply: 'live', defaultValue: '' }),
+  STT_FFMPEG_BIN: define('STT_FFMPEG_BIN', { kind: 'text', group: 'speech', apply: 'live', defaultValue: '' }),
   AGENT_MCP_ENABLED: define('AGENT_MCP_ENABLED', { kind: 'boolean', group: 'agents', apply: 'live', defaultValue: true }),
   /** The agent CLIs read these from the environment the server passes them, which is fixed when the server starts. */
   AGENT_CLI_CREDENTIAL_STORE: define('AGENT_CLI_CREDENTIAL_STORE', { kind: 'text', group: 'agents', apply: 'restart', defaultValue: '' }),

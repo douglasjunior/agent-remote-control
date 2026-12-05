@@ -1,0 +1,46 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+
+import { SpeechSetupError } from '../models/speech-setup.error.js';
+import { ISpeechFilesPort } from '../ports/speech-files.port.js';
+import { SpeechPartsService } from '../services/speech-parts.service.js';
+import { SpeechToolsLockService } from '../services/speech-tools-lock.service.js';
+
+import { InstallSpeechToolsUseCase } from './install-speech-tools.use-case.js';
+
+
+export type SpeechRemoveOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+/**
+ * Deletes what the setup downloaded: the `DATA_DIR/speech` folder, and the model and the encoder `STT_MODEL` names.
+ * A model file given by `STT_MODEL_PATH` is the person's own and stays.
+ */
+@Injectable()
+export class RemoveSpeechToolsUseCase {
+  private readonly logger = new Logger(RemoveSpeechToolsUseCase.name);
+
+  constructor(
+    private readonly installation: InstallSpeechToolsUseCase,
+    private readonly parts: SpeechPartsService,
+    private readonly lock: SpeechToolsLockService,
+    @Inject(ISpeechFilesPort) private readonly files: ISpeechFilesPort,
+  ) {}
+
+  async execute(): Promise<SpeechRemoveOutcome> {
+    this.installation.cancel();
+    await this.installation.whenIdle();
+    try {
+      await this.lock.assertUnlocked();
+      const model = this.parts.downloadedModelFile();
+      for (const path of [this.parts.speechDirectory(), model, `${model}.part`, this.parts.encoderDirectory()]) {
+        await this.files.remove(path);
+      }
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof SpeechSetupError) {
+        return { ok: false, reason: error.message };
+      }
+      this.logger.error(`speech_remove_failed: ${error instanceof Error ? error.message : String(error)}`);
+      return { ok: false, reason: 'Speech recognition could not be removed.' };
+    }
+  }
+}

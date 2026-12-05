@@ -39,6 +39,7 @@ agent-remote-control/
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
+│       │   │   ├── speech-to-text/         # Voice message transcription (ISpeechToTextPort, whisper.cpp adapter) and its setup: ISpeechSetupPort, the downloads and their checksums, binary resolution, install-speech.ts
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
 │       │   │   ├── way-in/                 # How to reach the web app (local, LAN and remote links with the access token), announced to the terminal banner (ITerminalPort, never the logs) or to the supervising app
 │       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)

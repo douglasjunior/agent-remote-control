@@ -11,7 +11,6 @@ const nonNegativeInteger = z.number().int('Use a whole number').min(0, 'Use 0 or
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const positiveDuration = positiveInteger.max(MAX_TIMER_DELAY_MS, 'Use at most about 24 days');
 const nonNegativeDuration = nonNegativeInteger.max(MAX_TIMER_DELAY_MS, 'Use at most about 24 days');
-const executable = z.string().trim().min(1, 'Name the executable or its path');
 /** Empty leaves the variable unset, so the server or the CLI uses its own default. */
 const optionalText = z.string().trim().max(4096, 'Use a shorter value');
 const absoluteFolder = z.string().trim().refine(
@@ -80,8 +79,9 @@ export const SETTING_SCHEMAS = {
   /** `0` uses every CPU. */
   STT_THREADS: nonNegativeInteger,
   STT_TIMEOUT_MS: positiveDuration,
-  STT_WHISPER_BIN: executable,
-  STT_FFMPEG_BIN: executable,
+  /** Empty looks in `DATA_DIR/speech/bin`, then on the `PATH`. */
+  STT_WHISPER_BIN: optionalText,
+  STT_FFMPEG_BIN: optionalText,
   AGENT_MCP_ENABLED: z.boolean(),
   AGENT_CLI_CREDENTIAL_STORE: z.string().trim().regex(/^[\w-]*$/, 'Use a store name such as file or keychain'),
   CODEX_PATH: optionalText,

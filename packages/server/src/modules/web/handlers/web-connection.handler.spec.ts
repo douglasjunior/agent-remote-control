@@ -26,6 +26,8 @@ import { RemoteIdentityService } from '../../remote/services/remote-identity.ser
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
+import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
@@ -41,6 +43,7 @@ import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
+import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
 import { configuredSettings } from '../testing/configured-settings.js';
@@ -71,6 +74,12 @@ import { AUTH_FAILED_CLOSE_CODE, AUTH_TIMEOUT_MS, WebConnectionHandler } from '.
 
 const OBSERVER_ONLY = 1;
 const OBSERVER_AND_CLIENT = 2;
+const SPEECH_STATUS = {
+  type: 'speech.status',
+  setup: { state: 'ready' },
+  model: 'small',
+  models: expect.arrayContaining([{ name: 'small', bytes: expect.any(Number), recommended: expect.any(Boolean) }]),
+};
 const UPLOAD_LIMITS = { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 };
 
 describe('WebConnectionHandler', () => {
@@ -84,6 +93,7 @@ describe('WebConnectionHandler', () => {
   let settings: ReturnType<typeof createWebSettings>;
   let remoteDir: string;
   let push: ReturnType<typeof createWebPush>;
+  let speechSetup: StubSpeechSetup;
 
   beforeEach(() => {
     rs.useFakeTimers();
@@ -128,6 +138,8 @@ describe('WebConnectionHandler', () => {
       projectNotifier,
     );
     webProjects.onModuleInit();
+    speechSetup = new StubSpeechSetup();
+    const webSpeech = new WebSpeechService(speechSetup, new SpeechCatalogService(), settings.runtime, settings.service, harness.registry);
     handler = new WebConnectionHandler(
       transport,
       store,
@@ -174,6 +186,7 @@ describe('WebConnectionHandler', () => {
         new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath()),
         new InstallRequirementUseCase(new StubProcessRunner()),
       ),
+      webSpeech,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -189,7 +202,7 @@ describe('WebConnectionHandler', () => {
   it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
     connection.receive({ type: 'auth', token: 'secret' });
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS]);
     expect(harness.registry.size).toBe(OBSERVER_AND_CLIENT);
   });
 
@@ -198,7 +211,7 @@ describe('WebConnectionHandler', () => {
     connection.receive({ type: 'ping' });
     await rs.advanceTimersByTimeAsync(0);
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, { type: 'pong' }]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS, { type: 'pong' }]);
   });
 
   it('should not close an authenticated connection when the timeout elapses', () => {
@@ -249,7 +262,7 @@ describe('WebConnectionHandler', () => {
     connection.receive({ type: 'auth', token: 'secret' });
     connection.receive({ type: 'nope' });
 
-    expect(connection.sent[2]).toEqual({ type: 'error', message: 'Invalid command' });
+    expect(connection.sent[3]).toEqual({ type: 'error', message: 'Invalid command' });
     expect(connection.closedWith).toBeUndefined();
   });
 
@@ -259,7 +272,7 @@ describe('WebConnectionHandler', () => {
         await rs.advanceTimersByTimeAsync(0);
       }
     };
-    const sent = () => connection.sent.slice(2);
+    const sent = () => connection.sent.slice(3);
 
     beforeEach(() => {
       connection.receive({ type: 'auth', token: 'secret' });
@@ -271,7 +284,7 @@ describe('WebConnectionHandler', () => {
         id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
         text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
       });
-      connection.sent.length = 2;
+      connection.sent.length = 3;
 
       connection.receive({ type: 'questions.pending' });
       await settle();
@@ -417,6 +430,19 @@ describe('WebConnectionHandler', () => {
         ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: 'This install is only available on macOS.' }],
       ]));
       expect(log).toHaveBeenCalledWith('[Command] requirements.install');
+      log.mockRestore();
+    });
+
+    it('should route the speech commands to the setup, logging them by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      connection.receive({ type: 'speech.install' });
+      connection.receive({ type: 'speech.cancel' });
+      connection.receive({ type: 'speech.remove' });
+      await settle();
+
+      expect(speechSetup.calls).toEqual(['install', 'cancel', 'remove']);
+      expect(log).toHaveBeenCalledWith('[Command] speech.install');
       log.mockRestore();
     });
 

@@ -3,6 +3,8 @@ import { useRef, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 import { IconButton } from '../icon-button.js';
+import { SpeechInstallDialog } from '../speech/speech-install-dialog.js';
+import { SpeechRing } from '../speech/speech-ring.js';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
@@ -31,13 +33,14 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
   readonly fieldClassName?: string;
 }) {
   const {
-    attachments, recorder, microphones, mentions, disabled, registerField, text, setText, canSubmit, submit, onKeyDown, position, attachRecording,
+    attachments, recorder, microphones, mentions, disabled, registerField, text, setText, canSubmit, submit, onKeyDown, position, attachRecording, speech,
   } = input;
   const pickerRef = useRef<HTMLInputElement>(null);
   const recording = recorder.status === 'recording';
   const inline = layout === 'inline';
   const toolClass = inline ? 'size-8' : undefined;
   const uploads = attachments.enabled;
+  const installing = speech.setup?.state === 'installing' && !speech.open ? speech.setup : undefined;
 
   const attach = (
     <IconButton variant="ghost" label="Attach" className={toolClass} disabled={disabled || recording} onClick={() => pickerRef.current?.click()}>
@@ -58,15 +61,18 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
     )
     : (
       <div className="flex items-center">
-        <IconButton
-          variant="ghost"
-          label="Record audio"
-          className={cn('rounded-r-none', toolClass)}
-          disabled={disabled || recorder.status === 'starting'}
-          onClick={() => void recorder.start(microphones.selectedId)}
-        >
-          <Mic />
-        </IconButton>
+        <span className="relative flex">
+          <IconButton
+            variant="ghost"
+            label="Record audio"
+            className={cn('rounded-r-none', toolClass)}
+            disabled={disabled || recorder.status === 'starting'}
+            onClick={speech.press}
+          >
+            <Mic />
+          </IconButton>
+          {installing && <SpeechRing progress={installing.progress} />}
+        </span>
         <DropdownMenu onOpenChange={open => open && void microphones.load()}>
           <DropdownMenuTrigger
             render={<IconButton variant="ghost" label="Choose microphone" className="h-8 w-5 rounded-l-none px-0" disabled={disabled} />}
@@ -201,6 +207,14 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
         {actions}
         {submitButton}
       </div>
+      <SpeechInstallDialog
+        open={speech.open}
+        setup={speech.setup}
+        onInstall={speech.install}
+        onCancel={speech.cancel}
+        onNotNow={speech.notNow}
+        onClose={speech.close}
+      />
     </div>
   );
 }

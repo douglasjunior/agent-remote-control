@@ -14,6 +14,7 @@ import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, preview
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
+import { speechModelOptionSchema, speechSetupStateSchema } from './speech.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
 
 
@@ -220,6 +221,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** `started`: the system installer is open and the user finishes it there. */
     state: z.enum(['started', 'failed']),
     error: z.string().optional(),
+  }),
+  /** Speech recognition on the host, sent after `auth.ok` and to every connection on each change; `model` is `STT_MODEL`. */
+  z.object({
+    type: z.literal('speech.status'),
+    setup: speechSetupStateSchema,
+    model: z.string(),
+    models: z.array(speechModelOptionSchema).readonly(),
   }),
   z.object({ type: z.literal('models.list'), agentId: z.string(), models: z.array(agentOptionSchema) }),
   z.object({

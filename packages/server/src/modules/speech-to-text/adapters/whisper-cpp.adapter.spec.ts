@@ -5,6 +5,10 @@ import type { IProcessRunnerPort, ProcessRunResult } from '../../agent/ports/pro
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { SpeechPartsService } from '../services/speech-parts.service.js';
+import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
+import { StubSpeechFiles } from '../testing/stub-speech-files.js';
+import { StubSpeechSetup } from '../testing/stub-speech-setup.js';
 
 import { WhisperCppAdapter } from './whisper-cpp.adapter.js';
 
@@ -15,9 +19,13 @@ describe('WhisperCppAdapter', () => {
   let fileSystem: StubFileSystem;
   let adapter: WhisperCppAdapter;
   let settings: StubRuntimeSettings;
+  let setup: StubSpeechSetup;
+  let speechFiles: StubSpeechFiles;
 
   beforeEach(() => {
     settings = new StubRuntimeSettings();
+    setup = new StubSpeechSetup();
+    speechFiles = new StubSpeechFiles();
     runs = [];
     results = [];
     fileSystem = new StubFileSystem();
@@ -28,11 +36,25 @@ describe('WhisperCppAdapter', () => {
         return results.shift() ?? { exitCode: 0, output: '' };
       },
     } as unknown as IProcessRunnerPort;
-    adapter = new WhisperCppAdapter(runner, fileSystem, dataDirectoryAt('/data'), settings);
+    const parts = new SpeechPartsService(speechFiles, fileSystem, settings, dataDirectoryAt('/data'), speechCatalogOf());
+    adapter = new WhisperCppAdapter(runner, fileSystem, parts, setup, settings);
   });
 
-  it('should be enabled', () => {
+  it('should be enabled only while the setup is ready', () => {
     expect(adapter.isEnabled()).toBe(true);
+
+    setup.current = { state: 'installing', part: 'model', progress: 0.5 };
+    expect(adapter.isEnabled()).toBe(false);
+  });
+
+  it('should run the executables the setup unpacked or the PATH has, before falling back to their names', async () => {
+    speechFiles.present.add('/data/speech/bin/whisper-cli');
+    fileSystem.addBinary('ffmpeg', '/usr/local/bin/ffmpeg');
+
+    await adapter.transcribe('/tmp/a.mp3');
+
+    expect(runs[0]!.command).toBe('/usr/local/bin/ffmpeg');
+    expect(runs[1]!.command).toBe('/data/speech/bin/whisper-cli');
   });
 
   it('should convert with ffmpeg, run whisper-cli with defaults and clean the temporary files', async () => {

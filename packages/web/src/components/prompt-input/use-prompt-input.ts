@@ -7,6 +7,7 @@ import { useFileMentions } from './use-file-mentions.js';
 import { useMicrophones } from './use-microphones.js';
 import { usePromptAttachments } from './use-prompt-attachments.js';
 import { usePromptHistory } from './use-prompt-history.js';
+import { useSpeechGate } from './use-speech-gate.js';
 import { useVoiceRecorder } from './use-voice-recorder.js';
 
 
@@ -30,6 +31,9 @@ export function usePromptInput({ conversationId, initialText = '', disabled = fa
   const attachments = usePromptAttachments(connection, conversationId, uploadLimits);
   const recorder = useVoiceRecorder();
   const microphones = useMicrophones();
+  const { start: startRecording } = recorder;
+  const { selectedId: microphoneId } = microphones;
+  const speech = useSpeechGate(useCallback(() => void startRecording(microphoneId), [startRecording, microphoneId]));
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const registerField = useCallback((field: HTMLTextAreaElement | null) => {
     fieldRef.current = field;
@@ -114,6 +118,7 @@ export function usePromptInput({ conversationId, initialText = '', disabled = fa
     attachments,
     recorder,
     microphones,
+    speech,
     mentions,
     registerField,
     focus,

@@ -54,7 +54,7 @@ the drafts, the saving state and the Discord test above the sections, so a draft
 `useServerSettings` reads it; `ServerSettingsSection` shows the groups of its section.
 
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
-  `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network), and
+  `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network, `speech` in Speech), and
   anything else, including a group a newer server adds, goes to `advanced`.
   - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language, `PUSH_ENABLED` and the projects folder.
   - **Agents**: an "Installed agents" block (`AgentInstalls`), then the logins of the agent CLIs (see
@@ -62,8 +62,10 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   - **Discord**: the bot, its token and server, and "Test connection".
   - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
     access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`).
+  - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with Install, Remove, Cancel and the
+    model select, from `speech.status`; `STT_MODEL` is not shown as a field), then the other `speech` settings.
   - **Advanced**: attachments, session idle timeout, question timeout and log retention (the "Sessions and logs"
-    group), shell commands, turn retry delays and delegation limits, speech-to-text, and the read-only "Set at start"
+    group), shell commands, turn retry delays and delegation limits, and the read-only "Set at start"
     group (`system`).
 - One centered column (`max-w-3xl`), one `section` per group in the order its first setting arrives, titled from
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does

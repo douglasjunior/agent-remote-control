@@ -1,3 +1,4 @@
+import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { ConnectionStatus, ConnectionTransport, IServerConnection } from './server-connection.js';
@@ -7,12 +8,16 @@ import type { ConnectionStatus, ConnectionTransport, IServerConnection } from '.
 export type UploadLimits = { readonly maxBytes: number; readonly maxAttachments: number };
 
 
+/** Speech recognition on the host as it last said, `null` until it says. */
+export type SpeechStatus = Omit<Extract<ServerEvent, { type: 'speech.status' }>, 'type'>;
+
 type ConnectionContextValue = {
   readonly connection: IServerConnection;
   readonly status: ConnectionStatus;
   readonly transport: ConnectionTransport;
   readonly hasToken: boolean;
   readonly uploadLimits: UploadLimits | null;
+  readonly speech: SpeechStatus | null;
   readonly submitToken: (token: string) => void;
 };
 
@@ -26,12 +31,15 @@ export function ConnectionProvider({ connection, children }: {
   const [transport, setTransport] = useState(() => connection.transport);
   const [hasToken, setHasToken] = useState(() => connection.hasAccessToken());
   const [uploadLimits, setUploadLimits] = useState<UploadLimits | null>(null);
+  const [speech, setSpeech] = useState<SpeechStatus | null>(null);
 
   useEffect(() => connection.onTransport(setTransport), [connection]);
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'upload.limits') {
       setUploadLimits({ maxBytes: event.maxBytes, maxAttachments: event.maxAttachments });
+    } else if (event.type === 'speech.status') {
+      setSpeech({ setup: event.setup, model: event.model, models: event.models });
     }
   }), [connection]);
 
@@ -57,8 +65,8 @@ export function ConnectionProvider({ connection, children }: {
   }, [connection]);
 
   const value = useMemo(
-    () => ({ connection, status, transport, hasToken, uploadLimits, submitToken }),
-    [connection, status, transport, hasToken, uploadLimits, submitToken],
+    () => ({ connection, status, transport, hasToken, uploadLimits, speech, submitToken }),
+    [connection, status, transport, hasToken, uploadLimits, speech, submitToken],
   );
   return <ConnectionContext.Provider value={value}>{children}</ConnectionContext.Provider>;
 }

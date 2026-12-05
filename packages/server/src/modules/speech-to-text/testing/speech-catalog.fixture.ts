@@ -1,0 +1,26 @@
+import type { SpeechModelOffer, SpeechToolsArchive } from '../constants/speech-downloads.constant.js';
+import type { SpeechCatalogService } from '../services/speech-catalog.service.js';
+
+
+export const TOOLS_ARCHIVE: SpeechToolsArchive = { url: 'https://example.test/speech-tools-linux-x64.tar.gz', sha256: 'a'.repeat(64), size: 1000 };
+
+export const MODEL_OFFERS: readonly SpeechModelOffer[] = [
+  { name: 'base', bytes: 100, encoderBytes: 20 },
+  { name: 'small', bytes: 300, encoderBytes: 60 },
+];
+
+/** A system with a tools archive unless `tools: undefined`, the Core ML encoder with `encoder` and Windows' file lock with `platform: 'win32'`. */
+export function speechCatalogOf(options: {
+  readonly platform?: NodeJS.Platform;
+  readonly tools?: SpeechToolsArchive | undefined;
+  readonly encoder?: boolean;
+} = {}): SpeechCatalogService {
+  const tools = 'tools' in options ? options.tools : TOOLS_ARCHIVE;
+  return {
+    platform: () => options.platform ?? 'linux',
+    toolsArchive: () => tools,
+    models: () => MODEL_OFFERS,
+    recommendedModel: () => 'small',
+    encoderOffered: () => options.encoder ?? false,
+  };
+}

@@ -16,6 +16,7 @@ import { PushModule } from '../push/push.module.js';
 import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
 
 import { CombinedClientTransportAdapter } from './adapters/combined-client-transport.adapter.js';
@@ -42,6 +43,7 @@ import { WebPushService } from './services/web-push.service.js';
 import { WebRequirementsService } from './services/web-requirements.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
+import { WebSpeechService } from './services/web-speech.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
 import { WebUploadLimitsService } from './services/web-upload-limits.service.js';
 import { WebUploadSessionsService } from './services/web-upload-sessions.service.js';
@@ -83,6 +85,7 @@ import { WebStaticModule } from './web-static.module.js';
     ProjectsModule,
     RemoteModule,
     SettingsModule,
+    SpeechToTextModule,
     WebStaticModule,
     WorkspaceModule,
   ],
@@ -106,6 +109,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebSkillsService,
     WebSquadsService,
     WebSettingsService,
+    WebSpeechService,
     WebPushService,
     WebConnectionRegistryService,
     ConversationEntryService,

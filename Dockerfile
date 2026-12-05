@@ -55,6 +55,8 @@ ENV NODE_ENV=production \
   DATA_DIR=/app/data \
   WORKSPACE_DIR=/app/workspaces \
   WEB_STATIC_DIR=/app/packages/web/dist \
+  STT_WHISPER_BIN=/usr/local/bin/whisper-cli \
+  STT_FFMPEG_BIN=/usr/bin/ffmpeg \
   PATH=/home/node/.local/bin:/app/node_modules/.bin:/app/node_modules/.pnpm/node_modules/.bin:$PATH
 
 COPY --chown=node:node --from=prod-deps /deploy/node_modules ./node_modules

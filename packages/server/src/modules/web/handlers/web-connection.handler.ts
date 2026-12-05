@@ -21,6 +21,7 @@ import { WebPushService } from '../services/web-push.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
+import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadLimitsService } from '../services/web-upload-limits.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
@@ -54,6 +55,9 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'auth.login',
   'auth.cancel',
   'requirements.install',
+  'speech.install',
+  'speech.cancel',
+  'speech.remove',
   'artifact.create',
   'artifact.update',
   'artifact.comment',
@@ -117,6 +121,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly previews: WebPreviewService,
     private readonly agentAvailability: WebAgentAvailabilityService,
     private readonly requirements: WebRequirementsService,
+    private readonly speech: WebSpeechService,
   ) {}
 
   onModuleInit(): void {
@@ -155,6 +160,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
           authenticated = true;
           connection.send({ type: 'auth.ok' });
           connection.send(this.uploadLimits.event());
+          connection.send(this.speech.status());
           this.registry.register(connection);
         } else {
           reject();
@@ -301,6 +307,13 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return this.requirements.get(connection, command.refresh);
       case 'requirements.install':
         return this.requirements.install(connection, command.name);
+      case 'speech.install':
+        return this.speech.install(connection, command.model);
+      case 'speech.cancel':
+        this.speech.cancel();
+        return;
+      case 'speech.remove':
+        return this.speech.remove();
       case 'models.list': {
         const models = await this.agentOptions.models(command.agentId);
         connection.send(models

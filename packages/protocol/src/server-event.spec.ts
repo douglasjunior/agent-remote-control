@@ -115,6 +115,11 @@ describe('parseServerEvent', () => {
     { type: 'push.result', requestId: 'r', ok: true },
     { type: 'push.result', requestId: 'r', ok: false, error: 'Unknown' },
     { type: 'quota.failed' },
+    { type: 'speech.status', model: 'small', models: [{ name: 'small', bytes: 487601967, recommended: true }], setup: { state: 'ready' } },
+    { type: 'speech.status', model: 'small', models: [], setup: { state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }, { part: 'model', bytes: 5, available: true }], bytes: 5 } },
+    { type: 'speech.status', model: 'small', models: [], setup: { state: 'installing', part: 'model', progress: 0.5 } },
+    { type: 'speech.status', model: 'small', models: [], setup: { state: 'failed', reason: 'No connection' } },
+    { type: 'speech.status', model: 'small', models: [], setup: { state: 'disabled' } },
     {
       type: 'auth.status',
       fetchedAt: at,
