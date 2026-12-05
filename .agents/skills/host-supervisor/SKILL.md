@@ -36,7 +36,7 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 | Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, the first time the way in is announced |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, on every later change |
 | Server → app | `portInUse { port }` | `HostSupervisorService.reportListenFailure`, when `app.listen` fails with `EADDRINUSE` |
-| Server → app | `restart` | `HostSupervisorService`, when a saved setting applies on restart, and "Restart now" |
+| Server → app | `restart` | `HostSupervisorService`, after the app's own `setting` of a restart setting, and for "Restart now" |
 | Server → app | `notify` | Native notifications |
 | App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
 | App → server | `setting { key, value }` | Saved through `ChangeSettingsUseCase` like a change from the settings page; a refusal is logged (`supervisor_setting_refused`) |
@@ -56,7 +56,8 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
   forks the server again. Unsupervised, the error ends the process.
 - `IServerRestartPort` (`HostSupervisorService`): `canRestart()` is true under an app or in a container (`/.dockerenv`,
   `ServerEnvironmentService.runsInContainer()`); `restart()` sends `restart` to the app, or in a container closes the
-  application and exits 0 so the restart policy starts it again.
+  application and exits with `CONTAINER_RESTART_EXIT_CODE` (75), not 0, so an `on-failure` policy restarts it too.
+- A restart setting saved from the settings page sends nothing: the page lists it as pending until "Restart now".
 
 ## The way in
 

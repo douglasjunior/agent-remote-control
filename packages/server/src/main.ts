@@ -19,8 +19,9 @@ async function bootstrap() {
     logger.error(`unhandled_rejection: ${message}`);
   });
 
-  // The settings saved for a restart take their variables' place before any module reads them, `AppModule` included.
+  // The env file loads once, here: loading it again would bring back a variable a saved empty setting removed.
   await loadEnvironment();
+  // The settings saved for a restart take their variables' place before any module reads them, `AppModule` included.
   applySavedRestartSettings(readSavedSettings(join(new DataDirectoryService().resolve(), 'arc.sqlite')));
   const { AppModule } = await import('./app.module.js');
 

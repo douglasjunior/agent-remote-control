@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { spawn } from 'node:child_process';
 
+import { withoutHostSecrets } from '../../agent/utils/agent-env.util.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 
 
@@ -16,7 +17,7 @@ export class ShellProjectSetupAdapter implements IProjectSetupPort {
         shell: true,
         stdio: ['ignore', 'pipe', 'pipe'],
         timeout: SETUP_TIMEOUT_MS,
-        env: { ...process.env, CI: 'true' },
+        env: { ...withoutHostSecrets(), CI: 'true' },
       });
       let output = '';
       const collect = (chunk: Buffer) => {

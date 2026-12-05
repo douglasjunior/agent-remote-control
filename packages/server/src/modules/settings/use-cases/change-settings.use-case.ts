@@ -21,6 +21,8 @@ export type SettingsChangeResult = { readonly ok: true } | { readonly ok: false;
 export type SettingsChangeContext = {
   /** The page's origin when it is another origin than the server's, which `WEB_ALLOWED_ORIGINS` lets in. */
   readonly crossOrigin?: string;
+  /** The person reaches the server from another device of the network, not from this machine or over remote access. */
+  readonly fromNetwork?: boolean;
   /** The port the server listens on now, which is not free because this server holds it. */
   readonly listeningPort?: number;
 };
@@ -85,12 +87,16 @@ export class ChangeSettingsUseCase {
       return reset.includes(key) ? this.runtime.fallback(key).value : this.runtime.get(key);
     };
     const touched = (key: SettingKey) => Object.hasOwn(parsed, key) || reset.includes(key);
-    if (touched('WEB_ENABLED') && !next('WEB_ENABLED') && !(next('DISCORD_ENABLED') && next('DISCORD_BOT_TOKEN'))) {
-      return 'WEB_ENABLED: turning the web interface off would leave no way in. Set up the Discord bot first';
+    const wayIn: SettingKey[] = ['WEB_ENABLED', 'DISCORD_ENABLED', 'DISCORD_BOT_TOKEN'];
+    if (wayIn.some(touched) && !next('WEB_ENABLED') && !(next('DISCORD_ENABLED') && next('DISCORD_BOT_TOKEN'))) {
+      return 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them';
+    }
+    if (touched('HOST') && next('HOST') === '127.0.0.1' && context.fromNetwork) {
+      return 'HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server';
     }
     if (touched('WEB_ALLOWED_ORIGINS') && context.crossOrigin) {
-      const origins = next('WEB_ALLOWED_ORIGINS').split(',').map(origin => origin.trim().replace(/\/+$/, ''));
-      if (!origins.includes(context.crossOrigin)) {
+      const origins = next('WEB_ALLOWED_ORIGINS').split(',').map(origin => this.origin(origin));
+      if (!origins.includes(this.origin(context.crossOrigin))) {
         return `WEB_ALLOWED_ORIGINS: keep ${context.crossOrigin}, the origin of this page, or it could not reach the server again`;
       }
     }
@@ -105,6 +111,15 @@ export class ChangeSettingsUseCase {
       }
     }
     return undefined;
+  }
+
+  /** The origin as `new URL` writes it, so case and a trailing slash do not matter. */
+  private origin(text: string): string {
+    try {
+      return new URL(text.trim()).origin;
+    } catch {
+      return text.trim();
+    }
   }
 
   private isKey(key: string): key is SettingKey {

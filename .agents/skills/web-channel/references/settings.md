@@ -20,7 +20,8 @@ language.
 - A change or a reset of an `envOnly` setting is refused
   (`X can only be set with its environment variable`). Each change answers its requester alone with `settings.result { requestId }`:
   `ok: false` with `error` when refused (`Unknown setting: X`, `X: <schema message>`, or a lock-out refusal of
-  `ChangeSettingsUseCase`, which gets the connection's `crossOrigin` and the port the server listens on), or `ok: true` once saved, after
+  `ChangeSettingsUseCase`, which gets the connection's `crossOrigin` and `fromNetwork` — a WebSocket peer that is not
+  loopback — and the port the server listens on), or `ok: true` once saved, after
   the `settings` broadcast to every connection, the requester included, so the requester holds the new values when it
   learns the save went through.
 - `settings.discord.test { token?, guildId? }` answers the requester with `settings.discord.test.result`

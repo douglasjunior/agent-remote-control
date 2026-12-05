@@ -17,6 +17,18 @@ const HOST_ONLY_ENV_VARS = new Set([
 
 const HOST_ONLY_ENV_PREFIX = 'npm_';
 
+/** The host's credentials, which no child process needs. */
+const HOST_SECRET_ENV_VARS = ['DISCORD_BOT_TOKEN', 'WEB_ACCESS_TOKEN'];
+
+/** The server's environment without the host's credentials, for the commands it runs in a project. */
+export function withoutHostSecrets(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const result = { ...env };
+  for (const key of HOST_SECRET_ENV_VARS) {
+    delete result[key];
+  }
+  return result;
+}
+
 /**
  * Environment for an agent CLI subprocess without the host application's credentials and
  * directory, with `PWD` pointing at the subprocess `cwd`.

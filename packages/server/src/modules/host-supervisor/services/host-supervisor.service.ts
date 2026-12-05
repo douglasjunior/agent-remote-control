@@ -1,8 +1,7 @@
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
 import { SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
-import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
 import { ChangeSettingsUseCase } from '../../settings/use-cases/change-settings.use-case.js';
 import type { IServerRestartPort } from '../ports/server-restart.port.js';
 import { ISupervisorPort } from '../ports/supervisor.port.js';
@@ -10,9 +9,15 @@ import { ISupervisorPort } from '../ports/supervisor.port.js';
 
 type Lifecycle = { readonly close: () => Promise<void>; readonly exit: (code: number) => void };
 
+/**
+ * The exit code of a restart in a container: not 0, so a restart policy of `on-failure` starts the container again as
+ * `always` and `unless-stopped` do.
+ */
+export const CONTAINER_RESTART_EXIT_CODE = 75;
+
 /** What the server does at the app's request, and what it tells the app about its own start and settings. */
 @Injectable()
-export class HostSupervisorService implements IServerRestartPort, OnApplicationBootstrap, OnModuleDestroy {
+export class HostSupervisorService implements IServerRestartPort, OnModuleDestroy {
   private readonly logger = new Logger(HostSupervisorService.name);
   private readonly unsubscribes: (() => void)[] = [];
   private lifecycle?: Lifecycle;
@@ -21,22 +26,13 @@ export class HostSupervisorService implements IServerRestartPort, OnApplicationB
   constructor(
     @Inject(ISupervisorPort) private readonly supervisor: ISupervisorPort,
     private readonly changeSettings: ChangeSettingsUseCase,
-    @Inject(ISettingsChangeNotifierPort) private readonly settingsChanges: ISettingsChangeNotifierPort,
     private readonly environment: ServerEnvironmentService,
   ) {}
 
-  /** Tells the app when a setting that applies on restart was saved, so it restarts the server with it. */
-  onApplicationBootstrap(): void {
-    this.unsubscribes.push(this.settingsChanges.onChange((keys) => {
-      if (keys.some(key => SETTINGS_CATALOG[key].apply === 'restart')) {
-        this.supervisor.send({ type: 'restart' });
-      }
-    }));
-  }
-
   /**
    * Listens to the app: `shutdown` closes the application, so the Nest shutdown hooks stop previews and agent
-   * processes, then exits with code 0 (1 when closing fails); `setting` saves a value as the settings page would.
+   * processes, then exits with code 0 (1 when closing fails); `setting` saves a value as the settings page would, and
+   * asks for a restart when the value applies on restart, as the port the app picks after `portInUse`.
    * Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.
    */
   bindLifecycle(close: () => Promise<void>, exit: (code: number) => void): void {
@@ -49,6 +45,8 @@ export class HostSupervisorService implements IServerRestartPort, OnApplicationB
       const result = await this.changeSettings.execute({ values: { [message.key]: message.value } }, { listeningPort: this.environment.port() });
       if (!result.ok) {
         this.logger.warn(`supervisor_setting_refused: ${result.error}`);
+      } else if (SETTINGS_CATALOG[message.key as keyof typeof SETTINGS_CATALOG]?.apply === 'restart') {
+        this.supervisor.send({ type: 'restart' });
       }
     }));
   }
@@ -79,7 +77,7 @@ export class HostSupervisorService implements IServerRestartPort, OnApplicationB
     if (!this.canRestart() || !this.lifecycle) {
       return false;
     }
-    await this.stop('Restarting at the user\'s request');
+    await this.stop('Restarting at the user\'s request', CONTAINER_RESTART_EXIT_CODE);
     return true;
   }
 
@@ -89,7 +87,7 @@ export class HostSupervisorService implements IServerRestartPort, OnApplicationB
     }
   }
 
-  private async stop(reason: string): Promise<void> {
+  private async stop(reason: string, code = 0): Promise<void> {
     if (this.stopping || !this.lifecycle) {
       return;
     }
@@ -97,7 +95,7 @@ export class HostSupervisorService implements IServerRestartPort, OnApplicationB
     this.logger.log(reason);
     try {
       await this.lifecycle.close();
-      this.lifecycle.exit(0);
+      this.lifecycle.exit(code);
     } catch (error) {
       this.logger.error(`shutdown_failed: ${error instanceof Error ? error.message : String(error)}`);
       this.lifecycle.exit(1);

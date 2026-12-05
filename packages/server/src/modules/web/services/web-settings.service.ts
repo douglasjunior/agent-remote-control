@@ -91,7 +91,7 @@ export class WebSettingsService {
   }
 
   private context(connection: IClientConnection | undefined) {
-    return { crossOrigin: connection?.crossOrigin, listeningPort: this.environment.port() };
+    return { crossOrigin: connection?.crossOrigin, fromNetwork: connection?.fromNetwork, listeningPort: this.environment.port() };
   }
 
   private async publish(): Promise<void> {
