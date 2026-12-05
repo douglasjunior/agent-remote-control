@@ -193,10 +193,6 @@ A NestJS server runs the agent CLIs over the [Agent Client Protocol](https://age
 
 Contributions are very welcome, from bug reports and ideas to new agents and new channels. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md), fork the repository and open a pull request with [Conventional Commits](https://www.conventionalcommits.org/) in English. Found a bug or have an idea? [Open an issue](https://github.com/douglasjunior/agent-remote-control/issues).
 
-## 🙏 Credits
-
-Built on the [Agent Client Protocol](https://agentclientprotocol.com), [NestJS](https://nestjs.com/), [Electron](https://www.electronjs.org/), [React](https://react.dev/) and the agent CLIs of their vendors.
-
 ## ⭐ Star History
 
 If Agent Remote Control saves you a trip to the desk, consider giving it a star. It helps other people find the project.
