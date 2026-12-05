@@ -22,7 +22,13 @@ type DeviceRecord = {
   readonly unusableGpu: string | null;
 };
 
-type NvidiaProbe = { readonly name: string; readonly memoryMb: number | undefined; readonly driver: string };
+type NvidiaGpu = { readonly name: string; readonly memoryMb: number | undefined };
+
+/** The GPUs `nvidia-smi` lists, in the order of its indexes, and the driver they share. */
+type NvidiaProbe = { readonly gpus: readonly [NvidiaGpu, ...NvidiaGpu[]]; readonly driver: string };
+
+/** `nvidia-smi` answers at once; a driver that hangs must not hold the setup. */
+const NVIDIA_SMI_TIMEOUT_MS = 10_000;
 
 const EMPTY_RECORD: DeviceRecord = { fingerprint: '', device: null, nvidia: null, unusableGpu: null };
 
@@ -104,13 +110,13 @@ export class SpeechDeviceService {
   }
 
   /** True when no warm-up has run or the driver changed since the last one. */
-  async needsWarmUp(): Promise<boolean> {
-    return this.record.device === null || (await this.fingerprint()) !== this.record.fingerprint;
+  async needsWarmUp(signal?: AbortSignal): Promise<boolean> {
+    return this.record.device === null || (await this.fingerprint(signal)) !== this.record.fingerprint;
   }
 
   /** Called before a warm-up: a changed driver gives a GPU that failed another chance. */
-  async prepare(): Promise<void> {
-    const fingerprint = await this.fingerprint();
+  async prepare(signal?: AbortSignal): Promise<void> {
+    const fingerprint = await this.fingerprint(signal);
     if (fingerprint !== this.record.fingerprint) {
       await this.save({ ...this.record, fingerprint, unusableGpu: null });
     }
@@ -124,17 +130,17 @@ export class SpeechDeviceService {
     await this.save({
       ...this.record,
       device,
-      nvidia: nvidia?.name ?? names.cuda.concat(names.vulkan).find(name => /nvidia/i.test(name)) ?? null,
+      nvidia: nvidia?.gpus[0].name ?? names.cuda.concat(names.vulkan).find(name => /nvidia/i.test(name)) ?? null,
     });
     return device;
   }
 
-  /** Records the GPU the output of a failed run names as unusable until the driver changes. */
+  /** Records the GPU the output of a failed run names as unusable until the driver changes; the device is the CPU from then on. */
   async markGpuUnusable(output: string): Promise<void> {
     const names = this.gpuNames(output);
     const used = this.deviceOf(output, names, this.probe);
-    const name = used.kind === 'vulkan' || used.kind === 'cuda' ? used.name : this.probe?.name ?? names.cuda[0] ?? names.vulkan[0] ?? 'the GPU';
-    await this.save({ ...this.record, unusableGpu: name });
+    const name = used.kind === 'vulkan' || used.kind === 'cuda' ? used.name : this.probe?.gpus[0].name ?? names.cuda[0] ?? names.vulkan[0] ?? 'the GPU';
+    await this.save({ ...this.record, unusableGpu: name, device: { kind: 'cpu' } });
   }
 
   /** Called when the speech folder is deleted. */
@@ -167,23 +173,34 @@ export class SpeechDeviceService {
     }
   }
 
-  private async fingerprint(): Promise<string> {
-    this.probe = await this.probeNvidia();
+  private async fingerprint(signal?: AbortSignal): Promise<string> {
+    this.probe = await this.probeNvidia(signal);
     return `${release()}|${this.probe?.driver ?? ''}`;
   }
 
   /** `nvidia-smi` is the one tool that names an NVIDIA GPU, its memory and its driver whatever backend whisper.cpp uses. */
-  private async probeNvidia(): Promise<NvidiaProbe | null> {
-    const result = await this.processRunner.run('nvidia-smi', [
-      '--query-gpu=name,memory.total,driver_version',
-      '--format=csv,noheader,nounits',
-    ]);
-    const [name, memory, driver] = (result.output.split(/\r?\n/)[0] ?? '').split(',').map(part => part.trim());
-    if (result.exitCode !== 0 || !name || !driver) {
+  private async probeNvidia(signal?: AbortSignal): Promise<NvidiaProbe | null> {
+    const timeout = AbortSignal.timeout(NVIDIA_SMI_TIMEOUT_MS);
+    const result = await this.processRunner.run(
+      'nvidia-smi',
+      ['--query-gpu=name,memory.total,driver_version', '--format=csv,noheader,nounits'],
+      { signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
+    );
+    if (result.exitCode !== 0) {
       return null;
     }
-    const memoryMb = Number.parseInt(memory ?? '', 10);
-    return { name, memoryMb: memoryMb > 0 ? memoryMb : undefined, driver };
+    const gpus: NvidiaGpu[] = [];
+    let driver = '';
+    for (const line of result.output.split(/\r?\n/)) {
+      const [name, memory, version] = line.split(',').map(part => part.trim());
+      if (name && version) {
+        const memoryMb = Number.parseInt(memory ?? '', 10);
+        gpus.push({ name, memoryMb: memoryMb > 0 ? memoryMb : undefined });
+        driver ||= version;
+      }
+    }
+    const [first, ...others] = gpus;
+    return first ? { gpus: [first, ...others], driver } : null;
   }
 
   /** The names of the Vulkan and CUDA devices whisper.cpp lists, in the order of their numbers. */
@@ -213,19 +230,25 @@ export class SpeechDeviceService {
         return { kind: 'metal' };
       case 'Vulkan': {
         const name = names.vulkan[Number(number)] ?? 'Vulkan GPU';
-        return { kind: 'vulkan', name, ...this.memoryOf(name, nvidia) };
+        return { kind: 'vulkan', name, ...this.memoryOf(name, undefined, nvidia) };
       }
       case 'CUDA': {
-        const name = names.cuda[Number(number)] ?? nvidia?.name ?? 'NVIDIA GPU';
-        return { kind: 'cuda', name, ...this.memoryOf(name, nvidia) };
+        const index = Number(number);
+        const name = names.cuda[index] ?? nvidia?.gpus[index]?.name ?? nvidia?.gpus[0].name ?? 'NVIDIA GPU';
+        return { kind: 'cuda', name, ...this.memoryOf(name, index, nvidia) };
       }
       default:
         return { kind: 'cpu' };
     }
   }
 
-  /** GPU memory is not in whisper.cpp's output; `nvidia-smi` gives it for an NVIDIA GPU. */
-  private memoryOf(name: string, nvidia: NvidiaProbe | null): { memoryMb?: number } {
-    return nvidia?.memoryMb !== undefined && /nvidia/i.test(name) ? { memoryMb: nvidia.memoryMb } : {};
+  /**
+   * GPU memory is not in whisper.cpp's output; `nvidia-smi` gives it for the NVIDIA GPU of the same name, or for the CUDA
+   * device of the same index when no name matches. The memory of another vendor's GPU stays unknown.
+   */
+  private memoryOf(name: string, cudaIndex: number | undefined, nvidia: NvidiaProbe | null): { memoryMb?: number } {
+    const gpu = nvidia?.gpus.find(candidate => candidate.name.toLowerCase() === name.toLowerCase())
+      ?? (cudaIndex === undefined ? undefined : nvidia?.gpus[cudaIndex]);
+    return gpu?.memoryMb === undefined ? {} : { memoryMb: gpu.memoryMb };
   }
 }

@@ -56,6 +56,14 @@ describe('HttpSpeechDownloaderAdapter', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it('should not download with a signal that has already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(adapter.download(`${base}/file.bin`, join(root, 'file.part'), { signal: controller.signal, onProgress: () => undefined }))
+      .rejects.not.toBeInstanceOf(SpeechSetupError);
+  });
+
   describe('addresses', () => {
     it('should refuse an address that is not https', async () => {
       const secure = new HttpSpeechDownloaderAdapter();

@@ -33,7 +33,9 @@ export class RemoveSpeechToolsUseCase {
       await this.installation.exclusively(async () => {
         await this.lock.assertUnlocked();
         const model = this.parts.downloadedModelFile();
-        for (const path of [this.parts.speechDirectory(), model, `${model}.part`, this.parts.encoderDirectory()]) {
+        const encoder = this.parts.encoderDirectory();
+        const partials = [model, `${encoder}.zip`].flatMap(file => [`${file}.part`, `${file}.part.etag`]);
+        for (const path of [this.parts.speechDirectory(), model, encoder, ...partials]) {
           await this.files.remove(path);
         }
         this.devices.forget();

@@ -59,7 +59,7 @@ export class WarmUpSpeechUseCase {
 
   /** Rejects with a `SpeechWarmUpError` when speech recognition does not run, and with the signal's reason when it aborts. */
   async execute(signal: AbortSignal): Promise<void> {
-    await this.devices.prepare();
+    await this.devices.prepare(signal);
     const sample = this.fileSystem.joinPath(tmpdir(), `arc-warmup-${randomUUID()}.wav`);
     await this.files.writeFile(sample, silentWav());
     try {

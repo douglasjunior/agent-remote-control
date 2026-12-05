@@ -174,7 +174,7 @@ export class InstallSpeechToolsUseCase {
       await this.install(item.part, model, signal, fraction => this.report(item.part, (base + item.bytes * fraction) / total));
       done += item.bytes;
     }
-    if (plan.length > 0 || (await this.devices.needsWarmUp())) {
+    if (plan.length > 0 || (await this.devices.needsWarmUp(signal))) {
       this.report('warmup', 1);
       await this.warmUp.execute(signal);
     }
@@ -258,6 +258,7 @@ export class InstallSpeechToolsUseCase {
     const unpacked = this.fileSystem.joinPath(this.parts.speechDirectory(), `.unpack-${randomUUID()}`);
     try {
       await this.unpack(archivePath, unpacked, signal);
+      await this.lock.assertUnlocked(signal);
       await this.replace(this.fileSystem.joinPath(unpacked, 'bin'), this.parts.binDirectory());
     } finally {
       await this.files.remove(unpacked);
@@ -268,7 +269,12 @@ export class InstallSpeechToolsUseCase {
     }
   }
 
-  /** The CUDA archive holds the backend and the CUDA runtime, which go beside the files of the tools archive. */
+  /**
+   * The CUDA archive holds the backend and the CUDA runtime, which go beside the files of the tools archive. The backend
+   * file is what `SpeechDeviceService.cuda()` looks for, so it is moved last: an interrupted move never reports the backend
+   * installed without its runtime. Replacing the tools archive swaps `bin/` as a whole and so removes these files; the
+   * device service then offers CUDA again.
+   */
   private async installCuda(signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
     const archive = this.catalog.cudaArchive()!;
     const archivePath = this.partPath('cuda', '');
@@ -278,7 +284,17 @@ export class InstallSpeechToolsUseCase {
     const unpacked = this.fileSystem.joinPath(this.parts.speechDirectory(), `.unpack-${randomUUID()}`);
     try {
       await this.unpack(archivePath, unpacked, signal);
-      await this.files.moveContents(this.fileSystem.joinPath(unpacked, 'bin'), this.parts.binDirectory());
+      const bin = this.fileSystem.joinPath(unpacked, 'bin');
+      const backend = this.catalog.cudaBackendFile()!;
+      const last = this.fileSystem.joinPath(unpacked, 'backend');
+      if (!this.files.exists(this.fileSystem.joinPath(bin, backend))) {
+        throw new SpeechSetupError('The downloaded NVIDIA GPU files were incomplete. Try again.');
+      }
+      await this.files.ensureDirectory(last);
+      await this.files.rename(this.fileSystem.joinPath(bin, backend), this.fileSystem.joinPath(last, backend));
+      await this.lock.assertUnlocked(signal);
+      await this.files.moveContents(bin, this.parts.binDirectory());
+      await this.files.moveContents(last, this.parts.binDirectory());
     } finally {
       await this.files.remove(unpacked);
       await this.files.remove(archivePath);

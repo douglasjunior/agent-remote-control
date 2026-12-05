@@ -66,7 +66,16 @@ describe('UserPathService', () => {
       'c:\\windows\\system32\\',
       'C:\\Users\\Zoë\\bin',
       'c:\\tools',
+      join('/home/me', '.local', 'bin'),
     ]);
+  });
+
+  it('should add ~/.local/bin once on Windows, whatever the case of the folder the PATH already lists', async () => {
+    rs.stubEnv('PATH', '');
+
+    await create(new StubUserPathSource([`${join('/HOME/me', '.local', 'bin')}${'\\'}`], true)).refresh();
+
+    expect(process.env.PATH?.split(';')).toEqual([`${join('/HOME/me', '.local', 'bin')}\\`]);
   });
 
   it('should share one read between calls made while it runs', async () => {

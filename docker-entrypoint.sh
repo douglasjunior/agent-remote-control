@@ -3,6 +3,11 @@
 # copilot, cursor, antigravity, opencode) into ~/.local, then starts the application. An already
 # available CLI is kept unless ARC_AGENTS_UPDATE=true. It also installs speech recognition (the model)
 # when STT_PROVIDER is whisper-cpp.
+#
+# Trust: each vendor's installer (claude.ai/install.sh, cursor.com/install, antigravity.google/cli/install.sh) is piped
+# into bash, and the npm packages are the latest of their registry, with no version or checksum pinned. The container
+# trusts those vendors and registries the same way a person who installs the CLI by hand does; the CLIs then run with
+# the credentials mounted into the container.
 
 install_agent() {
   binary="$1"

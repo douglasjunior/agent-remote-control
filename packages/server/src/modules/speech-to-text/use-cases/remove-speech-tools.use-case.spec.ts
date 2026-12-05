@@ -57,8 +57,11 @@ describe('RemoveSpeechToolsUseCase', () => {
     expect(files.removed).toEqual([
       '/data/speech',
       '/data/models/ggml-small.bin',
-      '/data/models/ggml-small.bin.part',
       '/data/models/ggml-small-encoder.mlmodelc',
+      '/data/models/ggml-small.bin.part',
+      '/data/models/ggml-small.bin.part.etag',
+      '/data/models/ggml-small-encoder.mlmodelc.zip.part',
+      '/data/models/ggml-small-encoder.mlmodelc.zip.part.etag',
     ]);
   });
 

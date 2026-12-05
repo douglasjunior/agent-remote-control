@@ -11,14 +11,22 @@ import { SpeechDeviceService } from '../services/speech-device.service.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 
 
+/** Lines whisper.cpp and ggml print when a GPU backend fails, as opposed to a bad file, a timeout or too little memory for concurrent runs. */
+const GPU_FAILURE = /ggml_(?:metal|vulkan|cuda)\w*:.*(?:error|fail)|CUDA error|ggml_backend\w*:.*(?:error|fail)|vk::\w*Error|failed to (?:initialize|create|allocate).*(?:Metal|Vulkan|CUDA)|MTLCommandBuffer.*(?:error|fail)/i;
+
+/** A failure that the CPU run rescues but whose output names no GPU error blames the GPU only when it repeats this many times in a row. */
+const GPU_STRIKES = 2;
+
 /**
  * Transcription with the whisper.cpp `whisper-cli` binary; ffmpeg converts any input to 16 kHz mono WAV. The
  * binaries come from `SpeechPartsService`, and the adapter is enabled once the setup is `ready`. With `STT_DEVICE` at
- * `auto`, a run that fails on the GPU is repeated on the CPU, and that GPU is recorded as unusable until the driver
- * changes.
+ * `auto`, a failed run is repeated on the CPU, and the GPU is recorded as unusable until the driver changes when the
+ * output names a GPU error or the same kind of failure repeats; a timeout never blames it.
  */
 @Injectable()
 export class WhisperCppAdapter implements ISpeechToTextPort {
+  private unexplainedFailures = 0;
+
   constructor(
     @Inject(IProcessRunnerPort) private readonly processRunner: IProcessRunnerPort,
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
@@ -57,29 +65,35 @@ export class WhisperCppAdapter implements ISpeechToTextPort {
   private async transcribeWith(args: readonly string[]): Promise<void> {
     const command = this.whisperBin();
     const cpuOnly = this.devices.cpuOnly();
-    const result = await this.execute(command, cpuOnly ? [...args, '-ng'] : args);
-    if (result.exitCode === 0) {
+    const first = await this.execute(command, cpuOnly ? [...args, '-ng'] : args);
+    if (first.result.exitCode === 0) {
+      this.unexplainedFailures = 0;
       return;
     }
-    if (cpuOnly || this.settings.get('STT_DEVICE') !== 'auto' || !this.devices.mayHaveUsedGpu()) {
-      throw this.failure(command, result);
+    if (first.timedOut || cpuOnly || this.settings.get('STT_DEVICE') !== 'auto' || !this.devices.mayHaveUsedGpu()) {
+      throw this.failure(command, first.result);
     }
     const retry = await this.execute(command, [...args, '-ng']);
-    if (retry.exitCode !== 0) {
-      throw this.failure(command, retry);
+    if (retry.result.exitCode !== 0) {
+      throw this.failure(command, retry.result);
     }
-    await this.devices.markGpuUnusable(result.output);
+    if (GPU_FAILURE.test(first.result.output) || ++this.unexplainedFailures >= GPU_STRIKES) {
+      this.unexplainedFailures = 0;
+      await this.devices.markGpuUnusable(first.result.output);
+    }
   }
 
   private async run(command: string, args: readonly string[]): Promise<void> {
-    const result = await this.execute(command, args);
+    const { result } = await this.execute(command, args);
     if (result.exitCode !== 0) {
       throw this.failure(command, result);
     }
   }
 
-  private execute(command: string, args: readonly string[]): Promise<ProcessRunResult> {
-    return this.processRunner.run(command, args, { signal: AbortSignal.timeout(this.timeoutMs()) });
+  private async execute(command: string, args: readonly string[]): Promise<{ result: ProcessRunResult; timedOut: boolean }> {
+    const signal = AbortSignal.timeout(this.timeoutMs());
+    const result = await this.processRunner.run(command, args, { signal });
+    return { result, timedOut: signal.aborted };
   }
 
   private failure(command: string, result: ProcessRunResult): Error {

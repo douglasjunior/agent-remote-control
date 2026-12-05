@@ -58,6 +58,32 @@ describe('SpeechDeviceService', () => {
       await expect(devices.recordRun('whisper_backend_init_gpu: using CUDA0 backend')).resolves.toEqual({ kind: 'cuda', name: 'NVIDIA GeForce RTX 3060', memoryMb: 12288 });
     });
 
+    it('should take the memory of the NVIDIA GPU of the same name when nvidia-smi lists several', async () => {
+      const { devices } = speechDevicesOf({ nvidia: `NVIDIA Tesla T4, 16384, 552.22\n${RTX}` });
+      await devices.prepare();
+
+      await expect(devices.recordRun(WHISPER_OUTPUT_CUDA)).resolves.toEqual({ kind: 'cuda', name: 'NVIDIA GeForce RTX 3060', memoryMb: 12288 });
+    });
+
+    it('should take the memory of the nvidia-smi entry with the CUDA index when no name matches', async () => {
+      const { devices } = speechDevicesOf({ nvidia: 'NVIDIA Tesla T4, 16384, 552.22' });
+      await devices.prepare();
+
+      await expect(devices.recordRun(WHISPER_OUTPUT_CUDA)).resolves.toEqual({ kind: 'cuda', name: 'NVIDIA GeForce RTX 3060', memoryMb: 16384 });
+    });
+
+    it('should not wait for nvidia-smi longer than its timeout, and stop with the signal of the caller', async () => {
+      const { devices, runner } = speechDevicesOf({ nvidia: RTX });
+      const controller = new AbortController();
+
+      await devices.prepare();
+      await devices.prepare(controller.signal);
+      controller.abort();
+
+      expect(runner.runs[0]!.signal!.aborted).toBe(false);
+      expect(runner.runs[1]!.signal!.aborted).toBe(true);
+    });
+
     it('should not claim memory for a GPU of another vendor', async () => {
       const { devices } = speechDevicesOf({ nvidia: RTX });
       await devices.prepare();

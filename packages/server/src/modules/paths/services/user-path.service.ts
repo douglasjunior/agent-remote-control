@@ -58,11 +58,12 @@ export class UserPathService implements IUserPathPort {
   }
 
   /**
-   * The native Claude Code installer and the Cursor and Antigravity scripts install into `~/.local/bin`, which a login
-   * shell does not always list. It comes last, so a CLI the user put earlier on the `PATH` still wins.
+   * The native Claude Code installer (`claude.exe` on Windows too) and the Cursor and Antigravity scripts install into
+   * `~/.local/bin`, which neither a login shell nor the Windows `PATH` always lists. It comes last, so a CLI the user put
+   * earlier on the `PATH` still wins.
    */
   private userBin(): string[] {
-    return this.source.windows ? [] : [join(homedir(), '.local', 'bin')];
+    return [join(homedir(), '.local', 'bin')];
   }
 
   private split(path: string | null | undefined, separator: string): string[] {

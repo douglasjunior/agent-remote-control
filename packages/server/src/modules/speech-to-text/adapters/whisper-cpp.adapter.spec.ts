@@ -15,6 +15,9 @@ import { WHISPER_OUTPUT_CPU, WHISPER_OUTPUT_VULKAN } from '../testing/whisper-ou
 import { WhisperCppAdapter } from './whisper-cpp.adapter.js';
 
 
+/** A run that waits until its timeout aborts it. */
+const STALLED: ProcessRunResult = { exitCode: -1, output: '' };
+
 describe('WhisperCppAdapter', () => {
   let runs: { command: string; args: readonly string[]; signal?: AbortSignal }[];
   let results: ProcessRunResult[];
@@ -36,6 +39,11 @@ describe('WhisperCppAdapter', () => {
     const runner = {
       run: async (command: string, args: readonly string[], options?: { signal?: AbortSignal }) => {
         runs.push({ command, args, signal: options?.signal });
+        if (results[0] === STALLED) {
+          results.shift();
+          await new Promise(resolve => options!.signal!.addEventListener('abort', resolve, { once: true }));
+          return { exitCode: 1, output: 'The operation was aborted' };
+        }
         return results.shift() ?? { exitCode: 0, output: '' };
       },
     } as unknown as IProcessRunnerPort;
@@ -116,7 +124,9 @@ describe('WhisperCppAdapter', () => {
   });
 
   describe('the device', () => {
-    const FAILED_ON_GPU: ProcessRunResult = { exitCode: 1, output: WHISPER_OUTPUT_VULKAN };
+    const FAILED_ON_GPU: ProcessRunResult = { exitCode: 1, output: `${WHISPER_OUTPUT_VULKAN}\nggml_vulkan: Failed to allocate buffer` };
+    const FAILED_NEUTRALLY: ProcessRunResult = { exitCode: 1, output: WHISPER_OUTPUT_VULKAN };
+    const rescued: ProcessRunResult = { exitCode: 0, output: '' };
     const converted: ProcessRunResult = { exitCode: 0, output: '' };
 
     it('should stay off the GPU with -ng when the setting says cpu', async () => {
@@ -144,6 +154,38 @@ describe('WhisperCppAdapter', () => {
       await adapter.transcribe('/tmp/b.mp3');
       expect(runs.at(-1)!.args).toContain('-ng');
       expect(runs).toHaveLength(5);
+    });
+
+    it('should blame the GPU for a failure the CPU rescues only when it happens twice in a row', async () => {
+      results = [converted, FAILED_NEUTRALLY, rescued];
+      await adapter.transcribe('/tmp/a.mp3');
+      expect(harness.devices.unusableGpu()).toBeNull();
+
+      results = [converted, FAILED_NEUTRALLY, rescued];
+      await adapter.transcribe('/tmp/b.mp3');
+
+      expect(harness.devices.unusableGpu()).toBe('NVIDIA GeForce RTX 3060');
+      expect(harness.devices.current()).toEqual({ kind: 'cpu' });
+    });
+
+    it('should forget an unexplained failure once the GPU runs well again', async () => {
+      results = [converted, FAILED_NEUTRALLY, rescued, converted, rescued, converted, FAILED_NEUTRALLY, rescued];
+
+      await adapter.transcribe('/tmp/a.mp3');
+      await adapter.transcribe('/tmp/b.mp3');
+      await adapter.transcribe('/tmp/c.mp3');
+
+      expect(harness.devices.unusableGpu()).toBeNull();
+    });
+
+    it('should neither retry nor blame the GPU when the run times out', async () => {
+      settings.set('STT_TIMEOUT_MS', 1);
+      results = [converted, STALLED];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).rejects.toThrow('whisper-cli failed (exit 1)');
+
+      expect(runs).toHaveLength(2);
+      expect(harness.devices.unusableGpu()).toBeNull();
     });
 
     it('should fail with the output of the second run when the CPU fails too', async () => {

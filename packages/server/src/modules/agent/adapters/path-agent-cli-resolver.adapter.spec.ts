@@ -151,8 +151,15 @@ describe('PathAgentCliResolverAdapter', () => {
   describe('codex', () => {
     it('should take CODEX_PATH first', () => {
       fileSystem.addBinary('codex', '/usr/bin/codex');
+      fileSystem.readableFiles.add('/opt/codex/bin/codex');
 
       expect(resolve('codex', '/opt/codex/bin/codex')).toBe('/opt/codex/bin/codex');
+    });
+
+    it('should fall back to the PATH when the CODEX_PATH file does not exist', () => {
+      fileSystem.addBinary('codex', '/usr/bin/codex');
+
+      expect(resolve('codex', '/opt/missing/codex')).toBe('/usr/bin/codex');
     });
 
     it('should take the PATH second, keeping an npm .cmd shim as it is', () => {

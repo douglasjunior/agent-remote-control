@@ -18,6 +18,7 @@ const WINDOWS_EXECUTABLE_SIGNATURE = [0x4d, 0x5a];
 /**
  * Finds each agent's CLI on the `PATH`. The Claude Agent SDK inside the Claude Code bridge runs the path it gets
  * directly, without a shell, so for `claude` the path is the one that can run: an npm shim gives way to its target.
+ * The Codex bridge spawns `CODEX_PATH` with a shell on Windows, so a `codex.cmd` shim is used as it is.
  */
 @Injectable()
 export class PathAgentCliResolverAdapter implements IAgentCliResolverPort {
@@ -31,7 +32,7 @@ export class PathAgentCliResolverAdapter implements IAgentCliResolverPort {
       return this.resolveClaude();
     }
     const codexPath = agentId === 'codex' ? this.settings.get('CODEX_PATH') : '';
-    if (codexPath) {
+    if (codexPath && this.fileSystem.isReadableFile(codexPath)) {
       return codexPath;
     }
     for (const binary of AGENT_CLIS[agentId]?.binaries ?? []) {

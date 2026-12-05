@@ -198,7 +198,7 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 
 - `IAgentCliResolverPort.resolve(agentId): string | null` (`ports/agent-cli-resolver.port.ts`, `PathAgentCliResolverAdapter`)
   is synchronous, with synchronous reads of a few bytes (`IFileSystemPort.readFileStart`, `readTextSync`), so
-  `IAgentPortFactory` keeps its signatures. For `codex` the `CODEX_PATH` setting wins over the `PATH`; for `claude` it
+  `IAgentPortFactory` keeps its signatures. For `codex` the `CODEX_PATH` setting wins over the `PATH` when that file is readable (a path that does not exist falls through to the `PATH` lookup); for `claude` it
   applies the Claude Code rule below; every other agent takes the first of its `AGENT_CLIS` binaries that
   `resolveInPath` finds. `StubAgentCliResolver` is the test double.
 - **Claude Code rule**: not on the `PATH` → not installed. A `.exe` counts only when its first two bytes are `MZ`,
@@ -206,6 +206,11 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   is replaced by its target, the last quoted `"%dp0%\…"` or `"%~dp0\…"` path, followed through at most three shims
   (yarn); the final target must be a readable `.exe` that passes the `MZ` check, or a `.js`. Anything else is not
   installed. Any other path is used as it is.
+- **Codex on Windows keeps its `.cmd` shim.** `@agentclientprotocol/codex-acp` 2.5.0 spawns `CODEX_PATH` with
+  `spawn(codexPath, args, { shell: process.platform === "win32" })` (`dist/index.js`, next to
+  `const codexPath = process.env["CODEX_PATH"] ?? "codex"`), so a `codex.cmd` runs through `cmd.exe`; only the Claude
+  Agent SDK runs its path without a shell, which is why only `claude` follows a shim to its target. Re-check this line when
+  the bridge is upgraded.
 - `AbstractAcpAdapter` receives the resolver. `requireCli()` returns the path or throws `AgentCliMissingError` (in
   `ports/agent.port.ts`) with the display name: "Claude Code is not installed on this computer. Install it, then press
   Check again in Settings › Agents." `spawnAgentProcess()` calls it before spawning and `connect()` passes the error
@@ -215,7 +220,11 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   quota probes run the resolved Codex path, and `claude -p /usage` by name.
 - `NodeProcessRunnerAdapter` spawns through `cross-spawn` on Windows, so an npm `.cmd` shim runs with its arguments
   quoted for `cmd.exe` (Node.js refuses a `.cmd` without a shell). This covers every CLI spawn, the login and probe
-  spawns of `cli-agent-auth.adapter.ts` included.
+  spawns of `cli-agent-auth.adapter.ts` included. Quoting for `cmd.exe` cannot make arbitrary text safe, so **the
+  arguments of a CLI spawn never carry user data**: prompts, attachments and file contents travel over stdin or ACP, and
+  the arguments are constants (`['--acp', '--stdio']`, `['app-server']`, the login and probe arguments of the provider
+  table). No call site passes user text as an argument to a CLI; the one command built from user text, `/shell`, runs
+  `sh -c <command>` on purpose.
 - `ListAgentAvailabilityUseCase.execute({ refresh })` awaits `IUserPathPort.refresh()` first when asked, and returns
   `{ agentId, displayName, installed, instructionsUrl }` for every agent of `listAgents()`; the path stays on the
   server. `AGENT_INSTALL_INSTRUCTIONS` (`constants/agent-install-instructions.constant.ts`) holds each vendor's install

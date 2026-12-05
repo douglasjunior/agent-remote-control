@@ -32,7 +32,7 @@ export class HttpSpeechDownloaderAdapter implements ISpeechDownloaderPort {
     const have = await stat(partPath).then(file => file.size, () => 0);
     const etag = have > 0 ? await readFile(etagPath, 'utf8').catch(() => '') : '';
     const headers: Record<string, string> = have > 0 && etag ? { range: `bytes=${have}-`, 'if-range': etag } : {};
-    const { response, controller, release } = await this.open(url, { headers }, signal, true);
+    const { response, controller, release } = await this.open(url, { headers }, signal);
     try {
       if (response.status === 416) {
         onProgress(have, have);
@@ -85,10 +85,10 @@ export class HttpSpeechDownloaderAdapter implements ISpeechDownloaderPort {
   }
 
   /**
-   * Requests the URL and, with `follow`, the addresses it redirects to. The controller aborts the body too, so a stalled
+   * Requests the URL and the addresses it redirects to. The controller aborts the body too, so a stalled
    * transfer can be cut; the timer covers only the wait for the headers.
    */
-  private async open(url: string, init: RequestInit, signal: AbortSignal, follow: boolean): Promise<Opened> {
+  private async open(url: string, init: RequestInit, signal: AbortSignal): Promise<Opened> {
     const controller = new AbortController();
     const stop = () => controller.abort();
     signal.addEventListener('abort', stop, { once: true });
@@ -105,7 +105,7 @@ export class HttpSpeechDownloaderAdapter implements ISpeechDownloaderPort {
         }
         const response = await fetch(current, { ...init, redirect: 'manual', signal: controller.signal });
         const location = response.headers.get('location');
-        if (!follow || response.status < 300 || response.status >= 400 || !location) {
+        if (response.status < 300 || response.status >= 400 || !location) {
           return { response, controller, release };
         }
         await response.body?.cancel();

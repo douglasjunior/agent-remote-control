@@ -32,8 +32,8 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
   to 1) or `failed` (`reason`, in plain words, kept until the next install, removal or change of a model, executable or
   `STT_DEVICE` setting). A failure that happened while a part was missing is ignored once no part is missing; one from
   the warm-up stays, because the files are there and recognition still does not run.
-  `install({ cuda? })` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model
-  and its encoder (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
+  `install({ cuda? })` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model and its encoder with their
+  `.part` and `.part.etag` files (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
   and setting change. `SpeechSetupService` implements it over the use cases.
 - **Finding the device without a setup.** On start (when nothing is missing and the driver changed or no device is
   known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress
@@ -44,11 +44,12 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
   set (empty by default; the Docker image sets them), then `DATA_DIR/speech/bin`, then the `PATH`.
 - **Device and GPU records** (`SpeechDeviceService`, `DATA_DIR/speech/device.json` through `ILockedFilesPort`): the
   device of the last warm-up, the NVIDIA GPU found and the GPU recorded as unusable. The driver is identified by
-  `nvidia-smi` (name, memory, driver version) plus the operating system release; another fingerprint clears the unusable
+  `nvidia-smi` (every GPU's name and memory, and the driver version; the call has a 10 s timeout combined with the run's signal) plus the operating system release; another fingerprint clears the unusable
   GPU (`prepare()`, called first by each warm-up). `cpuOnly()` is true for `STT_DEVICE=cpu` and, in `auto`, while a GPU
   is recorded unusable; `whisper-cli` then gets `-ng`. `cuda()` is `installed` when `bin/` holds the backend file
   (`ggml-cuda.dll`, `libggml-cuda.so`), `offered` when an NVIDIA GPU is known, an archive is published and `bin/` exists,
-  `unavailable` otherwise.
+  `unavailable` otherwise. Replacing the tools archive swaps `bin/` as a whole, which removes the CUDA files, so `cuda()`
+  offers the backend again (the warm-up that ends that run records the CPU meanwhile).
 - **A platform with no entry in `SPEECH_TOOLS`** has no downloadable tools part: the part is reported `available: false`
   ("not offered for this system yet") and the setup installs the others. Binaries from the settings or the `PATH`
   still make the tools part present.
@@ -59,8 +60,10 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
 `<os>-<arch>`: `url`, `sha256`, `size`), `SPEECH_MODELS` (`base`, `small`, `medium`, `large-v3-turbo`, each with the exact size and
 SHA-256 of the model and of its Core ML encoder), the model URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin` (and
 `-encoder.mlmodelc.zip`) and `recommendedModel(key, device)`: `large-v3-turbo` on Apple Silicon and on a Vulkan or CUDA
-GPU with at least 4 GB, `small` otherwise. GPU memory is not in whisper.cpp's output, so only an NVIDIA GPU has it
-(from `nvidia-smi`); any other GPU is recommended `small`.
+GPU with at least 4 GB, `small` otherwise. GPU memory is not in whisper.cpp's output: it comes from `nvidia-smi`, matched
+to the device the run used by name (a CUDA device with no name match takes the `nvidia-smi` entry of the same index).
+An AMD or Intel Vulkan device has unknown memory, so it keeps the recommendation `small`; the user can still choose
+a larger model.
 
 - **Never write a checksum that was not computed from the published file.** `SPEECH_TOOLS` and `SPEECH_CUDA_TOOLS`
   stay empty until the `speech-tools.yml` release of that version exists; the spec checks that every entry has a real
@@ -92,7 +95,8 @@ another pass when the setting changed meanwhile. For each available part, in ord
    `tar -xf` (`IProcessRunnerPort`; gzip and zip alike; `%SystemRoot%\System32\tar.exe` on Windows) into a temporary
    folder. `bin/` and the encoder replace what is installed by renaming the old one aside and restoring it if the swap
    fails. On Windows `SpeechToolsLockService` stops with a plain message while `whisper-cli.exe` or `ffmpeg.exe` runs
-   (`tasklist`).
+   (`tasklist`); it is checked again right before the swap or the move, after the unpack. The CUDA backend file is
+   set aside and moved last, after the rest of the archive, because `cuda()` reports `installed` by its presence.
 4. Failures become a `SpeechSetupError` message (no disk space, no connection, a file that did not match, files that
    could not be unpacked); anything else is logged and reported generically.
 5. A run that installed something, or finds no device known (`SpeechDeviceService.needsWarmUp()`), ends with the warm-up
@@ -101,7 +105,10 @@ another pass when the setting changed meanwhile. For each available part, in ord
    progress step reads "Preparing speech recognition for this Mac" on `darwin`. Real output of whisper.cpp on a Mac is
    the fixture `testing/whisper-output.fixture.ts`. A run that fails on the GPU is run again with `-ng` and that GPU is
    recorded unusable until a driver change; with `STT_DEVICE=gpu` there is no second try and the failure shows (also
-   when no GPU is found). `WhisperCppAdapter` applies the same rule to a transcription in `auto` mode.
+   when no GPU is found). `WhisperCppAdapter` retries a failed transcription on the CPU in `auto` mode but blames the GPU
+   (`markGpuUnusable`, which also records the CPU as the device) only when the failed run's output names a backend
+   error (Metal, Vulkan, CUDA or ggml backend failure lines) or when two CPU-rescued failures follow each other with no
+   successful GPU run between; a timeout is never retried or blamed.
 
 `RemoveSpeechToolsUseCase` runs inside `InstallSpeechToolsUseCase.exclusively(task)`, which cancels the run, waits for it
 and holds back any run requested meanwhile until the task ends.

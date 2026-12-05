@@ -1,5 +1,7 @@
 import type { SettingValues } from '@agent-remote-control/protocol/settings';
 import { beforeEach, describe, expect, it } from '@rstest/core';
+import { basename } from 'node:path';
+
 
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
@@ -33,6 +35,8 @@ describe('InstallSpeechToolsUseCase', () => {
   let listing: string;
   /** Files the extraction of an archive leaves in `bin/`. */
   let extracted: string[];
+  /** Files of `bin/` inside the temporary folder the extraction fills. */
+  let unpacked: string[];
 
   /** What a download leaves behind: the part file with the checksum its content would have. */
   const serve = (sha: Record<string, string>) => {
@@ -72,6 +76,7 @@ describe('InstallSpeechToolsUseCase', () => {
     values = { STT_MODEL: 'small' };
     listing = 'bin/\nbin/whisper-cli\nbin/ffmpeg\n';
     extracted = ['/data/speech/bin/whisper-cli', '/data/speech/bin/ffmpeg'];
+    unpacked = [];
     runner.runResult = async (command, args) => {
       if (command.endsWith('tar') || command.endsWith('tar.exe')) {
         if (args[0] === '-tf') {
@@ -79,6 +84,7 @@ describe('InstallSpeechToolsUseCase', () => {
         }
         if (args[3]!.includes('.unpack-')) {
           extracted.forEach(path => files.present.add(path));
+          unpacked.forEach(name => files.present.add(`${args[3]}/bin/${name}`));
         }
       }
       return { exitCode: 0, output: '' };
@@ -379,11 +385,12 @@ describe('InstallSpeechToolsUseCase', () => {
   });
 
   describe('the NVIDIA GPU backend', () => {
-    const offer = async (install: InstallSpeechToolsUseCase, brings = ['/data/speech/bin/libggml-cuda.so']) => {
+    const offer = async (install: InstallSpeechToolsUseCase, brings = ['/data/speech/bin/libggml-cuda.so'], inArchive = brings.map(path => basename(path))) => {
       harness.lockedFiles.contents.set(DEVICE_RECORD_PATH, JSON.stringify({ fingerprint: 'x', device: { kind: 'cpu' }, nvidia: 'NVIDIA GeForce RTX 3060', unusableGpu: null }));
       await harness.devices.load();
       files.present.add('/data/speech/bin');
       extracted = brings;
+      unpacked = inArchive;
       return install.execute({ cuda: true });
     };
 
@@ -396,7 +403,11 @@ describe('InstallSpeechToolsUseCase', () => {
       await expect(offer(install)).resolves.toEqual({ ok: true });
 
       expect(downloader.downloads.map(download => download.url)).toEqual([CUDA_ARCHIVE.url]);
-      expect(files.moves).toEqual([{ from: expect.stringMatching(/^\/data\/speech\/\.unpack-[\w-]+\/bin$/), to: '/data/speech/bin' }]);
+      expect(files.moves).toEqual([
+        { from: expect.stringMatching(/^\/data\/speech\/\.unpack-[\w-]+\/bin$/), to: '/data/speech/bin' },
+        { from: expect.stringMatching(/^\/data\/speech\/\.unpack-[\w-]+\/backend$/), to: '/data/speech/bin' },
+      ]);
+      expect(files.renames[0]!.to).toMatch(/\/backend\/libggml-cuda\.so$/);
       expect(seen).toContainEqual({ part: 'cuda', progress: 0 });
       expect(whisperRuns()).toHaveLength(1);
     });
@@ -410,6 +421,17 @@ describe('InstallSpeechToolsUseCase', () => {
         cancelled: false,
         reason: 'The downloaded NVIDIA GPU files were incomplete. Try again.',
       });
+    });
+
+    it('should fail when the backend file is not in place after the move', async () => {
+      completeInstall();
+      const install = useCase(speechCatalogOf({ cuda: CUDA_ARCHIVE }));
+
+      await expect(offer(install, [], ['libggml-cuda.so'])).resolves.toMatchObject({
+        ok: false,
+        reason: 'The downloaded NVIDIA GPU files were incomplete. Try again.',
+      });
+      expect(files.moves).toHaveLength(2);
     });
 
     it('should not install it when it is not offered', async () => {

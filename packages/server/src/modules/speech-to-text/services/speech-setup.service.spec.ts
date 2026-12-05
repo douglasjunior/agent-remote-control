@@ -6,7 +6,6 @@ import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { modelUrl } from '../constants/speech-downloads.constant.js';
 import { speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
 import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';
 import { StubSpeechDownloader } from '../testing/stub-speech-downloader.js';
@@ -46,7 +45,7 @@ describe('SpeechSetupService', () => {
     downloader = new StubSpeechDownloader();
     downloader.onDownload = (url, partPath) => {
       files.present.add(partPath);
-      files.sha256s.set(partPath, url === TOOLS_ARCHIVE.url ? TOOLS_ARCHIVE.sha256 : 'b'.repeat(64));
+      files.sha256s.set(partPath, url === TOOLS_ARCHIVE.url ? TOOLS_ARCHIVE.sha256 : 'd'.repeat(64));
     };
     runner = new StubProcessRunner();
     whisper = async () => ({ exitCode: 0, output: WHISPER_OUTPUT_METAL });
