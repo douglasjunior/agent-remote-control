@@ -1,7 +1,7 @@
 import { DesktopBridge } from './desktop-bridge.js';
 
 
-const PAGE = 'app://arc/c/1';
+const PAGE = { pageUrl: 'app://arc/c/1', contentsId: 7 };
 
 function create() {
   const sent: { channel: string; payload: unknown }[] = [];
@@ -9,6 +9,8 @@ function create() {
   const bridge = new DesktopBridge({
     version: '1.2.3',
     origins: ['app://arc'],
+    isWindowContents: contentsId => contentsId === 7,
+    connected: () => calls.push('connected'),
     send: (channel, payload) => sent.push({ channel, payload }),
     restartToUpdate: () => calls.push('restart'),
     openExternal: url => calls.push(`open ${url}`),
@@ -49,12 +51,33 @@ describe('DesktopBridge', () => {
     const { bridge, calls } = create();
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
 
-    expect(bridge.init('http://127.0.0.1:4317/preview')).toBeNull();
-    expect(bridge.init('')).toBeNull();
-    bridge.restartToUpdate('http://127.0.0.1:4317/');
-    bridge.openExternal('http://127.0.0.1:4317/', 'https://example.com');
+    expect(bridge.init({ pageUrl: 'http://127.0.0.1:4317/preview', contentsId: 7 })).toBeNull();
+    expect(bridge.init({ pageUrl: '', contentsId: 7 })).toBeNull();
+    bridge.restartToUpdate({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 });
+    bridge.openExternal({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 }, 'https://example.com');
 
     expect(calls).toEqual([]);
+  });
+
+  it('should answer no web contents but the main window\'s, whatever page it shows', () => {
+    const { bridge, calls } = create();
+    const other = { pageUrl: PAGE.pageUrl, contentsId: 8 };
+    bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
+
+    expect(bridge.init(other)).toBeNull();
+    bridge.restartToUpdate(other);
+    bridge.openExternal(other, 'https://example.com');
+    bridge.connected(other);
+
+    expect(calls).toEqual([]);
+  });
+
+  it('should tell the app when the renderer reports its connection', () => {
+    const { bridge, calls } = create();
+
+    bridge.connected(PAGE);
+
+    expect(calls).toEqual(['connected']);
   });
 
   it('should install the update only when one is ready', () => {

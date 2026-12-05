@@ -1,5 +1,6 @@
 import {
   DESKTOP_APP_ORIGIN,
+  DESKTOP_CONNECTED_CHANNEL,
   DESKTOP_INIT_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
@@ -44,6 +45,7 @@ import { createTray, TrayController, trayIconFile } from './tray.js';
 import { createAppUpdate } from './update/app-update.factory.js';
 import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
+import { rendererContentSecurityPolicy } from './windows/content-security-policy.js';
 import { IAppWindow, mainWindowOptions, MainWindow } from './windows/main-window.js';
 import { originOf } from './windows/origin.js';
 import { PermissionPolicy } from './windows/permission-policy.js';
@@ -52,8 +54,8 @@ import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindow
 
 const RELEASES_URL = 'https://github.com/douglasjunior/agent-remote-control/releases/latest';
 
-// Set by `pnpm dev:desktop`: the window loads the Rsbuild dev server of the renderer instead of the packaged files.
-const devRendererUrl = process.env.ARC_DEV_RENDERER_URL;
+// Set by `pnpm dev:desktop`: the window loads the Rsbuild dev server of the renderer instead of the packaged files. A packaged app never trusts it.
+const devRendererUrl = app.isPackaged ? undefined : process.env.ARC_DEV_RENDERER_URL;
 const appUrl = devRendererUrl ?? DESKTOP_APP_ORIGIN;
 const rendererOrigins = [DESKTOP_APP_ORIGIN, ...(devRendererUrl ? [originOf(devRendererUrl)!] : [])];
 
@@ -150,6 +152,8 @@ function start() {
   const bridge = new DesktopBridge({
     version: app.getVersion(),
     origins: rendererOrigins,
+    isWindowContents: contentsId => mainWindow.owns(contentsId),
+    connected: () => bootstrap?.rendererConnected(),
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
     openExternal: url => void shell.openExternal(url).catch(() => undefined),
@@ -195,15 +199,18 @@ function start() {
     output,
     openPath: path => void shell.openPath(path),
     logsDir,
+    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
     reportFatal: error => reporter.report(error),
   });
 
   ipcMain.on(SPLASH_ACTION_CHANNEL, (_event, action) => splash.handleAction(action));
+  const senderOf = (event: Electron.IpcMainEvent) => ({ pageUrl: event.senderFrame?.url ?? '', contentsId: event.sender.id });
   ipcMain.on(DESKTOP_INIT_CHANNEL, (event) => {
-    event.returnValue = bridge.init(event.senderFrame?.url ?? '');
+    event.returnValue = bridge.init(senderOf(event));
   });
-  ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(event.senderFrame?.url ?? ''));
-  ipcMain.on(DESKTOP_OPEN_EXTERNAL_CHANNEL, (event, url) => bridge.openExternal(event.senderFrame?.url ?? '', url));
+  ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(senderOf(event)));
+  ipcMain.on(DESKTOP_OPEN_EXTERNAL_CHANNEL, (event, url) => bridge.openExternal(senderOf(event), url));
+  ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
@@ -238,9 +245,16 @@ function start() {
   });
 
   void app.whenReady().then(async () => {
-    protocol.handle(RENDERER_SCHEME, (request) => {
+    const contentSecurityPolicy = rendererContentSecurityPolicy(false);
+    protocol.handle(RENDERER_SCHEME, async (request) => {
       const file = resolveRendererFile(request.url, join(import.meta.dirname, 'renderer'), isFile);
-      return file.kind === 'file' ? net.fetch(pathToFileURL(file.path).href) : new Response('Not found', { status: 404 });
+      if (file.kind !== 'file') {
+        return new Response('Not found', { status: 404 });
+      }
+      const answer = await net.fetch(pathToFileURL(file.path).href);
+      const headers = new Headers(answer.headers);
+      headers.set('Content-Security-Policy', contentSecurityPolicy);
+      return new Response(answer.body, { status: answer.status, headers });
     });
     const permissions = new PermissionPolicy(rendererOrigins);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
@@ -307,6 +321,7 @@ function createMainBrowserWindow(): IAppWindow {
   const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
   return {
     contents: window.webContents,
+    contentsId: window.webContents.id,
     loadURL: url => window.loadURL(url),
     show: () => window.show(),
     focus: () => window.focus(),

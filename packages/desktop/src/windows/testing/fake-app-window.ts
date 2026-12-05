@@ -9,6 +9,7 @@ export class FakeAppWindow implements IAppWindow {
   minimized = false;
   focused = false;
   currentUrl = '';
+  readonly contentsId = 11;
   readonly contents: IGuardedContents & { preventedNavigations: string[]; navigate(url: string): void };
   private closedListener: () => void = () => undefined;
   private navigationListener: (event: NavigationEvent, url: string) => void = () => undefined;
@@ -19,8 +20,10 @@ export class FakeAppWindow implements IAppWindow {
     const preventedNavigations: string[] = [];
     this.contents = {
       preventedNavigations,
-      on: (_event, listener) => {
-        this.navigationListener = listener;
+      on: (event: string, listener: (event: NavigationEvent, url: string) => void) => {
+        if (event === 'will-navigate') {
+          this.navigationListener = listener;
+        }
       },
       setWindowOpenHandler: (handler) => {
         this.openHandler = handler;

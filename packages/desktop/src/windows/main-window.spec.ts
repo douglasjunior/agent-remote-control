@@ -41,6 +41,33 @@ describe('MainWindow', () => {
     expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
   });
 
+  it.each(['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'c/1', ''])('should open the root instead of the path %j', async (path) => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.show(path);
+
+    expect(windows[0].loaded).toEqual(['app://arc/']);
+  });
+
+  it('should not ask an open window to move to a path outside the app', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+
+    await mainWindow.show('//evil.example/x');
+
+    expect(windows[0].sent).toEqual([]);
+  });
+
+  it('should tell whether a web contents is the page of its window', async () => {
+    const { mainWindow, windows } = create();
+    expect(mainWindow.owns(11)).toBe(false);
+
+    await mainWindow.show();
+
+    expect(mainWindow.owns(windows[0].contentsId)).toBe(true);
+    expect(mainWindow.owns(12)).toBe(false);
+  });
+
   it('should load the development server while developing', async () => {
     const { mainWindow, windows } = create('http://localhost:5174');
 

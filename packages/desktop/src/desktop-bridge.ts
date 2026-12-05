@@ -9,10 +9,20 @@ import {
 import { originOf } from './windows/origin.js';
 
 
+/** Who sends a request: the page's address and the id of the web contents that holds it. */
+export type DesktopSender = {
+  pageUrl: string;
+  contentsId: number;
+};
+
 export type DesktopBridgeDependencies = {
   version: string;
   /** The origins of the renderer: only a page there is answered. */
   origins: readonly string[];
+  /** Whether the web contents with that id is the main window's. */
+  isWindowContents(contentsId: number): boolean;
+  /** Called when the renderer reports an authenticated connection to the server. */
+  connected(): void;
   /** Sends a message to the renderer's preload script. */
   send(channel: string, payload: unknown): void;
   restartToUpdate(): void;
@@ -21,8 +31,9 @@ export type DesktopBridgeDependencies = {
 
 /**
  * What the renderer may ask of the main process, and what the main process tells it: the server's address, the update
- * on offer, the links to open. Every request names the page it comes from, and a page outside the renderer's origins
- * (the preview's frames, an address the window was sent to) gets nothing.
+ * on offer, the links to open. Every request names the page and the web contents it comes from; it is answered only when
+ * the contents is the main window's and the page is on the renderer's origins, so the preview's frames and an address the
+ * window was sent to get nothing.
  */
 export class DesktopBridge {
   private address: DesktopAddress | null = null;
@@ -42,25 +53,31 @@ export class DesktopBridge {
   }
 
   /** What a renderer reads when it starts; `null` for a page that is not the renderer. */
-  init(pageUrl: string): DesktopInit | null {
-    return this.trusts(pageUrl) ? { version: this.deps.version, address: this.address, update: this.update } : null;
+  init(sender: DesktopSender): DesktopInit | null {
+    return this.trusts(sender) ? { version: this.deps.version, address: this.address, update: this.update } : null;
   }
 
-  restartToUpdate(pageUrl: string): void {
-    if (this.trusts(pageUrl) && this.update.kind === 'ready') {
+  restartToUpdate(sender: DesktopSender): void {
+    if (this.trusts(sender) && this.update.kind === 'ready') {
       this.deps.restartToUpdate();
     }
   }
 
   /** Opens an http or https address in the system browser, and nothing else. */
-  openExternal(pageUrl: string, url: unknown): void {
-    if (this.trusts(pageUrl) && typeof url === 'string' && URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
+  openExternal(sender: DesktopSender, url: unknown): void {
+    if (this.trusts(sender) && typeof url === 'string' && URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
       this.deps.openExternal(url);
     }
   }
 
-  private trusts(pageUrl: string): boolean {
+  connected(sender: DesktopSender): void {
+    if (this.trusts(sender)) {
+      this.deps.connected();
+    }
+  }
+
+  private trusts({ pageUrl, contentsId }: DesktopSender): boolean {
     const origin = originOf(pageUrl);
-    return origin !== undefined && this.deps.origins.includes(origin);
+    return this.deps.isWindowContents(contentsId) && origin !== undefined && this.deps.origins.includes(origin);
   }
 }

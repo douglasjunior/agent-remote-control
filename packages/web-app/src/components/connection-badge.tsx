@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitl
 
 
 const LABELS: Record<ConnectionStatus, string> = {
+  starting: 'Starting',
   connecting: 'Connecting',
   open: 'Connected',
   unauthorized: 'Unauthorized',
@@ -45,7 +46,7 @@ export function ConnectionBadge({ status, transport }: {
 }) {
   const { icon: Icon, title, description } = TRANSPORTS[transport];
   const note = STATUS_NOTES[status];
-  const variant = status === 'open' ? 'default' : status === 'connecting' ? 'secondary' : 'destructive';
+  const variant = status === 'open' ? 'default' : status === 'connecting' || status === 'starting' ? 'secondary' : 'destructive';
 
   return (
     <Popover>

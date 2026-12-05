@@ -69,6 +69,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
   const shown: (string | undefined)[] = [];
   const addresses: unknown[] = [];
   const opened: string[] = [];
+  const logged: string[] = [];
   const notified: unknown[] = [];
   const fatal: unknown[] = [];
   let picks = 0;
@@ -121,11 +122,12 @@ function create(preferences: { projectsFolder?: string } = {}) {
     output: { last: () => ['last line'] },
     openPath: path => opened.push(path),
     logsDir: '/data/logs',
+    log: text => logged.push(text),
     reportFatal: error => fatal.push(error),
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, notified, fatal, picks: () => picks,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, logged, notified, fatal, picks: () => picks,
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -264,11 +266,10 @@ describe('Bootstrap server events', () => {
   });
 
   it('should take the address from the renderer, pick another port and show the splash window when the server crashes', async () => {
-    const { bootstrap, emit, states, shown, addresses, picks } = create();
+    const { emit, states, shown, addresses, picks } = create();
     await emit(READY);
 
     await emit({ type: 'down' });
-    await bootstrap.openWindow();
 
     expect(addresses.at(-1)).toBeNull();
     expect(picks()).toBe(1);
@@ -332,15 +333,59 @@ describe('Bootstrap server events', () => {
 });
 
 describe('Bootstrap window and tray actions', () => {
-  it('should show the window on a path once the server is ready, and do nothing before', async () => {
+  it('should show the window on a path once the server is ready', async () => {
     const { bootstrap, emit, shown } = create();
-    await bootstrap.openWindow('/?share=1');
-    expect(shown).toEqual([]);
 
     await emit(READY);
     await bootstrap.openWindow('/?share=1');
 
     expect(shown.at(-1)).toBe('/?share=1');
+  });
+
+  it('should open the requested path at the first ready when asked before the server runs', async () => {
+    const { bootstrap, emit, shown } = create();
+
+    await bootstrap.openWindow('/c/1');
+    expect(shown).toEqual([]);
+    await emit(READY);
+
+    expect(shown).toEqual(['/c/1']);
+  });
+
+  it('should open a window requested while the server restarts once it is ready again', async () => {
+    const { bootstrap, emit, shown } = create();
+    await emit(READY);
+    await emit({ type: 'down' });
+
+    await bootstrap.openWindow('/c/2');
+    await bootstrap.openWindow();
+    expect(shown).toHaveLength(1);
+    await emit({ ...READY, port: 4500 });
+    await emit({ ...READY, port: 4501 });
+
+    expect(shown).toEqual([undefined, '/c/2']);
+  });
+
+  it('should forget the address and show the splash window while the server restarts on request', async () => {
+    const { emit, states, addresses, picks } = create();
+    await emit(READY);
+
+    await emit({ type: 'stopping' });
+
+    expect(addresses.at(-1)).toBeNull();
+    expect(states).toEqual([{ kind: 'starting', note: 'Restarting…' }]);
+    expect(picks()).toBe(0);
+  });
+
+  it('should log the start, the ready server, the loaded window and the connected renderer', async () => {
+    const { bootstrap, emit, logged, fileSystem } = create({ projectsFolder: '/projects' });
+    fileSystem.directories.add('/projects');
+    await bootstrap.run();
+    await emit(READY);
+    bootstrap.rendererConnected();
+
+    expect(logged).toEqual(['Starting the server', 'Server ready on port 4317', 'Window loaded', 'Renderer connected to the server']);
+    expect(logged.join()).not.toContain('tok');
   });
 
   it('should open the projects folder in the file manager when there is one', () => {

@@ -78,10 +78,7 @@ export abstract class ChannelServerConnection implements IServerConnection {
   }
 
   disconnect(): void {
-    this.clearRetry();
-    document.removeEventListener('visibilitychange', this.onVisibilityChange);
-    this.closeChannel();
-    this.setStatus('closed');
+    this.stop('closed');
   }
 
   hasAccessToken(): boolean {
@@ -244,7 +241,15 @@ export abstract class ChannelServerConnection implements IServerConnection {
     }
   }
 
-  private setStatus(status: ConnectionStatus): void {
+  /** Drops the channel and the retry, and reports `status` as the state the connection rests in. */
+  protected stop(status: ConnectionStatus): void {
+    this.clearRetry();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.closeChannel();
+    this.setStatus(status);
+  }
+
+  protected setStatus(status: ConnectionStatus): void {
     if (this.status === status) {
       return;
     }

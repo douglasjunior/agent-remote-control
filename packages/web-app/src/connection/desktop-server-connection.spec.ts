@@ -80,7 +80,8 @@ describe('DesktopServerConnection', () => {
     api.changeAddress(null);
     rs.advanceTimersByTime(60_000);
     expect(sockets()).toHaveLength(1);
-    expect(statuses.at(-1)).toBe('closed');
+    expect(statuses.at(-1)).toBe('starting');
+    expect(statuses).not.toContain('closed');
 
     api.changeAddress({ url: 'ws://127.0.0.1:4500', token: 'again' });
     expect(latest().url).toBe('ws://127.0.0.1:4500/ws');
@@ -92,9 +93,32 @@ describe('DesktopServerConnection', () => {
 
     connection.connect();
     expect(sockets()).toHaveLength(0);
+    expect(statuses).toEqual(['starting']);
 
     api.changeAddress({ url: 'ws://127.0.0.1:4317', token: 'late' });
     expect(latest().url).toBe('ws://127.0.0.1:4317/ws');
+  });
+
+  it('should go from starting to connecting without passing through closed when the address returns', () => {
+    const { api, connection } = create();
+    connection.connect();
+    api.changeAddress(null);
+    statuses.length = 0;
+
+    api.changeAddress({ url: 'ws://127.0.0.1:4500', token: 'again' });
+
+    expect(statuses).toEqual(['connecting']);
+  });
+
+  it('should tell the app once the connection is authenticated', () => {
+    const { api, connection } = create();
+    connection.connect();
+    latest().onopen?.();
+    expect(api.connected).toBe(0);
+
+    latest().onmessage?.({ data: JSON.stringify({ type: 'auth.ok' }) });
+
+    expect(api.connected).toBe(1);
   });
 
   it('should not reconnect on a new address after the page disconnected', () => {

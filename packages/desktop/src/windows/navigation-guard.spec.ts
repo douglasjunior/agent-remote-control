@@ -9,6 +9,12 @@ class FakeContents implements IGuardedContents {
     this.listeners.set(event, listener);
   }
 
+  attachWebview() {
+    let prevented = false;
+    this.listeners.get('will-attach-webview')!({ preventDefault: () => (prevented = true) }, '');
+    return prevented;
+  }
+
   setWindowOpenHandler(handler: (details: WindowOpenDetails) => { action: 'deny' }) {
     this.openHandler = handler;
   }
@@ -66,6 +72,12 @@ describe('NavigationGuard', () => {
     expect(contents.navigate('will-navigate', 'javascript:alert(1)')).toBe(true);
 
     expect(opened).toEqual([]);
+  });
+
+  it('should never attach a webview', () => {
+    const { contents } = create();
+
+    expect(contents.attachWebview()).toBe(true);
   });
 
   it('should deny every new window and send web addresses to the browser', () => {

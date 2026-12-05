@@ -70,6 +70,7 @@ describe('HostsHomePage', () => {
   });
 
   it.each([
+    ['starting', 'Starting…'],
     ['connecting', 'Connecting…'],
     ['open', 'Online'],
     ['closed', 'Offline'],

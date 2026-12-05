@@ -22,8 +22,18 @@ export function mainWindowOptions(preload: string) {
   } as const;
 }
 
+/**
+ * A path of the app: it starts with one slash that no second slash or backslash follows. `//host` and `/\host` are
+ * addresses of another origin once resolved against the app's URL.
+ */
+function isAppPath(path: string): boolean {
+  return /^\/($|[^/\\])/.test(path);
+}
+
 export interface IAppWindow {
   readonly contents: IGuardedContents;
+  /** The id of the web contents of the page. */
+  readonly contentsId: number;
   loadURL(url: string): Promise<void>;
   show(): void;
   focus(): void;
@@ -65,6 +75,7 @@ export class MainWindow {
    * keeps its state and the renderer moves to the path through its router.
    */
   async show(path?: string): Promise<void> {
+    const safePath = path !== undefined && isAppPath(path) ? path : undefined;
     const existing = this.window;
     const window = existing ?? this.create();
     if (window.isMinimized()) {
@@ -73,12 +84,17 @@ export class MainWindow {
     window.show();
     window.focus();
     if (!existing) {
-      this.loading = window.loadURL(new URL(path ?? '/', this.options.appUrl).href);
+      this.loading = window.loadURL(new URL(safePath ?? '/', this.options.appUrl).href);
     }
     await this.loading;
-    if (existing && path !== undefined) {
-      window.send(this.options.navigateChannel, path);
+    if (existing && safePath !== undefined) {
+      window.send(this.options.navigateChannel, safePath);
     }
+  }
+
+  /** Whether the web contents with that id is the page of the window. */
+  owns(contentsId: number): boolean {
+    return this.window?.contentsId === contentsId;
   }
 
   /** Sends a message to the page when there is a window. */

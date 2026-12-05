@@ -36,6 +36,7 @@ describe('ConnectionBadge', () => {
   });
 
   it.each([
+    ['starting', 'Starting'],
     ['connecting', 'Connecting'],
     ['closed', 'Disconnected'],
     ['unauthorized', 'Unauthorized'],

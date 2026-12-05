@@ -77,7 +77,7 @@ describe('ServerSupervisor', () => {
   });
 
   it('should restart the server with the new configuration when it asks to restart', async () => {
-    const { launcher, supervisor, killed, setPort } = create();
+    const { launcher, supervisor, killed, setPort, events } = create();
     supervisor.start();
     const first = launcher.current;
     setPort(4400);
@@ -85,6 +85,7 @@ describe('ServerSupervisor', () => {
     first.receive({ type: 'restart' });
     await rs.waitFor(() => expect(launcher.processes).toHaveLength(2));
 
+    expect(events).toEqual([{ type: 'stopping' }]);
     expect(first.sent).toEqual([{ type: 'shutdown' }]);
     expect(killed).toContain(first.pid);
     expect(launcher.launches.map(launch => launch.env.PORT)).toEqual(['4317', '4400']);
@@ -102,7 +103,20 @@ describe('ServerSupervisor', () => {
     first.receive({ type: 'restart' });
     first.exit(1);
 
+    expect(events).toEqual([{ type: 'stopping' }]);
+  });
+
+  it('should announce a restart once, and only when a server runs', async () => {
+    const { launcher, supervisor, events } = create();
+
+    await supervisor.restart();
     expect(events).toEqual([]);
+
+    const first = launcher.current;
+    await Promise.all([supervisor.restart(), supervisor.restart()]);
+
+    expect(first.sent).toEqual([{ type: 'shutdown' }]);
+    expect(events).toEqual([{ type: 'stopping' }]);
   });
 
   it('should restart after a crash with a growing wait and give up after the third', () => {

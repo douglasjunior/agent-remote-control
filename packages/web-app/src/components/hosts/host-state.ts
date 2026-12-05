@@ -18,6 +18,8 @@ export function hostState(host: Pick<KnownHost, 'hasToken'>, live: HostLive | un
     return SIGN_IN;
   }
   switch (live?.status ?? 'connecting') {
+    case 'starting':
+      return { label: 'Starting…', tone: 'pending' };
     case 'connecting':
       return { label: 'Connecting…', tone: 'pending' };
     case 'open':

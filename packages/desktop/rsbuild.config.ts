@@ -2,6 +2,8 @@ import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
+import { rendererContentSecurityPolicy } from './src/windows/content-security-policy.js';
+
 
 /** The port of the renderer's dev server, which `pnpm dev:desktop` points the window at. */
 const DEV_RENDERER_PORT = Number(process.env.ARC_DEV_RENDERER_PORT ?? 5174);
@@ -18,6 +20,11 @@ export default defineConfig({
     conditionNames: ['source', '...'],
   },
   html: { template: './src/renderer/index.html' },
-  server: { host: '127.0.0.1', port: DEV_RENDERER_PORT, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    port: DEV_RENDERER_PORT,
+    strictPort: true,
+    headers: { 'Content-Security-Policy': rendererContentSecurityPolicy(true) },
+  },
   output: { distPath: { root: 'dist/renderer' } },
 });

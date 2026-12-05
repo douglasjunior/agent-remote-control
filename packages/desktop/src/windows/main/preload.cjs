@@ -40,5 +40,6 @@ if (init) {
     onUpdateState: listener => subscribe('desktop:update', listener),
     restartToUpdate: () => ipcRenderer.send('desktop:restart-to-update'),
     openExternal: url => ipcRenderer.send('desktop:open-external', url),
+    reportConnected: () => ipcRenderer.send('desktop:connected'),
   });
 }

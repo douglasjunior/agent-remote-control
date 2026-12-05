@@ -4,9 +4,10 @@ import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 
 /**
  * `incompatible`: the host speaks another protocol version. `untrusted`: the host presented a certificate other
- * than the one the link pinned. Neither is retried.
+ * than the one the link pinned. Neither is retried. `starting`: the desktop app's server is not running yet and its
+ * address is awaited.
  */
-export type ConnectionStatus = 'connecting' | 'open' | 'unauthorized' | 'closed' | 'incompatible' | 'untrusted';
+export type ConnectionStatus = 'starting' | 'connecting' | 'open' | 'unauthorized' | 'closed' | 'incompatible' | 'untrusted';
 
 /** How the page reaches the server: a WebSocket, a direct WebRTC data channel, or one relayed by a TURN server. */
 export type ConnectionTransport = 'websocket' | 'webrtc' | 'turn';

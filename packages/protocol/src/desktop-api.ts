@@ -12,6 +12,8 @@ export const DESKTOP_UPDATE_CHANNEL = 'desktop:update';
 export const DESKTOP_NAVIGATE_CHANNEL = 'desktop:navigate';
 export const DESKTOP_RESTART_TO_UPDATE_CHANNEL = 'desktop:restart-to-update';
 export const DESKTOP_OPEN_EXTERNAL_CHANNEL = 'desktop:open-external';
+/** Sent by the renderer when its connection to the server is authenticated. */
+export const DESKTOP_CONNECTED_CHANNEL = 'desktop:connected';
 /** Sent by the development menu: the renderer flips `arc:react-grab-disabled` and reloads. */
 export const DESKTOP_TOGGLE_REACT_GRAB_CHANNEL = 'desktop:toggle-react-grab';
 
@@ -49,4 +51,6 @@ export interface IArcDesktopApi {
   restartToUpdate(): void;
   /** Opens an http or https address in the system browser. */
   openExternal(url: string): void;
+  /** Tells the app the connection to the server is authenticated, which its log records. */
+  reportConnected(): void;
 }

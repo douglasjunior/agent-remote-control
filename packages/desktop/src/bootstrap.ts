@@ -31,6 +31,8 @@ export type BootstrapDependencies = {
   /** Opens a folder in the system's file manager. */
   openPath(path: string): void;
   logsDir: string;
+  /** Appends a line to the desktop log, with its timestamp. */
+  log(text: string): void;
   reportFatal(error: unknown): void;
 };
 
@@ -38,6 +40,8 @@ export type BootstrapDependencies = {
 export class Bootstrap {
   private serving = false;
   private windowShown = false;
+  /** A window asked for while the server was not running, opened at the next `ready`. */
+  private pendingOpen?: { path?: string };
 
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
@@ -49,17 +53,28 @@ export class Bootstrap {
       await this.resolveProjectsFolder();
       await this.deps.ports.pick();
       await this.deps.splash.show({ kind: 'starting' });
+      this.deps.log('Starting the server');
       this.deps.supervisor.start();
     });
   }
 
-  /** Shows the window of the web app, on `path` when given, once the server is running. */
+  /**
+   * Shows the window of the web app, on `path` when given. While the server is not running the request waits: the
+   * splash window is on screen and the window opens at the next `ready`.
+   */
   async openWindow(path?: string): Promise<void> {
     await this.guard(async () => {
       if (this.serving) {
         await this.deps.mainWindow.show(path);
+      } else {
+        this.pendingOpen = { path: path ?? this.pendingOpen?.path };
       }
     });
+  }
+
+  /** The renderer reported an authenticated connection to the server. */
+  rendererConnected(): void {
+    this.deps.log('Renderer connected to the server');
   }
 
   openProjectsFolder(): void {
@@ -138,6 +153,10 @@ export class Bootstrap {
       case 'notify':
         this.deps.notifications.notify(event);
         return;
+      case 'stopping':
+        this.forgetAddress();
+        await this.deps.splash.show({ kind: 'starting', note: 'Restarting…' });
+        return;
       case 'down':
         return this.handleDown();
       case 'failed':
@@ -148,15 +167,19 @@ export class Bootstrap {
     }
   }
 
-  /** The window is shown once; after a restart the renderer follows the new address the bridge gives it. */
+  /** The window is shown once, and again for a request that waited; after a restart the renderer follows the new address the bridge gives it. */
   private async handleReady(port: number, token: string): Promise<void> {
     const { bridge, mainWindow, splash } = this.deps;
+    this.deps.log(`Server ready on port ${port}`);
     this.serving = true;
     bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
     splash.hide();
-    if (!this.windowShown) {
+    const pending = this.pendingOpen;
+    this.pendingOpen = undefined;
+    if (!this.windowShown || pending) {
       this.windowShown = true;
-      await mainWindow.show();
+      await mainWindow.show(pending?.path);
+      this.deps.log('Window loaded');
     }
   }
 

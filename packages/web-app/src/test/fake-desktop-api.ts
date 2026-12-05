@@ -4,6 +4,7 @@ import type { DesktopAddress, DesktopUpdateState, IArcDesktopApi } from '@agent-
 export type FakeDesktopApi = IArcDesktopApi & {
   readonly restarted: number;
   readonly opened: string[];
+  readonly connected: number;
   changeAddress(address: DesktopAddress | null): void;
   navigate(path: string): void;
   changeUpdate(state: DesktopUpdateState): void;
@@ -24,6 +25,7 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     version: '1.2.3',
     restarted: 0,
     opened: [] as string[],
+    connected: 0,
     address: () => address,
     onAddressChange: (listener: (address: DesktopAddress | null) => void) => subscribe(addressListeners, listener),
     onNavigate: (listener: (path: string) => void) => subscribe(navigateListeners, listener),
@@ -34,6 +36,9 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     },
     openExternal: (url: string) => {
       api.opened.push(url);
+    },
+    reportConnected: () => {
+      api.connected++;
     },
     changeAddress: (next: DesktopAddress | null) => {
       address = next;

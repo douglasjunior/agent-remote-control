@@ -33,7 +33,7 @@ class AddressTokenStore implements TokenSource {
 /**
  * Reaches the server the desktop app runs, at the address the main process gives the renderer. The page is not served
  * by that server, so it has no address of its own to connect to. When the server restarts, on a new port and with a new
- * token, the connection moves to it; while it is down, nothing is attempted.
+ * token, the connection moves to it; while it has no address, nothing is attempted and the status is `starting`.
  */
 export class DesktopServerConnection extends ChannelServerConnection {
   private address: DesktopAddress | null;
@@ -44,12 +44,15 @@ export class DesktopServerConnection extends ChannelServerConnection {
     super(new AddressTokenStore(address), 'websocket');
     this.address = address;
     api.onAddressChange(next => this.follow(next));
+    this.onStatus(status => status === 'open' && api.reportConnected());
   }
 
   override connect(): void {
     this.wanted = true;
     if (this.address) {
       super.connect();
+    } else {
+      this.setStatus('starting');
     }
   }
 
@@ -64,7 +67,7 @@ export class DesktopServerConnection extends ChannelServerConnection {
 
   private follow(next: DesktopAddress | null): void {
     this.address = next;
-    super.disconnect();
+    this.stop(!this.wanted ? 'closed' : next ? 'connecting' : 'starting');
     if (next) {
       this.tokens.store(next.token);
       if (this.wanted) {
