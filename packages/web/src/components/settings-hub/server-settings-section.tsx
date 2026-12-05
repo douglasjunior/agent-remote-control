@@ -1,5 +1,6 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
 
+import { AgentInstalls } from '../auth/agent-installs.js';
 import { AgentLogins } from '../auth/agent-logins.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
@@ -23,7 +24,7 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
 
 /**
  * The settings of one section, by group: each field shows where its value comes from, and a setting that applies on
- * restart says so. The Agents section starts with the logins of the agent CLIs.
+ * restart says so. The Agents section starts with the installs and the logins of the agent CLIs.
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
   const { views, drafts, checks, saving, saves, discordTest, draft, reset, testDiscord } = useServerSettings();
@@ -33,6 +34,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6">
         <SettingsSectionHeader title={label} description={description} />
+        {section === 'agents' && <AgentInstalls />}
         {section === 'agents' && <AgentLogins />}
         {section === 'general' && <PushNotificationsControl />}
         {views === null

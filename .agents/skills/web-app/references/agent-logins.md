@@ -30,3 +30,29 @@ them through `useAgentAuth()` (the `useAgentAuthStatus` view plus `needsLogin`, 
 - A completed login shows an auto-dismissing success toast.
 - Every toast action goes through `keepToast`, which prevents the click's default: sonner removes a toast 200 ms after an action click otherwise, and the login state, not the click, decides what the toast shows next.
 - The code the browser shows is typed in the `AgentLoginCard` of the Agents section, not in the toast: an input inside a toast that cannot be dismissed loses focus on every toast update. For the same reason a toast carries a single action button (sonner ignores `cancel` on a toast that is not dismissible), so Cancel on the code toast is a button in its description.
+
+## Installs
+
+The app installs no agent CLI. `AgentInstallsProvider` (`components/auth/`, inside `AgentAuthProvider`) holds what the
+server found on its `PATH` for the whole app and offers it through `useAgentInstalls()`: `agents` (`null` until the
+first `agents.installs`) and `checkAgain()` (`agents.installs { refresh: true }`). It asks for `agents.installs` when the
+connection opens.
+
+`AgentInstalls`, the "Installed agents" block above "Logins", shows per agent an "Installed" badge with its `version`, or
+"Not installed" with an "Instructions" link to `instructionsUrl` (`target="_blank"`, `rel="noopener noreferrer"`), and one
+"Check again" button for the block.
+
+## First run
+
+`FirstRun` (`components/first-run/`, rendered by `AppLayout`) is a wizard dialog that opens once, when the first
+`auth.status` has no `authenticated` agent and `localStorage` `arc.firstRunDismissed` is not `true`. It stays open when an
+agent signs in meanwhile. "Skip setup", "Done", the close button and "Create a project" set the flag.
+
+| Step | Content |
+|---|---|
+| 1 Requirements | `useRequirements`: `requirements.get` when the step shows, git as OK or missing with the server's `hint`, "Install the Command Line Tools" when the report lists `xcode-clt` (`requirements.install`, then "Finish the installer window…"), "Check again" (`refresh`) |
+| 2 Agent | `AgentInstalls` (found agents, instructions of the missing ones, "Check again") and `AgentLogins` |
+| 3 Phone | `PhoneStep`: with no remote link, a field for `REMOTE_URL` that saves it with `REMOTE_ENABLED` through `settings.set`; with a link, `RemotePairing` |
+| 4 First project | "Create a project" closes the wizard and opens `NewProjectDialog` |
+
+`renderApp(path, { firstRun: true })` leaves the wizard enabled; specs otherwise start with it dismissed.

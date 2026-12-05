@@ -13,8 +13,10 @@ import { MissingTokenPage } from '../pages/missing-token-page.js';
 import { AmbientGlow } from './ambient-glow.js';
 import type { AppOutletContext } from './app-outlet-context.js';
 import { AgentAuthProvider, useAgentAuth } from './auth/agent-auth-provider.js';
+import { AgentInstallsProvider } from './auth/agent-installs-provider.js';
 import { ConnectionBadge } from './connection-badge.js';
 import { ConversationList } from './conversation-list.js';
+import { FirstRun } from './first-run/first-run.js';
 import { HOME_PATH, homeFocusState } from './home/home-paths.js';
 import { IconButton } from './icon-button.js';
 import { SETTINGS_PATH, settingsState } from './settings-hub/settings-paths.js';
@@ -38,9 +40,12 @@ export function AppLayout() {
     <ConversationsProvider>
       <ArtifactsProvider>
         <AgentAuthProvider>
-          <AmbientGlow />
-          <AppShell />
-          <Toaster position="bottom-right" />
+          <AgentInstallsProvider>
+            <AmbientGlow />
+            <AppShell />
+            <FirstRun />
+            <Toaster position="bottom-right" />
+          </AgentInstallsProvider>
         </AgentAuthProvider>
       </ArtifactsProvider>
     </ConversationsProvider>

@@ -194,6 +194,8 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'auth.login':
     case 'agents.installs':
     case 'agents.install':
+    case 'requirements':
+    case 'requirements.install':
     case 'projects.list':
     case 'project.result':
     case 'preview.state':

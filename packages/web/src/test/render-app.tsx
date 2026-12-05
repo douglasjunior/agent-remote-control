@@ -26,8 +26,12 @@ export function userEntry(id: string, text = id): ConversationEntry {
   return { id, at: AT, type: 'user_message', text };
 }
 
-export function renderApp(path = '/'): AppHarness {
+/** The first run wizard stays out of the way unless a spec asks for it with `firstRun`. */
+export function renderApp(path = '/', { firstRun = false }: { firstRun?: boolean } = {}): AppHarness {
   localStorage.clear();
+  if (!firstRun) {
+    localStorage.setItem('arc.firstRunDismissed', 'true');
+  }
   const connection = new FakeServerConnection();
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
