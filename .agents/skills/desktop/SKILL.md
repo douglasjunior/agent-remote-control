@@ -125,7 +125,10 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
-  each platform and the GitHub `publish` feed. Signing comes only from environment variables.
+  each platform and the GitHub `publish` feed. Signing comes only from environment variables: `CSC_LINK` and
+  `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+  and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
+  executable memory, no library validation), for the bundled Node.js and the server's native modules.
 - `.github/workflows/desktop.yml` and `docs/build-and-release.md` describe the release builds.
 
 ## Updates

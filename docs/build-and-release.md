@@ -78,14 +78,54 @@ that was downloaded, so signing is required to release there.
 
 | Secret | Purpose |
 |---|---|
-| `CSC_LINK`, `CSC_KEY_PASSWORD` | macOS Developer ID Application certificate (a base64 `.p12` or its link) |
-| `APPLE_API_KEY` (base64 of the `.p8`, which the workflow writes to a file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Notarization with an App Store Connect team API key |
+| `CSC_LINK`, `CSC_KEY_PASSWORD` | macOS Developer ID Application certificate: the base64 of the `.p12` and its password |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarization: the Apple ID of the developer account, an app-specific password of it and the Team ID |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code signing certificate |
 
 `electron-builder.yml` holds no signing values: electron-builder reads these variables, and the workflow passes the
 secrets to its "Package" step only. On a published release with `CSC_LINK` set, the macOS builds run with
 `-c.mac.forceCodeSigning=true`, so a missing or broken identity fails the job instead of shipping an app that macOS
-calls damaged.
+calls damaged. `speech-tools.yml` signs and notarizes `whisper-cli` and `ffmpeg` with the same five secrets.
+
+The app is signed with the hardened runtime and `packaging/entitlements.mac.plist` (JIT, unsigned executable memory
+and no library validation, which the bundled Node.js and the server's native modules need), then notarized and stapled.
+The `dmg` itself is not signed: Gatekeeper checks the app inside it.
+
+#### Getting the credentials
+
+Done once, on the Mac that keeps the private key, with an Apple Developer Program membership:
+
+1. **Certificate request.** Keychain Access › Certificate Assistant › Request a Certificate From a Certificate
+   Authority, with your email, saved to disk. The private key stays in that Mac's login keychain.
+2. **Certificate.** At developer.apple.com › Certificates › +, choose **Developer ID Application** (profile type
+   **G2 Sub-CA**) and upload the request. Only the Account Holder of the membership can create it. Download the `.cer`.
+3. **Install.** Install the **Developer ID - G2** intermediate from apple.com/certificateauthority, then open the
+   `.cer`. `security find-identity -v -p codesigning` lists `Developer ID Application: <name> (<Team ID>)`; the Team ID is
+   the value between the parentheses.
+4. **Export.** In Keychain Access, export the certificate with its private key as a `.p12` with a password. Keep the
+   file and the password in a password manager, never in git.
+5. **App-specific password.** At account.apple.com › Sign-In and Security › App-Specific Passwords, create one for
+   notarization.
+6. **Secrets.**
+
+   ```bash
+   base64 -i DeveloperID.p12 | gh secret set CSC_LINK
+   gh secret set CSC_KEY_PASSWORD           # the .p12 password
+   gh secret set APPLE_ID                   # the Apple ID of the membership
+   gh secret set APPLE_APP_SPECIFIC_PASSWORD
+   gh secret set APPLE_TEAM_ID
+   ```
+
+The certificate lasts five years. Renew it by repeating steps 1 to 4 and replacing `CSC_LINK` and `CSC_KEY_PASSWORD`;
+never revoke the old one, since revoking stops the installed apps it signed from opening.
+
+**Checking a build.** `codesign -dv --verbose=2 ARC.app` shows the Team ID and `runtime` among the flags;
+`spctl --assess -vv --type execute ARC.app` answers `accepted` with `source=Notarized Developer ID`; `xcrun stapler
+validate ARC.app` confirms the stapled ticket. A rejected notarization prints a submission id, and
+`xcrun notarytool log <id> --apple-id … --password … --team-id …` shows why.
+
+**On your Mac.** With the identity in the login keychain, `pnpm package:desktop` signs with it; export `APPLE_ID`,
+`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` to notarize too.
 
 ### Publishing
 
@@ -163,5 +203,5 @@ To bump a version:
 3. Download `speech-tools-manifest.json` from the new release and copy each archive's `url`, `sha256` and `size` into the
    speech downloads constant in `packages/server/src/modules/speech-to-text/constants/`.
 
-macOS signing and notarization run only when the secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
-`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` exist.
+macOS signing and notarization run only when the secrets of [Signing](#signing) exist: `CSC_LINK`, `CSC_KEY_PASSWORD`,
+`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`.

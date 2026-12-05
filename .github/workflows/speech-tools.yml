@@ -4,9 +4,9 @@
 # The pinned versions live in scripts/speech-tools/versions.env; docs/build-and-release.md explains
 # how to bump them. Each archive holds bin/whisper-cli, bin/ffmpeg and the ggml backend libraries.
 # macOS signing and notarization run only when the Apple secrets exist:
-#   APPLE_CERTIFICATE:             base64 of the Developer ID Application .p12
-#   APPLE_CERTIFICATE_PASSWORD:    password of the .p12
-#   APPLE_SIGNING_IDENTITY:        e.g. "Developer ID Application: Name (TEAMID)"
+# the same secrets as desktop.yml:
+#   CSC_LINK:                      base64 of the Developer ID Application .p12
+#   CSC_KEY_PASSWORD:              password of the .p12
 #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID: notarytool credentials
 
 name: Speech tools
@@ -43,7 +43,7 @@ jobs:
         shell: bash
     # The secrets reach only the signing steps, never the builds and the third-party actions.
     env:
-      SIGN: ${{ secrets.APPLE_CERTIFICATE != '' }}
+      SIGN: ${{ secrets.CSC_LINK != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -97,16 +97,16 @@ jobs:
       - name: Import the signing certificate
         if: matrix.platform == 'darwin' && env.SIGN == 'true'
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password="$(uuidgen)"
-          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          echo "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CSC_KEY_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
           security list-keychains -d user -s "$keychain" login.keychain-db
           rm "$RUNNER_TEMP/certificate.p12"
@@ -114,7 +114,6 @@ jobs:
       - name: Sign and notarize (macOS)
         if: matrix.platform == 'darwin' && env.SIGN == 'true'
         env:
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
