@@ -1,0 +1,138 @@
+# Microsoft Partner Center (Microsoft Store) - listing texts
+# Language: English (US) (en-US)
+# Paste each block exactly as it is, without the "====" header line and without the lines starting with "#".
+
+==== Description (limit: 10000 characters | used: 3077) ====
+ARC (Agent Remote Control) is a desktop app that puts the AI coding agents you already use behind one friendly interface, and wraps them in a team of specialized agents. Describe what you want, and the team scopes it, plans it, writes the code, reviews it and opens the pull request, on your computer, with your repositories and your logins.
+
+ARC does not replace your agent. It runs the agent command-line tools installed on your PC (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity and OpenCode) and gives them a team structure and a board to work from.
+
+A TEAM, NOT A SINGLE AGENT
+A CEO agent talks to you and delegates to a Product Owner, a UX/UI Designer, a Tech Lead, a Developer, a Code Reviewer, a QA agent and a Git Ops agent. Each one has its own role and its own session.
+
+A BOARD FOR EVERY CONVERSATION
+Features and tasks move through their statuses, from backlog to done, while you watch. The agents read and write the board themselves, and the full history is kept.
+
+YOU STAY IN THE LOOP
+• When an agent needs a decision, it asks you in the chat instead of guessing.
+• Watch the reasoning and the tool calls stream in as they happen.
+• Send a follow-up while an agent works, or stop the turn at any moment.
+
+BUILT FOR REAL PROJECTS
+• Start a new project from a template and see it running in a live preview beside the chat.
+• Choose the agent, the model and the effort for the whole team or for each role, and save the choices as a squad.
+• Attach files and images, or record a voice message.
+• Add your own skills: short guides the agents read when a task calls for them.
+• Native desktop experience: tray menu, start at login and automatic updates.
+
+USE IT FROM YOUR PHONE
+Turn on remote access, scan a QR code and open ARC on your phone or in any browser. Messages travel end to end encrypted between the device and your PC, and you can get notifications when an agent has a question or a turn ends. On the same Wi-Fi the QR code works without remote access. ARC can also answer through a Discord bot.
+
+YOUR MACHINE, YOUR CREDENTIALS
+ARC is open source (MIT license) and works locally. Your repositories, SSH keys and agent logins stay on your computer, and ARC reuses the subscriptions you already have: it does not provide or bill for AI usage. The author does not collect your data. See the privacy policy for details.
+
+IMPORTANT: the agents run with full autonomy on your computer, with the same permissions as your user account. Keep the access token private, do not share links that carry it, and consider a dedicated machine or virtual machine for anything sensitive.
+
+REQUIREMENTS
+• At least one supported agent command-line tool installed on your PC, under your own account or API key. ARC lists the ones it finds on first launch and links to the install page of the missing ones; you can sign in from ARC itself. OpenCode works with its free and local models without a login.
+• Git, which the first launch checks for.
+
+Third-party product names are trademarks of their respective owners and are mentioned only to indicate compatibility.
+
+==== What's new in this version (limit: 1500 characters | used: 0) ====
+# Leave empty on the first submission (Partner Center guidance). Suggested text for the first update:
+# ARC for Windows is now available: a team of AI agents that works on your computer with the coding agents you already use, with a board for every conversation, live preview and remote access from your phone.
+
+==== Product features (12 of up to 20 items; each limited to 200 characters) ====
+---- Feature 1 (limit: 200 characters | used: 139) ----
+A team of specialized agents: a CEO that delegates to a Product Owner, UX/UI Designer, Tech Lead, Developer, Code Reviewer, QA and Git Ops.
+---- Feature 2 (limit: 200 characters | used: 125) ----
+Works with the agent tools installed on your PC: Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity and OpenCode.
+---- Feature 3 (limit: 200 characters | used: 92) ----
+A board of features and tasks for every conversation, updated by the agents while you watch.
+---- Feature 4 (limit: 200 characters | used: 88) ----
+Agents ask you when something is ambiguous, one question at a time, instead of guessing.
+---- Feature 5 (limit: 200 characters | used: 87) ----
+Watch the reasoning and tool calls live. Send a follow-up or stop a turn at any moment.
+---- Feature 6 (limit: 200 characters | used: 85) ----
+Start a project from a template and see it running in a live preview beside the chat.
+---- Feature 7 (limit: 200 characters | used: 97) ----
+Pick the agent, model and effort for the whole team or per role, and save the choices as a squad.
+---- Feature 8 (limit: 200 characters | used: 102) ----
+Open ARC on your phone with a QR code, over an end-to-end encrypted connection and with notifications.
+---- Feature 9 (limit: 200 characters | used: 66) ----
+Attach files and images or record a voice message in the composer.
+---- Feature 10 (limit: 200 characters | used: 80) ----
+Create your own skills: short guides the agents read when a task calls for them.
+---- Feature 11 (limit: 200 characters | used: 48) ----
+Tray menu, start at login and automatic updates.
+---- Feature 12 (limit: 200 characters | used: 70) ----
+Open source (MIT). Your repositories and logins stay on your computer.
+
+==== Short title (limit: 50 characters | used: 29) ====
+ARC - AI Agent Remote Control
+
+==== Voice title (limit: 255 characters | used: 70) ====
+ARC, Agent Remote Control: a team of AI coding agents on your computer
+
+==== Short description (limit: 270 characters | used: 188) ====
+A team of AI coding agents on your own PC. Describe what you want and it plans, codes, reviews and opens the pull request, using the agent CLIs you already have. Follow it from your phone.
+
+==== Search terms (7 items, each limited to 40 characters; words: 14 / 21) ====
+---- Search term 1 (limit: 40 characters | used: 16) ----
+AI coding agents
+---- Search term 2 (limit: 40 characters | used: 11) ----
+Claude Code
+---- Search term 3 (limit: 40 characters | used: 5) ----
+Codex
+---- Search term 4 (limit: 40 characters | used: 14) ----
+GitHub Copilot
+---- Search term 5 (limit: 40 characters | used: 14) ----
+remote control
+---- Search term 6 (limit: 40 characters | used: 12) ----
+pull request
+---- Search term 7 (limit: 40 characters | used: 15) ----
+developer tools
+
+==== Copyright and trademark info (limit: 200 characters | used: 95) ====
+© 2026 Douglas Nassif Roma Junior. Third-party names are trademarks of their respective owners.
+
+==== Additional license terms (limit: 10000 characters | used: 161) ====
+ARC is open source software released under the MIT License. The full text is available at https://github.com/douglasjunior/agent-remote-control/blob/main/LICENSE
+
+==== Developed by ====
+Douglas Nassif
+
+==== Privacy policy URL ====
+https://github.com/douglasjunior/agent-remote-control/blob/main/PRIVACY.md
+
+==== Website ====
+https://github.com/douglasjunior/agent-remote-control
+
+==== Support contact info ====
+https://github.com/douglasjunior/agent-remote-control/issues
+
+==== Notes for certification (Additional testing information > Description) (limit: 6000 characters | used: 3017) ====
+WHAT THE APP DOES
+ARC (Agent Remote Control) is a desktop app that lets a developer drive AI coding agents installed on their own computer through a chat interface, a task board and optional remote access from a phone. A CEO agent receives the request and delegates to specialized agents (Product Owner, UX/UI Designer, Tech Lead, Developer, Code Reviewer, QA, Git Ops) that read and write a board of features and tasks. The agents are third-party command-line tools (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity, OpenCode) that ARC starts as child processes over the Agent Client Protocol. ARC is open source (MIT): https://github.com/douglasjunior/agent-remote-control
+
+ACCOUNTS AND LOGIN
+ARC itself has no account, no sign-in and no password, so there are no test credentials. The window opens directly into the app. The web interface it serves to the local machine uses a random access token generated on the PC; the app handles it automatically.
+
+REQUIREMENTS FOR FULL USE
+Full use of the conversation features needs at least one supported agent command-line tool installed and signed in under the user's own subscription or API key (for example Claude Code or Codex). Git is also required. ARC does not provide, bundle or bill for any AI service. Use of the agents is outside the scope of this review.
+
+HOW TO EXERCISE THE APP WITHOUT AN AGENT INSTALLED
+1. On first launch, ARC asks for a projects folder: accept the suggested folder or pick another one.
+2. A short first-run wizard opens. Step 1 checks that Git is installed. Step 2 lists the agent tools it detects and links to the install page of each missing one. Step 3 is the optional remote access setting. Step 4 creates a project. Every step can be skipped.
+3. Create a project from the "web app" template (New project). ARC creates a folder with a git repository and a first commit.
+4. Open the live preview with the monitor icon in the header: ARC starts the project's dev server on a loopback port and shows it beside the chat. (The first start may download the project's dependencies, which needs internet access.)
+5. Open Settings with the gear icon to inspect the options: agents, squads, skills, network, Discord, speech and advanced. Changing the language, the squad choices and the skills list works without any agent.
+6. The tray icon has a menu to show the window, change the projects folder and check for updates; the app can be set to start at login.
+Without an agent installed, a message sent in a conversation reports that no agent is available, which is expected.
+
+NETWORK
+Nothing is sent to the author. Remote access is off by default and, when turned on, connects to the signaling server configured in Settings, which only introduces the phone to the PC; the messages go end to end encrypted. Push notifications, when the user enables them, go through the push service of the user's browser vendor. Agent tools talk to their own vendors. See https://github.com/douglasjunior/agent-remote-control/blob/main/PRIVACY.md
+
+==== Restricted capability runFullTrust justification (Submission options > Restricted capabilities) (limit: 500 characters | used: 394) ====
+ARC starts the agent command-line tools the user installed (Claude Code, Codex and others) as child processes and talks to them over the Agent Client Protocol. It also runs git and developer tools (package managers, dev servers) and reads and writes the project folders the user picks. A Win32 desktop process with full trust is required for this; the AppContainer cannot launch these programs.

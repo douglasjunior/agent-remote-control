@@ -224,6 +224,42 @@ published release whose tag is `v<major>.<minor>.<patch>` (with an optional `-<p
 the `latest-mac.yml` of the two Mac builds into one that lists both architectures (`scripts/merge-mac-feeds.mjs`) and
 uploads every installer, blockmap and feed to the release.
 
+## Store listing
+
+The Microsoft Store product is `9NQPBTZB29N2` (publisher "Douglas Nassif"). The listing texts live in `packages/desktop/store/texts/microsoft-store/`, one file per language (`en-US.txt`, `pt-BR.txt`, `es-ES.txt`) with one block per Partner Center field, headed by the field name, its limit and the characters used. Lines starting with `#` are notes and are not pasted. `en-US.txt` also holds the certification notes and the `runFullTrust` justification. The privacy policy is [PRIVACY.md](../PRIVACY.md).
+
+| Field | Limit and rule |
+|---|---|
+| Description | 10000 |
+| What's new | 1500; empty on the first submission |
+| Product features | up to 20 items of 200 characters |
+| Short title | 50 |
+| Voice title | 255 |
+| Short description | 270 recommended |
+| Search terms | up to 7 terms of 40 characters, at most 21 words in total |
+| Copyright and trademark info | 200 |
+| Additional license terms | 10000 |
+| Notes for certification | 6000 |
+| Restricted capability `runFullTrust` | 500, in *Submission options* > *Restricted capabilities* |
+
+Images are a separate step:
+
+- **Screenshots:** PNG from 1366 x 768 to 3840 x 2160, up to 30.
+- **Store logos:** poster 9:16 (720 x 1080 or 1440 x 2160), box art 1:1 (1080 x 1080 or 2160 x 2160) and tile icons of 300 x 300, 150 x 150 and 71 x 71.
+- **Hero art** 16:9 (1920 x 1080 or 3840 x 2160) must not contain the product title.
+
+### Filling the listing with a browser automation tool
+
+The listings are at <https://partner.microsoft.com/dashboard/products/9NQPBTZB29N2/listings>.
+
+1. The person signs in to Partner Center in that browser. The agent never types credentials or two-factor codes.
+2. Take a screenshot after each step to catch dialogs and validation messages.
+3. Long texts go in through an injected script that sets the field value with the native value setter of the element and dispatches `input` and `change`. Then check the character counter and that the Save button is enabled.
+4. Product features start with one field; each click on "Add more" adds the next one.
+5. The search terms field is a component with a shadow DOM: type each term, confirm it with Enter and check that the 7 tags appear.
+6. Upload images one at a time, each to the button of its field, and wait for the upload to finish before the next one; injecting several files at once loses some of them.
+7. The agent only clicks Save. Submitting the listing for certification is the person's decision.
+
 ## CapRover apps
 
 The server at `https://captain.arc.douglasjunior.work` (root domain `arc.douglasjunior.work`) runs three apps, all built
