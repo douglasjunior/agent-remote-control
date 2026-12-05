@@ -138,6 +138,11 @@ Each area has a reference with the exact commands, events, limits and edge cases
   `agents.installs { agents }` (`refresh` reads the `PATH` and broadcasts `auth.status` again), and
   `agents.install { agentId, update? }` broadcasts `agents.install` `installing`, then `installed` or `failed` with
   `error`, then `agents.installs` and, after a success, `auth.status`. `agents.install` is logged by type.
+  The first run checks the machine (`WebRequirementsService`, answering the requester only): `requirements.get { refresh? }`
+  answers `requirements { git: { ok, hint? }, installable }` (`CheckRequirementsUseCase`: `git` on the `PATH`;
+  `installable` lists `xcode-clt` on macOS while git is missing), and `requirements.install { name: 'xcode-clt' }` runs
+  `xcode-select --install` (`InstallRequirementUseCase`, macOS only) and answers `requirements.install` `started` or
+  `failed` with `error`. `requirements.install` is logged by type.
   Read [references/agents.md](references/agents.md).
 - **Pending questions**: `questions.pending` answers the requester with `questions.pending { questions }`, every open
   question of every conversation (`ListPendingQuestionsUseCase` over `WebConversationEventsService.pendingQuestions()`

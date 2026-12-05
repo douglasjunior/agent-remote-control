@@ -1,0 +1,81 @@
+import { SETTING_SCHEMAS } from '@agent-remote-control/protocol/settings';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+
+import { useConnection } from '../../connection/connection-context.js';
+import { randomId } from '../../lib/random-id.js';
+import { RemotePairing } from '../server-settings/remote-pairing.js';
+import { useRemoteLink } from '../share/use-remote-link.js';
+import { Button } from '../ui/button.js';
+import { Input } from '../ui/input.js';
+import { Label } from '../ui/label.js';
+
+
+/**
+ * Turns remote access on with the signaling server the user names, and pairs a phone with the QR code. Once the link
+ * exists, the code is the same as in Settings › Network.
+ */
+export function PhoneStep() {
+  const { connection } = useConnection();
+  const [saves, setSaves] = useState(0);
+  const link = useRemoteLink(saves);
+  const [url, setUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+
+  useEffect(() => connection.onEvent((event) => {
+    if (event.type !== 'settings.result' || event.requestId !== pending.current) {
+      return;
+    }
+    pending.current = null;
+    setSaving(false);
+    if (event.ok) {
+      setSaves(count => count + 1);
+    } else {
+      setError(event.error);
+    }
+  }), [connection]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = SETTING_SCHEMAS.REMOTE_URL.safeParse(url);
+    if (!parsed.success || parsed.data === '') {
+      setError(parsed.success ? 'Enter the address of a signaling server.' : parsed.error.issues[0]!.message);
+      return;
+    }
+    const requestId = randomId();
+    pending.current = requestId;
+    setSaving(true);
+    setError(null);
+    connection.send({ type: 'settings.set', requestId, changes: { REMOTE_ENABLED: true, REMOTE_URL: parsed.data } });
+  };
+
+  if (typeof link === 'string') {
+    return (
+      <div className="rounded-xl bg-card ring-1 ring-foreground/10">
+        <RemotePairing refreshOn={saves} />
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">
+        Remote access lets you open ARC from your phone, from anywhere. Enter the address of your signaling server, turn it on and a QR code appears to scan.
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="first-run-remote-url">Signaling server</Label>
+        <Input
+          id="first-run-remote-url"
+          value={url}
+          onChange={event => setUrl(event.target.value)}
+          placeholder="https://arc.example.com"
+          disabled={saving}
+          aria-invalid={error !== null}
+        />
+        {error !== null && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </div>
+      <Button type="submit" className="self-start" disabled={saving}>Turn on remote access</Button>
+    </form>
+  );
+}

@@ -213,6 +213,10 @@ answers `{ ok }` or `{ ok: false, error }` with the end of the installer's outpu
 - `InstallListedAgentsUseCase` installs a comma-separated list (`antigravity` names `agy`) in turn and logs a failure
   (`agent_install_skipped`). `src/install-agents.ts` runs it on `ARC_AGENTS` and `ARC_AGENTS_UPDATE` without starting
   the server; the Docker entrypoint calls it.
+- `CheckRequirementsUseCase.execute({ refresh })` reports whether `git` is on the `PATH` (`IFileSystemPort.isInPath`) with a
+  plain hint per platform, and offers `xcode-clt` on macOS. `InstallRequirementUseCase.execute(name)` opens the macOS
+  installer with `xcode-select --install` through `IProcessRunnerPort` and refuses elsewhere. The web channel serves both
+  as `requirements.*`.
 - `testing/stub-agent-installer.ts`: `StubAgentInstaller` with `recipes`, `outcome`, `release` and `onInstalled`.
 
 ## Prescriptive Rules

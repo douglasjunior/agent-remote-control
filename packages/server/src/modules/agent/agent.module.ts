@@ -14,8 +14,10 @@ import { IAgentPortFactory } from './ports/agent-port-factory.port.js';
 import { IFileSystemPort } from './ports/file-system.port.js';
 import { IProcessRunnerPort } from './ports/process-runner.port.js';
 import { AgentAuthConfigService } from './services/agent-auth-config.service.js';
+import { CheckRequirementsUseCase } from './use-cases/check-requirements.use-case.js';
 import { InstallAgentUseCase } from './use-cases/install-agent.use-case.js';
 import { InstallListedAgentsUseCase } from './use-cases/install-listed-agents.use-case.js';
+import { InstallRequirementUseCase } from './use-cases/install-requirement.use-case.js';
 import { ListAgentInstallsUseCase } from './use-cases/list-agent-installs.use-case.js';
 
 
@@ -26,6 +28,8 @@ import { ListAgentInstallsUseCase } from './use-cases/list-agent-installs.use-ca
     InstallAgentUseCase,
     InstallListedAgentsUseCase,
     ListAgentInstallsUseCase,
+    CheckRequirementsUseCase,
+    InstallRequirementUseCase,
     {
       provide: IAgentInstallerPort,
       useClass: NodeAgentInstallerAdapter,
@@ -47,6 +51,6 @@ import { ListAgentInstallsUseCase } from './use-cases/list-agent-installs.use-ca
       useClass: NodeFileSystemAdapter,
     },
   ],
-  exports: [IAgentAuthPort, IAgentPortFactory, IProcessRunnerPort, IFileSystemPort, InstallAgentUseCase, InstallListedAgentsUseCase, ListAgentInstallsUseCase],
+  exports: [IAgentAuthPort, IAgentPortFactory, IProcessRunnerPort, IFileSystemPort, InstallAgentUseCase, InstallListedAgentsUseCase, ListAgentInstallsUseCase, CheckRequirementsUseCase, InstallRequirementUseCase],
 })
 export class AgentModule {}

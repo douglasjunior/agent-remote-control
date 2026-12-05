@@ -6,7 +6,11 @@ import { join } from 'node:path';
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { StubAgentInstaller } from '../../agent/testing/stub-agent-installer.js';
+import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
+import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallAgentUseCase } from '../../agent/use-cases/install-agent.use-case.js';
+import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { ListAgentInstallsUseCase } from '../../agent/use-cases/list-agent-installs.use-case.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
@@ -38,6 +42,7 @@ import { WebConversationUploadsService } from '../services/web-conversation-uplo
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
+import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
@@ -173,6 +178,10 @@ describe('WebConnectionHandler', () => {
         new ListAgentInstallsUseCase(installer, agentFactory, new StubUserPath()),
         harness.registry,
         webAgentAuth,
+      ),
+      new WebRequirementsService(
+        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath()),
+        new InstallRequirementUseCase(new StubProcessRunner()),
       ),
     );
     handler.onModuleInit();
@@ -413,6 +422,22 @@ describe('WebConnectionHandler', () => {
         { type: 'agents.install', agentId: 'stub', state: 'installed' },
       ]));
       expect(log).toHaveBeenCalledWith('[Command] agents.install');
+      log.mockRestore();
+    });
+
+    it('should answer requirements.get, and refuse requirements.install away from macOS, logging the install by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      connection.receive({ type: 'requirements.get' });
+      await settle();
+      connection.receive({ type: 'requirements.install', name: 'xcode-clt' });
+      await settle();
+
+      expect(sent()).toEqual(expect.arrayContaining([
+        { type: 'requirements', git: { ok: true }, installable: [] },
+        ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: 'This install is only available on macOS.' }],
+      ]));
+      expect(log).toHaveBeenCalledWith('[Command] requirements.install');
       log.mockRestore();
     });
 

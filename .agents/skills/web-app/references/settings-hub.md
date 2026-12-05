@@ -57,8 +57,8 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network), and
   anything else, including a group a newer server adds, goes to `advanced`.
   - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language, `PUSH_ENABLED` and the projects folder.
-  - **Agents**: the logins of the agent CLIs (see [agent-logins.md](agent-logins.md)) as a "Logins" block above the
-    "Agent login" group with its two timeouts.
+  - **Agents**: an "Installed agents" block (`AgentInstalls`), then the logins of the agent CLIs (see
+    [agent-logins.md](agent-logins.md)) as a "Logins" block, above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
   - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
     access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`).

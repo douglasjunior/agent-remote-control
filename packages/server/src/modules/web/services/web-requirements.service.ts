@@ -1,0 +1,27 @@
+import type { RequirementInstallName } from '@agent-remote-control/protocol/requirements';
+import { Injectable } from '@nestjs/common';
+
+import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
+import type { IClientConnection } from '../ports/client-transport.port.js';
+
+
+/** What the first run checks on the machine, and the install it offers for it; both answer the asking connection only. */
+@Injectable()
+export class WebRequirementsService {
+  constructor(
+    private readonly checkRequirements: CheckRequirementsUseCase,
+    private readonly installRequirement: InstallRequirementUseCase,
+  ) {}
+
+  async get(connection: IClientConnection, refresh = false): Promise<void> {
+    connection.send({ type: 'requirements', ...await this.checkRequirements.execute({ refresh }) });
+  }
+
+  async install(connection: IClientConnection, name: RequirementInstallName): Promise<void> {
+    const outcome = await this.installRequirement.execute(name);
+    connection.send(outcome.ok
+      ? { type: 'requirements.install', name, state: 'started' }
+      : { type: 'requirements.install', name, state: 'failed', error: outcome.error });
+  }
+}
