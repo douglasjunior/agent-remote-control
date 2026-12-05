@@ -18,7 +18,7 @@ agent-remote-control/
 ├── packages/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
 │   ├── web/                        # @agent-remote-control/web: React + Rsbuild web interface (connection, conversations, components); its `p2p` build is the hosted web app of remote access
-│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a window (supervisor, port, projects folder, windows, tray, preferences)
+│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a window (supervisor, port, projects folder, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
 │   ├── p2p-server/                 # @agent-remote-control/p2p-server: NestJS signaling server of remote access; serves the `p2p` build of the web app
 │   └── server/                     # @agent-remote-control/server: the NestJS application
 │       ├── src/                    # NestJS application source code
@@ -72,7 +72,7 @@ agent-remote-control/
 │       ├── rstest.config.e2e.ts    # Rstest configuration for e2e tests
 │       ├── templates/              # Project templates that users start new projects from (web-app); outside the lint, type check and tests of the repository
 │       └── package.json            # Server dependencies and scripts
-├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release
+├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release; `desktop.yml` builds the desktop installers on every release and from `workflow_dispatch`
 ├── captain-definition-*            # CapRover definitions of the p2p-server and of the coturn TURN relay
 ├── deploy/coturn/                  # Image and configuration of the coturn TURN relay
 ├── docs/                           # Roadmap, delivery plans, the remote access guide, the build and release guide and design notes
@@ -125,6 +125,7 @@ All commands run from the repository root and apply to every package in `package
 - Install dependencies: `pnpm install`
 - Development mode with watch, server and web together: `pnpm dev` (`pnpm dev:server` or `pnpm dev:web` for one of them)
 - Desktop app in development (builds protocol, server, web and desktop, then starts Electron): `pnpm dev:desktop`
+- Desktop installer for this machine (downloads the pinned Node.js, stages the server and the web app, runs electron-builder): `pnpm package:desktop`
 - Remote access locally: `pnpm dev:p2p-server` and `pnpm dev:web:p2p` (the web app in `p2p` mode)
 - Preview the built web app: `pnpm preview:web`
 - Import the legacy JSON files of `DATA_DIR` into the database without starting the server (the server also does it on boot): `pnpm migrate:legacy`

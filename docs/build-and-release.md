@@ -1,10 +1,11 @@
 # Build and release
 
-A release is a GitHub release with a semver tag (`1.2.3` or `v1.2.3`). Publishing one runs two workflows:
+A release is a GitHub release with a semver tag (`1.2.3` or `v1.2.3`). Publishing one runs three workflows:
 
 | Workflow | What it does | Secrets |
 |---|---|---|
 | `publish.yml` | Builds the Docker image on native `amd64` and `arm64` runners and pushes `douglasjunior/agent-remote-control` with the tags `X.Y.Z`, `X.Y`, `X` and `latest` (a pre-release gets its exact tag only) | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Read & Write) |
+| `desktop.yml` | Builds the desktop installers on a native runner of each platform and uploads them, with their `latest*.yml` update feeds, to the release | Optional signing secrets, see [Desktop app](#desktop-app) |
 | `deploy-remote-access.yml` | Calls the CapRover build webhook of each remote access app, which builds the branch set in its Deployment tab (`main`); a pre-release deploys nothing | `CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL`, `CAPROVER_PREVIEW_WEBHOOK_URL` |
 
 The hosted web app refuses hosts of another `PROTOCOL_VERSION`, so the remote access apps follow releases rather than
@@ -27,6 +28,56 @@ To deploy one remote access app again without a release, run `Deploy remote acce
 ```bash
 gh workflow run deploy-remote-access.yml -f app=preview   # all, p2p-server, coturn or preview
 ```
+
+## Desktop app
+
+`desktop.yml` runs on every published release (a pre-release too, which only installations that opt in receive) and from
+the Actions tab:
+
+| Runner | Output |
+|---|---|
+| `macos-15` | macOS arm64 `dmg` and `zip` |
+| `macos-15-intel` | macOS x64 `dmg` and `zip` |
+| `windows-latest` | Windows x64 NSIS installer |
+| `ubuntu-22.04` | Linux x64 `AppImage` and `deb`, built on the oldest supported glibc |
+
+Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, the desktop build and `electron-builder`, so the native
+modules and the toolchain match the runner. The release version is the tag without `v`. Only the AppImage updates itself
+on Linux; the `deb` is updated by the system.
+
+To build installers from any branch without a release, run `Desktop` from the Actions tab (or
+`gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one
+from the run page to test it.
+
+### On your machine
+
+```bash
+pnpm package:desktop    # toolchain, staging, build and electron-builder for this machine, into packages/desktop/release
+```
+
+`fetch-toolchain.mjs` downloads the Node.js of `.node-version` from nodejs.org and checks it against that release's
+`SHASUMS256.txt`. On Windows it also downloads MinGit (the version pinned in `scripts/lib/toolchain.mjs`) and checks it
+against the SHA-256 digest that its GitHub release publishes. `stage-resources.mjs` installs the server's production
+dependencies with the downloaded Node.js first on the `PATH`, so `better-sqlite3` matches the runtime that loads it, and
+removes the agent CLIs that the ACP bridges carry as dependencies, since the app runs the CLI the person installed.
+Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app.
+
+An unsigned build on macOS is quarantined when downloaded: remove the flag with `xattr -dr com.apple.quarantine ARC.app`
+to open it. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip looking for a certificate in the keychain.
+
+### Signing
+
+Without these secrets the installers are unsigned and the release notes say so. macOS refuses to open an unsigned app
+that was downloaded, so signing is required to release there.
+
+| Secret | Purpose |
+|---|---|
+| `CSC_LINK`, `CSC_KEY_PASSWORD` | macOS Developer ID Application certificate (a base64 `.p12` or its link) |
+| `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Notarization with an App Store Connect API key |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code signing certificate |
+
+`electron-builder.yml` holds no signing values: electron-builder reads these variables, and the workflow passes the
+secrets as variables.
 
 ## CapRover apps
 

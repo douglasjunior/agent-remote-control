@@ -637,6 +637,12 @@ pnpm dev:desktop
 
 The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`~/.config/ARC`, `~/Library/Application Support/ARC` or `%APPDATA%\ARC`).
 
+To build an installer of the desktop app for this machine (downloads the pinned Node.js, so it needs internet access), see [Build and release](docs/build-and-release.md):
+
+```bash
+pnpm package:desktop
+```
+
 To build and run the production bundle:
 
 ```bash
