@@ -95,7 +95,7 @@ Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` ser
 ## Remote preview
 
 A remote browser shows the preview of a project through an `arc-preview` data channel on the same direct WebRTC peer
-connection to the host (see [the design](hosts-push-and-preview.md#3-live-preview)). The page of the preview runs code
+connection to the host. The page of the preview runs code
 the agents wrote, so it loads from a dedicated fixed origin (for example `https://arc-preview.arc.douglasjunior.work`),
 served by its own minimal static container (`Dockerfile.preview` / `captain-definition-preview`):
 

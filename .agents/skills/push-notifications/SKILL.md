@@ -13,7 +13,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever the commands, the payload, the triggers, the pruning rule, the files or the page flow
-> change. The design and its spike evidence live in `docs/hosts-push-and-preview.md`.
+> change.
 
 Each host sends Web Push itself, with its own VAPID keys, straight to the push service of the user's browser. No
 server of the project takes part. The push service sees metadata only: a payload carries a type and a conversation id.
@@ -73,6 +73,16 @@ server of the project takes part. The push service sees metadata only: a payload
   time it opens, and the worker re-subscribes on `pushsubscriptionchange`.
 - The worker shows the notification from the type (the title and body are English, like the rest of the interface), and
   a click opens `/i/<instance id>/c/<conversation id>` (`/c/<conversation id>` without an instance).
+
+## Limits of the push services
+
+- A payload holds at most 3993 bytes (one more answers `400` on Chromium and `413` on Firefox); the urgency stays within
+  `high`, `normal` and `low`, since Chromium answers `400` to `very-low`.
+- A subscription of a registration is bound to one key, so each host needs its own registration. A fresh FCM
+  subscription can answer `410` for a few seconds, hence the grace period before pruning.
+- Delivery takes about 1 s on Chromium and 0.4 s on Firefox, and a push to a closed browser arrives when it starts again.
+- Safari on iOS delivers Web Push only to a web app added to the Home Screen, with a manifest of `display: standalone`
+  and a permission request from a user gesture.
 
 ## Testing
 

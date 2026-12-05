@@ -17,13 +17,13 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | [5](#stage-5-desktop-app-for-non-developers) | Desktop app for non-developers | Planned |
 | [6](#stage-6-publish) | Publish to the web | Future |
 
-Parallel work inside one project is planned on a git worktree per task, beside every stage: [One git worktree per task](task-worktrees.md).
+Parallel work inside one project runs on a git worktree per task, beside every stage.
 
 ## Stage 1: Monorepo and local web channel
 
 **Status: done.**
 
-Removes the hardest onboarding step for non-developers, creating a Discord bot, by adding a browser interface that talks to the service on `localhost`. The [Stage 1 delivery plans](plans/stage-1/README.md) break it into sessions delivered on the branch `feat/local-app-builder`.
+Removes the hardest onboarding step for non-developers, creating a Discord bot, by adding a browser interface that talks to the service on `localhost`.
 
 ### 1a. Monorepo
 
@@ -60,7 +60,7 @@ Moving the server is a pure relocation: no behavior change, every test still gre
 The experience for people who do not program. Access is local: the browser on the same machine, while the Discord channel keeps working remotely for chat.
 
 - **Projects.** The user creates a *project* from a template instead of pointing at a repository. **Delivered:** the "New project" button of the home screen creates a project from the "Web app" template (Vite, React, React Router, Tailwind CSS and shadcn/ui, in `packages/server/templates/web-app`): the server copies it into `WORKSPACE_DIR/<name>`, starts a repository on `main` with a first commit, runs `pnpm install` and keeps the setup and dev commands of the project for the preview and for the task folders (see the `projects` skill). **Planned:** the other templates ("personal website", "online store", "landing page").
-- **Live preview.** **Delivered:** the preview panel beside the chat opens the dev server of a project (the template's command, or the one an agent recorded for any other project) on a free port of `127.0.0.1`, detects when it answers and shows it in an iframe with reload and open in a new tab; a set-up preview is always open, so it starts again by itself after an idle stop (`PREVIEW_IDLE_TIMEOUT_MS`) or a restart of the server, and a failure shows what step failed, the whole log, "Try again" and "Request a fix". It works for the local connection only; the remote connection says that the preview is on this computer ([Local first](hosts-push-and-preview.md#local-first)).
+- **Live preview.** **Delivered:** the preview panel beside the chat opens the dev server of a project (the template's command, or the one an agent recorded for any other project) on a free port of `127.0.0.1`, detects when it answers and shows it in an iframe with reload and open in a new tab; a set-up preview is always open, so it starts again by itself after an idle stop (`PREVIEW_IDLE_TIMEOUT_MS`) or a restart of the server, and a failure shows what step failed, the whole log, "Try again" and "Request a fix". It works for the local connection only; the remote connection says that the preview is on this computer.
 - **Projects the squad creates or clones.** **Delivered:** two agent tools over MCP (`project_create`, which makes a new app from a template with `runSetup: false`, and `project_set_commands`, which records `setupCommand`, `devCommand` with `{port}` on `127.0.0.1`, `buildCommand`, `outputDir` and `workingDir`), also available as `<project_create>` and `<project_set_commands>` tags. GIT_OPS records them after a clone from the manifest and lockfile; DEVELOPER and IT_SUPPORT when they create or change the stack; CEO and GIT_OPS can create projects from a template. The CEO also records the commands when `preview_show` finds none. The preview runs `setupCommand` before starting or building; a project without recorded commands shows "Ask to set up the preview", which writes the request to the CEO in the composer.
 - **Versions.** Git runs underneath; the interface shows a timeline such as "Go back to yesterday's version".
 - **Human-readable progress.** Activity reads as steps ("Creating the contact page…"). The raw reasoning and tool calls stay available inside a collapsible section for those who want them.
@@ -100,13 +100,12 @@ https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fi
 
 - **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser. Built: the host's VAPID keys and subscription store, pushes for questions, finished turns and agents that stop for a CLI that cannot start, a login, a usage limit or an error, one service worker per host, the web app manifest. Still to do: checking Safari on iOS (a Home Screen web app), Edge, Safari on macOS and Android on real devices.
 
-[Several hosts, push notifications and remote preview](hosts-push-and-preview.md) details them, with the spikes behind them.
 
 ## Stage 4: Remote preview over the DataChannel
 
 Shows the project preview of Stage 2 on a remote device. **Delivered:** the preview of a project or of a task folder loads through a connection of its own to the host, bundled by default (the host builds the project and serves its output, gzipped) or with the dev server and hot reload when the user turns on live reload, and shows nothing over the TURN relay. Rebuilding on file changes is not delivered: the Refresh button rebuilds on request. [Remote access](remote-access.md#remote-preview) tells how to set up the preview origin.
 
-The preview runs only while the connection is direct: through the TURN relay a dev preview takes seconds per load and delays the whole conversation, so the web app shows no preview there. It loads on a separate origin, since it runs code the agents wrote next to the access token. [Several hosts, push notifications and remote preview](hosts-push-and-preview.md#3-live-preview) holds the design and the measurements.
+The preview runs only while the connection is direct: through the TURN relay a dev preview takes seconds per load and delays the whole conversation, so the web app shows no preview there. It loads on a separate origin, since it runs code the agents wrote next to the access token.
 
 ### What a DataChannel can carry
 
