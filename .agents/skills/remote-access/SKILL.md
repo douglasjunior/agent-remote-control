@@ -20,7 +20,7 @@ Anyone who reaches the web channel of a host runs agents on it with full autonom
 relay are not trusted with that: they introduce and relay, and every rule below keeps them unable to read the messages,
 to stand in for a host or to learn the access token. They do serve the web app, though, so whoever operates them could
 serve a page that reads the token: remote access is off unless `REMOTE_ENABLED=true`, a choice of trust in the operator
-of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
+of `REMOTE_URL`, documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
 
 ## Protocol (`packages/protocol`)
 

@@ -47,7 +47,7 @@ Every module that reads a setting imports `SettingsModule`.
   its label and description on the web settings page (it opens in the Advanced section unless `settings-sections.ts` places it
   elsewhere; an integer whose key ends in `_MS` is edited in minutes, or in seconds when its default is under a minute, and takes a
   `positiveDuration` or `nonNegativeDuration` schema, capped at 2^31 - 1 ms because Node's timers fire at once above it), and
-  a row in the README and `.env.example`.
+  a row in `docs/CONFIGURATION.md` and `.env.example`.
 
 ## Resolution
 

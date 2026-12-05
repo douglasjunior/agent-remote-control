@@ -78,7 +78,7 @@ agent-remote-control/
 ├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release; `desktop.yml` builds the desktop installers on every release and from `workflow_dispatch`
 ├── captain-definition-*            # CapRover definitions of the p2p-server and of the coturn TURN relay
 ├── deploy/coturn/                  # Image and configuration of the coturn TURN relay
-├── docs/                           # Roadmap, delivery plans, the remote access guide, the build and release guide and design notes
+├── docs/                           # Guides for the people who run and change the app (configuration, Docker, Discord, the web interface, remote access, architecture, development, build and release) and the roadmap
 ├── spikes/                         # Throwaway prototypes that measured a design before it was planned, each with its own package.json and README; outside the pnpm workspaces, lint and tests
 ├── CONTRIBUTING.md                 # Checks a pull request must pass to be accepted (CI and commit authors)
 ├── Dockerfile                      # Production image (Debian-based) with the app and Codex
