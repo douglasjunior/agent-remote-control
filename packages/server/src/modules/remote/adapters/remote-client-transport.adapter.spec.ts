@@ -162,15 +162,16 @@ describe('RemoteClientTransportAdapter', () => {
       expect(presenter.presented).toHaveLength(1);
     });
 
-    it('should run two restarts one after the other, and the next one after a restart that failed', async () => {
+    it('should announce remote access as off when it fails to start, and start it on the next restart', async () => {
       const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       rs.spyOn(identity, 'identity').mockRejectedValueOnce(new Error('disk gone'));
 
-      await expect(transport.restart()).rejects.toThrow('disk gone');
-      await Promise.all([transport.restart(), transport.restart()]);
+      await transport.restart();
+      expect(error).toHaveBeenCalledWith('Remote access off: disk gone');
+      expect(presenter.presented.at(-1)?.remoteLink).toBeNull();
 
+      await Promise.all([transport.restart(), transport.restart()]);
       expect(signaling.starts).toBe(3);
-      expect(error).not.toHaveBeenCalled();
     });
 
     it('should stop listening once destroyed', async () => {
