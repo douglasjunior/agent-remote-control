@@ -58,6 +58,7 @@ describe('AppController (e2e)', () => {
     expect(messages).toEqual([
       { type: 'auth.ok' },
       { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 },
+      expect.objectContaining({ type: 'speech.status' }),
       { type: 'conversation.list', conversations: [] },
     ]);
   });
