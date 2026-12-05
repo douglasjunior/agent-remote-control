@@ -36,17 +36,27 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 | Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, the first time the way in is announced |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, on every later change |
 | Server → app | `portInUse { port }` | `HostSupervisorService.reportListenFailure`, when `app.listen` fails with `EADDRINUSE` |
-| Server → app | `restart`, `notify` | Settings applied on restart and native notifications |
-| App → server | `shutdown` | `HostSupervisorService.bindShutdown` |
-| App → server | `setting { key, value }` | Saved like a change from the settings page |
+| Server → app | `restart` | `HostSupervisorService`, when a saved setting applies on restart, and "Restart now" |
+| Server → app | `notify` | Native notifications |
+| App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
+| App → server | `setting { key, value }` | Saved through `ChangeSettingsUseCase` like a change from the settings page; a refusal is logged (`supervisor_setting_refused`) |
 
 - The token travels over the channel only, never on a command line or in a log.
 
 ## Shutdown
 
-`main.ts` calls `bindShutdown(() => app.close(), code => process.exit(code))`. The first `shutdown` closes the
+`main.ts` calls `bindLifecycle(() => app.close(), code => process.exit(code))`. The first `shutdown` closes the
 application, so the Nest shutdown hooks stop previews and agent processes, then exits with 0, or with 1 when closing
 throws. Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.
+
+## Port in use and restart
+
+- When `app.listen` fails with `EADDRINUSE` under an app, `reportListenFailure` sends `portInUse` and `main.ts` keeps the
+  process alive: the app sends `setting { key: 'PORT' }`, saving it sends `restart`, and the app sends `shutdown` and
+  forks the server again. Unsupervised, the error ends the process.
+- `IServerRestartPort` (`HostSupervisorService`): `canRestart()` is true under an app or in a container (`/.dockerenv`,
+  `ServerEnvironmentService.runsInContainer()`); `restart()` sends `restart` to the app, or in a container closes the
+  application and exits 0 so the restart policy starts it again.
 
 ## The way in
 
@@ -77,5 +87,6 @@ row, and nothing while the web channel is off.
 ## Testing
 
 - `host-supervisor/testing/fake-supervisor.ts`: `FakeSupervisor` records `sent` and plays the app with `receive`.
+- `host-supervisor/testing/stub-server-restart.ts`: `StubServerRestart` with `available` and the `restarts` count.
 - `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
 - `paths/testing/stub-user-path.ts`: `StubUserPath` counts refreshes; `StubUserPathSource` answers reads in order.

@@ -3,6 +3,8 @@ import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 
 export interface IClientConnection {
   readonly id: string;
+  /** The page's origin when `WEB_ALLOWED_ORIGINS` let it in from another origin than the server's. */
+  readonly crossOrigin?: string;
   send(event: ServerEvent): void;
   /** Delivers each message as parsed JSON, or as the raw value when it is not JSON. */
   onMessage(listener: (data: unknown) => void): () => void;

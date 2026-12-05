@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { lanAddressAt } from '../testing/fixed-lan-address.js';
 import { RecordingWayInPresenter } from '../testing/recording-way-in-presenter.js';
@@ -17,7 +18,7 @@ describe('WayInService', () => {
 
   const create = (lan: string | null = null, environment = serverEnvironmentOf(3000)) => {
     presenters = [new RecordingWayInPresenter(), new RecordingWayInPresenter()];
-    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     return new WayInService(accessToken, environment, lanAddressAt(lan), presenters);
   };
   const presented = () => presenters[0].presented;

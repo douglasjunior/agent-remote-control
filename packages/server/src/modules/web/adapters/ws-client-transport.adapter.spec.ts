@@ -53,10 +53,12 @@ describe('WsClientTransportAdapter', () => {
 
     expect(await outcome(client)).toBe('open');
     expect(connections).toHaveLength(1);
+    expect(connections[0].crossOrigin).toBeUndefined();
   });
 
-  it('should accept an origin listed in WEB_ALLOWED_ORIGINS', async () => {
+  it('should accept an origin listed in WEB_ALLOWED_ORIGINS and remember it on the connection', async () => {
     expect(await outcome(open('/ws', 'http://localhost:5173'))).toBe('open');
+    expect(connections[0].crossOrigin).toBe('http://localhost:5173');
   });
 
   it('should reject a foreign origin with 403', async () => {

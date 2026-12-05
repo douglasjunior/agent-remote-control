@@ -32,7 +32,8 @@ describe('WebSettingsService', () => {
 
     expect(event.type).toBe('settings');
     expect(event.settings[0]).toEqual({ key: 'USER_LANGUAGE', group: 'general', apply: 'live', envOnly: false, source: 'default', kind: 'text', value: 'English', defaultValue: 'English' });
-    expect(event.settings[1]?.key).toBe('DISCORD_ENABLED');
+    expect(event.settings[1]?.key).toBe('WORKSPACE_DIR');
+    expect(event.restart).toEqual({ pending: [], available: false });
     configuration.language = 'Spanish';
     expect(await view('USER_LANGUAGE')).toMatchObject({ source: 'saved', value: 'Spanish' });
   });
@@ -60,7 +61,7 @@ describe('WebSettingsService', () => {
     await settings.service.set({ LOG_RETENTION_DAYS: 7 });
 
     await expect(settings.service.reset(['USER_LANGUAGE', 'LOG_RETENTION_DAYS'])).resolves.toEqual({ ok: true });
-    await expect(settings.service.reset(['PORT'])).resolves.toEqual({ ok: false, error: 'Unknown setting: PORT' });
+    await expect(settings.service.reset(['NODE_ENV'])).resolves.toEqual({ ok: false, error: 'Unknown setting: NODE_ENV' });
 
     expect(configuration.language).toBeUndefined();
     expect(settings.store.saved).toEqual({});
@@ -85,5 +86,14 @@ describe('WebSettingsService', () => {
       guildName: 'Home',
     });
     expect(settings.tester.tests).toEqual([{ token: 'typed', guildId: '12345678901234567' }]);
+  });
+
+  it('should pass the cross origin of the connection and the port the server listens on to the checks', async () => {
+    settings.checks.busyPorts.add(3000);
+    const connection = Object.assign(new FakeClientConnection('remote'), { crossOrigin: 'https://arc.example.com' });
+
+    await expect(settings.service.set({ PORT: 3000 }, connection)).resolves.toEqual({ ok: true });
+    await expect(settings.service.set({ WEB_ALLOWED_ORIGINS: 'https://other.example.com' }, connection)).resolves.toMatchObject({ ok: false });
+    await expect(settings.service.reset(['WEB_ALLOWED_ORIGINS'], connection)).resolves.toMatchObject({ ok: false });
   });
 });

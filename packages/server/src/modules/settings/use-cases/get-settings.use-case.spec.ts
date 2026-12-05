@@ -7,10 +7,10 @@ describe('GetSettingsUseCase', () => {
   it('should show every setting in the catalog order with its value, source, default, environment variable and how it applies', () => {
     const views = new GetSettingsUseCase(new StubRuntimeSettings({ QUESTION_TIMEOUT_MS: 0, SHELL_COMMAND_ENABLED: true })).execute();
 
-    expect(views.map(view => view.key).slice(0, 3)).toEqual(['DISCORD_ENABLED', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID']);
+    expect(views.map(view => view.key).slice(0, 3)).toEqual(['WORKSPACE_DIR', 'PORT', 'HOST']);
     expect(views).toContainEqual({ key: 'QUESTION_TIMEOUT_MS', group: 'general', apply: 'live', env: 'QUESTION_TIMEOUT_MS', envOnly: false, source: 'saved', kind: 'integer', value: 0, defaultValue: 300_000 });
-    expect(views).toContainEqual({ key: 'SHELL_COMMAND_ENABLED', group: 'shell', apply: 'live', env: 'SHELL_COMMAND_ENABLED', envOnly: true, source: 'saved', kind: 'boolean', value: true, defaultValue: false });
-    expect(views).toContainEqual({ key: 'REMOTE_URL', group: 'remote', apply: 'live', env: 'REMOTE_URL', envOnly: true, source: 'default', kind: 'text', value: '', defaultValue: '' });
+    expect(views).toContainEqual({ key: 'SHELL_COMMAND_ENABLED', group: 'shell', apply: 'live', env: 'SHELL_COMMAND_ENABLED', envOnly: false, source: 'saved', kind: 'boolean', value: true, defaultValue: false });
+    expect(views).toContainEqual({ key: 'DATA_DIR', group: 'system', apply: 'restart', env: 'DATA_DIR', envOnly: true, source: 'default', kind: 'text', value: '', defaultValue: '' });
     expect(views).toContainEqual({
       key: 'STT_PROVIDER',
       group: 'speech',

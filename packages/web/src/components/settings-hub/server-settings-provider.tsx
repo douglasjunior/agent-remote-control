@@ -1,4 +1,4 @@
-import type { SettingView } from '@agent-remote-control/protocol/settings';
+import type { SettingsRestart, SettingView } from '@agent-remote-control/protocol/settings';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -28,14 +28,17 @@ export type ServerSettings = {
   /** Counts the saves, so a secret field opened for a new value closes once it is saved. */
   readonly saves: number;
   readonly failure: string | null;
-  /** The keys saved since the hub opened that apply when the server restarts. */
-  readonly restartKeys: readonly string[];
+  /** The saved settings that wait for a restart, and whether the server can restart itself. */
+  readonly restart: SettingsRestart;
+  /** From the request to restart until the server is back. */
+  readonly restarting: boolean;
   readonly discordTest: DiscordTestState;
   readonly draft: (key: string, value: SettingDraft | undefined) => void;
   readonly discard: () => void;
   readonly reset: (key: string) => void;
   readonly save: () => void;
   readonly testDiscord: () => void;
+  readonly restartServer: () => void;
 };
 
 const ServerSettingsContext = createContext<ServerSettings | null>(null);
@@ -58,18 +61,23 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
   const [views, setViews] = useState<readonly SettingView[] | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
   const [failure, setFailure] = useState<string | null>(null);
-  const [restartKeys, setRestartKeys] = useState<readonly string[]>([]);
+  const [restart, setRestart] = useState<SettingsRestart>({ pending: [], available: false });
+  const [restarting, setRestarting] = useState(false);
+  const restartRequest = useRef<string | null>(null);
   const [discordTest, setDiscordTest] = useState<DiscordTestState>({ status: 'idle' });
   const [saves, setSaves] = useState(0);
   /** The save or reset waiting for its `settings.result`, with the keys it changes. */
   const pending = useRef<{ readonly requestId: string; readonly keys: readonly string[] } | null>(null);
-  const latestViews = useRef<readonly SettingView[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'settings') {
-      latestViews.current = event.settings;
       setViews(event.settings);
+      setRestart(event.restart ?? { pending: [], available: false });
+    } else if (event.type === 'settings.result' && event.requestId === restartRequest.current) {
+      restartRequest.current = null;
+      setRestarting(false);
+      setFailure(event.ok ? null : event.error);
     } else if (event.type === 'settings.result' && event.requestId === pending.current?.requestId) {
       const saved = pending.current.keys;
       pending.current = null;
@@ -80,8 +88,6 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
       }
       setDrafts(current => without(current, saved));
       setSaves(count => count + 1);
-      const restart = latestViews.current.filter(view => view.apply === 'restart' && saved.includes(view.key)).map(view => view.key);
-      setRestartKeys(current => [...new Set([...current, ...restart])]);
       toast.success('Settings saved');
     } else if (event.type === 'settings.discord.test.result') {
       const { type: _type, ...result } = event;
@@ -92,6 +98,10 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
   useEffect(() => {
     if (status === 'open') {
       connection.send({ type: 'settings.get' });
+      if (restartRequest.current) {
+        restartRequest.current = null;
+        setRestarting(false);
+      }
     } else if (pending.current) {
       pending.current = null;
       setSaving(false);
@@ -130,7 +140,8 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
     saving,
     saves,
     failure,
-    restartKeys,
+    restart,
+    restarting,
     discordTest,
     draft: (key, draft) => setDrafts(current => (draft === undefined ? without(current, [key]) : { ...current, [key]: draft })),
     discard: () => setDrafts({}),
@@ -154,6 +165,13 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
         ...(typeof token === 'string' && token.trim() ? { token } : {}),
         ...(typeof guildId === 'string' ? { guildId } : {}),
       });
+    },
+    restartServer: () => {
+      const requestId = randomId();
+      restartRequest.current = requestId;
+      setRestarting(true);
+      setFailure(null);
+      connection.send({ type: 'server.restart', requestId });
     },
   };
 

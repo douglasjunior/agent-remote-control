@@ -4,6 +4,7 @@ import type { ChildProcess } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { z } from 'zod';
 
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import type { AgentConfig, AgentModelInfo, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
@@ -75,6 +76,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
+    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
     super(preferredConfig ?? {});
@@ -90,7 +92,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
       if (!token || this.isExpired(token)) {
         return undefined;
       }
-      const endpoint = (process.env.CURSOR_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
+      const endpoint = (this.settings.get('CURSOR_API_ENDPOINT') || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
       const response = await fetch(`${endpoint}${USAGE_PATH}`, {
         method: 'POST',
         headers: {
@@ -165,11 +167,11 @@ export class CursorAdapter extends AbstractAcpAdapter {
   }
 
   private async resolveAccessToken(): Promise<string | undefined> {
-    const fromEnv = process.env.CURSOR_AUTH_TOKEN?.trim();
-    if (fromEnv) {
-      return fromEnv;
+    const configured = this.settings.get('CURSOR_AUTH_TOKEN').trim();
+    if (configured) {
+      return configured;
     }
-    const store = process.env.AGENT_CLI_CREDENTIAL_STORE ?? '';
+    const store = this.settings.get('AGENT_CLI_CREDENTIAL_STORE');
     if (process.platform === 'darwin' && !NON_KEYCHAIN_STORES.has(store)) {
       const { exitCode, output } = await this.processRunner.run(KEYCHAIN_COMMAND, KEYCHAIN_ARGS);
       return exitCode === 0 ? output.trim() || undefined : undefined;
@@ -182,11 +184,13 @@ export class CursorAdapter extends AbstractAcpAdapter {
   private authFilePath(store: string): string | undefined {
     const home = homedir();
     if (process.platform === 'win32') {
+      // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
       return this.fileSystem.joinPath(process.env.APPDATA || this.fileSystem.joinPath(home, 'AppData', 'Roaming'), 'Cursor', 'auth.json');
     }
     if (process.platform === 'darwin') {
       return store === 'file' ? this.fileSystem.joinPath(home, '.cursor', 'auth.json') : undefined;
     }
+    // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
     return this.fileSystem.joinPath(process.env.XDG_CONFIG_HOME || this.fileSystem.joinPath(home, '.config'), 'cursor', 'auth.json');
   }
 

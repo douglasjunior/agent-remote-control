@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { createServedToolSessions, credentialOf, TOOLS_URL } from '../testing/agent-tool-sessions.fixture.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
@@ -93,13 +94,11 @@ describe('AgentToolSessionsService', () => {
   });
 
   it('should attach nothing with AGENT_MCP_ENABLED=false', () => {
-    rs.stubEnv('AGENT_MCP_ENABLED', 'false');
-
-    expect(createServedToolSessions().open(httpPort(), { requester })).toEqual([]);
+    expect(createServedToolSessions(new StubRuntimeSettings({ AGENT_MCP_ENABLED: false })).open(httpPort(), { requester })).toEqual([]);
   });
 
   it('should attach nothing while nothing serves the tools or the endpoint cannot be reached', () => {
-    const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService());
+    const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings()));
     expect(toolSessions.open(httpPort(), { requester })).toEqual([]);
 
     toolSessions.serveAt({ connection: () => undefined });

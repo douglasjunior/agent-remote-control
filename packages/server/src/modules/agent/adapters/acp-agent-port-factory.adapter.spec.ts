@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import type { IProcessRunnerPort } from '../ports/process-runner.port.js';
 import { StubFileSystem } from '../testing/stub-file-system.port.js';
 
@@ -25,6 +26,7 @@ describe('AcpAgentPortFactoryAdapter', () => {
       fileSystem,
       {} as IProcessRunnerPort,
       userPath,
+      new StubRuntimeSettings(),
     );
   });
 

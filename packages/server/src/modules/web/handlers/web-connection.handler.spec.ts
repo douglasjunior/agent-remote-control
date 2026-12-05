@@ -18,6 +18,7 @@ import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPor
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
@@ -91,7 +92,7 @@ describe('WebConnectionHandler', () => {
     push = createWebPush();
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
-    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     const remoteIdentity = new RemoteIdentityService(
       dataDirectoryAt(remoteDir),
       createNodeLockedFiles(),
@@ -491,9 +492,9 @@ describe('WebConnectionHandler', () => {
       await settle();
       connection.receive({ type: 'settings.reset', requestId: 'r2', keys: ['DISCORD_BOT_TOKEN'] });
       await settle();
-      connection.receive({ type: 'settings.set', requestId: 'r3', changes: { PORT: 1 } });
+      connection.receive({ type: 'settings.set', requestId: 'r3', changes: { NODE_ENV: 'test' } });
       await settle();
-      connection.receive({ type: 'settings.reset', requestId: 'r4', keys: ['PORT'] });
+      connection.receive({ type: 'settings.reset', requestId: 'r4', keys: ['NODE_ENV'] });
       await settle();
 
       expect(initial).toMatchObject({ type: 'settings', settings: expect.arrayContaining([expect.objectContaining({ key: 'USER_LANGUAGE' })]) });
@@ -501,12 +502,23 @@ describe('WebConnectionHandler', () => {
       expect(sent().filter(event => event.type === 'settings.result')).toEqual([
         { type: 'settings.result', requestId: 'r1', ok: true },
         { type: 'settings.result', requestId: 'r2', ok: true },
-        { type: 'settings.result', requestId: 'r3', ok: false, error: 'Unknown setting: PORT' },
-        { type: 'settings.result', requestId: 'r4', ok: false, error: 'Unknown setting: PORT' },
+        { type: 'settings.result', requestId: 'r3', ok: false, error: 'Unknown setting: NODE_ENV' },
+        { type: 'settings.result', requestId: 'r4', ok: false, error: 'Unknown setting: NODE_ENV' },
       ]);
       expect(settings.store.saved).toEqual({});
       expect(log).toHaveBeenCalledWith('[Command] settings.set');
       expect(JSON.stringify([...log.mock.calls, ...sent()])).not.toContain('secret-token');
+    });
+
+    it('should restart the server, answering only a refusal', async () => {
+      connection.receive({ type: 'server.restart', requestId: 'r1' });
+      await settle();
+      settings.serverRestart.available = true;
+      connection.receive({ type: 'server.restart', requestId: 'r2' });
+      await settle();
+
+      expect(sent()).toEqual([{ type: 'settings.result', requestId: 'r1', ok: false, error: 'This server cannot restart itself. Stop it and start it again to apply the settings.' }]);
+      expect(settings.serverRestart.restarts).toBe(1);
     });
 
     it('should tell every connection the upload limits when a setting behind them changes', async () => {

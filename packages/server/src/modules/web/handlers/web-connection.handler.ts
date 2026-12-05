@@ -58,6 +58,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'settings.set',
   'settings.reset',
   'settings.discord.test',
+  'server.restart',
   'squads.save',
   'squads.delete',
   'squads.apply',
@@ -229,11 +230,18 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         connection.send(await this.settings.settings());
         return;
       case 'settings.set':
-        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.set(command.changes) });
+        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.set(command.changes, connection) });
         return;
       case 'settings.reset':
-        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.reset(command.keys) });
+        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.reset(command.keys, connection) });
         return;
+      case 'server.restart': {
+        const result = await this.settings.restart();
+        if (!result.ok) {
+          connection.send({ type: 'settings.result', requestId: command.requestId, ...result });
+        }
+        return;
+      }
       case 'settings.discord.test':
         connection.send(await this.settings.testDiscord({ token: command.token, guildId: command.guildId }));
         return;

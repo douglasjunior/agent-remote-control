@@ -26,6 +26,7 @@ export const routes = [
           { path: 'agents', element: <ServerSettingsSection section="agents" /> },
           { path: 'squads', element: <SquadsSection />, children: [{ path: 'new', element: null }, { path: ':squadId', element: null }] },
           { path: 'skills', element: <SkillsSection />, children: [{ path: ':skillName', element: null }] },
+          { path: 'network', element: <ServerSettingsSection section="network" /> },
           { path: 'discord', element: <ServerSettingsSection section="discord" /> },
           { path: 'advanced', element: <ServerSettingsSection section="advanced" /> },
         ],

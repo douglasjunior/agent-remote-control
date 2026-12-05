@@ -1,7 +1,7 @@
 # Settings hub
 
-Every configuration screen is a section of one hub at `/settings`: General, Agents, Squads, Skills, Discord and
-Advanced, in that order. The pieces live in `components/settings-hub/`; the squad and skill components they render
+Every configuration screen is a section of one hub at `/settings`: General, Agents, Squads, Skills, Network, Discord
+and Advanced, in that order. The pieces live in `components/settings-hub/`; the squad and skill components they render
 stay in `components/squads/` and `components/skills/`, the server settings fields in `components/server-settings/`,
 the agent logins in `components/auth/`, and `components/settings/` holds the agent pickers of the conversation
 settings sheet and the squad editor, which are another thing.
@@ -53,14 +53,18 @@ settings sheet and the squad editor, which are another thing.
 the drafts, the saving state and the Discord test above the sections, so a draft survives switching sections.
 `useServerSettings` reads it; `ServerSettingsSection` shows the groups of its section.
 
-- `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`), then `GROUP_SECTIONS` (`discord`, `agents`), and
+- `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
+  `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network), and
   anything else, including a group a newer server adds, goes to `advanced`.
-  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language and `PUSH_ENABLED`.
+  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language, `PUSH_ENABLED` and the projects folder.
   - **Agents**: the logins of the agent CLIs (see [agent-logins.md](agent-logins.md)) as a "Logins" block above the
     "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
-  - **Advanced**: allowed origins, remote access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`), session idle timeout, question timeout and log retention (the
-    "Sessions and logs" group), shell commands, turn retry delays and delegation limits, speech-to-text.
+  - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
+    access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`).
+  - **Advanced**: attachments, session idle timeout, question timeout and log retention (the "Sessions and logs"
+    group), shell commands, turn retry delays and delegation limits, speech-to-text, and the read-only "Set at start"
+    group (`system`).
 - One centered column (`max-w-3xl`), one `section` per group in the order its first setting arrives, titled from
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does
   not know shows by its name, so a newer server still renders. A closing line says a saved value takes the place of its
@@ -97,12 +101,15 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   (`userLanguageSchema` for the language), the schemas the server checks with, and shows the message under the field; an
   invalid draft disables saving. An integer must be digits, a duration a plain number (no sign, comma or exponent).
 - Saving sends one `settings.set` with every changed value and a new `requestId`, and waits ("Saving…", fields
-  disabled) for the `settings.result` of that `requestId`: `ok: true` drops the saved drafts, toasts "Settings saved"
-  and, when a saved key applies on restart, shows the notice "Restart the server to apply <labels>." above the section
-  until the hub closes; `ok: false` shows its `error` in the bar and keeps the drafts. A connection that leaves `open`
+  disabled) for the `settings.result` of that `requestId`: `ok: true` drops the saved drafts, toasts "Settings saved"; `ok:
+  false` shows its `error` in the bar and keeps the drafts. A connection that leaves `open`
   before the answer ends the wait with "The connection closed before the server confirmed the change. Check the values
   and try again.", keeping the drafts. `settings.reset` waits the same way. Every `settings` broadcast refreshes the
   values, keeping the drafts.
+- While `restart.pending` of the last `settings` holds keys, a notice above the section reads "Restart the server to
+  apply <labels>.", with a "Restart now" button when `restart.available`. It sends `server.restart { requestId }` and
+  shows "Restarting…" until the connection opens again; a `settings.result` refusal for that `requestId` shows its
+  `error` in the save bar.
 - The Discord group ends with "Test connection": it sends `settings.discord.test` with the token typed in the form
   (none, to test the saved one) and the server ID of the form, and shows "Connected as <bot> in <server>." or the
   error inline ("Testing…" meanwhile). Nothing is saved.
