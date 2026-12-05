@@ -46,8 +46,8 @@ describe('WayInService', () => {
       lanUrl: 'http://192.168.1.20:5173/#token=a-secret%2Ftoken',
       remoteLink: REMOTE_LINK,
     };
-    expect(presenters[0].presented).toEqual([expected]);
-    expect(presenters[1].presented).toEqual([expected]);
+    expect(presenters[0].presented).toEqual([{ ...expected, remoteLink: null }, expected]);
+    expect(presenters[1].presented).toEqual([{ ...expected, remoteLink: null }, expected]);
   });
 
   it('should use the server port when the server serves the web app', async () => {
@@ -76,13 +76,12 @@ describe('WayInService', () => {
     await service.announce();
 
     await service.setRemoteLink(null);
-    await service.setRemoteLink(null);
     await service.setRemoteLink(REMOTE_LINK);
     await service.setRemoteLink(REMOTE_LINK);
     await service.setRemoteLink('https://arc.example.com/i/other#fp=def&token=t');
     await service.setRemoteLink(null);
 
-    expect(presented()).toHaveLength(4);
+    expect(presented().map(wayIn => wayIn.remoteLink)).toEqual([null, REMOTE_LINK, 'https://arc.example.com/i/other#fp=def&token=t', null]);
   });
 
   it('should announce nothing until ready, then the link recorded before it, once', async () => {
@@ -98,14 +97,15 @@ describe('WayInService', () => {
     expect(presented()[0].remoteLink).toBe(REMOTE_LINK);
   });
 
-  it('should wait for remote access to report its link', async () => {
+  it('should announce as soon as the server listens, before remote access reports its link', async () => {
     const service = create();
 
     await service.announce();
-    expect(presented()).toHaveLength(0);
+    expect(presented()).toHaveLength(1);
+    expect(presented()[0].remoteLink).toBeNull();
     await service.setRemoteLink(REMOTE_LINK);
 
-    expect(presented()).toHaveLength(1);
+    expect(presented()).toHaveLength(2);
   });
 
   it('should stay silent when the web channel is off', async () => {

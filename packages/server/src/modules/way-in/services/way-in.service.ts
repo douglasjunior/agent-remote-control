@@ -17,8 +17,8 @@ const WEB_DEV_PORT = 5173;
  */
 @Injectable()
 export class WayInService {
-  /** Undefined until remote access reports whether it is on. */
-  private remoteLink?: string | null;
+  /** Null until remote access reports a link, which it does when it is on and valid. */
+  private remoteLink: string | null = null;
   private shown?: string;
   private ready = false;
 
@@ -37,7 +37,7 @@ export class WayInService {
 
   /**
    * Called once the server listens and Nest has flushed its startup logs, so a terminal shows the banner below them.
-   * Announces the latest value, and every later one as it comes.
+   * Announces at once, without waiting for remote access, and again whenever the remote link or the LAN URL changes.
    */
   async announce(): Promise<void> {
     this.ready = true;
@@ -46,7 +46,7 @@ export class WayInService {
 
   /** Nothing to announce while the web channel is off, which leaves no page to open. */
   private async announceLatest(): Promise<void> {
-    if (!this.ready || !this.environment.webEnabled() || this.remoteLink === undefined) {
+    if (!this.ready || !this.environment.webEnabled()) {
       return;
     }
     const wayIn = this.wayIn(this.remoteLink);

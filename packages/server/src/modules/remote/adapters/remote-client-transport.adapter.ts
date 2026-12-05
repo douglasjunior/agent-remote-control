@@ -107,26 +107,16 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
    * from the settings page drops the browsers it let in.
    */
   restart(): Promise<void> {
-    this.restarts = this.restarts.then(async () => {
+    this.restarts = this.restarts.catch(() => undefined).then(async () => {
       this.stop();
       await this.start();
     });
     return this.restarts;
   }
 
-  /**
-   * Starts remote access when it is on and valid, then announces its link, or null when it is off or failed to start:
-   * the way in waits for that answer before it tells the desktop app the server is ready.
-   */
+  /** Starts remote access when it is on and valid, then announces its link, or null when it is off. */
   private async start(): Promise<void> {
-    let link: string | null;
-    try {
-      link = await this.open();
-    } catch (error) {
-      this.logger.error(`Remote access off: ${error instanceof Error ? error.message : String(error)}`);
-      link = null;
-    }
-    await this.wayIn.setRemoteLink(link);
+    await this.wayIn.setRemoteLink(await this.open());
   }
 
   /** The remote link, or null when remote access stays off. */

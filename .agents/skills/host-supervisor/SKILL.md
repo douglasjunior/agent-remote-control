@@ -33,8 +33,8 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 
 | Direction | Message | Sent by |
 |---|---|---|
-| Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, the first time the way in is announced |
-| Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, on every later change |
+| Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link and the token; the LAN URL and the remote link it knows by then are in `wayIn` |
+| Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, when the LAN URL or the remote link becomes known or changes after `ready` |
 | Server → app | `portInUse { port }` | `HostSupervisorService.reportListenFailure`, when `app.listen` fails with `EADDRINUSE` |
 | Server → app | `restart` | `HostSupervisorService`, after the app's own `setting` of a restart setting, and for "Restart now" |
 | Server → app | `notify` | Native notifications |
@@ -63,8 +63,10 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
 
 `WayInService` (`way-in` module) owns the token and the links shown to a person. `RemoteClientTransportAdapter` calls
 `setRemoteLink(link | null)`; `main.ts` calls `announce()` after `app.listen`. It announces `WayIn` (port, token, local
-URL, LAN URL, remote link) to every `IWayInPresenterPort` once ready and on each change, never the same URLs twice in a
-row, and nothing while the web channel is off.
+URL, LAN URL, remote link) to every `IWayInPresenterPort` as soon as the server listens, without waiting for remote
+access, and again on each change, never the same URLs twice in a row, and nothing while the web channel is off. The
+remote link is null until remote access reports one, so a failed or slow remote start never delays `ready`; the
+terminal banner is written again when the link arrives after it.
 
 - Unsupervised, the presenter is `TerminalWayInPresenterAdapter`, the banner written through `ITerminalPort`.
 - Supervised, it is `SupervisorWayInPresenterAdapter` only: the app captures the server's output into a log file that
