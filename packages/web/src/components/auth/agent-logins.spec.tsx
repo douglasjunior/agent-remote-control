@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { emitLogin, emitStatus, sentOfType } from '../../test/auth-fixtures.js';
+import { stubClipboard } from '../../test/clipboard.js';
 import { renderApp } from '../../test/render-app.js';
 
 
@@ -57,7 +58,8 @@ describe('AgentLogins', () => {
   it('should copy the one-time code', async () => {
     const { connection, user } = openAgents();
     emitStatus(connection, ['claude', 'authenticated']);
-    const writeText = rs.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const writeText = rs.fn(async () => undefined);
+    stubClipboard({ secure: true, writeText });
     await user.click(screen.getByRole('button', { name: 'Re-authenticate Claude Code' }));
     emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
 
@@ -65,6 +67,19 @@ describe('AgentLogins', () => {
     await user.click(within(card).getByRole('button', { name: 'Copy code' }));
 
     expect(writeText).toHaveBeenCalledWith('AB12-CD34');
+  });
+
+  it('should say when the one-time code could not be copied', async () => {
+    const { connection, user } = openAgents();
+    emitStatus(connection, ['claude', 'authenticated']);
+    stubClipboard({ secure: false });
+    await user.click(screen.getByRole('button', { name: 'Re-authenticate Claude Code' }));
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
+
+    const card = await screen.findByLabelText('Claude Code login');
+    await user.click(within(card).getByRole('button', { name: 'Copy code' }));
+
+    expect(within(card).getByRole('alert')).toHaveTextContent('Could not copy. Select the code');
   });
 
   it('should show the reason a login failed and let the user start again', async () => {

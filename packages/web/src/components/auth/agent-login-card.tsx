@@ -1,6 +1,7 @@
 import { Check, Copy, ExternalLink, LoaderCircle } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import { useCopyText } from '../../lib/use-copy-text.js';
 import { Button } from '../ui/button.js';
 import { Input } from '../ui/input.js';
 
@@ -26,17 +27,15 @@ export function LoginLink({ url }: { readonly url: string | undefined }) {
 }
 
 export function LoginCode({ code }: { readonly code: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(code).then(() => setCopied(true));
-  };
+  const { status, copy } = useCopyText(code);
 
   return (
     <span className="inline-flex items-center gap-2">
       <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm tracking-wider">{code}</code>
       <Button type="button" variant="ghost" size="xs" aria-label="Copy code" onClick={copy}>
-        {copied ? <Check /> : <Copy />}
+        {status === 'copied' ? <Check /> : <Copy />}
       </Button>
+      {status === 'failed' && <span role="alert" className="text-xs text-destructive">Could not copy. Select the code and copy it by hand.</span>}
     </span>
   );
 }

@@ -2,6 +2,7 @@ import type { SettingView } from '@agent-remote-control/protocol/settings';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { stubClipboard } from '../../test/clipboard.js';
 import { renderApp } from '../../test/render-app.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
@@ -56,25 +57,30 @@ describe('RemotePairing', () => {
 
   it('should copy the link', async () => {
     const user = userEvent.setup();
+    const writeText = rs.fn(async () => undefined);
+    stubClipboard({ secure: true, writeText });
     const { connection } = openAdvanced();
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
 
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
 
-    expect(await navigator.clipboard.readText()).toBe(LINK);
+    expect(writeText).toHaveBeenCalledWith(LINK);
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 
-  it('should keep the button as it was when the browser refuses the clipboard', async () => {
+  it('should keep the button as it was and say so when the browser refuses the clipboard', async () => {
     const user = userEvent.setup();
+    const write = rs.fn(async () => {
+      throw new Error('denied');
+    });
+    stubClipboard({ secure: true, writeText: write });
     const { connection } = openAdvanced();
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
-    const write = rs.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
 
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
 
     expect(write).toHaveBeenCalledWith(LINK);
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
-    write.mockRestore();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not copy');
   });
 });

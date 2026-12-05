@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { stubClipboard } from '../../test/clipboard.js';
 import { openConversation, renderApp } from '../../test/render-app.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
@@ -30,6 +31,8 @@ describe('ShareDialog', () => {
 
   it('should show the QR code, the link, a warning and copy the link', async () => {
     const user = userEvent.setup();
+    const writeText = rs.fn(async () => undefined);
+    stubClipboard({ secure: true, writeText });
     const { connection } = renderApp('/');
     await openDialog(user);
     act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
@@ -38,7 +41,41 @@ describe('ShareDialog', () => {
     expect(screen.getByText(LINK)).toBeInTheDocument();
     expect(screen.getByText(/Anyone who scans this code can control your agents/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await navigator.clipboard.readText()).toBe(LINK);
+    expect(writeText).toHaveBeenCalledWith(LINK);
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('should copy the link over plain HTTP from inside the dialog', async () => {
+    const user = userEvent.setup();
+    let parent: Element | null = null;
+    stubClipboard({
+      secure: false,
+      execCommand: () => {
+        parent = document.activeElement!.parentElement;
+        return true;
+      },
+    });
+    const { connection } = renderApp('/');
+    await openDialog(user);
+    act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
+
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+
+    expect(parent).toBe(screen.getByRole('dialog', { name: 'Open on another device' }));
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('should say when the link could not be copied', async () => {
+    const user = userEvent.setup();
+    stubClipboard({ secure: false });
+    const { connection } = renderApp('/');
+    await openDialog(user);
+    act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
+
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not copy. Select the link');
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });
 
   it('should carry the open conversation in the link', async () => {

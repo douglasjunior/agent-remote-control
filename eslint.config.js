@@ -141,6 +141,11 @@ export default defineConfig([
           property: 'randomUUID',
           message: 'crypto.randomUUID exists only in secure contexts, and the web app also runs over plain HTTP on a local network: use randomId from lib/random-id.',
         },
+        {
+          object: 'navigator',
+          property: 'clipboard',
+          message: 'navigator.clipboard exists only in secure contexts, and the web app also runs over plain HTTP on a local network: use copyText from lib/copy-text.',
+        },
       ],
     },
   },
