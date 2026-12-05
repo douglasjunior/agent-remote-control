@@ -2,8 +2,8 @@
 #
 # - On a published release a last job uploads the installers and their latest*.yml update feeds to the release, which is
 #   where the app looks for updates. The feeds of the two Mac builds become one latest-mac.yml listing both.
-# - From the Actions tab (workflow_dispatch) the installers are built from any branch and kept as workflow artifacts,
-#   for testing.
+# - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app, the installers are
+#   built and kept as workflow artifacts, for testing.
 #
 # Signing is optional. Without the secrets below the installers are unsigned: macOS refuses to open them and Windows
 # shows a SmartScreen warning. With CSC_LINK, a release build of the Mac app fails rather than ship unsigned. See
@@ -18,13 +18,24 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  # A push to a branch other than main that touches the app builds every installer as workflow artifacts.
+  push:
+    branches: ['**', '!main']
+    paths:
+      - packages/desktop/**
+      - packages/web-app/**
+      - packages/web/**
+      - packages/server/**
+      - packages/protocol/**
+      - pnpm-lock.yaml
+      - .github/workflows/desktop.yml
 
 permissions:
   contents: write
 
 concurrency:
   group: desktop-${{ github.event.release.tag_name || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build:

@@ -150,7 +150,7 @@ runtime, which is why `electron-builder.yml` keeps it on.
 
 ### Publishing
 
-Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. On a
+Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. It runs on a published release, from the Actions tab, and on every push to a branch other than `main` that touches the app, the server, the web packages, the lockfile or the workflow, so a branch gets its installers to test before it is merged (a newer push to the same branch cancels the run in progress). On a
 published release whose tag is `v<major>.<minor>.<patch>` (with an optional `-<pre-release>`), the `publish` job joins
 the `latest-mac.yml` of the two Mac builds into one that lists both architectures (`scripts/merge-mac-feeds.mjs`) and
 uploads every installer, blockmap and feed to the release.
