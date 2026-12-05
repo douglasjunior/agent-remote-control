@@ -143,7 +143,7 @@ Read [references/turns-and-entries.md](references/turns-and-entries.md) before c
 
 Each area has a reference with the exact commands, events, limits and edge cases. Read it before changing that area.
 
-The language of the interface is a choice of each device and is never part of a command or an event. The `error`, `reason` and `summary` strings of results and events are English prose that the web app shows as they arrive; the texts the web app owns are translated there (see the [i18n](../i18n/SKILL.md) skill).
+The language of the interface is a choice of each device and is never part of a command or an event. The `error`, `reason`, `message` and `summary` strings of results and events are English prose that also carry an optional `code` and `params` (`codedFieldsShape` in `packages/protocol/src/message-text.ts`); the web app translates the code and shows the English text when it is absent or unknown (see the [i18n](../i18n/SKILL.md) skill).
 
 - **Retries of a failed turn**: `retry` entries (one card per failure, `closed: true` once its wait ends), the `retry.now` and `retry.stop` commands, and a `message.send` while a retry waits, which retries now with the message instead of starting a turn. Read [references/retries.md](references/retries.md).
 - **Questions**: `question.answer` with an option or a text (with attachments), the server closing questions

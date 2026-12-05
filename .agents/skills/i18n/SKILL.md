@@ -132,9 +132,24 @@ the `pt` and `es` files are typed as the English shape, so a missing key fails t
   already live in the web app, and a supervisor `notify` message carries the `kind` of the notification (`question`,
   `turn`, `setup`, `login`, `quota`, `failed`), which the desktop main process turns into its own text. The `title` and
   `body` it also carries are the English text for a kind the app does not know.
-- Prose that the server writes and the web app shows as it arrives stays in English: the `error` and `reason` fields of
-  results and events, history summaries and the messages of schema validation. Moving them to codes is the way to
-  translate them; until then they are the one place where an English sentence appears inside a translated screen.
+- Prose the server writes for the person to read carries a `code` and `params` next to its English text: the `error`
+  of `artifact.result`, `project.result`, `skill.result`, `settings.result`, `settings.discord.test.result` and
+  `push.result`, the `reason` of `upload.failed`, `preview.refused`, the failed `agent-auth` login and a failed speech
+  setup, the `error` of a failed `preview.state` and of `requirements.install`, the `message` of `error` and
+  `question.rejected` events, the `errorMessage` of entries (`errorCode`, `errorParams`), the `text` of notices and the
+  `summary` of history events (stored in `summary_code` and `summary_params`). The English text is what agents, Discord
+  and logs read, and what the web app shows for a missing or unknown code. Agent-written text and the output of commands
+  stay as written.
+- The codes live in catalogs per area in `packages/protocol/src/messages/<area>-messages.ts` (English templates with
+  `{{placeholders}}`), merged in `server-message.ts`. A server site writes `failureOf`, `reasonOf`, `noteOf` or
+  `messageOf` (and throws `CodedError` for an error that reaches a person); a placeholder missing from the call fails the
+  type check. A `detail` parameter that names what went wrong may carry a `detailCode` with the parameters of that
+  message beside it. A schema message is written with `schemaMessage` and read with `describeIssue`.
+- The web app maps each code in one file per area, `packages/web-app/src/i18n/server-messages/<area>.ts`, from the
+  `messages` namespace (nested by code: `artifact.unknown` is `artifact: { unknown }`). `serverText(english, event)`
+  translates, falling back to the English text; `words.ts` puts board ids (types, statuses, fields) in the language.
+  `server-message.spec.ts` checks every code has a key in `en`, `pt` and `es` and that `en` equals the catalog.
+  To add a message: the catalog entry, the mapping line, the three locale keys, then the server site.
 - The push service worker (`packages/web/public/push-sw.js`) holds the three languages of the six push texts. The
   pages write the language of the interface into the `arc-language` cache (`rememberLanguageForPush`, on every
   `initializeI18n`), and the worker reads it at each push, falling back to the browser's language and then to English.
