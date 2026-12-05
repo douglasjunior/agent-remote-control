@@ -182,7 +182,7 @@ The app ships `<resources>/toolchain`, which the server pins at the front of its
 
 ### The user's PATH
 
-An app opened from the Finder, the Start menu or a Linux launcher does not inherit the terminal's `PATH`. Agent CLIs installed with Homebrew, in `~/.local/bin` or by a Node.js version manager would not be found. A CLI installed while the app is open is not on the `PATH` the process received either.
+An app opened from the Finder, the Start menu or a Linux launcher does not inherit the terminal's `PATH`. Agent CLIs installed with Homebrew, in `~/.local/bin` or by a Node.js version manager would not be found from the process `PATH` alone. A CLI installed while the app is open is not on the `PATH` the process received either.
 
 The server owns its `PATH` through **`IUserPathPort`** in the `paths` module, so the fix also serves `pnpm dev` and Docker:
 
@@ -190,7 +190,7 @@ The server owns its `PATH` through **`IUserPathPort`** in the `paths` module, so
   - **macOS and Linux:** it runs `$SHELL -ilc env` and takes the last `PATH=` line, since rc files may print text. It closes stdin, because an interactive rc that reads the terminal would wait forever, and kills with `SIGKILL` after 5 s, because an interactive shell ignores `SIGTERM`.
   - **Windows:** it reads the machine and user `Path` from the registry with PowerShell, printing UTF-8 JSON. `reg query` prints in the console's OEM code page and would corrupt folder names with accents. It expands `%VAR%` with the process, machine and user variables, in Windows' order.
   - A failure or a timeout keeps the current `PATH`, and simultaneous calls share one read.
-- **Pinned folder.** `ARC_TOOLCHAIN_DIR/bin` stays in front of every refresh.
+- **Order.** Every refresh builds the `PATH` as: the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows), then the user's `PATH`, then the process `PATH`, then, on macOS and Linux, `~/.local/bin` last. The native Claude Code installer and the Cursor and Antigravity scripts install into `~/.local/bin`, and a login shell does not always list it; a CLI the user put earlier on the `PATH` still wins. Each folder appears once.
 - **When it runs.** Once on boot, and again when an agent CLI is not found and when "Check again" is pressed in Settings › Agents.
 
 `ARC_TOOLCHAIN_DIR` is an `envOnly` setting, unset outside the desktop app.
@@ -264,7 +264,7 @@ The person running the desktop app never edits a `.env`, so every variable the s
 - **The catalog is the only reader.** Every variable the server reads gets an entry in `SETTINGS_CATALOG`: key, zod schema, default, group, `apply` and a description shown in the interface. That includes the ones read directly from `process.env` today:
   - `PORT`, `WORKSPACE_DIR`, `WEB_ENABLED`, `WEB_STATIC_DIR` and `WEB_ACCESS_TOKEN`;
   - `AGENT_MCP_ENABLED` and `AGENT_CLI_CREDENTIAL_STORE`;
-  - `CLAUDE_CODE_EXECUTABLE`, `CODEX_PATH` and `CODEX_CONFIG`;
+  - `CODEX_PATH` and `CODEX_CONFIG` (`CLAUDE_CODE_EXECUTABLE` is not a setting: the Claude Code adapter always sets it, see [Running the user's CLI](#running-the-users-cli));
   - `COPILOT_ALLOW_ALL`, `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`.
 - **Lint.** An ESLint rule bans `process.env` outside the settings and paths modules. Building the environment of a child process (`agent-env.util.ts`) is the exception: it passes variables on and reads no configuration.
 - **`envOnly`** keeps a single meaning: "before the database". It applies only to the variables of the third row. `REMOTE_URL`, `SHELL_COMMAND_ENABLED`, `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` become editable settings.
@@ -414,15 +414,72 @@ Every delivery runs on the three systems, and CI runs the desktop package's test
 
 ### Agents and first run
 
-The app installs no agent CLI and ships none: the person installs each one with its vendor's instructions, and the server finds it on the `PATH`.
+The app installs no agent CLI and its package carries none. The person installs each agent with its vendor's instructions, and the server runs the CLI it finds on the machine, never a binary that an npm dependency of the server brings along. The ACP bridges `@agentclientprotocol/claude-agent-acp` and `@agentclientprotocol/codex-acp` stay server dependencies, but each one pulls in an agent CLI of its own (`@anthropic-ai/claude-agent-sdk` and `@openai/codex` carry a native binary per platform, about 580 MB together) and falls back to it when it is not told which CLI to run. The server always tells it, and the desktop package drops those binaries.
 
-- **Detection.** `IAgentAvailabilityPort` (agent module) reports, for each agent, whether its CLI is on the `PATH`, its path and its version. It refreshes the `PATH` first (see [The user's PATH](#the-users-path)).
-- **No fallback to a dependency.** The ACP bridges `@agentclientprotocol/claude-agent-acp` and `@agentclientprotocol/codex-acp` stay server dependencies, but they always run the user's CLI:
-  - The Claude Code adapter sets `CLAUDE_CODE_EXECUTABLE` to the `claude` found on the `PATH`. On Windows, a `.cmd` shim from npm is read and replaced by the script or `.exe` it points to, because the SDK runs the path it gets directly.
-  - The Codex adapter sets `CODEX_PATH` to the `codex` found on the `PATH`.
-  - A value already set in the environment wins. Without one and without the CLI on the `PATH`, the adapter refuses to start and the agent is "Not installed": the bridge would otherwise fall back to the binary its own dependencies carry.
-- **Settings › Agents.** Each agent shows "Installed" with its version, or "Not installed" with a link to its vendor's install instructions and "Check again". The existing `auth.*` flow signs in.
-- **Docker** installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`.
+#### Tasks of delivery 5.4
+
+The branch holds an agent installer (`AGENT_TOOLS_DIR`, `agents.install`). Delivery 5.4 deletes it and builds detection:
+
+- **Delete in the server:** `agent/ports/agent-installer.port.ts`, `agent/adapters/node-agent-installer.adapter.ts`, `agent/use-cases/install-agent.use-case.ts`, `agent/use-cases/install-listed-agents.use-case.ts`, `agent/testing/stub-agent-installer.ts` and their specs; `src/install-agents.ts` and its entry in `eslint.config.js`; `paths/services/agent-tools-directory.service.ts`, its provider and export in `paths.module.ts` and its use in the `UserPathService` constructor and `pinned()`; `AGENT_TOOLS_DIR` in `settings-catalog.constant.ts` and its spec.
+- **Delete in the protocol and the web:** the `agents.install` command and event, `AGENT_TOOLS_DIR` in `packages/protocol/src/settings.ts` and in `packages/web/src/components/server-settings/setting-texts.ts`, the install half of `web/services/web-agent-install.service.ts`.
+- **Replace:** `packages/protocol/src/agent-install.ts` with `agent-availability.ts`; the `agents.installs` command and event with `agents.availability` (in `client-command.ts`, `server-event.ts` and the `case` of `packages/web/src/conversations/conversations-reducer.ts`); `ListAgentInstallsUseCase` with `ListAgentAvailabilityUseCase`; `WebAgentInstallService` with `WebAgentAvailabilityService`.
+- **Docker:** remove `AGENT_TOOLS_DIR` from the `Dockerfile`. `docker-entrypoint.sh` installs, for each agent of `ARC_AGENTS`, the vendor's CLI into `~/.local` with a shell recipe, kept unless `ARC_AGENTS_UPDATE=true`: `claude` with the official installer (`curl -fsSL https://claude.ai/install.sh | bash`), `codex` with `npm install --global --prefix "$HOME/.local" @openai/codex`, `copilot` and `opencode` with the same npm command (`@github/copilot`, `opencode-ai`), `cursor` and `antigravity` with their scripts. The image links no binary from the server's dependencies, and `codex` is one of the values of `ARC_AGENTS`.
+- **Docs and skills:** `AGENTS.md` (the `paths/` line), the README's Docker section, the skills `agent-port` (its description and installer section), `web-channel`, `web-app`, `settings` and `host-supervisor`.
+
+#### Detection
+
+An agent is installed when its CLI **resolves**, by the same rule that runs it (see [Running the user's CLI](#running-the-users-cli)). Settings can never show "Installed" for a CLI that cannot start.
+
+- **`IAgentCliResolverPort`** (agent module), with `resolve(agentId): string | null`. Its adapter applies the Claude Code rule for `claude` and `resolveInPath` over the provider's binaries for every other agent. It is synchronous, with synchronous file reads of a few bytes, so `IAgentPortFactory` and its many callers (`defaultAgentId`, `cli-agent-auth.adapter.ts`, and the orchestrator's turn, round, profile, capability and quota code) keep their signatures.
+- **`AcpAgentPortFactoryAdapter`.** `listAvailableAgents()` and `isAgentAvailable()` go through the resolver in place of `isInPath`, and each adapter receives it to find its CLI.
+- **`ListAgentAvailabilityUseCase`.** With `refresh`, it awaits `IUserPathPort.refresh()` first. It returns, for every agent of `listAgents()`, `{ agentId, displayName, installed, instructionsUrl }`.
+- **`AGENT_INSTALL_INSTRUCTIONS`** in `agent/constants/agent-install-instructions.constant.ts`: the URL of each vendor's official install page, keyed by `agentId`. Check each URL when writing it.
+- **Protocol.** `agentAvailabilitySchema` in `agent-availability.ts`. The client command is `{ type: 'agents.availability', refresh?: boolean }`, and the server answers the connection that asked with `{ type: 'agents.availability', agents }`.
+
+#### Running the user's CLI
+
+Every adapter gets its CLI from the resolver before it spawns anything. Without one, `spawnAgentProcess()` throws **`AgentCliMissingError`** (`ports/agent.port.ts`) with the agent's name: "Claude Code is not installed on this computer. Install it, then press Check again in Settings › Agents." `connect()` passes it on unchanged, without the prefix of a transport error, because the agent never ran. It reaches the person the way any agent that cannot start does: the error in the conversation and the push notification. 
+**Shims on Windows.** npm, pnpm and yarn install a CLI on Windows as a `.cmd` shim, and Node.js refuses to spawn a `.cmd` or `.bat` without a shell (CVE-2024-27980). `NodeProcessRunnerAdapter` (`spawn` and `run`) therefore spawns through `cross-spawn`, a new server dependency, on Windows. It quotes the arguments for `cmd.exe` and covers every spawn of a CLI: the Copilot, OpenCode, Cursor and Antigravity adapters, `claude -p /usage` in the Claude Code quota, the Codex usage probe (`codex app-server`), and the login and probe spawns of `cli-agent-auth.adapter.ts`.
+
+**Claude Code** passes the path in `CLAUDE_CODE_EXECUTABLE`, which the Claude Agent SDK inside the bridge runs itself. The SDK runs a `.js`, `.mjs`, `.ts`, `.tsx` or `.jsx` path with `node` and spawns any other path directly, without a shell, so `cross-spawn` does not help there. The adapter first drops a `CLAUDE_CODE_EXECUTABLE` inherited from the server's environment, because a Claude Code session that started the server exports its own. The resolver finds the path in this order:
+
+1. `IFileSystemPort.resolveInPath('claude')`. Nothing found: not installed.
+2. **A `.exe`** (Windows) counts only when its first two bytes are `MZ`, read with a new synchronous `IFileSystemPort.readFileStart(path, bytes)`. The npm package ships `bin/claude.exe` as a text placeholder that its postinstall script replaces, so with scripts blocked the file exists and cannot run.
+3. **A `.cmd` or `.bat`** (Windows) is a shim, replaced by its target:
+   - The resolver reads it with a new synchronous `IFileSystemPort.readTextSync(path)` and takes the last quoted path that starts at the shim's folder, `"%dp0%\..."` (npm, pnpm) or `"%~dp0\..."` (yarn), resolved against the shim's folder.
+   - A target that is itself a `.cmd` is followed the same way, up to three levels: yarn's global shim calls the one in `node_modules/.bin`.
+   - The final target counts when it exists (`isReadableFile`) and is either a `.exe` that passes step 2 (the native `claude.exe` of recent releases) or a `.js` file (`cli.js` of older releases, which the SDK runs with `node`).
+   - Anything else, such as a shim with no recognizable target or a target that does not exist, is not installed, and the error asks to reinstall Claude Code.
+4. **Any other path** (macOS, Linux, the native installer's link) is used as it is.
+
+**Codex** passes the path in `CODEX_PATH`: the `CODEX_PATH` environment variable when set (a catalog entry from 5.11), else `resolveInPath('codex')`. On Windows the bridge spawns it through its own copy of `cross-spawn`, so an npm `.cmd` shim works as it is.
+
+#### The package
+
+`stage-resources.mjs` (delivery 5.8) runs after `pnpm deploy` (see [Packaging](#packaging)):
+
+- It deletes `node_modules/@anthropic-ai/claude-agent-sdk-*` and `node_modules/@openai/codex-*`, the platform packages. It keeps `@anthropic-ai/claude-agent-sdk`, which the Claude bridge imports, and `@openai/codex`, a small launcher with no binary that the Codex bridge only resolves when `CODEX_PATH` is unset.
+- A guard then walks the staged server and fails the build if any folder matches those two patterns, so a new release of a bridge cannot slip a CLI back in.
+- It prints the size of the staged server, so a jump shows up in the build log.
+
+`pnpm dev` and Docker install the dependencies in full. They still run only the CLI that resolves on the `PATH`.
+
+#### Settings › Agents
+
+The web has no availability view yet: `server-settings-section.tsx` renders only `<AgentLogins />` for the agents section. Delivery 5.4 adds an `AgentAvailability` component and a `useAgentAvailability` hook in `packages/web`:
+
+- One row per agent: its name and "Installed" or "Not installed".
+- A missing agent has "How to install", which opens `instructionsUrl` in the person's browser (in the desktop app, the navigation guard sends every external link there), and "Check again", which sends `agents.availability` with `refresh: true`.
+- An installed agent shows the sign-in of `<AgentLogins />` in its row.
+- The hook asks for the list when the section opens and on "Check again". The first-run wizard uses the same component.
+
+#### Tests of delivery 5.4
+
+- **Claude resolution:** a `.exe` with and without `MZ`, npm, pnpm and yarn shims (`%dp0%` and `%~dp0`), a shim that points to a `.cmd`, the three-level limit, a missing target, a `.js` target, a plain path, an inherited `CLAUDE_CODE_EXECUTABLE`, nothing on the `PATH`.
+- **Codex:** the variable first, the `PATH` second, nothing found.
+- **Process runner:** a `.cmd` path with spaces and quotes in its arguments on Windows, a plain spawn elsewhere.
+- **Detection:** `refresh` reads the `PATH` before listing; a placeholder `claude.exe` is "Not installed"; the instructions URL of each agent.
+- **`IUserPathPort`:** the order, with `~/.local/bin` last and never twice.
 
 **First run.** A short wizard in the web app, shown while no agent is signed in. It also helps people who run Docker:
 
@@ -519,7 +576,7 @@ The stages run in this order, on a runner of the target's platform and architect
 2. **Server.** `pnpm --filter @agent-remote-control/server deploy --prod --config.node-linker=hoisted build/resources/server`, the same deploy as the Dockerfile's `prod-deps` stage.
    - It is hoisted because electron-builder copies pnpm's symlinked layout unreliably on Windows.
    - It runs on the target runner, so the native modules match the target.
-   - `stage-resources.mjs` then removes the agent CLIs that the ACP bridges pull in as dependencies: the platform packages of `@anthropic-ai/claude-agent-sdk` and of `@openai/codex`, several hundred MB that the adapters never run.
+   - `stage-resources.mjs` then removes the agent CLIs that the ACP bridges pull in as dependencies (see [The package](#the-package)).
    - It runs with the pinned Node.js, so the prebuilt native binaries match the runtime that loads them.
 3. **Web.** The default build of `packages/web` (not `p2p`) into `build/resources/web`.
 4. **Toolchain.** `fetch-toolchain.mjs` into `build/resources/toolchain`.
@@ -589,11 +646,11 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.1 | **Server ready to be supervised** | `.node-version` (`ci.yml`, Dockerfile `ARG`, `publish.yml`); `ARC_ENV_FILE`; `HOST`; `IUserPathPort` with `ARC_TOOLCHAIN_DIR`; the `way-in` module replacing `startup-banner`; the `host-supervisor` module, `supervisor-message.ts` and `shutdown`; `IProcessRunnerPort.reexec()` removed (only its tests call it). Skills: logging, remote-access, web-channel, settings, a new `host-supervisor` skill; `AGENTS.md` structure | — |
 | 5.2 | **Desktop shell in development** | `packages/desktop` without update and notifications: supervisor, output, port picker, projects folder on first launch, windows, navigation guard, shutdown, tray, single instance, preferences, fatal error reporter, `sign-dev-electron.mjs`, `pnpm dev:desktop`; the `/?share=1` query in the web app. New `desktop` skill | 5.1 |
 | 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
-| 5.4 | **Agent detection** | `IAgentAvailabilityPort`, the Claude Code and Codex adapters on the user's CLI only, the `agents.*` availability commands and Settings › Agents. Skills: agent-port, web-channel, web-app | 5.1 |
+| 5.4 | **Agent detection** | [Tasks of delivery 5.4](#tasks-of-delivery-54): the installer deleted, `IAgentCliResolverPort`, `ListAgentAvailabilityUseCase`, `agents.availability`, `AgentCliMissingError`, `cross-spawn` in the process runner, the `PATH` order, the entrypoint recipes, Settings › Agents. Skills: agent-port, web-channel, web-app, settings, host-supervisor; `AGENTS.md`, README | 5.1 |
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
 | 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, both with dynamic backends (CPU variants and Vulkan) and a separate CUDA archive, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
-| 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
+| 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs` with the removal of the agent CLIs, its guard and the size print ([The package](#the-package)), `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
 | 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.8 |
 | 5.10 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.9 |
 | 5.11 | **Every setting from the interface** | Catalog entries for every variable the server reads, the ESLint rule, the boot-time reads through the settings store, `kind: 'secret'`, server-side validation, `restart`, `portInUse` and `setting` over the supervisor channel, "Restart now", and the Settings screens with source, badge and reset. Skills: settings, web-app, web-channel; README and the Docker documentation | 5.1 |
@@ -603,12 +660,12 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 ### Verification
 
 **Coverage.** 100% on:
-- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), agent detection, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), the catalog (no `process.env` read outside it, precedence, secrets never sent back, lock-out refusals, restart on save), `ARC_ENV_FILE` unset, empty and set.
-- **Desktop:** restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
+- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents, the folder order), agent detection with the Claude Code and Codex resolution and the Windows process runner, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), the catalog (no `process.env` read outside it, precedence, secrets never sent back, lock-out refusals, restart on save), `ARC_ENV_FILE` unset, empty and set.
+- **Desktop:** the staging guard, restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
 
 **End to end, on clean machines.** A new macOS user account on Apple Silicon and on an Intel Mac, a Windows 11 VM, an Ubuntu 24.04 VM with GNOME and a Fedora VM with KDE, none with Node.js, pnpm or developer tools. On each one:
 - Install, open, and see the window signed in; quit and open again, and stay signed in.
-- Open the app with no agent installed and follow the wizard's link; install one, press "Check again" and sign in. Install a second one from a terminal while the app is open, then "Check again".
+- Open the app with no agent CLI on the machine and follow the wizard's link; install one, press "Check again" and sign in. Install a second one from a terminal while the app is open, then "Check again".
 - On the first launch, choose a projects folder with a space and an accent in its name, then create a project and see its preview. Choose a OneDrive or iCloud folder and see the warning. Unplug a drive that holds the projects folder and open the app. Run a task in a worktree on Windows with a long project name.
 - Close the window and get a native notification when a question opens; click it and land on the conversation.
 - Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
