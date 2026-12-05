@@ -14,7 +14,7 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | In progress |
 | [3](#stage-3-peer-to-peer-remote-access) | Peer-to-peer remote access | In progress |
 | [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Delivered |
-| [5](#stage-5-installer-for-non-developers) | Installer for non-developers | Future |
+| [5](#stage-5-desktop-app-for-non-developers) | Desktop app for non-developers | Planned |
 | [6](#stage-6-publish) | Publish to the web | Future |
 
 Parallel work inside one project is planned on a git worktree per task, beside every stage: [One git worktree per task](task-worktrees.md).
@@ -130,13 +130,325 @@ Serving an `npm run dev` application through the channel is HTTP tunneling:
 - **Latency and loss.** A Vite dev page issues dozens to hundreds of module requests on first load, about ten round trips deep, and loss on a mobile network slows the data channel far more than TCP. A remote preview mode that serves a gzipped bundled build (`vite build --watch`) cuts that to a handful of requests, trading instant hot reload for a fast first paint.
 - **Through the relay.** No preview: the relay carries the conversation alone.
 
-## Stage 5: Installer for non-developers
+## Stage 5: Desktop app for non-developers
 
-Future; not detailed yet.
+**Status: planned.**
 
-- A desktop tray app (Tauri or Electron) that embeds the Node service.
-- A first-run wizard that detects the installed agent CLIs, helps with login and shows the pairing QR code.
-- Sandbox by default: agents confined to the project folder at minimum, ideally inside a container.
+A person who does not program installs ARC like any other app: download, open, sign in to an agent, start a project. There is no terminal, no `.env`, and no Node.js, pnpm or Docker to install. The app is an Electron shell around the same server and the same web app that run in Docker and in development, so the three ways of running ARC share one code path and every fix reaches all of them.
+
+### Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Electron or Tauri | **Electron** | The server is Node.js, and Tauri would run it as a sidecar anyway. Tauri renders with WebKit on macOS and Linux and WebView2 on Windows, while ARC's web app is tested on Chromium. |
+| Keep the standalone server | **Yes** | Docker on a VPS or an always-on machine is the way to run ARC unattended. The desktop app is one more way to start the same server. |
+| Where the server runs | **A child process of a bundled official Node.js** | [The server process](#the-server-process) |
+| Where the window points | **The server's own origin**, `http://127.0.0.1:<port>/` | The window is the web app a browser opens: no preload script, no IPC between page and app. |
+| New shared packages | **None** | `protocol`, `web` and `server` are packages already. The desktop package consumes the server's deploy folder and the web app's build. |
+| Network exposure | **Loopback by default** | The phone reaches the desktop over remote access, which only makes outbound connections. Listening on the LAN is an opt-in preference. |
+| Platforms | macOS arm64 and x64, Windows x64, Linux x64 (AppImage) | Linux arm64 and a `deb` package come later. |
+
+### The server process
+
+The main process starts the server with `child_process.fork(<resources>/server/dist/main.js, { execPath: <resources>/toolchain/node, stdio: 'pipe', detached: true })`.
+
+Electron's own Node.js is not used for the server:
+
+- **Native modules.** `better-sqlite3` and `node-datachannel` would need a second set of binaries built against Electron's ABI, which Docker and development never exercise.
+- **`process.execPath`.** `claude-code.adapter.ts` and `codex.adapter.ts` start their ACP bridges with `process.execPath`. Under Electron that is the Electron binary, which runs scripts only with `ELECTRON_RUN_AS_NODE`.
+
+With the bundled Node.js, the server process runs the same `dist/` with the same native binaries as Docker. The app can then turn off Electron's `runAsNode` fuse (see [Hardening](#hardening)).
+
+**Process tree.** `detached: true` puts the server and everything it spawns (agent CLIs, setup and dev commands) in a process group on macOS and Linux, so the app can end the whole tree. On Windows the app ends it with `taskkill /PID <pid> /T /F`.
+
+**Output.** The server's stdout and stderr go through pipes to the main process. The main process keeps the last 200 lines for the error screen and appends them to `DATA_DIR/logs/server-output.log`, which rotates at 5 MB. Stdout is a pipe there, not a terminal, so the terminal banner stays off and the access token never reaches that file (see [Talking to the server](#talking-to-the-server)).
+
+### Toolchain
+
+The app ships `<resources>/toolchain`, which the server pins at the front of its own `PATH` and of every process it starts:
+
+| Tool | Source | Platforms |
+|---|---|---|
+| `node`, `npm`, `npx` | Official Node.js archive of the version in `.node-version`, checked against `SHASUMS256.txt` at build time | All |
+| `pnpm` | Corepack shims (`corepack enable --install-directory`), `.cmd` files on Windows. The build seeds the Corepack cache with the pnpm of the project templates' `packageManager`, so the first project works offline. At runtime `COREPACK_HOME` points to `<userData>/corepack`, seeded from the shipped cache on first launch. `COREPACK_ENABLE_DOWNLOAD_PROMPT=0` | All |
+| `git` | MinGit from Git for Windows, with `core.longpaths=true` in its system config, because task worktrees nest deep paths | Windows |
+| `git` | The system's. The first run asks for the Xcode Command Line Tools on macOS, and the AppImage documents `git` as a requirement | macOS, Linux |
+
+**One Node.js version.** `.node-version` at the repository root holds the exact version (`24.x.y`):
+
+- `ci.yml` reads it with `node-version-file`.
+- The Dockerfile takes `ARG NODE_VERSION` in `FROM node:${NODE_VERSION}-bookworm-slim`. `publish.yml` passes the file's value, and CI checks that the default `ARG` matches the file.
+- The desktop build downloads exactly that version.
+
+### The user's PATH
+
+An app opened from the Finder, the Start menu or a Linux launcher does not inherit the terminal's `PATH`. Agent CLIs installed with Homebrew, in `~/.local/bin` or by a Node.js version manager would not be found. A CLI installed while the app is open is not on the `PATH` the process received either.
+
+The server owns its `PATH` through **`IUserPathPort`** in the `paths` module, so the fix also serves `pnpm dev` and Docker:
+
+- **`refresh()`** merges the user's current `PATH` in front of the process `PATH`, each folder once. On Windows, folders are compared case-insensitively and without the trailing slash.
+  - **macOS and Linux:** it runs `$SHELL -ilc env` and takes the last `PATH=` line, since rc files may print text. It closes stdin, because an interactive rc that reads the terminal would wait forever, and kills with `SIGKILL` after 5 s, because an interactive shell ignores `SIGTERM`.
+  - **Windows:** it reads the machine and user `Path` from the registry with PowerShell, printing UTF-8 JSON. `reg query` prints in the console's OEM code page and would corrupt folder names with accents. It expands `%VAR%` with the process, machine and user variables, in Windows' order.
+  - A failure or a timeout keeps the current `PATH`, and simultaneous calls share one read.
+- **Pinned folders.** `ARC_TOOLCHAIN_DIR/bin` and `AGENT_TOOLS_DIR/bin` stay in front of every refresh.
+- **When it runs.** Once on boot, and again when an agent CLI is not found and when "Check again" is pressed in Settings › Agents.
+
+`ARC_TOOLCHAIN_DIR` is an `envOnly` setting, unset outside the desktop app.
+
+### Configuration of the server
+
+The desktop app configures the server with the environment variables the server documents:
+
+| Variable | Desktop value |
+|---|---|
+| `ARC_ENV_FILE` | Empty: no `.env` is read |
+| `DATA_DIR` | `<userData>/data` (`app.getPath('userData')`) |
+| `WORKSPACE_DIR` | `~/ARC Projects`, changeable in the preferences |
+| `PORT` | The saved port (see below) |
+| `HOST` | `127.0.0.1`, or `0.0.0.0` with "Reachable from devices on this Wi-Fi" on |
+| `WEB_STATIC_DIR` | `<resources>/web` |
+| `ARC_TOOLCHAIN_DIR` | `<resources>/toolchain` |
+| `STT_PROVIDER` | `none` until the app ships whisper.cpp (see [Later](#later)) |
+
+Server side:
+
+- **`ARC_ENV_FILE`.** `app.module.ts` and `migrate-legacy.ts` pass `ARC_ENV_FILE` to `loadEnvironment`.
+  - Unset: the repository root's `.env`, which development and Docker keep using.
+  - Empty: no file.
+  - A path: that file.
+- **`HOST`.** A boot-only value of `ServerEnvironmentService` (default `0.0.0.0`), passed to `app.listen`. The way-in shows the LAN URL only when the server is not bound to loopback.
+- **Absolute paths.** `DATA_DIR` and `WORKSPACE_DIR` are absolute, so `resolveFromRepositoryRoot` returns them unchanged. No path depends on where `dist/` sits inside the app.
+- **Other settings.** Everything else is changed from Settings in the web app.
+
+**A stable port.** The web app keeps its hosts, preferences and access token in `localStorage`, which belongs to the origin, so the port stays the same between launches.
+
+- The first launch saves 4317, or the first free port after it. The default avoids 3000, which the user's own dev servers often take.
+- When another program holds the saved port, the app saves a free one and tells the person on the splash screen.
+
+The WebSocket origin check accepts `http://127.0.0.1:<port>` because it matches the request's `Host`. The verification covers it.
+
+### Talking to the server
+
+`fork` opens an IPC channel. The **`host-supervisor`** module of the server owns it, so no other module touches `process.send`:
+
+- **`ISupervisorPort`**, with `ProcessIpcSupervisorAdapter` when `process.send` exists and a no-op adapter otherwise.
+- **Messages** are defined by a zod schema in `packages/protocol/src/supervisor-message.ts`, and both ends parse them.
+
+| Direction | Message | When |
+|---|---|---|
+| Server → app | `ready { token, wayIn }` | The server listens |
+| Server → app | `wayIn { lanUrl?, remoteLink? }` | The remote link or the LAN address changes |
+| Server → app | `notify { title, body, conversationId }` | A question opens, a turn ends, an agent stops |
+| App → server | `shutdown` | Quit, update, restart |
+
+The token travels over IPC only, never on a command line that `ps` would show.
+
+**The way in.** The **`way-in`** module replaces `startup-banner`:
+
+- **`WayInService`** computes the remote link, the LAN URL (when not on loopback) and the token. It announces them to every registered **`IWayInPresenterPort`**: once ready, then on every change, never the same value twice.
+- **Terminal presenter.** It is the current banner (QR code, colors, `ITerminalPort`), registered when stdout is a TTY.
+- **Supervisor presenter.** It sends `ready` and `wayIn`, registered when `process.send` exists.
+- **Logs.** The token and the link never reach the log files.
+
+**Shutdown.** On `shutdown`, the server runs `app.close()`, so the Nest shutdown hooks stop previews and agent processes, then exits with code 0. Windows cannot send a child process a signal it can handle, so every system shuts down with this message.
+
+**Native notifications.**
+- **Why.** Electron has no push service, so the web app inside the window cannot subscribe to Web Push. The person still needs to know that a question waits while the window is hidden.
+- **Server.** `IPushNotifierPort` is a composite of the Web Push sender and a supervisor notifier. The supervisor notifier sends `notify` whatever the push subscriptions.
+- **App.** The main process shows the native notification unless the window is focused on that conversation. A click opens it.
+- **"Notify me on this device".** The window's user agent carries `ARCDesktop/<version>` (`app.userAgentFallback`), and the web app hides the option when it sees that marker. A phone opening the same server keeps the option.
+
+### The desktop package
+
+```text
+packages/desktop/
+├── src/
+│   ├── main.ts                       # wiring only (excluded from coverage like the web app's main.tsx)
+│   ├── bootstrap.ts                  # order of startup; fatal errors go to the reporter
+│   ├── fatal-error-reporter.ts       # log, dialog.showErrorBox, app.exit(1)
+│   ├── server/
+│   │   ├── server-supervisor.ts      # fork, ready, exit, restart with backoff, shutdown, tree kill
+│   │   ├── server-output.ts          # last lines in memory, server-output.log with rotation
+│   │   └── port-picker.ts            # saved port, free-port fallback
+│   ├── windows/
+│   │   ├── main-window.ts            # BrowserWindow on the server origin, /#token= on every load, window state
+│   │   ├── splash-window.ts          # starting, error with "Try again" and "Open the log folder"
+│   │   └── navigation-guard.ts       # will-navigate, will-redirect, setWindowOpenHandler
+│   ├── update/
+│   │   ├── app-update.port.ts        # IAppUpdatePort: check, download, install, moveToApplications
+│   │   ├── app-update.factory.ts     # chooses the adapter for the installation
+│   │   ├── electron-updater-app-update.adapter.ts
+│   │   ├── unsupported-app-update.adapter.ts
+│   │   └── app-update.workflow.ts    # states, periodic check, check on resume from sleep
+│   ├── shutdown.ts                   # before-quit: once, under a deadline
+│   ├── tray.ts                       # Open ARC, Open on another device, Projects folder, Start at login, Quit
+│   ├── notifications.ts              # notify message → Notification, click → conversation
+│   ├── single-instance.ts            # a second launch focuses the running window
+│   └── preferences.ts                # port, projects folder, LAN access, start at login, pre-releases (JSON in userData)
+├── scripts/
+│   ├── fetch-toolchain.mjs           # Node.js (and MinGit on Windows) of the target, checksums, Corepack seed
+│   ├── stage-resources.mjs           # server deploy folder and web build into build/resources
+│   └── sign-dev-electron.mjs         # postinstall: ad-hoc signature of the dev Electron.app on macOS
+├── electron-builder.yml
+└── package.json
+```
+
+- **Build.** The main process is TypeScript compiled to ES modules by the repository's `typescript` (TS 6), like `protocol`. There is no renderer to bundle.
+- **Tests.** Every file except `main.ts` takes its Electron, `child_process` and file system dependencies through its constructor, and Rstest covers it at 100% like the other packages.
+- **Development.** `pnpm dev:desktop` builds the server and the web app, then runs Electron against them with the system Node.js as the toolchain. `sign-dev-electron.mjs` re-signs the downloaded `Electron.app` ad hoc. macOS refuses notifications from a bundle whose `Info.plist` is not sealed.
+
+#### Window and lifecycle
+
+- **Security.** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, no preload script. The navigation guard keeps the window on the server origin, on `will-navigate` and `will-redirect`. `setWindowOpenHandler` sends every other URL to `shell.openExternal`, such as the preview's "open in a new tab", agent login pages and documentation.
+- **Signing in.** Every load of the window goes to `http://127.0.0.1:<port>/#token=<token>`, with the token from `ready`. The web app stores the token and clears the hash, so a new origin or a cleared profile signs in again by itself.
+- **Closing and quitting.**
+  - Closing the window keeps the server running, and the app stays in the tray (menu bar on macOS). `window-all-closed` does not quit.
+  - `before-quit` is handled once: it prevents the quit, sends `shutdown`, waits up to 10 s, ends the process tree, then calls `app.exit()`. A second `before-quit` during the wait only prevents the quit again.
+- **Crashes.**
+  - A crash of the server restarts it after 1 s, 5 s and 30 s.
+  - After the third failure, the splash screen shows the last output lines, "Try again" and "Open the log folder".
+  - A fatal error of the main process is logged, shown in a dialog, and ends the app.
+- **Start at login.** `app.setLoginItemSettings`, off by default. The splash screen of the first launch offers it once, and the tray keeps the switch.
+- **Open on another device.** The tray item loads `/?share=1` in the window. The web app opens its share dialog on that query, so the QR code is drawn by the same component.
+
+#### Hardening
+
+`electronFuses` in `electron-builder.yml`:
+- `runAsNode: false`
+- `enableNodeOptionsEnvironmentVariable: false`
+- `enableNodeCliInspectArguments: false`
+- `enableEmbeddedAsarIntegrityValidation: true`
+- `onlyLoadAppFromAsar: true`
+
+The Electron binary then runs only the app. Everything Node.js runs comes from the toolchain and from `extraResources`, outside the asar archive.
+
+### Agents and first run
+
+The agent install recipes of `docker-entrypoint.sh` move into the server behind **`IAgentInstallerPort`** (agent module). Docker and the desktop app then install agents the same way:
+
+| Agent | Install |
+|---|---|
+| Claude Code | Bundled: a link from `AGENT_TOOLS_DIR/bin/claude` to the platform binary of `@anthropic-ai/claude-agent-sdk` in the server's `node_modules` |
+| Codex | Bundled: resolved from the server's dependencies, nothing to install |
+| Copilot, OpenCode | `npm install --global --prefix AGENT_TOOLS_DIR` of `@github/copilot` and `@opencode/cli`, with the toolchain's npm |
+| Cursor, Antigravity | Their official install scripts on macOS and Linux. On Windows, "Install" opens their official instructions and "Check again" refreshes the `PATH` |
+
+- **`AGENT_TOOLS_DIR`.** An `envOnly` setting, default `DATA_DIR/agents`. The Docker image sets it to `/home/node/.local`, which is already on its `PATH`.
+- **Docker entrypoint.** It keeps `ARC_AGENTS` and `ARC_AGENTS_UPDATE` and calls `node dist/install-agents.js`, an entry point beside `migrate-legacy.ts` that runs the same use case. The README and the Docker documentation describe it.
+- **Settings › Agents.** It offers "Install", "Update" and "Check again" for each agent, through new `agents.install` commands. The existing `auth.*` flow signs in.
+
+**First run.** A short wizard in the web app, shown while no agent is signed in. It also helps people who run Docker:
+
+1. **Requirements.** The server checks `git` and, on macOS, offers to install the Xcode Command Line Tools. It names what is missing in plain words.
+2. **Agent.** It installs one agent and signs in to it.
+3. **Phone.** It turns on remote access and shows the QR code.
+4. **First project.** The "New project" dialog.
+
+### Packaging
+
+The stages run in this order, on a runner of the target's platform and architecture:
+
+1. `pnpm install`, then `pnpm build`, which builds `protocol` before `server` and `web`.
+2. **Server.** `pnpm --filter @agent-remote-control/server deploy --prod --config.node-linker=hoisted build/resources/server`, the same deploy as the Dockerfile's `prod-deps` stage.
+   - It is hoisted because electron-builder copies pnpm's symlinked layout unreliably on Windows.
+   - It runs on the target runner, so the native modules and `@anthropic-ai/claude-agent-sdk`'s platform binary match the target.
+   - It runs with the pinned Node.js, so the prebuilt native binaries match the runtime that loads them.
+3. **Web.** The default build of `packages/web` (not `p2p`) into `build/resources/web`.
+4. **Toolchain.** `fetch-toolchain.mjs` into `build/resources/toolchain`.
+5. **Installer.** `electron-builder --publish never` with `extraResources` for the three folders, outside the asar archive, because Node.js loads and spawns their files by path.
+
+`electron-builder.yml`:
+
+- **Identity.** `appId: work.douglasjunior.arc`, `productName: ARC`, and `extraMetadata.name: arc-desktop`, which names the install folder and the Linux executable.
+- **`artifactName: ARC-${arch}.${ext}`.** No version in the name, so the "latest" links never change.
+- **macOS.**
+  - Targets: `dmg` and `zip`, one build per architecture. The `zip` feeds the update.
+  - `hardenedRuntime: true` and `notarize: true`.
+  - The bundled `node` runs under the hardened runtime, so `entitlementsInherit` grants `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` for V8. electron-builder signs every Mach-O file in the bundle, including `node` and the `.node` modules.
+- **Windows.** `nsis` (x64), per user, no admin rights.
+- **Linux.** `AppImage` (x64) with `toolsets.appimage: "1.0.3"`. That runtime embeds FUSE, which Ubuntu 22.04 and later lack (`libfuse2`).
+- **`publish`.** `provider: github`, so electron-updater reads `latest*.yml` from the releases.
+
+### Updates
+
+**`IAppUpdatePort`** has one adapter per kind of installation, chosen by the factory:
+
+- **`electron-updater`.**
+  - macOS: `zip`, through Squirrel.Mac, which requires a signed app.
+  - Windows: NSIS.
+  - Linux: the AppImage.
+- **Unsupported.** The app run from source, and a Linux install outside an AppImage.
+
+**`AppUpdateWorkflow`.** The update flow:
+
+- **Checks.** At launch, every 4 hours, and on resume from sleep.
+- **Download.** A newer version downloads by itself (`autoDownload` and `autoInstallOnAppQuit` off, `allowDowngrade` off).
+- **Install.** It waits for the person: the tray and a bar in the window offer "Restart to update". Install sends `shutdown` to the server and calls `quitAndInstall`. A failure falls back to a link to the installer on the release page.
+- **macOS outside Applications.** The offer is "Move to Applications" (`app.moveToApplicationsFolder()`), since Squirrel.Mac does not replace an app outside it.
+- **Linux.** Installing replaces the AppImage and opens the new one while this one is still quitting, so the single-instance lock is released first and taken again on failure.
+- **Pre-releases.** They reach only installations with "Get pre-releases" on in the preferences (`allowPrerelease`).
+- **Failures.** They go to the log and never block the launch.
+
+### Release
+
+**`desktop.yml`** runs on every published release, beside `publish.yml` and `deploy-remote-access.yml`:
+
+| Runner | Output |
+|---|---|
+| `macos-15` | macOS arm64 `dmg` and `zip` |
+| `macos-15-intel` | macOS x64 `dmg` and `zip` |
+| `windows-latest` | Windows x64 NSIS installer |
+| `ubuntu-latest` | Linux x64 AppImage |
+
+- **Assets.** Each job uploads its installer and its `latest*.yml` to the GitHub release.
+- **Pre-releases** build too, and reach only installations that opt in.
+- **`workflow_dispatch`** builds unsigned installers from any branch as workflow artifacts, for testing.
+
+**Signing**, from secrets:
+
+- **macOS.** Developer ID Application certificate (`CSC_LINK`, `CSC_KEY_PASSWORD`). Notarization through an App Store Connect API key (`APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`), which does not depend on a person's Apple ID password.
+- **Windows.** Azure Trusted Signing (`AZURE_*`) or an OV certificate (`WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`).
+- **Without the secrets.** The workflow builds unsigned installers and says so in the release notes. macOS refuses to open them ("damaged"), so on macOS signing is a requirement for release, not a polish item. Windows shows a SmartScreen warning.
+
+[Build and release](build-and-release.md) describes the workflow, its secrets and how to test an installer from `workflow_dispatch`.
+
+### Delivery plan
+
+Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`, `pnpm test:cov` and, when an entry point changes, `pnpm test:e2e`. It updates `AGENTS.md` and the skills it touches.
+
+| # | Delivery | Scope | Depends on |
+|---|---|---|---|
+| 5.1 | **Server ready to be supervised** | `.node-version` (`ci.yml`, Dockerfile `ARG`, `publish.yml`); `ARC_ENV_FILE`; `HOST`; `IUserPathPort` with `ARC_TOOLCHAIN_DIR`; the `way-in` module replacing `startup-banner`; the `host-supervisor` module, `supervisor-message.ts` and `shutdown`; `IProcessRunnerPort.reexec()` removed (only its tests call it). Skills: logging, remote-access, web-channel, settings, a new `host-supervisor` skill; `AGENTS.md` structure | — |
+| 5.2 | **Desktop shell in development** | `packages/desktop` without update and notifications: supervisor, output, port picker, windows, navigation guard, shutdown, tray, single instance, preferences, fatal error reporter, `sign-dev-electron.mjs`, `pnpm dev:desktop`; the `/?share=1` query in the web app. New `desktop` skill | 5.1 |
+| 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
+| 5.4 | **Agent installer** | `IAgentInstallerPort`, `AGENT_TOOLS_DIR`, `install-agents.ts`, the `agents.install` commands, Settings › Agents, the Docker entrypoint and its documentation. CI builds the Docker image | 5.1 |
+| 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
+| 5.6 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
+| 5.7 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.6 |
+| 5.8 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.7 |
+
+5.2 and 5.4 can run in parallel after 5.1, and so can 5.3 and 5.6 after 5.2.
+
+### Verification
+
+**Coverage.** 100% on:
+- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, `ARC_ENV_FILE` unset, empty and set.
+- **Desktop:** restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
+
+**End to end, on clean machines.** A new macOS user account and a Windows VM, with no Node.js, pnpm or developer tools:
+- Install, open, and see the window signed in; quit and open again, and stay signed in.
+- Install and sign in to one agent from the wizard; install a second one from a terminal while the app is open, then "Check again".
+- Create a project in `~/ARC Projects` (a folder name with a space) and see its preview. Run a task in a worktree on Windows with a long project name.
+- Close the window and get a native notification when a question opens; click it and land on the conversation.
+- Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
+- Quit, and find no `node`, agent or dev server process left.
+- Update from one pre-release to the next, and find conversations, projects and sign-in intact.
+
+### Later
+
+- **Speech to text.** whisper.cpp built per platform into the toolchain, with the model downloaded on first use, as the Docker entrypoint does.
+- **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
+- **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
 
 ## Stage 6: Publish
 
