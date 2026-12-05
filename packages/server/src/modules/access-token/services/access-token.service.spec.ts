@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,14 +84,5 @@ describe('AccessTokenService', () => {
     expect(service.verify('secreT')).toBe(false);
     expect(service.verify('secret-longer')).toBe(false);
     expect(service.verify('')).toBe(false);
-  });
-
-  it('should log the token on bootstrap', () => {
-    rs.stubEnv('WEB_ACCESS_TOKEN', 'secret');
-    const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-
-    createService().onApplicationBootstrap();
-
-    expect(log.mock.calls).toEqual([['Web interface access token: secret']]);
   });
 });

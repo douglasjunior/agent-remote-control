@@ -1,8 +1,8 @@
 # Remote access: signaling server and TURN relay
 
 A server with remote access on (`REMOTE_ENABLED=true`, off by default) keeps a WebSocket open to the signaling server
-at `REMOTE_URL`, which has no default and must be HTTPS (plain HTTP only for `localhost`), and prints a link at
-startup. The browser that opens the link loads the web app from the signaling
+at `REMOTE_URL`, which has no default and must be HTTPS (plain HTTP only for `localhost`), and shows a link, as a QR code and as text, in its
+startup banner. The browser that opens the link loads the web app from the signaling
 server, which introduces it to the server; from then on they talk over a WebRTC data channel, encrypted end to end.
 
 ```text
@@ -132,9 +132,12 @@ lives in the browser, so the signaling server learns nothing about it.
 
 ## Pairing a phone
 
-With remote access on, **Settings > Advanced > Remote access** of the local web app has a "Show QR code" button. The
-code holds the remote link, drawn by the web app in the page, so the link and the access token it carries reach no
-other service. Scanning it with the phone's camera opens the link, which signs the phone in and pins the host.
+With remote access on, the **Open on another device** button in the top bar of the web app, on any connection (local,
+LAN, direct or through a relay), opens a dialog with the QR code and the link, and **Settings > Advanced > Remote
+access** has a "Show QR code" button. The code holds the remote link, drawn by the web app in the page, so the link and
+the access token it carries reach no other service. Scanning it with the phone's camera opens the link, which signs the
+phone in and pins the host. From a conversation, the dialog's link opens that same conversation on the phone. With
+remote access off, the dialog says how to turn it on.
 
 ## coturn
 
