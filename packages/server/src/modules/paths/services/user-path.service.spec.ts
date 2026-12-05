@@ -16,6 +16,7 @@ describe('UserPathService', () => {
     rs.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
     rs.stubEnv('ARC_TOOLCHAIN_DIR', '');
     rs.stubEnv('AGENT_TOOLS_DIR', '/tools');
+    rs.stubEnv('HOME', '/home/me');
   });
 
   afterEach(() => {
@@ -24,13 +25,13 @@ describe('UserPathService', () => {
     rs.useRealTimers();
   });
 
-  it('should put the pinned folders first, then the user\'s PATH, then the process PATH, each folder once', async () => {
+  it('should put the pinned folders first, the vendor scripts\' ~/.local/bin among them, then the user\'s PATH, then the process PATH, each folder once', async () => {
     rs.stubEnv('ARC_TOOLCHAIN_DIR', '/app/toolchain');
     rs.stubEnv('PATH', '/usr/bin:/bin:/opt/homebrew/bin');
 
     await create(new StubUserPathSource(['/opt/homebrew/bin: /usr/bin :/home/me/.local/bin'])).refresh();
 
-    expect(process.env.PATH).toBe([join('/app/toolchain', 'bin'), join('/tools', 'bin'), '/opt/homebrew/bin', '/usr/bin', '/home/me/.local/bin', '/bin'].join(':'));
+    expect(process.env.PATH).toBe([join('/app/toolchain', 'bin'), join('/tools', 'bin'), join('/home/me', '.local', 'bin'), '/opt/homebrew/bin', '/usr/bin', '/bin'].join(':'));
   });
 
   it('should keep the process PATH, behind the pinned folders, when the read fails', async () => {
@@ -38,7 +39,7 @@ describe('UserPathService', () => {
 
     await create(new StubUserPathSource([null])).refresh();
 
-    expect(process.env.PATH).toBe(`${join('/tools', 'bin')}:/usr/bin`);
+    expect(process.env.PATH).toBe(`${join('/tools', 'bin')}:${join('/home/me', '.local', 'bin')}:/usr/bin`);
   });
 
   it('should compare folders on Windows case-insensitively, without the trailing slash, and pin MinGit', async () => {

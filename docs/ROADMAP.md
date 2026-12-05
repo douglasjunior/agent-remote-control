@@ -420,7 +420,7 @@ The agent install recipes of `docker-entrypoint.sh` move into the server behind 
 |---|---|
 | Claude Code | Bundled: a link from `AGENT_TOOLS_DIR/bin/claude` to the platform binary of `@anthropic-ai/claude-agent-sdk` in the server's `node_modules` |
 | Codex | Bundled: resolved from the server's dependencies, nothing to install |
-| Copilot, OpenCode | `npm install --global --prefix AGENT_TOOLS_DIR` of `@github/copilot` and `@opencode/cli`, with the toolchain's npm |
+| Copilot, OpenCode | `npm install --global --prefix AGENT_TOOLS_DIR` of `@github/copilot` and `opencode-ai`, with the toolchain's npm |
 | Cursor, Antigravity | Their official install scripts on macOS and Linux. On Windows, "Install" opens their official instructions and "Check again" refreshes the `PATH` |
 
 - **`AGENT_TOOLS_DIR`.** An `envOnly` setting, default `DATA_DIR/agents`. The Docker image sets it to `/home/node/.local`, which is already on its `PATH`.

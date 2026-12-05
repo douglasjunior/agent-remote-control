@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { StubAgentInstaller } from '../testing/stub-agent-installer.js';
@@ -25,6 +27,15 @@ describe('InstallAgentUseCase', () => {
 
     expect(installer.installs).toEqual(['stub']);
     expect(userPath.refreshes).toBe(1);
+  });
+
+  it('should log a PATH it could not read again and still check the agent', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    userPath.failure = new Error('shell timed out');
+
+    expect(await useCase.execute('stub')).toEqual({ ok: true });
+    expect(warn).toHaveBeenCalledWith('agent_install_path_unread: stub: shell timed out');
+    warn.mockRestore();
   });
 
   it('should leave an installed agent alone unless asked to update it', async () => {

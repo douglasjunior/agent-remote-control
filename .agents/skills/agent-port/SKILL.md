@@ -195,18 +195,19 @@ Details per agent: [references/cli-login.md](references/cli-login.md).
 `IAgentInstallerPort` (`ports/agent-installer.port.ts`, `NodeAgentInstallerAdapter`) installs a CLI into
 `AGENT_TOOLS_DIR` (default `DATA_DIR/agents`; the Docker image sets `/home/node/.local`), whose executables folder
 `IUserPathPort` puts first on the `PATH`. `recipe(agentId)` gives the method; `install(agentId)` never rejects and
-answers `{ ok }` or `{ ok: false, error }` with the end of the installer's output.
+answers `{ ok }` or `{ ok: false, error }` with the end of the installer's output; an installer still running after
+10 minutes is stopped.
 
 | Agent | Method |
 |---|---|
 | `claude` | `bundled`: a link (a copy of `claude.exe` on Windows) to the platform binary of `@anthropic-ai/claude-agent-sdk`, resolved through `@agentclientprotocol/claude-agent-acp`; the `-musl` build when the glibc one is absent |
 | `codex` | `bundled`: a launcher (`codex`, `codex.cmd` on Windows) that runs `@openai/codex/bin/codex.js` of `@agentclientprotocol/codex-acp` with the server's Node.js |
-| `copilot`, `opencode` | `package`: `npm install --global --prefix AGENT_TOOLS_DIR` (`@github/copilot`, `@opencode/cli`), through `cmd.exe` on Windows |
-| `cursor`, `agy` | `script`: the vendor's `curl … \| bash`; `manual` on Windows, with the vendor's instructions URL |
+| `copilot`, `opencode` | `package`: `npm install --global --prefix AGENT_TOOLS_DIR` (`@github/copilot`, `opencode-ai`), through `cmd.exe` on Windows |
+| `cursor`, `agy` | `script`: the vendor's `curl … \| bash` under `bash -o pipefail`, which installs into `~/.local/bin`; `manual` on Windows, with the vendor's instructions URL |
 
 - `InstallAgentUseCase.execute(agentId, { update })`: an installed agent is kept unless `update`; requests for one
   agent share the install in progress; a success reads the `PATH` again (`IUserPathPort.refresh`) and fails with a
-  plain message when the command is still not found.
+  plain message when the command is still not found; an error thrown on the way is answered as `{ ok: false }`.
 - `ListAgentInstallsUseCase.execute({ refresh })`: every agent of `listAgents()` with `installed`, `method` and
   `instructionsUrl`; `refresh` reads the `PATH` first ("Check again").
 - `InstallListedAgentsUseCase` installs a comma-separated list (`antigravity` names `agy`) in turn and logs a failure

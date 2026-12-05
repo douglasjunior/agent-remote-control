@@ -64,7 +64,7 @@ describe('NodeAgentInstallerAdapter', () => {
     expect(await installer.install('codex')).toEqual({ ok: true });
 
     const launcher = join(agentsDir(), 'bin', 'codex');
-    expect(readFileSync(launcher, 'utf8')).toMatch(new RegExp(`^#!/bin/sh\\nexec "${process.execPath.replaceAll('/', '\\/')}" ".*@openai[\\\\/]codex[\\\\/]bin[\\\\/]codex\\.js" "\\$@"\\n$`));
+    expect(readFileSync(launcher, 'utf8')).toMatch(new RegExp(`^#!/bin/sh\\nexec '${process.execPath.replaceAll('/', '\\/')}' '.*@openai[\\\\/]codex[\\\\/]bin[\\\\/]codex\\.js' "\\$@"\\n$`));
     expect(statSync(launcher).mode & 0o111).not.toBe(0);
   });
 
@@ -82,7 +82,7 @@ describe('NodeAgentInstallerAdapter', () => {
 
     expect(runner.runs.map(({ command, args }) => [command, ...args])).toEqual([
       ['npm', 'install', '--global', '--prefix', agentsDir(), '@github/copilot'],
-      ['cmd.exe', '/d', '/s', '/c', 'npm', 'install', '--global', '--prefix', agentsDir(), '@opencode/cli'],
+      ['cmd.exe', '/d', '/s', '/c', 'npm', 'install', '--global', '--prefix', agentsDir(), 'opencode-ai'],
     ]);
   });
 
@@ -91,7 +91,7 @@ describe('NodeAgentInstallerAdapter', () => {
 
     const outcome = await installer.install('cursor');
 
-    expect(runner.runs[0]).toMatchObject({ command: 'sh', args: ['-c', 'curl -fsSL https://cursor.com/install | bash'] });
+    expect(runner.runs[0]).toMatchObject({ command: 'bash', args: ['-o', 'pipefail', '-c', 'curl -fsSL https://cursor.com/install | bash'] });
     expect(outcome).toEqual({ ok: false, error: expect.stringMatching(/^The installer stopped with code 7: x+curl: \(6\) Could not resolve host$/) });
     expect((outcome as { error: string }).error.length).toBeLessThan(700);
   });

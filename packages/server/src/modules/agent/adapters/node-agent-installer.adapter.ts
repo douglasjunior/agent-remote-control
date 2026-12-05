@@ -17,7 +17,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   claude: { method: 'bundled' },
   codex: { method: 'bundled' },
   copilot: { method: 'package', name: '@github/copilot' },
-  opencode: { method: 'package', name: '@opencode/cli' },
+  opencode: { method: 'package', name: 'opencode-ai' },
   cursor: { method: 'script', url: 'https://cursor.com/install', instructionsUrl: 'https://cursor.com/docs/cli/installation' },
   agy: { method: 'script', url: 'https://antigravity.google/cli/install.sh', instructionsUrl: 'https://antigravity.google/' },
 };
@@ -25,10 +25,13 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
 /** The end of an installer's output kept in an error: enough for its last lines. */
 const ERROR_OUTPUT_CHARS = 600;
 
+/** An installer that has not finished by then is stopped, so a hung download frees the agent for another try. */
+const INSTALL_TIMEOUT_MS = 10 * 60_000;
+
 /**
- * Installs agent CLIs into `AGENT_TOOLS_DIR`, whose executables folder `IUserPathPort` puts on the `PATH`: Claude Code
- * and Codex from the server's own dependencies, Copilot and OpenCode with npm, Cursor and Antigravity with their
- * vendors' scripts, which have no Windows version.
+ * Installs agent CLIs: Claude Code and Codex from the server's own dependencies and Copilot and OpenCode with npm, into
+ * `AGENT_TOOLS_DIR`, and Cursor and Antigravity with their vendors' scripts, which install into `~/.local/bin` and
+ * have no Windows version. `IUserPathPort` puts both folders on the `PATH`.
  */
 @Injectable()
 export class NodeAgentInstallerAdapter implements IAgentInstallerPort {
@@ -64,7 +67,7 @@ export class NodeAgentInstallerAdapter implements IAgentInstallerPort {
         case 'package':
           return await this.run(this.npm(['install', '--global', '--prefix', this.agentTools.resolve(), recipe.name]));
         case 'script':
-          return await this.run(['sh', '-c', `curl -fsSL ${recipe.url} | bash`]);
+          return await this.run(['bash', '-o', 'pipefail', '-c', `curl -fsSL ${recipe.url} | bash`]);
       }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
@@ -87,7 +90,7 @@ export class NodeAgentInstallerAdapter implements IAgentInstallerPort {
       return;
     }
     const launcher = join(bin, 'codex');
-    await writeFile(launcher, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+    await writeFile(launcher, `#!/bin/sh\nexec ${this.quote(process.execPath)} ${this.quote(script)} "$@"\n`);
     await chmod(launcher, 0o755);
   }
 
@@ -110,13 +113,17 @@ export class NodeAgentInstallerAdapter implements IAgentInstallerPort {
     return chain.reduce((require, entry) => createRequire(require.resolve(entry)), createRequire(import.meta.url));
   }
 
+  private quote(text: string): string {
+    return `'${text.replaceAll("'", "'\\''")}'`;
+  }
+
   /** npm is a `.cmd` file on Windows, which only a shell runs. */
   private npm(args: readonly string[]): string[] {
     return this.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'npm', ...args] : ['npm', ...args];
   }
 
   private async run([command, ...args]: readonly string[]): Promise<AgentInstallOutcome> {
-    const { exitCode, output } = await this.processRunner.run(command, args);
+    const { exitCode, output } = await this.processRunner.run(command, args, { signal: AbortSignal.timeout(INSTALL_TIMEOUT_MS) });
     return exitCode === 0
       ? { ok: true }
       : { ok: false, error: `The installer stopped with code ${exitCode}: ${output.trim().slice(-ERROR_OUTPUT_CHARS)}` };

@@ -44,7 +44,11 @@ export class InstallAgentUseCase {
       this.logger.warn(`agent_install_failed: ${agentId}: ${outcome.error}`);
       return outcome;
     }
-    await this.userPath.refresh();
+    try {
+      await this.userPath.refresh();
+    } catch (error) {
+      this.logger.warn(`agent_install_path_unread: ${agentId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
     if (!this.agents.isAgentAvailable(agentId)) {
       return { ok: false, error: `${displayName} was installed, but its command is not on the PATH of the server. Restart the server, or add its folder to your PATH.` };
     }

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { IUserPathSourcePort } from '../ports/user-path-source.port.js';
@@ -54,13 +55,15 @@ export class UserPathService implements IUserPathPort {
 
   /**
    * The app's own tools come first, so a different `node` or `git` on the user's `PATH` never replaces them, then the
-   * agent CLIs the server installed. `ARC_TOOLCHAIN_DIR` is set by the desktop app only.
+   * agent CLIs the server installed, and `~/.local/bin`, where the vendor scripts of Cursor and Antigravity install
+   * theirs. `ARC_TOOLCHAIN_DIR` is set by the desktop app only.
    */
   private pinned(): string[] {
     const toolchain = process.env.ARC_TOOLCHAIN_DIR?.trim();
     return [
       ...(toolchain ? [join(toolchain, 'bin'), ...(this.source.windows ? [join(toolchain, 'git', 'cmd')] : [])] : []),
       this.agentTools.binDirectory(this.source.windows ? 'win32' : 'linux'),
+      ...(this.source.windows ? [] : [join(homedir(), '.local', 'bin')]),
     ];
   }
 

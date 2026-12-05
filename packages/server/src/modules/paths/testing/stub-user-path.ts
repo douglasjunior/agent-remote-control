@@ -5,10 +5,11 @@ import type { IUserPathPort } from '../ports/user-path.port.js';
 export class StubUserPath implements IUserPathPort {
   refreshes = 0;
   staleRefreshes = 0;
+  failure?: Error;
 
   refresh(): Promise<void> {
     this.refreshes += 1;
-    return Promise.resolve();
+    return this.failure ? Promise.reject(this.failure) : Promise.resolve();
   }
 
   refreshStale(): void {

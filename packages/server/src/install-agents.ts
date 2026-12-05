@@ -13,5 +13,8 @@ import { InstallListedAgentsUseCase } from './modules/agent/use-cases/install-li
 class InstallAgentsModule {}
 
 const app = await NestFactory.createApplicationContext(InstallAgentsModule);
-await app.get(InstallListedAgentsUseCase).execute(process.env.ARC_AGENTS ?? '', { update: process.env.ARC_AGENTS_UPDATE === 'true' });
-await app.close();
+try {
+  await app.get(InstallListedAgentsUseCase).execute(process.env.ARC_AGENTS ?? '', { update: process.env.ARC_AGENTS_UPDATE === 'true' });
+} finally {
+  await app.close();
+}
