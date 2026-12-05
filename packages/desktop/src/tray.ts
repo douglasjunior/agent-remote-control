@@ -19,6 +19,14 @@ export type TrayActions = {
   quit(): void;
 };
 
+/**
+ * The tray icon file in `dist/assets`. macOS tints a template image, which its `Template` suffix marks and which
+ * Electron pairs with the `@2x` file; the other systems show the colored icon.
+ */
+export function trayIconFile(platform: NodeJS.Platform): string {
+  return platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
+}
+
 export type TrayUpdateOffer = { label: string; click: () => void };
 
 export type TrayController = {

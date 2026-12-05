@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 
-import { resolveAppLayout } from './app-layout.js';
+import { resolveAppLayout, userDataFolder } from './app-layout.js';
 import { Bootstrap, IDesktopDialogs } from './bootstrap.js';
 import { APP_USER_MODEL_ID, desktopUserAgent } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
@@ -23,7 +23,7 @@ import { ServerOutput } from './server/server-output.js';
 import { ITimers, ServerSupervisor } from './server/server-supervisor.js';
 import { Shutdown } from './shutdown.js';
 import { claimSingleInstance } from './single-instance.js';
-import { createTray, TrayController } from './tray.js';
+import { createTray, TrayController, trayIconFile } from './tray.js';
 import { createAppUpdate } from './update/app-update.factory.js';
 import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
@@ -34,8 +34,9 @@ import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindow
 
 const RELEASES_URL = 'https://github.com/douglasjunior/agent-remote-control/releases/latest';
 
-// The name decides the user data folder: ~/Library/Application Support/ARC, %APPDATA%\ARC and ~/.config/ARC.
 app.setName('ARC');
+// Set before anything reads the user data folder, and before the single-instance lock, which lives in it.
+app.setPath('userData', userDataFolder(app.getPath('appData'), app.isPackaged));
 // Toast notifications on Windows need the id; the user agent tells the web app it runs inside the app.
 app.setAppUserModelId(APP_USER_MODEL_ID);
 app.userAgentFallback = desktopUserAgent(app.userAgentFallback, app.getVersion());
@@ -199,7 +200,7 @@ function start() {
 }
 
 function createAppTray(): TrayController {
-  const icon = nativeImage.createFromPath(join(import.meta.dirname, 'assets', 'tray.png')).resize({ width: 18, height: 18 });
+  const icon = nativeImage.createFromPath(join(import.meta.dirname, 'assets', trayIconFile(platform)));
   const tray = new Tray(icon);
   return createTray({
     setToolTip: text => tray.setToolTip(text),

@@ -1,4 +1,4 @@
-import { createTray, ITray, TrayMenuItem } from './tray.js';
+import { createTray, ITray, TrayMenuItem, trayIconFile } from './tray.js';
 
 
 function create() {
@@ -69,5 +69,13 @@ describe('createTray', () => {
 
     expect(created.calls.at(-1)).toBe('update');
     expect(created.menu[0].label).toBe('Open ARC');
+  });
+});
+
+describe('trayIconFile', () => {
+  it('should use the template image on macOS and the colored icon elsewhere', () => {
+    expect(trayIconFile('darwin')).toBe('trayTemplate.png');
+    expect(trayIconFile('win32')).toBe('tray.png');
+    expect(trayIconFile('linux')).toBe('tray.png');
   });
 });

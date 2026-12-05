@@ -6,6 +6,10 @@ node_modules
 .pnpm-store
 /build
 /packages/*/build
+# The icons of the desktop app are committed; the staged resources are not.
+!/packages/desktop/build
+/packages/desktop/build/*
+!/packages/desktop/build/*.png
 /packages/*/release
 
 # TypeScript build cache

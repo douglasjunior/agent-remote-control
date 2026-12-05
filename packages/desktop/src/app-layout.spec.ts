@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { resolveAppLayout } from './app-layout.js';
+import { resolveAppLayout, userDataFolder } from './app-layout.js';
 
 
 describe('resolveAppLayout', () => {
@@ -40,5 +40,12 @@ describe('resolveAppLayout', () => {
       webDir: join('/app/resources', 'web'),
       toolchainDir: join('/app/resources', 'toolchain'),
     });
+  });
+});
+
+describe('userDataFolder', () => {
+  it('should keep the installed app and the app run from source in separate folders', () => {
+    expect(userDataFolder('/home/ana/.config', true)).toBe(join('/home/ana/.config', 'ARC'));
+    expect(userDataFolder('/home/ana/.config', false)).toBe(join('/home/ana/.config', 'ARC Dev'));
   });
 });

@@ -5,11 +5,11 @@
 # installers are unsigned.
 appId: work.douglasjunior.arc
 productName: ARC
-# Names the install folder and the Linux executable.
+# `name` names the install folder and the Linux executable; `productName` is the `app.name` of the packaged app.
 extraMetadata:
   name: arc-desktop
+  productName: ARC
 artifactName: ARC-${arch}.${ext}
-icon: ../web/public/icons/icon-512.png
 directories:
   output: release
 files:
@@ -36,6 +36,7 @@ electronFuses:
   enableCookieEncryption: true
 mac:
   category: public.app-category.developer-tools
+  icon: build/icon-mac.png
   target:
     - dmg
     - zip
@@ -45,6 +46,7 @@ mac:
   entitlementsInherit: packaging/entitlements.mac.plist
   notarize: true
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch: x64
@@ -54,15 +56,14 @@ nsis:
   allowElevation: false
 linux:
   category: Development
+  icon: build/icon.png
   maintainer: Douglas Nassif Roma Junior <opensource@douglasjunior.work>
   target:
     - target: AppImage
       arch: x64
-    - target: deb
-      arch: x64
 # The AppImage runtime of this toolset embeds FUSE, which Ubuntu 22.04 and later lack (libfuse2).
 toolsets:
-  appimage: 1.0.3
+  appimage: "1.0.3"
 publish:
   provider: github
   owner: douglasjunior

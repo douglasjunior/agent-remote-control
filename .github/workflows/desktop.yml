@@ -78,6 +78,8 @@ jobs:
         run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-toolchain.mjs
       - name: Stage the server and the web app
         run: pnpm --filter @agent-remote-control/desktop exec node scripts/stage-resources.mjs
+      - name: Start the staged server
+        run: pnpm --filter @agent-remote-control/desktop exec node scripts/smoke-server.mjs
       - run: pnpm --filter @agent-remote-control/desktop build
       # The signing secrets reach this step only, never the dependency installs and the downloads before it.
       - name: Package
@@ -114,7 +116,6 @@ jobs:
             packages/desktop/release/*.zip
             packages/desktop/release/*.exe
             packages/desktop/release/*.AppImage
-            packages/desktop/release/*.deb
             packages/desktop/release/*.blockmap
             packages/desktop/release/latest*.yml
           if-no-files-found: error

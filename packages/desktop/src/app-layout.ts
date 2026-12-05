@@ -1,6 +1,11 @@
 import { join } from 'node:path';
 
 
+/** The user data folder: the app run from source keeps its own, so a development build never touches an installed app's data. */
+export function userDataFolder(appData: string, isPackaged: boolean): string {
+  return join(appData, isPackaged ? 'ARC' : 'ARC Dev');
+}
+
 export type AppLayoutInputs = {
   isPackaged: boolean;
   platform: NodeJS.Platform;
