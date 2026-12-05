@@ -16,8 +16,8 @@ export const wayInSchema = z.object({
 export type WayIn = z.infer<typeof wayInSchema>;
 
 export const serverToAppMessageSchema = z.discriminatedUnion('type', [
-  /** The server listens on `port`; `token` signs the window in. */
-  z.object({ type: z.literal('ready'), port, token: z.string().min(1), wayIn: wayInSchema }),
+  /** The server listens on `port`; `token` signs the window in; `workspaceDir` is the projects folder the server runs with, whichever of the saved setting and the app's variable gave it. */
+  z.object({ type: z.literal('ready'), port, token: z.string().min(1), workspaceDir: z.string().min(1), wayIn: wayInSchema }),
   /** A setting that applies on restart was saved. */
   z.object({ type: z.literal('restart') }),
   z.object({ type: z.literal('wayIn'), ...wayInSchema.shape }),

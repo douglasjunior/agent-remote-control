@@ -1,6 +1,6 @@
 import type { Attachment } from '@agent-remote-control/protocol/attachment';
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ export type FirstMessage = {
   readonly text: string;
   readonly attachments?: readonly Attachment[];
   readonly squadId?: string;
-  /** The conversation `createDraftConversation` made for the attachments; none is created when it is set. */
+  /** The conversation `createDraftConversation` made for the attachments, which takes the message. */
   readonly conversationId?: string;
 };
 
@@ -35,6 +35,13 @@ type ConversationsContextValue = {
   readonly discardDraftConversation: (conversationId: string) => void;
   /** Creates a conversation, or takes the one made by `createDraftConversation`, applies its squad, sends the message and opens it. */
   readonly sendInNewConversation: (message: FirstMessage) => void;
+  /** The first messages not sent yet because their squad is not applied or their conversation is not configured, by conversation. */
+  readonly heldMessages: ReadonlyMap<string, FirstMessage>;
+  /** Gives a held first message back, as when the configuration is dismissed: it moves to `returnedMessages`. */
+  readonly returnHeldMessage: (conversationId: string) => void;
+  /** The first messages given back, by conversation, which the conversation's composer takes with `acknowledgeReturned`: the connection dropped or the configuration was dismissed. */
+  readonly returnedMessages: ReadonlyMap<string, FirstMessage>;
+  readonly acknowledgeReturned: (conversationId: string) => void;
   readonly renameConversation: (conversationId: string, title: string) => void;
   readonly archiveConversation: (conversationId: string, archived: boolean) => void;
 };
@@ -51,6 +58,23 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   /** First messages of conversations with no squad, held back until the user configures their agents: the server refuses a message before that. */
   const awaitingConfiguration = useRef(new Map<string, FirstMessage>());
 
+  const [heldMessages, setHeldMessages] = useState<ReadonlyMap<string, FirstMessage>>(new Map());
+  const [returnedMessages, setReturnedMessages] = useState<ReadonlyMap<string, FirstMessage>>(new Map());
+  const syncHeld = useCallback(() => {
+    setHeldMessages(new Map([...awaitingSquad.current, ...awaitingConfiguration.current]));
+  }, []);
+
+  /** Moves a held message to the returned ones, for its composer to take back. */
+  const returnHeld = useCallback((conversationId: string) => {
+    const message = awaitingSquad.current.get(conversationId) ?? awaitingConfiguration.current.get(conversationId);
+    awaitingSquad.current.delete(conversationId);
+    awaitingConfiguration.current.delete(conversationId);
+    syncHeld();
+    if (message) {
+      setReturnedMessages(current => new Map(current).set(conversationId, message));
+    }
+  }, [syncHeld]);
+
   /** Holds the first message back until the squad it asks for is applied or, with none, the conversation is configured. */
   const begin = useCallback((id: string, message: FirstMessage) => {
     if (message.squadId === undefined) {
@@ -60,7 +84,8 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
       awaitingSquad.current.set(id, message);
       connection.send({ type: 'squads.apply', conversationId: id, squadId: message.squadId });
     }
-  }, [connection]);
+    syncHeld();
+  }, [connection, syncHeld]);
 
   useEffect(() => {
     const sendMessage = (conversationId: string, { text, attachments }: FirstMessage) => {
@@ -75,6 +100,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
       const message = awaitingSquad.current.get(conversationId);
       if (message) {
         awaitingSquad.current.delete(conversationId);
+        syncHeld();
         sendMessage(conversationId, message);
       }
     };
@@ -100,6 +126,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
         const configuring = awaitingConfiguration.current.get(event.conversationId);
         if (configuring && event.configured) {
           awaitingConfiguration.current.delete(event.conversationId);
+          syncHeld();
           sendMessage(event.conversationId, configuring);
         }
         const waiting = awaitingSquad.current.get(event.conversationId);
@@ -111,7 +138,25 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
         release(event.conversationId);
       }
     });
-  }, [connection, navigate, begin]);
+  }, [connection, navigate, begin, syncHeld]);
+
+  // The answers to a held message's requests may have been lost with the connection, so the text goes back to its composer.
+  useEffect(() => {
+    if (status === 'open') {
+      return;
+    }
+    for (const id of [...awaitingSquad.current.keys(), ...awaitingConfiguration.current.keys()]) {
+      returnHeld(id);
+    }
+  }, [status, returnHeld]);
+
+  const acknowledgeReturned = useCallback((conversationId: string) => {
+    setReturnedMessages((current) => {
+      const next = new Map(current);
+      next.delete(conversationId);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (status === 'open') {
@@ -132,7 +177,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
     }
     const requestId = randomId();
     pendingRequests.current.set(requestId, { draft: resolve });
-    connection.send({ type: 'conversation.create', requestId });
+    connection.send({ type: 'conversation.create', requestId, draft: true });
   }), [connection, status]);
 
   const discardDraftConversation = useCallback((conversationId: string) => {
@@ -161,8 +206,8 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   }, [connection]);
 
   const value = useMemo(
-    () => ({ state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, renameConversation, archiveConversation }),
-    [state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, renameConversation, archiveConversation],
+    () => ({ state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, heldMessages, returnHeldMessage: returnHeld, returnedMessages, acknowledgeReturned, renameConversation, archiveConversation }),
+    [state, createConversation, startConversation, createDraftConversation, discardDraftConversation, sendInNewConversation, heldMessages, returnHeld, returnedMessages, acknowledgeReturned, renameConversation, archiveConversation],
   );
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;
 }

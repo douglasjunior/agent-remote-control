@@ -70,13 +70,21 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
 - `WebConnectionHandler` routes authenticated commands. `conversation.list`, `conversation.history` and
   `conversation.entries` answer the requester only; `conversation.create` answers the requester with `conversation.created` and
   tells no one else.
-- A conversation with no stored `user_message` is a draft: `IConversationStorePort.list` leaves it out and
-  `WebConversationEventsService.publishConversation` (async, awaited by its callers) broadcasts nothing for it, so every
-  device shows the same list; the first message's `conversation.updated` makes it appear everywhere.
-  `conversation.discard { conversationId }` (`DiscardDraftConversationUseCase`, handled before the unknown-conversation
-  check, no event answers) deletes a draft with its `.arc-uploads/<id>` directory (`IWorkspaceUploadPort.removeDirectory`)
-  and leaves a conversation that has a message. `SweepAbandonedDraftsUseCase` does the same at start for drafts created
-  more than 24 hours ago.
+- A draft is a conversation flagged `draft` (the `conversation.draft` column): only `conversation.create { requestId, draft: true }`,
+  which the home screen sends for the attachments of a first message, sets it. `IConversationStorePort.list` leaves a
+  flagged draft out and `WebConversationEventsService.publishConversation` (async, awaited by its callers) broadcasts
+  nothing for it, so every device shows the same list. A conversation made without the flag, as the "New conversation"
+  button does, is listed at once, with or without a message. `SendConversationMessageUseCase` clears the flag
+  (`clearDraft`, one atomic statement) once the conversation is configured and before it reads the uploads, so the first
+  message's `conversation.updated` makes the conversation appear everywhere; a conversation `clearDraft` no longer finds
+  gets an error notice.
+  `conversation.discard { conversationId }` (`DiscardDraftConversationUseCase.execute`, handled before the
+  unknown-conversation check, no event answers) deletes a draft only for the connection that created it
+  (`WebDraftOwnersService`, in memory, released when the connection closes) with its `.arc-uploads/<id>` directory
+  (`IWorkspaceUploadPort.removeDirectory`; a failure is logged and the discard goes on). `deleteDraft` is one statement
+  that deletes only a flagged row with no `agent_settings`, `session`, `artifact` or `open_work` rows, so a discard and
+  a first message racing end with exactly one winner. `SweepAbandonedDraftsUseCase` calls `discard` at start for the
+  drafts `draftsCreatedBefore` finds among those created more than 24 hours ago, and goes on when one fails.
 - `conversation.rename { conversationId, title }` (`RenameConversationUseCase`, title trimmed, up to
   `MAX_CONVERSATION_TITLE_LENGTH`) and `conversation.archive { conversationId, archived }`
   (`ArchiveConversationUseCase`, stamping or clearing `archivedAt`) publish `conversation.updated` to every

@@ -29,11 +29,15 @@ export function mainWindowOptions(preload: string, dark: boolean) {
 }
 
 /**
- * A path of the app: it starts with one slash that no second slash or backslash follows. `//host` and `/\host` are
- * addresses of another origin once resolved against the app's URL.
+ * A path of the app: it starts with one slash that no second slash or backslash follows, has no control characters (which URL parsing strips, so `/\t/host` would become `//host`) and
+ * resolves against the app's URL to the app's own origin.
  */
-function isAppPath(path: string): boolean {
-  return /^\/($|[^/\\])/.test(path);
+function isAppPath(path: string, appUrl: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  if (!/^\/($|[^/\\])/.test(path) || /[\u0000-\u001f\u007f]/.test(path)) {
+    return false;
+  }
+  return originOf(new URL(path, appUrl).href) === originOf(appUrl);
 }
 
 export interface IAppWindow {
@@ -88,7 +92,7 @@ export class MainWindow {
    * keeps its state and the renderer moves to the path through its router.
    */
   async show(path?: string): Promise<void> {
-    const safePath = path !== undefined && isAppPath(path) ? path : undefined;
+    const safePath = path !== undefined && isAppPath(path, this.options.appUrl) ? path : undefined;
     const existing = this.window;
     const window = existing ?? this.create();
     if (window.isMinimized()) {
@@ -102,6 +106,15 @@ export class MainWindow {
     await this.loading;
     if (existing && safePath !== undefined) {
       window.send(this.options.navigateChannel, safePath);
+    }
+  }
+
+  /** Loads the page of the open window again, so the policy it was served under follows the server's port. */
+  async reload(): Promise<void> {
+    const window = this.window;
+    if (window) {
+      this.loading = window.loadURL(window.url());
+      await this.loading;
     }
   }
 

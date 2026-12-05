@@ -157,7 +157,7 @@ describe('WebConnectionHandler', () => {
       harness.registry,
       events,
       new ListConversationsUseCase(store),
-      new CreateConversationUseCase(store),
+      new CreateConversationUseCase(store, harness.draftOwners),
       new GetConversationHistoryUseCase(store, events, questions, agentTurn, new ConversationEntryService()),
       new ListEarlierConversationEntriesUseCase(store, events),
       sendMessage,
@@ -194,7 +194,8 @@ describe('WebConnectionHandler', () => {
         new InstallRequirementUseCase(new StubProcessRunner()),
       ),
       webSpeech,
-      new DiscardDraftConversationUseCase(store, uploads),
+      new DiscardDraftConversationUseCase(store, uploads, harness.draftOwners),
+      harness.draftOwners,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -676,9 +677,10 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
     });
 
-    it('should answer conversation.list with the conversations that have a message', async () => {
-      harness.store.seed('web-1', 'New conversation', true);
+    it('should answer conversation.list with the conversations that are not drafts', async () => {
+      harness.store.seed('web-1');
       harness.store.seed('web-2');
+      harness.store.drafts.add('web-2');
 
       connection.receive({ type: 'conversation.list' });
       await settle();
@@ -691,25 +693,52 @@ describe('WebConnectionHandler', () => {
       transport.connect(other);
       other.receive({ type: 'auth', token: 'secret' });
 
-      connection.receive({ type: 'conversation.create', requestId: 'r1' });
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
       await settle();
 
       expect(sent()).toEqual([{ type: 'conversation.created', requestId: 'r1', conversation: expect.objectContaining({ id: 'web-1' }) }]);
       expect(other.sent.filter(event => event.type === 'conversation.updated')).toEqual([]);
+      expect(await harness.store.isDraft('web-1')).toBe(true);
     });
 
-    it('should discard a draft with its uploads on conversation.discard, and leave a conversation with a message', async () => {
-      harness.store.seed('web-1');
-      harness.store.seed('web-2', 'Started', true);
+    it('should create a regular conversation without the draft flag', async () => {
+      connection.receive({ type: 'conversation.create', requestId: 'r1' });
+      await settle();
 
+      expect(await harness.store.isDraft('web-1')).toBe(false);
+    });
+
+    it('should discard a draft this connection created with its uploads on conversation.discard, and leave other conversations', async () => {
+      const other = new FakeClientConnection('other');
+      transport.connect(other);
+      other.receive({ type: 'auth', token: 'secret' });
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
+      connection.receive({ type: 'conversation.create', requestId: 'r2', draft: true });
+      harness.store.seed('web-3', 'Started', true);
+      await settle();
+
+      other.receive({ type: 'conversation.discard', conversationId: 'web-1' });
       connection.receive({ type: 'conversation.discard', conversationId: 'web-1' });
-      connection.receive({ type: 'conversation.discard', conversationId: 'web-2' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-3' });
       connection.receive({ type: 'conversation.discard', conversationId: 'web-unknown' });
       await settle();
 
-      expect([...harness.store.conversations.keys()]).toEqual(['web-2']);
+      expect([...harness.store.conversations.keys()]).toEqual(['web-2', 'web-3']);
       expect(harness.uploads.removedDirectories).toEqual(['.arc-uploads/web-1']);
-      expect(sent()).toEqual([]);
+    });
+
+    it('should leave the drafts of a closed connection to the sweep', async () => {
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
+      await settle();
+
+      connection.close(1000, 'bye');
+      const other = new FakeClientConnection('other');
+      transport.connect(other);
+      other.receive({ type: 'auth', token: 'secret' });
+      other.receive({ type: 'conversation.discard', conversationId: 'web-1' });
+      await settle();
+
+      expect(await harness.store.exists('web-1')).toBe(true);
     });
 
     it('should answer prompts.history with the stored prompts, most recent first', async () => {

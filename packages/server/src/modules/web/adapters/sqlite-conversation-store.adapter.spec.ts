@@ -67,39 +67,61 @@ describe('SqliteConversationStoreAdapter', () => {
     expect(await store.archive(first.id, false)).toEqual({ ...first, title: 'Renamed' });
   });
 
-  it('should list a conversation only once a user message is stored', async () => {
-    const draft = await store.create();
-    const started = await store.create();
-    await store.upsertEntry(draft.id, { id: 'r', at: '2026-01-01T00:00:00.000Z', type: 'interim', text: 'x' });
-    await store.upsertEntry(started.id, message('a'));
+  it('should list a conversation with no message but leave out a flagged draft until it is cleared', async () => {
+    const empty = await store.create();
+    const draft = await store.create(true);
 
-    expect(await store.hasMessages(draft.id)).toBe(false);
-    expect(await store.hasMessages(started.id)).toBe(true);
-    expect(await store.hasMessages('web-unknown')).toBe(false);
-    expect((await store.list()).map(summary => summary.id)).toEqual([started.id]);
+    expect(await store.isDraft(draft.id)).toBe(true);
+    expect(await store.isDraft(empty.id)).toBe(false);
+    expect(await store.isDraft('web-unknown')).toBe(false);
+    expect((await store.list()).map(summary => summary.id)).toEqual([empty.id]);
+
+    expect(await store.clearDraft(draft.id)).toBe(true);
+    expect(await store.clearDraft('web-unknown')).toBe(false);
+    expect((await store.list()).map(summary => summary.id).sort()).toEqual([draft.id, empty.id].sort());
   });
 
-  it('should delete a draft with its entries but keep a conversation that has a message', async () => {
-    const draft = await store.create();
-    const started = await store.create();
+  it('should delete a flagged draft with its entries but keep every other conversation', async () => {
+    const draft = await store.create(true);
+    await store.upsertEntry(draft.id, { id: 'r', at: '2026-01-01T00:00:00.000Z', type: 'interim', text: 'x' });
+    const empty = await store.create();
+    const started = await store.create(true);
     await store.upsertEntry(started.id, message('a'));
+    await store.clearDraft(started.id);
 
     expect(await store.deleteDraft(draft.id)).toBe(true);
+    expect(await store.deleteDraft(empty.id)).toBe(false);
     expect(await store.deleteDraft(started.id)).toBe(false);
     expect(await store.deleteDraft('web-unknown')).toBe(false);
 
     expect(await store.exists(draft.id)).toBe(false);
+    expect(await store.exists(empty.id)).toBe(true);
     expect(await store.exists(started.id)).toBe(true);
   });
 
-  it('should find the drafts created before a cutoff', async () => {
+  it.each([
+    ['agent settings', 'INSERT INTO "agent_settings" ("conversation_id", "updated_at") VALUES (?, \'2026-01-01\')'],
+    ['a session', 'INSERT INTO "session" ("conversation_id") VALUES (?)'],
+    ['a board', 'INSERT INTO "artifact" ("conversation_id", "id", "position", "type", "title", "status", "created_at", "updated_at") VALUES (?, \'T-1\', 0, \'task\', \'t\', \'ready\', \'2026-01-01\', \'2026-01-01\')'],
+    ['open work', 'INSERT INTO "open_work" ("conversation_id", "id", "position", "role", "role_name", "summary", "task_spec", "cwd", "round", "root") VALUES (?, \'w\', 0, \'CEO\', \'CEO\', \'s\', \'t\', \'.\', 0, 1)'],
+  ])('should keep a flagged draft that already has %s', async (_name, insert) => {
+    const { id } = await store.create(true);
+    await dataSource.query(insert, [id]);
+
+    expect(await store.draftsCreatedBefore('2999-01-01T00:00:00.000Z')).toEqual([]);
+    expect(await store.deleteDraft(id)).toBe(false);
+    expect(await store.exists(id)).toBe(true);
+  });
+
+  it('should find the flagged drafts created before a cutoff', async () => {
     rs.useFakeTimers({ toFake: ['Date'] });
     rs.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const old = await store.create();
-    const oldStarted = await store.create();
-    await store.upsertEntry(oldStarted.id, message('a'));
-    rs.setSystemTime(new Date('2026-01-03T00:00:00.000Z'));
+    const old = await store.create(true);
     await store.create();
+    const oldStarted = await store.create(true);
+    await store.clearDraft(oldStarted.id);
+    rs.setSystemTime(new Date('2026-01-03T00:00:00.000Z'));
+    await store.create(true);
 
     expect(await store.draftsCreatedBefore('2026-01-02T00:00:00.000Z')).toEqual([old.id]);
   });

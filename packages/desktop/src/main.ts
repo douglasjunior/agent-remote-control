@@ -156,13 +156,7 @@ function start() {
   const bridge = new DesktopBridge({
     version: app.getVersion(),
     origins: rendererOrigins,
-    chooseFolder: async (startAt) => {
-      const folder = await folderChoice.choose(startAt);
-      if (folder) {
-        bootstrap?.useProjectsFolder(folder);
-      }
-      return folder;
-    },
+    chooseFolder: startAt => folderChoice.choose(startAt),
     startupAction: action => startup.handleAction(action),
     isWindowContents: contentsId => mainWindow.owns(contentsId),
     connected: () => bootstrap?.rendererConnected(),
@@ -272,7 +266,6 @@ function start() {
   });
 
   void app.whenReady().then(async () => {
-    const contentSecurityPolicy = rendererContentSecurityPolicy(false);
     protocol.handle(RENDERER_SCHEME, async (request) => {
       const file = resolveRendererFile(request.url, join(import.meta.dirname, 'renderer'), isFile);
       if (file.kind !== 'file') {
@@ -280,7 +273,7 @@ function start() {
       }
       const answer = await net.fetch(pathToFileURL(file.path).href);
       const headers = new Headers(answer.headers);
-      headers.set('Content-Security-Policy', contentSecurityPolicy);
+      headers.set('Content-Security-Policy', rendererContentSecurityPolicy(false, ports.current));
       return new Response(answer.body, { status: answer.status, headers });
     });
     const permissions = new PermissionPolicy(rendererOrigins);

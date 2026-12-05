@@ -56,6 +56,11 @@ export class SendConversationMessageUseCase {
         await this.events.publishEntry(conversationId, this.entries.notice('error', `A message takes at most ${maxAttachments} attachments. Remove some and send it again.`));
         return;
       }
+      // The first message takes the draft before its uploads are read, so a discard cannot remove them from under it.
+      if (!await this.store.clearDraft(conversationId)) {
+        await this.events.publishEntry(conversationId, this.entries.notice('error', 'This conversation no longer exists.'));
+        return;
+      }
       const files = await this.uploads.resolve(conversationId, attachments);
       if (!files) {
         await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));

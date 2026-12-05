@@ -200,12 +200,22 @@ describe('WebConversationEventsService', () => {
     expect(requester.sent).toEqual([]);
   });
 
-  it('should tell no one about a conversation that has no message yet', async () => {
+  it('should tell no one about a flagged draft', async () => {
     const { events, observer, store } = createWebHarness();
+    store.drafts.add('web-1');
 
     await events.publishConversation(store.seed('web-1'));
 
     expect(observer.sent).toEqual([]);
+  });
+
+  it('should tell everyone about a conversation with no message yet that is not a draft', async () => {
+    const { events, observer, store } = createWebHarness();
+
+    const conversation = store.seed('web-1');
+    await events.publishConversation(conversation);
+
+    expect(observer.sent).toEqual([{ type: 'conversation.updated', conversation }]);
   });
 
   it('should broadcast the profiles of a conversation', () => {

@@ -22,7 +22,13 @@ const UPSERT_ENTRY = `
   ON CONFLICT ("conversation_id", "entry_id") DO UPDATE SET "at" = excluded."at", "type" = excluded."type", "payload" = excluded."payload"
   RETURNING "position"`;
 
-const HAS_MESSAGE = `EXISTS (SELECT 1 FROM "conversation_entry" WHERE "conversation_entry"."conversation_id" = "conversation"."id" AND "conversation_entry"."type" = 'user_message')`;
+/** A conversation that settings, sessions, work or a board belong to is a conversation, whatever its flag says. */
+const HAS_OWNED_ROWS = ['agent_settings', 'session', 'artifact', 'open_work']
+  .map(table => `EXISTS (SELECT 1 FROM "${table}" WHERE "${table}"."conversation_id" = "conversation"."id")`)
+  .join(' OR ');
+
+/** The only conversations discarding and the sweep may delete. */
+const DELETABLE_DRAFT = `"conversation"."draft" = 1 AND NOT (${HAS_OWNED_ROWS})`;
 
 /** Every change is written by the call that makes it. */
 @Injectable()
@@ -39,16 +45,16 @@ export class SqliteConversationStoreAdapter implements IConversationStorePort {
   async list(): Promise<readonly ConversationSummary[]> {
     const rows = await this.conversations
       .createQueryBuilder('conversation')
-      .where(HAS_MESSAGE)
+      .where('conversation.draft = 0')
       .orderBy('conversation.updatedAt', 'DESC')
       .addOrderBy('conversation.createdAt', 'DESC')
       .getMany();
     return rows.map(row => this.toSummary(row));
   }
 
-  async create(): Promise<ConversationSummary> {
+  async create(draft = false): Promise<ConversationSummary> {
     const now = new Date().toISOString();
-    const row: ConversationEntity = { id: `web-${randomUUID()}`, title: DEFAULT_TITLE, createdAt: now, updatedAt: now, archivedAt: null };
+    const row: ConversationEntity = { id: `web-${randomUUID()}`, title: DEFAULT_TITLE, createdAt: now, updatedAt: now, archivedAt: null, draft };
     await this.conversations.insert(row);
     return this.toSummary(row);
   }
@@ -69,17 +75,22 @@ export class SqliteConversationStoreAdapter implements IConversationStorePort {
     return this.conversations.existsBy({ id });
   }
 
-  async hasMessages(id: string): Promise<boolean> {
-    return await this.conversations.createQueryBuilder('conversation').where('conversation.id = :id', { id }).andWhere(HAS_MESSAGE).getExists();
+  async isDraft(id: string): Promise<boolean> {
+    return await this.conversations.existsBy({ id, draft: true });
+  }
+
+  async clearDraft(id: string): Promise<boolean> {
+    const rows: unknown[] = await this.dataSource.query('UPDATE "conversation" SET "draft" = 0 WHERE "id" = ? RETURNING "id"', [id]);
+    return rows.length > 0;
   }
 
   async deleteDraft(id: string): Promise<boolean> {
-    const rows: unknown[] = await this.dataSource.query(`DELETE FROM "conversation" WHERE "id" = ? AND NOT ${HAS_MESSAGE} RETURNING "id"`, [id]);
+    const rows: unknown[] = await this.dataSource.query(`DELETE FROM "conversation" WHERE "id" = ? AND ${DELETABLE_DRAFT} RETURNING "id"`, [id]);
     return rows.length > 0;
   }
 
   async draftsCreatedBefore(cutoff: string): Promise<readonly string[]> {
-    const rows: { id: string }[] = await this.dataSource.query(`SELECT "id" FROM "conversation" WHERE "created_at" < ? AND NOT ${HAS_MESSAGE}`, [cutoff]);
+    const rows: { id: string }[] = await this.dataSource.query(`SELECT "id" FROM "conversation" WHERE "created_at" < ? AND ${DELETABLE_DRAFT}`, [cutoff]);
     return rows.map(({ id }) => id);
   }
 

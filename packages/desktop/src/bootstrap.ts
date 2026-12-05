@@ -23,7 +23,7 @@ export type BootstrapDependencies = {
   ports: Pick<PortPicker, 'pick'>;
   supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'subscribe'>;
   startup: Pick<StartupScreen, 'ask' | 'show' | 'hide'>;
-  mainWindow: Pick<MainWindow, 'show' | 'setFolder'>;
+  mainWindow: Pick<MainWindow, 'show' | 'setFolder' | 'reload'>;
   bridge: Pick<DesktopBridge, 'setAddress'>;
   dialogs: IDesktopDialogs;
   notifications: Pick<Notifications, 'notify'>;
@@ -38,21 +38,23 @@ export type BootstrapDependencies = {
 
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
 export class Bootstrap {
+  private port?: number;
+
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
   }
 
   /**
-   * Shows the window, whose screens follow the startup, asks for the projects folder when there is none, picks the port,
+   * Picks the port, shows the window, whose screens follow the startup, asks for the projects folder when there is none,
    * and starts the server.
    */
   async run(): Promise<void> {
     await this.guard(async () => {
       this.deps.mainWindow.setFolder(this.deps.preferences.get().projectsFolder);
+      await this.pickPort();
       await this.deps.mainWindow.show();
       this.deps.log('Window loaded');
       await this.resolveProjectsFolder();
-      await this.deps.ports.pick();
       await this.deps.startup.show({ kind: 'starting' });
       this.deps.log('Starting the server');
       this.deps.supervisor.start();
@@ -69,7 +71,7 @@ export class Bootstrap {
     this.deps.log('Renderer connected to the server');
   }
 
-  /** Keeps the folder the projects live in, and shows it in the title of the window. */
+  /** Keeps the folder the projects live in as the one the next start passes to the server, and shows it in the title of the window. */
   useProjectsFolder(folder: string): void {
     this.deps.preferences.update({ projectsFolder: folder });
     this.deps.mainWindow.setFolder(folder);
@@ -105,6 +107,19 @@ export class Bootstrap {
         this.deps.openPath(current);
       }
     });
+  }
+
+  /**
+   * The renderer's Content-Security-Policy names the server's port, so the page is served after the first pick and
+   * loaded again when a later start picks another port.
+   */
+  private async pickPort(): Promise<void> {
+    const port = await this.deps.ports.pick();
+    const changed = this.port !== undefined && this.port !== port;
+    this.port = port;
+    if (changed) {
+      await this.deps.mainWindow.reload();
+    }
   }
 
   private async resolveProjectsFolder(): Promise<void> {
@@ -150,7 +165,7 @@ export class Bootstrap {
   private async handle(event: SupervisorEvent): Promise<void> {
     switch (event.type) {
       case 'ready':
-        return this.handleReady(event.port, event.token);
+        return this.handleReady(event.port, event.token, event.workspaceDir);
       case 'notify':
         this.deps.notifications.notify(event);
         return;
@@ -170,9 +185,15 @@ export class Bootstrap {
     }
   }
 
-  /** The renderer follows each new address the bridge gives it, after a restart too. */
-  private handleReady(port: number, token: string): void {
+  /**
+   * The renderer follows each new address the bridge gives it, after a restart too. The preference, the title and the tray
+   * follow the projects folder the server runs with, which a folder saved in the settings may set apart from the app's own.
+   */
+  private handleReady(port: number, token: string, workspaceDir: string): void {
     this.deps.log(`Server ready on port ${port}`);
+    if (workspaceDir !== this.deps.preferences.get().projectsFolder) {
+      this.useProjectsFolder(workspaceDir);
+    }
     this.deps.bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
     this.deps.startup.hide();
   }
@@ -181,7 +202,7 @@ export class Bootstrap {
   private async handleDown(): Promise<void> {
     this.deps.log('Server stopped unexpectedly');
     this.deps.bridge.setAddress(null);
-    await this.deps.ports.pick();
+    await this.pickPort();
     await this.deps.startup.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
   }
 
@@ -193,7 +214,7 @@ export class Bootstrap {
         if (action === 'choose-folder') {
           await this.askForFolder();
         }
-        await this.deps.ports.pick();
+        await this.pickPort();
         await startup.show({ kind: 'starting' });
         supervisor.retry();
         return;

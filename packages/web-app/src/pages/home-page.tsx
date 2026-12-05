@@ -35,7 +35,7 @@ export function HomePage() {
       setStarting(false);
     }
   }
-  /** The conversation made for the first attachment, which the first message then takes instead of creating one. */
+  /** The conversation made for the first attachment, which the first message is sent in. */
   const draft = useRef<Promise<string> | null>(null);
   const attachmentsConversation = useCallback(() => {
     draft.current ??= createDraftConversation().catch((error: unknown) => {

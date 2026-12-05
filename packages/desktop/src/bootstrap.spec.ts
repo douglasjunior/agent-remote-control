@@ -75,6 +75,8 @@ function create(preferences: { projectsFolder?: string } = {}) {
   const notified: unknown[] = [];
   const fatal: unknown[] = [];
   let picks = 0;
+  let portOf = (count: number) => 4300 + count;
+  const reloads: string[] = [];
   let asked = 0;
   let onAsk: (count: number) => void = () => undefined;
   let listener: (event: SupervisorEvent) => void = () => undefined;
@@ -84,7 +86,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
     ports: {
       pick: async () => {
         picks++;
-        return 4300 + picks;
+        return portOf(picks);
       },
     },
     supervisor: {
@@ -118,6 +120,9 @@ function create(preferences: { projectsFolder?: string } = {}) {
         shown.push(path);
       },
       setFolder: folder => titleFolders.push(folder),
+      reload: async () => {
+        reloads.push('reload');
+      },
     },
     bridge: { setAddress: address => addresses.push(address) },
     dialogs,
@@ -130,7 +135,10 @@ function create(preferences: { projectsFolder?: string } = {}) {
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, logged, titleFolders, notified, fatal, picks: () => picks,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, logged, titleFolders, notified, fatal, reloads, picks: () => picks,
+    portsAre: (next: (count: number) => number) => {
+      portOf = next;
+    },
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -140,7 +148,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
   };
 }
 
-const READY = { type: 'ready', port: 4317, token: 'tok', wayIn: {} } as const;
+const READY = { type: 'ready', port: 4317, token: 'tok', workspaceDir: '/projects', wayIn: {} } as const;
 
 describe('Bootstrap startup', () => {
   it('should show the window, pick a port and start the server on the saved folder without asking anything', async () => {
@@ -153,6 +161,21 @@ describe('Bootstrap startup', () => {
     expect(states).toEqual([{ kind: 'starting' }]);
     expect(picks()).toBe(1);
     expect(calls).toEqual(['start']);
+  });
+
+  it('should load the page again when a later start picks another port, for the policy that names the port, and not when the port is the same', async () => {
+    const { bootstrap, emit, fileSystem, reloads, portsAre } = create({ projectsFolder: '/projects' });
+    fileSystem.directories.add('/projects');
+    await bootstrap.run();
+    expect(reloads).toEqual([]);
+
+    portsAre(() => 4301);
+    await emit({ type: 'down' });
+    expect(reloads).toEqual([]);
+
+    portsAre(() => 4999);
+    await emit({ type: 'down' });
+    expect(reloads).toEqual(['reload']);
   });
 
   it('should ask for the folder on the first launch and save the suggested one', async () => {
@@ -260,6 +283,24 @@ describe('Bootstrap server events', () => {
     expect(calls).toEqual(['hide']);
     expect(addresses).toEqual([{ url: 'ws://127.0.0.1:4317', token: 'tok' }]);
     expect(shown).toEqual([]);
+  });
+
+  it('should follow the projects folder the server runs with, in the preference and the title', async () => {
+    const { emit, prefs, titleFolders } = create({ projectsFolder: '/from-app' });
+
+    await emit(READY);
+
+    expect(prefs.get().projectsFolder).toBe('/projects');
+    expect(titleFolders).toEqual(['/projects']);
+  });
+
+  it('should leave the title alone when the server runs with the folder the app keeps', async () => {
+    const { emit, prefs, titleFolders } = create({ projectsFolder: '/projects' });
+
+    await emit(READY);
+
+    expect(prefs.get().projectsFolder).toBe('/projects');
+    expect(titleFolders).toEqual([]);
   });
 
   it('should hand a notify message to the notifications', async () => {

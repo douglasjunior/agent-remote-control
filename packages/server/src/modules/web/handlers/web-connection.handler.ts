@@ -14,6 +14,7 @@ import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
+import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
@@ -124,6 +125,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly requirements: WebRequirementsService,
     private readonly speech: WebSpeechService,
     private readonly discardDraft: DiscardDraftConversationUseCase,
+    private readonly draftOwners: WebDraftOwnersService,
   ) {}
 
   onModuleInit(): void {
@@ -149,6 +151,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       clearTimeout(timer);
       this.fileSearch.close(connection.id);
       void this.uploads.releaseConnection(connection.id);
+      this.draftOwners.release(connection.id);
     });
 
     connection.onMessage((data) => {
@@ -331,13 +334,13 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       }
       case 'conversation.create': {
-        const conversation = await this.createConversation.execute();
+        const conversation = await this.createConversation.execute(connection.id, command.draft);
         connection.send({ type: 'conversation.created', requestId: command.requestId, conversation });
         return;
       }
     }
     if (command.type === 'conversation.discard') {
-      return this.discardDraft.execute(command.conversationId);
+      return this.discardDraft.execute(command.conversationId, connection.id);
     }
     if (!await this.store.exists(command.conversationId)) {
       connection.send({ type: 'error', message: 'Unknown conversation', conversationId: command.conversationId });

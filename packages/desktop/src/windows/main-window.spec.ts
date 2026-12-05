@@ -80,6 +80,16 @@ describe('MainWindow', () => {
     expect(windows[0].actions).toEqual(['show', 'focus']);
   });
 
+  it('should load the open page again, and do nothing without a window', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.reload();
+    await mainWindow.show('/?share=1');
+
+    await mainWindow.reload();
+
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1', 'app://arc/?share=1']);
+  });
+
   it('should load a path of the app, such as the share dialog', async () => {
     const { mainWindow, windows } = create();
 
@@ -88,7 +98,7 @@ describe('MainWindow', () => {
     expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
   });
 
-  it.each(['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'c/1', ''])('should open the root instead of the path %j', async (path) => {
+  it.each(['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'c/1', '', '/\t/evil.example', '/\n/evil.example', '/\r\\evil.example', '/a\u0000b'])('should open the root instead of the path %j', async (path) => {
     const { mainWindow, windows } = create();
 
     await mainWindow.show(path);

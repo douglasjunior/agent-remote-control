@@ -79,7 +79,7 @@ a WebSocket at the address the main process gives it through the preload script.
 
 ## First launch, port and folders
 
-- `Bootstrap.run` order: the main window (it shows the startup screens), projects folder, port, "starting" state, `supervisor.start()`.
+- `Bootstrap.run` order: port, the main window (it shows the startup screens), projects folder, "starting" state, `supervisor.start()`.
 - Projects folder: asked on a startup screen of the renderer (suggested `~/ARC Projects`, "Choose another folder…" opens the directory
   dialog) until `ProjectsFolder.check` returns no `problem`; a `warning` (cloud-synced folder, long Windows path) needs the
   person's confirmation. A saved folder that no longer exists is reported on the "missing folder" screen before the server starts.
@@ -88,7 +88,9 @@ a WebSocket at the address the main process gives it through the preload script.
   (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`) before the first start, after a crash (`down`) and before
   "Try again"; `launch` passes `PortPicker.current` as `PORT`. The renderer's origin is `app://arc`, which does not depend on
   the port, and each `ready` sends the renderer the new address, so the port may differ at every start. A port taken
-  between the pick and the listen makes the server exit, which is a crash that picks again.
+  between the pick and the listen makes the server exit, which is a crash that picks again. The renderer's policy names
+  the port (below), so the first pick comes before the window loads, and a later pick that differs from the previous one
+  loads the page again (`MainWindow.reload`).
 - `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `lanAccess`,
   `prereleases`, `startAtLogin`, `trayNoticeShown`. An unreadable file means the defaults; unknown keys are dropped.
 
@@ -109,11 +111,15 @@ a WebSocket at the address the main process gives it through the preload script.
 - The title bar reads `<page title> — <projects folder>` (`windowTitle`: the home folder as `~`, the full path on Windows).
   `MainWindow` stops the default `page-title-updated`, keeps the page's title and sets the combined one; on macOS it also
   sets `setRepresentedFilename(folder)`. `Bootstrap.useProjectsFolder(folder)` saves the folder and updates the title: the
-  first-launch choice, the tray's "Change…" and the Settings native picker (`chooseFolder`) call it.
+  first-launch choice and the tray's "Change…" call it, and so does every `ready`, whose `workspaceDir` is the folder the
+  server runs with: a folder saved in Settings › General wins over the app's `WORKSPACE_DIR`, and the preference, the title
+  and the tray follow it after the restart. The Settings picker (`chooseFolder`) only returns the path; the folder takes
+  effect when the setting is saved and the server restarts.
 - The renderer page has a `Content-Security-Policy` (`rendererContentSecurityPolicy`): sent as a header by the `app://`
   handler and by the Rsbuild dev server (`server.headers`); `script-src 'self'`, so the theme script is the file
-  `public/theme-init.js`; connections and images only to the loopback address and `frame-src http://127.0.0.1:*` for the
-  preview iframe (the desktop connection is a WebSocket, so previews are the proxy's, never the remote preview origin). The
+  `public/theme-init.js`; connections and images only to the server's port on the loopback address (`rendererContentSecurityPolicy(development, port)`,
+  built at each request from `PortPicker.current`; the Rsbuild dev server, which starts before any port is picked, allows
+  any loopback port) and `frame-src http://127.0.0.1:*` for the preview iframe (the desktop connection is a WebSocket, so previews are the proxy's, never the remote preview origin). The
   development policy also lets react-grab reach its version check and font. `ARC_DEV_RENDERER_URL` is read only when the
   app is not packaged. `ARC_USER_DATA_DIR` points a test run at another user data folder.
 - Packaged, the window loads `app://arc/`. `main.ts` calls `protocol.registerSchemesAsPrivileged` (`standard`, `secure`,
@@ -154,6 +160,7 @@ a WebSocket at the address the main process gives it through the preload script.
   (`userDataFolder`).
 - The application menu (`buildAppMenu`) keeps the standard edit, view and window roles, and the application menu on macOS.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
+- `MainWindow.show(path)` takes only an app path: one slash that no second slash or backslash follows, no control characters (URL parsing strips tabs and newlines, so `/\t/host` would become `//host`), and an address that resolves to the app's own origin; anything else opens the root.
 - The tray offers Open ARC, Open on another device (opens `/?share=1`), Projects folder (Open, Change…), Start at login
   (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app

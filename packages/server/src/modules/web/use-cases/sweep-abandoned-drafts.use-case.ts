@@ -21,7 +21,7 @@ export class SweepAbandonedDraftsUseCase implements OnModuleInit {
     try {
       const drafts = await this.store.draftsCreatedBefore(new Date(Date.now() - DRAFT_MAX_AGE_MS).toISOString());
       for (const id of drafts) {
-        await this.discardDraft.execute(id);
+        await this.discardDraft.discard(id);
       }
     } catch (error) {
       this.logger.warn(`draft_sweep_failed: ${error instanceof Error ? error.message : String(error)}`);

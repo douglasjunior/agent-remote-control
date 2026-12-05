@@ -28,6 +28,7 @@ import { AnswerInputProvider } from './entries/answer-input.js';
 import { FeedList, type FeedHandle } from './entries/feed-list.js';
 import type { QuestionAnswer } from './entries/question-card.js';
 import { HeaderActions } from './header-actions.js';
+import { HeldMessageNotice } from './held-message-notice.js';
 import { IconButton } from './icon-button.js';
 import { PreviewPanel } from './preview/preview-panel.js';
 import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
@@ -63,7 +64,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   readonly initialPrompt?: string;
 }) {
   const { connection, status } = useConnection();
-  const { state, renameConversation } = useConversations();
+  const { state, renameConversation, heldMessages, returnedMessages, returnHeldMessage, acknowledgeReturned } = useConversations();
   const [renaming, setRenaming] = useState(false);
   const { board, projects } = useBoard(conversationId);
   const previewTasks = useMemo(
@@ -166,11 +167,29 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
     connection.send({ type: 'work.resume', conversationId, workId });
   };
 
+  const held = heldMessages.get(conversationId);
+  const returned = returnedMessages.get(conversationId);
+  const [seenReturned, setSeenReturned] = useState<typeof returned>(undefined);
+  if (returned !== seenReturned) {
+    setSeenReturned(returned);
+    if (returned) {
+      setSuggestion(current => ({ text: returned.text, nonce: current.nonce + 1 }));
+    }
+  }
+  useEffect(() => {
+    if (returned) {
+      acknowledgeReturned(conversationId);
+    }
+  }, [returned, conversationId, acknowledgeReturned]);
+
   const needsSettings = view.profilesLoaded && !view.configured && !settingsDismissed;
   const handleSettingsOpenChange = (open: boolean) => {
     setSettingsRequested(open);
     if (!open) {
       setSettingsDismissed(true);
+      if (!view.configured) {
+        returnHeldMessage(conversationId);
+      }
     }
   };
 
@@ -268,6 +287,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               />
             </AnswerInputProvider>
           )}
+        {held && <HeldMessageNotice message={held} />}
         <Composer
           key={`${conversationId}:${suggestion.nonce}`}
           conversationId={conversationId}

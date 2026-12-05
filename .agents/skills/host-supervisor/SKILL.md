@@ -33,7 +33,7 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 
 | Direction | Message | Sent by |
 |---|---|---|
-| Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link and the token; the LAN URL and the remote link it knows by then are in `wayIn` |
+| Server → app | `ready { port, token, workspaceDir, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link, the token and the projects folder the server runs with (`WorkspaceDirectoryService.resolve`, the saved `WORKSPACE_DIR` over the app's variable); the LAN URL and the remote link it knows by then are in `wayIn` |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, when the LAN URL or the remote link becomes known or changes after `ready` |
 | Server → app | `restart` | `HostSupervisorService`, for "Restart now" |
 | Server → app | `notify` | Native notifications |

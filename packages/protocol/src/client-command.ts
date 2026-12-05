@@ -25,7 +25,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   /** Sent every few seconds by the web app once authenticated; a connection that stops answering `pong` is dropped. */
   z.object({ type: z.literal('ping') }),
   z.object({ type: z.literal('conversation.list') }),
-  z.object({ type: z.literal('conversation.create'), requestId: z.string() }),
+  /** `draft` makes a conversation that no list shows until its first message is stored, for the attachments of that message; only the connection that created it can discard it. */
+  z.object({ type: z.literal('conversation.create'), requestId: z.string(), draft: z.boolean().optional() }),
   z.object({ type: z.literal('conversation.history'), conversationId: z.string() }),
   /** Asks for the entries before `before`, the position of the oldest entry the client holds. */
   z.object({ type: z.literal('conversation.entries'), conversationId: z.string(), before: z.number().int().min(1) }),
@@ -36,7 +37,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   /** Archives the conversation, or brings it back with `archived: false`; the answer is a `conversation.updated` to every connection. */
   z.object({ type: z.literal('conversation.archive'), conversationId: z.string(), archived: z.boolean() }),
-  /** Deletes a conversation that has no message yet, with its uploads; a conversation with a message is left as it is and no event answers. */
+  /** Deletes a draft that this connection created, with its uploads; any other conversation is left as it is and no event answers. */
   z.object({ type: z.literal('conversation.discard'), conversationId: z.string() }),
   z.object({
     type: z.literal('message.send'),

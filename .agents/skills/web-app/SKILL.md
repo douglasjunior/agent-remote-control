@@ -181,7 +181,7 @@ packages/web-app/src/
 - State that only one feature reads (the board, usage, agent logins) lives in its own provider or hook, outside
   the conversations reducer.
 - `ConversationsProvider` lives inside the router (`AppLayout`). It sends `conversation.list` on every `open`
-  status, and navigates to `/c/<id>` on the `conversation.created` whose `requestId` it generated; the reducer does not add that conversation to the list, which only `conversation.list` and `conversation.updated` fill (the server sends them once the conversation has a message). `startConversation(prompt)` seeds the composer of the new conversation; `sendInNewConversation({ text, attachments?, squadId?, conversationId? })` sends the message for real (see [references/home.md](references/home.md)).
+  status, and navigates to `/c/<id>` on the `conversation.created` whose `requestId` it generated; the reducer does not add that conversation to the list, which only `conversation.list` and `conversation.updated` fill (the server sends them once the conversation is not a flagged draft). `startConversation(prompt)` seeds the composer of the new conversation; `sendInNewConversation({ text, attachments?, squadId?, conversationId? })` sends the message for real (see [references/home.md](references/home.md)).
   `ConversationView` sends `conversation.history` and `profiles.get` whenever the status is `open` or the
   conversation changes, `agents.list` while no agents are known, and `profiles.get` again on every `squads`, since a
   squad saved or deleted changes whether the conversation still matches the squad it applied. `useEarlierEntries` sends

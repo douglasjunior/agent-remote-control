@@ -195,6 +195,59 @@ describe('HomePage', () => {
       expect(sentOf(app, 'message.send')).toHaveLength(1);
     });
 
+    it('should show the waiting message and put its text back in the composer when the configuration is dismissed', async () => {
+      const app = openHome([]);
+      await app.user.type(field(), 'reply ok{Enter}');
+      created(app);
+      emit(app, { type: 'profiles', conversationId: 'new', configured: false, profiles: roleProfiles, customized: false });
+
+      expect(await screen.findByRole('status', { hidden: true })).toHaveTextContent('Waiting for the agents to be configured');
+      expect(screen.getByRole('status', { hidden: true })).toHaveTextContent('reply ok');
+
+      await app.user.keyboard('{Escape}');
+
+      await waitFor(() => expect(screen.queryByRole('status', { hidden: true })).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Message')).toHaveValue('reply ok');
+      expect(sentOf(app, 'message.send')).toEqual([]);
+    });
+
+    it('should put the held text back in the composer when the connection drops', async () => {
+      const app = openHome([]);
+      await app.user.type(field(), 'reply ok{Enter}');
+      created(app);
+      emit(app, { type: 'profiles', conversationId: 'new', configured: false, profiles: roleProfiles, customized: false });
+      expect(await screen.findByRole('status', { hidden: true })).toBeInTheDocument();
+
+      act(() => app.connection.emitStatus('closed'));
+      act(() => app.connection.emitStatus('open'));
+
+      await waitFor(() => expect(screen.queryByRole('status', { hidden: true })).not.toBeInTheDocument());
+      expect(await screen.findByLabelText('Message', {}, { timeout: 2000 })).toHaveValue('reply ok');
+    });
+
+    it('should show an attachment-only held message by its file count', async () => {
+      const app = openHome([]);
+      const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      fireEvent.change(picker, { target: { files: [new File(['data'], 'notes.txt')] } });
+      await waitFor(() => expect(sentOf(app, 'conversation.create')).toHaveLength(1));
+      created(app);
+      const start = (await waitFor(() => {
+        const found = sentOf(app, 'upload.start');
+        expect(found).toHaveLength(1);
+        return found[0];
+      })) as { uploadId: string };
+      emit(app, { type: 'upload.ready', uploadId: start.uploadId });
+      await waitFor(() => expect(sentOf(app, 'upload.chunk')).toHaveLength(1));
+      emit(app, { type: 'upload.ack', uploadId: start.uploadId, index: 0 });
+      await waitFor(() => expect(sentOf(app, 'upload.finish')).toHaveLength(1));
+      emit(app, { type: 'upload.done', uploadId: start.uploadId, attachment: { path: '.arc-uploads/new/notes.txt', name: 'notes.txt' } });
+      await screen.findByText('notes.txt');
+      await app.user.click(screen.getByRole('button', { name: 'Start conversation' }));
+      emit(app, { type: 'profiles', conversationId: 'new', configured: false, profiles: roleProfiles, customized: false });
+
+      expect(await screen.findByRole('status', { hidden: true })).toHaveTextContent('1 attached file(s)');
+    });
+
     it('should upload the first attachments to a conversation made for them and send them with the first message', async () => {
       const app = openHome([]);
       const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -230,7 +283,7 @@ describe('HomePage', () => {
         const app = openHome([]);
         const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
         fireEvent.change(picker, { target: { files: [new File(['data'], 'notes.txt')] } });
-        await waitFor(() => expect(sentOf(app, 'conversation.create')).toHaveLength(1));
+        await waitFor(() => expect(sentOf(app, 'conversation.create')).toEqual([expect.objectContaining({ draft: true })]));
         created(app);
         await screen.findByText('notes.txt');
         return app;

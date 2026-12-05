@@ -36,6 +36,7 @@ import { WebConnectionRegistryService } from './services/web-connection-registry
 import { WebConversationEventsService } from './services/web-conversation-events.service.js';
 import { WebConversationTurnsService } from './services/web-conversation-turns.service.js';
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
+import { WebDraftOwnersService } from './services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
 import { WebPreviewService } from './services/web-preview.service.js';
 import { WebProjectsService } from './services/web-projects.service.js';
@@ -112,6 +113,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebSquadsService,
     WebSettingsService,
     WebSpeechService,
+    WebDraftOwnersService,
     WebPushService,
     WebConnectionRegistryService,
     ConversationEntryService,

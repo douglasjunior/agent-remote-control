@@ -33,6 +33,6 @@ export class JsonConversationsImporterAdapter implements ILegacyJsonImporterPort
   }
 
   private toConversation({ id, title, createdAt, updatedAt, archivedAt }: ConversationSummary): ConversationEntity {
-    return { id, title, createdAt, updatedAt, archivedAt: archivedAt ?? null };
+    return { id, title, createdAt, updatedAt, archivedAt: archivedAt ?? null, draft: false };
   }
 }
