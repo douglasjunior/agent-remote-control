@@ -61,6 +61,8 @@ linux:
   target:
     - target: AppImage
       arch: x64
+    - target: deb
+      arch: x64
 # The AppImage runtime of this toolset embeds FUSE, which Ubuntu 22.04 and later lack (libfuse2).
 toolsets:
   appimage: "1.0.3"

@@ -45,8 +45,8 @@ Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (
 toolchain's Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
 the installer), the desktop build and `electron-builder`, so the native modules and the toolchain match the runner.
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
-`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Only the AppImage updates itself
-on Linux; the `deb` is updated by the system.
+`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Only the
+AppImage updates itself on Linux; a `deb` install takes a new version only when the person installs the new `deb`.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
 `gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one

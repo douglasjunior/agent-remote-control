@@ -116,6 +116,7 @@ jobs:
             packages/desktop/release/*.zip
             packages/desktop/release/*.exe
             packages/desktop/release/*.AppImage
+            packages/desktop/release/*.deb
             packages/desktop/release/*.blockmap
             packages/desktop/release/latest*.yml
           if-no-files-found: error
