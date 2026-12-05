@@ -110,11 +110,12 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   preview starts during shutdown whatever the module destroy order: `PreviewSessionsService.start` starts nothing and
   `StartPreviewUseCase` (so `preview.open` and `preview.retry`) refuses with "The server is shutting down."
 - `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
-  group (`detached`), so `SIGTERM` to the negative pid reaches the package manager and the bundler under it, then
-  `SIGKILL` after 5 s. Every signal also goes to the groups its descendants started, read from `ps`: pnpm 12 runs its
-  script in a group of its own, so the bundler would outlive a package manager killed with `SIGKILL`. A `process.once('exit')` handler sends `SIGKILL` to the group when the server dies without
-  running its shutdown hooks. Without process groups (Windows) it signals the child only. A build runs through it too,
-  with `port: 0`, which it ignores.
+  group (`detached`) and registers it with `IChildProcessRegistryPort` (`child-processes` skill), whose `terminate` ends it
+  on `stop`: `SIGTERM` to the negative pid and to every descendant read from `ps` (pnpm 12 runs its script in a group of
+  its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
+  (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,
+  and when the server exits without running its shutdown hooks. A build runs through it too, with `port: 0`, which it
+  ignores.
 
 ## Web channel
 

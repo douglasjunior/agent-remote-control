@@ -160,7 +160,9 @@ the CLIs read from their environment) and the adapter's own variables in `env`.
 the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
 variables of the settings catalog and the ones its shell and package manager exported, `PWD` set to the `cwd`), then the
 options' `settings`, `defaults` (variables the server's environment may override) and `env` (variables that win). An
-agent depends on the rest to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials).
+agent depends on the rest to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials). The runner also
+registers each child with `IChildProcessRegistryPort`, so closing the application ends the ACP subprocesses and login
+processes with everything they started, whether or not an adapter disconnected first.
 
 An adapter's `sessionConfigPresets()` are applied to every created or loaded session, by
 option category (`model`, `thought_level`, `mode`, `permissions`). A preset whose value the agent

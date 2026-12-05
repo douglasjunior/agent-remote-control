@@ -1,4 +1,7 @@
+import { EventEmitter } from 'node:events';
+
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 
 import { GitProjectRepositoryAdapter } from './git-project-repository.adapter.js';
 
@@ -10,6 +13,7 @@ let identity: Record<string, string>;
 let failing: string | null;
 let failureOutput: string;
 let optionsOfCalls: unknown[] = [];
+const child = new EventEmitter();
 
 rs.mock('node:child_process', () => ({
   execFile: rs.fn((_file: string, args: string[], options: unknown, callback: Callback) => {
@@ -23,15 +27,18 @@ rs.mock('node:child_process', () => ({
     } else {
       callback(null, '', '');
     }
+    return child;
   }),
 }));
 
 describe('GitProjectRepositoryAdapter', () => {
   const environment = new StubChildEnvironment({ ARC_PROBE: 'base' });
-  const adapter = new GitProjectRepositoryAdapter(environment);
+  const registry = new StubChildProcessRegistry();
+  const adapter = new GitProjectRepositoryAdapter(environment, registry);
 
   beforeEach(() => {
     calls.length = 0;
+    registry.registered.length = 0;
     optionsOfCalls = [];
     identity = {};
     failing = null;
@@ -56,6 +63,13 @@ describe('GitProjectRepositoryAdapter', () => {
     await adapter.initialize('/workspaces/shop');
 
     expect(optionsOfCalls[0]).toEqual({ cwd: '/workspaces/shop', env: { ARC_PROBE: 'base', PWD: '/workspaces/shop' } });
+  });
+
+  it('should register each git process, so a shutdown ends it', async () => {
+    await adapter.initialize('/workspaces/shop');
+
+    expect(registry.registered).toHaveLength(calls.length);
+    expect(registry.registered[0]?.child).toBe(child);
   });
 
   it('should keep the identity git already has', async () => {

@@ -27,7 +27,7 @@ agent-remote-control/
 │       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the resolution of the agent CLIs on the machine (IAgentCliResolverPort) and their availability list
 │       │   │   ├── agent-definitions/      # Agent catalog (CEO, GIT_OPS, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, DEVELOPER, CODE_REVIEWER, QA, IT_SUPPORT), their access to the board, prompts, skills and registry
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
-│       │   │   ├── child-processes/        # The environment of every child process (IChildEnvironmentPort): the server's environment without the settings catalog, plus what the child asks for
+│       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the one-time import of legacy JSON files
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
 │       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, wayIn, portInUse, shutdown

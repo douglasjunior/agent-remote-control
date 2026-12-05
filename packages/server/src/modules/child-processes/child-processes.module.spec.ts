@@ -1,18 +1,62 @@
+import { spawn } from 'node:child_process';
+
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
 
 import { ChildProcessesModule } from './child-processes.module.js';
 import { IChildEnvironmentPort } from './ports/child-environment.port.js';
+import { IChildProcessRegistryPort } from './ports/child-process-registry.port.js';
 import { ChildEnvironmentService } from './services/child-environment.service.js';
+import { ChildProcessRegistryService } from './services/child-process-registry.service.js';
 
+
+const isAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** A parent that starts a grandchild of its own and prints the grandchild's pid, both running until killed. */
+const PARENT = `
+const { spawn } = require('node:child_process');
+const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+process.stdout.write('grandchild=' + grandchild.pid + '\\n');
+setInterval(() => {}, 1000);
+`;
 
 describe('ChildProcessesModule', () => {
   useTemporaryDataDir();
 
-  it('should provide the environment builder', async () => {
+  it('should provide the environment builder and the registry', async () => {
     const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
 
     expect(module.get(IChildEnvironmentPort)).toBeInstanceOf(ChildEnvironmentService);
+    expect(module.get(IChildProcessRegistryPort)).toBeInstanceOf(ChildProcessRegistryService);
     await module.close();
+  });
+
+  (process.platform === 'win32' ? it.skip : it)('should end a registered child and the processes it started when the application closes', async () => {
+    const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
+    await module.init();
+    const child = spawn(process.execPath, ['-e', PARENT], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+    module.get<IChildProcessRegistryPort>(IChildProcessRegistryPort).register(child, { leadsGroup: true });
+    const grandchild = await new Promise<number>((resolve) => {
+      child.stdout.on('data', (chunk: Buffer) => {
+        const match = /grandchild=(\d+)/.exec(chunk.toString('utf8'));
+        if (match) {
+          resolve(Number(match[1]));
+        }
+      });
+    });
+    expect(isAlive(child.pid!)).toBe(true);
+    expect(isAlive(grandchild)).toBe(true);
+
+    await module.close();
+
+    expect(isAlive(child.pid!)).toBe(false);
+    expect(isAlive(grandchild)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 
 import { ManagedProcessRunnerAdapter } from './managed-process-runner.adapter.js';
 
@@ -15,6 +16,12 @@ const { spawn } = await import('node:child_process');
 const spawnMock = rs.mocked(spawn);
 
 describe('ManagedProcessRunnerAdapter', () => {
+  const registry = new StubChildProcessRegistry();
+
+  beforeEach(() => {
+    registry.registered.length = 0;
+  });
+
   afterEach(() => {
     spawnMock.mockClear();
   });
@@ -22,7 +29,7 @@ describe('ManagedProcessRunnerAdapter', () => {
   it('should start the child with the environment built for it, the given variables over the base', () => {
     const environment = new StubChildEnvironment({ BASE: '1' });
 
-    new ManagedProcessRunnerAdapter(environment).spawn('claude', ['-p'], {
+    new ManagedProcessRunnerAdapter(environment, registry).spawn('claude', ['-p'], {
       cwd: '/work',
       env: { CUSTOM: '2' },
       settings: ['CODEX_CONFIG'],
@@ -33,9 +40,24 @@ describe('ManagedProcessRunnerAdapter', () => {
     expect(spawnMock).toHaveBeenCalledWith('claude', ['-p'], expect.objectContaining({ cwd: '/work', env: { DEFAULT: '3', BASE: '1', PWD: '/work', CUSTOM: '2' } }));
   });
 
+  it('should register every child, the ones run and runInteractive start included, so a shutdown ends them', async () => {
+    const runner = new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry);
+
+    const spawned = runner.spawn('claude', []);
+    const run = runner.run('claude', ['--version']);
+    const interactive = runner.runInteractive('claude', ['login']);
+    for (const result of spawnMock.mock.results.slice(1)) {
+      (result.value as ChildProcessLike).emit('close', 0);
+    }
+    await Promise.all([run, interactive]);
+
+    expect(registry.registered.map(({ child }) => child)).toEqual(spawnMock.mock.results.map(result => result.value));
+    expect(registry.registered[0]?.child).toBe(spawned);
+  });
+
   it('should give a probe started with run the same managed environment', async () => {
     const environment = new StubChildEnvironment({ BASE: '1' });
-    const run = new ManagedProcessRunnerAdapter(environment).run('claude', ['--version']);
+    const run = new ManagedProcessRunnerAdapter(environment, registry).run('claude', ['--version']);
     const child = spawnMock.mock.results[0]!.value as ChildProcessLike;
     child.emit('close', 0);
 

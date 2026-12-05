@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 
 import { ShellProjectSetupAdapter } from './shell-project-setup.adapter.js';
 
@@ -17,7 +18,8 @@ const { spawn } = await import('node:child_process');
 const spawnMock = rs.mocked(spawn);
 
 describe('ShellProjectSetupAdapter', () => {
-  const adapter = new ShellProjectSetupAdapter(new StubChildEnvironment());
+  const registry = new StubChildProcessRegistry();
+  const adapter = new ShellProjectSetupAdapter(new StubChildEnvironment(), registry);
 
   beforeEach(() => {
     child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
@@ -32,7 +34,15 @@ describe('ShellProjectSetupAdapter', () => {
     child.emit('close', 0);
 
     await expect(run).resolves.toEqual({ ok: true });
-    expect(spawnMock).toHaveBeenCalledWith('pnpm install', expect.objectContaining({ cwd: '/workspaces/shop', shell: true, env: { PWD: '/workspaces/shop', CI: 'true' } }));
+    expect(spawnMock).toHaveBeenCalledWith('pnpm install', expect.objectContaining({ cwd: '/workspaces/shop', shell: true, detached: true, env: { PWD: '/workspaces/shop', CI: 'true' } }));
+  });
+
+  it('should register the command as a process group leader, so a shutdown ends it with everything it started', async () => {
+    const run = adapter.run('/workspaces/shop', 'pnpm install');
+    child.emit('close', 0);
+    await run;
+
+    expect(registry.registered.at(-1)).toEqual({ child, registration: { leadsGroup: true } });
   });
 
   it('should fail with the end of the output on a non-zero exit code', async () => {
