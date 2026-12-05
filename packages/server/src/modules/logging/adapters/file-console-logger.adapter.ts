@@ -8,8 +8,6 @@ import type { ConversationLogContextService } from '../services/conversation-log
 
 const FILE_PATTERN = /^server-(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const DAY_MS = 86_400_000;
-/** Contexts that print secrets the operator needs at startup, which must not reach a file that gets shared. */
-const CONSOLE_ONLY_CONTEXTS: ReadonlySet<string> = new Set(['AccessTokenService', 'RemoteAccessLink']);
 
 function textOf(message: unknown): string {
   if (message instanceof Error) {
@@ -39,9 +37,7 @@ export class FileConsoleLoggerAdapter extends ConsoleLogger {
     params?: Record<string, unknown>,
   ): void {
     super.printMessages(messages, context, logLevel, writeStreamType, errorStack, params);
-    if (!CONSOLE_ONLY_CONTEXTS.has(context)) {
-      this.record(messages, context, logLevel, errorStack);
-    }
+    this.record(messages, context, logLevel, errorStack);
   }
 
   private record(messages: unknown[], context: string, level: LogLevel, stack: unknown): void {

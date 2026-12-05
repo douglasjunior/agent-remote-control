@@ -19,28 +19,29 @@ export const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows pr
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
  * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network.
  */
-export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject, onDraft }: {
+export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: {
   readonly id: string;
   readonly conversationId: string;
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
   readonly defaultProject: string | null;
+  readonly active?: boolean;
   /** Hands the composer of the conversation a draft message. */
   readonly onDraft: (draft: string) => void;
 }) {
-  const host = usePreviewOrigin(true);
-  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
+  const host = usePreviewOrigin(active);
+  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
-  const { view, refusal, reloadCount, retry, rebuild } = usePreview(choice?.target ?? null, mode, host.status === 'ready' && host.origin !== null);
+  const { view, refusal, reloadCount, retry, rebuild } = usePreview(choice?.target ?? null, mode, active && host.status === 'ready' && host.origin !== null);
   const running = view?.status === 'running';
 
   return (
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
-        <h2 className="font-heading text-sm font-semibold">Preview</h2>
+        <h2 className="shrink-0 font-heading text-sm font-semibold">Preview</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
             Live reload
             <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label="Live reload" />

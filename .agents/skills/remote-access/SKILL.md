@@ -126,7 +126,7 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   objects, since a username holds a colon. A channel closes only after its buffered messages leave.
 - `RemoteClientTransportAdapter` implements `IClientTransportPort`. On bootstrap it stays off when remote access is off,
   the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors), and
-  otherwise logs `Remote access link: …` from the console-only context `RemoteAccessLink`. A change of `REMOTE_ENABLED`
+  otherwise hands its link to `StartupBannerService.show(link)`; when it stays off it shows the banner with the local web URL (`show(null)`). The banner (`startup-banner` module) writes straight to the terminal through `ITerminalPort`, never to the logger: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of `os.networkInterfaces()`, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a LAN address. The port is `ServerEnvironmentService.port()` (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the web app, and the web dev server's `5173` otherwise; `show` only records the value: `main.ts` calls `announce()` after `app.listen`, once Nest has flushed its buffered startup logs, and the banner prints then (a link that arrives later prints at once). An identical value is never printed twice, a new one is. A change of `REMOTE_ENABLED`
   (`ISettingsChangeNotifierPort`) restarts it live: it stops the signaling client, ends every remote
   session and its peer, so turning remote access off drops the browsers it let in, and starts again with the settings
   of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. On `session.request` it
@@ -148,8 +148,11 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from
   `arc.accessToken.<id>`, `arc.remote.<id>.fingerprint` and the name in `arc.remote.<id>.name`), one `WebRtcServerConnection`
   per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
-- `RemotePairing` (Settings > Advanced, group `remote`) asks `remote.link.get` and draws the link with `qrcode.react` in the
-  page, behind a "Show QR code" button: the link holds the token, so it goes to no external service.
+- `useRemoteLink` (components/share) is the one owner of `remote.link.get`/`remote.link`; `RemoteQrCode` and `CopyLinkButton`
+  draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Advanced, group `remote`) shows
+  them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
+  connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
+  path so the phone opens the same conversation, or a pointer to Settings > Advanced while the link is null.
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),

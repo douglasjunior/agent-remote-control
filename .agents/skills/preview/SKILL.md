@@ -141,14 +141,15 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 
 - `PreviewPanel` (`components/preview/`) sits between the chat and the squad panel of a conversation, toggled by a
   "Show preview" button of the app top bar, placed by the conversation page (not on narrow screens) and remembered under `arc.previewPanelOpen`.
+  On a narrow window (`COMPACT_QUERY`) the same panel, with the same props, is the "Preview" section of the conversation (`/c/:conversationId/preview`, a link of the compact `ConversationNav`) and fills the height under the navigation. Once opened in a conversation view, one `PreviewPanel` stays mounted at a single tree position across both layouts and is `hidden` when another compact section shows or when the wide toggle is off (`active` is `previewVisible`, so closing the wide toggle and switching away from the compact Preview section both stop polling and let the preview go idle). A draft the panel hands over (`onDraft`) switches to the chat so the composer is in view. On a wide window the route opens the panel and replaces itself with the chat.
   Its select (`Preview project`) offers every project of the board and, after them, the tasks of the conversation whose
   folder exists (`usePreviewTasks`: `preview.targets` once on open and on every reconnection, then the lists the server pushes when a folder is created or released; `preview.focus` adds its task meanwhile, and a task folder reported `stopped` as `released` leaves the list at once). `TargetSelect`
   groups them as "Your app" (the projects) and "Changes in progress" (the task folders, listed as `<task id> <title>`),
   cuts a long name before the check mark and shows the full label (`<project> · <task id> <title>`) as the title. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
   `<project>` or `<project>#<task id>`), and a remembered task folder that the server's list no longer has resolves to its project, which is remembered in its place (`resolveChoice`: the choice, else its project, else the conversation's own project, else "No app yet"; a task folder is judged only after the first list has arrived, which is what a reload with a folder released while the page was closed needs); without a remembered choice, it picks the conversation's own project from its
   board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
-  project yet. On `preview.focus` for the active conversation, the panel opens and selects the target. The panel is
-  fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`).
+  project yet. On `preview.focus` for the active conversation, it selects the target and opens the panel (navigating to `previewPath` on a narrow window, or setting `previewOpen` on a wide window). The panel is
+  fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`) by the wrapper `ConversationView` gives it on a wide window; `Shell` fills whatever its parent gives it.
 - `usePreview(target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the mode or the
   connection changes (a reconnection after a restart of the server included), and every minute (`PREVIEW_POLL_MS`); its
   event listener sends one more when its own target is reported `stopped` with reason `idle` while configured; `shutdown` waits for the reconnection and `released` is not opened again. It keeps the last `preview.state` of every target and
@@ -166,7 +167,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and
-  remounts the iframe) and an "Open preview in a new tab" link.
+  remounts the iframe) and an "Open preview in a new tab" link, which on a phone is the way to see the app full screen. The tunnel has no such link: its frame is relayed by the page, so the full-height Preview section is its full-screen view.
 - The panel picks strictly by connection transport: `websocket` shows `ProxyPreview` (authenticated proxy iframe);
   `webrtc` shows `TunnelPreview`; `turn` shows "Preview needs a direct connection" and opens no preview channel.
 - The proxy is plain HTTP, and a browser blocks an http iframe inside a page served over https (mixed content). Only for

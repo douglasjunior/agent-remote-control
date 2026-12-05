@@ -16,6 +16,7 @@ export const routes = [
       { path: 'c/:conversationId', element: <ConversationPage /> },
       { path: 'c/:conversationId/tasks', element: <ConversationPage /> },
       { path: 'c/:conversationId/squad', element: <ConversationPage /> },
+      { path: 'c/:conversationId/preview', element: <ConversationPage /> },
       { path: 'c/:conversationId/tasks/:artifactId', element: <ConversationPage /> },
       {
         path: 'settings',

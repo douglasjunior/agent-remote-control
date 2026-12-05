@@ -1,8 +1,9 @@
-import { Check, Copy, QrCode } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { QrCode } from 'lucide-react';
+import { useState } from 'react';
 
-import { useConnection } from '../../connection/connection-context.js';
+import { CopyLinkButton } from '../share/copy-link-button.js';
+import { RemoteQrCode } from '../share/remote-qr-code.js';
+import { useRemoteLink } from '../share/use-remote-link.js';
 import { Button } from '../ui/button.js';
 
 
@@ -11,22 +12,8 @@ import { Button } from '../ui/button.js';
  * token, goes nowhere. The code stays hidden until asked for, since anyone who scans it can run the agents.
  */
 export function RemotePairing({ refreshOn }: { readonly refreshOn: unknown }) {
-  const { connection, status } = useConnection();
-  const [link, setLink] = useState<string | null | undefined>(undefined);
+  const link = useRemoteLink(refreshOn);
   const [shown, setShown] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => connection.onEvent((event) => {
-    if (event.type === 'remote.link') {
-      setLink(event.link);
-    }
-  }), [connection]);
-
-  useEffect(() => {
-    if (status === 'open') {
-      connection.send({ type: 'remote.link.get' });
-    }
-  }, [connection, status, refreshOn]);
 
   if (link === undefined) {
     return null;
@@ -39,15 +26,6 @@ export function RemotePairing({ refreshOn }: { readonly refreshOn: unknown }) {
     );
   }
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -59,17 +37,10 @@ export function RemotePairing({ refreshOn }: { readonly refreshOn: unknown }) {
             <QrCode aria-hidden />
             {shown ? 'Hide QR code' : 'Show QR code'}
           </Button>
-          <Button variant="outline" size="sm" onClick={copy}>
-            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-            {copied ? 'Copied' : 'Copy link'}
-          </Button>
+          <CopyLinkButton link={link} />
         </div>
       </div>
-      {shown && (
-        <div className="self-center rounded-xl bg-white p-3">
-          <QRCodeSVG value={link} size={208} level="M" role="img" aria-label="QR code with the link to this server" />
-        </div>
-      )}
+      {shown && <RemoteQrCode link={link} />}
     </div>
   );
 }

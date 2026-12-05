@@ -9,6 +9,8 @@ import { DiscordModule } from './modules/discord/discord.module.js';
 import { LoggingModule } from './modules/logging/logging.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { OrchestratorModule } from './modules/orchestrator/orchestrator.module.js';
+import { ServerEnvironmentService } from './modules/paths/services/server-environment.service.js';
+import { StartupBannerModule } from './modules/startup-banner/startup-banner.module.js';
 import { WebModule } from './modules/web/web.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 
@@ -23,7 +25,8 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
     WorkspaceModule,
     DiscordModule,
     McpModule,
-    ...(process.env.WEB_ENABLED === 'false' ? [] : [WebModule]),
+    StartupBannerModule,
+    ...(new ServerEnvironmentService().webEnabled() ? [WebModule] : []),
   ],
   controllers: [AppController],
   providers: [AppService],

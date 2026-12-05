@@ -4,6 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
+import { stubClipboard } from '../../test/clipboard.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { MIXED_CONTENT_NOTICE } from './proxy-preview.js';
@@ -49,14 +50,16 @@ describe('PreviewPanel', () => {
     rs.useRealTimers();
   });
 
-  it('should open from the conversation header, remember it and close again', async () => {
+  it('should open from the conversation header, remember it and hide it without unmounting', async () => {
     const { user, panel } = await openPanel();
-    expect(panel).toBeInTheDocument();
+    expect(panel).toBeVisible();
     expect(localStorage.getItem('arc.previewPanelOpen')).toBe('true');
 
     await user.click(screen.getByRole('button', { name: 'Hide preview' }));
 
-    expect(screen.queryByRole('complementary', { name: 'Preview' })).not.toBeInTheDocument();
+    const hiddenPanel = screen.getByRole('complementary', { name: 'Preview', hidden: true });
+    expect(hiddenPanel).toBe(panel);
+    expect(hiddenPanel).not.toBeVisible();
   });
 
   it('should open the first project and show its preview without any start or stop button', async () => {
@@ -158,10 +161,25 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
   });
 
+  it('should request a fresh proxy ticket when the preview leaves running and starts again on the same port', async () => {
+    const { app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't1' }));
+    expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t1`);
+
+    act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+
+    expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
+    expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
+    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't2' }));
+    expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
+  });
+
   it('should explain a failure in plain words, keep the whole log to read and copy, and let the user try again', async () => {
     const { user, app, panel } = await openPanel();
     const writeText = rs.fn(async () => undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    stubClipboard({ secure: true, writeText });
 
     act(() => app.connection.emitEvent(state({
       status: 'failed',
@@ -179,8 +197,20 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByLabelText('Start log')).toHaveTextContent('first line error: port in use');
     await user.click(within(panel).getByRole('button', { name: 'Copy the log' }));
     expect(writeText).toHaveBeenCalledWith('first line\nerror: port in use');
+    expect(within(panel).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
     await user.click(within(panel).getByRole('button', { name: 'Try again' }));
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
+  });
+
+  it('should say when the log could not be copied', async () => {
+    const { user, app, panel } = await openPanel();
+    stubClipboard({ secure: false });
+    act(() => app.connection.emitEvent(state({ status: 'failed', phase: 'start', error: 'It stopped', logs: ['boom'], logsCut: false })));
+
+    await user.click(within(panel).getByRole('button', { name: 'Copy the log' }));
+
+    expect(within(panel).getByText(/Could not copy\. Select the log/)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Copy the log' })).toBeInTheDocument();
   });
 
   it.each([

@@ -36,6 +36,7 @@ type ProxyPreviewProps = {
   readonly projects: readonly string[];
   readonly tasks: readonly PreviewTaskOption[];
   readonly defaultProject: string | null;
+  readonly active?: boolean;
   /** Hands the composer of the conversation a draft message. */
   readonly onDraft: (draft: string) => void;
 };
@@ -50,21 +51,30 @@ export function ProxyPreview(props: ProxyPreviewProps) {
     : <ProxyFrame {...props} />;
 }
 
-function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDraft }: ProxyPreviewProps) {
+function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
   const host = location.hostname;
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
-  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject);
-  const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', true);
+  const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
+  const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', active);
   const frameKey = `${frame}:${reloadCount}`;
   const proxyPort = view?.status === 'running' ? view.proxyPort : undefined;
   const targetProject = choice?.target.project;
   const targetConversationId = choice?.target.task?.conversationId;
   const targetTaskId = choice?.target.task?.taskId;
+  const activeTicket = targetProject !== undefined && proxyPort !== undefined && ticket !== null
+    && ticket.port === proxyPort && ticket.frame === frameKey && ticket.project === targetProject
+    && ticket.task?.conversationId === targetConversationId && ticket.task?.taskId === targetTaskId
+    ? ticket
+    : null;
+
+  if (proxyPort === undefined && ticket !== null) {
+    setTicket(null);
+  }
 
   useEffect(() => {
-    if (connectionStatus !== 'open' || targetProject === undefined || proxyPort === undefined) {
+    if (!active || connectionStatus !== 'open' || targetProject === undefined || proxyPort === undefined || activeTicket !== null) {
       return undefined;
     }
     const targetTask = targetConversationId !== undefined && targetTaskId !== undefined
@@ -77,25 +87,19 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
     });
     connection.send({ type: 'preview.ticket', project: targetProject, ...(targetTask !== undefined && { task: targetTask }), host });
     return unsubscribe;
-  }, [connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
-
-  const activeTicket = targetProject !== undefined && proxyPort !== undefined && ticket !== null
-    && ticket.port === proxyPort && ticket.frame === frameKey && ticket.project === targetProject
-    && ticket.task?.conversationId === targetConversationId && ticket.task?.taskId === targetTaskId
-    ? ticket
-    : null;
+  }, [active, activeTicket, connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
   const baseUrl = proxyPort !== undefined ? proxyOrigin(host, proxyPort) : undefined;
   const frameUrl = activeTicket !== null ? `${proxyOrigin(host, activeTicket.port)}/?__arc_ticket=${encodeURIComponent(activeTicket.ticket)}` : undefined;
 
   return (
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
-        <h2 className="font-heading text-sm font-semibold">Preview</h2>
+        <h2 className="shrink-0 font-heading text-sm font-semibold">Preview</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {baseUrl !== undefined && (
             <>
-              <IconButton variant="ghost" size="icon-sm" label="Reload preview" onClick={() => setFrame(current => current + 1)}>
+              <IconButton variant="ghost" size="icon" label="Reload preview" onClick={() => setFrame(current => current + 1)}>
                 <RotateCw />
               </IconButton>
               <a
@@ -104,7 +108,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, onDra
                 rel="noreferrer"
                 aria-label="Open preview in a new tab"
                 title="Open preview in a new tab"
-                className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                className={buttonVariants({ variant: 'ghost', size: 'icon' })}
               >
                 <ExternalLink aria-hidden />
               </a>

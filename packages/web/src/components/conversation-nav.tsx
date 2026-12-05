@@ -1,13 +1,13 @@
-import { ListTodo, MessagesSquare, UsersRound } from 'lucide-react';
+import { ListTodo, MessagesSquare, MonitorPlay, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { boardPath } from '../artifacts/artifact-paths.js';
-import { conversationPath, squadPath } from '../conversations/conversation-paths.js';
+import { conversationPath, previewPath, squadPath } from '../conversations/conversation-paths.js';
 import { cn } from '../lib/utils.js';
 
 
-type ConversationSection = 'chat' | 'tasks' | 'squad';
+type ConversationSection = 'chat' | 'tasks' | 'preview' | 'squad';
 
 /** The Squad link of a narrow window: how many agents work, and whether one needs the user. */
 type SquadLink = {
@@ -32,7 +32,7 @@ function SectionLink({ to, label, icon, active, fill, children, description }: {
       aria-current={active ? 'page' : undefined}
       className={cn(
         'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5 [&_svg]:shrink-0',
-        fill && 'h-8 min-w-0 flex-1 px-2',
+        fill && 'h-8 min-w-0 flex-1 gap-1 px-1.5',
         active && 'bg-background text-foreground shadow-xs',
       )}
     >
@@ -49,13 +49,14 @@ function Count({ value }: { readonly value: number }) {
 }
 
 /**
- * The sections of a conversation as links, the current one raised. A wide window leaves Squad out, since the squad is
- * its side panel there; a narrow one passes `squad` and `fill` to spread the three links over the width.
+ * The sections of a conversation as links, the current one raised. A wide window leaves Preview and Squad out, since
+ * both are side panels there; a narrow one passes `preview`, `squad` and `fill` to spread the four links over the width.
  */
-export function ConversationNav({ conversationId, active, openTasks, squad, fill = false, className }: {
+export function ConversationNav({ conversationId, active, openTasks, preview = false, squad, fill = false, className }: {
   readonly conversationId: string;
   readonly active: ConversationSection;
   readonly openTasks: number;
+  readonly preview?: boolean;
   readonly squad?: SquadLink;
   readonly fill?: boolean;
   readonly className?: string;
@@ -73,6 +74,9 @@ export function ConversationNav({ conversationId, active, openTasks, squad, fill
       >
         {openTasks > 0 && <Count value={openTasks} />}
       </SectionLink>
+      {preview && (
+        <SectionLink to={previewPath(conversationId)} label="Preview" icon={<MonitorPlay aria-hidden />} active={active === 'preview'} fill={fill} />
+      )}
       {squad && (
         <SectionLink
           to={squadPath(conversationId)}

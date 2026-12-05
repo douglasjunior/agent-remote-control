@@ -2,6 +2,7 @@ import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-contr
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { useCopyText } from '../../lib/use-copy-text.js';
 import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select.js';
 
@@ -12,7 +13,7 @@ import type { TargetChoice } from './use-target-choices.js';
 
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
   return (
-    <aside id={id} aria-label="Preview" className="flex w-[clamp(320px,38vw,640px)] shrink-0 flex-col border-l">
+    <aside id={id} aria-label="Preview" className="flex min-w-0 flex-1 flex-col">
       {children}
     </aside>
   );
@@ -111,13 +112,23 @@ function FailureAlert({ view, project, task, onRetry, onDraft }: {
           <summary className="cursor-pointer text-xs text-muted-foreground">Show the log</summary>
           {view.logsCut && <p className="mt-2 text-xs text-muted-foreground">The beginning of the log was cut.</p>}
           <pre aria-label={texts.log} className="mt-2 max-h-72 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">{log}</pre>
-          <Button variant="outline" size="sm" className="self-start" onClick={() => void navigator.clipboard.writeText(log)}>Copy the log</Button>
+          <CopyLogButton log={log} />
         </details>
       )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={onRetry}>Try again</Button>
         <Button variant="outline" onClick={fix}>Request a fix</Button>
       </div>
+    </div>
+  );
+}
+
+function CopyLogButton({ log }: { readonly log: string }) {
+  const { status, copy } = useCopyText(log);
+  return (
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" onClick={copy}>{status === 'copied' ? 'Copied' : 'Copy the log'}</Button>
+      {status === 'failed' && <span role="alert" className="text-xs text-destructive">Could not copy. Select the log and copy it by hand.</span>}
     </div>
   );
 }
