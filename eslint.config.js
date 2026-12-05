@@ -18,6 +18,7 @@ export default defineConfig([
     'packages/*/release/',
     'packages/*/coverage/',
     'packages/server/templates/',
+    'packages/desktop/store/generator/',
     '**/.eslintcache/',
     '**/.tsbuildinfo/',
     'scripts/',

@@ -248,6 +248,20 @@ Images are a separate step:
 - **Store logos:** poster 9:16 (720 x 1080 or 1440 x 2160), box art 1:1 (1080 x 1080 or 2160 x 2160) and tile icons of 300 x 300, 150 x 150 and 71 x 71.
 - **Hero art** 16:9 (1920 x 1080 or 3840 x 2160) must not contain the product title.
 
+### Generating the images
+
+`pnpm --filter @agent-remote-control/desktop store:images [en pt es]` writes `packages/desktop/store/images/<en-US|pt-BR|es-ES>/`, which Git ignores. Only the generator in `packages/desktop/store/generator/` is committed. It needs Google Chrome installed and builds `packages/web` when `packages/web/dist` is missing.
+
+The generator serves the built web app against a fake server (`fake-server.mjs`) that answers the WebSocket with fictitious fixtures (`fixtures.mjs`: a small todo app project, no real data or tokens). Playwright drives the real interface into each scene with the browser language of the listing (`capture.mjs`), and `compose.mjs` frames each capture with a headline on the brand background. Edit the headlines and demo texts in `fixtures.mjs`.
+
+| Partner Center field | Files in `<language>/` |
+|---|---|
+| Screenshots (3840 x 2160) | `screenshots/01-chat.png` to `06-agents.png`, in this order |
+| Poster art 9:16 | `logos/poster-1440x2160.png` |
+| Box art 1:1 | `logos/box-art-2160x2160.png` |
+| Tile icons | `logos/tile-300x300.png`, `tile-150x150.png`, `tile-71x71.png` |
+| Hero art 16:9 | `logos/hero-art-3840x2160.png` (no product title) |
+
 ### Filling the listing with a browser automation tool
 
 The listings are at <https://partner.microsoft.com/dashboard/products/9NQPBTZB29N2/listings>.
