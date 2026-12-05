@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { ISpeechFilesPort } from '../ports/speech-files.port.js';
+import { SpeechDeviceService } from '../services/speech-device.service.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 import { SpeechToolsLockService } from '../services/speech-tools-lock.service.js';
 
@@ -12,7 +13,8 @@ export type SpeechRemoveOutcome = { readonly ok: true } | { readonly ok: false; 
 
 /**
  * Deletes what the setup downloaded: the `DATA_DIR/speech` folder, and the model and the encoder `STT_MODEL` names.
- * A model file given by `STT_MODEL_PATH` is the person's own and stays.
+ * A model file given by `STT_MODEL_PATH` is the person's own and stays. A setup requested while it deletes starts when
+ * it is done.
  */
 @Injectable()
 export class RemoveSpeechToolsUseCase {
@@ -22,18 +24,20 @@ export class RemoveSpeechToolsUseCase {
     private readonly installation: InstallSpeechToolsUseCase,
     private readonly parts: SpeechPartsService,
     private readonly lock: SpeechToolsLockService,
+    private readonly devices: SpeechDeviceService,
     @Inject(ISpeechFilesPort) private readonly files: ISpeechFilesPort,
   ) {}
 
   async execute(): Promise<SpeechRemoveOutcome> {
-    this.installation.cancel();
-    await this.installation.whenIdle();
     try {
-      await this.lock.assertUnlocked();
-      const model = this.parts.downloadedModelFile();
-      for (const path of [this.parts.speechDirectory(), model, `${model}.part`, this.parts.encoderDirectory()]) {
-        await this.files.remove(path);
-      }
+      await this.installation.exclusively(async () => {
+        await this.lock.assertUnlocked();
+        const model = this.parts.downloadedModelFile();
+        for (const path of [this.parts.speechDirectory(), model, `${model}.part`, this.parts.encoderDirectory()]) {
+          await this.files.remove(path);
+        }
+        this.devices.forget();
+      });
       return { ok: true };
     } catch (error) {
       if (error instanceof SpeechSetupError) {

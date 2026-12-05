@@ -2,12 +2,21 @@ import { describe, expect, it } from '@rstest/core';
 
 import type { SpeechStatus } from '../../connection/connection-context.js';
 
-import { formatDownloadSize, installSize, isInstallable, needsSetup } from './speech-format.js';
+import { deviceLabel, formatDownloadSize, installSize, isInstallable, needsSetup, stepLabel } from './speech-format.js';
 
 
-const speech = (setup: SpeechStatus['setup']): SpeechStatus => ({ setup, model: 'small', models: [] });
+const speech = (setup: SpeechStatus['setup']): SpeechStatus => ({ setup, model: 'small', models: [], device: null, unusableGpu: null, cuda: { state: 'unavailable', bytes: 0 }, platform: 'linux' });
 
 describe('speech format', () => {
+  it('should word each device and each step', () => {
+    expect(deviceLabel({ kind: 'cpu' })).toBe('the CPU');
+    expect(deviceLabel({ kind: 'metal' })).toBe('the GPU (Metal)');
+    expect(deviceLabel({ kind: 'coreml' })).toBe('the Apple Neural Engine (Core ML)');
+    expect(deviceLabel({ kind: 'cuda', name: 'RTX' })).toBe('the NVIDIA GPU, RTX');
+    expect(stepLabel('cuda', 'linux')).toBe('Downloading the NVIDIA GPU files');
+    expect(stepLabel('tools', 'linux')).toBe('Downloading the speech tools');
+  });
+
   it.each([
     [4_000_000, 'about 10 MB'],
     [487_601_967, 'about 490 MB'],

@@ -46,12 +46,12 @@ export class SpeechPartsService {
     return this.settings.get('STT_MODEL_PATH') || this.downloadedModelFile();
   }
 
-  downloadedModelFile(): string {
-    return this.fileSystem.joinPath(this.modelsDirectory(), `ggml-${this.modelName()}.bin`);
+  downloadedModelFile(model = this.modelName()): string {
+    return this.fileSystem.joinPath(this.modelsDirectory(), `ggml-${model}.bin`);
   }
 
-  encoderDirectory(): string {
-    return this.fileSystem.joinPath(this.modelsDirectory(), `ggml-${this.modelName()}-encoder.mlmodelc`);
+  encoderDirectory(model = this.modelName()): string {
+    return this.fileSystem.joinPath(this.modelsDirectory(), `ggml-${model}-encoder.mlmodelc`);
   }
 
   /** The executable the setup unpacks into the bin folder. */
@@ -68,19 +68,22 @@ export class SpeechPartsService {
     return this.resolve('STT_FFMPEG_BIN', 'ffmpeg');
   }
 
-  /** The parts speech recognition lacks, with the download size of each; a part this system has nothing to download for is `available: false`. */
-  missing(): SpeechMissingPart[] {
+  /**
+   * The parts speech recognition lacks for `model`, with the download size of each; a part this system has nothing to
+   * download for is `available: false`.
+   */
+  missing(model = this.modelName()): SpeechMissingPart[] {
     const missing: SpeechMissingPart[] = [];
     if (this.whisperBin() === null || this.ffmpegBin() === null) {
       const archive = this.catalog.toolsArchive();
       missing.push({ part: 'tools', bytes: archive?.size ?? 0, available: archive !== undefined });
     }
     const own = this.settings.get('STT_MODEL_PATH') !== '';
-    const offer = own ? undefined : this.catalog.models().find(candidate => candidate.name === this.modelName());
-    if (!this.files.exists(this.modelFile())) {
+    const offer = own ? undefined : this.catalog.models().find(candidate => candidate.name === model);
+    if (!this.files.exists(own ? this.modelFile() : this.downloadedModelFile(model))) {
       missing.push({ part: 'model', bytes: offer?.bytes ?? 0, available: offer !== undefined });
     }
-    if (offer && this.catalog.encoderOffered() && !this.files.exists(this.encoderDirectory())) {
+    if (offer && this.catalog.encoderOffered() && !this.files.exists(this.encoderDirectory(model))) {
       missing.push({ part: 'encoder', bytes: offer.encoderBytes, available: true });
     }
     return missing;

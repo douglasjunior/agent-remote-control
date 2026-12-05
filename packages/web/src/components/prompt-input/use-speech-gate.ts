@@ -48,6 +48,7 @@ export function useSpeechGate(record: () => void) {
   return {
     open,
     setup: speech?.setup,
+    platform: speech?.platform ?? '',
     press,
     install: useCallback(() => install(), [install]),
     cancel,

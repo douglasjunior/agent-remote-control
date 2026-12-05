@@ -1,4 +1,4 @@
-import type { SpeechPart, SpeechSetupState } from '@agent-remote-control/protocol/speech';
+import type { SpeechDevice, SpeechSetupState, SpeechStep } from '@agent-remote-control/protocol/speech';
 
 import type { SpeechStatus } from '../../connection/connection-context.js';
 
@@ -13,11 +13,36 @@ export function formatDownloadSize(bytes: number): string {
     : `about ${Math.max(10, Math.round(bytes / BYTES_PER_MB / 10) * 10)} MB`;
 }
 
-export const PART_LABELS: Readonly<Record<SpeechPart, string>> = {
+const STEP_LABELS: Readonly<Record<Exclude<SpeechStep, 'warmup'>, string>> = {
   tools: 'the speech tools',
   model: 'the speech model',
   encoder: 'the Apple Neural Engine model',
+  cuda: 'the NVIDIA GPU files',
 };
+
+/** What the setup is doing, for the progress bar and the summary; the last step runs a test transcription, not a download. */
+export function stepLabel(step: SpeechStep, platform: string): string {
+  if (step === 'warmup') {
+    return platform === 'darwin' ? 'Preparing speech recognition for this Mac' : 'Testing speech recognition';
+  }
+  return `Downloading ${STEP_LABELS[step]}`;
+}
+
+/** The device speech recognition runs on, in the words of Settings. */
+export function deviceLabel(device: SpeechDevice): string {
+  switch (device.kind) {
+    case 'cpu':
+      return 'the CPU';
+    case 'vulkan':
+      return `the GPU, ${device.name} (Vulkan)`;
+    case 'cuda':
+      return `the NVIDIA GPU, ${device.name}`;
+    case 'metal':
+      return 'the GPU (Metal)';
+    case 'coreml':
+      return 'the Apple Neural Engine (Core ML)';
+  }
+}
 
 export const percentOf = (progress: number): number => Math.round(progress * 100);
 

@@ -1,9 +1,12 @@
+import type { SpeechDevice } from '@agent-remote-control/protocol/speech';
 import { Injectable } from '@nestjs/common';
 
 import {
+  CUDA_BACKEND_FILES,
   ENCODER_PLATFORM,
   platformKey,
   recommendedModel,
+  SPEECH_CUDA_TOOLS,
   SPEECH_MODELS,
   SPEECH_TOOLS,
   type SpeechModelOffer,
@@ -23,12 +26,22 @@ export class SpeechCatalogService {
     return SPEECH_TOOLS[platformKey(process.platform, process.arch)];
   }
 
+  /** The NVIDIA GPU backend archive; `undefined` while no release publishes it for this system. */
+  cudaArchive(): SpeechToolsArchive | undefined {
+    return SPEECH_CUDA_TOOLS[platformKey(process.platform, process.arch)];
+  }
+
+  /** The file in `bin/` that shows the CUDA backend is installed; `undefined` where CUDA is not offered. */
+  cudaBackendFile(): string | undefined {
+    return CUDA_BACKEND_FILES[process.platform];
+  }
+
   models(): readonly SpeechModelOffer[] {
     return SPEECH_MODELS;
   }
 
-  recommendedModel(): string {
-    return recommendedModel(platformKey(process.platform, process.arch));
+  recommendedModel(device: SpeechDevice | null): string {
+    return recommendedModel(platformKey(process.platform, process.arch), device);
   }
 
   encoderOffered(): boolean {

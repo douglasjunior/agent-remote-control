@@ -4,6 +4,7 @@ import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { ISpeechSetupPort } from '../../speech-to-text/ports/speech-setup.port.js';
 import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
+import { SpeechDeviceService } from '../../speech-to-text/services/speech-device.service.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
@@ -24,6 +25,7 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(ISpeechSetupPort) private readonly setup: ISpeechSetupPort,
     private readonly catalog: SpeechCatalogService,
+    private readonly devices: SpeechDeviceService,
     @Inject(IRuntimeSettingsPort) private readonly runtime: IRuntimeSettingsPort,
     private readonly settings: WebSettingsService,
     private readonly registry: WebConnectionRegistryService,
@@ -38,17 +40,22 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
   }
 
   status(): SpeechStatusEvent {
-    const recommended = this.catalog.recommendedModel();
+    const device = this.devices.current();
+    const recommended = this.catalog.recommendedModel(device);
     return {
       type: 'speech.status',
       setup: this.setup.state(),
       model: this.runtime.get('STT_MODEL'),
       models: this.catalog.models().map(({ name, bytes }) => ({ name, bytes, recommended: name === recommended })),
+      device,
+      unusableGpu: this.devices.unusableGpu(),
+      cuda: this.devices.cuda(),
+      platform: this.catalog.platform(),
     };
   }
 
   /** Resolves when the setup ends. */
-  async install(connection: IClientConnection, model?: string): Promise<void> {
+  async install(connection: IClientConnection, model?: string, cuda?: boolean): Promise<void> {
     if (model !== undefined && model !== this.runtime.get('STT_MODEL')) {
       if (!this.catalog.models().some(offer => offer.name === model)) {
         connection.send({ type: 'error', message: `Speech model "${model}" is not offered` });
@@ -60,7 +67,7 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
         return;
       }
     }
-    await this.setup.install();
+    await this.setup.install({ cuda });
   }
 
   cancel(): void {

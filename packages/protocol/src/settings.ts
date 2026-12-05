@@ -75,6 +75,8 @@ export const SETTING_SCHEMAS = {
   STT_PROVIDER: z.enum(['whisper-cpp', 'none']),
   STT_MODEL: z.string().trim().regex(/^[\w.-]+$/, 'Use a model name such as small or large-v3'),
   STT_MODEL_PATH: z.string().trim(),
+  /** `auto` uses the best device that works, `gpu` fails visibly when none does and `cpu` never uses a GPU. */
+  STT_DEVICE: z.enum(['auto', 'gpu', 'cpu']),
   STT_LANGUAGE: z.string().trim().regex(/^(auto|[a-z]{2})$/, 'Use auto or a two-letter language code such as en'),
   /** `0` uses every CPU. */
   STT_THREADS: nonNegativeInteger,

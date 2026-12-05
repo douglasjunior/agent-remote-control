@@ -5,13 +5,13 @@ import { Button } from '../ui/button.js';
 import { Progress, ProgressLabel, ProgressValue } from '../ui/progress.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js';
 
-import { formatDownloadSize, installSize, isInstallable, PART_LABELS, percentOf } from './speech-format.js';
+import { deviceLabel, formatDownloadSize, installSize, isInstallable, percentOf, stepLabel } from './speech-format.js';
 import { useSpeech } from './use-speech.js';
 
 
 const UNAVAILABLE_NOTE = 'The speech tools are not offered for this system yet. Install whisper-cli and ffmpeg yourself, or set their paths below.';
 
-function summary(setup: SpeechSetupState): string {
+function summary(setup: SpeechSetupState, platform: string): string {
   switch (setup.state) {
     case 'ready':
       return 'Speech recognition is installed on this computer.';
@@ -22,7 +22,7 @@ function summary(setup: SpeechSetupState): string {
         ? `Not installed. ARC downloads it to this computer once (${installSize(setup)}).`
         : UNAVAILABLE_NOTE;
     case 'installing':
-      return `Downloading ${PART_LABELS[setup.part]}.`;
+      return `${stepLabel(setup.part, platform)}.`;
     case 'failed':
       return setup.reason;
   }
@@ -35,7 +35,7 @@ export function SpeechSettingsPanel() {
   if (speech === null) {
     return <p role="status" className="text-sm text-muted-foreground">Checking speech recognition…</p>;
   }
-  const { setup, model, models } = speech;
+  const { setup, model, models, device, unusableGpu, cuda, platform } = speech;
   const items = models.map(option => ({
     value: option.name,
     label: `${option.name} (${formatDownloadSize(option.bytes)})${option.recommended ? ', recommended' : ''}`,
@@ -53,7 +53,13 @@ export function SpeechSettingsPanel() {
                 {setup.state === 'installing' ? 'Installing' : setup.state === 'missing' ? 'Not installed' : setup.state === 'ready' ? 'Ready' : setup.state === 'failed' ? 'Failed' : 'Off'}
               </Badge>
             </div>
-            <p role={setup.state === 'failed' ? 'alert' : undefined} className="text-[13px] leading-snug text-muted-foreground">{summary(setup)}</p>
+            <p role={setup.state === 'failed' ? 'alert' : undefined} className="text-[13px] leading-snug text-muted-foreground">{summary(setup, platform)}</p>
+            {setup.state === 'ready' && device && (
+              <p className="text-[13px] leading-snug text-muted-foreground">{`Runs on ${deviceLabel(device)}.`}</p>
+            )}
+            {unusableGpu !== null && (
+              <p className="text-[13px] leading-snug text-muted-foreground">{`${unusableGpu} did not work, so speech recognition runs on the CPU until its driver changes.`}</p>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {setup.state === 'installing' && <Button variant="outline" onClick={cancel}>Cancel</Button>}
@@ -65,15 +71,23 @@ export function SpeechSettingsPanel() {
         </div>
         {setup.state === 'installing' && (
           <Progress value={percentOf(setup.progress)}>
-            <ProgressLabel>{`Downloading ${PART_LABELS[setup.part]}`}</ProgressLabel>
+            <ProgressLabel>{stepLabel(setup.part, platform)}</ProgressLabel>
             <ProgressValue />
           </Progress>
+        )}
+        {cuda.state === 'offered' && setup.state === 'ready' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13px] leading-snug text-muted-foreground">An NVIDIA GPU was found. Its own files make transcription faster.</p>
+            <Button variant="outline" onClick={() => install({ cuda: true })}>
+              {`Use the NVIDIA GPU (download ${formatDownloadSize(cuda.bytes)})`}
+            </Button>
+          </div>
         )}
         <div className="flex flex-col gap-1.5">
           <span id="speech-model-label" className="text-xs font-medium text-muted-foreground">Model</span>
           <Select
             value={model}
-            onValueChange={next => typeof next === 'string' && next !== model && install(next)}
+            onValueChange={next => typeof next === 'string' && next !== model && install({ model: next })}
             items={items}
             disabled={setup.state === 'installing' || setup.state === 'disabled'}
           >

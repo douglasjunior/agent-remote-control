@@ -28,6 +28,7 @@ import { RemoteLinkService } from '../../remote/services/remote-link.service.js'
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
+import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';
 import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
@@ -80,6 +81,10 @@ const SPEECH_STATUS = {
   setup: { state: 'ready' },
   model: 'small',
   models: expect.arrayContaining([{ name: 'small', bytes: expect.any(Number), recommended: expect.any(Boolean) }]),
+  device: null,
+  unusableGpu: null,
+  cuda: { state: 'unavailable', bytes: 0 },
+  platform: process.platform,
 };
 const UPLOAD_LIMITS = { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 };
 
@@ -143,7 +148,7 @@ describe('WebConnectionHandler', () => {
     );
     webProjects.onModuleInit();
     speechSetup = new StubSpeechSetup();
-    const webSpeech = new WebSpeechService(speechSetup, new SpeechCatalogService(), settings.runtime, settings.service, harness.registry);
+    const webSpeech = new WebSpeechService(speechSetup, new SpeechCatalogService(), speechDevicesOf().devices, settings.runtime, settings.service, harness.registry);
     handler = new WebConnectionHandler(
       transport,
       store,
@@ -441,11 +446,13 @@ describe('WebConnectionHandler', () => {
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
       connection.receive({ type: 'speech.install' });
+      connection.receive({ type: 'speech.install', cuda: true });
       connection.receive({ type: 'speech.cancel' });
       connection.receive({ type: 'speech.remove' });
       await settle();
 
-      expect(speechSetup.calls).toEqual(['install', 'cancel', 'remove']);
+      expect(speechSetup.calls).toEqual(['install', 'install', 'cancel', 'remove']);
+      expect(speechSetup.installs).toEqual([{ cuda: undefined }, { cuda: true }]);
       expect(log).toHaveBeenCalledWith('[Command] speech.install');
       log.mockRestore();
     });

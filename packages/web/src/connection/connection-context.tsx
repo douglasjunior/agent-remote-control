@@ -39,7 +39,15 @@ export function ConnectionProvider({ connection, children }: {
     if (event.type === 'upload.limits') {
       setUploadLimits({ maxBytes: event.maxBytes, maxAttachments: event.maxAttachments });
     } else if (event.type === 'speech.status') {
-      setSpeech({ setup: event.setup, model: event.model, models: event.models });
+      setSpeech({
+        setup: event.setup,
+        model: event.model,
+        models: event.models,
+        device: event.device,
+        unusableGpu: event.unusableGpu,
+        cuda: event.cuda,
+        platform: event.platform,
+      });
     }
   }), [connection]);
 

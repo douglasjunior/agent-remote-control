@@ -42,6 +42,21 @@ describe('ServerEnvironmentService', () => {
     expect(new ServerEnvironmentService().loopbackOnly()).toBe(true);
   });
 
+  it('should name the System32 folder of the system root, or of the usual one when it is not set', () => {
+    const saved = process.env.SystemRoot;
+    try {
+      process.env.SystemRoot = ' D:\\WinNT ';
+      expect(new ServerEnvironmentService().windowsSystemDirectory()).toBe('D:\\WinNT\\System32');
+
+      delete process.env.SystemRoot;
+      expect(new ServerEnvironmentService().windowsSystemDirectory()).toBe('C:\\Windows\\System32');
+    } finally {
+      if (saved !== undefined) {
+        process.env.SystemRoot = saved;
+      }
+    }
+  });
+
   it('should tell whether the server runs in a Docker container', () => {
     expect(new ServerEnvironmentService().runsInContainer()).toBe(existsSync('/.dockerenv'));
   });

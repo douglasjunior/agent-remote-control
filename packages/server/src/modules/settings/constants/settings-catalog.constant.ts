@@ -56,6 +56,13 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   }),
   STT_MODEL: define('STT_MODEL', { kind: 'text', group: 'speech', apply: 'live', defaultValue: 'small' }),
   STT_MODEL_PATH: define('STT_MODEL_PATH', { kind: 'text', group: 'speech', apply: 'live', defaultValue: '' }),
+  STT_DEVICE: define('STT_DEVICE', {
+    kind: 'choice',
+    group: 'speech',
+    apply: 'live',
+    defaultValue: 'auto',
+    options: SETTING_SCHEMAS.STT_DEVICE.options,
+  }),
   STT_LANGUAGE: define('STT_LANGUAGE', { kind: 'text', group: 'speech', apply: 'live', defaultValue: 'auto' }),
   STT_THREADS: define('STT_THREADS', { kind: 'integer', group: 'speech', apply: 'live', defaultValue: 0 }),
   STT_TIMEOUT_MS: define('STT_TIMEOUT_MS', { kind: 'integer', group: 'speech', apply: 'live', defaultValue: 300_000 }),

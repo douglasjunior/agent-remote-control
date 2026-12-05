@@ -3,9 +3,10 @@ name: speech-to-text
 description: >
   Speech recognition of voice messages and its setup: the speech-to-text module (ISpeechToTextPort with WhisperCppAdapter
   and NoopSpeechToTextAdapter, ISpeechSetupPort, InstallSpeechToolsUseCase, the downloads constant with the checksums,
-  the Hugging Face x-linked-etag rule, the tools archive layout, binary resolution), install-speech.ts and the Docker
-  entrypoint, the speech.* protocol and the web microphone dialog and Settings › Speech. Use when working with
-  whisper-cli, ffmpeg, the speech model, speech.status, the microphone install dialog or STT_* settings.
+  the Hugging Face x-linked-etag rule, the tools archive layout, binary resolution, the warm-up transcription, the
+  device whisper.cpp runs on, the CUDA backend and STT_DEVICE), install-speech.ts and the Docker entrypoint, the
+  speech.* protocol and the web microphone dialog and Settings › Speech. Use when working with whisper-cli, ffmpeg, the
+  speech model, speech.status, the GPU or CPU choice, the microphone install dialog or STT_* settings.
 ---
 
 # Speech to text
@@ -13,7 +14,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever the parts, the downloads constant, the checksum rule, the resolution order, the setup
-> states, the speech commands or events, or the web flow change.
+> states, the warm-up, the device records, the speech commands or events, or the web flow change.
 
 Voice messages are transcribed with whisper.cpp (`whisper-cli`) after ffmpeg converts the audio to 16 kHz mono WAV.
 Everything is installed by the server itself, from any device and over any connection, the first time someone uses the
@@ -23,34 +24,51 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
 
 - **Parts.** `tools` (`whisper-cli` and `ffmpeg`, one archive per `<os>-<arch>`), `model` (`ggml-<STT_MODEL>.bin` in
   `DATA_DIR/models`) and, only on `darwin-arm64`, `encoder` (`ggml-<STT_MODEL>-encoder.mlmodelc` beside the model).
-  `SpeechPartsService.missing()` lists the parts that lack, each with its download size and `available`.
+  `SpeechPartsService.missing(model?)` lists the parts that lack for a model (`STT_MODEL` by default), each with its
+  download size and `available`. `cuda`, the NVIDIA GPU backend, is a fourth part that is never "missing": it installs
+  only when `speech.install` asks for it.
 - **`ISpeechSetupPort`.** `state()` is synchronous: `ready`, `disabled` (`STT_PROVIDER=none`), `missing` (`parts` and
-  the `bytes` of those available), `installing` (`part` and the `progress` of the whole setup, 0 to 1) or `failed`
-  (`reason`, in plain words, kept until the next install, removal or change of a model or executable setting).
-  `install()` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model and
-  its encoder (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step and setting change.
-  `SpeechSetupService` implements it over the two use cases.
+  the `bytes` of those available), `installing` (`part`, a part or `warmup`, and the `progress` of the whole setup, 0
+  to 1) or `failed` (`reason`, in plain words, kept until the next install, removal or change of a model, executable or
+  `STT_DEVICE` setting). A failure that happened while a part was missing is ignored once no part is missing; one from
+  the warm-up stays, because the files are there and recognition still does not run.
+  `install({ cuda? })` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model
+  and its encoder (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
+  and setting change. `SpeechSetupService` implements it over the use cases.
+- **Finding the device without a setup.** On start (when nothing is missing and the driver changed or no device is
+  known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress
+  step, so voice messages are transcribed meanwhile. A `SpeechSetupError` from it becomes a `failed` state.
 - **`isEnabled()`** of `WhisperCppAdapter` is true only while the state is `ready`; callers then keep the audio as an
   attachment.
 - **Binary resolution** (`SpeechPartsService.whisperBin()` and `ffmpegBin()`): `STT_WHISPER_BIN` / `STT_FFMPEG_BIN` when
   set (empty by default; the Docker image sets them), then `DATA_DIR/speech/bin`, then the `PATH`.
+- **Device and GPU records** (`SpeechDeviceService`, `DATA_DIR/speech/device.json` through `ILockedFilesPort`): the
+  device of the last warm-up, the NVIDIA GPU found and the GPU recorded as unusable. The driver is identified by
+  `nvidia-smi` (name, memory, driver version) plus the operating system release; another fingerprint clears the unusable
+  GPU (`prepare()`, called first by each warm-up). `cpuOnly()` is true for `STT_DEVICE=cpu` and, in `auto`, while a GPU
+  is recorded unusable; `whisper-cli` then gets `-ng`. `cuda()` is `installed` when `bin/` holds the backend file
+  (`ggml-cuda.dll`, `libggml-cuda.so`), `offered` when an NVIDIA GPU is known, an archive is published and `bin/` exists,
+  `unavailable` otherwise.
 - **A platform with no entry in `SPEECH_TOOLS`** has no downloadable tools part: the part is reported `available: false`
   ("not offered for this system yet") and the setup installs the others. Binaries from the settings or the `PATH`
   still make the tools part present.
 
 ### Downloads constant
 
-`constants/speech-downloads.constant.ts` holds `SPEECH_TOOLS_VERSION`, `SPEECH_TOOLS` (by `<os>-<arch>`: `url`,
-`sha256`, `size`), `SPEECH_MODELS` (`base`, `small`, `medium`, `large-v3-turbo`, with approximate sizes) and the model
-URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin` (and `-encoder.mlmodelc.zip`).
+`constants/speech-downloads.constant.ts` holds `SPEECH_TOOLS_VERSION`, `SPEECH_TOOLS` and `SPEECH_CUDA_TOOLS` (by
+`<os>-<arch>`: `url`, `sha256`, `size`), `SPEECH_MODELS` (`base`, `small`, `medium`, `large-v3-turbo`, with approximate
+sizes), the model URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin` (and
+`-encoder.mlmodelc.zip`) and `recommendedModel(key, device)`: `large-v3-turbo` on Apple Silicon and on a Vulkan or CUDA
+GPU with at least 4 GB, `small` otherwise. GPU memory is not in whisper.cpp's output, so only an NVIDIA GPU has it
+(from `nvidia-smi`); any other GPU is recommended `small`.
 
-- **Never write a checksum that was not computed from the published file.** `SPEECH_TOOLS` stays empty until the
-  `speech-tools.yml` release of that version exists; its spec checks that every entry has a real SHA-256 and the
-  release URL.
+- **Never write a checksum that was not computed from the published file.** `SPEECH_TOOLS` and `SPEECH_CUDA_TOOLS`
+  stay empty until the `speech-tools.yml` release of that version exists; the spec checks that every entry has a real
+  SHA-256 and the release URL (`speech-tools-<os>-<arch>` or `speech-tools-cuda-<os>-x64`).
 - **Archive layout** (the contract of `speech-tools.yml`): `speech-tools-<os>-<arch>.tar.gz` (`.zip` on Windows) with
   a `bin/` folder holding `whisper-cli`, `ffmpeg` (`.exe` on Windows) and the libraries they load
   (`scripts/speech-tools/package.sh`). The setup unpacks it into a temporary folder and renames its `bin/` to
-  `DATA_DIR/speech/bin`.
+  `DATA_DIR/speech/bin`. The CUDA archive has the same layout and its `bin/` files are moved beside those of the tools.
 - **Model and encoder checksums** are not held in the constant. Hugging Face sends the SHA-256 of an LFS file in the
   `x-linked-etag` header of the `resolve` URL (a `HEAD` without following the redirect, quotes stripped).
   `HttpSpeechDownloaderAdapter.checksumOf` reads it and the file is checked against it before it is renamed into place;
@@ -58,16 +76,38 @@ URLs `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<name>.bin`
 
 ### Install run
 
-`InstallSpeechToolsUseCase.execute()` is one shared run: a second caller gets the same promise, whichever device
-started it, and `cancel()` aborts its `AbortController`. For each available part, in order tools, model, encoder:
+`InstallSpeechToolsUseCase.execute({ cuda? })` is one shared run: a second caller gets the same promise, whichever
+device started it, and `cancel()` aborts its `AbortController`. It snapshots `STT_MODEL` when a pass starts and runs
+another pass when the setting changed meanwhile. For each available part, in order tools, model, encoder, cuda:
 
-1. Checks free space with `fs.statfs` (the archives count twice, plus a margin).
-2. Downloads to `<file>.part` with `Range` resume (`ISpeechDownloaderPort`, Node `fetch`, so the proxy of the
-   environment applies where Node honors it), then compares `sha256` with the expected one; a mismatch deletes the part.
-3. Archives are unpacked by `tar -xf` (`IProcessRunnerPort`; gzip and zip alike) into a temporary folder renamed into
-   place. On Windows `SpeechToolsLockService` stops with a plain message while `whisper-cli.exe` runs (`tasklist`).
+1. Checks free space with `fs.statfs` on each volume the files go to (`DATA_DIR/speech` and `DATA_DIR/models`, grouped
+   by `ISpeechFilesPort.volumeOf`): what is still to download, minus the bytes already in the `.part` file, plus the
+   same again for archives, plus a margin.
+2. Downloads to `<file>.part` with `Range` and `If-Range` resume (`ISpeechDownloaderPort`, Node `fetch`, so the proxy of
+   the environment applies where Node honors it). The `etag` of the first answer is kept in `<file>.part.etag`; a part
+   with no strong etag starts over. Every address, redirects included, must be `https`, the headers must arrive within 30
+   s and the body must not stall for 30 s, both combined with the cancel signal. Then it compares `sha256` (cancellable)
+   with the expected one; a mismatch deletes the part.
+3. Archives are listed first (`tar -tf`; an absolute, drive-letter or `..` entry rejects the archive), then unpacked by
+   `tar -xf` (`IProcessRunnerPort`; gzip and zip alike; `%SystemRoot%\System32\tar.exe` on Windows) into a temporary
+   folder. `bin/` and the encoder replace what is installed by renaming the old one aside and restoring it if the swap
+   fails. On Windows `SpeechToolsLockService` stops with a plain message while `whisper-cli.exe` or `ffmpeg.exe` runs
+   (`tasklist`).
 4. Failures become a `SpeechSetupError` message (no disk space, no connection, a file that did not match, files that
    could not be unpacked); anything else is logged and reported generically.
+5. A run that installed something, or finds no device known (`SpeechDeviceService.needsWarmUp()`), ends with the warm-up
+   as step `warmup` (`WarmUpSpeechUseCase`): `whisper-cli` transcribes a second of silence (no `-np`, so its log shows
+   the device), which loads the model and compiles a Core ML encoder, and the device is read from the output. The
+   progress step reads "Preparing speech recognition for this Mac" on `darwin`. Real output of whisper.cpp on a Mac is
+   the fixture `testing/whisper-output.fixture.ts`. A run that fails on the GPU is run again with `-ng` and that GPU is
+   recorded unusable until a driver change; with `STT_DEVICE=gpu` there is no second try and the failure shows (also
+   when no GPU is found). `WhisperCppAdapter` applies the same rule to a transcription in `auto` mode.
+
+`RemoveSpeechToolsUseCase` runs inside `InstallSpeechToolsUseCase.exclusively(task)`, which cancels the run, waits for it
+and holds back any run requested meanwhile until the task ends.
+
+The Mac build needs `WHISPER_COREML_ALLOW_FALLBACK=ON` (set in `scripts/speech-tools/build-whisper.sh`): whisper.cpp
+otherwise refuses to start when the model has no Core ML encoder instead of running on Metal alone.
 
 `src/install-speech.ts` runs it in a Nest application context, as `install-agents.ts` does, and the Docker entrypoint
 calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is `whisper-cpp`. The image sets
@@ -75,10 +115,13 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
 
 ## Protocol and web channel
 
-- Event `speech.status` `{ setup, model, models: [{ name, bytes, recommended }] }`: sent after `auth.ok` and to every
-  connection on each change (`WebSpeechService`).
-- Commands `speech.install { model? }` (a model not offered is refused with an `error`; another model is saved as
-  `STT_MODEL` first), `speech.cancel` and `speech.remove`.
+- Event `speech.status` `{ setup, model, models: [{ name, bytes, recommended }], device, unusableGpu, cuda, platform }`:
+  sent after `auth.ok` and to every connection on each change (`WebSpeechService`). `device` is `cpu`, `vulkan`
+  (`name`), `cuda` (`name`), `metal` or `coreml` once a warm-up has run, else `null`; `recommended` follows the device;
+  `cuda` is `{ state: 'unavailable' | 'offered' | 'installed', bytes }`; `platform` is `process.platform`.
+- Commands `speech.install { model?, cuda? }` (a model not offered is refused with an `error`; another model is saved as
+  `STT_MODEL` first; `cuda` also installs the NVIDIA GPU backend when offered), `speech.cancel` and `speech.remove`.
+- `STT_DEVICE` (`auto`, `gpu`, `cpu`; live) is a regular setting of group `speech`.
 
 ## Web (`packages/web/src/components/speech/`)
 
@@ -87,9 +130,8 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
   (`missing` with something to download, `installing`, `failed`); otherwise it records at once. When the state becomes
   `ready` with the dialog open, the dialog closes and recording starts. "Not now" records anyway. A closed dialog leaves
   a `SpeechRing` on the button while installing.
-- Settings › Speech (`SpeechSettingsPanel`): state, Install, Remove, Cancel and the model select, whose choice sends
-  `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of the section.
-
-## Not built yet
-
-GPU backends (Vulkan, CUDA, Metal detection and `STT_DEVICE`) need the binaries of `speech-tools.yml`.
+- Settings › Speech (`SpeechSettingsPanel`): state, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
+  "Use the NVIDIA GPU (download about 600 MB)" while `cuda.state` is `offered` (sends `speech.install { cuda: true }`)
+  and the model select, whose choice sends `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of
+  the section. `stepLabel(step, platform)` words the progress ("Preparing speech recognition for this Mac" for the
+  `warmup` step on `darwin`).

@@ -37,7 +37,16 @@ describe('the microphone and speech recognition', () => {
   let media: FakeMediaDevices;
   let app: AppHarness;
 
-  const speak = (setup: SpeechSetupState) => act(() => app.connection.emitEvent({ type: 'speech.status', setup, model: 'small', models: MODELS }));
+  const speak = (setup: SpeechSetupState, platform = 'linux') => act(() => app.connection.emitEvent({
+    type: 'speech.status',
+    setup,
+    model: 'small',
+    models: MODELS,
+    device: null,
+    unusableGpu: null,
+    cuda: { state: 'unavailable', bytes: 0 },
+    platform,
+  }));
   const dialog = () => screen.getByRole('dialog');
 
   beforeEach(() => {
@@ -108,6 +117,16 @@ describe('the microphone and speech recognition', () => {
 
     expect(await screen.findByRole('status', { name: 'Recording' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('should say the Mac is being prepared while the warm-up transcription runs', async () => {
+    const user = userEvent.setup();
+    speak(MISSING, 'darwin');
+    await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+    speak({ state: 'installing', part: 'warmup', progress: 1 }, 'darwin');
+
+    expect(within(dialog()).getByText('Preparing speech recognition for this Mac')).toBeInTheDocument();
   });
 
   it('should keep installing behind a closed dialog, with a ring on the microphone that reopens it with "Cancel"', async () => {

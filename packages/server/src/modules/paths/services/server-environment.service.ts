@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { existsSync } from 'node:fs';
+import { win32 } from 'node:path';
 
 
 const DEFAULT_PORT = 3000;
@@ -31,6 +32,11 @@ export class ServerEnvironmentService {
   /** Undefined when the server does not serve the web app. */
   staticDirectory(): string | undefined {
     return process.env.WEB_STATIC_DIR?.trim() || undefined;
+  }
+
+  /** `%SystemRoot%\System32` on Windows, where the programs that ship with the system live. */
+  windowsSystemDirectory(): string {
+    return win32.join(process.env.SystemRoot?.trim() || 'C:\\Windows', 'System32');
   }
 
   /** Docker writes `/.dockerenv` into every container. */

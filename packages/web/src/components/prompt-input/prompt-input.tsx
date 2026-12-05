@@ -210,6 +210,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
       <SpeechInstallDialog
         open={speech.open}
         setup={speech.setup}
+        platform={speech.platform}
         onInstall={speech.install}
         onCancel={speech.cancel}
         onNotNow={speech.notNow}

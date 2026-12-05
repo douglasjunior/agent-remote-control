@@ -150,9 +150,13 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
   },
   STT_PROVIDER: {
     label: 'Provider',
-    description: 'whisper-cpp transcribes audio on the CPU; none hands the audio to the agent as a file.',
+    description: 'whisper-cpp transcribes audio on this computer; none hands the audio to the agent as a file.',
   },
   STT_MODEL: { label: 'Model', description: 'The whisper.cpp model, read as ggml-<name>.bin from the models folder of DATA_DIR.' },
+  STT_DEVICE: {
+    label: 'Speech device',
+    description: 'auto uses the best device that works, gpu fails when no GPU works, and cpu never uses a GPU.',
+  },
   STT_MODEL_PATH: { label: 'Model file', description: 'A model file of your own; it takes the place of the model name.' },
   STT_LANGUAGE: { label: 'Speech language', description: 'auto detects it, or a two-letter code such as en.' },
   STT_THREADS: { label: 'CPU threads', description: '0 uses every CPU.' },

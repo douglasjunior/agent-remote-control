@@ -35,9 +35,9 @@ describe('ConnectionProvider', () => {
     render(<ConnectionProvider connection={connection}><Probe /></ConnectionProvider>);
     expect(screen.getByTestId('speech')).toHaveTextContent('null');
 
-    act(() => connection.emitEvent({ type: 'speech.status', setup: { state: 'ready' }, model: 'small', models: [] }));
+    act(() => connection.emitEvent({ type: 'speech.status', setup: { state: 'ready' }, model: 'small', models: [], device: null, unusableGpu: null, cuda: { state: 'unavailable', bytes: 0 }, platform: 'linux' }));
 
-    expect(screen.getByTestId('speech')).toHaveTextContent('{"setup":{"state":"ready"},"model":"small","models":[]}');
+    expect(screen.getByTestId('speech')).toHaveTextContent('{"setup":{"state":"ready"},"model":"small","models":[],"device":null,"unusableGpu":null,"cuda":{"state":"unavailable","bytes":0},"platform":"linux"}');
   });
 
   it('should keep the upload limits the server last told', () => {

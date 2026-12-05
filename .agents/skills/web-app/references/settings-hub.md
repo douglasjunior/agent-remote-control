@@ -62,8 +62,9 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   - **Discord**: the bot, its token and server, and "Test connection".
   - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
     access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`).
-  - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with Install, Remove, Cancel and the
-    model select, from `speech.status`; `STT_MODEL` is not shown as a field), then the other `speech` settings.
+  - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
+    Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
+    field), then the other `speech` settings, `STT_DEVICE` among them.
   - **Advanced**: attachments, session idle timeout, question timeout and log retention (the "Sessions and logs"
     group), shell commands, turn retry delays and delegation limits, and the read-only "Set at start"
     group (`system`).

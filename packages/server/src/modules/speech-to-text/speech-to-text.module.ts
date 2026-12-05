@@ -4,6 +4,7 @@ import { AgentModule } from '../agent/agent.module.js';
 import { PathsModule } from '../paths/paths.module.js';
 import { IRuntimeSettingsPort } from '../settings/ports/runtime-settings.port.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 
 import { HttpSpeechDownloaderAdapter } from './adapters/http-speech-downloader.adapter.js';
 import { NodeSpeechFilesAdapter } from './adapters/node-speech-files.adapter.js';
@@ -14,11 +15,13 @@ import { ISpeechFilesPort } from './ports/speech-files.port.js';
 import { ISpeechSetupPort } from './ports/speech-setup.port.js';
 import { ISpeechToTextPort } from './ports/speech-to-text.port.js';
 import { SpeechCatalogService } from './services/speech-catalog.service.js';
+import { SpeechDeviceService } from './services/speech-device.service.js';
 import { SpeechPartsService } from './services/speech-parts.service.js';
 import { SpeechSetupService } from './services/speech-setup.service.js';
 import { SpeechToolsLockService } from './services/speech-tools-lock.service.js';
 import { InstallSpeechToolsUseCase } from './use-cases/install-speech-tools.use-case.js';
 import { RemoveSpeechToolsUseCase } from './use-cases/remove-speech-tools.use-case.js';
+import { WarmUpSpeechUseCase } from './use-cases/warm-up-speech.use-case.js';
 
 
 /**
@@ -34,13 +37,15 @@ export function selectSpeechToTextProvider(providers: Readonly<Record<string, IS
 }
 
 @Module({
-  imports: [AgentModule, PathsModule, SettingsModule],
+  imports: [AgentModule, PathsModule, SettingsModule, StorageModule],
   providers: [
     { provide: ISpeechDownloaderPort, useClass: HttpSpeechDownloaderAdapter },
     { provide: ISpeechFilesPort, useClass: NodeSpeechFilesAdapter },
     SpeechCatalogService,
     SpeechPartsService,
     SpeechToolsLockService,
+    SpeechDeviceService,
+    WarmUpSpeechUseCase,
     InstallSpeechToolsUseCase,
     RemoveSpeechToolsUseCase,
     SpeechSetupService,
@@ -54,6 +59,6 @@ export function selectSpeechToTextProvider(providers: Readonly<Record<string, IS
       inject: [WhisperCppAdapter, NoopSpeechToTextAdapter, IRuntimeSettingsPort],
     },
   ],
-  exports: [ISpeechToTextPort, ISpeechSetupPort, SpeechCatalogService],
+  exports: [ISpeechToTextPort, ISpeechSetupPort, SpeechCatalogService, SpeechDeviceService],
 })
 export class SpeechToTextModule {}

@@ -559,10 +559,10 @@ On Windows and Linux, whisper.cpp is built with **dynamically loaded backends** 
 The Mac uses the whisper.cpp build made for Apple hardware, not the generic CPU build that Docker and the other systems use:
 
 - **Apple Silicon (arm64).**
-  - The build flags are `GGML_METAL=ON` with `GGML_METAL_EMBED_LIBRARY=ON` and `WHISPER_COREML=ON`.
+  - The build flags are `GGML_METAL=ON` with `GGML_METAL_EMBED_LIBRARY=ON`, `WHISPER_COREML=ON` and `WHISPER_COREML_ALLOW_FALLBACK=ON`.
     - Metal runs the decoder on the GPU. The Metal shaders are embedded in the binary, so no `.metallib` ships beside it.
     - Core ML runs the encoder on the Neural Engine, from the model's Core ML encoder.
-  - Without that encoder, for example with a model given by `STT_MODEL_PATH`, whisper.cpp falls back to Metal alone, so transcription still works.
+  - Without that encoder, for example with a model given by `STT_MODEL_PATH`, whisper.cpp falls back to Metal alone, so transcription still works. Only a build with `WHISPER_COREML_ALLOW_FALLBACK=ON` does: otherwise whisper.cpp 1.8.2 refuses to start (measured on an Apple M5).
   - The first use of a Core ML encoder compiles it for the Neural Engine, which takes from seconds to minutes. The setup ends with a warm-up transcription of a short silent sample, so the person's first voice message is not the one that waits. The progress shows this step as "Preparing speech recognition for this Mac".
 - **Intel (x64).** Accelerate (`GGML_BLAS=ON` with the Apple BLAS vendor). The Intel Macs that macOS still supports have no Neural Engine, and their GPUs gain little with Metal.
 - **The parts.** The archive of each Mac architecture carries its own `whisper-cli`, and the checksums constant lists the Core ML encoders only for `darwin-arm64`. `ISpeechSetupPort` reports the encoder as one more part to install, with its size in the dialog's total.

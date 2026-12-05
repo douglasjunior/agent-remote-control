@@ -34,7 +34,7 @@ Every module that reads a setting imports `SettingsModule`.
   the settings and paths modules and the adapters that pass the environment on to a child process.
 - `apply: 'restart'` marks a value the server reads only as it starts: `WORKSPACE_DIR`, `PORT`, `HOST`, `WEB_ENABLED`,
   `WEB_ACCESS_TOKEN`, `STT_PROVIDER`, `AGENT_CLI_CREDENTIAL_STORE`, `CODEX_PATH`, `CODEX_CONFIG`,
-  `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `SpeechSetupService` listens to `STT_MODEL`, `STT_MODEL_PATH` and the two executables to re-read the setup state.
+  `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_MODEL_PATH`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
 - `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the
   `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR` and
   `WEB_STATIC_DIR`. The page shows them read-only. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off

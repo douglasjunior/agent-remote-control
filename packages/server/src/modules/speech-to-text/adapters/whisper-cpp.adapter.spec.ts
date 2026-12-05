@@ -7,8 +7,10 @@ import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
+import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
 import { StubSpeechSetup } from '../testing/stub-speech-setup.js';
+import { WHISPER_OUTPUT_CPU, WHISPER_OUTPUT_VULKAN } from '../testing/whisper-output.fixture.js';
 
 import { WhisperCppAdapter } from './whisper-cpp.adapter.js';
 
@@ -21,6 +23,7 @@ describe('WhisperCppAdapter', () => {
   let settings: StubRuntimeSettings;
   let setup: StubSpeechSetup;
   let speechFiles: StubSpeechFiles;
+  let harness: SpeechDeviceHarness;
 
   beforeEach(() => {
     settings = new StubRuntimeSettings();
@@ -37,7 +40,8 @@ describe('WhisperCppAdapter', () => {
       },
     } as unknown as IProcessRunnerPort;
     const parts = new SpeechPartsService(speechFiles, fileSystem, settings, dataDirectoryAt('/data'), speechCatalogOf());
-    adapter = new WhisperCppAdapter(runner, fileSystem, parts, setup, settings);
+    harness = speechDevicesOf({ settings, files: speechFiles });
+    adapter = new WhisperCppAdapter(runner, fileSystem, parts, setup, settings, harness.devices);
   });
 
   it('should be enabled only while the setup is ready', () => {
@@ -109,6 +113,73 @@ describe('WhisperCppAdapter', () => {
     fileSystem.text = null;
 
     await expect(adapter.transcribe('/tmp/a.mp3')).resolves.toBe('');
+  });
+
+  describe('the device', () => {
+    const FAILED_ON_GPU: ProcessRunResult = { exitCode: 1, output: WHISPER_OUTPUT_VULKAN };
+    const converted: ProcessRunResult = { exitCode: 0, output: '' };
+
+    it('should stay off the GPU with -ng when the setting says cpu', async () => {
+      settings.set('STT_DEVICE', 'cpu');
+
+      await adapter.transcribe('/tmp/a.mp3');
+
+      expect(runs[1]!.args.at(-1)).toBe('-ng');
+    });
+
+    it('should not touch the GPU choice in auto mode while the GPU works', async () => {
+      await adapter.transcribe('/tmp/a.mp3');
+
+      expect(runs[1]!.args).not.toContain('-ng');
+    });
+
+    it('should run again on the CPU when the GPU fails in auto mode, and record that GPU as unusable', async () => {
+      results = [converted, FAILED_ON_GPU, { exitCode: 0, output: '' }, converted, { exitCode: 0, output: '' }];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).resolves.toBe('hello world');
+
+      expect(runs.map(run => run.args.includes('-ng'))).toEqual([false, false, true]);
+      expect(harness.devices.unusableGpu()).toBe('NVIDIA GeForce RTX 3060');
+
+      await adapter.transcribe('/tmp/b.mp3');
+      expect(runs.at(-1)!.args).toContain('-ng');
+      expect(runs).toHaveLength(5);
+    });
+
+    it('should fail with the output of the second run when the CPU fails too', async () => {
+      results = [converted, FAILED_ON_GPU, { exitCode: 1, output: 'second failure' }];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).rejects.toThrow('whisper-cli failed (exit 1): second failure');
+
+      expect(harness.devices.unusableGpu()).toBeNull();
+    });
+
+    it('should not run again when the device is set to gpu', async () => {
+      settings.set('STT_DEVICE', 'gpu');
+      results = [converted, FAILED_ON_GPU];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).rejects.toThrow('whisper-cli failed (exit 1)');
+
+      expect(runs).toHaveLength(2);
+    });
+
+    it('should not run again when the warm-up showed the CPU', async () => {
+      await harness.devices.recordRun(WHISPER_OUTPUT_CPU);
+      results = [converted, { exitCode: 1, output: 'bad model' }];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).rejects.toThrow('bad model');
+
+      expect(runs).toHaveLength(2);
+    });
+
+    it('should not run again when the run already stayed off the GPU', async () => {
+      settings.set('STT_DEVICE', 'cpu');
+      results = [converted, { exitCode: 1, output: 'bad model' }];
+
+      await expect(adapter.transcribe('/tmp/a.mp3')).rejects.toThrow('bad model');
+
+      expect(runs).toHaveLength(2);
+    });
   });
 
   it('should fail with the tail of the output and still clean up when a command exits non-zero', async () => {

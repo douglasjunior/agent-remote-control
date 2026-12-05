@@ -33,7 +33,7 @@ flags+=("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$work/build/bin" "-DCMAKE_LIBRARY_OUTP
 
 case "$platform-$arch-$variant" in
   darwin-arm64-default)
-    flags+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DWHISPER_COREML=ON -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=arm64)
+    flags+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DWHISPER_COREML=ON -DWHISPER_COREML_ALLOW_FALLBACK=ON -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=arm64)
     ;;
   darwin-x64-default)
     flags+=(-DGGML_METAL=OFF -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=Apple -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64)
@@ -74,7 +74,9 @@ if [ "$variant" = "cuda" ]; then
     find "$cuda_root/lib64" -maxdepth 1 \( -name 'libcudart.so*' -o -name 'libcublas.so*' -o -name 'libcublasLt.so*' \) -exec cp -P {} "$out/" \;
   fi
 else
-  find "$bindir" -maxdepth 1 \( -name 'whisper-cli' -o -name 'whisper-cli.exe' -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -exec cp -P {} "$out/" \;
+  find "$bindir" -maxdepth 1 \( -name 'whisper-cli' -o -name 'whisper-cli.exe' \) -exec cp -P {} "$out/" \;
+  # The shared libraries land beside their targets (src/, ggml/src/) or in bin/, depending on the platform.
+  find "$work/build" -not -path '*/CMakeFiles/*' \( -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -exec cp -P {} "$out/" \;
 fi
 
 rm -rf "$work"

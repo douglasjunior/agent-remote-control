@@ -10,8 +10,13 @@ export interface ISpeechFilesPort {
   remove(path: string): Promise<void>;
   /** Bytes free for the current user on the disk that holds the folder. */
   freeBytes(directory: string): Promise<number>;
-  /** SHA-256 of the file, in lowercase hexadecimal. */
-  sha256(path: string): Promise<string>;
+  /** Identifies the volume that holds the path, so folders on one disk share one free-space check. */
+  volumeOf(path: string): Promise<string>;
+  /** SHA-256 of the file, in lowercase hexadecimal; rejects when the signal aborts. */
+  sha256(path: string, signal: AbortSignal): Promise<string>;
+  writeFile(path: string, content: Uint8Array): Promise<void>;
+  /** Moves every entry of `from` into `to`, replacing entries of the same name. */
+  moveContents(from: string, to: string): Promise<void>;
 }
 
 export const ISpeechFilesPort = Symbol('ISpeechFilesPort');
