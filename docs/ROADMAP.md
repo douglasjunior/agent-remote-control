@@ -317,7 +317,7 @@ The token travels over IPC only, never on a command line that `ps` would show.
 **The way in.** The **`way-in`** module replaces `startup-banner`:
 
 - **`WayInService`** computes the remote link, the LAN URL (when not on loopback) and the token. It announces them to every registered **`IWayInPresenterPort`**: once ready, then on every change, never the same value twice.
-- **Terminal presenter.** It is the current banner (QR code, colors, `ITerminalPort`), registered when stdout is a TTY.
+- **Terminal presenter.** It is the current banner (QR code, colors, `ITerminalPort`), registered unless an app supervises the server, so `docker logs` keeps showing it.
 - **Supervisor presenter.** It sends `ready` and `wayIn`, registered when `process.send` exists.
 - **Logs.** The token and the link never reach the log files.
 

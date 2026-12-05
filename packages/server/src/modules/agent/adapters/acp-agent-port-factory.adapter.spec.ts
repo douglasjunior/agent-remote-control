@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
+import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import type { IProcessRunnerPort } from '../ports/process-runner.port.js';
 import { StubFileSystem } from '../testing/stub-file-system.port.js';
 
@@ -15,12 +16,15 @@ import { OpenCodeAdapter } from './opencode.adapter.js';
 describe('AcpAgentPortFactoryAdapter', () => {
   let fileSystem: StubFileSystem;
   let factory: AcpAgentPortFactoryAdapter;
+  let userPath: StubUserPath;
 
   beforeEach(() => {
     fileSystem = new StubFileSystem();
+    userPath = new StubUserPath();
     factory = new AcpAgentPortFactoryAdapter(
       fileSystem,
       {} as IProcessRunnerPort,
+      userPath,
     );
   });
 
@@ -71,12 +75,14 @@ describe('AcpAgentPortFactoryAdapter', () => {
       expect(factory.isAgentAvailable('gpt')).toBe(false);
     });
 
-    it('should see an agent installed after the factory was created', () => {
+    it('should see an agent installed after the factory was created, reading the user PATH again when it is missing', () => {
       expect(factory.isAgentAvailable('copilot')).toBe(false);
+      expect(userPath.staleRefreshes).toBe(1);
 
       fileSystem.addBinary('copilot');
 
       expect(factory.isAgentAvailable('copilot')).toBe(true);
+      expect(userPath.staleRefreshes).toBe(1);
     });
 
     it('should create an agent that is not in the PATH', () => {

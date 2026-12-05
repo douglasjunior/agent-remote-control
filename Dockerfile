@@ -1,6 +1,9 @@
 # Production Dockerfile
 
-FROM node:24-bookworm-slim AS base
+# Matches .node-version, which CI checks.
+ARG NODE_VERSION=24.23.0
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
 RUN corepack enable
 WORKDIR /app
 

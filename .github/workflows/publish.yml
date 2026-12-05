@@ -31,7 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      node: ${{ steps.node.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+      - id: node
+        run: echo "version=$(cat .node-version)" >> "$GITHUB_OUTPUT"
       - id: version
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -78,6 +82,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: NODE_VERSION=${{ needs.version.outputs.node }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true

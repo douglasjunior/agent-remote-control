@@ -12,11 +12,11 @@ import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-
 import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StartupBannerService } from '../../startup-banner/services/startup-banner.service.js';
-import { lanAddressAt } from '../../startup-banner/testing/fixed-lan-address.js';
-import { RecordingTerminal } from '../../startup-banner/testing/recording-terminal.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { WayInService } from '../../way-in/services/way-in.service.js';
+import { lanAddressAt } from '../../way-in/testing/fixed-lan-address.js';
+import { RecordingWayInPresenter } from '../../way-in/testing/recording-way-in-presenter.js';
 import type { IClientConnection } from '../../web/ports/client-transport.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
 import { FakeRemoteChannel, FakeRemotePeerFactory } from '../testing/fake-remote-peer.js';
@@ -46,10 +46,10 @@ describe('RemoteClientTransportAdapter', () => {
   let warn: ReturnType<typeof rs.spyOn>;
   let settings: StubRuntimeSettings;
   let settingsChanges: SettingsChangeNotifierService;
-  let terminal: RecordingTerminal;
-  let banner: StartupBannerService;
+  let presenter: RecordingWayInPresenter;
+  let wayIn: WayInService;
 
-  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, banner, client, peers, settingsChanges);
+  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, wayIn, client, peers, settingsChanges);
   const request = (index = 1, withProof = proof, source = SOURCE) =>
     signaling.receive({ type: 'session.request', sessionId: sessionId(index), source, fingerprint: BROWSER_FINGERPRINT, proof: withProof });
   const wrongProof = () => `${proof[0] === 'A' ? 'B' : 'A'}${proof.slice(1)}`;
@@ -70,9 +70,9 @@ describe('RemoteClientTransportAdapter', () => {
     settingsChanges = new SettingsChangeNotifierService();
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), createNodeLockedFiles(), settings);
     accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake());
-    terminal = new RecordingTerminal();
-    banner = new StartupBannerService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), terminal);
-    await banner.announce();
+    presenter = new RecordingWayInPresenter();
+    wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), [presenter]);
+    await wayIn.announce();
     signaling = new FakeSignalingClient();
     peers = new FakeRemotePeerFactory();
     transport = create();
@@ -89,7 +89,7 @@ describe('RemoteClientTransportAdapter', () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
-  it('should register by signing the challenge with the certificate\'s key and show the link in the banner', async () => {
+  it('should register by signing the challenge with the certificate\'s key and announce the link', async () => {
     const { instanceId, certificate, certificatePath, fingerprint } = await identity.identity();
     const registration = await signaling.options!.register('nonce-1');
 
@@ -101,8 +101,8 @@ describe('RemoteClientTransportAdapter', () => {
       { key: new X509Certificate(readFileSync(certificatePath)).publicKey, dsaEncoding: 'ieee-p1363' },
       Buffer.from(registration.signature, 'base64url'),
     )).toBe(true);
-    expect(terminal.writes).toHaveLength(1);
-    expect(terminal.writes[0]).toContain(`http://localhost:3100/i/${instanceId}#fp=${fingerprint}&token=${TOKEN}`);
+    expect(presenter.presented).toHaveLength(1);
+    expect(presenter.presented[0].remoteLink).toBe(`http://localhost:3100/i/${instanceId}#fp=${fingerprint}&token=${TOKEN}`);
     expect(Logger.prototype.log).not.toHaveBeenCalledWith(expect.stringContaining(TOKEN));
   });
 
@@ -149,8 +149,8 @@ describe('RemoteClientTransportAdapter', () => {
       expect(signaling.starts).toBe(1);
       expect(peer.closed).toBe(true);
       expect(Logger.prototype.log).toHaveBeenCalledWith('Remote access stopped');
-      expect(terminal.writes).toHaveLength(2);
-      expect(terminal.writes[1]).toContain('phone on the same Wi-Fi');
+      expect(presenter.presented).toHaveLength(2);
+      expect(presenter.presented[1].remoteLink).toBeNull();
     });
 
     it('should leave remote access alone when another setting changes', async () => {
@@ -158,7 +158,7 @@ describe('RemoteClientTransportAdapter', () => {
       await transport.restart();
 
       expect(signaling.starts).toBe(2);
-      expect(terminal.writes).toHaveLength(1);
+      expect(presenter.presented).toHaveLength(1);
     });
 
     it('should run two restarts one after the other, and the next one after a restart that failed', async () => {

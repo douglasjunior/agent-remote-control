@@ -25,7 +25,6 @@ export interface IProcessRunnerPort {
     args: readonly string[],
     options?: ProcessSpawnOptions,
   ): ChildProcess;
-  reexec(): void;
 }
 
 export const IProcessRunnerPort = Symbol('IProcessRunnerPort');

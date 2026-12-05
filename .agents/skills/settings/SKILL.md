@@ -85,7 +85,8 @@ Every module that reads a setting imports `SettingsModule`.
 
 ## Environment loading
 
-`loadEnvironment()` (`src/env-config.ts`, used by `AppModule` and `migrate-legacy.ts`) loads the root `.env` with
+`loadEnvironment()` (`src/env-config.ts`, used by `AppModule` and `migrate-legacy.ts`) loads the file `ARC_ENV_FILE`
+names (unset: the root `.env`; empty: none, as the desktop app runs the server) with
 `ConfigModule.forRoot`, expanding `${VAR}` against a copy of `process.env`: `dotenv-expand` writes into the object it
 expands against and treats an empty variable as unset, so expanding against `process.env` itself would let the file
 replace a variable set empty. A variable already in the environment, empty included, wins over the file.

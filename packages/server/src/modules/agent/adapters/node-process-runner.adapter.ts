@@ -61,11 +61,4 @@ export class NodeProcessRunnerAdapter implements IProcessRunnerPort {
       child.on('close', code => resolve(code ?? 0));
     });
   }
-
-  reexec(): void {
-    const child = this.spawn(process.argv[0], process.argv.slice(1), {
-      stdio: 'inherit',
-    });
-    child.on('exit', code => process.exit(code ?? 0));
-  }
 }

@@ -21,8 +21,16 @@ jobs:
       - run: corepack enable
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
+      - name: Check that the Dockerfile's Node.js matches .node-version
+        run: |
+          expected="$(cat .node-version)"
+          actual="$(sed -n 's/^ARG NODE_VERSION=//p' Dockerfile)"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error file=Dockerfile::ARG NODE_VERSION is '$actual', .node-version is '$expected'."
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm ts
       - run: pnpm lint

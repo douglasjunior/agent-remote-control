@@ -18,7 +18,7 @@ description: >
 - To change the provider, bind another `LoggerService` to `IAppLoggerPort` in `logging.module.ts`. Nothing else changes.
 - `ConversationLogContextService.run(conversationId, work)` (`logging/services/conversation-log-context.service.ts`, exported by `LoggingModule`) tags everything logged inside `work`, across awaits, through `AsyncLocalStorage`. It wraps `ExecuteAgentTurnUseCase.execute` for every channel and each web command with a `conversationId`. A provider reads the tag with `current()`. Do not repeat the id by hand in new log messages.
 - What the user wrote stays out of log messages: log the command type or a short preview at most. Commands are logged by type.
-- A secret never goes through the logger, because log files get shared. The startup access token and the remote link, which carries it, are written by `StartupBannerService` straight to the terminal (`ITerminalPort`).
+- A secret never goes through the logger, because log files get shared. The startup access token and the remote link, which carries it, are announced by `WayInService` (`way-in` module): straight to the terminal (`ITerminalPort`), or over the IPC channel to the app that supervises the server, whose captured output must not hold them.
 
 ## Files
 

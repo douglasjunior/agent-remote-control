@@ -347,6 +347,9 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `STT_TIMEOUT_MS` | Maximum time (ms) of each transcription step | Local machine configuration | `300000` (5 min) | Yes |
 | `STT_WHISPER_BIN` / `STT_FFMPEG_BIN` | Executables used by the `whisper-cpp` provider | Local machine configuration | `whisper-cli` / `ffmpeg` | Read-only |
 | `PORT` | Port for the NestJS HTTP server | Local machine configuration | `3000` | No |
+| `HOST` | Address the server listens on: `0.0.0.0` (every interface) or `127.0.0.1` (this machine only, with no LAN link in the banner) | Local machine configuration | `0.0.0.0` | No |
+| `ARC_ENV_FILE` | The env file the server reads: unset, the repository root's `.env`; empty, none; a path, that file | Local machine configuration | *(the root `.env`)* | No |
+| `ARC_TOOLCHAIN_DIR` | Folder whose `bin/` the server puts first on its `PATH` and on the `PATH` of every process it starts; the desktop app sets it to its bundled Node.js | Local machine configuration | *(unset)* | No |
 | `WEB_ENABLED` / `WEB_ACCESS_TOKEN` / `WEB_ALLOWED_ORIGINS` | Web interface settings; see [Web interface](#-web-interface) | Local machine configuration | `true` / *(generated)* / *(same origin only)* | `WEB_ALLOWED_ORIGINS`: Read-only |
 | `WEB_UPLOAD_MAX_MB` / `WEB_MAX_ATTACHMENTS` | Largest attachment (MB, up to `1024`) and attachments per message (up to `100`) of the web interface | Local machine configuration | `10` / `10` | Yes |
 | `PUSH_ENABLED` | Push notifications sent to the subscribed devices; see [Push notifications](#-push-notifications) | Local machine configuration | `true` | Yes |
@@ -610,7 +613,8 @@ A NestJS application built on **Clean Architecture with Ports & Adapters** and *
 - **`workspace`** (`packages/server/src/modules/workspace`): the workspaces root (`IWorkspacePort`), its file search and uploads, and the task folders (`ITaskFoldersPort`): one git worktree per task under the hidden `.worktrees/` folder, prepared with the git-ignored files and the set-up command a project lists in `.arc/project.json`.
 - **`web`** (`packages/server/src/modules/web`): primary input adapter of the web interface. Authenticates every connection with the access token, local over WebSocket or remote over WebRTC, and serves the conversations, the board, the skills and the agent login.
 - **`remote`** (`packages/server/src/modules/remote`): remote access. Keeps the host's certificate, registers it with the signaling server and answers browsers that prove the access token with a WebRTC data channel handed to the web channel.
-- **`startup-banner`** (`packages/server/src/modules/startup-banner`): the banner printed straight to the terminal at startup (never to the logs): a QR code, the link to open and the access token, each explained.
+- **`way-in`** (`packages/server/src/modules/way-in`): how to reach the web app, announced at startup and on every change: the banner printed straight to the terminal (never to the logs), with a QR code, the link to open and the access token, each explained, or the same values sent to the app that supervises the server.
+- **`host-supervisor`** (`packages/server/src/modules/host-supervisor`): the IPC channel to the app that started the server with `child_process.fork`, such as the desktop app.
 - **`discord`** (`packages/server/src/modules/discord`): primary input adapter through the Discord Bot (Discord.js). Manages context threads, real-time activity streaming (thoughts and tool calls) and delivery of formatted final answers.
 
 ## 🧪 Development
