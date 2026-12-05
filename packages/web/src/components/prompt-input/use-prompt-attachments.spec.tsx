@@ -195,6 +195,17 @@ describe('usePromptAttachments', () => {
     expect(api.current.items.map(item => item.name)).toEqual(['again.txt']);
   });
 
+  it('should cancel the uploads still running on clear', async () => {
+    const { connection, api, add, sent } = setup();
+    connection.hold = true;
+    await add(file('a.txt'));
+
+    act(() => api.current.clear());
+
+    expect(api.current.items).toEqual([]);
+    expect(sent('upload.abort')).toHaveLength(1);
+  });
+
   it('should cancel the uploads still running when it unmounts', async () => {
     const { connection, add, view, sent } = setup();
     connection.hold = true;

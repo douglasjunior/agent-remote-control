@@ -31,7 +31,7 @@ ${agent.description}
 
 - Delegate as ${formatDelegationForms(agent)}.
 - ${formatSessionMode(agent)}
-- ${formatProjectAccess(agent)}
+- ${formatProjectAccess(agent)}${formatParallelTasks(agent)}
 - ${formatArtifactUse(agent)}
 - ${formatUserQuestions(agent)}${formatUserDecision(agent)}`)
     .join('\n\n');
@@ -43,14 +43,27 @@ function formatArtifactUse(agent: AgentDefinition): string {
     return 'Takes no artifact.';
   }
   const kind = agent.artifacts.scope === 'task' ? 'a task' : 'a task or a feature';
-  const where = agent.artifacts.scope === 'task' ? 'its project' : 'the project of a task, or from the workspaces root for a feature, where it changes files only in the feature\'s projects';
+  const where = agent.artifacts.scope === 'task' ? 'its project' : 'the project of a task or of a single-project feature, or from the workspaces root for a feature with several projects, where it changes files only in the feature\'s projects';
   const pullRequest = needsReviewableWork ? ' The task must already have work to inspect: a linked pull request or a recorded branch.' : '';
   return artifact === 'required'
     ? `Always works on ${kind} of the board and runs in ${where}.${pullRequest}`
     : `May work on ${kind} of the board, then running in ${where}.${pullRequest}`;
 }
 
+const WORKTREE_ACCESS = {
+  task: 'Works in the folder of the task, a git worktree on the task\'s branch that its developer, reviewer and tester share, so the tasks of one project run side by side; only one of them works on a task at a time.',
+} as const;
+
+function formatParallelTasks(agent: AgentDefinition): string {
+  return agent.delegation.parallelTasks
+    ? '\n- One agent works at a time, unless the user turned on several developers at once: then the tasks of different artifacts may each have one, and a delegation to a task that already has one reaches that agent.'
+    : '';
+}
+
 function formatProjectAccess(agent: AgentDefinition): string {
+  if (agent.delegation.worktree) {
+    return WORKTREE_ACCESS[agent.delegation.worktree];
+  }
   return agent.delegation.readOnly
     ? 'Read-only, so it may work alongside an agent that modifies the same project.'
     : 'Modifies files, so no other agent that modifies files may work in the same project folder at the same time.';

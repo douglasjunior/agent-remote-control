@@ -12,6 +12,7 @@ workspaces
 .claude
 .vscode
 packages/*/test
+packages/server/templates/**/node_modules
 **/*.spec.ts
 Dockerfile
 .dockerignore

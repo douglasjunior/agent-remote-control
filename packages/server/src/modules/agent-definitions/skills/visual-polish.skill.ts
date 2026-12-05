@@ -11,7 +11,7 @@ export const VISUAL_POLISH_SKILL: AgentSkillDefinition = {
 Polish is the sum of small consistencies. Users do not notice each one; they notice when they are missing and call the product "cheap" without knowing why.
 
 ## The Details
-- **Edges line up**: repeated items (rows, cards, list items, form fields) share the same left edge, the same inner padding and the same baseline for their text. Check a screenshot with a vertical guide; a 2 px drift is visible.
+- **Edges line up**: repeated items (rows, cards, list items, form fields) share the same left edge, the same inner padding and the same baseline for their text. Check the wireframe and layout spec with a vertical guide; a 2 px drift is visible.
 - **Paddings are consistent by role**: every card of a kind has the same padding, every page the same outer margin, every section the same gap. Optical adjustments are deliberate (a button with an icon may have 2 px less padding on the icon side), never accidental.
 - **One place for boldness**: each screen has a single focal point (the hero number, the primary action, the key image). Everything else is calmer. Two loud things cancel each other.
 - **Deliberate type**: one family or a pairing with a clear contrast of roles (a serif or a characterful display face for headings with a neutral sans for text, or a monospace for data). Never two similar sans-serifs. Headings tightly set, body comfortably set, labels small and steady.
@@ -42,7 +42,7 @@ These marks make an interface look generated or templated. Avoid each one unless
 Instead, take the direction from the product's domain, its audience and its own content: the data, the documents, the objects users handle every day.
 
 ## The Final Review Pass
-Run it on screenshots at 390 px and 1440 px, light and dark, before delivering:
+Run it on the specification and mockups at 390 px and 1440 px, light and dark, before delivering:
 1. The screen's one job is obvious within three seconds; the primary action is the most prominent control.
 2. Squint: the hierarchy holds; no second focal point competes.
 3. Alignment: few vertical lines; repeated items share edges and baselines.

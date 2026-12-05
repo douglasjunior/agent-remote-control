@@ -469,6 +469,11 @@ export class ExecuteAgentTurnUseCase {
   private async toResumedDelegation(resumption: Resumption, request: TurnRequest): Promise<ValidatedDelegation> {
     const { work } = resumption;
     const answerDelivery = this.answerDeliveryOf(resumption);
+    const taskFolder = await this.delegationValidator.planTaskFolder(request.conversationId, {
+      delegateToRole: work.role,
+      ...(work.projectName ? { projectName: work.projectName } : {}),
+      ...(work.artifactId ? { artifactId: work.artifactId } : {}),
+    });
     return {
       delegateToRole: work.role,
       projectName: work.projectName ?? undefined,
@@ -477,7 +482,8 @@ export class ExecuteAgentTurnUseCase {
       ...(work.artifactId ? { artifactId: work.artifactId } : {}),
       ...(work.updates ? { updates: work.updates } : {}),
       sessionMode: 'resume',
-      cwd: work.cwd,
+      cwd: taskFolder?.path ?? work.cwd,
+      ...(taskFolder ? { taskFolder } : {}),
       workId: work.id,
       firstPrompt: await this.firstPromptOf(resumption, request),
       ...(answerDelivery ? { answerDelivery } : {}),

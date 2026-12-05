@@ -20,6 +20,7 @@ const turnAttachmentSchema = z.object({
 
 const answeredQuestionSchema = z.object({
   question: userQuestionSchema,
+  number: z.number().int().optional(),
   answer: z.string(),
   optionNumber: z.number().int().optional(),
   timedOut: z.literal(true).optional(),
@@ -42,6 +43,8 @@ export const openWorkSchema: z.ZodType<OpenWork> = z.object({
   questions: z.object({
     message: z.string(),
     questions: z.array(userQuestionSchema),
-    answers: z.array(answeredQuestionSchema),
+    /** An answer stored without a number is positional: its number is its place among the answers. */
+    answers: z.array(answeredQuestionSchema).transform(answers =>
+      answers.map((answered, index) => ({ ...answered, number: answered.number ?? index + 1 }))),
   }).optional(),
 });

@@ -25,7 +25,7 @@ export class RestoreOpenWorkUseCase implements OnModuleInit {
         this.questionQueue.restore(
           conversationId,
           record.id,
-          { role: record.role, roleName: record.roleName, projectName: record.projectName },
+          { role: record.role, roleName: record.roleName, projectName: record.projectName, ...(record.artifactId ? { artifactId: record.artifactId } : {}) },
           questions,
           answers => void this.openWork.update(conversationId, record.id, { questions: { ...questions, answers } }),
         );

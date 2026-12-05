@@ -1,4 +1,4 @@
-import { PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
+import { MonitorPlay, PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -8,7 +8,7 @@ import { useConnection } from '../connection/connection-context.js';
 import { conversationPath } from '../conversations/conversation-paths.js';
 import { useConversations } from '../conversations/conversations-context.js';
 import { emptyConversationView } from '../conversations/conversations-reducer.js';
-import { openQuestion } from '../conversations/open-question.js';
+import { openQuestions } from '../conversations/open-question.js';
 import { deriveTeam } from '../conversations/team-state.js';
 import { useDelivery } from '../conversations/use-delivery.js';
 import { useEarlierEntries } from '../conversations/use-earlier-entries.js';
@@ -26,7 +26,10 @@ import { ConversationNav } from './conversation-nav.js';
 import { AnswerInputProvider } from './entries/answer-input.js';
 import { FeedList, type FeedHandle } from './entries/feed-list.js';
 import type { QuestionAnswer } from './entries/question-card.js';
+import { HeaderActions } from './header-actions.js';
 import { IconButton } from './icon-button.js';
+import { PreviewPanel } from './preview/preview-panel.js';
+import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
 import { SettingsSheet } from './settings-sheet.js';
 import { SquadPanel } from './squad/squad-panel.js';
 import { squadNeedsAttention, squadStatus } from './squad/squad-status.js';
@@ -38,6 +41,8 @@ import { TitleInput } from './title-input.js';
 const COMPACT_QUERY = '(max-width: 819px)';
 const SQUAD_PANEL_ID = 'squad-panel';
 const SQUAD_OPEN_KEY = 'arc.squadPanelOpen';
+const PREVIEW_PANEL_ID = 'preview-panel';
+const PREVIEW_OPEN_KEY = 'arc.previewPanelOpen';
 
 /**
  * The section of the conversation the route asks for: the chat, the mission board, one of its artifacts or the squad,
@@ -58,7 +63,15 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const { connection, status } = useConnection();
   const { state, renameConversation } = useConversations();
   const [renaming, setRenaming] = useState(false);
-  const { board } = useBoard(conversationId);
+  const { board, projects } = useBoard(conversationId);
+  const previewTasks = useMemo(
+    () => Object.values(board.byId).flatMap(artifact => artifact.type === 'task' && artifact.projectName !== null ? [{ id: artifact.id, title: artifact.title, projectName: artifact.projectName }] : []),
+    [board.byId],
+  );
+  const defaultPreviewProject = useMemo(
+    () => defaultConversationProject(Object.values(board.byId), projects),
+    [board.byId, projects],
+  );
   const openTasks = Object.values(board.byId).filter(artifact => artifact.type === 'task' && !isClosed(artifact.status)).length;
   const view = state.byId[conversationId] ?? emptyConversationView;
   const title = state.list.find(item => item.id === conversationId)?.title ?? 'Conversation';
@@ -71,9 +84,11 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const navigate = useNavigate();
   const compact = useMediaQuery(COMPACT_QUERY);
   const [panelOpen, setPanelOpen] = useStoredFlag(SQUAD_OPEN_KEY, true);
+  const [previewOpen, setPreviewOpen] = useStoredFlag(PREVIEW_OPEN_KEY, false);
   const squadPane = pane.kind === 'squad' && compact;
   const chatShown = pane.kind === 'chat' || (pane.kind === 'squad' && !compact);
   const [suggestion, setSuggestion] = useState({ text: initialPrompt, nonce: 0 });
+  const draftMessage = (text: string) => setSuggestion(current => ({ text, nonce: current.nonce + 1 }));
   const noAgents = state.agents.length === 0;
 
   useEffect(() => {
@@ -95,8 +110,11 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'squads') {
       connection.send({ type: 'profiles.get', conversationId });
+    } else if (event.type === 'preview.focus' && event.conversationId === conversationId) {
+      rememberPreviewTarget(conversationId, previewTargetValue(event.target));
+      setPreviewOpen(true);
     }
-  }), [connection, conversationId]);
+  }), [connection, conversationId, setPreviewOpen]);
 
   useEffect(() => {
     if (pane.kind === 'squad' && !compact) {
@@ -113,8 +131,8 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
     }
   }, [chatShown]);
 
-  const handleAnswer = (answer: QuestionAnswer) => {
-    connection.send({ type: 'question.answer', conversationId, answer });
+  const handleAnswer = (questionId: string, answer: QuestionAnswer) => {
+    connection.send({ type: 'question.answer', conversationId, questionId, answer });
   };
 
   const handleRetryNow = () => {
@@ -140,7 +158,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const running = view.state !== 'idle';
   const entries = useMemo(() => view.entryIds.map(id => view.entries[id]), [view.entryIds, view.entries]);
   const earlier = useEarlierEntries(conversationId, view);
-  const questionId = useMemo(() => openQuestion(entries)?.id, [entries]);
+  const questionIds = useMemo(() => openQuestions(entries).map(({ id }) => id), [entries]);
   const team = useMemo(() => deriveTeam(entries, running, view.interrupted), [entries, running, view.interrupted]);
   usePresence(team);
   const delivery = useDelivery(entries, running);
@@ -202,30 +220,15 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
           <span aria-hidden>×</span>
         </button>
       )}
-      {!compact && (
-        <IconButton
-          variant="ghost"
-          label={panelOpen ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
-          aria-expanded={panelOpen}
-          aria-controls={SQUAD_PANEL_ID}
-          className="relative"
-          onClick={() => setPanelOpen(!panelOpen)}
-        >
-          {panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
-          {!panelOpen && attention && (
-            <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-attention motion-safe:animate-pulse" />
-          )}
-        </IconButton>
-      )}
     </div>
   );
   const panes = (
     <>
       <div hidden={!chatShown} className="flex min-h-0 flex-1 flex-col">
         {entries.length === 0 && !running && view.loaded
-          ? <div className="min-h-0 flex-1"><TeamIntro onPick={text => setSuggestion(current => ({ text, nonce: current.nonce + 1 }))} /></div>
+          ? <div className="min-h-0 flex-1"><TeamIntro onPick={draftMessage} /></div>
           : (
-            <AnswerInputProvider conversationId={conversationId} questionId={questionId} onAnswer={handleAnswer}>
+            <AnswerInputProvider conversationId={conversationId} questionIds={questionIds} onAnswer={handleAnswer}>
               <FeedList
                 ref={feed}
                 entries={entries}
@@ -266,6 +269,32 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
 
   return (
     <div className="h-full">
+      {!compact && (
+        <HeaderActions>
+          <IconButton
+            variant="ghost"
+            label={previewOpen ? 'Hide preview' : 'Show preview'}
+            aria-expanded={previewOpen}
+            aria-controls={PREVIEW_PANEL_ID}
+            onClick={() => setPreviewOpen(!previewOpen)}
+          >
+            <MonitorPlay />
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            label={panelOpen ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
+            aria-expanded={panelOpen}
+            aria-controls={SQUAD_PANEL_ID}
+            className="relative"
+            onClick={() => setPanelOpen(!panelOpen)}
+          >
+            {panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
+            {!panelOpen && attention && (
+              <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-attention motion-safe:animate-pulse" />
+            )}
+          </IconButton>
+        </HeaderActions>
+      )}
       {compact
         ? (
           <div className="flex h-full min-w-0 flex-col">
@@ -289,6 +318,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
               {header}
               {panes}
             </div>
+            {previewOpen && <PreviewPanel id={PREVIEW_PANEL_ID} conversationId={conversationId} projects={projects} tasks={previewTasks} defaultProject={defaultPreviewProject} onDraft={draftMessage} />}
             <aside id={SQUAD_PANEL_ID} hidden={!panelOpen} className="w-[420px] shrink-0 border-l">{squad}</aside>
           </div>
         )}

@@ -19,4 +19,9 @@ describe('DelegationLimitsConfigService', () => {
     expect(limits.getMaxSpecChars()).toBe(0);
     expect(limits.getMaxResultChars()).toBe(250);
   });
+
+  it('should keep one developer per role unless the setting turns several on', () => {
+    expect(new DelegationLimitsConfigService(new StubRuntimeSettings()).allowsParallelDevelopers()).toBe(false);
+    expect(new DelegationLimitsConfigService(new StubRuntimeSettings({ PARALLEL_DEVELOPERS: true })).allowsParallelDevelopers()).toBe(true);
+  });
 });

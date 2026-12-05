@@ -28,8 +28,11 @@ function setup() {
     buildArtifact({ id: 'F-3', type: 'feature', projectNames: ['shop', 'web'] }),
     buildArtifact({ id: 'T-6', parentId: 'F-3', projectName: 'shop' }),
     buildArtifact({ id: 'T-7', parentId: 'F-3', projectName: 'web' }),
+    buildArtifact({ id: 'T-8', branch: 'feat/old', pullRequests: [{ url: pr, repository: '.', state: 'open', addedAt: ARTIFACT_AT }] }),
+    buildArtifact({ id: 'F-4', type: 'feature', status: 'in_progress' }),
+    buildArtifact({ id: 'T-10', parentId: 'F-4', status: 'in_progress' }),
   ]);
-  return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation) };
+  return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation, harness.taskFlow) };
 }
 
 describe('UpdateArtifactUseCase', () => {
@@ -162,13 +165,11 @@ describe('UpdateArtifactUseCase', () => {
   it('should summarize a change without status by its fields', async () => {
     const { useCase, store } = setup();
 
-    await useCase.execute('c1', 'T-1', { parentId: null, projectName: 'web', dependsOn: [], branch: null }, ceo);
+    await useCase.execute('c1', 'T-1', { dependsOn: [], branch: null }, ceo);
 
     expect(store.artifactsOf().get('T-1')!.history.at(-1)).toMatchObject({
-      summary: 'Updated parent, project, depends on, branch',
+      summary: 'Updated depends on, branch',
       changes: [
-        { field: 'parent', from: 'F-1', to: 'none' },
-        { field: 'project', from: 'shop', to: 'web' },
         { field: 'depends_on', from: 'T-2', to: 'none' },
         { field: 'branch', from: 'feat/a', to: 'none' },
       ],
@@ -260,7 +261,7 @@ describe('UpdateArtifactUseCase derived statuses', () => {
       buildArtifact({ id: 'T-19', parentId: 'F-10', status: 'ready' }),
       buildArtifact({ id: 'F-11', type: 'feature', status: 'ready' }),
     ]);
-    return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation) };
+    return { ...harness, useCase: new UpdateArtifactUseCase(harness.store, harness.workspace, harness.rules, harness.history, harness.events, harness.derivation, harness.taskFlow) };
   }
 
   const statusOf = (store: { artifactsOf(): Map<string, { status: string }> }, id: string) => store.artifactsOf().get(id)?.status;
@@ -441,5 +442,144 @@ describe('UpdateArtifactUseCase derived statuses', () => {
 
     expect(statusOf(store, 'F-7')).toBe('ready');
     expect(statusOf(store, 'F-5')).toBe('backlog');
+  });
+
+  it('should update directClaim and directCommits with history, and enforce claim change gates', async () => {
+    const { useCase, store } = setupBoard();
+
+    expect(await useCase.execute('c1', 'T-1', { directClaim: { baseHead: 'blocked' } }, ceo)).toEqual({
+      ok: false,
+      error: 'Only the server can change a direct-change project claim directly.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { directClaim: { baseHead: 'blocked' } }, { kind: 'user', channel: 'web' })).toEqual({
+      ok: false,
+      error: 'Only the server can change a direct-change project claim directly.',
+    });
+
+    const claimed = await useCase.execute('c1', 'T-1', { directClaim: { baseHead: 'abc123' } }, { kind: 'system' });
+    expect(claimed).toMatchObject({ ok: true, changed: true, artifact: { directClaim: { baseHead: 'abc123' } } });
+
+    expect(await useCase.execute('c1', 'T-1', { status: 'cancelled' }, ceo)).toEqual({
+      ok: false,
+      error: 'Cannot change the status of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { parentId: 'F-3' }, ceo)).toEqual({
+      ok: false,
+      error: 'Cannot change the parent of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+    expect(await useCase.execute('c1', 'T-1', { projectName: 'web' }, { kind: 'user', channel: 'web' })).toEqual({
+      ok: false,
+      error: 'Cannot change the project of T-1 while it holds project folder "shop": send it back to the Developer or undo it.',
+    });
+
+    const userReleasedStatus = await useCase.execute('c1', 'T-1', { status: 'cancelled' }, { kind: 'user', channel: 'web' });
+    expect(userReleasedStatus).toMatchObject({ ok: true, changed: true, artifact: { status: 'cancelled', directClaim: null } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([
+      { field: 'direct_claim', from: 'abc123', to: 'none' },
+      { field: 'status', from: 'backlog', to: 'cancelled' },
+    ]);
+
+    await useCase.execute('c1', 'T-1', { status: 'ready', directClaim: { baseHead: 'def456' } }, { kind: 'system' });
+    const userReleasedParent = await useCase.execute('c1', 'T-1', { parentId: 'F-3' }, { kind: 'user', channel: 'web' });
+    expect(userReleasedParent).toMatchObject({ ok: true, changed: true, artifact: { parentId: 'F-3', directClaim: null } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([
+      { field: 'direct_claim', from: 'def456', to: 'none' },
+      { field: 'parent', from: 'none', to: 'F-3' },
+    ]);
+
+    await useCase.execute('c1', 'T-1', { directClaim: { baseHead: 'ghi789' } }, { kind: 'system' });
+    const released = await useCase.execute('c1', 'T-1', { directClaim: null }, { kind: 'system' });
+    expect(released).toMatchObject({ ok: true, changed: true, artifact: { directClaim: null } });
+
+    const committed = await useCase.execute('c1', 'T-1', { directCommits: ['aaa111', 'bbb222', 'aaa111'] }, { kind: 'system' });
+    expect(committed).toMatchObject({ ok: true, changed: true, artifact: { directCommits: ['aaa111', 'bbb222'] } });
+    expect(store.artifactsOf().get('T-1')?.history.at(-1)?.changes).toEqual([{ field: 'direct_commits', from: 'none', to: 'aaa111, bbb222' }]);
+    expect(await useCase.execute('c1', 'T-1', { directCommits: [] }, { kind: 'system' })).toMatchObject({ ok: true, changed: true, artifact: { directCommits: [] } });
+  });
+
+  describe('standalone tasks and git records', () => {
+    const standaloneError = (id: string) => `${id} is a standalone task: it is worked directly on the project's default branch. Do not create or record a branch or pull request for it; commit on the default branch.`;
+
+    it.each([
+      ['a branch', { branch: 'feat/x' }],
+      ['a pull request', { pullRequests: [{ url: 'https://github.com/o/r/pull/9' }] }],
+    ] satisfies [string, ArtifactChanges][])('should refuse %s on a standalone task, for every actor', async (_name, changes) => {
+      const { useCase } = setup();
+
+      for (const actor of [ceo, { kind: 'user', channel: 'web' } as const, { kind: 'system' } as const]) {
+        expect(await useCase.execute('c1', 'T-3', changes, actor)).toEqual({ ok: false, error: standaloneError('T-3') });
+      }
+    });
+
+    it('should refuse a branch recorded in the same change that takes a task out of its feature', async () => {
+      const { useCase } = setup();
+
+      expect(await useCase.execute('c1', 'T-5', { parentId: null, branch: 'feat/x' }, ceo)).toEqual({ ok: false, error: standaloneError('T-5') });
+    });
+
+    it('should let a standalone task that already has a branch and a pull request clear the branch and update the pull request', async () => {
+      const { useCase, store } = setup();
+
+      const outcome = await useCase.execute('c1', 'T-8', { pullRequests: [{ url: pr, state: 'merged' }], branch: null }, ceo);
+
+      expect(outcome).toMatchObject({ ok: true, changed: true });
+      expect(store.artifactsOf().get('T-8')).toMatchObject({ branch: null, pullRequests: [{ url: pr, state: 'merged' }] });
+    });
+
+    it('should let a legacy standalone task that has a branch add a pull request', async () => {
+      const { useCase, store } = setup();
+
+      const outcome = await useCase.execute('c1', 'T-8', { pullRequests: [{ url: 'https://github.com/o/r/pull/9' }] }, ceo);
+
+      expect(outcome).toMatchObject({ ok: true, changed: true });
+      expect(store.artifactsOf().get('T-8')?.pullRequests).toHaveLength(2);
+    });
+
+    it('should let a legacy standalone task that has only a task folder record a branch and a pull request', async () => {
+      const { useCase, store, taskFolders } = setup();
+      taskFolders.existing.add(taskFolders.resolvePath('c1', 'T-3'));
+
+      const outcome = await useCase.execute('c1', 'T-3', { branch: 'feat/t-3', pullRequests: [{ url: 'https://github.com/o/r/pull/9' }] }, ceo);
+
+      expect(outcome).toMatchObject({ ok: true, changed: true });
+      expect(store.artifactsOf().get('T-3')).toMatchObject({ branch: 'feat/t-3', pullRequests: [{ url: 'https://github.com/o/r/pull/9' }] });
+    });
+
+    it('should let a standalone task that moves into a feature in the same change record a branch', async () => {
+      const { useCase, store } = setup();
+
+      expect(await useCase.execute('c1', 'T-3', { parentId: 'F-1', branch: 'feat/t-3' }, ceo)).toMatchObject({ ok: true, changed: true });
+      expect(store.artifactsOf().get('T-3')?.branch).toBe('feat/t-3');
+    });
+
+    it.each([
+      ['an agent', ceo],
+      ['the user', { kind: 'user', channel: 'web' } as const],
+      ['the system', { kind: 'system' } as const],
+    ])('should refuse %s a move while an agent holds the task', async (_name, actor) => {
+      const { useCase, store } = setup();
+      const held = { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'd-1', since: ARTIFACT_AT };
+      store.artifactsOf().set('T-3', buildArtifact({ id: 'T-3', assignee: held }));
+
+      expect(await useCase.execute('c1', 'T-3', { parentId: 'F-1' }, actor)).toEqual({ ok: false, error: 'T-3 is with Developer Agent, so it cannot move to another feature now: stop the agent first.' });
+      expect(store.artifactsOf().get('T-3')?.parentId).toBeNull();
+    });
+
+    it('should take a ready task out of its feature', async () => {
+      const { useCase, store } = setup();
+
+      expect(await useCase.execute('c1', 'T-5', { parentId: null }, ceo)).toMatchObject({ ok: true, changed: true });
+      expect(store.artifactsOf().get('T-5')?.parentId).toBeNull();
+    });
+
+    it.each([
+      ['a task under way', 'T-10', 'T-10 is in_progress: a task leaves its feature only while it is backlog or ready.'],
+      ['a task with a branch and pull requests', 'T-1', 'T-1 has a branch or pull requests, which belong to a task inside a feature, so it stays in its feature.'],
+    ])('should keep %s in its feature', async (_name, id, error) => {
+      const { useCase, store } = setup();
+
+      expect(await useCase.execute('c1', id, { parentId: null }, ceo)).toEqual({ ok: false, error });
+      expect(store.artifactsOf().get(id)?.parentId).not.toBeNull();
+    });
   });
 });

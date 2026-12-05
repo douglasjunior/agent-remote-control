@@ -14,7 +14,7 @@
 - A `user_message` that started a turn (no `delivery`) drops the closed delegations; open ones stay `working` while a turn runs and keep counting their steps, other agents count only the current turn. A message that joined the running turn (one with a `delivery`) ends nothing.
 - A `steered` entry gives the open delegation of the same `delegationId` its new `summary`.
 - A `finished`, `failed` or `cancelled` entry closes the delegation with the same `delegationId`; a cancelled agent is `idle` and its handoff row reads "Stopped", whatever turn runs later. A delegation still open when no turn runs counts as stopped.
-- The members are `working`, `waiting` (the asker of the `openQuestion`, by `askerRole`, whatever entries follow it), `done`, `failed` or `idle`, with the CEO's `summary`, project, start time, duration, step count and last action.
+- The members are `working`, `waiting` (the asker of the first of the `openQuestions`, by `askerRole`, whatever entries follow it), `done`, `failed` or `idle`, with the CEO's `summary`, project, start time, duration, step count and last action.
 - The CEO is `idle`, not `working`, while a delegate works or another agent has an open question. Roles the turn did not involve stay `idle`.
 
 ## Squad panel
@@ -34,7 +34,7 @@ Selecting a station or clicking an agent name in the feed sets the focus in `Con
 
 - `ConversationView` places the chat column (centered, max 680 px) and the 420 px panel side by side. Below 820 px of viewport (`COMPACT_QUERY`) it shows one section at a time, chosen by the route: the chat header, `ConversationNav` with `Chat | Tasks | Squad` across the width, then the section. The chat and the squad stay mounted and `hidden` while another section shows.
 - The Squad link carries the number of working agents, the attention dot (`squadNeedsAttention`) while another section shows, and the squad status in its name while the squad is live or needs the user ("Squad, 1 working · needs your answer").
-- Side by side, the squad has no link: `/c/:conversationId/squad` opens the panel and replaces the route with the chat. An `IconButton` in the chat header collapses and restores the panel (`PanelRightClose`/`PanelRightOpen`, `aria-expanded`, `aria-controls="squad-panel"`, label "Hide squad panel" or "Show squad panel"). The collapsed `aside` stays mounted and `hidden`, so the panel keeps its state; the choice is kept by `useStoredFlag` under `arc.squadPanelOpen`, default open.
+- Side by side, the squad has no link: `/c/:conversationId/squad` opens the panel and replaces the route with the chat. An `IconButton` in the app top bar (through `HeaderActions`, last, after the preview toggle) collapses and restores the panel (`PanelRightClose`/`PanelRightOpen`, `aria-expanded`, `aria-controls="squad-panel"`, label "Hide squad panel" or "Show squad panel"). The collapsed `aside` stays mounted and `hidden`, so the panel keeps its state; the choice is kept by `useStoredFlag` under `arc.squadPanelOpen`, default open.
 - While collapsed, a dot on the toggle and the squad status in its label (`squadNeedsAttention`) show an agent waiting for the user or stopped work. The narrow layout has no toggle.
 
 ## Recap and presence

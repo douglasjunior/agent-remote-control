@@ -8,6 +8,8 @@ import { artifactDetailSchema, artifactSummarySchema } from './artifact.js';
 import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
+import { pendingQuestionSchema } from './pending-question.js';
+import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
@@ -28,6 +30,15 @@ export type InterruptedWork = z.infer<typeof interruptedWorkSchema>;
  * history only replaces an entry in place or appends one.
  */
 const entryPositionSchema = z.number().int().min(0);
+
+const previewStateBase = z.object({
+  type: z.literal('preview.state'),
+  project: z.string(),
+  task: previewTaskSchema.optional(),
+  mode: previewModeSchema,
+  revision: z.number().int().nonnegative(),
+  configured: z.boolean(),
+});
 
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.ok') }),
@@ -104,6 +115,43 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agents.list'), agents: z.array(agentOptionSchema) }),
   /** The project folders of the workspace, the values an artifact's project takes. */
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
+  /** Answers the requester of `project.create`; `setupError` is the end of the output of the setup command when it failed and the project exists anyway. */
+  z.discriminatedUnion('ok', [
+    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(true), project: z.string(), setupError: z.string().optional() }),
+    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+  ]),
+  /**
+   * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
+   * change. `task` is set for the folder of a task. `configured` tells whether the project has recorded the command this
+   * `mode` needs (the dev command, or the build command). A `stopped` preview says why in `reason`; while `starting`, `phase` is the step running; a `running` dev preview
+   * has a `proxyPort`; a bundled one has none, since its page is served through the preview connection, and counts its
+   * builds in `revision`. A `failed` preview carries the `phase` that failed, its `error` and the end of
+   * the step's output in `logs`, which `logsCut` marks as shortened.
+   */
+  z.discriminatedUnion('status', [
+    previewStateBase.extend({ status: z.literal('stopped'), reason: previewStopReasonSchema }),
+    previewStateBase.extend({ status: z.literal('starting'), phase: previewPhaseSchema }),
+    previewStateBase.extend({ status: z.literal('running'), proxyPort: z.number().int().positive().optional() }),
+    previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), logs: z.array(z.string()), logsCut: z.boolean() }),
+  ]),
+  /** The commands of a project changed: panels showing a preview of it (its folder or a task folder) open it again. */
+  z.object({ type: z.literal('preview.commands'), project: z.string() }),
+  /** Answers `preview.ticket` with the proxy port and a single-use ticket for the requesting connection. */
+  z.object({
+    type: z.literal('preview.ticket'),
+    project: z.string(),
+    task: previewTaskSchema.optional(),
+    port: z.number().int().positive(),
+    ticket: z.string().min(1),
+  }),
+  /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
+  z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string() }),
+  /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
+  z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
+  /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */
+  z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema }),
+  /** Sent when the server wants open panels showing this preview target to reload their page. */
+  z.object({ type: z.literal('preview.reload'), project: z.string().min(1), task: previewTaskSchema.optional() }),
   /** Every skill the agents read, built-in and the user's own. */
   z.object({ type: z.literal('skills.list'), skills: z.array(skillSummarySchema) }),
   /** Answers `skill.get`; `skill` is `null` when no skill has that name. */
@@ -138,6 +186,17 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(true), botName: z.string(), guildName: z.string().optional() }),
     z.object({ type: z.literal('settings.discord.test.result'), ok: z.literal(false), error: z.string() }),
   ]),
+  /** Answers `questions.pending`, oldest first. */
+  z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
+  /** Answers `remote.link.get`: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
+  z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
+  /** Answers `push.key`; the key is empty while push is off, since the host sends nothing then. */
+  z.object({ type: z.literal('push.key'), enabled: z.boolean(), publicKey: z.string() }),
+  /** Answers the requester of `push.subscribe` and `push.unsubscribe`. */
+  z.discriminatedUnion('ok', [
+    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(true) }),
+    z.object({ type: z.literal('push.result'), requestId: z.string(), ok: z.literal(false), error: z.string() }),
+  ]),
   z.object({
     type: z.literal('quota.report'),
     reports: z.array(agentQuotaReportSchema).readonly(),
@@ -170,6 +229,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   /** Every squad, by name, answering `squads.list` and broadcast to every connection after a change. */
   z.object({ type: z.literal('squads'), squads: z.array(squadSchema) }),
+  /** Sent when `question.answer` targets a question that is no longer the open one. */
+  z.object({
+    type: z.literal('question.rejected'),
+    conversationId: z.string(),
+    questionId: z.string(),
+    message: z.string(),
+  }),
   z.object({
     type: z.literal('error'),
     message: z.string(),

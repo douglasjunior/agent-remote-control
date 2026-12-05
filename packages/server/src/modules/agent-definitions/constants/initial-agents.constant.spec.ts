@@ -127,17 +127,22 @@ describe('initial-agents.constant', () => {
       expect(INITIAL_AGENT_DEFINITIONS.filter(def => def.delegation.asksUser).map(def => def.role)).toEqual(['PRODUCT_OWNER', 'UX_DESIGNER', 'TECH_LEAD', 'IT_SUPPORT']);
     });
 
-    it('should design in or out of a project as a writer, since the prototype changes the project folder', () => {
+    it('should work in the task folder the developer, the reviewer and the tester share', () => {
+      expect(['DEVELOPER', 'CODE_REVIEWER', 'QA'].map(role => definitionOf(role).delegation.worktree)).toEqual(['task', 'task', 'task']);
+      expect(definitionOf('GIT_OPS').delegation.worktree).toBeUndefined();
+    });
+
+    it('should design read-only in or out of a project, delivering specification only on the board', () => {
       const designer = definitionOf('UX_DESIGNER');
 
-      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design' });
+      expect(designer.delegation).toEqual({ project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'design' });
       expect(designer.artifacts).toEqual({
         scope: 'tree',
         sections: ['ux_design', 'flows', 'acceptance_criteria', 'open_questions', 'pending_decisions'],
         fields: ['refinement'],
       });
       expect(designer.description).toContain('after its business refinement and before its technical planning');
-      expect(designer.description).toContain('never merged');
+      expect(designer.description).toContain('writes no code and changes no files in the project');
     });
 
     it('should let the CEO delegate to the IT support agent only on the user\'s decision, with no board and no project required', () => {
@@ -265,11 +270,11 @@ describe('initial-agents.constant', () => {
       expect(description).toContain('merges pull requests');
     });
 
-    it('should describe CODE_REVIEWER as reviewing the work of a task without running the project', () => {
+    it('should describe CODE_REVIEWER as reviewing the work of a task and running its checks in the task folder', () => {
       const description = definitionOf('CODE_REVIEWER').description;
 
       expect(description).toContain('its open pull request, or its branch reviewed locally when there is none');
-      expect(description).toContain('never runs the project or its tests');
+      expect(description).toContain('where it runs the project\'s tests and builds, and it reads the results of the pull request pipeline');
     });
 
     it('should tell the CEO the verdicts each pipeline agent answers with', () => {

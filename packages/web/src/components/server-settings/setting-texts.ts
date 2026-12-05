@@ -55,6 +55,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
     description: 'How many files a message from the web may attach, up to 100.',
     unit: 'files',
   },
+  PUSH_ENABLED: {
+    label: 'Push notifications',
+    description: 'Send a notification to the devices that subscribed when an agent asks you a question or a turn ends. Turning it off sends nothing.',
+  },
   REMOTE_ENABLED: {
     label: 'Remote access',
     description: 'Reach this server from anywhere through the signaling server below. Turning it off drops the remote browsers.',
@@ -70,6 +74,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
   QUESTION_TIMEOUT_MS: {
     label: 'Question timeout',
     description: 'How long a question waits for you before its recommended answer is taken. 0 waits for good.',
+  },
+  PREVIEW_IDLE_TIMEOUT_MS: {
+    label: 'Preview idle timeout',
+    description: 'How long a project preview keeps running once nobody has it open. 0 keeps it until you stop it.',
   },
   LOG_RETENTION_DAYS: { label: 'Log retention', description: 'How long the log files are kept.', unit: 'days' },
   AGENT_AUTH_ENABLED: {
@@ -116,6 +124,10 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
     label: 'Result limit',
     description: 'The longest result that reaches the CEO whole once its task moved on. 0 turns the cut off.',
     unit: 'characters',
+  },
+  PARALLEL_DEVELOPERS: {
+    label: 'Several developers at once',
+    description: 'Lets the CEO run a developer on each of several tasks at the same time, every one in its own task folder. Each extra developer costs tokens and can conflict with the others when it merges, so it is off by default.',
   },
   STT_PROVIDER: {
     label: 'Provider',

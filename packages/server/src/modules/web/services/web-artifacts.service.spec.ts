@@ -1,7 +1,9 @@
 import { expect, it, rs } from '@rstest/core';
 
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 import { FakeConversationStore } from '../testing/fake-conversation-store.js';
 
@@ -28,7 +30,7 @@ function setup() {
       }),
     ],
   });
-  const service = new WebArtifactsService(artifacts.service, store, registry);
+  const service = new WebArtifactsService(artifacts.service, store, registry, new TaskFlowService(new StubTaskFoldersPort()));
   return { service, artifacts, store, observer };
 }
 
@@ -46,6 +48,16 @@ describe('WebArtifactsService', () => {
     expect(listed[1]?.pullRequests).toEqual([{ url: 'https://x/pull/1', repository: 'repositories/api', state: 'merged', addedAt: '2026-01-01T00:00:00.000Z' }]);
     expect(listed[0]).toMatchObject({ projectName: null, projectNames: ['shop'] });
     expect(listed[1]).toMatchObject({ projectName: 'shop', projectNames: ['shop'] });
+  });
+
+  it('should send how each task runs: a standalone task with a project is a direct change, the rest are full', async () => {
+    const { service } = setup();
+
+    await service.create('web-1', 'r1', { type: 'task', title: 'Fix typo', projectName: 'shop', refinements: {} });
+
+    const flows = Object.fromEntries((await service.list('web-1')).map(artifact => [artifact.id, artifact.flow]));
+    expect(flows).toEqual({ 'F-1': 'full', 'T-1': 'full', 'T-2': 'direct' });
+    expect(await service.detail('web-1', 'T-2')).toMatchObject({ flow: 'direct' });
   });
 
   it('should read the detail of an artifact, or nothing for an unknown one', async () => {
@@ -120,5 +132,29 @@ describe('WebArtifactsService', () => {
     rs.useRealTimers();
 
     expect(observer.sent).toEqual([]);
+  });
+
+  it('should keep directClaim and directCommits out of summary and detail', async () => {
+    const { service, artifacts } = setup();
+
+    const created = await service.create('web-1', 'r1', {
+      type: 'task',
+      title: 'Color tweak',
+      projectName: 'shop',
+      refinements: {},
+    });
+    expect(created).toEqual({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r1', ok: true, id: 'T-2' });
+    await artifacts.service.update('web-1', 'T-2', { directClaim: { baseHead: 'h0' }, directCommits: ['abc1234'] }, { kind: 'system' });
+
+    const listed = await service.list('web-1');
+    const summaryItem = listed.find(item => item.id === 'T-2');
+    expect(summaryItem).toMatchObject({ id: 'T-2', projectName: 'shop', parentId: null });
+    expect(summaryItem).not.toHaveProperty('directCommits');
+    expect(summaryItem).not.toHaveProperty('directClaim');
+
+    const detailed = await service.detail('web-1', 'T-2');
+    expect(detailed).toMatchObject({ id: 'T-2', projectName: 'shop', parentId: null });
+    expect(detailed).not.toHaveProperty('directCommits');
+    expect(detailed).not.toHaveProperty('directBaseHead');
   });
 });

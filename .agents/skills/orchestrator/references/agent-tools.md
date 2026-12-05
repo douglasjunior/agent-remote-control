@@ -28,12 +28,16 @@ tool, a schema or the instructions.
 | `skill_read` | every role | `names` (required) |
 | `skill_list` | `writesSkills` | none |
 | `skill_write` | `writesSkills` | `name`, `description`, `roles` (enum of the registry roles) and `content`, all required |
+| `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`); returns the folder name, template description and `AGENTS.md` reminder |
+| `project_set_commands` | `projects.setCommands` (CEO, GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` (required), `setup_command`, `dev_command`, `build_command`, `output_dir`, `working_dir` (`"none"` clears; `"."` clears `working_dir`) |
+| `preview_show` | `projects.showPreview` (CEO) | `project` or `task` (exactly one required); starts the dev preview, waits until running or failed, and emits `preview.focus`; a project without a dev command fails with the instruction to read its manifest, lockfile and README, record the commands with `project_set_commands` and call `preview_show` again |
+| `task_undo` | `undo` (CEO) | `task` (required); restores a task that holds a direct-change claim or recorded direct-change commits under an atomic project claim (stashes uncommitted changes if dirty, reverts `directCommits` newest first after default branch / ancestor / no-merge checks, drops stash on success or pops it on failure, releases `directClaim`) and marks it `cancelled` |
 
-With the built-in roles: the CEO gets all eight, its update with `title`, `status`, `parent`, `project`, `depends_on`,
+With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, `project_set_commands`, `preview_show` and `task_undo`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
 every refinement, `sections` (`overview`) and `note`; the developer gets `artifact_list`, `artifact_read`,
-`artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment` and
-`skill_read`; the code reviewer the same five, its update with `sections` (`review_findings`) and `note` only; IT
-support gets no `artifact_update`.
+`artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment`,
+`skill_read` and `project_set_commands`; the code reviewer the first five; GIT_OPS gets `artifact_list`, `artifact_read`, `artifact_update`, `artifact_comment`, `skill_read`, `project_create` and `project_set_commands`; IT
+support gets `artifact_list`, `artifact_read`, `artifact_comment`, `skill_read` and `project_set_commands`.
 
 ## Results
 

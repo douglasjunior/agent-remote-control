@@ -5,18 +5,22 @@ response footer and each turn outcome.
 
 ## Agent questions
 
-- **`formatQuestion(prompt)`**: the agent's free text (only on the first question), followed by
-  `❓ **Question <n>/<total>** · <roleName> (\`<project>\`)`, the question text in bold, the `rationale` in italics after
-  "Why it matters:", the numbered options (`**1.** ...`) with the recommended one marked `_(recommended)_`, and a `-#`
-  line explaining that one answers with the number or with other text and that `/cancel` interrupts everything. While
-  the timeout is enabled it adds `-# ⏱️ Without a reply <t:<unix>:R>, ...` with a Discord relative timestamp. With other
-  agents in the queue, it appends `-# ⏳ <n> more agent(s) waiting for answers after this one.`
+- **`formatQuestions(prompts)`**: every open question of a round in one message: the agent's free text once, then for
+  each question `❓ **Question <n>/<total>** · <roleName> (\`<project>\`)`, the question text in bold, the `rationale` in
+  italics after "Why it matters:" and the numbered options (`**1.** ...`) with the recommended one marked
+  `_(recommended)_`; then once a `-#` line explaining that one answers with the number or with other text and that
+  `/cancel` interrupts everything, for several questions a `-#` line explaining that a reply starting with the question
+  number and a colon (`2: 1`) answers that question and any other reply the first open one, and, while the timeout is
+  enabled, `-# ⏱️ Without a reply <t:<unix>:R>, ...` (one timeout for the round) with a Discord relative timestamp. With
+  other agents in the queue, it appends `-# ⏳ <n> more agent(s) waiting for answers after this one.`
+- **`formatAnswerRecorded(answered, remaining)`**: `✅ Answer to question <n> recorded. Still open: <numbers>.`
 - **`formatInvalidAnswer(prompt)`**: `⚠️ Invalid option. Reply with a number from 1 to <N> or type another answer.`
-  followed by the question, without the agent's free text.
+  followed by that question, without the agent's free text.
+- **`formatAnswerAlreadyGiven()`**: `⚠️ That question was already answered.`
 - **`formatAnswersSent(asker)`**: `✅ Answers sent to **<roleName>** (\`<project>\`).`
-- **`formatQuestionTimedOut(event)`**:
-  `⏱️ **No reply in <n> min** · <roleName> (\`<project>\`) — assumed the recommended answer **<n>. <option>**`, or
-  `no answer assumed, the agent decides how to proceed`, plus the question in a `-#` line.
+- **`formatQuestionTimedOut(event)`**: `⏱️ **No reply in <n> min** · <roleName> (\`<project>\`)` and one line per
+  question the timeout answered: `<n>. <question> → assumed **<option number>. <option>**` or
+  `no answer assumed, the agent decides how to proceed`.
 
 ## Activities
 

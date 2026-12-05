@@ -1,12 +1,22 @@
 import { describe, expect, it } from '@rstest/core';
 
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
+import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 import { RunAgentRequestsUseCase } from '../use-cases/run-agent-requests.use-case.js';
 import { RunAgentToolUseCase } from '../use-cases/run-agent-tool.use-case.js';
+import { UndoDirectChangeUseCase } from '../use-cases/undo-direct-change.use-case.js';
 
 import { AgentRequestParserService } from './agent-request-parser.service.js';
 import { AgentToolCatalogService } from './agent-tool-catalog.service.js';
@@ -15,13 +25,33 @@ import { AgentToolSessionsService } from './agent-tool-sessions.service.js';
 import { AgentToolsConfigService } from './agent-tools-config.service.js';
 import { AgentToolsService } from './agent-tools.service.js';
 import { ArtifactPromptFormatterService } from './artifact-prompt-formatter.service.js';
+import { ConversationRuntimeService } from './conversation-runtime.service.js';
 
 
 function setup() {
   const registry = new AgentRegistryService();
   const skills = new StubAgentSkillsPort();
   const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService());
-  const requests = new RunAgentRequestsUseCase(createArtifactsService({ conversationId: 'c1' }).service, registry, new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort(['my-app']);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const previewKit = createPreviewKit(['my-app']);
+  const artifacts = createArtifactsService({ conversationId: 'c1' }).service;
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
+  const projectGit = new StubProjectGitPort();
+  const requests = new RunAgentRequestsUseCase(
+    artifacts,
+    registry,
+    new ArtifactPromptFormatterService(),
+    skills,
+    new AgentRequestParserService(),
+    projects,
+    projectSettings,
+    workspace,
+    previewKit.show,
+    new UndoDirectChangeUseCase(artifacts, projectGit, runtime),
+    new TaskFlowService(new StubTaskFoldersPort()),
+  );
   const service = new AgentToolsService(
     toolSessions,
     new AgentToolCatalogService(registry, skills),

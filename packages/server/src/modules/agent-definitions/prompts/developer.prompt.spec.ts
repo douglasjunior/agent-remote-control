@@ -19,13 +19,13 @@ describe('developer.prompt', () => {
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('The task opens your prompt in a `[DELEGATED_ARTIFACT]` block');
   });
 
-  it('should make the notes it records part of the deliverable for the reviewer and the tester', () => {
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain('a reviewer with no memory of this session judges the branch against the task, and a tester runs it');
+  it('should make the notes it records part of the deliverable for whoever inspects or tests later', () => {
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain('Anyone inspecting or testing your work later starts from what you record on the task');
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('those notes are part of the deliverable');
   });
 
   it('should fix the findings of the review or the test report when the task comes back', () => {
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain('fix the findings in its `review_findings` or `test_report` section');
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain('fix findings in `review_findings` or `test_report`');
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('append what you fixed and how (`mode="append"`)');
   });
 
@@ -74,20 +74,20 @@ describe('developer.prompt', () => {
   });
 
   describe('git', () => {
-    it('should work on the branch of the task, naming a new one after the project convention', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('work on the branch of the task');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`<type>/<task id>-<short-slug>`');
+    it('should work in the task folder on the branch already checked out, creating and switching none', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('You work in the task folder: a git worktree of each repository the task touches, at the same relative path as in the project, with the branch of the task already checked out');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('create no branch, never check another one out');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('The clones in the project folder are not yours; do not change them.');
     });
 
-    it('should work in each git repository of its project the task needs, with a pull request recorded for each', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Your project folder may hold several git repositories (nested clones): work in whichever the task needs. In each, work on the branch of the task');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('the same name in every repository');
+    it('should work in each git repository of its folder the task needs, with a pull request recorded for each', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('In each repository with a remote, push the branch of the task and open its pull request');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('recording each with its `repository`');
     });
 
-    it('should answer INCOMPLETE when the named base branch is missing instead of creating it', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A named base the repository lacks (a feature branch) is created by whoever the workflow says, not by you: answer `INCOMPLETE` naming that step.');
+    it('should answer INCOMPLETE naming a repository the task needs that its folder lacks, and work in the project folder of a project without a repository', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A repository the task needs that is not in your folder: answer `INCOMPLETE` naming it.');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A project that is not a git repository has no task folder and you work in its folder itself.');
     });
 
     it('should commit in atomic commits that follow the project convention, keeping secrets out', () => {
@@ -119,10 +119,10 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('A pull request that cannot be opened (no hosting provider, no tooling for it) does not make the work incomplete');
     });
 
-    it('should start the answer with DONE or INCOMPLETE on a line of its own', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('starting with the verdict on a line of its own');
-      expect(DEVELOPER_SYSTEM_PROMPT).toMatch(/starting with the verdict on a line of its own, written exactly as shown (here|above), in English whatever the language of the rest/);
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, pushed when there is a remote, and its checks passed.');
+    it('should start the answer with DONE, TOO_BIG or INCOMPLETE on a line of its own', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Start your answer with the verdict on a line of its own, written exactly as shown here, in English whatever the language of the rest');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, its checks passed, and any required push is done.');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`TOO_BIG` (Direct Change only)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`INCOMPLETE`: only when something outside your reach stops you');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('work you can still do yourself is not a reason to stop');
     });
@@ -146,11 +146,21 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
     });
 
-    it('should carry the checks, the push and the record with the verdict words', () => {
-      expect(DEVELOPER_REENTRY_NOTE).toContain('finish it in this turn on its branch, then push and update its pull request, stopping early only for a blocker outside your reach');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Run the checks of the files you change while you work, and the full checks of the affected packages before the verdict; the commands are in the `Checks:` line of the notes.');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Record the branch, the pull request and the implementation notes on the task');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE or INCOMPLETE');
+    it('should carry the Full Flow and Direct Change rules with the verdict words', () => {
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Full Flow (`Flow: full`, task inside a feature): finish on its branch in the task folder');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Direct Change (`Flow: direct change`, standalone task): work directly in the project folder on its default branch');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('run scoped checks while working and full checks of affected packages before the verdict (commands in `Checks:`)');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task in the same final response as your answer');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
+    });
+
+    it('should include the Direct Change section in the system prompt', () => {
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Direct Change (Standalone Task)');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('revert your own edits so `git status` is clean, and answer `TOO_BIG`');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('commit on the current branch with a message that names the task id');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Never leave uncommitted changes');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('A standalone task never has a branch or pull request, so record none on the task either (the board refuses them).');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('without creating or recording a branch or pull request');
     });
   });
 
@@ -167,14 +177,14 @@ describe('developer.prompt', () => {
     });
 
     it('should record the branch, the pull request and the notes with artifact_update before the answer', () => {
-      expect(prompt).toContain('1. Record the work on the task with `artifact_update` before you answer: the branch, the pull request');
+      expect(prompt).toContain('Record on the task with `artifact_update` before you answer: the branch, the pull request');
       expect(prompt).toContain('the `implementation_notes` section. The notes say what you changed and why');
       expect(prompt).toContain('append what you fixed and how rather than replacing the notes');
       expect(prompt).not.toContain('<artifact_');
     });
 
-    it('should open the answer with the verdict that follows the record', () => {
-      expect(prompt).toContain('2. Then write your answer to the coordinator, starting with the verdict on a line of its own, written exactly as shown here, in English');
+    it('should open the answer with the verdict in the Finishing section', () => {
+      expect(prompt).toContain('### Finishing\nStart your answer with the verdict on a line of its own, written exactly as shown here, in English');
       expect(prompt).toContain('`DONE`: everything the task asks is committed');
     });
 
@@ -187,9 +197,9 @@ describe('developer.prompt', () => {
 
     it('should name the tools in the re-entry note with the verdict words', () => {
       expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('on the task with `artifact_update`, then write your answer');
-      expect(note).toContain('the commands are in the `Checks:` line of the notes');
-      expect(note).toContain('written exactly as shown, in English: DONE or INCOMPLETE');
+      expect(note).toContain('Record your work on the task with `artifact_update`, then write your answer');
+      expect(note).toContain('(commands in `Checks:`)');
+      expect(note).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
       expect(note).not.toContain('<skill_read');
     });
   });

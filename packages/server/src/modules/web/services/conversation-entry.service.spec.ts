@@ -246,22 +246,39 @@ describe('ConversationEntryService', () => {
     });
   });
 
-  describe('submission', () => {
-    it('should show the next question of the same request', () => {
-      expect(entries.submission({ kind: 'next', prompt }).map(entry => entry.type)).toEqual(['question']);
+  describe('questionAnswer', () => {
+    it('should record the option picked and mark an answer the timeout assumed', () => {
+      const question = { text: 'Which?', options: ['a', 'b'] };
+
+      expect(entries.questionAnswer({ question, number: 1, answer: 'b', optionNumber: 2 })).toEqual({ text: 'b', optionNumber: 2 });
+      expect(entries.questionAnswer({ question, number: 1, answer: 'b', optionNumber: 2, timedOut: true })).toEqual({ text: 'b', optionNumber: 2, assumed: true });
     });
 
-    it('should warn and repeat the question after an invalid option', () => {
-      const [warning, repeated] = entries.submission({ kind: 'invalid', prompt });
+    it('should keep the files sent with a written answer', () => {
+      const file = { path: 'u/a.png', name: 'a.png' };
+
+      expect(entries.questionAnswer({ question: { text: 'Which?', options: [] }, number: 1, answer: 'see' }, [file])).toEqual({ text: 'see', attachments: [file] });
+    });
+  });
+
+  describe('submission', () => {
+    it('should add nothing while questions of the round remain open', () => {
+      expect(entries.submission({ kind: 'recorded', answered: { question: prompt.question, number: 1, answer: 'a' }, remaining: [prompt] })).toEqual([]);
+    });
+
+    it('should warn after an invalid option, leaving the card as it is', () => {
+      const [warning, ...rest] = entries.submission({ kind: 'invalid', prompt });
 
       expect(warning).toMatchObject({ type: 'notice', level: 'warning', text: expect.stringContaining('1 to 2') });
-      expect(repeated).toMatchObject({ type: 'question' });
+      expect(rest).toEqual([]);
     });
 
-    it('should confirm the answers and hand over to the next asker, if any', () => {
-      expect(entries.submission({ kind: 'answered', asker, next: prompt }).map(entry => entry.type)).toEqual(['notice', 'question']);
-      expect(entries.submission({ kind: 'answered', asker })[0]).toMatchObject({ text: 'Answers sent to Developer (app).' });
-      expect(entries.submission({ kind: 'answered', asker: { ...asker, projectName: null } })[0]).toMatchObject({
+    it('should confirm the answers and open the round of the next asker, if any', () => {
+      const answered = { question: prompt.question, number: 1, answer: 'a' };
+
+      expect(entries.submission({ kind: 'answered', asker, answered, next: [prompt, prompt] }).map(entry => entry.type)).toEqual(['notice', 'question', 'question']);
+      expect(entries.submission({ kind: 'answered', asker, answered })[0]).toMatchObject({ text: 'Answers sent to Developer (app).' });
+      expect(entries.submission({ kind: 'answered', asker: { ...asker, projectName: null }, answered })[0]).toMatchObject({
         text: 'Answers sent to Developer.',
       });
     });

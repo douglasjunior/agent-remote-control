@@ -1,10 +1,27 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 
-import type { ConnectionStatus, ConnectionTransport, IServerConnection } from '../connection/server-connection.js';
+import type { ConnectionStatus, ConnectionTransport, IPreviewChannel, IServerConnection, PreviewChannelHandlers } from '../connection/server-connection.js';
 
+
+/** A preview channel a spec drives: `handlers` are what the host side would call, `sent` the frames the page sent. */
+export class FakePreviewChannel implements IPreviewChannel {
+  readonly sent: Uint8Array[] = [];
+  closed = false;
+
+  constructor(readonly handlers: PreviewChannelHandlers) {}
+
+  send(frame: Uint8Array): void {
+    this.sent.push(frame);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
 
 export class FakeServerConnection implements IServerConnection {
+  readonly previewChannels: FakePreviewChannel[] = [];
   readonly sent: ClientCommand[] = [];
   connectCalls = 0;
   disconnectCalls = 0;
@@ -48,6 +65,12 @@ export class FakeServerConnection implements IServerConnection {
   onTransport(listener: (transport: ConnectionTransport) => void): () => void {
     this.transportListeners.add(listener);
     return () => this.transportListeners.delete(listener);
+  }
+
+  openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
+    const channel = new FakePreviewChannel(handlers);
+    this.previewChannels.push(channel);
+    return channel;
   }
 
   emitEvent(event: ServerEvent): void {

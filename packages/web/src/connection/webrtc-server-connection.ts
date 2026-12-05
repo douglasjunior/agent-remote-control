@@ -1,5 +1,6 @@
 import { FrameAssembler, toFrames } from '@agent-remote-control/protocol/data-channel-frames';
 import { sdpFingerprint } from '@agent-remote-control/protocol/fingerprint';
+import { PREVIEW_CHANNEL_LABEL } from '@agent-remote-control/protocol/preview-frames';
 import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-version';
 import { sessionProof } from '@agent-remote-control/protocol/session-proof';
 import {
@@ -14,6 +15,7 @@ import {
 import type { AccessTokenStore } from './access-token-store.js';
 import { ChannelServerConnection, type ChannelCloseReason, type ChannelHandlers, type ServerChannel } from './channel-server-connection.js';
 import type { RemoteLink } from './remote-link.js';
+import type { IPreviewChannel, PreviewChannelHandlers } from './server-connection.js';
 
 
 /** A page of a conversation history arrives as one event, so a message from the host may be large. */
@@ -33,17 +35,51 @@ const DIRECT_TIMEOUT_MS = 8_000;
  */
 export class WebRtcServerConnection extends ChannelServerConnection {
   private relay = false;
+  private activeChannel: PeerChannel | null = null;
 
   constructor(tokens: AccessTokenStore, private readonly link: RemoteLink) {
     super(tokens, 'webrtc');
   }
 
   protected openChannel(token: string, handlers: ChannelHandlers): ServerChannel {
-    return new PeerChannel(this.link, token, this.relay, () => {
+    const channel = new PeerChannel(this.link, token, this.relay, () => {
       this.relay = true;
-    }, handlers);
+    }, {
+      ...handlers,
+      onClose: (reason) => {
+        if (this.activeChannel === channel) {
+          this.activeChannel = null;
+        }
+        handlers.onClose(reason);
+      },
+    });
+    this.activeChannel = channel;
+    return {
+      send: text => channel.send(text),
+      close: () => {
+        if (this.activeChannel === channel) {
+          this.activeChannel = null;
+        }
+        channel.close();
+      },
+    };
+  }
+
+  /**
+   * Opens an `arc-preview` data channel on the active peer connection so previews share the authenticated session
+   * without a second WebRTC negotiation.
+   */
+  openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
+    if (!this.activeChannel) {
+      queueMicrotask(() => handlers.onClose('closed'));
+      return { send: () => undefined, close: () => undefined };
+    }
+    return this.activeChannel.openPreviewChannel(handlers);
   }
 }
+
+/** What the selected candidate pair says about the path: through a relay, direct, or something the page cannot tell. */
+export type PathKind = 'relay' | 'direct' | 'unknown';
 
 /** The servers without their TURN URLs. */
 function withoutRelay(servers: IceServer[]): IceServer[] {
@@ -86,6 +122,53 @@ class PeerChannel implements ServerChannel {
 
   send(text: string): void {
     toFrames(text).forEach(frame => this.dataChannel?.send(frame));
+  }
+
+  openPreviewChannel(handlers: PreviewChannelHandlers): IPreviewChannel {
+    const peer = this.peer;
+    if (!peer || this.ended) {
+      queueMicrotask(() => handlers.onClose('closed'));
+      return { send: () => undefined, close: () => undefined };
+    }
+    const channel = peer.createDataChannel(PREVIEW_CHANNEL_LABEL);
+    channel.binaryType = 'arraybuffer';
+    let closed = false;
+    const finish = () => {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      handlers.onClose('closed');
+    };
+    channel.onopen = () => {
+      if (closed) {
+        return;
+      }
+      handlers.onOpen();
+      void peer.getStats().then((stats) => {
+        if (!closed) {
+          handlers.onPath(classifyPath(stats));
+        }
+      });
+    };
+    channel.onmessage = (message) => {
+      if (message.data instanceof ArrayBuffer) {
+        handlers.onFrame(message.data);
+      }
+    };
+    channel.onclose = finish;
+    channel.onerror = finish;
+    return {
+      send: (bytes) => {
+        if (channel.readyState === 'open') {
+          channel.send(bytes as Uint8Array<ArrayBuffer>);
+        }
+      },
+      close: () => {
+        closed = true;
+        channel.close();
+      },
+    };
   }
 
   close(): void {
@@ -159,6 +242,7 @@ class PeerChannel implements ServerChannel {
     }
     const peer = new RTCPeerConnection({ iceServers: this.relay ? iceServers : withoutRelay(iceServers), certificates: [this.certificate!] });
     const channel = peer.createDataChannel(DATA_CHANNEL_LABEL);
+    channel.binaryType = 'arraybuffer';
     this.peer = peer;
     this.dataChannel = channel;
     peer.onicecandidate = ({ candidate }) => {
@@ -232,11 +316,8 @@ class PeerChannel implements ServerChannel {
 
   /** A relayed candidate on either end of the selected pair means a TURN server carries the traffic. */
   private async reportTransport(peer: RTCPeerConnection): Promise<void> {
-    const stats = await peer.getStats();
-    const pair = selectedCandidatePair(stats);
-    const relayed = [pair?.localCandidateId, pair?.remoteCandidateId]
-      .some(id => id !== undefined && (stats.get(id) as { candidateType?: string } | undefined)?.candidateType === 'relay');
-    this.handlers.onTransport(relayed ? 'turn' : 'webrtc');
+    const path = classifyPath(await peer.getStats());
+    this.handlers.onTransport(path === 'relay' ? 'turn' : 'webrtc');
   }
 
   private signal(signal: ClientSignal): void {
@@ -267,6 +348,22 @@ class PeerChannel implements ServerChannel {
 }
 
 type CandidatePair = { readonly localCandidateId?: string; readonly remoteCandidateId?: string };
+type CandidateStats = { readonly candidateType?: string; readonly address?: string; readonly ip?: string };
+
+/**
+ * `relay` when either end of the selected pair is a relayed candidate. A `prflx` candidate with no address, and no
+ * `relay` on either end, is `unknown`: Docker's port forwarding gave exactly that pair for a relayed connection, which
+ * `host` and `srflx` pairs never do, so the page does not call it direct before something measures it.
+ */
+export function classifyPath(stats: RTCStatsReport): PathKind {
+  const pair = selectedCandidatePair(stats);
+  const candidates = [pair?.localCandidateId, pair?.remoteCandidateId]
+    .map(id => (id === undefined ? undefined : stats.get(id) as CandidateStats | undefined));
+  if (candidates.some(candidate => candidate?.candidateType === 'relay')) {
+    return 'relay';
+  }
+  return candidates.some(candidate => candidate?.candidateType === 'prflx' && !(candidate.address ?? candidate.ip)) ? 'unknown' : 'direct';
+}
 
 /** The pair the transport selected (Chromium, Safari) or the one flagged `selected` (Firefox). */
 function selectedCandidatePair(stats: RTCStatsReport): CandidatePair | undefined {

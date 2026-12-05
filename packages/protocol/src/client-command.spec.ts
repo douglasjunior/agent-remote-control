@@ -27,6 +27,15 @@ describe('parseClientCommand', () => {
     { type: 'files.close', requestId: 'r' },
     { type: 'agents.list' },
     { type: 'projects.list' },
+    { type: 'project.create', requestId: 'r', template: 'web-app', name: 'My shop' },
+    { type: 'preview.open', project: 'shop' },
+    { type: 'preview.retry', project: 'shop' },
+    { type: 'preview.open', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, mode: 'bundled' },
+    { type: 'preview.retry', project: 'shop', mode: 'bundled' },
+    { type: 'preview.rebuild', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' } },
+    { type: 'preview.targets', conversationId: 'web-1' },
+    { type: 'preview.ticket', project: 'shop', host: '192.168.0.10' },
+    { type: 'preview.ticket', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, host: '[::1]' },
     { type: 'skills.list' },
     { type: 'skill.get', name: 'api-testing' },
     { type: 'settings.get' },
@@ -45,6 +54,11 @@ describe('parseClientCommand', () => {
     { type: 'artifact.update', conversationId: 'c', requestId: 'r', id: 'T-1', changes: { status: 'ready', parentId: null, refinement: { design: 'done' } } },
     { type: 'artifact.comment', conversationId: 'c', requestId: 'r', id: 'T-1', text: 'Looks good' },
     { type: 'artifact.delete', conversationId: 'c', requestId: 'r', id: 'T-1' },
+    { type: 'questions.pending' },
+    { type: 'remote.link.get' },
+    { type: 'push.key' },
+    { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k', auth: 'a' } } },
+    { type: 'push.unsubscribe', requestId: 'r', endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
     { type: 'quota.get' },
     { type: 'quota.get', refresh: true },
     { type: 'auth.status' },
@@ -71,8 +85,8 @@ describe('parseClientCommand', () => {
     { type: 'squads.apply', conversationId: 'c', squadId: 's' },
     { type: 'retry.now', conversationId: 'c' },
     { type: 'retry.stop', conversationId: 'c' },
-    { type: 'question.answer', conversationId: 'c', answer: { kind: 'option', optionIndex: 2 } },
-    { type: 'question.answer', conversationId: 'c', answer: { kind: 'text', text: 'my answer' } },
+    { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'option', optionIndex: 2 } },
+    { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'text', text: 'my answer' } },
   ])('should accept $type', (command) => {
     expect(parseClientCommand(command)).toEqual({ ok: true, value: command });
   });
@@ -103,6 +117,11 @@ describe('parseClientCommand', () => {
     ['a login without an agent', { type: 'auth.login' }],
     ['a blank login code', { type: 'auth.input', agentId: 'claude', text: '   ' }],
     ['an oversized login code', { type: 'auth.input', agentId: 'claude', text: 'x'.repeat(MAX_MESSAGE_LENGTH + 1) }],
+    ['a project from an unknown template', { type: 'project.create', requestId: 'r', template: 'blog', name: 'x' }],
+    ['a blank project name', { type: 'project.create', requestId: 'r', template: 'web-app', name: '  ' }],
+    ['a preview of no project', { type: 'preview.open', project: '' }],
+    ['a preview of a task with no id', { type: 'preview.open', project: 'shop', task: { conversationId: 'web-1', taskId: '' } }],
+    ['a preview in an unknown mode', { type: 'preview.open', project: 'shop', mode: 'tunnel' }],
     ['missing fields', { type: 'auth' }],
     ['blank text', { type: 'message.send', conversationId: 'c', text: '   ' }],
     ['blank text with an empty attachment list', { type: 'message.send', conversationId: 'c', text: ' ', attachments: [] }],
@@ -127,10 +146,14 @@ describe('parseClientCommand', () => {
     ['files.search without a query', { type: 'files.search', requestId: 'r' }],
     ['oversized files.search query', { type: 'files.search', requestId: 'r', query: 'a'.repeat(MAX_MENTION_QUERY_LENGTH + 1) }],
     ['models.list without an agent', { type: 'models.list' }],
-    ['fractional option index', { type: 'question.answer', conversationId: 'c', answer: { kind: 'option', optionIndex: 1.5 } }],
-    ['blank text answer', { type: 'question.answer', conversationId: 'c', answer: { kind: 'text', text: '  ' } }],
-    ['unknown answer kind', { type: 'question.answer', conversationId: 'c', answer: { kind: 'voice' } }],
+    ['answer without a question id', { type: 'question.answer', conversationId: 'c', answer: { kind: 'option', optionIndex: 2 } }],
+    ['fractional option index', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'option', optionIndex: 1.5 } }],
+    ['blank text answer', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'text', text: '  ' } }],
+    ['unknown answer kind', { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'voice' } }],
     ['retry.now without a conversation', { type: 'retry.now' }],
+    ['push.subscribe of an unknown push host', { type: 'push.subscribe', requestId: 'r', subscription: { endpoint: 'https://evil.example/x', keys: { p256dh: 'k', auth: 'a' } } }],
+    ['preview.ticket without a host', { type: 'preview.ticket', project: 'shop' }],
+    ['preview.ticket with a host that carries a port', { type: 'preview.ticket', project: 'shop', host: 'arc.local:5173' }],
     ['null', null],
     ['string', 'auth'],
   ])('should reject %s', (_label, data) => {
@@ -145,7 +168,7 @@ describe('parseClientCommand', () => {
   });
 
   it('should accept an answer with attachments only and refuse an empty one', () => {
-    const command = (answer: unknown) => ({ type: 'question.answer', conversationId: 'c', answer });
+    const command = (answer: unknown) => ({ type: 'question.answer', conversationId: 'c', questionId: 'q1', answer });
 
     expect(parseClientCommand(command({ kind: 'text', text: '', attachments: [{ path: 'a', name: 'a' }] })).ok).toBe(true);
     expect(parseClientCommand(command({ kind: 'text', text: '  ' })).ok).toBe(false);

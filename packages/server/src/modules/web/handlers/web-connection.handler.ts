@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
@@ -13,6 +14,9 @@ import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewService } from '../services/web-preview.service.js';
+import { WebProjectsService } from '../services/web-projects.service.js';
+import { WebPushService } from '../services/web-push.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -28,6 +32,7 @@ import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-pr
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
 import { ListConversationsUseCase } from '../use-cases/list-conversations.use-case.js';
 import { ListEarlierConversationEntriesUseCase } from '../use-cases/list-earlier-conversation-entries.use-case.js';
+import { ListPendingQuestionsUseCase } from '../use-cases/list-pending-questions.use-case.js';
 import { ListPromptHistoryUseCase } from '../use-cases/list-prompt-history.use-case.js';
 import { RenameConversationUseCase } from '../use-cases/rename-conversation.use-case.js';
 import { ResumeConversationWorkUseCase } from '../use-cases/resume-conversation-work.use-case.js';
@@ -56,6 +61,11 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'squads.save',
   'squads.delete',
   'squads.apply',
+  'push.subscribe',
+  'push.unsubscribe',
+  'project.create',
+  'preview.retry',
+  'preview.rebuild',
 ]);
 
 @Injectable()
@@ -96,6 +106,11 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly settings: WebSettingsService,
     private readonly squads: WebSquadsService,
     private readonly applySquad: ApplyConversationSquadUseCase,
+    private readonly remoteLink: RemoteLinkService,
+    private readonly pendingQuestions: ListPendingQuestionsUseCase,
+    private readonly push: WebPushService,
+    private readonly projects: WebProjectsService,
+    private readonly previews: WebPreviewService,
   ) {}
 
   onModuleInit(): void {
@@ -193,6 +208,14 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'projects.list':
         connection.send({ type: 'projects.list', projects: [...await this.workspace.listProjectFolders()] });
         return;
+      case 'project.create':
+        return this.projects.create(connection, command);
+      case 'preview.open':
+      case 'preview.retry':
+      case 'preview.rebuild':
+      case 'preview.targets':
+      case 'preview.ticket':
+        return this.previews.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;
@@ -224,6 +247,21 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       }
       case 'squads.delete':
         this.reportFailure(connection, await this.squads.delete(command.id));
+        return;
+      case 'questions.pending':
+        connection.send({ type: 'questions.pending', questions: [...await this.pendingQuestions.execute()] });
+        return;
+      case 'remote.link.get':
+        connection.send({ type: 'remote.link', link: await this.remoteLink.current() });
+        return;
+      case 'push.key':
+        connection.send(await this.push.key());
+        return;
+      case 'push.subscribe':
+        connection.send(await this.push.subscribe(command.requestId, command.subscription));
+        return;
+      case 'push.unsubscribe':
+        connection.send(await this.push.unsubscribe(command.requestId, command.endpoint));
         return;
       case 'quota.get':
         return this.answerQuota(connection, command.refresh);
@@ -326,9 +364,14 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         }
         return;
       }
-      case 'question.answer':
-        return this.reportUnless(connection, command.conversationId, 'There is no open question', () =>
-          this.answerQuestion.execute(command.conversationId, command.answer));
+      case 'question.answer': {
+        if (!await this.answerQuestion.execute(command.conversationId, command.questionId, command.answer)) {
+          const message = 'This question was already answered';
+          this.logger.warn(`[Command Rejected] ${message}`);
+          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, message });
+        }
+        return;
+      }
       case 'artifacts.list':
         connection.send({ type: 'artifacts.list', conversationId: command.conversationId, artifacts: await this.artifacts.list(command.conversationId) });
         return;

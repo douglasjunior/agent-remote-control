@@ -32,10 +32,13 @@ agent-remote-control/
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
 │       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution shared by the modules that persist data or use the workspace
+│       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
+│       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
+│       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
-│       │   │   └── workspace/              # Workspace directory and manifest
+│       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │
 │       │   │   Internal folders of a module (each module uses only the ones it needs):
 │       │   │       ├── adapters/           # Secondary/technology adapters (*.adapter.ts)
@@ -64,11 +67,13 @@ agent-remote-control/
 │       ├── tsconfig.build.json     # Build TypeScript configuration
 │       ├── rstest.config.ts        # Rstest project "server" (unit tests)
 │       ├── rstest.config.e2e.ts    # Rstest configuration for e2e tests
+│       ├── templates/              # Project templates that users start new projects from (web-app); outside the lint, type check and tests of the repository
 │       └── package.json            # Server dependencies and scripts
 ├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release
 ├── captain-definition-*            # CapRover definitions of the p2p-server and of the coturn TURN relay
 ├── deploy/coturn/                  # Image and configuration of the coturn TURN relay
-├── docs/                           # Roadmap, delivery plans and the remote access guide
+├── docs/                           # Roadmap, delivery plans, the remote access guide and design notes
+├── spikes/                         # Throwaway prototypes that measured a design before it was planned, each with its own package.json and README; outside the pnpm workspaces, lint and tests
 ├── CONTRIBUTING.md                 # Checks a pull request must pass to be accepted (CI and commit authors)
 ├── Dockerfile                      # Production image (Debian-based) with the app and Codex
 ├── Dockerfile.p2p                  # Image of the p2p-server with the hosted web app
@@ -126,7 +131,7 @@ All commands run from the repository root and apply to every package in `package
 - Linter: `pnpm lint`
 - Code formatting via ESLint: `pnpm format` (or `pnpm lint:fix`)
 - Run unit tests: `pnpm test` (`TEST_LOGS=true pnpm test` also prints the server's Nest logs)
-- Test coverage: `pnpm test:cov`
+- Test coverage: `pnpm test:cov`, which fails below 100% of the lines, statements and functions of production code (the thresholds and exclusions of the root `rstest.config.ts`)
 - End-to-end (e2e) tests: `pnpm test:e2e`
 
 ## Mandatory Rules for AI Agents
@@ -143,5 +148,5 @@ All commands run from the repository root and apply to every package in `package
 5. **No obvious comments**: Do not repeat what the code, typing or signature already says.
 6. **Stubs and fakes for internal dependencies**: Isolate internal `packages/server/src/` dependencies by injecting stubs in the constructor or overriding providers in the testing module (`createTestingModule` from `test/testing-module.ts`); `rs.mock` is reserved for external I/O boundaries.
 7. **Pruning pass before finishing**: Check comments and text introduced in the diff and remove any noise before submitting.
-8. **Mandatory type checking, lint and tests on every change**: Any code change in the project requires running `pnpm ts`, `pnpm lint` and `pnpm test` (plus `pnpm test:e2e` when touching entry points). `CONTRIBUTING.md` lists every check a pull request must pass. Code formatting is the sole responsibility of ESLint (`pnpm format`). No delivery can be completed with TypeScript errors, lint errors or test failures.
+8. **Mandatory type checking, lint and tests on every change**: Any code change in the project requires running `pnpm ts`, `pnpm lint` and `pnpm test:cov`, which fails below 100% of the lines, statements and functions of production code (plus `pnpm test:e2e` when touching entry points). `CONTRIBUTING.md` lists every check a pull request must pass. Code formatting is the sole responsibility of ESLint (`pnpm format`). No delivery can be completed with TypeScript errors, lint errors or test failures.
 9. **Skills in sync with the code**: Every change to a port contract, public signature, lifecycle or rule described in a skill updates the skill in the same commit. Before finishing, compare the skills of the touched module against the `git diff`.

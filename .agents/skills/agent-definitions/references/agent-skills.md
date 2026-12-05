@@ -23,7 +23,7 @@ prompts and other skills take the names too), listed in `BUILT_IN_SKILLS` (`cons
 | CODE_REVIEWER | `review-publishing` |
 | DEVELOPER, CODE_REVIEWER, QA | `running-checks` |
 | QA | `running-the-app`, `web-ui-testing`, `api-testing`, `mobile-testing` |
-| UX_DESIGNER | `running-the-app`, `layout-composition`, `motion`, `data-visualization`, `design-systems`, `prototyping`, `ux-writing`, `visual-polish` |
+| UX_DESIGNER | `layout-composition`, `motion`, `data-visualization`, `design-systems`, `mockups`, `ux-writing`, `visual-polish` |
 | UX_DESIGNER, DEVELOPER | `visual-foundations`, `responsive-mobile`, `interaction-states`, `accessibility` |
 
 ### `role-guide`
@@ -35,14 +35,14 @@ has lost it. A reader that browses skills for the user (`readAny`) gets the tags
 ### `asking-the-user`
 
 The guide to asking the user in full (`skills/asking-the-user.skill.ts`); the essentials are inline in
-`USER_QUESTIONS_BRIEF`. It covers when to ask, the grammar, options without "Other", the recommended option first and
-marked `recommended` (assumed when the user does not reply in time) and worded so accepting it is an informed
-decision, the text outside the tags as the context so each question stands on its own among several agents, a
-`rationale` always filled, facts looked up before each round, never asked, the decisions mapped as a tree whose
-frontier (every decision whose prerequisites are settled) each round asks at once and which is updated after the
-answers, the end of an interview (an empty frontier, nothing assumed, and a last round confirming the summary when the
-role's instructions call for it), and the `<user_answers>` format, with `<attachment path="…"/>` for files the user
-attaches and `status="timed_out"` for an answer assumed because the user was absent.
+`USER_QUESTIONS_BRIEF`. It references each role's own scope and round limits without restating them, and covers the
+grammar, options without "Other", the recommended option first and marked `recommended` (assumed when the user does not
+reply in time, so never on a question that asks for consent: saving, deleting, putting online, spending, anything
+irreversible) and worded so accepting it is an informed decision, the text outside the tags as the context so each
+question stands on its own, a `rationale` always filled in plain language without jargon, facts looked up before asking,
+keeping rounds short by assuming recommended defaults for secondary details as explicit assumptions without a separate
+confirmation round, and the `<user_answers>` format, with `<attachment path="…"/>` for files the user attaches and
+`status="timed_out"` for an answer assumed because the user was absent.
 
 ### `git-remote`, `repository-setup` and `review-publishing`
 
@@ -70,7 +70,7 @@ mocha; eslint, biome, prettier; tsc, vue-tsc), turbo, nx, lerna, Python (uv, poe
 
 ### `running-the-app` and `mobile-testing`
 
-The QA prepares its own environment with them, and UX_DESIGNER reads `running-the-app` to run the app it designs for and its prototype: `running-the-app` brings up local services with migrations and seeds,
+The QA prepares its own environment with them: `running-the-app` brings up local services with migrations and seeds,
 points the application and its clients at them, rebuilding what reads a setting at build time, shapes the state a test
 needs in local data or, when data cannot reach it, in code, and undoes it all at shutdown (tracked files reverted,
 `git status` as found, kept local data listed); `mobile-testing` adds how a device reaches the host, with `adb reverse`
@@ -99,8 +99,7 @@ interface from a design.
   labels, stat tiles only when the number is the point, and theme-aware chart text.
 - `design-systems`: detecting and reusing Tailwind, shadcn, MUI, Chakra or CSS variables, a minimal token set and
   component inventory when none exists, naming, and recording the decisions in `ux_design`.
-- `prototyping`: fidelity and stack, realistic data, every state reachable, serving, screenshots for the self-review,
-  and the branch and handoff format.
+- `mockups`: ASCII/text wireframes at phone and desktop widths, state matrices, realistic sample data, exact copy and the handoff checklist.
 - `ux-writing`: users' names for things, controls that say what happens, errors with cause and fix, plain copy.
 - `visual-polish`: the details of professional work, the anti-generic checklist and the final review pass.
 

@@ -32,7 +32,8 @@ export default defineConfig(({ envMode }) => {
       conditionNames: ['source', '...'],
     },
     html: { template: './index.html' },
-    server: { port: 5173, allowedHosts: ['.devtunnels.ms'], proxy },
+    // The dev and preview servers answer the push worker like the production servers do.
+    server: { port: 5173, allowedHosts: ['.devtunnels.ms'], proxy, headers: { 'Service-Worker-Allowed': '/push/' } },
     output: { distPath: { root: p2p ? 'dist-p2p' : 'dist' } },
   };
 });

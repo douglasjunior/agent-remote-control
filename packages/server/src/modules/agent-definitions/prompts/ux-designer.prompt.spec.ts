@@ -15,17 +15,17 @@ const UX_DESIGNER_SYSTEM_PROMPT = buildUxDesignerSystemPrompt('tags');
 const UX_DESIGNER_REENTRY_NOTE = buildUxDesignerReentryNote('tags');
 
 describe('ux-designer.prompt', () => {
-  it('should define the designer as the agent that decides how the work looks and behaves, without implementing it', () => {
+  it('should define the designer as specification-only without writing code or changing files', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('You are the UX/UI Designer Agent');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('to decide how it looks, reads and behaves');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The production code, its data, its API and its tests are built after you, so you do not implement them.');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('You write no production code, no prototype code, no scripts and no files in the project.');
   });
 
-  it('should read the product sections, the existing design system and the running app before designing', () => {
+  it('should read the product sections and the existing design system before designing', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('### Context First');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('shadcn\'s `components.json`');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('CSS custom properties and token files');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(`Run the app as it is today and look at the screens next to the work (the \`${SKILL_NAMES.runningTheApp}\` skill has how)`);
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('existing components and screens closest to the work');
   });
 
   it('should pick a fast or a robust regime and name it', () => {
@@ -36,10 +36,10 @@ describe('ux-designer.prompt', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('every state of every screen: empty, loading, error, success, partial and no permission');
   });
 
-  it('should read facts instead of asking them and confirm the decisions with the prototype', () => {
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('What the artifact, the design system or the running app answers is a fact to read, never a question');
+  it('should read facts instead of asking them and confirm the decisions in the final answer', () => {
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('What the artifact or the project\'s design system answers is a fact to read, never a question');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('give in the rationale the design reason behind your recommendation');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The prototype is the summary the user confirms');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Confirm the design decisions in your final answer');
   });
 
   it('should put the user first, then the project\'s design system, with real content and no template marks', () => {
@@ -59,7 +59,7 @@ describe('ux-designer.prompt', () => {
       SKILL_NAMES.uxWriting,
       SKILL_NAMES.motion,
       SKILL_NAMES.dataVisualization,
-      SKILL_NAMES.prototyping,
+      SKILL_NAMES.mockups,
       SKILL_NAMES.visualPolish,
     ]) {
       expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(`\`${name}\``);
@@ -67,23 +67,20 @@ describe('ux-designer.prompt', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(`the \`${SKILL_NAMES.visualPolish}\` skill has the full checklist`);
   });
 
-  it('should keep the prototype on a design branch that is never merged and leave the folder as found', () => {
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('`design/<artifact id>-<slug>` (for example `design/t-3-checkout`)');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('In an existing project, build it in the project\'s own stack');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('build it in a `prototype/` folder at the project root, on the same kind of branch: a self-contained HTML prototype that opens straight from disk in the fast regime, a small React app with Vite and shadcn/ui in the robust one');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The branch is never merged and stays local unless the user asks for it to be pushed');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('switch back to the branch that was checked out');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('You build a prototype only in a project folder you may change');
+  it('should deliver mockups and specification without modifying files or creating branches', () => {
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('### Mockups and Specification');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Deliver specification only: write no code, create no branches and modify no files in the project.');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('ASCII or text wireframes');
   });
 
-  it('should look at the prototype at phone and desktop widths before delivering', () => {
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('look at it at a phone width (390 px) and a desktop width (1440 px), in light and dark');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Fix what you see and look again.');
+  it('should review the specification and mockups at phone and desktop widths before delivering', () => {
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Walk through your specification and mockups at a phone width (390 px) and a desktop width (1440 px), in light and dark');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Fix any gap in the specification before delivering.');
   });
 
   it('should record the design in ux_design and settle the design refinement', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The `ux_design` section of each artifact you designed holds');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('the prototype branch and exactly how to open it');
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('every state of every screen');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('<artifact_update id="T-3" design_refinement="done"><section name="ux_design">Markdown</section></artifact_update>');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Leave the other refinements as they are.');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Your final answer gives the regime you chose');
@@ -98,11 +95,11 @@ describe('ux-designer.prompt', () => {
   });
 
   describe('re-entry note', () => {
-    it('should send the designer back to its role guide with the branch and review rules', () => {
+    it('should send the designer back to its role guide with the specification-only and board rules', () => {
       expect(UX_DESIGNER_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(UX_DESIGNER_REENTRY_NOTE).toContain('a session you started as the UX/UI Designer Agent');
       expect(UX_DESIGNER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
-      expect(UX_DESIGNER_REENTRY_NOTE).toContain('the branch is never merged, and you do not implement the feature');
+      expect(UX_DESIGNER_REENTRY_NOTE).toContain('You deliver design specifications only: you write no code and change no files in the project.');
       expect(UX_DESIGNER_REENTRY_NOTE).toContain('set `design_refinement="done"`');
     });
   });

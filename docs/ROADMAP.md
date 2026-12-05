@@ -11,11 +11,13 @@ Each stage ships something usable on its own and fits in a few focused work sess
 | Stage | Delivers | Status |
 |---|---|---|
 | [1](#stage-1-monorepo-and-local-web-channel) | Monorepo and local web channel | Done |
-| [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | Planned |
+| [2](#stage-2-simple-mode) | Simple mode: projects, live preview, versions | In progress |
 | [3](#stage-3-peer-to-peer-remote-access) | Peer-to-peer remote access | In progress |
-| [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Planned |
+| [4](#stage-4-remote-preview-over-the-datachannel) | Remote preview over the DataChannel | Delivered |
 | [5](#stage-5-installer-for-non-developers) | Installer for non-developers | Future |
 | [6](#stage-6-publish) | Publish to the web | Future |
+
+Parallel work inside one project is planned on a git worktree per task, beside every stage: [One git worktree per task](task-worktrees.md).
 
 ## Stage 1: Monorepo and local web channel
 
@@ -25,17 +27,17 @@ Removes the hardest onboarding step for non-developers, creating a Discord bot, 
 
 ### 1a. Monorepo
 
-The repository becomes a Yarn 4 workspaces monorepo. TypeScript, ESLint, Vitest, coverage and the conventions in `AGENTS.md` apply to every package, with shared base configs at the root.
+The repository is a pnpm workspaces monorepo. TypeScript, ESLint, Rstest, coverage and the conventions in `AGENTS.md` apply to every package, with shared base configs at the root.
 
 ```text
 agent-remote-control/
 ├── packages/
 │   ├── server/      # The current NestJS application (Discord, orchestrator, agents, workspace)
-│   ├── web/         # Browser interface: React + Vite + React Router + shadcn/ui + Tailwind
+│   ├── web/         # Browser interface: React + Rsbuild + React Router + shadcn/ui + Tailwind
 │   └── protocol/    # Message contract shared by server and web (types and runtime validation)
 ├── tsconfig.base.json
 ├── eslint.config.js
-├── vitest.config.ts   # Lists each package as a Vitest project
+├── rstest.config.ts   # Lists each package as an Rstest project
 └── package.json     # Workspaces and root scripts (ts, lint, test, build) that run across packages
 ```
 
@@ -49,14 +51,17 @@ Moving the server is a pure relocation: no behavior change, every test still gre
 
 **Transport port.** The `web` module depends on `IClientTransportPort`, which accepts client connections and exchanges `protocol` messages with them. The first adapter is a WebSocket server (`ws`) on the existing NestJS HTTP port (`PORT`, default `3000`), at `/ws`. Plain `ws` with JSON frames is chosen over Socket.IO because a WebRTC DataChannel carries the same frames, so the Stage 3 adapter implements the same port without touching the module.
 
-**Serving the interface.** The web package is a separate app: the Vite dev server or `vite preview` locally, proxying `/ws` to the server. In production the server itself serves the build from `WEB_STATIC_DIR` (the Docker image does), so the browser sees a single origin. The server prints its access token at startup and the interface asks for it on first use.
+**Serving the interface.** The web package is a separate app: the Rsbuild dev server or `rsbuild preview` locally, proxying `/ws` to the server. In production the server itself serves the build from `WEB_STATIC_DIR` (the Docker image does), so the browser sees a single origin. The server prints its access token at startup and the interface asks for it on first use.
 
 ## Stage 2: Simple mode
 
+**Status: in progress.** Projects from a template and the local live preview are delivered; versions and human-readable progress are planned.
+
 The experience for people who do not program. Access is local: the browser on the same machine, while the Discord channel keeps working remotely for chat.
 
-- **Projects.** The user creates a *project* from a template ("personal website", "online store", "landing page") instead of pointing at a repository.
-- **Live preview.** A use case starts the project's dev server (`npm run dev`), detects its port and the interface shows it in an iframe beside the chat.
+- **Projects.** The user creates a *project* from a template instead of pointing at a repository. **Delivered:** the "New project" button of the home screen creates a project from the "Web app" template (Vite, React, React Router, Tailwind CSS and shadcn/ui, in `packages/server/templates/web-app`): the server copies it into `WORKSPACE_DIR/<name>`, starts a repository on `main` with a first commit, runs `pnpm install` and keeps the setup and dev commands of the project for the preview and for the task folders (see the `projects` skill). **Planned:** the other templates ("personal website", "online store", "landing page").
+- **Live preview.** **Delivered:** the preview panel beside the chat opens the dev server of a project (the template's command, or the one an agent recorded for any other project) on a free port of `127.0.0.1`, detects when it answers and shows it in an iframe with reload and open in a new tab; a set-up preview is always open, so it starts again by itself after an idle stop (`PREVIEW_IDLE_TIMEOUT_MS`) or a restart of the server, and a failure shows what step failed, the whole log, "Try again" and "Request a fix". It works for the local connection only; the remote connection says that the preview is on this computer ([Local first](hosts-push-and-preview.md#local-first)).
+- **Projects the squad creates or clones.** **Delivered:** two agent tools over MCP (`project_create`, which makes a new app from a template with `runSetup: false`, and `project_set_commands`, which records `setupCommand`, `devCommand` with `{port}` on `127.0.0.1`, `buildCommand`, `outputDir` and `workingDir`), also available as `<project_create>` and `<project_set_commands>` tags. GIT_OPS records them after a clone from the manifest and lockfile; DEVELOPER and IT_SUPPORT when they create or change the stack; CEO and GIT_OPS can create projects from a template. The CEO also records the commands when `preview_show` finds none. The preview runs `setupCommand` before starting or building; a project without recorded commands shows "Ask to set up the preview", which writes the request to the CEO in the composer.
 - **Versions.** Git runs underneath; the interface shows a timeline such as "Go back to yesterday's version".
 - **Human-readable progress.** Activity reads as steps ("Creating the contact page…"). The raw reasoning and tool calls stay available inside a collapsible section for those who want them.
 - **Validation.** Two or three people who do not program try this stage before the work on peer-to-peer access starts.
@@ -87,40 +92,43 @@ At startup the service prints its link:
 https://arc-p2p-server.arc.douglasjunior.work/i/<instance id>#fp=<certificate fingerprint>&token=<access token>
 ```
 
-- The **instance id** derives from a secret the service keeps, so only the holder of the secret registers that instance on the signaling server.
+- The **instance id** derives from the fingerprint of the DTLS certificate the service keeps, and the service registers by signing a challenge with that certificate's key, so only the holder of the key registers that instance on the signaling server.
 - The **fingerprint** pins the DTLS certificate the service keeps. The browser refuses an answer announcing another certificate, so neither the signaling server nor anyone else can impersonate the service, which matters because the service executes commands on the user's machine.
 - The fingerprint and the **access token** travel in the URL fragment (`#`), which the browser never sends to the server that hosts the page.
 
 ### Next steps
 
-- **Pairing by QR code.** The service shows its link as a QR code, so a phone opens it without copying text.
-- **Signaling server limits.** Rate limits per address on `/signal/client`, so nobody exhausts the negotiation slots of a host.
+- **Push notifications.** Each host sends Web Push with its own keys straight to the push service of the user's browser. Built: the host's VAPID keys and subscription store, pushes for questions, finished turns and agents that stop for a CLI that cannot start, a login, a usage limit or an error, one service worker per host, the web app manifest. Still to do: checking Safari on iOS (a Home Screen web app), Edge, Safari on macOS and Android on real devices.
+
+[Several hosts, push notifications and remote preview](hosts-push-and-preview.md) details them, with the spikes behind them.
 
 ## Stage 4: Remote preview over the DataChannel
 
-Shows the project preview of Stage 2 on a remote device.
+Shows the project preview of Stage 2 on a remote device. **Delivered:** the preview of a project or of a task folder loads through a connection of its own to the host, bundled by default (the host builds the project and serves its output, gzipped) or with the dev server and hot reload when the user turns on live reload, and shows nothing over the TURN relay. Rebuilding on file changes is not delivered: the Refresh button rebuilds on request. [Remote access](remote-access.md#remote-preview) tells how to set up the preview origin.
+
+The preview runs only while the connection is direct: through the TURN relay a dev preview takes seconds per load and delays the whole conversation, so the web app shows no preview there. It loads on a separate origin, since it runs code the agents wrote next to the access token. [Several hosts, push notifications and remote preview](hosts-push-and-preview.md#3-live-preview) holds the design and the measurements.
 
 ### What a DataChannel can carry
 
 A DataChannel behaves like a peer-to-peer WebSocket: bidirectional messages, reliable and ordered by default. Differences that shape the design:
 
 - Large messages must be split into chunks (16–64 KB) and reassembled.
-- The sender must respect backpressure (`bufferedAmount`) or memory grows unbounded.
-- Several logical streams share one channel, so each frame carries a stream id.
+- The sender bounds what it has in flight with a window the receiver acknowledges; `bufferedAmount` alone lets the queues of the connection grow and delays every other channel.
+- The preview gets its own connection to the host, with a channel `arc-preview`, so a load never holds the messages of the conversation; each of its frames carries a request id.
 
 ### Tunneling the dev server
 
 Serving an `npm run dev` application through the channel is HTTP tunneling:
 
-1. The preview iframe loads from the PWA origin.
-2. A Service Worker intercepts every request coming from that iframe (routing by `clientId`, since dev servers request absolute paths such as `/@vite/client`) and forwards it as a frame: method, path, headers, body.
+1. The preview iframe loads from its own origin, a sibling subdomain of the hosted web app, so every request of that origin belongs to the dev server, absolute paths such as `/@vite/client` included.
+2. A Service Worker of that origin intercepts every request and hands it to the app page, which forwards it as a frame: method, path, headers, body.
 3. The service replays the request against the local dev server and streams the response back in chunks.
 
 ### Open problems
 
 - **Hot reload.** Service Workers do not intercept WebSocket connections. A script injected into the preview HTML replaces `window.WebSocket` with a shim that tunnels through the parent page and the DataChannel.
-- **Latency.** A Vite dev page issues hundreds of module requests on first load. A remote preview mode that serves a bundled build (`vite build --watch`) cuts that to a handful, trading instant hot reload for a fast first paint.
-- **Interim option.** Screenshots of the local preview sent over the channel.
+- **Latency and loss.** A Vite dev page issues dozens to hundreds of module requests on first load, about ten round trips deep, and loss on a mobile network slows the data channel far more than TCP. A remote preview mode that serves a gzipped bundled build (`vite build --watch`) cuts that to a handful of requests, trading instant hot reload for a fast first paint.
+- **Through the relay.** No preview: the relay carries the conversation alone.
 
 ## Stage 5: Installer for non-developers
 

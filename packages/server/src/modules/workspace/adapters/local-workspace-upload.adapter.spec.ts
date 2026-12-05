@@ -106,6 +106,15 @@ describe('LocalWorkspaceUploadAdapter', () => {
     expect(readdirSync(join(baseDirectory, 'up'))).toEqual([]);
   });
 
+  it('should tolerate an abort after the upload was already aborted', async () => {
+    const writer = await uploads.begin('up', 'a.txt');
+
+    await writer.abort();
+
+    await expect(writer.abort()).resolves.toBeUndefined();
+    expect(readdirSync(join(baseDirectory, 'up'))).toEqual([]);
+  });
+
   it('should fail the commit when the target directory is gone', async () => {
     const writer = await uploads.begin('up', 'a.txt');
     await writer.append(bytes('x'));

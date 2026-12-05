@@ -140,4 +140,11 @@ describe('CreateArtifactUseCase', () => {
 
     expect(store.artifactsOf().get('F-1')?.status).toBe('ready');
   });
+
+  it('should create a standalone task with directCommits empty by default', async () => {
+    const { useCase } = setup();
+
+    expect(await useCase.execute('c1', { type: 'task', title: 'Color tweak', projectName: 'shop' }, user))
+      .toMatchObject({ ok: true, artifact: { parentId: null, projectName: 'shop', directCommits: [] } });
+  });
 });

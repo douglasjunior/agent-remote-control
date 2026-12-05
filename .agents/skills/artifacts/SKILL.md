@@ -41,7 +41,8 @@ responses, and every channel (web today, Discord later) reads and changes it thr
   default, is the project folder itself; `repositories/api` is a nested clone), so a task that changes several
   repositories of its project has one pull request each. The path is normalized (`./api/` is `api`, empty is `.`) and
   cannot be absolute or climb out with `..` (`checkPullRequestRepository`). `branch` stays one name for the whole
-  task. A link is keyed by its URL, and an update without `repository` keeps the stored one.
+  task: the server records it on the task when it prepares the task folder of its first delegation to a role that
+  works in one (`feat/<id>-<slug of the title>-<conversation tag>` unless the task already has one), and the developer works on it. A link is keyed by its URL, and an update without `repository` keeps the stored one.
 - **Dependencies link siblings** (`ArtifactRulesService.checkDependencies`): a feature depends on other features, a
   task on other tasks of its feature, a standalone task on other standalone tasks; no cycles. A task moves to another
   feature (or out of one) only when no sibling it leaves behind depends on it (`checkDependents`), and its own
@@ -49,13 +50,13 @@ responses, and every channel (web today, Discord later) reads and changes it thr
 - **Fields**: `title`, `status` (`backlog`, `ready`, `in_progress`, `in_review`, `changes_requested`, `approved`,
   `in_testing`, `tested`, `done`, `blocked`, `frozen`, `cancelled`; `done` and `cancelled` are closed; `tested` is a task
   that passed its practical test and waits for the merge), `refinement` (one state per kind of `REFINEMENT_KINDS`:
-  `business`, `design`, `technical`, each `pending`, `done` or `skipped`), `dependsOn`, `assignee`, `branch`,
+  `business`, `design`, `technical`, each `pending`, `done` or `skipped`), `dependsOn`, `assignee`, `branch`, `directClaim` (`{ baseHead }` persisted atomically via `IArtifactsPort.claimDirectProject` when a direct-change task holds its project folder; only the `system` actor may set `directClaim` directly; blocks project changes and agent status/parent changes until released, while a `user` status or parent change explicitly releases `directClaim` with history), `directCommits` (recorded commits for a direct-change task, server-side only),
   `pullRequests` (`url`, `title?`, `repository`, `state` `open|merged|closed`, upserted by URL), `sections` and `history`.
+- **Direct change vs full flow**: the board structure decides. `TaskFlowService` (`services/task-flow.service.ts`) is the only place that answers `'direct'` or `'full'` (`flowOf`, `flowsOf`), and the web summary carries it as `flow`: a standalone task (`parentId === null`) with a project and no `branch`, pull request or task folder (`ITaskFoldersPort.exists`) is a direct change, anything else runs the full flow. Only a full-flow task receives a `branch` or a pull request: `UpdateArtifactUseCase` asks the flow owner (the flow the task will have after the change) and `ArtifactRulesService.checkGitRecordAllowed` refuses it for a direct change, for every actor, while a legacy standalone task that keeps the full flow records them normally. A parent change is refused for every actor while an agent holds the task (`assignee`), and a task leaves its feature only while `backlog` or `ready` and without a branch or pull requests (`checkLeavingFeature`). `directCommits` and `directClaim` are not part of the flow: `task_undo` reverts what a task claims or recorded, whatever its flow now is.
 - **Sections** (`ARTIFACT_SECTIONS`, titles in `ARTIFACT_SECTION_TITLES`): `overview`, `user_stories`, `scope`,
   `business_rules`, `flows`, `acceptance_criteria`, `test_cases`, `glossary`, `pending_decisions`,
   `open_questions`, `ux_design`, `technical_solution`, `implementation_notes`, `review_findings`, `test_report`. A section is Markdown; an
-  empty one is absent. `ux_design` holds the design of the work: the prototype branch and how to open it, the screens,
-  states and design decisions. `review_findings` holds the verdict and findings of the last review, whether of a pull request or of
+  empty one is absent. `ux_design` holds the design specification of the work: visual direction, screens, states, flows, copy, mockups and design decisions. `review_findings` holds the verdict and findings of the last review, whether of a pull request or of
   the task's branch reviewed locally, and `test_report` the verdict and results of the last practical test (QA), so whoever
   fixes the task finds them there.
 - **Creation**: a task that owes no refinement starts `ready` (a simple task straight to development); anything
@@ -131,7 +132,7 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
   `<section name>` children, `<artifact_update id title status parent project projects depends_on branch note
   <kind>_refinement>` (one `<kind>_refinement` attribute per refinement kind: `business_refinement`,
   `design_refinement`, `technical_refinement`) with `<section name mode="replace|append">` and
-  `<pull_request url title repository state/>` children, and `<artifact_comment id>text</artifact_comment>`. `none` clears
+  `<pull_request url title repository state/>` children, `<artifact_comment id>text</artifact_comment>`, and `<task_undo task="T-1"/>` (CEO only, reverts/discards a task that holds a direct-change claim or recorded direct-change commits). `none` clears
   `parent`, `depends_on` and `branch`; `ref` names an artifact created earlier in the same response. `project` is the project of a task and
   `projects="a,b"` the projects of a feature (the tools take `project` and `projects: string[]`, both under the `project`
   field of the role); the items of the `pull_requests` tool take `repository` too.
@@ -150,23 +151,23 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
   messages, one request per call. The tags keep working alongside.
 - **Access** (`ArtifactAccess` from `IAgentRegistryPort.getArtifactAccess`, declared per definition in
   `agent-definitions/constants/artifact-access.constant.ts`): `scope` `board` (CEO: lists everything, reads one
-  artifact at a time, changes status and refinements of a held artifact), `tree` (Product Owner, UX/UI Designer and Tech Lead:
+  artifact at a time, changes status, parent and refinements of a held artifact, and has `undo: true` for `task_undo`), `tree` (Product Owner, UX/UI Designer and Tech Lead:
   `tree="true"` reads, writes any artifact nobody else holds) or `task` (Developer, Git Ops, Code Reviewer, QA: lists and
-  reads tasks only, writes only the task it holds); `create`; writable `sections`; writable `fields` (`title`,
+  reads tasks only, writes only the task it holds); `create`; `undo`; writable `sections`; writable `fields` (`title`,
   `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). Comments need only read access.
   An unknown role reads tasks only.
 - **Delegation**: `<delegate ... artifact="T-1">` (contract `artifact: 'required' | 'optional'`, plus `needsReviewableWork`)
   is validated before it starts: known artifact, a task for a `task` scope, not closed, in a status the role takes (its
   `statusFlow.from`), a pull request or a branch when required, no holder of another role, the scope (a task's agent runs in the
-  task's project, which the `project` attribute may leave out and another one is refused; a feature's agent runs at the workspaces root and
-  changes files only in the feature's projects, which must all exist, and the attribute is refused), and a specification within `DELEGATION_SPEC_MAX_CHARS`
+  task's project, which the `project` attribute may leave out and another one is refused; a feature's agent omits `project`, runs in its project folder for a single project or at the workspaces root for several and
+  changes files only in the feature's projects, which must all exist), and a specification within `DELEGATION_SPEC_MAX_CHARS`
   (no limit to redirect the agent of that role already working on that artifact, which receives only the new text).
   One artifact appears in one delegation per response. The delegate holds it from start to end (`assign`
   before the port is created, `release` in `finally` with `finished|failed|cancelled|replaced|stopped|stopped by the user`), starts from a
   `[DELEGATED_ARTIFACT]` block before the task, and is steered only when the artifact is the same. Each role keeps one session
   per task and coding agent: a session new to the task gets the full content, and a resumed one the facts (status,
   dependencies, refinements, holder, branch, pull requests) plus the sections changed and comments added since its own work
-  on the task ended, which its session binding records (the full content when it records none, and always for a feature). A feature's session is keyed to the workspaces root, so it survives changes to the feature's projects, and its block says which projects the agent may change.
+  on the task ended, which its session binding records (the full content when it records none, and always for a feature). A multi-project feature's session is keyed to the workspaces root (`projectName: null`) and a single-project feature's session to that project, and a stored session whose `cwd` differs from the delegation's resolved `cwd` starts a fresh session.
 - **Statuses of a delegated task**: the server moves them, as `system` history events (`DelegationStatusService` in the
   orchestrator). Once assigned, a task in one of the role's `statusFlow.from` takes its `statusFlow.start`, and the
   delegation works in that status; a task somewhere the role does not take (restored work skips the validator) is left

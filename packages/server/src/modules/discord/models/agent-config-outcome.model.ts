@@ -1,6 +1,6 @@
 import type { AgentProfileSettings, AgentSettings } from '../../orchestrator/models/agent-settings.model.js';
 import type { TurnAttachment } from '../../orchestrator/models/turn-attachment.model.js';
-import type { QuestionAsker, QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
+import type { AnsweredQuestion, QuestionAsker, QuestionPrompt } from '../../orchestrator/models/user-question.model.js';
 
 import type { AgentAuthChoice, AgentAuthMenuEntry } from './agent-auth-choice.model.js';
 import type { AgentConfigSelection, SelectedValue } from './agent-config-selection.model.js';
@@ -35,9 +35,10 @@ export type StartAgentConfigSelectionResult =
 export type ConversationInputResolution =
   | Exclude<AgentConfigSelectionOutcome, { kind: 'configured' }>
   | { readonly kind: 'configured'; readonly settings: AgentSettings }
-  | { readonly kind: 'question'; readonly prompt: QuestionPrompt }
+  | { readonly kind: 'answer_recorded'; readonly answered: AnsweredQuestion; readonly remaining: readonly QuestionPrompt[] }
   | { readonly kind: 'invalid_answer'; readonly prompt: QuestionPrompt }
-  | { readonly kind: 'answered'; readonly asker: QuestionAsker; readonly next?: QuestionPrompt }
+  | { readonly kind: 'already_answered' }
+  | { readonly kind: 'answered'; readonly asker: QuestionAsker; readonly next?: readonly QuestionPrompt[] }
   | { readonly kind: 'retry_requested' }
   | { readonly kind: 'language_set'; readonly language: string }
   | { readonly kind: 'invalid_language' }

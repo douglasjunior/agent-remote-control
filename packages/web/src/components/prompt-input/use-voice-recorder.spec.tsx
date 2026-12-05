@@ -163,6 +163,31 @@ describe('useVoiceRecorder', () => {
     expect(track.stop).not.toHaveBeenCalled();
   });
 
+  it('should report a microphone that is not available', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('no', 'NotFoundError'));
+    const { result } = renderHook(() => useVoiceRecorder());
+
+    await act(() => result.current.start());
+
+    expect(result.current.error).toBe('The selected microphone is not available');
+  });
+
+  it('should release the stream when the recorder fails to start', async () => {
+    rs.stubGlobal('MediaRecorder', class {
+      static isTypeSupported = () => true;
+      start() {
+        throw new Error('boom');
+      }
+    });
+    const { result } = renderHook(() => useVoiceRecorder());
+
+    await act(() => result.current.start());
+
+    expect(track.stop).toHaveBeenCalled();
+    expect(result.current.status).toBe('idle');
+    expect(result.current.error).toBe('Could not start the recording');
+  });
+
   it('should clear the error on the next start', async () => {
     getUserMedia.mockRejectedValueOnce(new Error('x'));
     const { result } = renderHook(() => useVoiceRecorder());

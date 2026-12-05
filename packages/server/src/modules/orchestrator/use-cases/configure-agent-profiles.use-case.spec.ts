@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
+import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { SqliteTransactionService } from '../../database/services/sqlite-transaction.service.js';
 import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
@@ -32,7 +33,7 @@ describe('ConfigureAgentProfilesUseCase', () => {
     });
     factory.agents = [{ agentId: 'stub', displayName: 'Stub Agent' }];
     store = new StubAgentSettingsStore();
-    const capabilities = new AgentCapabilitiesService(factory);
+    const capabilities = new AgentCapabilitiesService(factory, new StubAgentAuthPort());
     useCase = new ConfigureAgentProfilesUseCase(
       capabilities,
       new AgentProfileResolverService(capabilities),
@@ -80,7 +81,7 @@ describe('ConfigureAgentProfilesUseCase', () => {
     const dataSource = await createInMemoryDataSource();
     try {
       const sqliteStore = new SqliteAgentSettingsStoreAdapter(new SqliteTransactionService(dataSource));
-      const capabilities = new AgentCapabilitiesService(factory);
+      const capabilities = new AgentCapabilitiesService(factory, new StubAgentAuthPort());
       const stored = new ConfigureAgentProfilesUseCase(
         capabilities,
         new AgentProfileResolverService(capabilities),

@@ -8,6 +8,9 @@ import { DatabaseModule } from '../database/database.module.js';
 import { DiscordModule } from '../discord/discord.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { OrchestratorModule } from '../orchestrator/orchestrator.module.js';
+import { PreviewModule } from '../preview/preview.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
+import { PushModule } from '../push/push.module.js';
 import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -30,6 +33,9 @@ import { WebConversationEventsService } from './services/web-conversation-events
 import { WebConversationTurnsService } from './services/web-conversation-turns.service.js';
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
+import { WebPreviewService } from './services/web-preview.service.js';
+import { WebProjectsService } from './services/web-projects.service.js';
+import { WebPushService } from './services/web-push.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -40,11 +46,13 @@ import { ApplyConversationSquadUseCase } from './use-cases/apply-conversation-sq
 import { ArchiveConversationUseCase } from './use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from './use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from './use-cases/create-conversation.use-case.js';
+import { FinishRestoredQuestionTimeoutUseCase } from './use-cases/finish-restored-question-timeout.use-case.js';
 import { GetConversationHistoryUseCase } from './use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from './use-cases/get-conversation-profiles.use-case.js';
 import { ListAgentOptionsUseCase } from './use-cases/list-agent-options.use-case.js';
 import { ListConversationsUseCase } from './use-cases/list-conversations.use-case.js';
 import { ListEarlierConversationEntriesUseCase } from './use-cases/list-earlier-conversation-entries.use-case.js';
+import { ListPendingQuestionsUseCase } from './use-cases/list-pending-questions.use-case.js';
 import { ListPromptHistoryUseCase } from './use-cases/list-prompt-history.use-case.js';
 import { RenameConversationUseCase } from './use-cases/rename-conversation.use-case.js';
 import { ResumeConversationWorkUseCase } from './use-cases/resume-conversation-work.use-case.js';
@@ -64,6 +72,9 @@ import { WebStaticModule } from './web-static.module.js';
     DiscordModule,
     LoggingModule,
     OrchestratorModule,
+    PushModule,
+    PreviewModule,
+    ProjectsModule,
     RemoteModule,
     SettingsModule,
     WebStaticModule,
@@ -82,9 +93,12 @@ import { WebStaticModule } from './web-static.module.js';
     WebAgentQuotaService,
     WebAgentAuthService,
     WebArtifactsService,
+    WebPreviewService,
+    WebProjectsService,
     WebSkillsService,
     WebSquadsService,
     WebSettingsService,
+    WebPushService,
     WebConnectionRegistryService,
     ConversationEntryService,
     WebConversationEventsService,
@@ -95,10 +109,12 @@ import { WebStaticModule } from './web-static.module.js';
     WebUploadSessionsService,
     CreateConversationUseCase,
     ListConversationsUseCase,
+    ListPendingQuestionsUseCase,
     GetConversationHistoryUseCase,
     ListEarlierConversationEntriesUseCase,
     SendConversationMessageUseCase,
     ResumeConversationWorkUseCase,
+    FinishRestoredQuestionTimeoutUseCase,
     CancelConversationTurnUseCase,
     ListAgentOptionsUseCase,
     GetConversationProfilesUseCase,

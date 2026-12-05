@@ -1,0 +1,1895 @@
+{
+ "tls_same": [
+  {
+   "t": 1796248946924,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+   "href": "https://app.127.0.0.1.nip.io:4700/case.html?run=tls_same-1796248940685&case=hmr&preview=https%3A%2F%2Fpreview.127.0.0.1.nip.io%3A4701&cookieDomain=127.0.0.1.nip.io&t=1796248940685",
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248946937,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248947097,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 168,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248947099,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248947144,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 18,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248947252,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 151,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 13,
+    "maxBuffered": 801,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248947554,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 95
+    },
+    {
+     "ok": true,
+     "ms": 107
+    },
+    {
+     "ok": true,
+     "ms": 97
+    }
+   ]
+  },
+  {
+   "t": 1796248947557,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  }
+ ],
+ "tls_same-previewLog": [
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "cross-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "serviceworker"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": null,
+   "dest": null
+  },
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "serviceworker"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  }
+ ],
+ "tls_cross": [
+  {
+   "t": 1796248937875,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+   "href": "https://app.127.0.0.1.nip.io:4700/case.html?run=tls_cross-1796248930239&case=hmr&preview=https%3A%2F%2Fpreview.127.0.0.1.sslip.io%3A4701&cookieDomain=127.0.0.1.nip.io&t=1796248930239",
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248937884,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248938297,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 319,
+    "echo": "echo:hello",
+    "previewOpenMs": 1,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248938300,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248938419,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 64,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.sslip.io:4701"
+  },
+  {
+   "t": 1796248938647,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 344,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.sslip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.sslip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.sslip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 13,
+    "maxBuffered": 597,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248938920,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 124
+    },
+    {
+     "ok": true,
+     "ms": 62
+    },
+    {
+     "ok": true,
+     "ms": 83
+    }
+   ]
+  },
+  {
+   "t": 1796248938924,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  }
+ ],
+ "tls_cross-previewLog": [
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "cross-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "serviceworker"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.sslip.io:4701",
+   "cookie": null,
+   "site": null,
+   "dest": null
+  }
+ ],
+ "tls_background": [
+  {
+   "t": 1796248954916,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "start",
+   "seq": 1,
+   "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+   "href": "https://app.127.0.0.1.nip.io:4700/case.html?run=tls_background-1796248949216&case=background&preview=https%3A%2F%2Fpreview.127.0.0.1.nip.io%3A4701&cookieDomain=127.0.0.1.nip.io&t=1796248949216",
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248954931,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248955098,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 178,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248955099,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248955122,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 3,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248955188,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 86,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 8,
+    "maxBuffered": 247,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248955489,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 86
+    },
+    {
+     "ok": true,
+     "ms": 130
+    },
+    {
+     "ok": true,
+     "ms": 82
+    }
+   ]
+  },
+  {
+   "t": 1796248955491,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "wait-background",
+   "seq": 8,
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248961739,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "visibility",
+   "seq": 9,
+   "state": "hidden"
+  },
+  {
+   "t": 1796248978172,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "visibility",
+   "seq": 10,
+   "state": "visible"
+  },
+  {
+   "t": 1796248979166,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "foregrounded",
+   "seq": 11,
+   "hidden": true,
+   "back": true,
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   },
+   "controller": false
+  },
+  {
+   "t": 1796248979187,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "probe-after",
+   "seq": 12,
+   "p": {
+    "arcMarker": "probe",
+    "id": 1,
+    "status": 200,
+    "bytes": 439,
+    "controller": true,
+    "ws": [
+     {
+      "at": 1796248955177,
+      "ev": "open",
+      "wid": 1
+     },
+     {
+      "at": 1796248955183,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"connected\"}"
+     },
+     {
+      "at": 1796248955248,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248955353,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248955456,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956367,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956467,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956569,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     }
+    ],
+    "vis": "visible",
+    "nav": "navigate"
+   }
+  },
+  {
+   "t": 1796248979189,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr-fail-diag",
+   "seq": 13,
+   "ws": [
+    {
+     "at": 1796248955177,
+     "ev": "open",
+     "wid": 1
+    },
+    {
+     "at": 1796248955183,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"connected\"}"
+    },
+    {
+     "at": 1796248955248,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248955353,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248955456,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956367,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956467,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956569,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    }
+   ],
+   "vis": "visible",
+   "nav": "navigate"
+  },
+  {
+   "t": 1796248979320,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr-after",
+   "seq": 14,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 129
+    }
+   ],
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248979325,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "probe-after-hmr",
+   "seq": 15,
+   "p": {
+    "status": 200,
+    "ws": [
+     {
+      "at": 1796248979315,
+      "ev": "open",
+      "wid": 1
+     },
+     {
+      "at": 1796248979318,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"connected\"}"
+     }
+    ]
+   }
+  },
+  {
+   "t": 1796248979326,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "done",
+   "seq": 16
+  }
+ ],
+ "tls_background-previewLog": [
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  },
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  },
+  {
+   "path": "/__arc/boot.html",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-site",
+   "dest": "iframe"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/__arc/client.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": "same-origin",
+   "dest": "script"
+  },
+  {
+   "path": "/sw.js",
+   "host": "preview.127.0.0.1.nip.io:4701",
+   "cookie": "arc_strict=1",
+   "site": null,
+   "dest": null
+  }
+ ],
+ "hostIce": [
+  "state:connecting",
+  "ice:checking",
+  "local:a=candidate:3 1 UDP 2116025855 fdc8:879a:2680:736a:887:9c7c:4745:5e8f 49367 typ host",
+  "local:a=candidate:1 1 UDP 2114977791 192.168.68.34 49367 typ host",
+  "local:a=candidate:2 1 UDP 2114977535 192.168.64.1 49367 typ host",
+  "ice:connected",
+  "state:connected",
+  "ice:completed",
+  "state:connecting",
+  "ice:checking",
+  "local:a=candidate:3 1 UDP 2116025855 fdc8:879a:2680:736a:887:9c7c:4745:5e8f 51731 typ host",
+  "local:a=candidate:1 1 UDP 2114977791 192.168.68.34 51731 typ host",
+  "local:a=candidate:2 1 UDP 2114977535 192.168.64.1 51731 typ host",
+  "ice:connected",
+  "state:connected",
+  "ice:completed",
+  "state:connecting",
+  "ice:checking",
+  "local:a=candidate:3 1 UDP 2116025855 fdc8:879a:2680:736a:887:9c7c:4745:5e8f 54671 typ host",
+  "local:a=candidate:1 1 UDP 2114977791 192.168.68.34 54671 typ host",
+  "local:a=candidate:2 1 UDP 2114977535 192.168.64.1 54671 typ host",
+  "ice:connected",
+  "state:connected",
+  "ice:completed",
+  "state:connecting",
+  "ice:checking",
+  "local:a=candidate:3 1 UDP 2116025855 fdc8:879a:2680:736a:887:9c7c:4745:5e8f 51058 typ host",
+  "local:a=candidate:1 1 UDP 2114977791 192.168.68.34 51058 typ host",
+  "local:a=candidate:2 1 UDP 2114977535 192.168.64.1 51058 typ host",
+  "ice:connected",
+  "state:connected",
+  "ice:completed",
+  "state:disconnected",
+  "state:closed",
+  "state:disconnected",
+  "state:closed"
+ ],
+ "wsEvents": [
+  {
+   "at": 1796248938604,
+   "id": 13,
+   "ev": "open"
+  },
+  {
+   "at": 1796248938605,
+   "id": 13,
+   "ev": "message",
+   "n": 20
+  },
+  {
+   "at": 1796248938729,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248938785,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248938887,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947185,
+   "id": 10,
+   "ev": "open"
+  },
+  {
+   "at": 1796248947185,
+   "id": 10,
+   "ev": "message",
+   "n": 20
+  },
+  {
+   "at": 1796248947320,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947320,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947421,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947422,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947524,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248947524,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955168,
+   "id": 7,
+   "ev": "open"
+  },
+  {
+   "at": 1796248955168,
+   "id": 7,
+   "ev": "message",
+   "n": 20
+  },
+  {
+   "at": 1796248955247,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955248,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955248,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955351,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955352,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955352,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955453,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955453,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248955453,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956246,
+   "id": 6,
+   "ev": "open"
+  },
+  {
+   "at": 1796248956247,
+   "id": 6,
+   "ev": "message",
+   "n": 20
+  },
+  {
+   "at": 1796248956366,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956366,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956366,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956366,
+   "id": 6,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956466,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956466,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956467,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956467,
+   "id": 6,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956568,
+   "id": 13,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956568,
+   "id": 10,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956569,
+   "id": 7,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248956569,
+   "id": 6,
+   "ev": "message",
+   "n": 212
+  },
+  {
+   "at": 1796248963635,
+   "id": 13,
+   "ev": "close",
+   "code": 1006
+  },
+  {
+   "at": 1796248971577,
+   "id": 10,
+   "ev": "close",
+   "code": 1006
+  },
+  {
+   "at": 1796248979225,
+   "id": 7,
+   "ev": "message",
+   "n": 136
+  },
+  {
+   "at": 1796248979225,
+   "id": 6,
+   "ev": "message",
+   "n": 136
+  },
+  {
+   "at": 1796248979310,
+   "id": 35,
+   "ev": "open"
+  },
+  {
+   "at": 1796248979310,
+   "id": 35,
+   "ev": "message",
+   "n": 20
+  },
+  {
+   "at": 1796248979502,
+   "id": 19,
+   "ev": "open"
+  },
+  {
+   "at": 1796248979502,
+   "id": 19,
+   "ev": "message",
+   "n": 20
+  }
+ ],
+ "dcEvents": [
+  {
+   "at": 1796248963635,
+   "ev": "closed",
+   "label": "arc-preview"
+  },
+  {
+   "at": 1796248971576,
+   "ev": "closed",
+   "label": "arc-preview"
+  }
+ ],
+ "all": [
+  {
+   "t": 1796248879070,
+   "run": "tls_same-1796248855445",
+   "case": "hmr",
+   "stage": "stale-page-ignored",
+   "seq": 1
+  },
+  {
+   "t": 1796248879119,
+   "run": "tls_same-1796248855445",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248937875,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248937884,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248938297,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 319,
+    "echo": "echo:hello",
+    "previewOpenMs": 1,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248938300,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248938419,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 64,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.sslip.io:4701"
+  },
+  {
+   "t": 1796248938647,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 344,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.sslip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.sslip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.sslip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 13,
+    "maxBuffered": 597,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248938920,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 124
+    },
+    {
+     "ok": true,
+     "ms": 62
+    },
+    {
+     "ok": true,
+     "ms": 83
+    }
+   ]
+  },
+  {
+   "t": 1796248938924,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  },
+  {
+   "t": 1796248946924,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248946937,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248947097,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 168,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248947099,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248947144,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 18,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248947252,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 151,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 13,
+    "maxBuffered": 801,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248947431,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248947431,
+   "run": "tls_cross-1796248930239",
+   "case": "hmr",
+   "stage": "stale-page-ignored",
+   "seq": 1
+  },
+  {
+   "t": 1796248947554,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 95
+    },
+    {
+     "ok": true,
+     "ms": 107
+    },
+    {
+     "ok": true,
+     "ms": 97
+    }
+   ]
+  },
+  {
+   "t": 1796248947557,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  },
+  {
+   "t": 1796248954916,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "start",
+   "seq": 1,
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248954931,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248955098,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 178,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248955099,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248955122,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 3,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248955188,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 86,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 8,
+    "maxBuffered": 247,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248955489,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 86
+    },
+    {
+     "ok": true,
+     "ms": 130
+    },
+    {
+     "ok": true,
+     "ms": 82
+    }
+   ]
+  },
+  {
+   "t": 1796248955491,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "wait-background",
+   "seq": 8,
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248955599,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "pageshow",
+   "seq": 2,
+   "persisted": false
+  },
+  {
+   "t": 1796248955599,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "start",
+   "seq": 1,
+   "secure": true,
+   "sw": true,
+   "rtc": "function",
+   "standalone": false,
+   "displayStandalone": false,
+   "notification": "absent",
+   "pushManager": false
+  },
+  {
+   "t": 1796248956187,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "connected",
+   "seq": 3,
+   "conn": {
+    "arcOpenMs": 585,
+    "echo": "echo:hello",
+    "previewOpenMs": 0,
+    "signalling": "single offer/answer, second channel without renegotiation",
+    "succeededPairs": 1
+   }
+  },
+  {
+   "t": 1796248956189,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "ice",
+   "seq": 4,
+   "pair": {
+    "nominated": true
+   },
+   "local": {
+    "type": "prflx",
+    "proto": "udp"
+   },
+   "remote": {
+    "type": "host"
+   }
+  },
+  {
+   "t": 1796248956215,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "boot",
+   "seq": 5,
+   "boot": {
+    "arcBoot": "registered",
+    "ms": 4,
+    "controlled": true
+   },
+   "from": "https://preview.127.0.0.1.nip.io:4701"
+  },
+  {
+   "t": 1796248956275,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "rendered",
+   "seq": 6,
+   "ms": 83,
+   "iso": {
+    "parentLocalStorage": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "parentDocument": {
+     "ok": false,
+     "error": "SecurityError: Blocked a frame with origin \"https://preview.127.0.0.1.nip.io:4701\" from accessing a cross-origin frame. Protocols, domains, and ports must match."
+    },
+    "ownToken": null,
+    "cookie": "arc_strict=1",
+    "controller": true,
+    "origin": "https://preview.127.0.0.1.nip.io:4701"
+   },
+   "tunnel": {
+    "dropped": 0,
+    "accepted": 7,
+    "maxBuffered": 247,
+    "pending": 0
+   },
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248956596,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "hmr",
+   "seq": 7,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 119
+    },
+    {
+     "ok": true,
+     "ms": 99
+    },
+    {
+     "ok": true,
+     "ms": 101
+    }
+   ]
+  },
+  {
+   "t": 1796248956598,
+   "run": "tls_same-1796248940685",
+   "case": "hmr",
+   "stage": "done",
+   "seq": 8
+  },
+  {
+   "t": 1796248961739,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "visibility",
+   "seq": 9,
+   "state": "hidden"
+  },
+  {
+   "t": 1796248978172,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "visibility",
+   "seq": 10,
+   "state": "visible"
+  },
+  {
+   "t": 1796248979166,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "foregrounded",
+   "seq": 11,
+   "hidden": true,
+   "back": true,
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   },
+   "controller": false
+  },
+  {
+   "t": 1796248979187,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "probe-after",
+   "seq": 12,
+   "p": {
+    "arcMarker": "probe",
+    "id": 1,
+    "status": 200,
+    "bytes": 439,
+    "controller": true,
+    "ws": [
+     {
+      "at": 1796248955177,
+      "ev": "open",
+      "wid": 1
+     },
+     {
+      "at": 1796248955183,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"connected\"}"
+     },
+     {
+      "at": 1796248955248,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248955353,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248955456,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956367,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956467,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     },
+     {
+      "at": 1796248956569,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+     }
+    ],
+    "vis": "visible",
+    "nav": "navigate"
+   }
+  },
+  {
+   "t": 1796248979189,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr-fail-diag",
+   "seq": 13,
+   "ws": [
+    {
+     "at": 1796248955177,
+     "ev": "open",
+     "wid": 1
+    },
+    {
+     "at": 1796248955183,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"connected\"}"
+    },
+    {
+     "at": 1796248955248,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248955353,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248955456,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956367,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956467,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    },
+    {
+     "at": 1796248956569,
+     "ev": "message",
+     "wid": 1,
+     "data": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":"
+    }
+   ],
+   "vis": "visible",
+   "nav": "navigate"
+  },
+  {
+   "t": 1796248979320,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "hmr-after",
+   "seq": 14,
+   "runs": [
+    {
+     "ok": true,
+     "ms": 129
+    }
+   ],
+   "dc": {
+    "arc": "open",
+    "prev": "open",
+    "pc": "connected",
+    "ice": "connected"
+   }
+  },
+  {
+   "t": 1796248979325,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "probe-after-hmr",
+   "seq": 15,
+   "p": {
+    "status": 200,
+    "ws": [
+     {
+      "at": 1796248979315,
+      "ev": "open",
+      "wid": 1
+     },
+     {
+      "at": 1796248979318,
+      "ev": "message",
+      "wid": 1,
+      "data": "{\"type\":\"connected\"}"
+     }
+    ]
+   }
+  },
+  {
+   "t": 1796248979326,
+   "run": "tls_background-1796248949216",
+   "case": "background",
+   "stage": "done",
+   "seq": 16
+  }
+ ],
+ "hostStats": {
+  "reqs": 90,
+  "wsOpened": 6,
+  "labels": [
+   "arc",
+   "arc-preview",
+   "arc",
+   "arc-preview",
+   "arc",
+   "arc-preview",
+   "arc",
+   "arc-preview"
+  ],
+  "previewLeaks": 0,
+  "bytesDown": 2831838
+ }
+}

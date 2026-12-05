@@ -319,4 +319,25 @@ describe('ArtifactBoard', () => {
     await pick(user, 'Cards', 'Task cards');
     expect(screen.queryByRole('listitem', { name: 'F-2 Reports' })).not.toBeInTheDocument();
   });
+
+  it('should show a Direct change badge on the tasks the server flags as direct, in list and kanban views', async () => {
+    const user = userEvent.setup();
+    const board = [
+      summary({ id: 'F-1', type: 'feature', title: 'Login' }),
+      summary({ id: 'T-1', title: 'Button color', parentId: null, projectName: 'shop', flow: 'direct', status: 'ready' }),
+      summary({ id: 'T-2', title: 'Feature task', parentId: 'F-1', projectName: 'shop', status: 'ready' }),
+      summary({ id: 'T-3', title: 'Legacy branch task', parentId: null, projectName: 'shop', branch: 'feat/old', status: 'ready' }),
+    ];
+    openBoard(board);
+
+    expect(screen.getAllByText('Direct change')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Kanban' }));
+    const directCard = within(screen.getByRole('region', { name: 'Ready' })).getByRole('listitem', { name: 'T-1 Button color', hidden: true });
+    const fullCard = within(screen.getByRole('region', { name: 'Ready' })).getByRole('listitem', { name: 'T-2 Feature task', hidden: true });
+    const legacyCard = within(screen.getByRole('region', { name: 'Ready' })).getByRole('listitem', { name: 'T-3 Legacy branch task', hidden: true });
+    expect(within(directCard).getByText('Direct change')).toBeInTheDocument();
+    expect(within(fullCard).queryByText('Direct change')).not.toBeInTheDocument();
+    expect(within(legacyCard).queryByText('Direct change')).not.toBeInTheDocument();
+  });
 });

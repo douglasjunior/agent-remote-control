@@ -1,0 +1,6 @@
+<!doctype html><title>evil</title><script>
+// Posts protocol messages from an origin the parent did not frame as its preview.
+const ch = new MessageChannel();
+parent.postMessage({ arcPreview: 1, t: 'fetch', req: { method: 'GET', path: '/etc/passwd', headers: {} } }, '*', [ch.port2]);
+parent.postMessage({ arcPreview: 1, t: 'ws-open', wid: 99, path: '/', protocols: [] }, '*');
+</script>

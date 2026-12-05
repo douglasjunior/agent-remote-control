@@ -21,10 +21,10 @@ describe('delegation-protocol skill', () => {
       expect(skill).toContain('The agent never sees it.');
     });
 
-    it('should hold the artifact while the agent runs, in the project of a task and from the root for a feature', () => {
+    it('should hold the artifact while the agent runs, in the project of a task or single-project feature and from the root for a multi-project feature', () => {
       expect(skill).toContain('the agent holds that artifact while it runs and receives its content.');
       expect(skill).toContain('A task\'s agent works in the task\'s project folder, so `project` may be left out.');
-      expect(skill).toContain('A feature\'s agent works from the workspaces root and changes files only in the projects of the feature, so `project` is refused there.');
+      expect(skill).toContain('A feature\'s agent omits `project` too: with one project it runs in that project\'s folder, and with several it runs from the workspaces root and changes files only in the feature\'s projects.');
     });
   });
 
@@ -103,7 +103,7 @@ describe('delegation-protocol skill', () => {
   describe('agent results', () => {
     it('should describe the result block and its optional attributes', () => {
       expect(skill).toContain('`<agent_result role="ROLE" project="project-folder" artifact="T-3" verdict="DONE" artifact_status="in_review"');
-      expect(skill).toContain('`project`, `artifact`, `verdict` and `artifact_status` are absent when the delegation had none, and `project` also for a feature, whose agent runs at the workspaces root');
+      expect(skill).toContain('`project`, `artifact`, `verdict` and `artifact_status` are absent when the delegation had none, and `project` also for a multi-project feature;');
       expect(skill).toContain('`artifact_status_by="user"`');
     });
 

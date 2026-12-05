@@ -17,6 +17,12 @@ const CONTRACTS: Record<string, DelegationContract> = {
       start: 'in_progress',
       verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' },
     },
+    directStatusFlow: {
+      from: ['ready', 'in_progress'],
+      start: 'in_progress',
+      incomplete: 'INCOMPLETE',
+      verdicts: { DONE: 'done', TOO_BIG: 'ready', INCOMPLETE: 'in_progress' },
+    },
   },
   CODE_REVIEWER: {
     artifact: 'required',
@@ -54,25 +60,25 @@ describe('DelegationStatusService', () => {
     it('should accept a task whose status the role takes', async () => {
       const { status, task } = setup('in_progress');
 
-      expect(status.refusal('DEVELOPER', await task())).toBeUndefined();
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toBeUndefined();
     });
 
     it('should never refuse a role without a status flow', async () => {
       const { status, task } = setup('backlog');
 
-      expect(status.refusal('GIT_OPS', await task())).toBeUndefined();
+      expect(status.refusal('GIT_OPS', await task(), 'full')).toBeUndefined();
     });
 
     it('should never refuse an artifact that is not a task', async () => {
       const { status, service } = setup();
 
-      expect(status.refusal('CODE_REVIEWER', (await service.get('c1', 'F-1'))!)).toBeUndefined();
+      expect(status.refusal('CODE_REVIEWER', (await service.get('c1', 'F-1'))!, 'full')).toBeUndefined();
     });
 
     it('should name the business refinement and the roles that settle it for a backlog task', async () => {
       const { status, task } = setup('backlog', { refinement: { business: 'pending', design: 'skipped', technical: 'done' } });
 
-      expect(status.refusal('DEVELOPER', await task())).toBe(
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toBe(
         'DEVELOPER works on T-1 only while it is ready, in_progress, changes_requested, and it is backlog right now. '
         + 'It still owes the business refinement (PRODUCT_OWNER): the agent that settles it comes first, so delegate T-1 to it, or set the refinement to skipped when the user does not want it.',
       );
@@ -81,25 +87,25 @@ describe('DelegationStatusService', () => {
     it('should name the technical refinement for a backlog task', async () => {
       const { status, task } = setup('backlog', { refinement: { business: 'skipped', design: 'skipped', technical: 'pending' } });
 
-      expect(status.refusal('DEVELOPER', await task())).toContain('It still owes the technical refinement (TECH_LEAD):');
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toContain('It still owes the technical refinement (TECH_LEAD):');
     });
 
     it('should name the design refinement and the designer for a backlog task', async () => {
       const { status, task } = setup('backlog', { refinement: { business: 'done', design: 'pending', technical: 'done' } });
 
-      expect(status.refusal('DEVELOPER', await task())).toContain('It still owes the design refinement (UX_DESIGNER):');
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toContain('It still owes the design refinement (UX_DESIGNER):');
     });
 
     it('should name both refinements for a backlog task that owes both', async () => {
       const { status, task } = setup('backlog', { refinement: { business: 'pending', design: 'skipped', technical: 'pending' } });
 
-      expect(status.refusal('DEVELOPER', await task())).toContain('It still owes the business refinement (PRODUCT_OWNER) and the technical refinement (TECH_LEAD):');
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toContain('It still owes the business refinement (PRODUCT_OWNER) and the technical refinement (TECH_LEAD):');
     });
 
     it('should list every refinement a backlog task owes', async () => {
       const { status, task } = setup('backlog', { refinement: { business: 'pending', design: 'pending', technical: 'pending' } });
 
-      expect(status.refusal('DEVELOPER', await task())).toContain('It still owes the business refinement (PRODUCT_OWNER), the design refinement (UX_DESIGNER) and the technical refinement (TECH_LEAD):');
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toContain('It still owes the business refinement (PRODUCT_OWNER), the design refinement (UX_DESIGNER) and the technical refinement (TECH_LEAD):');
     });
 
     it('should leave the roles out when no role settles the refinement', async () => {
@@ -109,13 +115,13 @@ describe('DelegationStatusService', () => {
         { ...registry, listRoles: () => ['DEVELOPER'] } as IAgentRegistryPort,
       );
 
-      expect(lonely.refusal('DEVELOPER', await task())).toContain('It still owes the business refinement:');
+      expect(lonely.refusal('DEVELOPER', await task(), 'full')).toContain('It still owes the business refinement:');
     });
 
     it('should say the status waits for another step and how to skip it', async () => {
       const { status, task } = setup('in_review');
 
-      expect(status.refusal('DEVELOPER', await task())).toBe(
+      expect(status.refusal('DEVELOPER', await task(), 'full')).toBe(
         'DEVELOPER works on T-1 only while it is ready, in_progress, changes_requested, and it is in_review right now. '
         + 'That status waits for another step: delegate that step first. When the user does not want it, skip it by setting the status to ready, which DEVELOPER takes.',
       );
@@ -124,7 +130,7 @@ describe('DelegationStatusService', () => {
     it('should treat a backlog task that owes nothing as waiting for another step', async () => {
       const { status, task } = setup('backlog');
 
-      expect(status.refusal('CODE_REVIEWER', await task())).toContain('That status waits for another step');
+      expect(status.refusal('CODE_REVIEWER', await task(), 'full')).toContain('That status waits for another step');
     });
   });
 
@@ -132,7 +138,7 @@ describe('DelegationStatusService', () => {
     it('should set the status the role starts in, by the system, with the reason, and work in it', async () => {
       const { status, task } = setup('ready');
 
-      await expect(status.start('c1', 'T-1', 'DEVELOPER')).resolves.toBe('in_progress');
+      await expect(status.start('c1', 'T-1', 'DEVELOPER', 'full')).resolves.toBe('in_progress');
 
       const current = await task();
       const event = current.history.at(-1)!;
@@ -145,7 +151,7 @@ describe('DelegationStatusService', () => {
     it('should work in the starting status without a change when the task is already in it', async () => {
       const { status, task } = setup('in_progress');
 
-      await expect(status.start('c1', 'T-1', 'DEVELOPER')).resolves.toBe('in_progress');
+      await expect(status.start('c1', 'T-1', 'DEVELOPER', 'full')).resolves.toBe('in_progress');
 
       expect((await task()).history).toHaveLength(0);
     });
@@ -153,7 +159,7 @@ describe('DelegationStatusService', () => {
     it('should work in the status the task is in for a role without a starting status', async () => {
       const { status, task } = setup('in_review');
 
-      await expect(status.start('c1', 'T-1', 'CODE_REVIEWER')).resolves.toBe('in_review');
+      await expect(status.start('c1', 'T-1', 'CODE_REVIEWER', 'full')).resolves.toBe('in_review');
 
       expect((await task()).history).toHaveLength(0);
     });
@@ -166,7 +172,7 @@ describe('DelegationStatusService', () => {
       const { status, task } = setup(current);
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
-      await expect(status.start('c1', 'T-1', role)).resolves.toBeUndefined();
+      await expect(status.start('c1', 'T-1', role, 'full')).resolves.toBeUndefined();
       const messages = log.mock.calls.map(([message]) => message);
       log.mockRestore();
 
@@ -178,7 +184,7 @@ describe('DelegationStatusService', () => {
     it('should work in no status for a role without a status flow', async () => {
       const { status, task } = setup('ready');
 
-      await expect(status.start('c1', 'T-1', 'GIT_OPS')).resolves.toBeUndefined();
+      await expect(status.start('c1', 'T-1', 'GIT_OPS', 'full')).resolves.toBeUndefined();
 
       expect((await task()).status).toBe('ready');
     });
@@ -186,8 +192,8 @@ describe('DelegationStatusService', () => {
     it('should ignore an artifact that does not exist or is not a task', async () => {
       const { status, service } = setup('ready');
 
-      await expect(status.start('c1', 'T-9', 'DEVELOPER')).resolves.toBeUndefined();
-      await expect(status.start('c1', 'F-1', 'DEVELOPER')).resolves.toBeUndefined();
+      await expect(status.start('c1', 'T-9', 'DEVELOPER', 'full')).resolves.toBeUndefined();
+      await expect(status.start('c1', 'F-1', 'DEVELOPER', 'full')).resolves.toBeUndefined();
 
       expect((await service.get('c1', 'F-1'))!.status).toBe('in_progress');
       expect((await service.get('c1', 'F-1'))!.history).toHaveLength(0);
@@ -198,7 +204,7 @@ describe('DelegationStatusService', () => {
       rs.spyOn(service, 'update').mockResolvedValue({ ok: false, error: 'refused' });
       const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      await expect(status.start('c1', 'T-1', 'DEVELOPER')).resolves.toBe('ready');
+      await expect(status.start('c1', 'T-1', 'DEVELOPER', 'full')).resolves.toBe('ready');
 
       expect(warn).toHaveBeenCalledWith('Could not set T-1 to in_progress: refused');
       warn.mockRestore();
@@ -209,7 +215,7 @@ describe('DelegationStatusService', () => {
     it('should set the status of the verdict, by the system, and return the verdict that closed the step', async () => {
       const { status, task } = setup('in_progress');
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE\nPushed the branch.', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE\nPushed the branch.', 'full', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
 
       const current = await task();
       const event = current.history.at(-1)!;
@@ -234,7 +240,7 @@ describe('DelegationStatusService', () => {
     ])('should read the verdict of %j', async (response, expected) => {
       const { status } = setup('in_progress');
 
-      expect((await status.finish('c1', 'T-1', 'DEVELOPER', response, 'in_progress'))?.verdict).toBe(expected);
+      expect((await status.finish('c1', 'T-1', 'DEVELOPER', response, 'full', 'in_progress'))?.verdict).toBe(expected);
     });
 
     it.each([
@@ -255,7 +261,7 @@ describe('DelegationStatusService', () => {
     ])('should find no verdict in %j and change nothing', async (response) => {
       const { status, task } = setup('in_progress');
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', response, 'in_progress')).resolves.toBeUndefined();
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', response, 'full', 'in_progress')).resolves.toBeUndefined();
 
       expect((await task()).history).toHaveLength(0);
     });
@@ -267,7 +273,7 @@ describe('DelegationStatusService', () => {
     ])('should not take the prose %j for a verdict of the tester', async (response) => {
       const { status, task } = setup('in_testing');
 
-      await expect(status.finish('c1', 'T-1', 'QA', response, 'in_testing')).resolves.toBeUndefined();
+      await expect(status.finish('c1', 'T-1', 'QA', response, 'full', 'in_testing')).resolves.toBeUndefined();
 
       expect((await task()).status).toBe('in_testing');
     });
@@ -275,7 +281,7 @@ describe('DelegationStatusService', () => {
     it('should match a verdict with an underscore in it', async () => {
       const { status, task } = setup('in_review');
 
-      await expect(status.finish('c1', 'T-1', 'CODE_REVIEWER', '**CHANGES_REQUESTED**\nFix the tests.', 'in_review')).resolves.toEqual({ verdict: 'CHANGES_REQUESTED', closesStep: true });
+      await expect(status.finish('c1', 'T-1', 'CODE_REVIEWER', '**CHANGES_REQUESTED**\nFix the tests.', 'full', 'in_review')).resolves.toEqual({ verdict: 'CHANGES_REQUESTED', closesStep: true });
 
       expect((await task()).status).toBe('changes_requested');
     });
@@ -283,7 +289,7 @@ describe('DelegationStatusService', () => {
     it('should return a verdict that keeps the task in the status it worked in as not closing the step', async () => {
       const { status, task } = setup('in_progress');
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'INCOMPLETE', 'in_progress')).resolves.toEqual({ verdict: 'INCOMPLETE', closesStep: false });
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'INCOMPLETE', 'full', 'in_progress')).resolves.toEqual({ verdict: 'INCOMPLETE', closesStep: false });
 
       expect((await task()).history).toHaveLength(0);
     });
@@ -296,7 +302,7 @@ describe('DelegationStatusService', () => {
       await service.assign('c1', 'T-1', { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'd1' });
       await service.update('c1', 'T-1', { status: moved }, actor);
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'full', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
 
       expect((await task()).status).toBe(moved);
     });
@@ -304,7 +310,7 @@ describe('DelegationStatusService', () => {
     it('should apply no verdict to a delegation that works in no status, and say it closed no step', async () => {
       const { status, task } = setup('cancelled');
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', undefined)).resolves.toEqual({ verdict: 'DONE', closesStep: false });
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'full', undefined)).resolves.toEqual({ verdict: 'DONE', closesStep: false });
 
       expect((await task()).status).toBe('cancelled');
     });
@@ -312,7 +318,7 @@ describe('DelegationStatusService', () => {
     it('should find no verdict and change nothing for a role without a status flow', async () => {
       const { status, task } = setup('in_progress');
 
-      await expect(status.finish('c1', 'T-1', 'GIT_OPS', 'DONE', undefined)).resolves.toBeUndefined();
+      await expect(status.finish('c1', 'T-1', 'GIT_OPS', 'DONE', 'full', undefined)).resolves.toBeUndefined();
 
       expect((await task()).history).toHaveLength(0);
     });
@@ -320,7 +326,7 @@ describe('DelegationStatusService', () => {
     it('should return the verdict for an artifact that does not exist', async () => {
       const { status } = setup('in_progress');
 
-      await expect(status.finish('c1', 'T-9', 'DEVELOPER', 'DONE', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
+      await expect(status.finish('c1', 'T-9', 'DEVELOPER', 'DONE', 'full', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
     });
 
     it('should log a refused change, not throw and still return the verdict', async () => {
@@ -328,10 +334,33 @@ describe('DelegationStatusService', () => {
       rs.spyOn(service, 'update').mockResolvedValue({ ok: false, error: 'refused' });
       const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
+      await expect(status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'full', 'in_progress')).resolves.toEqual({ verdict: 'DONE', closesStep: true });
 
       expect(warn).toHaveBeenCalledWith('Could not set T-1 to in_review: refused');
       warn.mockRestore();
+    });
+
+    it('should use the directStatusFlow of the role for a direct flow, and apply overrideVerdict', async () => {
+      const { status, service, task } = setup('ready', { parentId: null, projectName: 'shop' });
+
+      expect(await status.start('c1', 'T-1', 'DEVELOPER', 'direct')).toBe('in_progress');
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'direct', 'in_progress', 'INCOMPLETE')).toEqual({ verdict: 'INCOMPLETE', closesStep: false });
+      expect((await task()).status).toBe('in_progress');
+
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'DONE', 'direct', 'in_progress')).toEqual({ verdict: 'DONE', closesStep: true });
+      expect((await task()).status).toBe('done');
+
+      await service.update('c1', 'T-1', { status: 'in_progress' }, { kind: 'system' });
+      expect(await status.finish('c1', 'T-1', 'DEVELOPER', 'TOO_BIG\nToo large', 'direct', 'in_progress')).toEqual({ verdict: 'TOO_BIG', closesStep: true });
+      expect((await task()).status).toBe('ready');
+    });
+
+    it('should read the verdicts of the flow it is given', () => {
+      const { status } = setup();
+
+      expect(status.parseVerdict('DEVELOPER', 'TOO_BIG', 'direct')).toBe('TOO_BIG');
+      expect(status.parseVerdict('DEVELOPER', 'TOO_BIG', 'full')).toBeUndefined();
+      expect(status.parseVerdict('GIT_OPS', 'DONE', 'full')).toBeUndefined();
     });
   });
 });

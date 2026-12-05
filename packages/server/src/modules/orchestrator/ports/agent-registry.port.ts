@@ -12,15 +12,27 @@ export interface DelegationStatusFlow {
   readonly verdicts: Readonly<Record<string, ArtifactStatus>>;
 }
 
+export interface DirectDelegationStatusFlow extends DelegationStatusFlow {
+  /** Verdict applied when a direct-change check forces the task to stay in progress. */
+  readonly incomplete: string;
+}
+
 export interface DelegationContract {
   readonly project?: 'required' | 'optional';
   /** The `session` attribute picks the session of a delegation without an artifact; with one, the task's session is used. */
   readonly sessionMode?: 'overridable';
   readonly readOnly?: true;
+  /**
+   * The agent works in a git worktree of its own instead of the project folder: `task` on the branch of the task, the
+   * working tree its developer, reviewer and tester share. Work on a feature stays out of task folders.
+   */
+  readonly worktree?: 'task';
   /** Whether a delegation names the artifact the agent works on; absent, the agent takes none. */
   readonly artifact?: 'required' | 'optional';
   /** The delegated artifact must already have work to inspect: a linked pull request or a recorded branch. */
   readonly needsReviewableWork?: true;
+  /** Several agents of the role may work at once, one on each task, when the user turns on `PARALLEL_DEVELOPERS`; without it, one agent per role. */
+  readonly parallelTasks?: true;
   /** The agent asks the user directly; without it, a decision it needs comes back in its result. */
   readonly asksUser?: true;
   /** The CEO may delegate to the agent only in a turn that answers the user's message or answers, never on its own after an agent result. */
@@ -29,6 +41,8 @@ export interface DelegationContract {
   readonly refines?: RefinementKind;
   /** Absent, a delegation of the role leaves the status of its task alone. */
   readonly statusFlow?: DelegationStatusFlow;
+  /** Status flow applied when the delegated task is a direct change. */
+  readonly directStatusFlow?: DirectDelegationStatusFlow;
 }
 
 /** The artifact fields besides the sections; `pull_requests` adds or updates the links of the artifact. */
@@ -43,8 +57,15 @@ export type ArtifactField = 'title' | 'parent' | 'project' | 'depends_on' | 'sta
 export interface ArtifactAccess {
   readonly scope: 'board' | 'tree' | 'task';
   readonly create?: true;
+  readonly undo?: true;
   readonly sections: readonly ArtifactSection[];
   readonly fields: readonly ArtifactField[];
+}
+
+export interface ProjectAccess {
+  readonly create?: true;
+  readonly setCommands?: true;
+  readonly showPreview?: true;
 }
 
 export interface IAgentRegistryPort {
@@ -58,6 +79,7 @@ export interface IAgentRegistryPort {
   getDelegationContract(agentRole: string): DelegationContract;
   /** Read-only access to tasks for an unknown role. */
   getArtifactAccess(agentRole: string): ArtifactAccess;
+  getProjectAccess(agentRole: string): ProjectAccess;
   /** What the agent reads first in a prompt to a session it resumes, whose instructions may have been compacted away; empty for none. */
   getReentryNote(agentRole: string, agentInterface: AgentInterface): string;
   isSystemPromptEveryTurn(agentRole: string): boolean;

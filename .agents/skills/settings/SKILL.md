@@ -32,7 +32,7 @@ Every module that reads a setting imports `SettingsModule`.
   picks its adapter in a factory. Every other setting is `live`.
 - `envOnly: true` marks a setting only its environment variable sets, because it widens what the server exposes or
   names a program to run: `SHELL_COMMAND_ENABLED`, `REMOTE_URL`, `WEB_ALLOWED_ORIGINS`, `STT_WHISPER_BIN` and
-  `STT_FFMPEG_BIN`. `REMOTE_ENABLED` stays editable.
+  `STT_FFMPEG_BIN`. `REMOTE_ENABLED` stays editable. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off sending and registering push; `PushNotifierService` and the push use cases read it on every use.
 - Boot-only infrastructure stays out: `PORT`, `NODE_ENV`, `DATA_DIR` (it holds the database the settings live in),
   `WORKSPACE_DIR`, `WEB_ENABLED`, `WEB_STATIC_DIR`, `WEB_ACCESS_TOKEN`, and the CLIs' own variables (`CURSOR_*`,
   `CODEX_*`, `PATH`).
@@ -58,8 +58,8 @@ Every module that reads a setting imports `SettingsModule`.
   applies here on restart.
 - Read a setting where the value is used, never in a constructor or a field, so a saved change applies to the next
   use: the config services (`QuestionTimeoutConfigService`, `TurnRetryConfigService`, `DelegationLimitsConfigService`,
-  `ShellCommandConfigService`, `AgentAuthConfigService`, `ArtifactLimitsConfigService`), `WhisperCppAdapter`,
-  `ConversationRuntimeService` (each idle period), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
+  `ShellCommandConfigService` (`DelegationLimitsConfigService` also reads `PARALLEL_DEVELOPERS`), `AgentAuthConfigService`, `ArtifactLimitsConfigService`), `WhisperCppAdapter`,
+  `ConversationRuntimeService` (each idle period), `PreviewSessionsService` (each idle timer), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
   (each new day's file), `RemoteIdentityService` and `DiscordClientService`. Never read `process.env` for a catalog key.
 
 ## Changes

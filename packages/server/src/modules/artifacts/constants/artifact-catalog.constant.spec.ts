@@ -7,7 +7,13 @@ import {
 } from '@agent-remote-control/protocol/artifact';
 import { describe, expect, it } from '@rstest/core';
 
-import { ARTIFACT_SECTIONS, ARTIFACT_STATUSES, DEFAULT_PULL_REQUEST_REPOSITORY, REFINEMENT_KINDS, WORK_ENDING_STATUSES } from './artifact-catalog.constant.js';
+import {
+  ARTIFACT_SECTIONS,
+  ARTIFACT_STATUSES,
+  DEFAULT_PULL_REQUEST_REPOSITORY,
+  REFINEMENT_KINDS,
+  WORK_ENDING_STATUSES,
+} from './artifact-catalog.constant.js';
 
 
 describe('artifact-catalog.constant', () => {

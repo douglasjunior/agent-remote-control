@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 
 import { IAgentPortFactory } from '../../agent/ports/agent-port-factory.port.js';
 import { type AgentUsage, PromptCancelledError } from '../../agent/ports/agent.port.js';
-import { ARTIFACT_SECTION_TITLES } from '../../artifacts/constants/artifact-catalog.constant.js';
+import { ARTIFACT_SECTION_TITLES, SYSTEM_ACTOR } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { ArtifactStatus } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { type TaskFlow, TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { statusSetByUserWhileHeld } from '../../artifacts/utils/artifact-status.util.js';
+import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 import type { ActiveDelegation } from '../models/active-delegation.model.js';
 import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
@@ -15,6 +17,7 @@ import { DelegationControl, type DelegationEnd, type DelegationInstruction, type
 import { PendingRequestResults } from '../models/pending-request-results.model.js';
 import type { DelegationOutcome, RunningDelegations, StartedDelegation } from '../models/running-delegations.model.js';
 import type { SessionContext } from '../models/session-context.model.js';
+import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
 import type { AnswerDelivery, ValidatedDelegation } from '../models/validated-delegation.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
@@ -23,12 +26,15 @@ import { type AgentResultDetails, buildAgentResult } from '../prompts/agent-resu
 import { buildFeatureScopePrompt } from '../prompts/feature-scope.prompt.js';
 import { buildFollowUpPrompt, buildInstructionUpdatePrompt } from '../prompts/instruction-update.prompt.js';
 import { describeDelegation } from '../prompts/previous-turn.prompt.js';
+import { buildTaskFolderSetupNotice } from '../prompts/task-folder-notice.prompt.js';
 import { type AgentPrompt, type AgentPromptCost, AgentRoundService } from '../services/agent-round.service.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { DelegationLimitsConfigService } from '../services/delegation-limits-config.service.js';
+import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
+import { type DirectChangeEndResult, DirectChangeService, type DirectChangeStart } from '../services/direct-change.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
 import { UserQuestionQueueService } from '../services/user-question-queue.service.js';
@@ -118,6 +124,10 @@ export class RunDelegationUseCase {
     private readonly delegationStatus: DelegationStatusService,
     private readonly limits: DelegationLimitsConfigService,
     private readonly toolSessions: AgentToolSessionsService,
+    @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
+    private readonly slots: DelegationSlotService,
+    private readonly directChange: DirectChangeService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   /**
@@ -172,8 +182,9 @@ export class RunDelegationUseCase {
   ): Promise<DelegationOutcome> {
     let waited = false;
     for (;;) {
-      const arrival = await this.exclusive(`${conversationKey}\u0000${delegation.delegateToRole}`, async (): Promise<Arrival> => {
-        const busy = this.conversationRuntime.findActiveDelegation(conversationKey, delegation.delegateToRole);
+      const slot = this.slots.slotOf(delegation.delegateToRole, delegation.artifactId);
+      const arrival = await this.exclusive(`${conversationKey}\u0000${slot}`, async (): Promise<Arrival> => {
+        const busy = this.conversationRuntime.findActiveDelegation(conversationKey, slot);
         if (!busy) {
           return { kind: 'done', ...await this.open(session, delegation, request, round, conversationKey, setCancel, isCancelled) };
         }
@@ -268,8 +279,8 @@ export class RunDelegationUseCase {
     if (!busy.control.keep(instruction, true)) {
       return false;
     }
-    if (this.questionQueue.isWaiting(conversationKey, busy.role, busy.projectName)) {
-      this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    if (this.questionQueue.isWaiting(conversationKey, busy.role, busy.projectName, busy.artifactId)) {
+      this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     } else {
       void busy.agentPort.cancel().catch(() => undefined);
     }
@@ -306,7 +317,7 @@ export class RunDelegationUseCase {
   private async replace(busy: ActiveDelegation, conversationKey: string): Promise<void> {
     this.logger.log(`[Delegation Interrupted] Role=${busy.role}, ending its current work for other work`);
     this.replacedDelegations.add(busy);
-    this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     await busy.turn.cancel();
     await busy.control.ended;
     this.conversationRuntime.addAgentReceipt(conversationKey, buildAgentResult(busy.role, busy.projectName ?? undefined, buildAgentReceipt('replaced'), {
@@ -375,14 +386,15 @@ export class RunDelegationUseCase {
   /** Registers the agent before releasing the role, so the next delegation to arrive finds it at work. */
   private async open(
     session: SessionContext,
-    { delegateToRole: role, projectName, taskSpec, summary, sessionMode, cwd, workId, firstPrompt, answerDelivery, artifactId, updates }: ValidatedDelegation,
+    { delegateToRole: role, projectName, taskSpec, summary, sessionMode, cwd, taskFolder, workId, firstPrompt, answerDelivery, artifactId, updates }: ValidatedDelegation,
     request: TurnRequest,
     round: number,
     conversationKey: string,
     setCancel: SetCancel,
     isCancelled: IsCancelled,
   ): Promise<{ readonly outcome: Promise<DelegationOutcome> }> {
-    await this.replaceInterruptedWork(conversationKey, role, workId);
+    const slot = this.slots.slotOf(role, artifactId);
+    await this.replaceInterruptedWork(conversationKey, slot, workId);
 
     const delegationId = workId ?? randomUUID();
     const roleName = this.agentRegistry.getDisplayName(role);
@@ -401,9 +413,29 @@ export class RunDelegationUseCase {
         return { outcome: Promise.resolve({ kind: 'result', block }) };
       }
       if (isCancelled()) {
-        await this.artifacts.release(request.conversationId, artifactId, delegationId, RELEASE_OUTCOMES.cancelled).catch((error: unknown) => {
-          this.logger.error(`[Artifact Release Failed] ${artifactId}: ${error instanceof Error ? error.message : String(error)}`);
+        await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'cancelled');
+        throw new PromptCancelledError();
+      }
+    }
+
+    let folderNotice: string | undefined;
+    if (taskFolder) {
+      try {
+        folderNotice = await this.prepareTaskFolder(taskFolder, artifactId, request.conversationId);
+      } catch (error) {
+        if (artifactId) {
+          await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'failed');
+        }
+        const block = this.formatFailedResult(session, round, role, projectName, error, {
+          artifactId,
+          artifactStatus: await this.artifactStatusOf(request.conversationId, artifactId),
         });
+        return { outcome: Promise.resolve({ kind: 'result', block }) };
+      }
+      if (isCancelled()) {
+        if (artifactId) {
+          await this.releaseArtifact(request.conversationId, artifactId, delegationId, 'cancelled');
+        }
         throw new PromptCancelledError();
       }
     }
@@ -414,6 +446,7 @@ export class RunDelegationUseCase {
     const live: LiveDelegation = {
       delegationId,
       role,
+      slot,
       roleName,
       agentInfo,
       projectName: projectName ?? null,
@@ -423,6 +456,7 @@ export class RunDelegationUseCase {
       },
       taskSpec,
       cwd,
+      ...(taskFolder ? { taskFolder: taskFolder.path } : {}),
       startedAt,
       agentPort,
       turn,
@@ -434,7 +468,7 @@ export class RunDelegationUseCase {
       ...(request.resumable ? { openWorkId: delegationId } : {}),
       stop: async (reason: string) => {
         live.stopReason = reason;
-        this.questionQueue.discard(conversationKey, role, projectName ?? null);
+        this.questionQueue.discard(conversationKey, role, projectName ?? null, artifactId ?? null);
         await turn.cancel();
       },
     };
@@ -464,7 +498,7 @@ export class RunDelegationUseCase {
       request,
       round,
       taskSpec,
-      opening: opened => this.openingPrompt(opened, request.conversationId, { artifactId, taskSpec, firstPrompt }),
+      opening: opened => this.openingPrompt(opened, request.conversationId, { artifactId, taskSpec, firstPrompt }, folderNotice),
       ...(answerDelivery ? { answerDelivery } : {}),
       settle,
     };
@@ -554,9 +588,34 @@ export class RunDelegationUseCase {
     const costs: AgentPromptCost[] = [];
     const answered = () => costs.length > 0;
     let workingStatus: ArtifactStatus | undefined;
+    let directStart: DirectChangeStart | undefined;
+    const flow = await this.resolveFlow(conversationId, artifactId);
+    if (flow === 'direct' && artifactId && projectName) {
+      const begun = await this.directChange.begin(conversationId, artifactId, projectName, role);
+      if (!begun.ok) {
+        const error = new Error(begun.reason);
+        request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error.message, durationMs: Date.now() - startedAt });
+        const block = this.formatFailedResult(live.session, round, role, projectName, error, {
+          agentInfo: live.agentInfo,
+          ...await this.heldArtifactDetails(conversationId, artifactId),
+        });
+        return { outcome: { kind: 'result', block }, end: 'failed', answered: false };
+      }
+      directStart = begun.start;
+    }
+    let endOutcome: DelegationEnd = 'failed';
+    let rawVerdict: string | undefined;
+    let directFinalized = false;
+    const finalizeDirect = async (outcome: DelegationEnd, verdict?: string): Promise<DirectChangeEndResult | undefined> => {
+      if (!directStart || directFinalized) {
+        return undefined;
+      }
+      directFinalized = true;
+      return this.directChange.settle(directStart, { outcome, rawVerdict: verdict });
+    };
     try {
       if (artifactId) {
-        workingStatus = await this.delegationStatus.start(conversationId, artifactId, role);
+        workingStatus = await this.delegationStatus.start(conversationId, artifactId, role, flow);
       }
       const response = await this.runPrompts(live, run, costs, conversationKey);
       const durationMs = Date.now() - startedAt;
@@ -574,41 +633,58 @@ export class RunDelegationUseCase {
         usage,
         durationMs,
       });
-      const verdict = artifactId ? await this.delegationStatus.finish(conversationId, artifactId, role, response, workingStatus) : undefined;
-      const block = buildAgentResult(role, projectName, verdict?.closesStep ? this.receiptOf(response, role, artifactId!) : response, {
+      endOutcome = 'finished';
+      rawVerdict = artifactId ? this.delegationStatus.parseVerdict(role, response, flow) : undefined;
+      const directEnd = await finalizeDirect('finished', rawVerdict);
+      const verdict = artifactId
+        ? await this.delegationStatus.finish(conversationId, artifactId, role, response, flow, workingStatus, directEnd?.effectiveVerdict)
+        : undefined;
+      const body = verdict?.closesStep ? this.receiptOf(response, role, artifactId!) : response;
+      const block = buildAgentResult(role, projectName, body, {
         agentInfo: live.agentInfo,
         ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
         ...(verdict ? { verdict: verdict.verdict } : {}),
+        ...(directEnd?.issue ? { directChangeIssue: directEnd.issue } : {}),
       });
       return { outcome: { kind: 'result', block }, end: 'finished', answered: answered() };
     } catch (error) {
       const durationMs = Date.now() - startedAt;
-      // Closing a replaced agent's session can surface as any error, none of which is a failure of its task.
       if (this.replacedDelegations.has(live)) {
+        endOutcome = 'replaced';
+        await finalizeDirect('replaced');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         return { outcome: { kind: 'replaced' }, end: 'replaced', answered: answered() };
       }
       if (live.stopReason !== undefined) {
+        endOutcome = 'stopped';
+        const directEnd = await finalizeDirect('stopped');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         this.logger.log(`[Delegation Stopped] Conversation=${conversationId}, Round=${round}, Role=${role}: ${live.stopReason}`);
         const block = buildAgentResult(role, projectName, live.stopReason, {
           agentInfo: live.agentInfo,
           status: 'stopped',
           ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
+          ...(directEnd?.issue ? { directChangeIssue: directEnd.issue } : {}),
         });
         return { outcome: { kind: 'result', block }, end: 'stopped', answered: answered() };
       }
       if (isPromptCancellation(error)) {
+        endOutcome = 'cancelled';
+        await finalizeDirect('cancelled');
         request.onDelegation?.({ ...event(), phase: 'cancelled', durationMs });
         this.conversationRuntime.addCeoNotice(conversationKey, `${describeDelegation(role, live.projectName, run.taskSpec)} was stopped before finishing.`);
         return { outcome: { kind: 'cancelled', reason: error }, end: 'cancelled', answered: answered() };
       }
+      const directEnd = await finalizeDirect('failed');
       request.onDelegation?.({ ...event(), phase: 'failed', errorMessage: error instanceof Error ? error.message : String(error), durationMs });
       const block = this.formatFailedResult(live.session, round, role, projectName, error, {
         agentInfo: live.agentInfo,
         ...await this.heldArtifactDetails(conversationId, artifactId ?? undefined),
+        ...(directEnd?.issue ? { directChangeIssue: directEnd.issue } : {}),
       });
       return { outcome: { kind: 'result', block }, end: 'failed', answered: answered() };
+    } finally {
+      await finalizeDirect(endOutcome, rawVerdict);
     }
   }
 
@@ -699,7 +775,7 @@ export class RunDelegationUseCase {
     return context;
   }
 
-  /** A feature comes whole, with the projects it limits its agent to as they stand now, since what changed in its tasks is not in its own history. */
+  /** A feature comes whole, with where its agent works as its projects stand now, since what changed in its tasks is not in its own history. */
   private async artifactContext(busy: ActiveDelegation, conversationId: string, since: string): Promise<string | undefined> {
     if (!busy.artifactId) {
       return undefined;
@@ -709,13 +785,14 @@ export class RunDelegationUseCase {
     if (!artifact) {
       return undefined;
     }
+    const flows = await this.taskFlow.flowsOf(conversationId, all);
     return artifact.type === 'task'
-      ? this.artifactFormatter.changesSince(artifact, all, since, 'received')
-      : `${buildFeatureScopePrompt(artifact.projectNames)}\n\n${this.artifactFormatter.detail(artifact, all)}`;
+      ? this.artifactFormatter.changesSince(artifact, all, flows, since, 'received')
+      : `${buildFeatureScopePrompt(artifact.projectNames)}\n\n${this.artifactFormatter.detail(artifact, all, flows)}`;
   }
 
   private async cancelLive(busy: ActiveDelegation, conversationKey: string): Promise<void> {
-    this.questionQueue.discard(conversationKey, busy.role, busy.projectName);
+    this.questionQueue.discard(conversationKey, busy.role, busy.projectName, busy.artifactId);
     await busy.turn.cancel();
   }
 
@@ -745,6 +822,33 @@ export class RunDelegationUseCase {
     this.toolSessions.close(agentPort);
     await agentPort.closeSession().catch(() => undefined);
     await agentPort.disconnect().catch(() => undefined);
+  }
+
+  /** How the task of a run executes, decided once and carried through its start, end and status changes. */
+  private async resolveFlow(conversationId: string, artifactId: string | null | undefined): Promise<TaskFlow> {
+    const artifact = artifactId ? await this.artifacts.get(conversationId, artifactId) : undefined;
+    return artifact ? this.taskFlow.flowOf(conversationId, artifact) : 'full';
+  }
+
+  private async releaseArtifact(conversationId: string, artifactId: string, delegationId: string, end: DelegationEnd): Promise<void> {
+    await this.artifacts.release(conversationId, artifactId, delegationId, RELEASE_OUTCOMES[end]).catch((error: unknown) => {
+      this.logger.error(`[Artifact Release Failed] ${artifactId}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  /**
+   * Creates the task folder or completes it, and has the board record its branch on the task. What its set-up reported
+   * comes back for the agent to read first.
+   */
+  private async prepareTaskFolder(plan: TaskFolderPlan, artifactId: string | undefined, conversationId: string): Promise<string | undefined> {
+    const folder = await this.taskFolders.prepare(plan.request);
+    if (plan.recordsBranch && artifactId) {
+      const recorded = await this.artifacts.update(conversationId, artifactId, { branch: folder.branch }, SYSTEM_ACTOR);
+      if (!recorded.ok) {
+        this.logger.warn(`[Task Branch Not Recorded] ${artifactId}: ${recorded.error}`);
+      }
+    }
+    return folder.setupFailures.length > 0 ? buildTaskFolderSetupNotice(folder.setupFailures) : undefined;
   }
 
   private async exclusive<T>(key: string, work: () => Promise<T>): Promise<T> {
@@ -791,17 +895,19 @@ export class RunDelegationUseCase {
     opened: OpenedAgentSession,
     conversationId: string,
     { artifactId, taskSpec, firstPrompt }: Pick<ValidatedDelegation, 'artifactId' | 'taskSpec' | 'firstPrompt'>,
+    folderNotice?: string,
   ): Promise<string> {
-    const text = firstPrompt ?? taskSpec;
+    const text = [folderNotice, firstPrompt ?? taskSpec].filter(Boolean).join('\n\n');
     const newSession = opened.state === 'new';
     if (!artifactId || (firstPrompt !== undefined && !newSession)) {
       return text;
     }
     const all = await this.artifacts.list(conversationId, { statuses: 'all' });
     const artifact = all.find(candidate => candidate.id === artifactId)!;
+    const flows = await this.taskFlow.flowsOf(conversationId, all);
     const content = !newSession && opened.workEndedAt && artifact.type === 'task'
-      ? this.artifactFormatter.changesSince(artifact, all, opened.workEndedAt)
-      : this.artifactFormatter.detail(artifact, all);
+      ? this.artifactFormatter.changesSince(artifact, all, flows, opened.workEndedAt)
+      : this.artifactFormatter.detail(artifact, all, flows);
     const scope = artifact.type === 'feature' ? `\n${buildFeatureScopePrompt(artifact.projectNames)}` : '';
     return `[DELEGATED_ARTIFACT]\nYou hold ${artifactId} while you work on it.${scope}\n\n${content}\n[/DELEGATED_ARTIFACT]\n\n${text}`;
   }
@@ -820,11 +926,11 @@ export class RunDelegationUseCase {
     return `${response.slice(0, maxChars).trimEnd()}\n\n[The rest of this result, ${response.length - maxChars} characters, was left out. The full report is on ${where}.]`;
   }
 
-  /** A new delegation of a role takes the place of whatever a restart left stopped for it. */
-  private async replaceInterruptedWork(conversationKey: string, role: string, keptWorkId: string | undefined): Promise<void> {
+  /** A new delegation takes the place of whatever a restart left stopped under its slot. */
+  private async replaceInterruptedWork(conversationKey: string, slot: string, keptWorkId: string | undefined): Promise<void> {
     for (const work of this.openWork.interrupted(conversationKey)) {
-      if (work.role === role && work.id !== keptWorkId) {
-        this.questionQueue.discard(conversationKey, role, work.projectName);
+      if (this.slots.slotOf(work.role, work.artifactId) === slot && work.id !== keptWorkId) {
+        this.questionQueue.discard(conversationKey, work.role, work.projectName, work.artifactId ?? null);
         await this.openWork.close(conversationKey, work.id);
       }
     }

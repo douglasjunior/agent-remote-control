@@ -125,6 +125,20 @@ describe('WebConversationTurnsService', () => {
     await rs.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('nope')));
   });
 
+  it('should log a retry that cannot be closed when its turn ends', async () => {
+    const { turns, events } = setup();
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    rs.spyOn(events, 'closeOpenRetries').mockRejectedValue(new Error('disk full'));
+    const turnId = turns.begin('web-1');
+
+    await turns.run('web-1', turnId, async (callbacks) => {
+      callbacks.onRetry?.({ kind: 'ended', reason: 'elapsed' });
+      return { response: '', status: 'completed' };
+    });
+
+    await rs.waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('retry_not_closed: web-1: disk full')));
+  });
+
   it('should be built from the events service and the store', () => {
     const { events, store, questions, agentTurn } = setup();
 

@@ -6,6 +6,8 @@ import { ArtifactsModule } from '../artifacts/artifacts.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { PathsModule } from '../paths/paths.module.js';
+import { PreviewModule } from '../preview/preview.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
 import { StorageModule } from '../storage/storage.module.js';
@@ -44,13 +46,16 @@ import { CeoBoardService } from './services/ceo-board.service.js';
 import { ConversationRuntimeService } from './services/conversation-runtime.service.js';
 import { DelegationDetectorService } from './services/delegation-detector.service.js';
 import { DelegationLimitsConfigService } from './services/delegation-limits-config.service.js';
+import { DelegationSlotService } from './services/delegation-slot.service.js';
 import { DelegationStatusService } from './services/delegation-status.service.js';
 import { DelegationValidatorService } from './services/delegation-validator.service.js';
+import { DirectChangeService } from './services/direct-change.service.js';
 import { OpenWorkService } from './services/open-work.service.js';
 import { QuestionParserService } from './services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from './services/question-timeout-config.service.js';
 import { ShellCommandConfigService } from './services/shell-command-config.service.js';
 import { SteeringSupportService } from './services/steering-support.service.js';
+import { TaskFolderPlannerService } from './services/task-folder-planner.service.js';
 import { TeamProfilesService } from './services/team-profiles.service.js';
 import { TurnRetryConfigService } from './services/turn-retry-config.service.js';
 import { TurnRetryService } from './services/turn-retry.service.js';
@@ -65,6 +70,7 @@ import { DeleteSquadUseCase } from './use-cases/delete-squad.use-case.js';
 import { ExecuteAgentTurnUseCase } from './use-cases/execute-agent-turn.use-case.js';
 import { GetAgentQuotaUseCase } from './use-cases/get-agent-quota.use-case.js';
 import { ListSquadsUseCase } from './use-cases/list-squads.use-case.js';
+import { ReleaseTaskFoldersUseCase } from './use-cases/release-task-folders.use-case.js';
 import { RestoreOpenWorkUseCase } from './use-cases/restore-open-work.use-case.js';
 import { RetryCeoRoundUseCase } from './use-cases/retry-ceo-round.use-case.js';
 import { RunAgentRequestsUseCase } from './use-cases/run-agent-requests.use-case.js';
@@ -74,6 +80,7 @@ import { RunShellCommandUseCase } from './use-cases/run-shell-command.use-case.j
 import { SaveSquadUseCase } from './use-cases/save-squad.use-case.js';
 import { StopArtifactWorkUseCase } from './use-cases/stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-attachments.use-case.js';
+import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case.js';
 
 
 @Module({
@@ -84,6 +91,8 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     DatabaseModule,
     LoggingModule,
     PathsModule,
+    PreviewModule,
+    ProjectsModule,
     SettingsModule,
     SpeechToTextModule,
     StorageModule,
@@ -116,12 +125,14 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     CeoBoardService,
     DelegationDetectorService,
     DelegationLimitsConfigService,
+    DelegationSlotService,
     DelegationStatusService,
     AgentProtocolService,
     ArtifactPromptFormatterService,
     AgentRequestParserService,
     QuestionParserService,
     QuestionTimeoutConfigService,
+    DirectChangeService,
     TurnRetryConfigService,
     TurnRetryService,
     ShellCommandConfigService,
@@ -134,6 +145,7 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     AgentToolCatalogService,
     AgentToolRequestService,
     RunAgentToolUseCase,
+    TaskFolderPlannerService,
     DelegationValidatorService,
     TeamProfilesService,
     AnswerAgentQuestionsUseCase,
@@ -143,6 +155,8 @@ import { TranscribeAudioAttachmentsUseCase } from './use-cases/transcribe-audio-
     RunAgentRequestsUseCase,
     CancelAgentTurnUseCase,
     StopArtifactWorkUseCase,
+    ReleaseTaskFoldersUseCase,
+    UndoDirectChangeUseCase,
     GetAgentQuotaUseCase,
     RunShellCommandUseCase,
     TranscribeAudioAttachmentsUseCase,

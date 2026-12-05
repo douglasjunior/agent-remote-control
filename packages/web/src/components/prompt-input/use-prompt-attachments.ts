@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { UploadLimits } from '../../connection/connection-context.js';
 import type { IServerConnection } from '../../connection/server-connection.js';
+import { randomId } from '../../lib/random-id.js';
 
 
 export type AttachmentItem = {
@@ -37,7 +38,7 @@ function uploadFile(
   signal: AbortSignal,
 ): Promise<Attachment> {
   return new Promise((resolve, reject) => {
-    const uploadId = crypto.randomUUID();
+    const uploadId = randomId();
     const cleanups: (() => void)[] = [];
     let settled = false;
 
@@ -149,7 +150,7 @@ export function usePromptAttachments(connection: IServerConnection, conversation
     const added = accepted.map((file) => {
       const tooLarge = file.size > maxBytes;
       const item: AttachmentItem = {
-        id: crypto.randomUUID(),
+        id: randomId(),
         name: file.name,
         status: tooLarge ? 'error' : 'uploading',
         ...(tooLarge && { error: `File is larger than ${Number((maxBytes / BYTES_PER_MB).toFixed(2))} MB` }),

@@ -18,6 +18,7 @@ import { ArtifactDerivationService } from '../services/artifact-derivation.servi
 import { ArtifactEventsService } from '../services/artifact-events.service.js';
 import { ArtifactHistoryService } from '../services/artifact-history.service.js';
 import { ArtifactRulesService } from '../services/artifact-rules.service.js';
+import { type TaskFlow, TaskFlowService } from '../services/task-flow.service.js';
 
 
 type Draft = { -readonly [K in keyof Artifact]: Artifact[K] };
@@ -39,10 +40,12 @@ export class UpdateArtifactUseCase {
     private readonly history: ArtifactHistoryService,
     private readonly events: ArtifactEventsService,
     private readonly derivation: ArtifactDerivationService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   async execute(conversationId: string, id: string, changes: ArtifactChanges, actor: ArtifactActor): Promise<ArtifactOutcome & { readonly changed?: boolean }> {
     const folders = changes.projectName === undefined && changes.projectNames === undefined ? [] : await this.workspace.listProjectFolders();
+    const gitFlow = await this.flowOfGitRecords(conversationId, id, changes);
     const outcome = await this.store.transaction(conversationId, (transaction): UpdateOutcome => {
       const current = transaction.find(id);
       if (!current) {
@@ -50,8 +53,8 @@ export class UpdateArtifactUseCase {
       }
       const draft: Draft = { ...current };
       const recorded: ArtifactFieldChange[] = [];
-      const error = this.applyFields(transaction, draft, changes, recorded, folders)
-        ?? this.applyPullRequests(draft, changes.pullRequests ?? [], recorded);
+      const error = this.applyFields(transaction, draft, changes, recorded, folders, actor, gitFlow)
+        ?? this.applyPullRequests(draft, changes.pullRequests ?? [], recorded, gitFlow);
       this.applySections(draft, changes.sections ?? [], recorded);
       if (error) {
         return { ok: false as const, error };
@@ -81,14 +84,36 @@ export class UpdateArtifactUseCase {
     return result;
   }
 
+  /** The flow the task will have once the change is applied, asked only when the change records a branch or a pull request. */
+  private async flowOfGitRecords(conversationId: string, id: string, changes: ArtifactChanges): Promise<TaskFlow | undefined> {
+    if (changes.branch === undefined && !changes.pullRequests?.length) {
+      return undefined;
+    }
+    const current = await this.store.find(conversationId, id);
+    return current ? this.taskFlow.flowOf(conversationId, { ...current, parentId: changes.parentId === undefined ? current.parentId : changes.parentId }) : undefined;
+  }
+
   private applyFields(
     transaction: ArtifactTransaction,
     draft: Draft,
     changes: ArtifactChanges,
     recorded: ArtifactFieldChange[],
     folders: readonly string[],
+    actor: ArtifactActor,
+    gitFlow: TaskFlow | undefined,
   ): string | undefined {
     const originalParentId = draft.parentId;
+    if (changes.directClaim !== undefined) {
+      if (actor.kind !== 'system') {
+        return 'Only the server can change a direct-change project claim directly.';
+      }
+      const currentHead = draft.directClaim?.baseHead ?? NONE;
+      const nextHead = changes.directClaim?.baseHead ?? NONE;
+      if (currentHead !== nextHead) {
+        recorded.push({ field: 'direct_claim', from: currentHead, to: nextHead });
+        draft.directClaim = changes.directClaim;
+      }
+    }
     if (changes.title !== undefined && changes.title.trim() !== draft.title) {
       const title = changes.title.trim();
       const error = this.rules.checkTitle(title);
@@ -99,11 +124,31 @@ export class UpdateArtifactUseCase {
       draft.title = title;
     }
     if (changes.status !== undefined && changes.status !== draft.status) {
+      if (draft.directClaim !== null) {
+        if (actor.kind === 'user') {
+          recorded.push({ field: 'direct_claim', from: draft.directClaim.baseHead, to: NONE });
+          draft.directClaim = null;
+        } else if (actor.kind !== 'system') {
+          return this.claimGateError(draft, 'status');
+        }
+      }
       recorded.push({ field: 'status', from: draft.status, to: changes.status });
       draft.status = changes.status;
     }
     if (changes.parentId !== undefined && changes.parentId !== draft.parentId) {
-      const error = this.rules.checkParent(transaction, draft.type, changes.parentId);
+      if (draft.assignee !== null) {
+        return `${draft.id} is with ${draft.assignee.roleName}, so it cannot move to another feature now: stop the agent first.`;
+      }
+      if (draft.directClaim !== null) {
+        if (actor.kind === 'user') {
+          recorded.push({ field: 'direct_claim', from: draft.directClaim.baseHead, to: NONE });
+          draft.directClaim = null;
+        } else {
+          return this.claimGateError(draft, 'parent');
+        }
+      }
+      const error = this.rules.checkParent(transaction, draft.type, changes.parentId)
+        ?? (draft.type === 'task' && changes.parentId === null ? this.rules.checkLeavingFeature(draft) : undefined);
       if (error) {
         return error;
       }
@@ -137,8 +182,19 @@ export class UpdateArtifactUseCase {
     if (changes.branch !== undefined) {
       const branch = changes.branch?.trim() || null;
       if (branch !== draft.branch) {
+        const error = branch === null || !gitFlow ? undefined : this.rules.checkGitRecordAllowed(draft.id, gitFlow);
+        if (error) {
+          return error;
+        }
         recorded.push({ field: 'branch', from: draft.branch ?? NONE, to: branch ?? NONE });
         draft.branch = branch;
+      }
+    }
+    if (changes.directCommits !== undefined) {
+      const commits = [...new Set(changes.directCommits)];
+      if (commits.join(',') !== draft.directCommits.join(',')) {
+        recorded.push({ field: 'direct_commits', from: draft.directCommits.join(', ') || NONE, to: commits.join(', ') || NONE });
+        draft.directCommits = commits;
       }
     }
     return undefined;
@@ -175,6 +231,9 @@ export class UpdateArtifactUseCase {
     }
     const projectName = changes.projectName?.trim();
     if (projectName !== undefined && projectName !== draft.projectName) {
+      if (draft.directClaim !== null) {
+        return this.claimGateError(draft, 'project');
+      }
       const error = this.rules.checkProject(projectName, folders);
       if (error) {
         return error;
@@ -186,6 +245,10 @@ export class UpdateArtifactUseCase {
     return changes.parentId !== undefined || projectName !== undefined
       ? this.rules.checkProjectOfFeature(draft.parentId ? transaction.find(draft.parentId) : undefined, draft.projectName!)
       : undefined;
+  }
+
+  private claimGateError(draft: Draft, field: 'status' | 'parent' | 'project'): string {
+    return `Cannot change the ${field} of ${draft.id} while it holds project folder "${draft.projectName}": send it back to the Developer or undo it.`;
   }
 
   private applySections(draft: Draft, changes: readonly SectionChange[], recorded: ArtifactFieldChange[]): void {
@@ -207,7 +270,7 @@ export class UpdateArtifactUseCase {
     draft.sections = sections;
   }
 
-  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[]): string | undefined {
+  private applyPullRequests(draft: Draft, links: readonly PullRequestInput[], recorded: ArtifactFieldChange[], gitFlow: TaskFlow | undefined): string | undefined {
     const pullRequests: PullRequestLink[] = [...draft.pullRequests];
     for (const link of links) {
       const url = link.url.trim();
@@ -230,6 +293,12 @@ export class UpdateArtifactUseCase {
         state: link.state ?? previous?.state ?? 'open',
         addedAt: previous?.addedAt ?? this.history.now(),
       };
+      if (!previous && gitFlow) {
+        const standaloneError = this.rules.checkGitRecordAllowed(draft.id, gitFlow);
+        if (standaloneError) {
+          return standaloneError;
+        }
+      }
       if (previous && previous.state === updated.state && previous.title === updated.title && previous.repository === updated.repository) {
         continue;
       }

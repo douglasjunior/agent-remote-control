@@ -27,10 +27,10 @@ describe('RestoreOpenWorkUseCase', () => {
   it('should queue unanswered questions where the user left them and hand over the answers when they are done', async () => {
     const { queue, openWork } = await restore({
       ...record,
-      questions: { message: 'Context', questions: [first, second], answers: [{ question: first, answer: 'a', optionNumber: 1 }] },
+      questions: { message: 'Context', questions: [first, second], answers: [{ question: first, number: 1, answer: 'a', optionNumber: 1 }] },
     });
 
-    expect(queue.current('web-1')).toMatchObject({ question: second, number: 2, total: 2, asker: { role: 'PRODUCT_OWNER', projectName: 'app' } });
+    expect(queue.open('web-1')).toMatchObject([{ question: second, number: 2, total: 2, asker: { role: 'PRODUCT_OWNER', projectName: 'app' } }]);
     expect(openWork.continuable('web-1')).toEqual([]);
 
     expect(queue.submit('web-1', { kind: 'text', text: 'mine' })).toMatchObject({

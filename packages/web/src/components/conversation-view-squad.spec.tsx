@@ -36,6 +36,18 @@ describe('ConversationView squad', () => {
     expect(within(conversationNav()).getAllByRole('link').map(link => link.textContent)).toEqual(['Chat', 'Tasks']);
   });
 
+  it('should place the preview and squad toggles at the end of the top bar, the squad one last, and keep them out of the conversation header', () => {
+    openConversation();
+
+    const topBar = document.querySelector('header')!;
+    const toggles = within(topBar).getAllByRole('button', { name: /preview|squad panel/ });
+    expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual(['Show preview', 'Hide squad panel']);
+    expect(toggles[0]).toHaveAttribute('aria-controls', 'preview-panel');
+    expect(toggles[1]).toHaveAttribute('aria-controls', 'squad-panel');
+    expect(topBar.lastElementChild?.lastElementChild?.lastElementChild).toBe(toggles[1]);
+    expect(within(conversationNav().parentElement!).queryByRole('button', { name: /squad panel|preview/ })).not.toBeInTheDocument();
+  });
+
   it('should open the panel and land on the chat when the squad route is opened on a wide window', async () => {
     const user = userEvent.setup();
     const { router } = openConversation();

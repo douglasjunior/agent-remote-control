@@ -1,4 +1,4 @@
-import { artifactDetailSchema } from '@agent-remote-control/protocol/artifact';
+import { artifactRecordSchema } from '@agent-remote-control/protocol/artifact';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -13,15 +13,15 @@ import type { ArtifactRefinementEntity } from '../entities/artifact-refinement.e
 import type { ArtifactSectionEntity } from '../entities/artifact-section.entity.js';
 import type { ArtifactEntity } from '../entities/artifact.entity.js';
 import type { Artifact, ArtifactType } from '../models/artifact.model.js';
-import type { ArtifactTransaction, IArtifactStorePort } from '../ports/artifact-store.port.js';
+import type { ArtifactTransaction, IArtifactStorePort, DirectProjectClaimHolder, DirectProjectClaimResult } from '../ports/artifact-store.port.js';
 import { toArtifactRows, type ArtifactHistoryRows, type ArtifactRows } from '../utils/artifact-rows.util.js';
 
 
 const SELECT = {
   artifacts: `SELECT "conversation_id" AS "conversationId", "id", "position", "type", "title", "status", "parent_id" AS "parentId",
     "project_name" AS "projectName", "assignee_role" AS "assigneeRole", "assignee_role_name" AS "assigneeRoleName",
-    "assignee_delegation_id" AS "assigneeDelegationId", "assignee_since" AS "assigneeSince", "branch", "created_at" AS "createdAt",
-    "updated_at" AS "updatedAt" FROM "artifact"`,
+    "assignee_delegation_id" AS "assigneeDelegationId", "assignee_since" AS "assigneeSince", "branch",
+    "quick_claim_base_head" AS "directClaimBaseHead", "quick_commits" AS "directCommits", "created_at" AS "createdAt", "updated_at" AS "updatedAt" FROM "artifact"`,
   refinements: 'SELECT "artifact_id" AS "artifactId", "kind", "state" FROM "artifact_refinement"',
   sections: 'SELECT "artifact_id" AS "artifactId", "section", "content" FROM "artifact_section"',
   dependencies: 'SELECT "artifact_id" AS "artifactId", "depends_on_id" AS "dependsOnId" FROM "artifact_dependency"',
@@ -48,13 +48,15 @@ const SELECT_COUNTERS = 'SELECT "prefix", "value" FROM "artifact_counter" WHERE 
 const UPSERT_COUNTER = `INSERT INTO "artifact_counter" ("conversation_id", "prefix", "value") VALUES (?, ?, ?)
   ON CONFLICT ("conversation_id", "prefix") DO UPDATE SET "value" = excluded."value"`;
 const UPSERT_ARTIFACT = `INSERT INTO "artifact" ("conversation_id", "id", "position", "type", "title", "status", "parent_id", "project_name",
-    "assignee_role", "assignee_role_name", "assignee_delegation_id", "assignee_since", "branch", "created_at", "updated_at")
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    "assignee_role", "assignee_role_name", "assignee_delegation_id", "assignee_since", "branch", "quick_claim_base_head", "quick_commits", "created_at", "updated_at")
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT ("conversation_id", "id") DO UPDATE SET "type" = excluded."type", "title" = excluded."title", "status" = excluded."status",
     "parent_id" = excluded."parent_id", "project_name" = excluded."project_name", "assignee_role" = excluded."assignee_role",
     "assignee_role_name" = excluded."assignee_role_name", "assignee_delegation_id" = excluded."assignee_delegation_id",
-    "assignee_since" = excluded."assignee_since", "branch" = excluded."branch", "created_at" = excluded."created_at",
-    "updated_at" = excluded."updated_at"`;
+    "assignee_since" = excluded."assignee_since", "branch" = excluded."branch", "quick_claim_base_head" = excluded."quick_claim_base_head",
+    "quick_commits" = excluded."quick_commits", "created_at" = excluded."created_at", "updated_at" = excluded."updated_at"`;
+const SELECT_DIRECT_CLAIM = 'SELECT "conversation_id" AS "conversationId", "id" AS "taskId", "quick_claim_base_head" AS "baseHead" FROM "artifact" WHERE "project_name" = ? AND "quick_claim_base_head" IS NOT NULL LIMIT 1';
+const SET_DIRECT_CLAIM = 'UPDATE "artifact" SET "quick_claim_base_head" = ? WHERE "conversation_id" = ? AND "id" = ?';
 const DELETE_ARTIFACT = 'DELETE FROM "artifact" WHERE "conversation_id" = ? AND "id" = ?';
 const INSERT_REFINEMENT = 'INSERT INTO "artifact_refinement" ("conversation_id", "artifact_id", "kind", "state") VALUES (?, ?, ?, ?)';
 const INSERT_SECTION = 'INSERT INTO "artifact_section" ("conversation_id", "artifact_id", "section", "content") VALUES (?, ?, ?, ?)';
@@ -139,6 +141,29 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
     });
   }
 
+  async findDirectProjectClaim(projectName: string): Promise<DirectProjectClaimHolder | undefined> {
+    return this.transactions.run(statements => statements.all<DirectProjectClaimHolder>(SELECT_DIRECT_CLAIM, projectName)[0]);
+  }
+
+  async claimDirectProject(
+    conversationId: string,
+    taskId: string,
+    projectName: string,
+    baseHead: string,
+  ): Promise<DirectProjectClaimResult> {
+    return this.transactions.run((statements) => {
+      const existing = statements.all<DirectProjectClaimHolder>(SELECT_DIRECT_CLAIM, projectName)[0];
+      if (existing) {
+        if (existing.conversationId === conversationId && existing.taskId === taskId) {
+          return { ok: true, claim: { baseHead: existing.baseHead }, alreadyHeld: true };
+        }
+        return { ok: false, holder: existing };
+      }
+      statements.run(SET_DIRECT_CLAIM, baseHead, conversationId, taskId);
+      return { ok: true, claim: { baseHead }, alreadyHeld: false };
+    });
+  }
+
   private allocateId(type: ArtifactType, artifacts: ReadonlyMap<string, Artifact>, counters: Record<string, number>): string {
     const prefix = ARTIFACT_ID_PREFIXES[type];
     let id: string;
@@ -191,6 +216,8 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
         row.assigneeDelegationId,
         row.assigneeSince,
         row.branch,
+        row.directClaimBaseHead,
+        row.directCommits,
         row.createdAt,
         row.updatedAt,
       );
@@ -284,7 +311,7 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
     const changes = this.group(select<ChangeRow>('changes'), row => `${row.artifactId}\n${row.eventPosition}`);
     const artifacts = new Map<string, StoredArtifact>();
     for (const row of select<ArtifactRow>('artifacts')) {
-      const parsed = artifactDetailSchema.safeParse({
+      const parsed = artifactRecordSchema.safeParse({
         id: row.id,
         type: row.type,
         title: row.title,
@@ -311,12 +338,27 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
         history: (history.get(row.id) ?? []).map(event => this.toEvent(event, changes.get(`${row.id}\n${event.position}`) ?? [])),
       });
       if (parsed.success) {
-        artifacts.set(row.id, { artifact: parsed.data, position: row.position });
+        artifacts.set(row.id, {
+          artifact: {
+            ...parsed.data,
+            directClaim: row.directClaimBaseHead ? { baseHead: row.directClaimBaseHead } : null,
+            directCommits: this.parseDirectCommits(row.directCommits),
+          },
+          position: row.position,
+        });
       } else {
         this.logger.warn(`artifacts_invalid_row: ${row.id} of ${conversationId}`);
       }
     }
     return artifacts;
+  }
+
+  private parseDirectCommits(raw: string): readonly string[] {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.some(item => typeof item !== 'string')) {
+      throw new Error('Invalid direct commits array');
+    }
+    return parsed as string[];
   }
 
   private group<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {

@@ -46,6 +46,8 @@ export function toArtifactRows(conversationId: string, artifact: Artifact, posit
       assigneeDelegationId: artifact.assignee?.delegationId ?? null,
       assigneeSince: artifact.assignee?.since ?? null,
       branch: artifact.branch,
+      directClaimBaseHead: artifact.directClaim?.baseHead ?? null,
+      directCommits: JSON.stringify(artifact.directCommits),
       createdAt: artifact.createdAt,
       updatedAt: artifact.updatedAt,
     },

@@ -1,3 +1,4 @@
+import { PROJECT_TEMPLATE_IDS } from '@agent-remote-control/protocol/project';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
@@ -51,6 +52,7 @@ export class AgentToolCatalogService {
 
   tools(role: string): AgentToolDefinition[] {
     const access = this.agentRegistry.getArtifactAccess(role);
+    const projectAccess = this.agentRegistry.getProjectAccess(role);
     const writesSkills = this.skills.writesSkills(role);
     return [
       this.listTool(access),
@@ -60,6 +62,10 @@ export class AgentToolCatalogService {
       this.commentTool(),
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
+      ...(projectAccess.create ? [this.projectCreateTool()] : []),
+      ...(projectAccess.setCommands ? [this.projectSetCommandsTool()] : []),
+      ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
+      ...(access.undo ? [this.taskUndoTool()] : []),
     ];
   }
 
@@ -171,6 +177,53 @@ export class AgentToolCatalogService {
         roles: stringList('Roles that read the skill.', this.agentRegistry.listRoles()),
         content: string('The whole skill, in Markdown.'),
       }, ['name', 'description', 'roles', 'content']),
+    };
+  }
+
+  private projectCreateTool(): AgentToolDefinition {
+    return {
+      name: 'project_create',
+      description: 'Creates a new project folder in the workspace from a template, initializes git and saves its preview commands. Returns the project folder name.',
+      inputSchema: object({
+        name: string('Name of the project.'),
+        template: { type: 'string', enum: PROJECT_TEMPLATE_IDS, description: 'Template to start from; defaults to web-app.' },
+      }, ['name']),
+    };
+  }
+
+  private projectSetCommandsTool(): AgentToolDefinition {
+    return {
+      name: 'project_set_commands',
+      description: 'Records the setup, dev, build, output and working folder commands of a project so the preview can run it. Pass "none" to clear a field.',
+      inputSchema: object({
+        project: string('Project folder name in the workspace.'),
+        setup_command: string('Command to install dependencies (e.g. "pnpm install").'),
+        dev_command: string('Dev server command with {port} on 127.0.0.1 (e.g. "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort").'),
+        build_command: string('Production build command (e.g. "pnpm build").'),
+        output_dir: string('Build output folder relative to working_dir (e.g. "dist").'),
+        working_dir: string('Subfolder inside the project where commands run; "none" or "." for the root.'),
+      }, ['project']),
+    };
+  }
+
+  private previewShowTool(): AgentToolDefinition {
+    return {
+      name: 'preview_show',
+      description: 'Starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
+      inputSchema: object({
+        project: string('Project folder name in the workspace.'),
+        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
+      }),
+    };
+  }
+
+  private taskUndoTool(): AgentToolDefinition {
+    return {
+      name: 'task_undo',
+      description: 'Undoes a direct change, done or unfinished, by reverting its recorded commits, discarding any uncommitted changes left in the folder, releasing the project folder, and marking the task cancelled.',
+      inputSchema: object({
+        task: string('Task id on the conversation board (e.g. "T-1").'),
+      }, ['task']),
     };
   }
 

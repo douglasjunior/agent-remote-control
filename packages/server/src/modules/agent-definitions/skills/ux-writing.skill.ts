@@ -8,7 +8,7 @@ export const UX_WRITING_SKILL: AgentSkillDefinition = {
   roles: ['UX_DESIGNER'],
   buildContent: () => `# UX Writing
 
-Interface text is part of the design, not filler added later. Write the real words in the prototype, in the user's language.
+Interface text is part of the design, not filler added later. Write the real words in the design specification and mockups, in the user's language.
 
 ## Name Things the Way Users Do
 - Use the words of the domain and of the user, from the artifact's glossary and user stories, never the words of the database or the code: "Customers", not "Accounts entities"; "Send invoice", not "Dispatch".

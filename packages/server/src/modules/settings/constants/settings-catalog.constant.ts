@@ -23,11 +23,13 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   WEB_ALLOWED_ORIGINS: define('WEB_ALLOWED_ORIGINS', { envOnly: true, kind: 'text', group: 'web', apply: 'live', defaultValue: '' }),
   WEB_UPLOAD_MAX_MB: define('WEB_UPLOAD_MAX_MB', { kind: 'integer', group: 'web', apply: 'live', defaultValue: 10 }),
   WEB_MAX_ATTACHMENTS: define('WEB_MAX_ATTACHMENTS', { kind: 'integer', group: 'web', apply: 'live', defaultValue: 10 }),
+  PUSH_ENABLED: define('PUSH_ENABLED', { kind: 'boolean', group: 'web', apply: 'live', defaultValue: true }),
   REMOTE_ENABLED: define('REMOTE_ENABLED', { kind: 'boolean', group: 'remote', apply: 'live', defaultValue: false }),
   REMOTE_URL: define('REMOTE_URL', { envOnly: true, kind: 'text', group: 'remote', apply: 'live', defaultValue: '' }),
   SESSION_IDLE_TIMEOUT_MS: define('SESSION_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),
   QUESTION_TIMEOUT_MS: define('QUESTION_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 300_000 }),
   LOG_RETENTION_DAYS: define('LOG_RETENTION_DAYS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 14 }),
+  PREVIEW_IDLE_TIMEOUT_MS: define('PREVIEW_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),
   AGENT_AUTH_ENABLED: define('AGENT_AUTH_ENABLED', { kind: 'boolean', group: 'agents', apply: 'live', defaultValue: true }),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: define('AGENT_AUTH_LOGIN_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 900_000 }),
   AGENT_AUTH_STATUS_TIMEOUT_MS: define('AGENT_AUTH_STATUS_TIMEOUT_MS', { kind: 'integer', group: 'agents', apply: 'live', defaultValue: 30_000 }),
@@ -40,6 +42,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   ARTIFACT_MAX_DELEGATIONS: define('ARTIFACT_MAX_DELEGATIONS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 25 }),
   DELEGATION_SPEC_MAX_CHARS: define('DELEGATION_SPEC_MAX_CHARS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 600 }),
   AGENT_RESULT_MAX_CHARS: define('AGENT_RESULT_MAX_CHARS', { kind: 'integer', group: 'turns', apply: 'live', defaultValue: 2_000 }),
+  PARALLEL_DEVELOPERS: define('PARALLEL_DEVELOPERS', { kind: 'boolean', group: 'turns', apply: 'live', defaultValue: false }),
   /** The speech-to-text module picks its adapter once, when the server starts. */
   STT_PROVIDER: define('STT_PROVIDER', {
     kind: 'choice',

@@ -10,6 +10,7 @@ import {
 } from '../constants/agent-auth-providers.constant.js';
 import type {
   AgentAuthInfo,
+  AgentAuthStatus,
   AgentLoginEvent,
   AgentLoginListener,
   AgentLoginSubscription,
@@ -62,6 +63,8 @@ type ActiveLogin = {
 export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
   private readonly logger = new Logger(CliAgentAuthAdapter.name);
   private readonly logins = new Map<string, ActiveLogin>();
+  private readonly authChangeListeners = new Set<(agentId: string) => void>();
+  private readonly lastStatuses = new Map<string, AgentAuthStatus>();
   private openerStubs: Promise<string> | undefined;
 
   constructor(
@@ -76,6 +79,7 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
   }
 
   onModuleDestroy(): void {
+    this.authChangeListeners.clear();
     for (const agentId of [...this.logins.keys()]) {
       this.cancelLogin(agentId);
     }
@@ -99,7 +103,25 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
       return undefined;
     }
     const { status, detail } = await this.probeStatus(provider);
+    const previous = this.lastStatuses.get(agentId);
+    this.lastStatuses.set(agentId, status);
+    if (previous !== undefined && previous !== status) {
+      this.notifyAuthChange(agentId);
+    }
     return { agentId, displayName: agent.displayName, status, ...(detail ? { detail } : {}) };
+  }
+
+  onAuthStateChange(listener: (agentId: string) => void): () => void {
+    this.authChangeListeners.add(listener);
+    return () => {
+      this.authChangeListeners.delete(listener);
+    };
+  }
+
+  private notifyAuthChange(agentId: string): void {
+    for (const listener of this.authChangeListeners) {
+      listener(agentId);
+    }
   }
 
   startLogin(agentId: string, listener: AgentLoginListener): AgentLoginSubscription {
@@ -205,6 +227,9 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
     this.logger.log(`login_finished: agent=${agentId} outcome=${outcome.kind}`);
     for (const listener of login.listeners) {
       listener(outcome);
+    }
+    if (outcome.kind === 'completed') {
+      this.notifyAuthChange(agentId);
     }
   }
 

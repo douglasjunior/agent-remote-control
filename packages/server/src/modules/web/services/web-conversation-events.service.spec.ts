@@ -1,5 +1,6 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 
+import { FakePushNotifier } from '../../push/testing/fake-push-notifier.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 import { FakeConversationStore } from '../testing/fake-conversation-store.js';
 import { createWebHarness } from '../testing/web-harness.js';
@@ -57,7 +58,7 @@ describe('WebConversationEventsService', () => {
     const store = new FakeConversationStore();
     store.seed('web-1');
     rs.spyOn(store, 'upsertEntry').mockRejectedValueOnce(new Error('disk full'));
-    const events = new WebConversationEventsService(store, registry, new ConversationEntryService());
+    const events = new WebConversationEventsService(store, registry, new ConversationEntryService(), new FakePushNotifier());
 
     await expect(events.publishEntry('web-1', entry)).resolves.toBeUndefined();
     await events.publishEntry('web-1', { ...entry, id: 'e2' });
@@ -245,6 +246,140 @@ describe('WebConversationEventsService', () => {
     });
   });
 
+  describe('closeQuestion', () => {
+    const question = (id: string, number: number): ConversationEntry => ({
+      id, at: entry.at, type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Dev', text: id, options: [], number, total: 2, closed: false,
+    });
+
+    it('should close only the question with that number in place, recording its answer', async () => {
+      const { events, store } = createWebHarness();
+      store.seed('web-1');
+      await events.publishEntry('web-1', question('q1', 1));
+      await events.publishEntry('web-1', question('q2', 2));
+
+      await events.closeQuestion('web-1', 2, { text: 'because' });
+
+      expect(await store.history('web-1')).toEqual([question('q1', 1), { ...question('q2', 2), closed: true, answer: { text: 'because' } }]);
+      expect(events.openQuestionEntries('web-1')).toEqual([question('q1', 1)]);
+    });
+
+    it('should do nothing for a question that is not open', async () => {
+      const { events, store, observer } = createWebHarness();
+      store.seed('web-1');
+      await events.publishEntry('web-1', question('q1', 1));
+      observer.sent.length = 0;
+
+      await events.closeQuestion('web-1', 2, { text: 'x' });
+
+      expect(observer.sent).toEqual([]);
+    });
+  });
+
+  describe('push notifications', () => {
+    const question: ConversationEntry = { id: 'q', at: entry.at, type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Dev', text: 'Which?', options: [], number: 1, total: 1, closed: false };
+
+    it('should notify once for each question that opens, and not for the one that closes or an update of it', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', question);
+      await events.publishEntry('web-1', { ...question, text: 'Which one?' });
+      await events.publishEntry('web-1', { ...question, closed: true });
+      await events.publishEntry('web-1', { ...question, id: 'q2' });
+      await events.publishEntry('web-1', entry);
+
+      expect(push.notifications).toEqual([
+        { type: 'question', conversationId: 'web-1' },
+        { type: 'question', conversationId: 'web-1' },
+      ]);
+    });
+
+    it('should notify once for a round of questions that open together', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', question);
+      await events.publishEntry('web-1', { ...question, id: 'q2', number: 2 });
+
+      expect(push.notifications).toEqual([{ type: 'question', conversationId: 'web-1' }]);
+    });
+
+    it('should notify when a turn ends, not when the conversation was already idle', () => {
+      const { events, push } = createWebHarness();
+
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'queued');
+      events.publishState('web-1', 'running');
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type: 'turn', conversationId: 'web-1' }]);
+    });
+
+    it('should leave a turn that ends with a question open to the question notification', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      events.publishState('web-1', 'running');
+      await events.publishEntry('web-1', question);
+
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type: 'question', conversationId: 'web-1' }]);
+    });
+
+    it.each([
+      ['a CLI that cannot start', 'The agy agent CLI was not found in PATH (spawn agy ENOENT).', 'setup'],
+      ['a login', 'Not logged in. Please run /login', 'login'],
+      ['a usage limit', 'You have hit your usage limit', 'quota'],
+    ] as const)('should notify once when a retry waits for %s, and not again when the turn ends', async (_reason, errorMessage, type) => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      const retry: ConversationEntry = { id: 'r', at: entry.at, type: 'retry', roleName: 'CEO', errorMessage, attempt: 1, timeout: { expiresAt: 2, durationMs: 1 }, closed: false };
+      events.publishState('web-1', 'running');
+
+      await events.publishEntry('web-1', retry);
+      await events.publishEntry('web-1', { ...retry, attempt: 2 });
+      await events.publishEntry('web-1', { ...retry, closed: true });
+      events.publishState('web-1', 'idle');
+      events.publishState('web-1', 'running');
+      events.publishState('web-1', 'idle');
+
+      expect(push.notifications).toEqual([{ type, conversationId: 'web-1' }, { type: 'turn', conversationId: 'web-1' }]);
+    });
+
+    it('should leave a retry of any other error to the automatic retry', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+
+      await events.publishEntry('web-1', { id: 'r', at: entry.at, type: 'retry', roleName: 'CEO', errorMessage: 'socket hang up', attempt: 1, timeout: { expiresAt: 2, durationMs: 1 }, closed: false });
+
+      expect(push.notifications).toEqual([]);
+    });
+
+    it('should notify a failed response by the reason of its error, or of its text when it has none', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      const failed: ConversationEntry = { id: 'f', at: entry.at, type: 'agent_response', status: 'failed', response: 'Rate limit exceeded' };
+
+      await events.publishEntry('web-1', failed);
+      await events.publishEntry('web-1', { ...failed, id: 'g', errorMessage: 'exited with code 1' });
+
+      expect(push.notifications).toEqual([{ type: 'quota', conversationId: 'web-1' }, { type: 'failed', conversationId: 'web-1' }]);
+    });
+
+    it('should notify nothing while the server shuts down', async () => {
+      const { events, store, push } = createWebHarness();
+      store.seed('web-1');
+      events.publishState('web-1', 'running');
+      events.onModuleDestroy();
+
+      events.publishState('web-1', 'idle');
+      await events.publishEntry('web-1', question);
+
+      expect(push.notifications).toEqual([]);
+    });
+  });
+
   describe('retries', () => {
     const retry: ConversationEntry = { id: 'r', at: entry.at, type: 'retry', roleName: 'CEO', errorMessage: 'boom', attempt: 1, timeout: { expiresAt: 2, durationMs: 1 }, closed: false };
 
@@ -351,8 +486,11 @@ describe('WebConversationEventsService', () => {
 
       expect(await store.history('web-1')).toEqual([question]);
       expect(events.hasOpenQuestion('web-1')).toBe(true);
+      expect(events.openQuestion('web-1', question.id)).toEqual(question);
+      expect(events.openQuestion('web-1', 'other')).toBeUndefined();
       await events.closeOpenQuestions('web-1');
       expect(events.hasOpenQuestion('web-1')).toBe(false);
+      expect(events.openQuestion('web-1', question.id)).toBeUndefined();
     });
   });
 

@@ -330,4 +330,15 @@ describe('ArtifactPane', () => {
     openArtifact(detail({ id: 'F-9', type: 'feature', title: 'Empty' }), [...board, summary({ id: 'F-9', type: 'feature', title: 'Empty' })]);
     expect(screen.getByText('No tasks yet.')).toBeInTheDocument();
   });
+
+  it('should show the Direct change badge in the header of a standalone task with a project, and not on a task inside a feature', () => {
+    const directTask = summary({ id: 'T-1', title: 'Color tweak', parentId: null, projectName: 'shop', flow: 'direct' });
+    openArtifact(detail({ ...directTask, sections: {} }), [feature, directTask]);
+    expect(screen.getByText('Direct change')).toBeInTheDocument();
+
+    const featureTask = summary({ id: 'T-2', title: 'Feature work', parentId: 'F-1', projectName: 'shop' });
+    openArtifact(detail({ ...feature, sections: {} }), [feature, featureTask]);
+    const tasks = screen.getByRole('region', { name: 'Tasks' });
+    expect(within(tasks).queryByText('Direct change')).not.toBeInTheDocument();
+  });
 });

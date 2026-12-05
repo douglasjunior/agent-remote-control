@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils.js';
 import { IconButton } from '../icon-button.js';
 
 import { ArtifactAssignee } from './artifact-assignee.js';
-import { ProjectChip, PullRequestChip, WaitingChip } from './artifact-indicators.js';
+import { DirectChangeChip, ProjectChip, PullRequestChip, WaitingChip } from './artifact-indicators.js';
 import { ArtifactStatusBadge } from './artifact-status-badge.js';
 import { ArtifactTypeIcon } from './artifact-type-icon.js';
 import { ArtifactUnfreezeDialog } from './artifact-unfreeze-dialog.js';
@@ -98,6 +98,7 @@ function TreeRow({ node, depth, projectName, context }: {
             </span>
           )}
           {grouping && <Progress artifact={artifact} artifacts={context.artifacts} projectName={projectName} />}
+          <DirectChangeChip artifact={artifact} />
           <WaitingChip artifact={artifact} byId={context.byId} />
           <PullRequestChip artifact={artifact} />
           {artifact.status === 'frozen' && (

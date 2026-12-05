@@ -48,7 +48,7 @@ describe('GetConversationHistoryUseCase', () => {
     const { store, events, questions, agentTurn } = createWebHarness();
     store.seed('web-1');
     await store.upsertEntry('web-1', question);
-    questions.prompt = prompt;
+    questions.prompts = [prompt];
     agentTurn.interruptedWork = [work];
 
     const result = await new GetConversationHistoryUseCase(store, events, questions, agentTurn, new ConversationEntryService()).execute('web-1');
@@ -61,7 +61,7 @@ describe('GetConversationHistoryUseCase', () => {
     const { store, events, questions, agentTurn } = createWebHarness();
     store.seed('web-1');
     await store.upsertEntry('web-1', { ...question, closed: true });
-    questions.prompt = { ...prompt, question: { text: 'Next?', options: [] }, number: 2, total: 2 };
+    questions.prompts = [{ ...prompt, question: { text: 'Next?', options: [] }, number: 2, total: 2 }];
 
     const { entries } = await new GetConversationHistoryUseCase(store, events, questions, agentTurn, new ConversationEntryService()).execute('web-1');
 

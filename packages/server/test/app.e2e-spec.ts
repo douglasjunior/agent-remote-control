@@ -133,8 +133,8 @@ describe('AppController (e2e)', () => {
           send({ type: 'conversation.create', requestId: 'r1' });
         } else if (event.type === 'conversation.created') {
           const conversationId = event.conversation.id;
-          send({ type: 'question.answer', conversationId, answer: { kind: 'option', optionIndex: 1 } });
-        } else if (event.type === 'error') {
+          send({ type: 'question.answer', conversationId, questionId: 'q1', answer: { kind: 'option', optionIndex: 1 } });
+        } else if (event.type === 'question.rejected') {
           received.push(event);
           client.close();
         }
@@ -143,7 +143,7 @@ describe('AppController (e2e)', () => {
       client.on('error', fail);
     });
 
-    expect(errors.map(event => event.message)).toEqual(['There is no open question']);
+    expect(errors).toEqual([expect.objectContaining({ type: 'question.rejected', questionId: 'q1', message: 'This question was already answered' })]);
   });
 
   it('should save a setting from the web, apply it and keep it in the database', async () => {

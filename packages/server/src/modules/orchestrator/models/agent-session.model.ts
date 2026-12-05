@@ -12,6 +12,8 @@ export interface AgentSession {
    * says the instructions of an unanswered session reached the agent.
    */
   readonly unanswered?: true;
+  /** The folder the session was created in; absent only for sessions stored before it was recorded. */
+  readonly cwd?: string;
   /** Fingerprint of the system prompt this session was last sent; absent when unknown, as in sessions stored before it was recorded. */
   readonly promptHash?: string;
 }

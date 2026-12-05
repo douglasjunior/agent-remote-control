@@ -18,6 +18,23 @@ describe('ConnectionBadge', () => {
     expect(screen.getByText(description)).toBeInTheDocument();
   });
 
+  it.each(['webrtc', 'turn'] as const)('should link a %s connection to the list of computers', async (transport) => {
+    render(<ConnectionBadge status="open" transport={transport} />);
+
+    await userEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByRole('link', { name: 'All your computers' })).toHaveAttribute('href', '/');
+  });
+
+  it('should leave the list of computers out for the local WebSocket', async () => {
+    render(<ConnectionBadge status="open" transport="websocket" />);
+
+    await userEvent.click(screen.getByRole('button'));
+
+    expect(await screen.findByText('WebSocket')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'All your computers' })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['connecting', 'Connecting'],
     ['closed', 'Disconnected'],

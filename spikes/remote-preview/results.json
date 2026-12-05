@@ -1,0 +1,944 @@
+{
+  "env": {
+    "node": "v24.22.3",
+    "date": "2026-12-02T19:32:19.105Z"
+  },
+  "notes": [],
+  "chromium": {
+    "connect": {
+      "arcOpenMs": 132,
+      "echo": "echo:hello",
+      "previewOpenMs": 0,
+      "signalling": "single offer/answer, second channel without renegotiation",
+      "succeededPairs": 1,
+      "hostSawChannels": [
+        "arc",
+        "arc-preview"
+      ],
+      "hostChannelAtMs": {
+        "arc": 5,
+        "arc-preview": 5
+      }
+    },
+    "security": {
+      "loaded": {
+        "ok": true,
+        "ms": 217,
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 5.599999997764826,
+          "controlled": true
+        }
+      },
+      "errors": [],
+      "inFrame": {
+        "parentLocalStorage": {
+          "threw": "SecurityError"
+        },
+        "parentDocument": {
+          "threw": "SecurityError"
+        },
+        "ownLocalStorage": {
+          "value": "null"
+        },
+        "topLocation": {
+          "threw": "SecurityError"
+        },
+        "cookie": {
+          "value": "arc_sess=1"
+        },
+        "shimInstalled": true
+      },
+      "fromPreviewAppJs": {
+        "protocolRelative": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "absolute": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "crlf": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "badMethod": "n/a"
+      },
+      "parentCounters": {
+        "base": {
+          "dropped": 0,
+          "accepted": 61,
+          "maxBuffered": 6572,
+          "pending": 0
+        },
+        "afterAppJsJunk": {
+          "dropped": 4,
+          "accepted": 65,
+          "maxBuffered": 6572,
+          "pending": 0
+        },
+        "afterForeignOrigin": {
+          "dropped": 6,
+          "accepted": 65,
+          "maxBuffered": 6572,
+          "pending": 0
+        },
+        "hostRejected": 3
+      },
+      "previewServerLeaks": 0,
+      "afterSwStop": {
+        "status": 200,
+        "bytes": 4217
+      },
+      "inflightWhenSwStopped": {
+        "status": 200
+      },
+      "navigateAbout": {
+        "url": "http://localhost:4101/about",
+        "text": "about home",
+        "shim": true
+      }
+    },
+    "crossSite": {
+      "ok": true,
+      "ms": 194,
+      "requests": 60,
+      "kbDown": 4891,
+      "boot": {
+        "arcBoot": "registered",
+        "ms": 7.5,
+        "controlled": true
+      },
+      "frameUrl": "http://127.0.0.1:4101/",
+      "info": {
+        "controlled": true,
+        "swApi": true,
+        "regs": 1
+      },
+      "errors": [],
+      "leaks": 0
+    },
+    "load": {
+      "cold direct-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 79,
+        "allMs": [
+          78,
+          79,
+          80
+        ],
+        "requests": 60,
+        "kbDown": 0,
+        "boot": null
+      },
+      "cold direct-bundled rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 31,
+        "allMs": [
+          32,
+          31,
+          31
+        ],
+        "requests": 2,
+        "kbDown": 0,
+        "boot": null
+      },
+      "cold tunnel-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 192,
+        "allMs": [
+          192,
+          202,
+          185
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.800000000745058,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=50": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 593,
+        "allMs": [
+          585,
+          593,
+          594
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 6.5,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=100": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 1008,
+        "allMs": [
+          1008,
+          1005,
+          1012
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.600000001490116,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=200": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 1874,
+        "allMs": [
+          1856,
+          1876,
+          1874
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.900000002235174,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 45,
+        "allMs": [
+          46,
+          45,
+          44
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.800000000745058,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=50": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 160,
+        "allMs": [
+          160,
+          161,
+          160
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.699999999254942,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=100": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 273,
+        "allMs": [
+          273,
+          273,
+          266
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7.199999999254942,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=200": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 480,
+        "allMs": [
+          478,
+          482,
+          480
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7,
+          "controlled": true
+        }
+      },
+      "warm direct-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 37,
+        "allMs": [
+          37,
+          38,
+          37
+        ],
+        "requests": 60,
+        "kbDown": 0,
+        "boot": null
+      },
+      "warm tunnel-dev rtt=0 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 54,
+        "allMs": [
+          55,
+          53,
+          54
+        ],
+        "requests": 48,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 1.5,
+          "controlled": true
+        }
+      },
+      "warm tunnel-dev rtt=100 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 615,
+        "allMs": [
+          610,
+          615,
+          617
+        ],
+        "requests": 48,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 1.300000000745058,
+          "controlled": true
+        }
+      },
+      "warm tunnel-dev rtt=100 swcache=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 625,
+        "allMs": [
+          619,
+          626,
+          625
+        ],
+        "requests": 48,
+        "kbDown": 482,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 1.300000000745058,
+          "controlled": true
+        }
+      },
+      "warm tunnel-bundled rtt=100 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 129,
+        "allMs": [
+          129,
+          132,
+          120
+        ],
+        "requests": 1,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 1.5999999977648258,
+          "controlled": true
+        }
+      },
+      "warm tunnel-bundled rtt=100 swcache=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 129,
+        "allMs": [
+          129,
+          125,
+          131
+        ],
+        "requests": 1,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 1.3999999985098839,
+          "controlled": true
+        }
+      }
+    },
+    "hmr": {
+      "direct-dev rtt=0": {
+        "medianMs": 54,
+        "allMs": [
+          62,
+          54,
+          52,
+          54,
+          52
+        ],
+        "wsOpened": 33
+      },
+      "tunnel-dev rtt=0": {
+        "medianMs": 53,
+        "allMs": [
+          133,
+          52,
+          53,
+          53,
+          56
+        ],
+        "wsOpened": 34
+      },
+      "tunnel-dev rtt=100": {
+        "medianMs": 256,
+        "allMs": [
+          284,
+          252,
+          258,
+          255,
+          256
+        ],
+        "wsOpened": 35
+      }
+    }
+  },
+  "webkit": {
+    "connect": {
+      "arcOpenMs": 228,
+      "echo": "echo:hello",
+      "previewOpenMs": 1,
+      "signalling": "single offer/answer, second channel without renegotiation",
+      "succeededPairs": 1,
+      "hostSawChannels": [
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview",
+        "arc",
+        "arc-preview"
+      ],
+      "hostChannelAtMs": {
+        "arc": 56,
+        "arc-preview": 57
+      }
+    },
+    "security": {
+      "loaded": {
+        "ok": true,
+        "ms": 495,
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 13,
+          "controlled": true
+        }
+      },
+      "errors": [],
+      "inFrame": {
+        "parentLocalStorage": {
+          "threw": "SecurityError"
+        },
+        "parentDocument": {
+          "threw": "SecurityError"
+        },
+        "ownLocalStorage": {
+          "value": "null"
+        },
+        "topLocation": {
+          "threw": "SecurityError"
+        },
+        "cookie": {
+          "value": "arc_sess=1"
+        },
+        "shimInstalled": true
+      },
+      "fromPreviewAppJs": {
+        "protocolRelative": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "absolute": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "crlf": {
+          "t": "err",
+          "status": 400,
+          "message": "bad path"
+        },
+        "badMethod": "n/a"
+      },
+      "parentCounters": {
+        "base": {
+          "dropped": 0,
+          "accepted": 61,
+          "maxBuffered": 2400,
+          "pending": 0
+        },
+        "afterAppJsJunk": {
+          "dropped": 4,
+          "accepted": 65,
+          "maxBuffered": 2400,
+          "pending": 0
+        },
+        "afterForeignOrigin": {
+          "dropped": 6,
+          "accepted": 65,
+          "maxBuffered": 2400,
+          "pending": 0
+        },
+        "hostRejected": 6
+      },
+      "previewServerLeaks": 0,
+      "afterSwStop": "not testable (no CDP in WebKit)",
+      "navigateAbout": {
+        "url": "http://localhost:4101/about",
+        "text": "about home",
+        "shim": true
+      }
+    },
+    "crossSite": {
+      "ok": true,
+      "ms": 217,
+      "requests": 60,
+      "kbDown": 4891,
+      "boot": {
+        "arcBoot": "registered",
+        "ms": 7,
+        "controlled": true
+      },
+      "frameUrl": "http://127.0.0.1:4101/",
+      "info": {
+        "controlled": true,
+        "swApi": true,
+        "regs": 1
+      },
+      "errors": [],
+      "leaks": 0
+    },
+    "load": {
+      "cold direct-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 111,
+        "allMs": [
+          112,
+          111,
+          108
+        ],
+        "requests": 60,
+        "kbDown": 0,
+        "boot": null
+      },
+      "cold direct-bundled rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 42,
+        "allMs": [
+          42,
+          43,
+          41
+        ],
+        "requests": 2,
+        "kbDown": 0,
+        "boot": null
+      },
+      "cold tunnel-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 215,
+        "allMs": [
+          209,
+          219,
+          215
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 6,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=50": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 607,
+        "allMs": [
+          591,
+          607,
+          613
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 6,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=100": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 1051,
+        "allMs": [
+          1051,
+          1058,
+          1029
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7,
+          "controlled": true
+        }
+      },
+      "cold tunnel-dev rtt=200": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 1825,
+        "allMs": [
+          1871,
+          1824,
+          1825
+        ],
+        "requests": 60,
+        "kbDown": 4891,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 6,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 70,
+        "allMs": [
+          74,
+          69,
+          70
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 9,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=50": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 172,
+        "allMs": [
+          172,
+          169,
+          174
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 8,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=100": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 274,
+        "allMs": [
+          274,
+          273,
+          276
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 9,
+          "controlled": true
+        }
+      },
+      "cold tunnel-bundled rtt=200": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 471,
+        "allMs": [
+          467,
+          471,
+          472
+        ],
+        "requests": 2,
+        "kbDown": 284,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 7,
+          "controlled": true
+        }
+      },
+      "warm direct-dev rtt=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 80,
+        "allMs": [
+          80,
+          79,
+          80
+        ],
+        "requests": 60,
+        "kbDown": 0,
+        "boot": null
+      },
+      "warm tunnel-dev rtt=0 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 66,
+        "allMs": [
+          70,
+          66,
+          66
+        ],
+        "requests": 48,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 2,
+          "controlled": true
+        }
+      },
+      "warm tunnel-dev rtt=100 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 642,
+        "allMs": [
+          642,
+          640,
+          642
+        ],
+        "requests": 48,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 2,
+          "controlled": true
+        }
+      },
+      "warm tunnel-dev rtt=100 swcache=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 625,
+        "allMs": [
+          624,
+          644,
+          625
+        ],
+        "requests": 48,
+        "kbDown": 482,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 2,
+          "controlled": true
+        }
+      },
+      "warm tunnel-bundled rtt=100 swcache=1": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 133,
+        "allMs": [
+          133,
+          130,
+          135
+        ],
+        "requests": 1,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 2,
+          "controlled": true
+        }
+      },
+      "warm tunnel-bundled rtt=100 swcache=0": {
+        "n": 3,
+        "ok": 3,
+        "medianMs": 132,
+        "allMs": [
+          132,
+          136,
+          132
+        ],
+        "requests": 1,
+        "kbDown": 0,
+        "boot": {
+          "arcBoot": "registered",
+          "ms": 2,
+          "controlled": true
+        }
+      }
+    },
+    "hmr": {
+      "direct-dev rtt=0": {
+        "medianMs": 52,
+        "allMs": [
+          34,
+          48,
+          53,
+          52,
+          52
+        ],
+        "wsOpened": 68
+      },
+      "tunnel-dev rtt=0": {
+        "medianMs": 54,
+        "allMs": [
+          56,
+          43,
+          54,
+          55,
+          52
+        ],
+        "wsOpened": 69
+      },
+      "tunnel-dev rtt=100": {
+        "medianMs": 254,
+        "allMs": [
+          196,
+          249,
+          256,
+          258,
+          254
+        ],
+        "wsOpened": 70
+      }
+    }
+  },
+  "hostMaxBufferedBytes": 229411
+}

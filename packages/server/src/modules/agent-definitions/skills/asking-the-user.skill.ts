@@ -4,31 +4,30 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 export const ASKING_THE_USER_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.askingTheUser,
-  description: 'How to ask the user for a decision - the <question> grammar, making each question stand on its own, recommending an option, facts you look up instead of asking, interviewing in rounds over the frontier of open decisions, ending an interview with a confirmed summary, attachments in the answers, and answers that time out. Read it when a question needs more than the brief in your instructions: an interview of several rounds, dependent decisions, attachments in the answers, or a timed-out answer.',
+  description: 'How to ask the user for a decision - role limits, the <question> grammar, plain language without jargon, recommending an option, facts you look up instead of asking, attachments in the answers, and answers that time out. Read it when a question needs more than the brief in your instructions: role limits, attachments in the answers, or a timed-out answer.',
   roles: ['CEO', 'PRODUCT_OWNER', 'UX_DESIGNER', 'TECH_LEAD', 'IT_SUPPORT'],
   buildContent: () => `# Asking the User
 
-Ask when the work cannot go on without a decision only the user can make (an ambiguous requirement, a trade-off, a business rule nobody stated); never guess it.
+Ask when the work cannot go on without a decision only the user can make (an ambiguous requirement, a visible outcome, a trade-off only they can judge); never guess a core decision, and assume the recommended option for secondary details.
+
+## Role Limits
+Each role's system prompt sets its own scope and round limit (for example, one round for discovery, design or visible technical outcomes, and plan approval for system changes). Follow your role's limit, keep every question in plain language without technical or internal jargon, and never ask the user to choose technology.
 
 ## The Question
 - Write each one inside your final response as \`<question rationale="why the answer matters">question text<option recommended>first choice</option><option>second choice</option></question>\`, as plain text without code fences: one \`<option>\` per plausible answer, none for an open question, and never an "Other" option, since the user can always type their own answer.
-- The user may follow several agents and conversations at once, so each question must stand on its own. The text outside the tags is its context (the task, what you found, why you are blocked), shown above the first question.
-- Always fill \`rationale\`: what the answer changes in the work and, when the options differ, where each one leads.
+- The user may follow several agents and conversations at once, so each question must stand on its own. The text outside the tags is its context (what you are building, what you found, why it matters), shown with the first question.
+- Always fill \`rationale\`: what the answer changes in the outcome and, when the options differ, where each one leads, in plain language without jargon.
 - Recommend one option: put it first, mark it \`recommended\` and say why. It is assumed when the user does not answer in time, so recommend only what is safe to proceed with.
+- Never recommend an option on a question that asks for the user's consent: saving or merging a version, deleting, putting something online, spending, anything irreversible. A timeout must assume nothing there, so the answer that arrives is empty and you ask again or leave the action undone, telling the user it was not done.
 - Word the recommended option so that accepting it is an informed decision in one click: the option says what happens, and the rationale gives the reason for recommending it.
 
 ## Facts Are Not Questions
-Before each round, find out everything you can look up: the code, the documentation, the board, how the system behaves today, and the answers already given. A question the project answers spends the user's attention on something you could have read; ask only what needs their judgment, and use what you found to sharpen it ("today X happens; should it stay that way?").
+Before asking, find out everything you can look up: the code, the documentation, the board, how the system behaves today, and the answers already given. A question the project answers spends the user's attention on something you could have read; ask only what needs their judgment, and use what you found to sharpen it ("today X happens; should it stay that way?").
 
-## Rounds and the Frontier
-- Before the first round, map the decisions the work needs as a tree: each decision with the ones whose wording or options depend on its answer.
-- Each round asks the frontier: every open decision whose prerequisites are settled, all at once. One question per round spends a round on each, and a dependent decision asked early makes the user answer a hypothetical.
-- After the answers, update the map: settle what was answered, drop the branches an answer closed, add the decisions it opened, look up what the answers let you find, then ask the new frontier. Keep the map in your reasoning from round to round.
-- The user answers the questions of a round one at a time, by option number or with their own text. Order them by how much they unblock the work, and never ask again what was already answered.
-
-## Ending the Interview
-- Stop asking only when the frontier is empty and nothing the work depends on was assumed without the user: a gap you noticed and did not ask is a question you still owe.
-- When your role instructions call for it, a last short round confirms the summary: the text outside the tags lists every decision taken, and one \`<question>\` asks the user to confirm it, its recommended option confirming and their own text correcting it. A correction reopens only the decisions it touches.
+## Keeping Rounds Short
+- Ask essential questions together in one round, ordered by how much they unblock the work, and never ask again what was already answered. The user sees every question of your response at once, answers them in any order, and you receive all the answers together once the round is complete; one timeout covers the whole round, after which every unanswered question takes its recommended answer, or no answer when it has none.
+- For secondary details whose answer does not change the core direction, assume the recommended option and record it explicitly as an assumption the user can change later.
+- Do not add a separate confirmation round unless your role explicitly requires approval before acting.
 
 ## The Answers
 - They arrive as \`<user_answers>\`: one \`<answer question="..." option="N">choice</answer>\` per question, or \`kind="other"\` with the text the user typed, with an \`<attachment path="..."/>\` inside for each file the user attached. Continue the work with them, and ask again if a new decision comes up.

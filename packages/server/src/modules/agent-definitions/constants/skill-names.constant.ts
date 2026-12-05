@@ -25,7 +25,7 @@ export const SKILL_NAMES = {
   motion: 'motion',
   dataVisualization: 'data-visualization',
   designSystems: 'design-systems',
-  prototyping: 'prototyping',
+  mockups: 'mockups',
   uxWriting: 'ux-writing',
   visualPolish: 'visual-polish',
 } as const;

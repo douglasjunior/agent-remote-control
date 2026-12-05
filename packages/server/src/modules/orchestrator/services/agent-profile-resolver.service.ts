@@ -9,15 +9,12 @@ import { AgentCapabilitiesService } from './agent-capabilities.service.js';
 
 export type ProfileResolution = { readonly ok: true; readonly profile: AgentProfileSettings } | { readonly ok: false; readonly error: string };
 
-/** Lists already asked for, by agent or by agent and model, so resolving several profiles probes each agent once. */
-export type OptionLists = Map<string, Promise<readonly AgentOption[]>>;
-
 /** Checks the ids of a profile against the installed agents and the lists of the agent, and takes the names from them. */
 @Injectable()
 export class AgentProfileResolverService {
   constructor(private readonly capabilities: AgentCapabilitiesService) {}
 
-  async resolve(choice: AgentProfileChoice, lists: OptionLists = new Map()): Promise<ProfileResolution> {
+  async resolve(choice: AgentProfileChoice): Promise<ProfileResolution> {
     const agent = this.capabilities.listAgentOptions().find(option => option.id === choice.agentId);
     if (!agent) {
       return { ok: false, error: 'Unknown agent' };
@@ -25,7 +22,7 @@ export class AgentProfileResolverService {
 
     let model: AgentOption | undefined;
     if (choice.modelId) {
-      model = (await this.list(lists, agent.id, () => this.capabilities.listModelOptions(agent.id))).find(option => option.id === choice.modelId);
+      model = (await this.capabilities.listModelOptions(agent.id)).find(option => option.id === choice.modelId);
       if (!model) {
         return { ok: false, error: 'Unknown model' };
       }
@@ -36,9 +33,7 @@ export class AgentProfileResolverService {
       if (!model) {
         return { ok: false, error: 'An effort needs a model' };
       }
-      const modelId = model.id;
-      effort = (await this.list(lists, `${agent.id}\n${modelId}`, () => this.capabilities.listEffortOptions(agent.id, modelId)))
-        .find(option => option.id === choice.effortId);
+      effort = (await this.capabilities.listEffortOptions(agent.id, model.id)).find(option => option.id === choice.effortId);
       if (!effort) {
         return { ok: false, error: 'Unknown effort' };
       }
@@ -55,14 +50,5 @@ export class AgentProfileResolverService {
         effortName: effort?.name ?? null,
       },
     };
-  }
-
-  private list(lists: OptionLists, key: string, read: () => Promise<readonly AgentOption[]>): Promise<readonly AgentOption[]> {
-    let list = lists.get(key);
-    if (!list) {
-      list = read();
-      lists.set(key, list);
-    }
-    return list;
   }
 }

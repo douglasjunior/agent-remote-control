@@ -43,13 +43,17 @@ export class GetConversationHistoryUseCase {
     };
   }
 
-  /** A restart may have left the card of the waiting question open, closed or, past the first question, not yet shown. */
+  /** A restart may have left the cards of the waiting round open, closed or not yet shown. */
   private async settleQuestions(conversationId: string): Promise<void> {
-    const waiting = this.userQuestions.currentQuestion(conversationId);
-    await this.events.settleOrphanedQuestions(conversationId, entry =>
-      entry.text === waiting?.question.text && entry.askerRole === waiting.asker.role);
-    if (waiting && !this.events.hasOpenQuestion(conversationId)) {
-      await this.events.publishEntry(conversationId, this.entries.question(waiting));
+    const waiting = this.userQuestions.openQuestions(conversationId);
+    const isWaiting = (entry: { readonly text: string; readonly askerRole: string }): boolean =>
+      waiting.some(({ question, asker }) => entry.text === question.text && entry.askerRole === asker.role);
+    await this.events.settleOrphanedQuestions(conversationId, isWaiting);
+    const shown = this.events.openQuestionEntries(conversationId);
+    for (const prompt of waiting) {
+      if (!shown.some(entry => entry.text === prompt.question.text && entry.askerRole === prompt.asker.role)) {
+        await this.events.publishEntry(conversationId, this.entries.question(prompt));
+      }
     }
   }
 }

@@ -2,20 +2,40 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { PreviewFocusNotifierService } from '../../preview/services/preview-focus-notifier.service.js';
+import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
+import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
+import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
+import { StubPreviewProxyPort } from '../../preview/testing/stub-preview-proxy.js';
+import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
+import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
+import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
+import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
+import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
+import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
+import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 const CONVERSATION = 'c1';
 const held = { role: 'DEVELOPER', roleName: 'Developer Agent', delegationId: 'dev-1', since: ARTIFACT_AT };
 
-function setup() {
+function setup(initialProjects: string[] = ['shop']) {
   const artifacts = createArtifactsService({
     conversationId: CONVERSATION,
     initial: [
@@ -25,14 +45,37 @@ function setup() {
       buildArtifact({ id: 'T-3', title: 'Docs' }),
     ],
   });
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService());
-  return { useCase, artifacts };
+  const workspace = new StubWorkspacePort(initialProjects);
+  const projectSettings = new StubProjectSettingsPort();
+  const projectSetup = new StubProjectSetupPort();
+  const notifier = new StubProjectsChangeNotifierPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
+  const previewProcesses = new StubPreviewProcessPort();
+  const previewNetwork = new StubPreviewNetworkPort();
+  const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const taskFolders = new StubTaskFoldersPort();
+  const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, taskFolders);
+  const previewFocus = new PreviewFocusNotifierService();
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), previewFocus);
+  const projectGit = new StubProjectGitPort();
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
+  const undoDirectChange = new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime);
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(taskFolders));
+  return { useCase, artifacts, workspace, projectSettings, projectSetup, notifier, previewProcesses, previewNetwork, previewSessions, taskFolders, previewFocus, showPreview, projectGit, undoDirectChange };
 }
 
 function setupSkills() {
   const skills = new StubAgentSkillsPort();
   const artifacts = createArtifactsService({ conversationId: CONVERSATION });
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort([]);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings());
+  const projectGit = new StubProjectGitPort();
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()));
   return { useCase, skills };
 }
 
@@ -132,7 +175,7 @@ describe('RunAgentRequestsUseCase', () => {
       '<request_result request="list" status="ok">',
       '- F-1 [feature] "Checkout" · status: ready · projects: shop · refinement: business done, design done, technical done',
       '- T-1 [task] "API" · status: ready · project: shop · parent: F-1 · refinement: business done, design done, technical done · with: DEVELOPER',
-      '- T-3 [task] "Docs" · status: ready · project: shop · refinement: business done, design done, technical done',
+      '- T-3 [task] "Docs" · status: ready · flow: direct change · project: shop · refinement: business done, design done, technical done',
       '</request_result>',
       '</request_results>',
       'Some requests failed, for the reasons above. Before writing them again, check their grammar in your skills (the [SKILLS] list of your instructions).',
@@ -237,10 +280,11 @@ describe('RunAgentRequestsUseCase', () => {
     });
 
     it('should refuse refinement states from an agent that cannot set them, keeping the ref in the result', async () => {
-      const { artifacts } = setup();
+      const { artifacts, workspace, projectSettings, showPreview, undoDirectChange } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService());
+      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -444,6 +488,146 @@ describe('RunAgentRequestsUseCase', () => {
       expect(created).toContain('<request_result request="skill_write" name="electron-testing" status="ok">\nCreated skill "electron-testing" for QA. Agents of those roles see it in their skill catalog from their next delegation');
       expect(updated).toContain('Updated skill "electron-testing" for QA.');
       expect(refused).toContain('<request_result request="skill_write" name="electron-testing" status="error">\nYou cannot write skills.');
+    });
+  });
+
+  describe('projects', () => {
+    it('should create a project from a template without running setup, and refuse unauthorized roles or invalid names', async () => {
+      const { useCase, projectSetup, notifier } = setup(['existing']);
+
+      const created = (await useCase.execute([{ kind: 'project_create', name: 'My Shop', template: 'web-app' }], as('CEO'))).text;
+      const duplicate = (await useCase.execute([{ kind: 'project_create', name: 'existing', template: 'web-app' }], as('GIT_OPS'))).text;
+      const refused = (await useCase.execute([{ kind: 'project_create', name: 'Blog', template: 'web-app' }], as('DEVELOPER'))).text;
+
+      expect(created).toContain('<request_result request="project_create" name="my-shop" status="ok">\nCreated project "my-shop" from template "web-app". Working Vite, React 19');
+      expect(created).toContain('Read the project\'s AGENTS.md before planning work in it.');
+      expect(projectSetup.runs).toHaveLength(0);
+      expect(notifier.notifications).toBe(1);
+      expect(duplicate).toContain('<request_result request="project_create" name="existing" status="error">\nA project named "existing" already exists');
+      expect(refused).toContain('<request_result request="project_create" name="Blog" status="error">\nYou cannot create projects from a template.');
+    });
+
+    it('should record project commands, clear with null, normalize "." and refuse invalid inputs', async () => {
+      const { useCase, projectSettings } = setup(['shop']);
+
+      const ok = (await useCase.execute([
+        {
+          kind: 'project_set_commands',
+          project: 'shop',
+          setupCommand: 'pnpm install',
+          devCommand: 'pnpm dev -- --port {port}',
+          buildCommand: 'pnpm build',
+          outputDir: 'dist',
+          workingDir: 'apps/web',
+        },
+      ], as('GIT_OPS', { roleName: 'Git Ops Agent' }))).text;
+      expect(ok).toContain('<request_result request="project_set_commands" name="shop" status="ok">\nRecorded commands for project "shop".');
+      expect(await projectSettings.get('shop')).toEqual({
+        setupCommand: 'pnpm install',
+        devCommand: 'pnpm dev -- --port {port}',
+        buildCommand: 'pnpm build',
+        outputDir: 'dist',
+        workingDir: 'apps/web',
+        previewPort: null,
+      });
+
+      await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: null, workingDir: '.' }], as('DEVELOPER', { roleName: 'Developer Agent' }));
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: null, workingDir: null });
+
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', setupCommand: 'npm i' }], as('CODE_REVIEWER'))).text)
+        .toContain('You cannot set project commands.');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'missing', setupCommand: 'npm i' }], as('GIT_OPS'))).text)
+        .toContain('Unknown project "missing".');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', devCommand: '   ' }], as('GIT_OPS'))).text)
+        .toContain('Invalid dev_command:');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', devCommand: 'pnpm dev' }], as('GIT_OPS'))).text)
+        .toContain('Invalid dev_command: include {port}');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop', workingDir: '../web' }], as('GIT_OPS'))).text)
+        .toContain('Invalid working_dir:');
+      expect((await useCase.execute([{ kind: 'project_set_commands', project: 'shop' }], as('GIT_OPS'))).text)
+        .toContain('Provide at least one command or folder to record.');
+    });
+
+    it('should carry out project_set_commands with an answer without prompting again', async () => {
+      const { useCase, projectSettings } = setup(['shop']);
+      const runAgent = rs.fn(async () => 'Never.');
+
+      const resolved = await useCase.resolve('Cloned.\n<project_set_commands project="shop" setup_command="npm ci"/>', runAgent, as('GIT_OPS', { roleName: 'Git Ops Agent' }), () => false, () => undefined);
+
+      expect(runAgent).not.toHaveBeenCalled();
+      expect(resolved.response).toBe('Cloned.');
+      expect(await projectSettings.get('shop')).toMatchObject({ setupCommand: 'npm ci' });
+    });
+
+    it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {
+      const { useCase, projectSettings, previewNetwork, previewProcesses, previewFocus, artifacts, taskFolders } = setup(['shop', 'notes']);
+      await projectSettings.save('shop', { devCommand: 'pnpm dev -- --port {port}' });
+      await artifacts.service.create(CONVERSATION, { type: 'task', title: 'Cart', projectName: 'shop' }, { kind: 'agent', role: 'CEO', roleName: 'CEO' });
+      taskFolders.existing.add(taskFolders.resolvePath(CONVERSATION, 'T-4'));
+      previewNetwork.listening.add(5200);
+      previewNetwork.listening.add(5201);
+      const focused: string[] = [];
+      previewFocus.onFocus((event) => {
+        focused.push(`${event.conversationId}:${event.project}:${event.task?.taskId ?? ''}`);
+      });
+
+      const okProject = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
+      const okTask = (await useCase.execute([{ kind: 'preview_show', task: 'T-4' }], as('CEO'))).text;
+      const refused = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('DEVELOPER'))).text;
+
+      expect(okProject).toContain('The preview of shop is running and shown to the user.');
+      expect(okTask).toContain('The preview of shop (T-4) is running and shown to the user.');
+      expect(refused).toContain('You cannot show previews.');
+      expect(focused).toEqual([`${CONVERSATION}:shop:`, `${CONVERSATION}:shop:T-4`]);
+
+      await projectSettings.save('notes', { devCommand: 'pnpm dev -- --port {port}' });
+      const failing = useCase.execute([{ kind: 'preview_show', project: 'notes' }], as('CEO'));
+      await rs.waitFor(() => expect(previewProcesses.started.length).toBeGreaterThanOrEqual(3));
+      previewProcesses.started.at(-1)!.print('Error: missing entry');
+      previewProcesses.started.at(-1)!.exit(1);
+
+      const failText = (await failing).text;
+      expect(failText).toContain('The dev server stopped with exit code 1 before the preview was ready');
+      expect(failText).toContain('Error: missing entry');
+    });
+
+    it('should return a still-starting message when preview_show times out waiting for readiness', async () => {
+      const { useCase, projectSettings, showPreview } = setup(['shop']);
+      await projectSettings.save('shop', { setupCommand: 'pnpm install', devCommand: 'pnpm dev -- --port {port}' });
+      rs.spyOn(showPreview, 'execute').mockResolvedValueOnce({ ok: true, targetLabel: 'shop', project: 'shop', starting: true });
+
+      const result = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
+
+      expect(result).toContain('The preview of shop is still starting; it is shown to the user and will appear when ready.');
+    });
+
+    it('should let CEO run task_undo on a standalone direct-change task, while refusing non-CEO roles', async () => {
+      const { useCase, artifacts, projectGit } = setup(['shop']);
+
+      const created = (await useCase.execute([{ kind: 'create', type: 'task', title: 'Color', project: 'shop', sections: [] }], as('CEO'))).text;
+      expect(created).toContain('id="T-4" status="ok"');
+
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'done', directCommits: ['abc1234'] }, { kind: 'system' });
+
+      const forbiddenUndo = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('DEVELOPER'))).text;
+      expect(forbiddenUndo).toContain('You cannot undo tasks.');
+
+      const undone = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(undone).toContain('Undid T-4 (reverted 1 commit) in project "shop" and marked it cancelled.');
+
+      const undoAgain = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(undoAgain).toContain('status="error">\nT-4 is already cancelled.');
+
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', directClaim: { baseHead: 'base1' }, directCommits: [] }, { kind: 'system' });
+      projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+      const discarded = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(discarded).toContain('Undid T-4 (discarded uncommitted changes left in the folder) in project "shop" and marked it cancelled.');
+
+      await artifacts.service.update(CONVERSATION, 'T-4', { status: 'in_progress', directClaim: { baseHead: 'base1' }, directCommits: [] }, { kind: 'system' });
+      projectGit.stashPushResult = 'stash7654321';
+      projectGit.stashDropError = new Error('drop locked');
+      const withLeftover = (await useCase.execute([{ kind: 'task_undo', task: 'T-4' }], as('CEO'))).text;
+      expect(withLeftover).toContain('Undid T-4 (discarded uncommitted changes left in the folder) in project "shop" and marked it cancelled. A temporary copy of the unsaved changes is kept in git stash stash76.');
     });
   });
 });

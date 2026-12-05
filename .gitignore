@@ -3,6 +3,7 @@
 /packages/*/dist
 /packages/*/dist-p2p
 node_modules
+.pnpm-store
 /build
 
 # TypeScript build cache

@@ -114,6 +114,18 @@ describe('CopilotAdapter', () => {
     });
   });
 
+  describe('project MCP servers', () => {
+    it('should allow the project\'s MCP servers, which Copilot skips as untrusted in a folder it has not seen', async () => {
+      process.env.COPILOT_ALLOW_ALL = 'false';
+      const { adapter, spawn } = buildAdapter();
+
+      await adapter.connect();
+
+      expect(spawnCall(spawn).options.env?.COPILOT_ALLOW_ALL).toBe('true');
+      delete process.env.COPILOT_ALLOW_ALL;
+    });
+  });
+
   describe('tool autonomy', () => {
     it('should turn tool autonomy on for new sessions', async () => {
       const { adapter } = buildAdapter();

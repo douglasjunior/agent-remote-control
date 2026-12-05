@@ -49,8 +49,8 @@ describe('artifact-board skill', () => {
       expect(skill).toContain('It is also how a refined task is parked, since `backlog` and `ready` follow its refinements.');
     });
 
-    it('should say that a tested task waits for the merge', () => {
-      expect(skill).toContain('- A task that passed its test is `tested`: it waits for the merge, and `done` once merged or left for the user.');
+    it('should say that a tested task shows its preview and merges on go-ahead or directly with a standing go-ahead', () => {
+      expect(skill).toContain('- A task that passed its test is `tested`: show its preview first, then ask for the user\'s go-ahead before merging — or, with a standing go-ahead to save the remaining tasks, inform the user and merge directly — and set `done` once merged or left for the user.');
     });
 
     it('should skip a step the user does not want by setting the status that step would have left', () => {

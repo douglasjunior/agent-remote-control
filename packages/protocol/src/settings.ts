@@ -35,6 +35,7 @@ export const SETTING_SCHEMAS = {
   WEB_ALLOWED_ORIGINS: origins,
   WEB_UPLOAD_MAX_MB: positiveInteger.max(MAX_UPLOAD_MB, `Use at most ${MAX_UPLOAD_MB}`),
   WEB_MAX_ATTACHMENTS: positiveInteger.max(MAX_ATTACHMENTS, `Use at most ${MAX_ATTACHMENTS}`),
+  PUSH_ENABLED: z.boolean(),
   REMOTE_ENABLED: z.boolean(),
   REMOTE_URL: z.string().trim().refine(
     text => text === '' || trustedSignalingBaseUrl(text) !== null,
@@ -43,6 +44,8 @@ export const SETTING_SCHEMAS = {
   SESSION_IDLE_TIMEOUT_MS: positiveDuration,
   QUESTION_TIMEOUT_MS: nonNegativeDuration,
   LOG_RETENTION_DAYS: positiveInteger,
+  /** `0` keeps a preview running until someone stops it. */
+  PREVIEW_IDLE_TIMEOUT_MS: nonNegativeDuration,
   AGENT_AUTH_ENABLED: z.boolean(),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: positiveDuration,
   AGENT_AUTH_STATUS_TIMEOUT_MS: positiveDuration,
@@ -55,6 +58,7 @@ export const SETTING_SCHEMAS = {
   ARTIFACT_MAX_DELEGATIONS: nonNegativeInteger,
   DELEGATION_SPEC_MAX_CHARS: nonNegativeInteger,
   AGENT_RESULT_MAX_CHARS: nonNegativeInteger,
+  PARALLEL_DEVELOPERS: z.boolean(),
   STT_PROVIDER: z.enum(['whisper-cpp', 'none']),
   STT_MODEL: z.string().trim().regex(/^[\w.-]+$/, 'Use a model name such as small or large-v3'),
   STT_MODEL_PATH: z.string().trim(),

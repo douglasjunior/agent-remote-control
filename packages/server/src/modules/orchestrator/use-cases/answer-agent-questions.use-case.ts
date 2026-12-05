@@ -88,7 +88,7 @@ export class AnswerAgentQuestionsUseCase {
       message,
       questions,
       {
-        asked: prompt => request.onQuestion?.({ kind: 'asked', prompt }),
+        asked: prompts => request.onQuestion?.({ kind: 'asked', prompts }),
         timedOut: event => request.onQuestion?.({ kind: 'timedOut', ...event }),
         ...(workId && {
           answersChanged: (answered: readonly AnsweredQuestion[]) =>

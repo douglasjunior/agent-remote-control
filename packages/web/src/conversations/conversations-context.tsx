@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
+import { randomId } from '../lib/random-id.js';
 
 import {
   conversationsReducer, initialConversationsState, type ConversationsState,
@@ -86,13 +87,13 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
   }, [connection, status]);
 
   const startConversation = useCallback((prompt: string) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pendingRequests.current.set(requestId, { prompt });
     connection.send({ type: 'conversation.create', requestId });
   }, [connection]);
 
   const sendInNewConversation = useCallback((message: FirstMessage) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pendingRequests.current.set(requestId, { message });
     connection.send({ type: 'conversation.create', requestId });
   }, [connection]);

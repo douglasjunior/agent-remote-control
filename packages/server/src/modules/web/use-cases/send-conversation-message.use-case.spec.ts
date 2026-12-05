@@ -253,7 +253,7 @@ describe('SendConversationMessageUseCase', () => {
         request.onActivity?.({ kind: 'cancelled', id: 'c1' }, 'CEO');
         request.onDelegation?.({ phase: 'started', delegationId: 'dl-1', round: 1, role: 'DEVELOPER', roleName: 'Developer', taskSpec: 'Do the work', summary: 'Doing the work' });
         request.onInterimMessage?.('working');
-        request.onQuestion?.({ kind: 'asked', prompt });
+        request.onQuestion?.({ kind: 'asked', prompts: [prompt] });
       };
 
       await useCase.execute('web-1', 'go');
@@ -296,7 +296,7 @@ describe('SendConversationMessageUseCase', () => {
         const context = setup();
         let whileRunning: ConversationEntry[] = [];
         context.agentTurn.turnBehavior = async (request) => {
-          request.onQuestion?.({ kind: 'asked', prompt });
+          request.onQuestion?.({ kind: 'asked', prompts: [prompt] });
           request.onQuestion?.(timedOut);
           await rs.waitFor(() => expect(context.types()).toContain('notice'));
           whileRunning = [...context.entries()];
@@ -305,31 +305,70 @@ describe('SendConversationMessageUseCase', () => {
         return whileRunning;
       };
 
-      it('should close the open question, report the recommended answer assumed and show the next question', async () => {
+      it('should close the open question with the answer assumed, report it and show the round that follows', async () => {
         const entries = await runTimedOut({
           kind: 'timedOut',
           asker,
-          answered: { question: prompt.question, answer: 'a', optionNumber: 1, timedOut: true },
+          answered: [{ question: prompt.question, number: 1, answer: 'a', optionNumber: 1, timedOut: true }],
           timeoutMs: 300_000,
-          next: { ...prompt, number: 2 },
+          next: [{ ...prompt, number: 2 }],
         });
 
         expect(entries.map(entry => entry.type)).toEqual(['user_message', 'question', 'notice', 'question']);
         expect(entries.filter(entry => entry.type === 'question').map(entry => entry.closed)).toEqual([true, false]);
-        expect(entries[2]).toMatchObject({ level: 'warning', text: 'No reply in 5 min, Developer: assumed the recommended answer: a.' });
+        expect(entries[1]).toMatchObject({ answer: { text: 'a', optionNumber: 1, assumed: true } });
+        expect(entries[2]).toMatchObject({ level: 'warning', text: 'No reply in 5 min, Developer: assumed the recommended answer.' });
       });
 
-      it('should report that nothing was assumed when the question had no recommendation', async () => {
+      it('should close every question of a round together on its one timeout', async () => {
+        const context = setup();
+        const second = { ...prompt, question: { text: 'Why?', options: [] }, number: 2, total: 2 };
+        context.agentTurn.turnBehavior = async (request) => {
+          request.onQuestion?.({ kind: 'asked', prompts: [{ ...prompt, total: 2 }, second] });
+          request.onQuestion?.({
+            kind: 'timedOut',
+            asker,
+            answered: [
+              { question: prompt.question, number: 1, answer: 'a', optionNumber: 1, timedOut: true },
+              { question: second.question, number: 2, answer: '', timedOut: true },
+            ],
+            timeoutMs: 300_000,
+          });
+          await rs.waitFor(() => expect(context.types()).toContain('notice'));
+        };
+
+        await context.useCase.execute('web-1', 'go');
+
+        const questions = context.entries().filter(entry => entry.type === 'question');
+        expect(questions.map(entry => entry.closed)).toEqual([true, true]);
+        expect(questions.map(entry => entry.answer)).toEqual([{ text: 'a', optionNumber: 1, assumed: true }, { text: '', assumed: true }]);
+        expect(context.entries().find(entry => entry.type === 'notice')).toMatchObject({
+          text: 'No reply in 5 min, Developer: assumed the recommended answer for 1 of 2 questions, the agent decides the rest.',
+        });
+      });
+
+      it('should report that nothing was assumed when the questions had no recommendation', async () => {
         const entries = await runTimedOut({
           kind: 'timedOut',
           asker: { ...asker, projectName: 'app' },
-          answered: { question: prompt.question, answer: '', timedOut: true },
+          answered: [{ question: prompt.question, number: 1, answer: '', timedOut: true }],
           timeoutMs: 1_000,
         });
 
         expect(entries.map(entry => entry.type)).toEqual(['user_message', 'question', 'notice']);
         expect(entries[2]).toMatchObject({ text: 'No reply in 1 min, Developer (app): no answer assumed, the agent decides how to proceed.' });
       });
+    });
+
+    it('should show every question of a round at once', async () => {
+      const { useCase, agentTurn, entries } = setup();
+      agentTurn.turnBehavior = async (request) => {
+        request.onQuestion?.({ kind: 'asked', prompts: [{ ...prompt, total: 2 }, { ...prompt, question: { text: 'Why?', options: [] }, number: 2, total: 2 }] });
+      };
+
+      await useCase.execute('web-1', 'go');
+
+      expect(entries().filter(entry => entry.type === 'question').map(entry => [entry.number, entry.text])).toEqual([[1, 'Which?'], [2, 'Why?']]);
     });
 
     it('should publish the response being written as a draft, replaced by the final response', async () => {
@@ -535,7 +574,7 @@ describe('SendConversationMessageUseCase', () => {
     it('should close the question still open when the conversation goes idle', async () => {
       const { useCase, agentTurn, entries } = setup();
       agentTurn.turnBehavior = async (request) => {
-        request.onQuestion?.({ kind: 'asked', prompt });
+        request.onQuestion?.({ kind: 'asked', prompts: [prompt] });
       };
 
       await useCase.execute('web-1', 'go');

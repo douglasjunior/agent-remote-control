@@ -1,13 +1,23 @@
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parseEnv } from 'node:util';
 
-try {
-  process.loadEnvFile('.env');
-} catch {
-  // .env is optional
+/**
+ * The port of the server, from the environment or `.env`. The file is only read here: loaded into `process.env`, its
+ * values would reach the server unexpanded (`$HOME/...` taken literally) and win over the server's own `.env` loading,
+ * which expands them.
+ */
+function serverPort() {
+  if (process.env.PORT) return process.env.PORT;
+  try {
+    return parseEnv(readFileSync('.env', 'utf8')).PORT || '3000';
+  } catch {
+    return '3000';
+  }
 }
 
-const port = process.env.PORT || '3000';
+const port = serverPort();
 const healthUrl = `http://localhost:${port}/health`;
 const children = new Set();
 let shuttingDown = false;

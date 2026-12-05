@@ -49,6 +49,10 @@ describe('AntigravityAdapter', () => {
     rs.useRealTimers();
   });
 
+  it('should say that a loaded session keeps the directory it was created in', () => {
+    expect(buildAdapter().adapter.keepsSessionDirectory).toBe(true);
+  });
+
   describe('spawnAgentProcess', () => {
     it('should run the native agy ACP server with a worker per session and permissions auto-approved', async () => {
       const { adapter, spawn } = buildAdapter();

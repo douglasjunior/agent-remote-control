@@ -1,0 +1,57 @@
+import { fixPreviewPrompt, setUpPreviewPrompt } from './preview-prompts.js';
+
+
+describe('setUpPreviewPrompt', () => {
+  it('should ask to find and record the commands of the named project', () => {
+    expect(setUpPreviewPrompt('shop')).toBe('Set up the preview of the project "shop": find its setup, dev, build and output commands and record them.');
+  });
+});
+
+describe('fixPreviewPrompt', () => {
+  it('should state the project, the step, the error and the log, and ask for a fix', () => {
+    expect(fixPreviewPrompt({ project: 'shop', step: 'start', error: 'The dev server stopped', logs: ['a', 'b'], logsCut: false })).toBe([
+      'The preview of the project "shop" failed while starting its dev server.',
+      '',
+      'Error: The dev server stopped',
+      '',
+      'The log:',
+      '```',
+      'a\nb',
+      '```',
+      '',
+      'Find the cause, fix it and show the preview again.',
+    ].join('\n'));
+  });
+
+  it('should name the task folder and the step', () => {
+    expect(fixPreviewPrompt({ project: 'shop', taskId: 'T-3', step: 'build', error: 'It stopped', logs: [], logsCut: false })).toBe([
+      'The preview of the folder of task T-3 of the project "shop" failed while building it.',
+      '',
+      'Error: It stopped',
+      '',
+      'Find the cause, fix it and show the preview again.',
+    ].join('\n'));
+    expect(fixPreviewPrompt({ project: 'shop', step: 'setup', error: 'x', logs: [], logsCut: false })).toContain('while installing its dependencies');
+  });
+
+  it('should keep the last 150 lines and say the rest was cut', () => {
+    const logs = Array.from({ length: 200 }, (_, index) => `line ${index + 1}`);
+
+    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs, logsCut: false });
+
+    expect(prompt).toContain('The end of the log (the last 150 lines; earlier output was cut):');
+    expect(prompt).toContain('line 51\n');
+    expect(prompt).not.toContain('line 50\n');
+    expect(prompt).toContain('line 200\n```');
+  });
+
+  it('should say earlier output was cut when the server shortened the log', () => {
+    expect(fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs: ['a'], logsCut: true })).toContain('The end of the log (earlier output was cut):');
+  });
+
+  it('should fence a log that contains backticks with a longer fence', () => {
+    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs: ['run ```npm```'], logsCut: false });
+
+    expect(prompt).toContain('````\nrun ```npm```\n````');
+  });
+});

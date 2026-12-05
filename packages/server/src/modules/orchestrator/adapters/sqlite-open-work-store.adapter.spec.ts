@@ -33,6 +33,7 @@ const asked: OpenWork = {
     answers: [
       {
         question: { text: 'Which?', options: ['A', 'B'] },
+        number: 1,
         answer: 'A',
         optionNumber: 1,
         timedOut: true,
@@ -70,6 +71,20 @@ describe('SqliteOpenWorkStoreAdapter', () => {
     await store.update(() => ({ 'web-1': [asked, record], 'web-2': [record] }));
 
     await expect(storeOver(dataSource).load()).resolves.toEqual({ 'web-1': [asked, record], 'web-2': [record] });
+  });
+
+  it('should number the answers stored before rounds were answered in any order by the order they were given', async () => {
+    await store.update(() => ({ 'web-1': [asked] }));
+    const legacy = JSON.stringify({
+      message: 'Two questions.',
+      questions: [{ text: 'Which?', options: ['A', 'B'] }, { text: 'Why?', options: [] }],
+      answers: [{ question: { text: 'Which?', options: ['A', 'B'] }, answer: 'A', optionNumber: 1 }],
+    });
+    await dataSource.query('UPDATE "open_work" SET "questions" = ? WHERE "id" = ?', [legacy, asked.id]);
+
+    const loaded = await store.load();
+
+    expect(loaded['web-1']![0]!.questions!.answers).toEqual([{ question: { text: 'Which?', options: ['A', 'B'] }, number: 1, answer: 'A', optionNumber: 1 }]);
   });
 
   it('should hand a change what is stored and rewrite only the conversations it changed', async () => {

@@ -48,6 +48,8 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - `data-channel-frames.ts`: every data channel message, both ways, goes as frames `<index>/<count>\n<payload>` of at
   most 16 000 UTF-16 units (`toFrames`), never splitting a surrogate pair. `FrameAssembler(maxLength)` joins them and
   reports `invalid` for a missing header, a frame out of order or a message over the limit.
+- `preview-frames.ts`: the binary frames of the preview channel (`arc-preview`), opened on the active WebRTC peer
+  connection of the session. The host accepts `arc-preview` channels only after `arc` is connected.
 
 ## Signaling server (`packages/p2p-server`)
 
@@ -55,7 +57,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   upgrades `/signal/host` without an origin check and `/signal/client` only for the same origin or `P2P_ALLOWED_ORIGINS`,
   pings every 25 s and terminates a socket that missed the previous ping. Every socket gets an `error` listener: `ws`
   reports a frame it refuses that way, and without one the process ends. Limits: 2 000 sockets in all (`503`), 20 per
-  address and 30 upgrades in a burst per address, back at one per 2 s (`429`), and a token bucket of messages per
+  address and 30 upgrades in a burst per address, back at one per 2 s (`429`), at most
+  `P2P_CLIENT_SESSIONS_PER_WINDOW` (20) `/signal/client` sockets per address in any `P2P_CLIENT_SESSION_WINDOW_SECONDS`
+  (60) (`429`), and a token bucket of messages per
   socket (host 256, 64/s; browser 64, 16/s) that closes with `1008`. The address is the socket's, or the entry
   `P2P_TRUSTED_PROXY_HOPS` from the end of `X-Forwarded-For` behind that many proxies; every signaling socket
   exposes it as `address`.
@@ -88,6 +92,16 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   the hashes of the inline scripts of the served `index.html`, inline styles, `data:`/`blob:` images and media),
   `frame-ancestors 'none'` and a `Permissions-Policy` that keeps only the microphone; `index.html` is `no-store`. HSTS
   belongs to the proxy that terminates TLS. State lives in memory only; `PORT` defaults to `3100`.
+- Preview configuration (`preview-config.ts`): `P2P_PREVIEW_ORIGIN` sets the dedicated static preview origin. The app's
+  CSP gets `frame-src <P2P_PREVIEW_ORIGIN>` (`'none'` when unset or invalid), and `GET /preview-config` answers
+  `{ origin }` (`null` when off). The static preview origin itself is an nginx image (`Dockerfile.preview`, `captain-definition-preview`;
+  `deploy/preview/default.conf.template` and `headers.inc.template`, filled by nginx's envsubst at startup; the files
+  of `packages/web/public/preview` are copied under `/__arc/`, `boot.html` answers any other navigation with
+  `Accept: text/html` and everything else is `404`) with `Content-Security-Policy: frame-ancestors <PREVIEW_FRAME_ANCESTORS>`
+  (default `https://arc-p2p-server.arc.douglasjunior.work http:`), `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `Cache-Control: no-cache`, and `Service-Worker-Allowed: /` on `sw.js`. Locally:
+  `docker build -f Dockerfile.preview -t arc-preview .`, then `docker run --rm -p 8080:8080 -e PREVIEW_FRAME_ANCESTORS="http:" arc-preview`
+  and `curl -si http://localhost:8080/__arc/sw.js` (and `-H 'Accept: text/html' http://localhost:8080/`) to read the headers.
 
 ## Host (`packages/server/src/modules/remote`)
 
@@ -100,6 +114,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   instance id, and `signChallenge(nonce)`. The pair is created under the key's lock (`storage` module), so hosts that
   start together on one `DATA_DIR` create one, and again when either file is missing. The link stays the same across
   restarts.
+- `RemoteLinkService.current()` builds the remote link from the identity, `REMOTE_URL` and the access token, and is `null`
+  under the same conditions that keep the transport off (`MIN_REMOTE_TOKEN_LENGTH`). The `remote.link.get` command of
+  the web channel answers it, so the settings page shows the link as a QR code.
 - `ISignalingClientPort` → `WsSignalingClientAdapter`: answers each `host.challenge` with the registration the
   `register` option builds, reconnects with backoff from 1 s to 60 s, warns once while unreachable, drops a socket
   quiet for 70 s and stops for good on `4400`, `4403` or `4409`. A failing registration or signal handler is logged,
@@ -128,6 +145,11 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createAppConnection` reads the link:
   routes live under `/i/<instance id>`, the token and the fingerprint are kept per instance, a fingerprint that does
   not derive the instance id is ignored, and a page without them shows `RemoteLinkMissingPage`.
+- `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from
+  `arc.accessToken.<id>`, `arc.remote.<id>.fingerprint` and the name in `arc.remote.<id>.name`), one `WebRtcServerConnection`
+  per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
+- `RemotePairing` (Settings > Advanced, group `remote`) asks `remote.link.get` and draws the link with `qrcode.react` in the
+  page, behind a "Show QR code" button: the link holds the token, so it goes to no external service.
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),
@@ -148,13 +170,13 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   coturn would otherwise also relay from the overlay address, unreachable from outside.
 - Limits come from the entrypoint: `TURN_MAX_BPS` (256 KiB/s per session), `TURN_BPS_CAPACITY` (2 MiB/s in all),
   `TURN_USER_QUOTA` (8 allocations per credential, that is per instance) and `TURN_TOTAL_QUOTA` (20).
-- CapRover reads `dockerfilePath` from the folder of the captain definition, so both definitions sit at the
-  repository root, which every Dockerfile copies from: `captain-definition-p2p-server` (`Dockerfile.p2p`) and
-  `captain-definition-coturn` (`deploy/coturn/Dockerfile`). coturn's ports go in host mode through a service
-  override. [docs/remote-access.md](../../../docs/remote-access.md) holds the deployment steps.
-- `.github/workflows/deploy-remote-access.yml` calls the CapRover build webhooks of both apps on every published
+- CapRover reads `dockerfilePath` from the folder of the captain definition, so all three definitions sit at the
+  repository root, which every Dockerfile copies from: `captain-definition-p2p-server` (`Dockerfile.p2p`),
+  `captain-definition-coturn` (`deploy/coturn/Dockerfile`) and `captain-definition-preview` (`Dockerfile.preview`).
+  coturn's ports go in host mode through a service override. [docs/remote-access.md](../../../docs/remote-access.md) holds the deployment steps.
+- `.github/workflows/deploy-remote-access.yml` calls the CapRover build webhooks of all three apps on every published
   release (pre-releases excepted) and on manual dispatch. The webhook URLs carry a token, so they live only in the
-  secrets `CAPROVER_P2P_SERVER_WEBHOOK_URL` and `CAPROVER_COTURN_WEBHOOK_URL`. Deploys follow releases because the
+  secrets `CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL` and `CAPROVER_PREVIEW_WEBHOOK_URL`. Deploys follow releases because the
   hosted web app must speak the `PROTOCOL_VERSION` of released hosts.
 
 ## Tests

@@ -6,6 +6,9 @@ export interface IRemoteChannel {
   readonly label: string;
   send(text: string): void;
   onMessage(listener: (text: string) => void): () => void;
+  sendBinary(bytes: Uint8Array): void;
+  /** Binary messages, which the preview channel carries. */
+  onBinary(listener: (bytes: Uint8Array) => void): () => void;
   onClose(listener: () => void): () => void;
   /** Closes after the messages already sent leave, so a last event still reaches the browser. */
   close(): void;
@@ -18,6 +21,11 @@ export interface IRemotePeer {
   onAnswer(listener: (sdp: string) => void): void;
   onCandidate(listener: (candidate: string, mid: string) => void): void;
   onChannel(listener: (channel: IRemoteChannel) => void): void;
+  /**
+   * Whether the selected candidate pair goes through a TURN relay on either end: `false` when both are direct, `undefined`
+   * while no pair is selected.
+   */
+  isRelayed(): boolean | undefined;
   /** The connection failed or closed. */
   onEnd(listener: () => void): void;
   close(): void;

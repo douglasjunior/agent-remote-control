@@ -23,6 +23,7 @@ import { Input } from '../ui/input.js';
 
 import { ArtifactActivity } from './artifact-activity.js';
 import { ArtifactCreateDialog } from './artifact-create-dialog.js';
+import { DirectChangeChip } from './artifact-indicators.js';
 import { ArtifactProperties } from './artifact-properties.js';
 import { ArtifactSectionCard } from './artifact-section.js';
 import { ArtifactStatusBadge } from './artifact-status-badge.js';
@@ -111,6 +112,7 @@ function Tasks({ conversationId, artifact, onAdd }: {
                 <ArtifactTypeIcon type={child.type} />
                 <span className="font-mono text-[11.5px] text-muted-foreground">{child.id}</span>
                 <Link to={artifactPath(conversationId, child.id)} className="min-w-0 flex-1 truncate text-sm hover:underline">{child.title}</Link>
+                <DirectChangeChip artifact={child} />
                 <ArtifactStatusBadge status={child.status} />
               </li>
             ))}
@@ -221,6 +223,7 @@ export function ArtifactDetail({ conversationId, artifact }: { readonly conversa
           <ArtifactTypeIcon type={artifact.type} />
           <span className="font-mono text-[12.5px] text-muted-foreground">{`${TYPE_LABELS[artifact.type]} ${artifact.id}`}</span>
           <ArtifactStatusBadge status={artifact.status} />
+          <DirectChangeChip artifact={artifact} />
           <span className="ml-auto">
             <DeleteButton artifact={artifact} onDelete={() => void remove()} />
           </span>

@@ -12,7 +12,7 @@ import type {
   ArtifactRemoval,
   CreateArtifactInput,
 } from '../models/artifact.model.js';
-import { IArtifactStorePort } from '../ports/artifact-store.port.js';
+import { IArtifactStorePort, type DirectProjectClaimHolder, type DirectProjectClaimResult } from '../ports/artifact-store.port.js';
 import type { IArtifactsPort } from '../ports/artifacts.port.js';
 import { AssignArtifactUseCase } from '../use-cases/assign-artifact.use-case.js';
 import { CommentOnArtifactUseCase } from '../use-cases/comment-on-artifact.use-case.js';
@@ -75,6 +75,14 @@ export class ArtifactsService implements IArtifactsPort {
 
   release(conversationId: string, id: string, delegationId: string, outcome: string): Promise<void> {
     return this.releaseArtifact.execute(conversationId, id, delegationId, outcome);
+  }
+
+  findDirectProjectClaim(projectName: string): Promise<DirectProjectClaimHolder | undefined> {
+    return this.store.findDirectProjectClaim(projectName);
+  }
+
+  claimDirectProject(conversationId: string, taskId: string, projectName: string, baseHead: string): Promise<DirectProjectClaimResult> {
+    return this.store.claimDirectProject(conversationId, taskId, projectName, baseHead);
   }
 
   onChange(listener: (event: ArtifactChangeEvent) => void): () => void {

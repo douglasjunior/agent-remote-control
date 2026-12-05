@@ -1,26 +1,43 @@
 import { Logger } from '@nestjs/common';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
+import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
+import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
+import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewService } from '../services/web-preview.service.js';
+import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
 import { configuredSettings } from '../testing/configured-settings.js';
 import { FakeClientConnection, FakeClientTransport } from '../testing/fake-client-connection.js';
 import { createWebHarness } from '../testing/web-harness.js';
+import { createWebPush } from '../testing/web-push.fixture.js';
 import { createWebSettings } from '../testing/web-settings.fixture.js';
 import { AnswerConversationQuestionUseCase } from '../use-cases/answer-conversation-question.use-case.js';
 import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-squad.use-case.js';
@@ -32,6 +49,7 @@ import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-pr
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
 import { ListConversationsUseCase } from '../use-cases/list-conversations.use-case.js';
 import { ListEarlierConversationEntriesUseCase } from '../use-cases/list-earlier-conversation-entries.use-case.js';
+import { ListPendingQuestionsUseCase } from '../use-cases/list-pending-questions.use-case.js';
 import { ListPromptHistoryUseCase } from '../use-cases/list-prompt-history.use-case.js';
 import { RenameConversationUseCase } from '../use-cases/rename-conversation.use-case.js';
 import { ResumeConversationWorkUseCase } from '../use-cases/resume-conversation-work.use-case.js';
@@ -55,10 +73,13 @@ describe('WebConnectionHandler', () => {
   let connection: FakeClientConnection;
   let agentAuth: StubAgentAuthPort;
   let settings: ReturnType<typeof createWebSettings>;
+  let remoteDir: string;
+  let push: ReturnType<typeof createWebPush>;
 
   beforeEach(() => {
     rs.useFakeTimers();
     rs.stubEnv('WEB_ACCESS_TOKEN', 'secret');
+    remoteDir = mkdtempSync(join(tmpdir(), 'handler-remote-'));
     transport = new FakeClientTransport();
     harness = createWebHarness();
     skills = new StubAgentSkillsPort();
@@ -67,12 +88,40 @@ describe('WebConnectionHandler', () => {
     const conversationUploads = new WebConversationUploadsService(workspace, uploads);
     agentAuth = new StubAgentAuthPort();
     settings = createWebSettings(configuration, harness.registry);
+    push = createWebPush();
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
+    const remoteIdentity = new RemoteIdentityService(
+      dataDirectoryAt(remoteDir),
+      createNodeLockedFiles(),
+      new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' }),
+    );
+    const previewKit = createPreviewKit();
+    const previews = new WebPreviewService(
+      previewKit.open,
+      previewKit.start,
+      previewKit.listTasks,
+      previewKit.issueTicket,
+      previewKit.sessions,
+      previewKit.projectSettings,
+      harness.registry,
+      previewKit.focusNotifier,
+      previewKit.reloadNotifier,
+      new TaskFoldersChangeNotifierService(),
+    );
+    const projectNotifier = new StubProjectsChangeNotifierPort();
+    const webProjects = new WebProjectsService(
+      new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), new StubProjectSettingsPort(), new StubProjectSetupPort(), projectNotifier),
+      workspace,
+      harness.registry,
+      projectNotifier,
+    );
+    webProjects.onModuleInit();
     handler = new WebConnectionHandler(
       transport,
       store,
-      new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake()),
+      accessToken,
       harness.registry,
       events,
       new ListConversationsUseCase(store),
@@ -94,7 +143,7 @@ describe('WebConnectionHandler', () => {
       new WebAgentQuotaService(agentTurn),
       new WebAgentAuthService(agentAuth, harness.registry),
       logContext,
-      new WebArtifactsService(createArtifactsService({ conversationId: 'web-1' }).service, store, harness.registry),
+      new WebArtifactsService(createArtifactsService({ conversationId: 'web-1' }).service, store, harness.registry, new TaskFlowService(new StubTaskFoldersPort())),
       workspace,
       new RenameConversationUseCase(store, events),
       new ArchiveConversationUseCase(store, events),
@@ -102,6 +151,11 @@ describe('WebConnectionHandler', () => {
       settings.service,
       new WebSquadsService(configuration, harness.registry),
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
+      new RemoteLinkService(remoteIdentity, accessToken),
+      new ListPendingQuestionsUseCase(events, store),
+      push.service,
+      webProjects,
+      previews,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -111,6 +165,7 @@ describe('WebConnectionHandler', () => {
   afterEach(() => {
     rs.useRealTimers();
     rs.unstubAllEnvs();
+    rmSync(remoteDir, { recursive: true, force: true });
   });
 
   it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
@@ -190,6 +245,37 @@ describe('WebConnectionHandler', () => {
 
     beforeEach(() => {
       connection.receive({ type: 'auth', token: 'secret' });
+    });
+
+    it('should answer questions.pending with the questions waiting in every conversation', async () => {
+      harness.store.seed('web-1');
+      await harness.events.publishEntry('web-1', {
+        id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
+        text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
+      });
+      connection.sent.length = 2;
+
+      connection.receive({ type: 'questions.pending' });
+      await settle();
+
+      expect(sent()).toEqual([
+        {
+          type: 'questions.pending',
+          questions: [expect.objectContaining({ conversationId: 'web-1', entryId: 'q1', text: 'Which branch?', askerRoleName: 'Developer' })],
+        },
+      ]);
+    });
+
+    it('should answer remote.link.get with the link of this host, or null while the access token is too short for it', async () => {
+      connection.receive({ type: 'remote.link.get' });
+      await settle();
+      expect(sent()).toEqual([{ type: 'remote.link', link: null }]);
+
+      rs.stubEnv('WEB_ACCESS_TOKEN', 'a'.repeat(32));
+      connection.receive({ type: 'remote.link.get' });
+
+      await rs.waitFor(() => expect(sent()).toHaveLength(2));
+      expect(sent()[1]).toMatchObject({ type: 'remote.link', link: expect.stringMatching(/^https:\/\/arc\.example\.com\/i\/[0-9a-f]{20}#fp=.+&token=a{32}$/) });
     });
 
     it('should answer quota.get to the requester with the reports and their time', async () => {
@@ -331,6 +417,33 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'projects.list', projects: ['shop', 'web'] }]);
     });
 
+    it('should create a project from a template and answer the requester', async () => {
+      connection.receive({ type: 'project.create', requestId: 'r', template: 'web-app', name: 'Shop' });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'projects.list', projects: [] },
+        { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
+      ]);
+    });
+
+    it('should answer preview commands, refusing an unknown project', async () => {
+      harness.workspace.folders = ['shop'];
+
+      connection.receive({ type: 'preview.open', project: 'shop' });
+      await settle();
+      connection.receive({ type: 'preview.open', project: 'missing' });
+      await settle();
+      connection.receive({ type: 'preview.retry', project: 'shop' });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', reason: 'not-started', revision: 0, configured: false },
+        { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
+        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR },
+      ]);
+    });
+
     it('should list the skills and read one, or tell that no skill has the name', async () => {
       skills.listing = [{ name: 'api-testing', description: 'API.', roles: ['QA'], builtIn: true }];
       skills.skills = { QA: [{ name: 'api-testing', description: 'API.', content: '# API' }] };
@@ -413,6 +526,28 @@ describe('WebConnectionHandler', () => {
 
       expect(sent()).toEqual([{ type: 'settings.discord.test.result', ok: true, botName: 'arc-bot' }]);
       expect(settings.tester.tests).toEqual([{ token: 'typed', guildId: undefined }]);
+    });
+
+    it('should answer the push key, keep a device subscription and forget it, logging the commands by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/phone', keys: { p256dh: 'p', auth: 'secret-auth' } };
+
+      connection.receive({ type: 'push.key' });
+      await settle();
+      connection.receive({ type: 'push.subscribe', requestId: 'r1', subscription });
+      await settle();
+      expect(await push.store.list()).toEqual([subscription]);
+      connection.receive({ type: 'push.unsubscribe', requestId: 'r2', endpoint: subscription.endpoint });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'push.key', enabled: true, publicKey: expect.any(String) },
+        { type: 'push.result', requestId: 'r1', ok: true },
+        { type: 'push.result', requestId: 'r2', ok: true },
+      ]);
+      expect(await push.store.list()).toEqual([]);
+      expect(log).toHaveBeenCalledWith('[Command] push.subscribe');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('secret-auth');
     });
 
     it('should create, list, read, update, comment on and delete the artifacts of a conversation', async () => {
@@ -768,10 +903,19 @@ describe('WebConnectionHandler', () => {
 
     it('should answer a question by option or by text', async () => {
       harness.store.seed('web-1');
-      harness.questions.submission = { kind: 'answered', asker: { role: 'CEO', roleName: 'CEO', projectName: null } };
+      const entries = new ConversationEntryService();
+      const asker = { role: 'CEO', roleName: 'CEO', projectName: null };
+      const q1 = entries.question({ asker, question: { text: 'First?', options: ['a', 'b'] }, number: 1, total: 2, waitingAskers: 0 });
+      const q2 = entries.question({ asker, question: { text: 'Second?', options: [] }, number: 2, total: 2, waitingAskers: 0 });
+      const answered = { question: { text: 'First?', options: ['a', 'b'] }, number: 1, answer: 'b', optionNumber: 2 };
+      harness.questions.submission = { kind: 'answered', asker, answered };
 
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'option', optionIndex: 2 } });
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'text', text: 'my own' } });
+      await harness.events.publishEntry('web-1', q1);
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: q1.id, answer: { kind: 'option', optionIndex: 2 } });
+      await settle();
+
+      await harness.events.publishEntry('web-1', q2);
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: q2.id, answer: { kind: 'text', text: 'my own' } });
       await settle();
 
       expect(harness.questions.answers.map(entry => entry.answer)).toEqual([{ kind: 'option', optionIndex: 2 }, { kind: 'text', text: 'my own' }]);
@@ -808,13 +952,13 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
     });
 
-    it('should reject an answer when no question is waiting', async () => {
+    it('should reject an answer with question.rejected when its question is not open', async () => {
       harness.store.seed('web-1');
 
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'option', optionIndex: 1 } });
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'option', optionIndex: 1 } });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'There is no open question', conversationId: 'web-1' }]);
+      expect(sent()).toEqual([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
     });
 
     it('should log the command and its rejection under the conversation, without what the user wrote', async () => {
@@ -826,14 +970,14 @@ describe('WebConnectionHandler', () => {
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(record);
       const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(record);
 
-      connection.receive({ type: 'question.answer', conversationId: 'web-1', answer: { kind: 'text', text: 'private words' } });
+      connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'text', text: 'private words' } });
       await settle();
       log.mockRestore();
       warn.mockRestore();
 
       expect(logged).toEqual([
         ['[Command] question.answer', 'web-1'],
-        ['[Command Rejected] There is no open question', 'web-1'],
+        ['[Command Rejected] This question was already answered', 'web-1'],
       ]);
     });
 

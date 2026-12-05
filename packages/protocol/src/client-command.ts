@@ -13,6 +13,9 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
+import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
+import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
+import { pushSubscriptionSchema } from './push.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
 
 
@@ -66,6 +69,25 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('files.close'), requestId: z.string() }),
   z.object({ type: z.literal('agents.list') }),
   z.object({ type: z.literal('projects.list') }),
+  /** Creates a project folder in the workspace from a template; the answer is a `project.result`, and a `projects.list` goes to every connection. */
+  z.object({ type: z.literal('project.create'), requestId: z.string(), template: projectTemplateIdSchema, name: projectNameInputSchema }),
+  /**
+   * Opens the preview of the project folder, or of the folder of `task` when given, in `mode` (`dev` when left out):
+   * the server answers with its state and starts it unless it is running, starting or failed. A project that has
+   * recorded the command of the mode always has its preview open; asking also counts as someone still looking.
+   */
+  z.object({ type: z.literal('preview.open'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  /** Starts a preview again, which is how the panel recovers from a failure. */
+  z.object({ type: z.literal('preview.retry'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
+  /** Builds a bundled preview again, which is how its page shows the changes made since the last build. */
+  z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional() }),
+  /** Asks which tasks of the conversation have a folder to preview. */
+  z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
+  /**
+   * Issues a short-lived ticket to open the authenticated preview proxy for a running dev preview. `host` is the
+   * hostname the page used to reach this server; the proxy answers only requests addressed to it.
+   */
+  z.object({ type: z.literal('preview.ticket'), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),
@@ -92,6 +114,15 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('settings.reset'), requestId: z.string(), keys: z.array(z.string().max(64)).min(1) }),
   /** Tests a bot token typed in the form before it is saved (the saved one when absent), and the server id given. */
   z.object({ type: z.literal('settings.discord.test'), token: z.string().max(4096).optional(), guildId: z.string().max(64).optional() }),
+  /** Asks for every question waiting for the user, in all conversations; `questions.pending` answers. */
+  z.object({ type: z.literal('questions.pending') }),
+  /** Asks for the remote link of this host; `remote.link` answers. */
+  z.object({ type: z.literal('remote.link.get') }),
+  /** Asks for the VAPID public key a device subscribes to push with, and whether the host sends push at all. */
+  z.object({ type: z.literal('push.key') }),
+  /** Registers the device's push subscription, replacing the one it had; the page sends it on every connection. */
+  z.object({ type: z.literal('push.subscribe'), requestId: z.string(), subscription: pushSubscriptionSchema }),
+  z.object({ type: z.literal('push.unsubscribe'), requestId: z.string(), endpoint: z.string().max(2048) }),
   z.object({ type: z.literal('quota.get'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.status'), refresh: z.boolean().optional() }),
   z.object({ type: z.literal('auth.login'), agentId: z.string() }),
@@ -124,6 +155,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('question.answer'),
     conversationId: z.string(),
+    questionId: z.string(),
     answer: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('option'), optionIndex: z.number().int().min(1) }),
       z.object({

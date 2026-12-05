@@ -1,3 +1,4 @@
+import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import type { Squad } from '../models/squad.model.js';
 import { AgentCapabilitiesService } from '../services/agent-capabilities.service.js';
@@ -32,7 +33,7 @@ describe('squad use cases', () => {
     factory.unavailableAgentIds.add('gone');
     store = new StubAgentSettingsStore();
     squads = new InMemorySquadStoreFake();
-    profiles = new AgentProfilesService(new AgentCapabilitiesService(factory), store, registry, squads);
+    profiles = new AgentProfilesService(new AgentCapabilitiesService(factory, new StubAgentAuthPort()), store, registry, squads);
     squads.seed(SQUAD);
   });
 

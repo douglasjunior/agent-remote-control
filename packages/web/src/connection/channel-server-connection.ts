@@ -60,7 +60,7 @@ export abstract class ChannelServerConnection implements IServerConnection {
     }
   };
 
-  protected constructor(private readonly tokens: AccessTokenStore, transport: ConnectionTransport) {
+  protected constructor(protected readonly tokens: AccessTokenStore, transport: ConnectionTransport) {
     this.currentTransport = transport;
   }
 

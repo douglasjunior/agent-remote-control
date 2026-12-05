@@ -26,7 +26,7 @@ export type TurnRequest = {
   onDraft?: (text: string) => void;
   onDelegation?: (event: DelegationEvent) => void;
   onInterimMessage?: (message: string) => void;
-  /** A question of this turn reached the front of the queue, or was answered on the user's behalf after the timeout. */
+  /** A round of questions of this turn reached the front of the queue, or was answered on the user's behalf after the timeout. */
   onQuestion?: (event: QuestionEvent) => void;
   /** A failed round of the CEO waits to be tried again, or that wait ended. */
   onRetry?: (event: RetryEvent) => void;

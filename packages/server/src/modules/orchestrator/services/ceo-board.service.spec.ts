@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 
 import type { Artifact } from '../../artifacts/models/artifact.model.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 
 import { ArtifactPromptFormatterService } from './artifact-prompt-formatter.service.js';
 import { CeoBoardService } from './ceo-board.service.js';
@@ -10,7 +12,7 @@ import { CeoBoardService } from './ceo-board.service.js';
 
 function setup(initial: readonly Artifact[]) {
   const { service } = createArtifactsService({ initial, conversationId: 'c1' });
-  return new CeoBoardService(service, new ArtifactPromptFormatterService());
+  return new CeoBoardService(service, new ArtifactPromptFormatterService(), new TaskFlowService(new StubTaskFoldersPort()));
 }
 
 describe('CeoBoardService', () => {
@@ -21,7 +23,7 @@ describe('CeoBoardService', () => {
         buildArtifact({ id: 'T-2', status: 'done' }),
       ]);
 
-      expect(await board.buildPrompt('c1')).toBe('[BOARD]\n- T-1 [task] "Login" · status: in_progress · project: shop\n');
+      expect(await board.buildPrompt('c1')).toBe('[BOARD]\n- T-1 [task] "Login" · status: in_progress · flow: direct change · project: shop\n');
     });
 
     it('should say the board has nothing open when it is empty', async () => {

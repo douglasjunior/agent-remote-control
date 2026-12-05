@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>push spike</title><body>push spike
+<script>
+window.b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+window.subscribe = async (scopePath, keyEndpoint, swUrl) => {
+  const key = await (await fetch(keyEndpoint)).text();
+  const reg = await navigator.serviceWorker.register(swUrl, { scope: scopePath });
+  for (let i = 0; i < 400 && !reg.active; i++) await new Promise(r => setTimeout(r, 50));
+  if (!reg.active) throw new Error('registration never became active');
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: window.b64(key) });
+  return sub.toJSON();
+};
+</script>

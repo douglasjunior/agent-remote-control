@@ -52,10 +52,10 @@ export type AgentRole =
 |---|---|---|
 | `CEO` | Leads the team: talks to the user, triages, routes the board's tasks through their statuses, delegates all hands-on work and reports the results. | [ceo-prompt.md](references/ceo-prompt.md) |
 | `PRODUCT_OWNER` | Product discovery with the user before technical planning; writes the business sections of a feature and its tasks. | [product-owner-prompt.md](references/product-owner-prompt.md) |
-| `UX_DESIGNER` | Expert UX/UI design after the business refinement and before technical planning: visual direction, tokens, screens, flows and every state, proven in a working prototype on a never-merged `design/<artifact id>-<slug>` branch; writes the `ux_design` section and settles the design refinement. | [ux-designer-prompt.md](references/ux-designer-prompt.md) |
+| `UX_DESIGNER` | Expert UX/UI design after the business refinement and before technical planning: specification only (visual direction, tokens, flows, screens and their states, copy and ASCII/text wireframes); writes the `ux_design` section and settles the design refinement. | [ux-designer-prompt.md](references/ux-designer-prompt.md) |
 | `TECH_LEAD` | Technical planning and investigation; writes each task's technical solution and splits large work. | [tech-lead-prompt.md](references/tech-lead-prompt.md) |
 | `DEVELOPER` | Works one task end to end on a branch of its own: code, tests, commits, push and its pull request; DONE or INCOMPLETE. | [developer-prompt.md](references/developer-prompt.md) |
-| `CODE_REVIEWER` | Independent review of a task's pull request or branch without running it; APPROVED or CHANGES_REQUESTED. | [code-reviewer-prompt.md](references/code-reviewer-prompt.md) |
+| `CODE_REVIEWER` | Independent review of a task's pull request or branch, running its tests and builds in the task folder; APPROVED or CHANGES_REQUESTED. | [code-reviewer-prompt.md](references/code-reviewer-prompt.md) |
 | `QA` | Tests a reviewed task by running the application, preparing its own environment with local changes it never commits; PASSED, FAILED or BLOCKED. | [qa-prompt.md](references/qa-prompt.md) |
 | `GIT_OPS` | Repository administration: adds repositories to the workspace, syncs and merges branches, merges pull requests, runs destructive operations on explicit instruction, sets up SSH; sole writer of `workspace-manifest.json`. | [git-ops-prompt.md](references/git-ops-prompt.md) |
 | `IT_SUPPORT` | Environment and system administration of the machine: investigates read-only, asks the user to approve a plain-language plan and changes nothing before the approval. The CEO only suggests it. | [it-support-prompt.md](references/it-support-prompt.md) |
@@ -72,14 +72,18 @@ export type AgentRole =
 - `delegation`: the `DelegationContract` of `orchestrator/ports/agent-registry.port.ts`, declaring which `<delegate>` attributes the agent accepts and how a delegation moves the task. A new parameter is added there:
   - `project`: `'required'` or `'optional'`; when absent, the agent receives no project folder. A delegation with a feature (roles whose `ArtifactAccess.scope` is `tree`) never takes one: its agent runs at the workspaces root;
   - `sessionMode`: `'overridable'` (every role but the CEO); the `session` attribute of the `<delegate>` is accepted: without an artifact it chooses between the project's session and a new one, with one `new` starts a fresh session for the task, replacing the binding of the task, and `resume` or no attribute keeps its session. When absent, the mode of a delegation without an artifact is fixed to `defaultSessionMode` and passing the `session` attribute is rejected, with or without an artifact;
-  - `readOnly: true`: the agent never modifies the project, so it can run in parallel with an agent that modifies the same folder; when absent, the agent counts as a writer. a writer occupies its task's project, or every project of its feature, and no other writer works in a folder meanwhile (`DelegationValidatorService`). PRODUCT_OWNER, TECH_LEAD and CODE_REVIEWER are `readOnly`; QA is a writer, since it switches branches, runs the project and changes it locally to test, and so is UX_DESIGNER, which commits its prototype on a branch of its own;
+  - `readOnly: true`: the agent never modifies the project, so it can run in parallel with an agent that modifies the same folder; when absent, the agent counts as a writer. A writer occupies its task's project, or every project of its feature, and no other writer works in a folder meanwhile (`DelegationValidatorService`). PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and CODE_REVIEWER are `readOnly`; QA is a writer, since it runs the project and changes it locally to test. An agent with `worktree` occupies its task folder and not the project folder;
+  - `worktree`: `'task'` (DEVELOPER, CODE_REVIEWER, QA) runs in the task folder, a git worktree on the task's branch that the three roles share (`.worktrees/<conversation id>/<task id>/`). Without a repository in the project, and for a feature, the agent runs where it would without the field. GIT_OPS, which administers the clones, and the roles that only plan or design have none;
+  - `parallelTasks: true` (DEVELOPER): while `PARALLEL_DEVELOPERS` is on, a conversation runs one agent of the role on each task at once instead of one agent per role (`DelegationSlotService`);
   - `artifact`: `'required'` (DEVELOPER, CODE_REVIEWER, QA) or `'optional'` (PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, GIT_OPS); when absent, the agent takes no artifact;
   - `needsReviewableWork: true` (CODE_REVIEWER, QA): the delegated artifact must link a pull request or record a branch;
   - `asksUser: true` (PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, IT_SUPPORT): the agent asks the user directly; without it, a decision the agent needs comes back in its result;
   - `userInitiatedOnly: true` (IT_SUPPORT): the CEO delegates to the agent only in a turn that answers the user's message or answers, after suggesting it to the user with a `<question>`;
   - `refines`: a `RefinementKind` of the artifacts module's `REFINEMENT_KINDS`, the refinement the role settles on the artifacts it is delegated: `'business'` (PRODUCT_OWNER), `'design'` (UX_DESIGNER) or `'technical'` (TECH_LEAD), one role per kind;
   - `statusFlow`: how a delegation moves the status of its task (below); absent, a delegation leaves the status alone;
-- `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
+  - `directStatusFlow`: `DirectDelegationStatusFlow` used when the delegated task runs as a direct change (`TaskFlowService.flowOf` answers `'direct'`) (DEVELOPER: `from` `ready`, `in_progress`, `start` `in_progress`, `incomplete: 'INCOMPLETE'`, `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`);
+- `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, `undo` (CEO only, granting `task_undo`), the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
+- `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setCommands` for CEO, GIT_OPS, DEVELOPER and IT_SUPPORT; `showPreview` for CEO) granting `project_create`, `project_set_commands` and `preview_show`;
 - `writesSkills`: when `true` (the CEO), the role lists every skill, reads any of them and writes the user's skills;
 - `buildReentryNote(agentInterface)`: optional note put before the prompt that resumes a session the agent already has, never in a new or live session (written with the `buildReentryNote` of `prompts/reentry-note.prompt.ts`, below);
 - `systemPromptEveryTurn`: when `true` (the CEO), the system prompt accompanies every user message, so the agent does without a re-entry note.
@@ -90,11 +94,11 @@ export type AgentRole =
 
 | Role | `from` | `start` | Verdicts |
 |---|---|---|---|
-| `DEVELOPER` | `ready`, `in_progress`, `changes_requested` | `in_progress` | `DONE` → `in_review`, `INCOMPLETE` → `in_progress` |
+| `DEVELOPER` | `ready`, `in_progress`, `changes_requested` | `in_progress` | `DONE` → `in_review`, `INCOMPLETE` → `in_progress` (direct change: `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`) |
 | `CODE_REVIEWER` | `in_review` | none | `APPROVED` → `approved`, `CHANGES_REQUESTED` → `changes_requested` |
 | `QA` | `approved`, `in_testing` | `in_testing` | `PASSED` → `tested`, `FAILED` → `changes_requested`, `BLOCKED` → `in_testing` |
 
-A `tested` task, like an `approved` one with nothing to run, waits for the merge, which the CEO's core prompt states. An executor with a verdict opens its final answer with the word on a line of its own, written exactly as shown (its system prompt and re-entry note say so, and so does the `[USER_LANGUAGE]` block of every delegated prompt), followed by a short receipt. Its report lives on the task (`implementation_notes`, `review_findings`, `test_report`): on the tags interface an artifact request in the same final response as the answer writes it, on the tools interface an `artifact_update` call before the answer. PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD declare `refines`; the roles without a status flow (GIT_OPS, IT_SUPPORT) leave the status of their task to the CEO.
+A `tested` task gets its preview opened (`preview_show`) and either waits for the user's go-ahead to save that version or, with a standing go-ahead, informs the user and merges directly (telling the user it will appear in a moment if still starting, and routing back only on error); an `approved` task with nothing to run waits for the user's go-ahead as well. An executor with a verdict opens its final answer with the word on a line of its own, written exactly as shown (its system prompt and re-entry note say so, and so does the `[USER_LANGUAGE]` block of every delegated prompt), followed by a short receipt. Its report lives on the task (`implementation_notes`, `review_findings`, `test_report`): on the tags interface an artifact request in the same final response as the answer writes it, on the tools interface an `artifact_update` call before the answer. PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD declare `refines`; the roles without a status flow (GIT_OPS, IT_SUPPORT) leave the status of their task to the CEO.
 
 ## Two interfaces
 
@@ -160,9 +164,9 @@ Every agent writes its deliverable to the board of the conversation, never to a 
   stops and returns in its final response an access request with path, reason and mode. The request is the response to
   the caller, never a direct question to the user, so that the CEO can assess the risk first. GIT_OPS has `$HOME/.ssh`
   authorized in its own prompt for SSH key setup.
-  The agent of a feature has the workspaces root as its CWD, so the whole root is readable; the projects it may change come
+  The agent of a multi-project feature has the workspaces root as its CWD, so the whole root is readable; the projects it may change come
   in its `[DELEGATED_ARTIFACT]` block (`buildFeatureScopePrompt`), never in the system prompt, whose text and fingerprint stay
-  the same for every feature.
+  the same for every feature. A single-project feature's agent has that project folder as its CWD.
 - **Project orientation**: DEVELOPER, TECH_LEAD, CODE_REVIEWER, QA, PRODUCT_OWNER and UX_DESIGNER include
   `PROJECT_ORIENTATION_INSTRUCTIONS` (`prompts/project-orientation.prompt.ts`). Before its first action on a project
   in a session, the agent reads the guidance the project keeps at its root that is not in its context yet (`AGENTS.md`,
@@ -190,7 +194,7 @@ writes. Which role reads which skill, and the details: [references/agent-skills.
 Every executor but IT_SUPPORT reads `board-requests`; every executor reads `role-guide`. The procedures a role needs only
 sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS),
 `review-publishing` (CODE_REVIEWER), `running-checks` (DEVELOPER, CODE_REVIEWER, QA), the testing skills (QA),
-`running-the-app` (QA, UX_DESIGNER), the design skills (UX_DESIGNER, four of them also DEVELOPER).
+`running-the-app` (QA), the design skills (UX_DESIGNER, four of them also DEVELOPER).
 
 ## Questions to the user
 
@@ -200,13 +204,13 @@ The CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and IT_SUPPORT ask the user direc
 - `USER_QUESTIONS_BRIEF` (`prompts/user-questions.prompt.ts`): the essentials under `### Asking the User`, in the
   system prompt of PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD and IT_SUPPORT: the tag with its `rationale`, context in the text outside
   the tags, one option per plausible answer and no "Other", the recommended option first and assumed on a timeout,
-  facts looked up, never asked, and the decisions mapped before the first round so that each response asks the
-  whole frontier (every decision whose prerequisites are settled) while dependent ones wait;
+  facts looked up, never asked, and asking only the decisions that change the work, all at once in the fewest rounds
+  the role allows while assuming the recommended option for secondary details;
 - the `asking-the-user` skill (`skills/asking-the-user.skill.ts`, for the CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD
-  and IT_SUPPORT) covers the rest: keeping the decision map across rounds, ending an interview with an empty frontier and
-  a confirmed summary, attachments in the answers and timed-out answers. The brief names it. The role prompts say,
-  in their own terms, what a fact is and what the reason of a recommendation is, and when the summary is confirmed.
-  The CEO's core carries its own short version of the tag.
+  and IT_SUPPORT) covers the rest: referencing each role's limits without restating them, plain language without
+  jargon, keeping rounds short with explicit assumptions for secondary details, attachments in the answers and timed-out
+  answers. The brief names it. The role prompts say, in their own terms, what a fact is and what the reason of a
+  recommendation is. The CEO's core carries its own short version of the tag.
 
 DEVELOPER and GIT_OPS never ask: a decision only the user can make ends their turn with the decision and its options
 in their final answer, and the CEO asks the user and delegates again with the answer. CODE_REVIEWER and QA do not ask
@@ -240,8 +244,7 @@ definition, without editing the CEO's prompt.
 
 The prompts live in `packages/server/src/modules/agent-definitions/prompts/`, one `<role>.prompt.ts` per role exporting
 `build<Role>SystemPrompt(agentInterface)` and `build<Role>ReentryNote(agentInterface)` (the CEO exports
-`buildCeoSystemPrompt(team, agentInterface)` and has no note; IT_SUPPORT, which works off the board, exports one
-`IT_SUPPORT_SYSTEM_PROMPT` for both interfaces). Each prompt composes the shared blocks above that apply to the role; what each one prescribes is in the role's
+`buildCeoSystemPrompt(team, agentInterface)` and has no note). Each prompt composes the shared blocks above that apply to the role; what each one prescribes is in the role's
 reference file (table under "Functional Roles").
 
 ## Registry Service (`AgentRegistryService`)

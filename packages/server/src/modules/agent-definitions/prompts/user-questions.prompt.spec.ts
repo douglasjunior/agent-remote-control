@@ -17,16 +17,20 @@ describe('user-questions.prompt', () => {
     expect(USER_QUESTIONS_BRIEF).toContain('`status="timed_out"` as provisional');
   });
 
+  it('should never recommend an option on a question that asks for consent', () => {
+    expect(USER_QUESTIONS_BRIEF).toContain('never on a question that asks for the user\'s consent');
+  });
+
   it('should keep each question standing on its own', () => {
     expect(USER_QUESTIONS_BRIEF).toContain('each question stands on its own');
   });
 
-  it('should leave facts to the agent and ask the whole frontier of decisions per round', () => {
+  it('should leave facts to the agent and keep rounds short with defaults for secondary details', () => {
     expect(USER_QUESTIONS_BRIEF).toContain('A fact is not a question');
     expect(USER_QUESTIONS_BRIEF).toContain('so only decisions reach the user');
-    expect(USER_QUESTIONS_BRIEF).toContain('Before the first round, map the decisions and which ones depend on others');
-    expect(USER_QUESTIONS_BRIEF).toContain('Each response asks the whole frontier at once');
-    expect(USER_QUESTIONS_BRIEF).toContain('waits for a later round');
+    expect(USER_QUESTIONS_BRIEF).toContain('Ask only the decisions that change the work, all at once in the fewest rounds your role allows');
+    expect(USER_QUESTIONS_BRIEF).toContain('assume the recommended option for secondary details');
+    expect(USER_QUESTIONS_BRIEF).toContain('never ask again what was already answered');
   });
 
   it('should send the agent to the skill with the rest of the guide', () => {

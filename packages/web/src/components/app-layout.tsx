@@ -59,10 +59,11 @@ function AppShell() {
   const docked = useMediaQuery(DOCKED_QUERY);
   const [dockOpen, setDockOpen] = useStoredFlag('arc.conversationListOpen', false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const listOpen = docked ? dockOpen : drawerOpen;
   const toggleList = () => (docked ? setDockOpen(!dockOpen) : setDrawerOpen(true));
   const showConversations = () => (docked ? setDockOpen(true) : setDrawerOpen(true));
-  const outletContext: AppOutletContext = { conversationListVisible: docked && dockOpen, showConversations };
+  const outletContext: AppOutletContext = { conversationListVisible: docked && dockOpen, showConversations, headerActions };
   const newConversation = () => (location.pathname === HOME_PATH
     ? void navigate(HOME_PATH, { replace: true, state: homeFocusState() })
     : createConversation());
@@ -103,6 +104,7 @@ function AppShell() {
             <UsageIndicator />
             <ConnectionBadge status={status} transport={transport} />
             <ThemeToggle />
+            <div ref={setHeaderActions} className="contents" />
           </div>
         </header>
         <main className="min-h-0 flex-1">

@@ -1,6 +1,7 @@
 import type { ToHostSignal } from '@agent-remote-control/protocol/signaling';
 import { Logger } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
 
 import type { HostRegistration } from '../ports/signaling-client.port.js';
@@ -73,6 +74,19 @@ describe('WsSignalingClientAdapter', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('signal_dropped'));
   });
 
+  it('should reconnect after the socket reports a protocol error', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    start();
+    const first = await connection(0);
+    await rs.waitFor(() => expect(received).toHaveLength(1));
+
+    (first as unknown as { _socket: Duplex })._socket.write(Buffer.from([0xc1, 0x00]));
+    await rs.waitFor(() => expect(first.readyState).toBe(3));
+    rs.advanceTimersByTime(1_000);
+
+    expect(await connection(1)).toBeDefined();
+  });
+
   it('should send signals only while connected', async () => {
     client.send({ type: 'host.close', sessionId: '00000000-0000-4000-8000-000000000001' });
     start();
@@ -107,8 +121,9 @@ describe('WsSignalingClientAdapter', () => {
     start();
     const first = await connection(0);
     await rs.waitFor(() => expect(received).toHaveLength(1));
+    const pong = new Promise<void>(done => first.once('pong', () => done()));
     first.ping();
-    await rs.advanceTimersByTimeAsync(0);
+    await pong;
     rs.advanceTimersByTime(70_000);
     await new Promise(done => first.once('close', done));
     rs.advanceTimersByTime(1_000);

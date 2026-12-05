@@ -15,6 +15,8 @@ import { PreferencesEntity } from '../../orchestrator/entities/preferences.entit
 import { SessionEntity } from '../../orchestrator/entities/session.entity.js';
 import { SquadProfileEntity } from '../../orchestrator/entities/squad-profile.entity.js';
 import { SquadEntity } from '../../orchestrator/entities/squad.entity.js';
+import { ProjectSettingsEntity } from '../../projects/entities/project-settings.entity.js';
+import { PushSubscriptionEntity } from '../../push/entities/push-subscription.entity.js';
 import { SettingEntity } from '../../settings/entities/setting.entity.js';
 import { ConversationEntryEntity } from '../../web/entities/conversation-entry.entity.js';
 import { ConversationEntity } from '../../web/entities/conversation.entity.js';
@@ -32,14 +34,23 @@ import { AddOpenWorkUpdates1795220000000 } from '../migrations/1795220000000-add
 import { AddAgentSessionPromptHash1795230000000 } from '../migrations/1795230000000-add-agent-session-prompt-hash.migration.js';
 import { AddArtifactProjects1795240000000 } from '../migrations/1795240000000-add-artifact-projects.migration.js';
 import { KeyFeatureSessionsToRoot1795250000000 } from '../migrations/1795250000000-key-feature-sessions-to-root.migration.js';
+import { CreatePushSubscriptions1795260000000 } from '../migrations/1795260000000-create-push-subscriptions.migration.js';
+import { CreateProjectSettings1795263000000 } from '../migrations/1795263000000-create-project-settings.migration.js';
+import { AddAgentSessionCwd1795270000000 } from '../migrations/1795270000000-add-agent-session-cwd.migration.js';
+import { AddProjectBuildSettings1795280000000 } from '../migrations/1795280000000-add-project-build-settings.migration.js';
+import { AddProjectCommandMetadata1795290000000 } from '../migrations/1795290000000-add-project-command-metadata.migration.js';
+import { AddProjectPreviewPort1795300000000 } from '../migrations/1795300000000-add-project-preview-port.migration.js';
+import { DropProjectRecordedBy1795310000000 } from '../migrations/1795310000000-drop-project-recorded-by.migration.js';
+import { AddArtifactQuickLane1795320000000 } from '../migrations/1795320000000-add-artifact-quick-lane.migration.js';
+import { DropArtifactLane1795330000000 } from '../migrations/1795330000000-drop-artifact-lane.migration.js';
 
 
 /** Every entity of the database, whichever module owns it. */
 export const DATABASE_ENTITIES = [
   LegacyImportEntity, ConversationEntity, ConversationEntryEntity, PromptHistoryEntity, SettingEntity, PreferencesEntity, AgentSettingsEntity, AgentProfileEntity, SquadEntity, SquadProfileEntity,
   ArtifactEntity, ArtifactRefinementEntity, ArtifactSectionEntity, ArtifactDependencyEntity, ArtifactProjectEntity, ArtifactPullRequestEntity, ArtifactHistoryEntity,
-  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity,
+  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity, PushSubscriptionEntity, ProjectSettingsEntity,
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000];

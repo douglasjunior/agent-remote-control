@@ -25,24 +25,35 @@ export class AnswerConversationQuestionUseCase {
     private readonly entries: ConversationEntryService,
   ) {}
 
-  /** Returns false when no question is waiting for an answer, closing the ones still shown as open. */
-  async execute(conversationId: string, answer: QuestionAnswer): Promise<boolean> {
+  /**
+   * Answers the question when `questionId` is still open, returning false when it was already answered or closed. The other questions of the round stay
+   * open until they are answered or the round times out. Re-checking after attachment resolution prevents two
+   * concurrent commands for the same id from answering twice.
+   */
+  async execute(conversationId: string, questionId: string, answer: QuestionAnswer): Promise<boolean> {
+    if (!this.events.openQuestion(conversationId, questionId)) {
+      return false;
+    }
     const attachments = answer.kind === 'text' ? answer.attachments ?? [] : [];
     const files = await this.uploads.resolve(conversationId, attachments);
     if (!files) {
       await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
       return true;
     }
-    const question = this.userQuestions.currentQuestion(conversationId)?.question;
-    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files));
+    const open = this.events.openQuestion(conversationId, questionId);
+    if (!open) {
+      return false;
+    }
+    const submission = this.userQuestions.answerQuestion(conversationId, this.toInput(answer, files), open.number);
     if (!submission) {
       await this.events.closeUnanswerableQuestions(conversationId);
       return false;
     }
-    await this.events.closeOpenQuestions(conversationId);
-    const answerText = answer.kind === 'text' ? answer.text : question?.options[answer.optionIndex - 1];
-    if (answerText !== undefined && submission.kind !== 'invalid') {
-      await this.events.publishEntry(conversationId, this.entries.userMessage(answerText, attachments));
+    if (submission.kind === 'closed') {
+      return false;
+    }
+    if (submission.kind !== 'invalid') {
+      await this.events.closeQuestion(conversationId, submission.answered.number, this.entries.questionAnswer(submission.answered, attachments));
     }
     for (const entry of this.entries.submission(submission)) {
       await this.events.publishEntry(conversationId, entry);

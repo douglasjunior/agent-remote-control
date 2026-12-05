@@ -58,6 +58,7 @@ COPY --chown=node:node --from=prod-deps /deploy/node_modules ./node_modules
 COPY --chown=node:node --from=prod-deps /deploy/package.json ./packages/server/package.json
 COPY --chown=node:node --from=build /app/packages/server/dist ./packages/server/dist
 COPY --chown=node:node --from=build /app/packages/web/dist ./packages/web/dist
+COPY --chown=node:node --from=build /app/packages/server/templates ./packages/server/templates
 COPY --from=whisper /whisper/build/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 

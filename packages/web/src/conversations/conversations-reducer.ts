@@ -182,12 +182,24 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'upload.failed':
     case 'models.list':
     case 'efforts.list':
+    case 'preview.ticket':
+    case 'remote.link':
+    case 'questions.pending':
     case 'quota.report':
+    case 'push.key':
+    case 'push.result':
     case 'quota.failed':
     case 'auth.status':
     case 'auth.status.failed':
     case 'auth.login':
     case 'projects.list':
+    case 'project.result':
+    case 'preview.state':
+    case 'preview.commands':
+    case 'preview.refused':
+    case 'preview.targets':
+    case 'preview.focus':
+    case 'preview.reload':
     case 'skills.list':
     case 'skill.detail':
     case 'skill.result':
@@ -201,6 +213,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'artifact.updated':
     case 'artifact.deleted':
     case 'artifact.result':
+    case 'question.rejected':
     case 'error':
       return state;
   }

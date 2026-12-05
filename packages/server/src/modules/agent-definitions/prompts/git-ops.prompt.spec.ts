@@ -72,6 +72,10 @@ describe('git-ops.prompt', () => {
     });
   });
 
+  it('should leave a standalone task without a branch or pull request', () => {
+    expect(GIT_OPS_SYSTEM_PROMPT).toContain('A standalone task (no parent feature) is a direct change worked on the project\'s default branch: it never has a branch or a pull request, so create or record none for it and merge nothing of it.');
+  });
+
   it('should create the branch a repository lacks, for a task based on it', () => {
     expect(GIT_OPS_SYSTEM_PROMPT).toContain('create a branch a repository lacks (a feature branch a task is based on)');
   });

@@ -166,6 +166,7 @@ describe('conversationsReducer', () => {
     { type: 'models.list', agentId: 'a', models: [] },
     { type: 'efforts.list', agentId: 'a', modelId: 'm', efforts: [] },
     { type: 'squads', squads: [] },
+    { type: 'question.rejected', conversationId: 'c', questionId: 'q1', message: 'already answered' },
     { type: 'error', message: 'boom' },
   ])('should ignore $type', (event) => {
     expect(conversationsReducer(initialConversationsState, event)).toBe(initialConversationsState);

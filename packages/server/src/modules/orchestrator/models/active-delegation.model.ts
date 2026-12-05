@@ -9,6 +9,8 @@ export interface ActiveDelegation {
   /** The id that holds its artifact on the board. */
   readonly delegationId: string;
   readonly role: string;
+  /** What the conversation keeps the agent under: its role, or its role and task when several agents of the role may work at once. */
+  readonly slot?: string;
   readonly roleName: string;
   readonly agentInfo: TurnAgentInfo;
   readonly projectName: string | null;
@@ -19,6 +21,8 @@ export interface ActiveDelegation {
   /** The task as first delegated; the instructions sent since are in `control.updates`. */
   readonly taskSpec: string;
   readonly cwd: string;
+  /** The task folder the agent works in, which `cwd` is; absent when it works in the project folder. */
+  readonly taskFolder?: string;
   readonly startedAt: number;
   readonly agentPort: IAgentPort;
   readonly turn: ActiveTurn;

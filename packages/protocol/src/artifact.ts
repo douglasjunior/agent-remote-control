@@ -8,6 +8,10 @@ export const ARTIFACT_TYPES = ['feature', 'task'] as const;
 export const artifactTypeSchema = z.enum(ARTIFACT_TYPES);
 export type ArtifactType = z.infer<typeof artifactTypeSchema>;
 
+export const TASK_FLOWS = ['direct', 'full'] as const;
+export const taskFlowSchema = z.enum(TASK_FLOWS);
+export type TaskFlow = z.infer<typeof taskFlowSchema>;
+
 export const ARTIFACT_STATUSES = [
   'backlog',
   'ready',
@@ -111,7 +115,8 @@ export const artifactHistoryEventSchema = z.object({
 });
 export type ArtifactHistoryEvent = z.infer<typeof artifactHistoryEventSchema>;
 
-export const artifactSummarySchema = z.object({
+/** What the board stores of an artifact; the server adds its `flow` when it sends one. */
+export const artifactFieldsSchema = z.object({
   id: z.string(),
   type: artifactTypeSchema,
   title: z.string(),
@@ -130,15 +135,23 @@ export const artifactSummarySchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
+
+export const artifactSummarySchema = artifactFieldsSchema.extend({
+  /** How the server runs a task: `direct` is a change made in the project folder, `full` has its own folder, review and merge; a feature is `full`. */
+  flow: taskFlowSchema,
+});
 export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
 
 export const artifactSectionsSchema = z.partialRecord(artifactSectionSchema, z.string());
 export type ArtifactSections = z.infer<typeof artifactSectionsSchema>;
 
-export const artifactDetailSchema = artifactSummarySchema.extend({
+const artifactContentShape = {
   sections: artifactSectionsSchema,
   history: z.array(artifactHistoryEventSchema),
-});
+};
+
+export const artifactRecordSchema = artifactFieldsSchema.extend(artifactContentShape);
+export const artifactDetailSchema = artifactSummarySchema.extend(artifactContentShape);
 export type ArtifactDetail = z.infer<typeof artifactDetailSchema>;
 
 const titleSchema = z.string().trim().min(1).max(MAX_ARTIFACT_TITLE_LENGTH);

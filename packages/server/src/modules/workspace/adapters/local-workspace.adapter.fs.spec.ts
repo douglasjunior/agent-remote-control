@@ -28,4 +28,13 @@ describe('LocalWorkspaceAdapter on the real file system', () => {
 
     await expect(adapter.listProjectFolders()).resolves.toEqual(['my-app']);
   });
+
+  it('should tell a directory from a file and from nothing', async () => {
+    mkdirSync(join(baseDirectory, 'my-app'));
+    writeFileSync(join(baseDirectory, 'AGENTS.md'), 'guide');
+
+    await expect(adapter.directoryExists(join(baseDirectory, 'my-app'))).resolves.toBe(true);
+    await expect(adapter.directoryExists(join(baseDirectory, 'AGENTS.md'))).resolves.toBe(false);
+    await expect(adapter.directoryExists(join(baseDirectory, 'missing'))).resolves.toBe(false);
+  });
 });

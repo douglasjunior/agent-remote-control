@@ -1,3 +1,4 @@
+import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
@@ -16,7 +17,7 @@ describe('AgentProfileResolverService', () => {
       port.effortsByModel = { fast: { availableEfforts: [{ effortId: 'high', name: 'High' }], currentEffortId: 'high' } };
       return port;
     });
-    resolver = new AgentProfileResolverService(new AgentCapabilitiesService(factory));
+    resolver = new AgentProfileResolverService(new AgentCapabilitiesService(factory, new StubAgentAuthPort()));
   });
 
   it('should take the names from the lists', async () => {
@@ -27,10 +28,8 @@ describe('AgentProfileResolverService', () => {
   });
 
   it('should ask each list once for the profiles that share it', async () => {
-    const lists = new Map();
-
-    await resolver.resolve({ agentId: 'stub', modelId: 'fast', effortId: 'high' }, lists);
-    await resolver.resolve({ agentId: 'stub', modelId: 'fast', effortId: 'high' }, lists);
+    await resolver.resolve({ agentId: 'stub', modelId: 'fast', effortId: 'high' });
+    await resolver.resolve({ agentId: 'stub', modelId: 'fast', effortId: 'high' });
 
     expect(factory.createdAgentIds).toEqual(['stub', 'stub']);
   });

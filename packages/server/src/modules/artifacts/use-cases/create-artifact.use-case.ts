@@ -65,6 +65,8 @@ export class CreateArtifactUseCase {
         refinement,
         assignee: null,
         branch: null,
+        directClaim: null,
+        directCommits: [],
         pullRequests: [],
         sections: this.cleanSections(input.sections),
         history: [this.history.event(actor, 'created', `Created ${input.type} "${title}"`)],

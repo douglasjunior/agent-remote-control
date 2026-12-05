@@ -1,4 +1,5 @@
 import { sdpFingerprint } from '@agent-remote-control/protocol/fingerprint';
+import { PREVIEW_CHANNEL_LABEL } from '@agent-remote-control/protocol/preview-frames';
 import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-version';
 import { buildRemoteLink } from '@agent-remote-control/protocol/remote-link';
 import { sessionProofMessage } from '@agent-remote-control/protocol/session-proof';
@@ -7,27 +8,30 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
+import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
 import type { IClientConnection, IClientTransportPort } from '../../web/ports/client-transport.port.js';
+import { MIN_REMOTE_TOKEN_LENGTH } from '../constants/remote-token.constant.js';
 import type { RemoteIdentity } from '../models/remote-identity.model.js';
 import { type IRemotePeer, IRemotePeerFactoryPort } from '../ports/remote-peer.port.js';
 import { ISignalingClientPort } from '../ports/signaling-client.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
 
 import { DataChannelClientConnection } from './data-channel-client-connection.js';
+import { DataChannelPreviewConnection } from './data-channel-preview-connection.js';
 
 
 /** Sessions negotiating at once; the signaling server allows as many per instance. */
 const MAX_NEGOTIATING_SESSIONS = 16;
 /** A session that opens no data channel in this time, counted from its acceptance, is dropped. */
 const NEGOTIATION_TIMEOUT_MS = 30_000;
-/** The generated token holds 32 characters; a shorter one is too easy to guess from the Internet. */
-const MIN_REMOTE_TOKEN_LENGTH = 32;
 /** After a rejected proof, its source's requests wait this long, doubled per rejection in a row, unchecked. */
 const REJECTION_BACKOFF_MS = 1_000;
 const MAX_REJECTION_BACKOFF_MS = 30_000;
 /** Sources whose rejections this host remembers; past it, the one rejected longest ago is forgotten. */
 const MAX_REJECTED_SOURCES = 1_024;
+/** Maximum `arc-preview` data channels allowed on a single WebRTC peer connection. */
+const MAX_PREVIEW_CHANNELS_PER_SESSION = 16;
 
 type Rejections = { readonly count: number; readonly blockedUntil: number };
 
@@ -38,6 +42,7 @@ type RemoteSession = {
   peer?: IRemotePeer;
   candidates: number;
   connected: boolean;
+  previewChannels: number;
 };
 
 /**
@@ -52,6 +57,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   /** Its context stays out of the log files, since the link carries the access token. */
   private readonly linkLogger = new Logger('RemoteAccessLink');
   private readonly listeners = new Set<(connection: IClientConnection) => void>();
+  private readonly previewListeners = new Set<(connection: IPreviewConnection) => void>();
   private readonly sessions = new Map<string, RemoteSession>();
   /** By the source the signaling server gives each request, which stands for the browser's address. */
   private readonly rejections = new Map<string, Rejections>();
@@ -72,6 +78,14 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   onConnection(listener: (connection: IClientConnection) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * The preview connections: `arc-preview` data channels opened on an already-connected peer connection.
+   */
+  onPreviewConnection(listener: (connection: IPreviewConnection) => void): () => void {
+    this.previewListeners.add(listener);
+    return () => this.previewListeners.delete(listener);
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -194,7 +208,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
     }
     this.rejections.delete(source);
     const timer = setTimeout(() => this.giveUp(sessionId), NEGOTIATION_TIMEOUT_MS);
-    this.sessions.set(sessionId, { fingerprint, timer, candidates: 0, connected: false });
+    this.sessions.set(sessionId, { fingerprint, timer, candidates: 0, connected: false, previewChannels: 0 });
     this.signaling.send({ type: 'host.accept', sessionId });
   }
 
@@ -233,15 +247,28 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
     peer.onCandidate((candidate, mid) => this.signaling.send({ type: 'host.candidate', sessionId, candidate, mid }));
     peer.onEnd(() => this.end(sessionId));
     peer.onChannel((channel) => {
-      if (session.connected || channel.label !== DATA_CHANNEL_LABEL) {
-        channel.close();
+      if (channel.label === DATA_CHANNEL_LABEL) {
+        if (session.connected) {
+          channel.close();
+          return;
+        }
+        session.connected = true;
+        clearTimeout(session.timer);
+        const connection = new DataChannelClientConnection(channel);
+        connection.onClose(() => this.end(sessionId));
+        this.listeners.forEach(listener => listener(connection));
         return;
       }
-      session.connected = true;
-      clearTimeout(session.timer);
-      const connection = new DataChannelClientConnection(channel);
-      connection.onClose(() => this.end(sessionId));
-      this.listeners.forEach(listener => listener(connection));
+      if (channel.label === PREVIEW_CHANNEL_LABEL && session.connected && session.previewChannels < MAX_PREVIEW_CHANNELS_PER_SESSION) {
+        session.previewChannels += 1;
+        const preview = new DataChannelPreviewConnection(channel, peer);
+        preview.onClose(() => {
+          session.previewChannels = Math.max(0, session.previewChannels - 1);
+        });
+        this.previewListeners.forEach(listener => listener(preview));
+        return;
+      }
+      channel.close();
     });
     peer.answer(sdp);
   }

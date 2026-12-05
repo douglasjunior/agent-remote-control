@@ -12,10 +12,10 @@ The job installs dependencies with `pnpm install --frozen-lockfile` on Node 24 a
 | --- | --- | --- |
 | Type check | `pnpm ts` | TypeScript compiles in every package, with no emit |
 | Lint | `pnpm lint` | ESLint, which also owns code formatting |
-| Unit tests | `pnpm test` | Rstest specs (`*.spec.ts`) of every package |
+| Unit tests and coverage | `pnpm test:cov` | Rstest specs (`*.spec.ts`) of every package, failing below 100% of the lines, statements and functions of production code |
 | End-to-end tests | `pnpm test:e2e` | The server's e2e suite |
 
-Run the same commands from the repository root before pushing. `pnpm format` fixes the formatting problems that ESLint can fix, and `pnpm test:cov` reports coverage; the target is 100% of the executable production lines.
+Run the same commands from the repository root before pushing. `pnpm format` fixes the formatting problems that ESLint can fix.
 
 If `pnpm-lock.yaml` is out of date, `pnpm install --frozen-lockfile` fails: commit the lockfile together with the `package.json` change.
 

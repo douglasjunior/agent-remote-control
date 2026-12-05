@@ -60,4 +60,17 @@ describe('Stopping the agent working on a task', () => {
 
     expect(lastSent(app, 'artifact.update')).toMatchObject({ id: 'T-8', changes: { status: 'done' } });
   });
+
+  it('should keep the status and the agent when the task page is not moved', async () => {
+    const user = userEvent.setup();
+    const app = openBoard([held], { path: `/c/${CONVERSATION_ID}/tasks/T-8` });
+    showDetail(app, detail(held));
+
+    await pick(user, 'Status', 'Done');
+    const dialog = await screen.findByRole('alertdialog', { name: 'Move T-8 to Done?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Keep working' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(updates(app)).toEqual([]);
+  });
 });

@@ -154,18 +154,22 @@ export class DiscordMessageHandler implements OnModuleInit {
         await targetChannel.send(this.activityFormatter.formatConfigured(resolution.settings));
         return;
       }
-      if (resolution.kind === 'question') {
-        await this.sendChunks(targetChannel, this.activityFormatter.formatQuestion(resolution.prompt));
+      if (resolution.kind === 'answer_recorded') {
+        await targetChannel.send(this.activityFormatter.formatAnswerRecorded(resolution.answered, resolution.remaining));
         return;
       }
       if (resolution.kind === 'invalid_answer') {
         await this.sendChunks(targetChannel, this.activityFormatter.formatInvalidAnswer(resolution.prompt));
         return;
       }
+      if (resolution.kind === 'already_answered') {
+        await targetChannel.send(this.activityFormatter.formatAnswerAlreadyGiven());
+        return;
+      }
       if (resolution.kind === 'answered') {
         await targetChannel.send(this.activityFormatter.formatAnswersSent(resolution.asker));
         if (resolution.next) {
-          await this.sendChunks(targetChannel, this.activityFormatter.formatQuestion(resolution.next));
+          await this.sendChunks(targetChannel, this.activityFormatter.formatQuestions(resolution.next));
         }
         return;
       }
@@ -387,8 +391,8 @@ export class DiscordMessageHandler implements OnModuleInit {
 
       const onQuestion = (event: QuestionEvent): void => {
         const messages = event.kind === 'asked'
-          ? [this.activityFormatter.formatQuestion(event.prompt)]
-          : [this.activityFormatter.formatQuestionTimedOut(event), ...(event.next ? [this.activityFormatter.formatQuestion(event.next)] : [])];
+          ? [this.activityFormatter.formatQuestions(event.prompts)]
+          : [this.activityFormatter.formatQuestionTimedOut(event), ...(event.next ? [this.activityFormatter.formatQuestions(event.next)] : [])];
         announce('send the question', async () => {
           for (const message of messages) {
             await this.sendChunks(targetChannel!, message);
@@ -433,7 +437,7 @@ export class DiscordMessageHandler implements OnModuleInit {
       await delegationChain;
       await throttler.flush();
       throttler.destroy();
-      await Promise.all(Array.from(toolMessages.values()).map(p => p.catch(() => undefined)));
+      await Promise.allSettled(toolMessages.values());
 
       await this.sendTurnResult(targetChannel, conversationId, result, delivery);
     } catch (error) {

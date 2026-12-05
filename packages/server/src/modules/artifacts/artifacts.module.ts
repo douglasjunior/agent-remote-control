@@ -13,6 +13,7 @@ import { ArtifactHistoryService } from './services/artifact-history.service.js';
 import { ArtifactLimitsConfigService } from './services/artifact-limits-config.service.js';
 import { ArtifactRulesService } from './services/artifact-rules.service.js';
 import { ArtifactsService } from './services/artifacts.service.js';
+import { TaskFlowService } from './services/task-flow.service.js';
 import { AssignArtifactUseCase } from './use-cases/assign-artifact.use-case.js';
 import { CommentOnArtifactUseCase } from './use-cases/comment-on-artifact.use-case.js';
 import { CreateArtifactUseCase } from './use-cases/create-artifact.use-case.js';
@@ -31,6 +32,7 @@ import { UpdateArtifactUseCase } from './use-cases/update-artifact.use-case.js';
     ArtifactHistoryService,
     ArtifactLimitsConfigService,
     ArtifactRulesService,
+    TaskFlowService,
     CreateArtifactUseCase,
     UpdateArtifactUseCase,
     CommentOnArtifactUseCase,
@@ -40,6 +42,6 @@ import { UpdateArtifactUseCase } from './use-cases/update-artifact.use-case.js';
     ReleaseStaleAssignmentsUseCase,
     { provide: IArtifactsPort, useClass: ArtifactsService },
   ],
-  exports: [IArtifactsPort],
+  exports: [IArtifactsPort, TaskFlowService],
 })
 export class ArtifactsModule {}

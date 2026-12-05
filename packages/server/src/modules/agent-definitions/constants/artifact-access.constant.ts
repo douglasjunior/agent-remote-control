@@ -5,6 +5,7 @@ import type { ArtifactAccess } from '../../orchestrator/ports/agent-registry.por
 export const CEO_ARTIFACT_ACCESS: ArtifactAccess = {
   scope: 'board',
   create: true,
+  undo: true,
   sections: ['overview'],
   fields: ['title', 'parent', 'project', 'depends_on', 'status', 'refinement'],
 };

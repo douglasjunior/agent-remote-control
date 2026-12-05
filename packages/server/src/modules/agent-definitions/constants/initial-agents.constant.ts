@@ -3,7 +3,7 @@ import { buildCeoSystemPrompt } from '../prompts/ceo.prompt.js';
 import { buildCodeReviewerReentryNote, buildCodeReviewerSystemPrompt } from '../prompts/code-reviewer.prompt.js';
 import { buildDeveloperReentryNote, buildDeveloperSystemPrompt } from '../prompts/developer.prompt.js';
 import { buildGitOpsReentryNote, buildGitOpsSystemPrompt } from '../prompts/git-ops.prompt.js';
-import { buildItSupportReentryNote, IT_SUPPORT_SYSTEM_PROMPT } from '../prompts/it-support.prompt.js';
+import { buildItSupportReentryNote, buildItSupportSystemPrompt } from '../prompts/it-support.prompt.js';
 import { buildProductOwnerReentryNote, buildProductOwnerSystemPrompt } from '../prompts/product-owner.prompt.js';
 import { buildQaReentryNote, buildQaSystemPrompt } from '../prompts/qa.prompt.js';
 import { buildTechLeadReentryNote, buildTechLeadSystemPrompt } from '../prompts/tech-lead.prompt.js';
@@ -33,6 +33,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     systemPromptEveryTurn: true,
     delegation: {},
     artifacts: CEO_ARTIFACT_ACCESS,
+    projects: { create: true, setCommands: true, showPreview: true },
     writesSkills: true,
   },
   {
@@ -44,6 +45,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     buildSystemPrompt: (_team, agentInterface) => buildGitOpsSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional' },
     artifacts: GIT_OPS_ARTIFACT_ACCESS,
+    projects: { create: true, setCommands: true },
     buildReentryNote: buildGitOpsReentryNote,
   },
   {
@@ -51,7 +53,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     name: 'Product Owner Agent',
     summary: 'Product discovery with the user: what to build and why, consolidated on the board as a feature and its tasks.',
     description:
-      'Product discovery before any technical planning: requirements, business rules, exploration of ideas and features, flows, usability, and acceptance criteria. Delegate to it whenever a request is about what to build or why rather than how, or is too vague to plan, before the Tech Lead. It interviews the user directly, round after round, until no loose end is left, and consolidates the intent on the board: a feature broken into tasks, or the task it was given, with their business sections (overview, user stories, rules, flows, acceptance criteria, test cases) and business refinement done. It answers with the ids it created or changed plus the technical decisions it left for the technical team. Delegate to it with the artifact to refine, or with a project folder for a new initiative; it reads the code and documentation of that project for context.',
+      'Product discovery before any technical planning: requirements, business rules, exploration of ideas and features, flows, usability, and acceptance criteria. Delegate to it whenever a request is about what to build or why rather than how, or is too vague to plan, before the Tech Lead. It interviews the user directly in at most one round of 3 to 5 key questions, assumes sensible defaults for the rest (recorded as assumptions), and consolidates the intent on the board: a feature broken into tasks, or the task it was given, with their business sections (overview, user stories, rules, flows, acceptance criteria, test cases) and business refinement done. It answers with the ids it created or changed, the assumptions made, and the technical decisions it left for the technical team. Delegate to it with the artifact to refine, or with a project folder for a new initiative; it reads the code and documentation of that project for context.',
     buildSystemPrompt: (_team, agentInterface) => buildProductOwnerSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'business' },
     artifacts: PRODUCT_OWNER_ARTIFACT_ACCESS,
@@ -60,11 +62,11 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
   {
     role: 'UX_DESIGNER',
     name: 'UX/UI Designer Agent',
-    summary: 'Designs how the work looks and behaves: screens, states and a working prototype on a design branch, recorded on the board.',
+    summary: 'Designs how the work looks and behaves: flows, screens, states, copy and mockups recorded on the board.',
     description:
-      'Expert UX/UI designer for visual interfaces: visual direction, design tokens, screens and flows, every interaction state, responsive layouts, accessibility, motion and copy. Delegate to it work with screens or interactions whose look and flow are not settled, after its business refinement and before its technical planning, or with a project folder to explore a visual direction. It reads the product sections of the artifact and the design system the project already has, asks the user about the visual direction when it is open, and builds a working prototype on a design/<artifact id>-<slug> branch that is never merged: in the project\'s own stack, or as a self-contained HTML page for a new idea. It writes the ux_design section of the artifact (the branch and how to open it, the screens, states and design decisions), complements its flows and acceptance criteria, and sets its design refinement done. It does not implement the production feature. It answers with the ids it changed, the prototype branch and what the caller must decide next.',
+      'Expert UX/UI designer for visual interfaces: visual direction, design tokens, flows, screens and their states (empty, loading, error, success, partial, no permission), responsive layouts, accessibility, motion, copy and mockups. Delegate to it work with screens or interactions whose look and flow are not settled, after its business refinement and before its technical planning, or with a project folder to explore a visual direction. It reads the product sections of the artifact and the design system the project already has, asks the user about the visual direction when it is open, writes no code and changes no files in the project. It delivers the specification in the ux_design section of the artifact (flows, screens and states, copy, tokens/components and ASCII/text wireframes), complements its flows and acceptance criteria, and sets its design refinement done. It answers with the ids it changed and what the caller must decide next.',
     buildSystemPrompt: (_team, agentInterface) => buildUxDesignerSystemPrompt(agentInterface),
-    delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true, refines: 'design' },
+    delegation: { project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'design' },
     artifacts: UX_DESIGNER_ARTIFACT_ACCESS,
     buildReentryNote: buildUxDesignerReentryNote,
   },
@@ -73,7 +75,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     name: 'Tech Lead Agent',
     summary: 'Technical planning and investigation: the technical solution of each task and the split of large work into tasks.',
     description:
-      'Senior technical lead and software architect for technical planning, architecture analysis, investigations, trade-off evaluations, impact assessment, and task decomposition before implementation. Aligns on critical technical decisions with the user and refines the board technically: the technical solution of each task (affected files, steps, tests, verification) and the split of large work into dependent tasks, answering with the ids it created or changed plus a summary. Delegate to it with the task or feature to refine, or with a project folder for an investigation.',
+      'Senior technical lead and software architect for technical planning, architecture analysis, investigations, trade-off evaluations, impact assessment, and task decomposition before implementation. Decides technology itself (asking the user at most one short round only on visible outcomes that change the plan) and refines the board technically: the technical solution of each task (affected files, steps, tests, verification) and the split of large work into dependent tasks, answering with the ids it created or changed plus a summary. Delegate to it with the task or feature to refine, or with a project folder for an investigation.',
     buildSystemPrompt: (_team, agentInterface) => buildTechLeadSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'technical' },
     artifacts: TECH_LEAD_ARTIFACT_ACCESS,
@@ -90,13 +92,22 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       project: 'required',
       sessionMode: 'overridable',
       artifact: 'required',
+      worktree: 'task',
+      parallelTasks: true,
       statusFlow: {
         from: ['ready', 'in_progress', 'changes_requested'],
         start: 'in_progress',
         verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' },
       },
+      directStatusFlow: {
+        from: ['ready', 'in_progress'],
+        start: 'in_progress',
+        incomplete: 'INCOMPLETE',
+        verdicts: { DONE: 'done', TOO_BIG: 'ready', INCOMPLETE: 'in_progress' },
+      },
     },
     artifacts: DEVELOPER_ARTIFACT_ACCESS,
+    projects: { setCommands: true },
     buildReentryNote: buildDeveloperReentryNote,
   },
   {
@@ -104,13 +115,14 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     name: 'Code Reviewer Agent',
     summary: 'Independent review of the work on a task, its pull request or its branch.',
     description:
-      'Senior code reviewer for rigorous, unbiased review of the work on a task: its open pull request, or its branch reviewed locally when there is none. It judges the change against the task, the project conventions, security checklists, and functional correctness, and never runs the project or its tests: it reads the results of the pull request pipeline. It records its findings on the task, publishes them on the pull request when there is one, and answers with the verdict, APPROVED or CHANGES_REQUESTED. Its first review of a task starts without any memory of the implementation; a later review of the same task continues from its own earlier findings.',
+      'Senior code reviewer for rigorous, unbiased review of the work on a task: its open pull request, or its branch reviewed locally when there is none. It judges the change against the task, the project conventions, security checklists, and functional correctness. It works in the task folder it shares with the developer and the tester, where it runs the project\'s tests and builds, and it reads the results of the pull request pipeline. It records its findings on the task, publishes them on the pull request when there is one, and answers with the verdict, APPROVED or CHANGES_REQUESTED. Its first review of a task starts without any memory of the implementation; a later review of the same task continues from its own earlier findings.',
     buildSystemPrompt: (_team, agentInterface) => buildCodeReviewerSystemPrompt(agentInterface),
     delegation: {
       project: 'required',
       sessionMode: 'overridable',
       readOnly: true,
       artifact: 'required',
+      worktree: 'task',
       needsReviewableWork: true,
       statusFlow: {
         from: ['in_review'],
@@ -131,6 +143,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       project: 'required',
       sessionMode: 'overridable',
       artifact: 'required',
+      worktree: 'task',
       needsReviewableWork: true,
       statusFlow: {
         from: ['approved', 'in_testing'],
@@ -147,9 +160,10 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     summary: 'Sets up and fixes the machine the agents run on, only on the user\'s decision.',
     description:
       'IT support and system administration for the machine the agents run on, Windows, Linux or macOS: installing programs, SDKs and runtimes, operating system settings, environment variables, and fixing the environment, such as starting Docker or another service a project needs. It investigates the environment first, read-only, then asks the user to approve a plain-language plan and changes nothing before the approval. Never delegate to it on your own: suggest it to the user with a question and delegate only when the user agrees or asks for it explicitly. Delegate to it without a project folder for work on the machine, or with one for an environment problem of that project.',
-    buildSystemPrompt: () => IT_SUPPORT_SYSTEM_PROMPT,
+    buildSystemPrompt: (_team, agentInterface) => buildItSupportSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', asksUser: true, userInitiatedOnly: true },
     artifacts: IT_SUPPORT_ARTIFACT_ACCESS,
+    projects: { setCommands: true },
     buildReentryNote: buildItSupportReentryNote,
   },
 ];

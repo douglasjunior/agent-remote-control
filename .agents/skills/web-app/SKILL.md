@@ -26,19 +26,24 @@ app. It talks to the server only through `@agent-remote-control/protocol`, over 
 packages/web/src/
 ├── main.tsx                 # bootstrap: ConnectionProvider + RouterProvider
 ├── router.tsx               # route table (`routes`) and the browser router
-├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, AccessTokenStore, context
+├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
+├── push/                    # push notifications of this device: the worker scope and registration, the subscription to the host's key, usePushNotifications
 ├── theme/                   # ThemeProvider and useTheme (light, dark, system)
-├── pages/                   # route-level screens
+├── pages/                   # route-level screens and HostsHomePage, the home of the p2p build
 ├── test/                    # FakeServerConnection, renderApp, feed providers, fixtures
 ├── components/              # app components; components/ui is vendored shadcn
 │   ├── agent/               # AgentMark: the round lens with an animated glyph per role
 │   ├── squad/               # SquadPanel (right panel), Station, spine and motion hooks, squad status
 │   ├── usage/               # UsageIndicator (header), UsagePanel, useAgentQuota, quota levels
+│   ├── push/                # PushNotificationsControl, the "Notify me on this device" button of the General section
 │   ├── auth/                # AgentAuthProvider (state and toasts), AgentLogins (Agents section), AgentLoginCard, useAgentAuthStatus
 │   ├── artifacts/           # ArtifactBoard (list and kanban), ArtifactPane and ArtifactDetail, create dialog, properties, ProjectsSelect (the multi-select of projects), activity
 │   ├── skills/              # SkillList, SkillDetail, SkillRoles and the skill prompts
+│   ├── hosts/               # the hosts home: HostCard, NeedsYouInbox, host state, useHostConnections
+│   ├── preview/             # PreviewPanel (authenticated proxy iframe over WebSocket, or tunnel over direct WebRTC) and usePreview
+│   ├── projects/            # NewProjectDialog and its button on the home screen
 │   ├── home/                # the home screen parts: RecentConversations, SquadPicker, the squad choice, the focus request paths
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
@@ -54,7 +59,7 @@ packages/web/src/
 - `AppLayout` renders a header (a `PanelLeftOpen`/`PanelLeftClose` `IconButton` "Show conversations"/"Hide conversations" with `aria-expanded`, the primary "New conversation" button, the truncating `h1`, then on the right the settings gear (an icon link with a tooltip to `/settings`, with a red dot while an agent needs a login), the usage indicator, the connection badge and the theme toggle) above the page. The skills, squads and agent logins have no header control: they are sections of the settings hub. `AppLayout` also wraps the app in `AgentAuthProvider` and mounts the sonner `Toaster` once, so every toast of the app and of the specs renders.
 - From 768 px of viewport the conversation list is a docked `aside` (`id="conversation-list"`, 288 px) that pushes the page; it stays mounted and `hidden` while closed, defaults to closed and the choice is kept by `useStoredFlag` under `arc.conversationListOpen`. Below 768 px the same toggle opens `ConversationList` in a left shadcn `Sheet` (not persisted), which picking a conversation closes (`onNavigate`).
 - "New conversation" lives only in the header. On `/` it focuses the composer of the home screen (it navigates to `/` with `homeFocusState()` in the router state) instead of creating a conversation.
-- `AppLayout` gives its page an outlet context (`useAppOutlet`, `AppOutletContext`) with `conversationListVisible` (the list is docked and open) and `showConversations`, which opens the docked list or the drawer. Below `sm` the header drops the `h1`, shows "New conversation" and the connection badge as icons only and tightens its gaps, so the gear, usage, connection and theme controls fit from 320 px (`app-layout.spec.tsx` checks that none of them is hidden and that no Skills link, logins button or "More" menu is left).
+- `AppLayout` gives its page an outlet context (`useAppOutlet`, `AppOutletContext`) with `conversationListVisible` (the list is docked and open) and `showConversations`, which opens the docked list or the drawer, and `headerActions`, the element at the far end of the header (after the theme toggle) that a page fills through `HeaderActions` (`components/header-actions.tsx`, a portal into it). `AppLayout` knows nothing of what a page puts there, and a page that renders no `HeaderActions` leaves it empty; the conversation page puts its preview toggle and, last, its squad toggle there, mirroring the conversation list toggle at the far left. Below `sm` the header drops the `h1`, shows "New conversation" and the connection badge as icons only and tightens its gaps, so the gear, usage, connection and theme controls fit from 320 px (`app-layout.spec.tsx` checks that none of them is hidden and that no Skills link, logins button or "More" menu is left).
 - `useStoredFlag` (`lib/`) keeps a UI boolean in `localStorage` under an `arc.*` key, in memory when storage throws.
 
 ## Connection
@@ -89,6 +94,7 @@ packages/web/src/
   `/i/<instance id>`, fingerprint from the `fp` fragment parameter, kept as `arc.remote.<id>.fingerprint`, and ignored,
   from the link or from storage, unless it derives the instance id), uses the
   router basename `/i/<instance id>` and a token store per instance, and renders `RemoteLinkMissingPage` without a link.
+  Without an instance in the path the `p2p` build renders `HostsHomePage` instead (see the hosts home below).
   The `server` target reaches the server that serves the page over WebSocket. `rsbuild.config.ts` defines
   `import.meta.env.ARC_TARGET` from the env mode, because `--env-mode` leaves `import.meta.env.MODE` untouched.
 - `ConnectionProvider` owns the token state and the connection lifecycle: it asks the connection for the token
@@ -103,6 +109,10 @@ packages/web/src/
   `token` fragment parameter into storage; `takeFragmentParam` removes the parameter it reads with
   `history.replaceState` and keeps the others. Every storage access is wrapped in `try/catch`.
 - Rsbuild proxies `/ws` and `/health` to the server in `dev` and `preview` with `changeOrigin: false` (Rsbuild defaults it to `true`), so the server's origin check sees a same-origin request; the target port is the `PORT` of the root `.env` (default `3000`). In the `p2p` env mode it proxies `/signal` to the p2p-server on port 3100 instead. nginx proxies the same path in production.
+
+## Static files and push
+
+`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 
@@ -138,7 +148,7 @@ packages/web/src/
   window when it ends where the window starts, and is ignored otherwise; `conversation.entry` replaces a held entry
   in place, places a new one by its position, and leaves out an entry before the window, which its page carries as
   it is now. A change that leaves a view as it was returns the same state. Events that carry no state
-  (`models.list`, `efforts.list`, `error`, auth) leave it untouched; the settings sheet listens to them
+  (`models.list`, `efforts.list`, `question.rejected`, `error`, auth) leave it untouched; the settings sheet listens to them
   through `connection.onEvent`.
 - State that only one feature reads (the board, usage, agent logins) lives in its own provider or hook, outside
   the conversations reducer.
@@ -164,7 +174,9 @@ packages/web/src/
 
 Each area below has a reference with its components, states and exact texts. Read the reference before changing that area.
 
-- **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
+- **Preview**: the "Show preview" panel beside the chat, over `preview.*`, local or through a direct connection to the host (`src/preview/`: tunnel client, bridge; `public/preview/`: the scripts of the preview origin). Read the `preview` skill when touching `components/preview/` or `src/preview/`. The list of task folders in the select follows the server's pushed `preview.targets`; the choice of a released folder moves to its project; `preview.reload` reloads the preview iframe on both proxy and tunnel transports. The panel hands the composer of its own conversation a draft (`onDraft`, the `suggestion` of `ConversationView`, the same path as the `TeamIntro` suggestions) for "Ask to set up the preview" and "Request a fix", whose texts come from `setUpPreviewPrompt` and `fixPreviewPrompt` in `components/preview/preview-prompts.ts`; the user reads and sends them.
+- **Home**: `/` without a conversation: the greeting, the composer that creates a conversation and sends its first message, the squad picker, the "New project" button (`components/projects/`, see the `projects` skill) and the recent conversations. Read [references/home.md](references/home.md) when touching `HomePage`, `components/home/` or `sendInNewConversation`.
+- **Hosts home**: `/` of the `p2p` build lists the hosts this browser opened, keeps one connection per host, shows each state and gathers their pending questions in one "Needs you" inbox. Read [references/hosts-home.md](references/hosts-home.md) when touching `pages/hosts-home-page.tsx`, `components/hosts/` or `connection/known-hosts.ts`.
 - **Conversation list**: rows ordered by recency, Rename and Archive through `conversation.rename`/`conversation.archive`, an "Archived (n)" group, in-place `TitleInput`. Read [references/conversation-list.md](references/conversation-list.md) when touching the list or renaming.
 - **Feed**: how each entry type renders, questions and the open question, the virtualized `FeedList` with stick-to-end and "Go to question", the streaming draft and the "Working…" indicator. Read [references/conversation-feed.md](references/conversation-feed.md) when touching `components/entries/`, question cards or feed scrolling.
 - **Composer**: disabled until `open` and `configured`, Stop sends `turn.cancel`, prompt history, `@` file mentions, chunked attachments, voice recording, and the answer input of the question card. Read [references/composer.md](references/composer.md) when touching `components/prompt-input/` or the composer.

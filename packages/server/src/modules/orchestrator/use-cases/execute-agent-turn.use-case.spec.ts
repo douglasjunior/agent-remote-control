@@ -5,13 +5,20 @@ import { createHash } from 'node:crypto';
 import { type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import type { InMemoryArtifactStoreFake } from '../../artifacts/testing/in-memory-artifact-store.fake.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
+import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentSession } from '../models/agent-session.model.js';
 import type { AgentProfileSettings, AgentSettings } from '../models/agent-settings.model.js';
 import type { ConversationTurn } from '../models/conversation-turn.model.js';
@@ -24,6 +31,7 @@ import {
   type ArtifactAccess,
   type DelegationContract,
   IAgentRegistryPort,
+  type ProjectAccess,
 } from '../ports/agent-registry.port.js';
 import { buildBoardCheckPrompt } from '../prompts/board.prompt.js';
 import { buildPreviousTurnPrompt } from '../prompts/previous-turn.prompt.js';
@@ -44,12 +52,15 @@ import { CeoBoardService } from '../services/ceo-board.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { DelegationDetectorService } from '../services/delegation-detector.service.js';
 import { DelegationLimitsConfigService } from '../services/delegation-limits-config.service.js';
+import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
 import { DelegationValidatorService } from '../services/delegation-validator.service.js';
+import { DirectChangeService } from '../services/direct-change.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionParserService } from '../services/question-parser.service.js';
 import { QuestionTimeoutConfigService } from '../services/question-timeout-config.service.js';
 import { SteeringSupportService } from '../services/steering-support.service.js';
+import { TaskFolderPlannerService } from '../services/task-folder-planner.service.js';
 import { TeamProfilesService } from '../services/team-profiles.service.js';
 import { TurnRetryConfigService } from '../services/turn-retry-config.service.js';
 import { TurnRetryService } from '../services/turn-retry.service.js';
@@ -74,6 +85,7 @@ import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunDelegationUseCase } from './run-delegation.use-case.js';
 import { StopArtifactWorkUseCase } from './stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './transcribe-audio-attachments.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 class StubAgentRegistryPort implements IAgentRegistryPort {
@@ -88,6 +100,7 @@ class StubAgentRegistryPort implements IAgentRegistryPort {
   );
 
   getArtifactAccess = rs.fn((_role: string): ArtifactAccess => ({ scope: 'task', sections: [], fields: [] }));
+  getProjectAccess = rs.fn((_role: string): ProjectAccess => ({}));
   getReentryNote = rs.fn().mockReturnValue('');
   isSystemPromptEveryTurn = rs.fn().mockReturnValue(false);
 }
@@ -96,6 +109,7 @@ class StubWorkspacePort implements IWorkspacePort {
   getBaseDirectory = rs.fn().mockReturnValue('/mock/workspace');
   resolveRepositoryPath = rs.fn().mockReturnValue('/mock/workspace/my-app');
   ensureDirectory = rs.fn().mockResolvedValue(undefined);
+  directoryExists = rs.fn().mockResolvedValue(true);
   listProjectFolders = rs.fn().mockResolvedValue(['my-app', 'project-a', 'project-b']);
   writeFile = rs.fn().mockResolvedValue(undefined);
   ensureSymlink = rs.fn().mockResolvedValue(undefined);
@@ -152,12 +166,16 @@ describe('ExecuteAgentTurnUseCase', () => {
   let artifactStore: InMemoryArtifactStoreFake;
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
+  let taskFolders: StubTaskFoldersPort;
+  let projectGit: StubProjectGitPort;
+  let parallelDevelopers: boolean;
   let steeringSupport: SteeringSupportService;
 
   beforeEach(() => {
     retryPolicy = { baseDelayMs: 0, maxDelayMs: 0, maxTotalMs: 0 };
     maxSpecChars = 600;
     maxResultChars = 2000;
+    parallelDevelopers = false;
     stubAgentPort = new StubAgentPort();
     delegateStubPort = new StubAgentPort();
     sessionStore = new InMemorySessionStoreFake();
@@ -167,6 +185,8 @@ describe('ExecuteAgentTurnUseCase', () => {
     preferencesStore.preferences = { language: 'English' };
     agentRegistry = new StubAgentRegistryPort();
     workspacePort = new StubWorkspacePort();
+    taskFolders = new StubTaskFoldersPort();
+    projectGit = new StubProjectGitPort();
     delegationDetector = new DelegationDetectorService(new QuestionParserService());
 
     let createCount = 0;
@@ -187,34 +207,41 @@ describe('ExecuteAgentTurnUseCase', () => {
     openWork = new OpenWorkService(openWorkStore);
     speechToText = new StubSpeechToText();
     fileSystem = new StubFileSystem();
-    ({ service: artifacts, store: artifactStore } = createArtifactsService({ conversationId: 'conv-1' }));
+    ({ service: artifacts, store: artifactStore } = createArtifactsService({ conversationId: 'conv-1', taskFolders }));
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
-    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService());
+    const projectSettings = new StubProjectSettingsPort();
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+    const previewKit = createPreviewKit();
+    const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
+    const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
+    const taskFlow = new TaskFlowService(taskFolders);
+    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, projectSettings, workspacePort, previewKit.show, undoDirectChange, taskFlow);
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);
     const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);
     const agentQuestions = new AnswerAgentQuestionsUseCase(agentRegistry, artifacts, questionParser, questionQueue, openWork, audioTranscription);
     const delegationStatus = new DelegationStatusService(artifacts, agentRegistry);
-    const limits = new DelegationLimitsConfigService(new StubRuntimeSettings(() => ({ DELEGATION_SPEC_MAX_CHARS: maxSpecChars, AGENT_RESULT_MAX_CHARS: maxResultChars })));
+    const limits = new DelegationLimitsConfigService(new StubRuntimeSettings(() => ({ DELEGATION_SPEC_MAX_CHARS: maxSpecChars, AGENT_RESULT_MAX_CHARS: maxResultChars, PARALLEL_DEVELOPERS: parallelDevelopers })));
+    const slots = new DelegationSlotService(agentRegistry, limits);
     useCase = new ExecuteAgentTurnUseCase(
       factory,
       agentRegistry,
       preferencesStore,
       fileSystem,
       delegationDetector,
-      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport),
+      new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders, taskFlow), slots, directChange, taskFlow),
       runtime,
       new AgentProtocolService(),
       agentRound,
       new TeamProfilesService(factory, agentRegistry, settingsStore, runtime, questionQueue, steeringSupport),
-      new CeoBoardService(artifacts, formatter),
+      new CeoBoardService(artifacts, formatter, taskFlow),
       openWork,
       logContext,
       audioTranscription,
       agentQuestions,
       runAgentRequests,
-      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions),
+      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders, slots, directChange, taskFlow),
       new RetryCeoRoundUseCase(agentRegistry, turnRetry, new TurnRetryConfigService(new StubRuntimeSettings(() => ({ TURN_RETRY_BASE_DELAY_MS: retryPolicy.baseDelayMs, TURN_RETRY_MAX_DELAY_MS: retryPolicy.maxDelayMs, TURN_RETRY_MAX_TOTAL_MS: retryPolicy.maxTotalMs })))),
     );
   };
@@ -1684,7 +1711,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       await useCase.execute(turnRequest());
 
-      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt }]);
+      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
     });
 
     it('should resume the persisted agent session without resending the system prompt', async () => {
@@ -1735,7 +1762,54 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
       expect(stubAgentPort.promptCalls).toEqual([toCeo(`Mock system prompt.\n\n${idleTeam}${emptyBoard}Continue`)]);
-      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt }]);
+      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+    });
+
+    it('should not load a stored session into a folder that does not exist, and start a new one in its place', async () => {
+      await persistedSession();
+      workspacePort.directoryExists.mockResolvedValue(false);
+      stubAgentPort.mockResponses = ['Fresh start.'];
+
+      await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+      expect(stubAgentPort.loadSessionCalls).toEqual([]);
+      expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
+      expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+    });
+
+    describe('an agent that keeps the directory a session was created in', () => {
+      beforeEach(() => {
+        stubAgentPort.keepsSessionDirectory = true;
+      });
+
+      it('should record the folder of a new session', async () => {
+        stubAgentPort.mockResponses = ['Hi.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+      });
+
+      it('should resume a session created in the folder it is asked for', async () => {
+        sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }] }));
+        stubAgentPort.mockResponses = ['Welcome back.'];
+
+        await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+        expect(stubAgentPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace', sessionId: 'conv-old' }]);
+        expect(stubAgentPort.createSessionCalls).toEqual([]);
+      });
+
+      it.each([['another folder', '/mock/workspace/my-app'], ['no recorded folder', undefined]])('should replace a session created in %s with a new one', async (_name, cwd) => {
+        sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...(cwd ? { cwd } : {}), ...mockPrompt }] }));
+        stubAgentPort.mockResponses = ['Fresh start.'];
+
+        await useCase.execute(turnRequest({ prompt: 'Continue' }));
+
+        expect(stubAgentPort.loadSessionCalls).toEqual([]);
+        expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
+        expect(await storedAgentSessions()).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
+      });
     });
 
     it('should persist the delegate session id alongside the CEO session id', async () => {
@@ -1746,8 +1820,8 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(delegateStubPort.loadSessionCalls).toHaveLength(0);
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -1783,7 +1857,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(delegateStubPort.promptCalls).toEqual([toAgent('Mock system prompt.\n\nFix it from scratch.')]);
       expect(await storedAgentSessions()).toEqual([
         { role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -1801,7 +1875,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(delegateStubPort.promptCalls).toEqual([toAgent('Mock system prompt.\n\nReview it.')]);
       expect(await storedAgentSessions()).toEqual([
         { role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'CODE_REVIEWER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CODE_REVIEWER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -1838,7 +1912,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(await storedAgentSessions()).toEqual([
         { role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...mockPrompt },
         { role: 'REVIEWER', agentId: 'stub', sessionId: 'rev-old', projectName: null, artifactId: null },
-        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -2058,8 +2132,8 @@ describe('ExecuteAgentTurnUseCase', () => {
       await useCase.execute(turnRequest());
 
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'other', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'other', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'other', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'other', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -2075,7 +2149,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(stubAgentPort.createSessionCalls).toEqual(['/mock/workspace']);
       expect(await storedAgentSessions()).toEqual([
         { role: 'CEO', agentId: 'agy', sessionId: 'agy-old', projectName: null, artifactId: null },
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
       ]);
     });
 
@@ -2111,7 +2185,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(await storedAgentSessions()).toEqual([
         { role: 'CEO', agentId: 'agy', sessionId: 'agy-old', projectName: null, artifactId: null },
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
       ]);
     });
 
@@ -2136,8 +2210,8 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(portsByAgent.get('stub')!.closeSessionCalls).toBe(1);
       expect(portsByAgent.get('stub')!.connected).toBe(false);
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'CEO', agentId: 'other', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'CEO', agentId: 'other', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
       ]);
     });
   });
@@ -2239,8 +2313,8 @@ describe('ExecuteAgentTurnUseCase', () => {
         effortName: 'Low',
       });
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -2265,9 +2339,9 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(portsOf('dev-b')[0].loadSessionCalls).toHaveLength(0);
       expect(portsOf('dev-b')[0].createSessionCalls).toEqual(['/mock/workspace/my-app']);
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'dev-b', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'dev-b', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -2293,8 +2367,8 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(second.loadSessionCalls).toEqual([{ cwd: '/mock/workspace/my-app', sessionId: 'session-1' }]);
       expect(second.configCalls).toEqual([{ modelId: 'pro', effortId: 'low' }]);
       expect(await storedAgentSessions()).toEqual([
-        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, ...mockPrompt },
+        { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'dev-a', sessionId: 'session-1', projectName: 'my-app', artifactId: null, cwd: '/mock/workspace/my-app', ...mockPrompt },
       ]);
     });
 
@@ -3451,7 +3525,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect((await sessionStore.findSession('conv-1'))?.agentSessions).toEqual([
         { role: 'DEVELOPER', agentId: 'stub', sessionId: 'dev-a', projectName: 'project-a', artifactId: null },
         { role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...mockPrompt },
-        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'project-b', artifactId: null, ...mockPrompt },
+        { role: 'DEVELOPER', agentId: 'stub', sessionId: 'session-1', projectName: 'project-b', artifactId: null, cwd: '/mock/workspace/project-b', ...mockPrompt },
       ]);
     });
 
@@ -4044,7 +4118,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(result.status).toBe('completed');
       const saved = await findSession('conv-1');
-      expect(saved?.agentSessions).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt }]);
+      expect(saved?.agentSessions).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt }]);
     });
 
     it('should ignore failures while closing the delegate after it finishes', async () => {
@@ -4065,7 +4139,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
   describe('questions to the user', () => {
     const readAnswer = (text: string): QuestionAnswerInput => {
-      const hasOptions = (questionQueue.current('conv-1')?.question.options.length ?? 0) > 0;
+      const hasOptions = (questionQueue.open('conv-1')[0]?.question.options.length ?? 0) > 0;
       return hasOptions && /^\d+$/.test(text.trim())
         ? { kind: 'option', optionIndex: Number(text.trim()) }
         : { kind: 'text', text };
@@ -4091,7 +4165,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       const result = await useCase.execute(turnRequest({
         onQuestion: (event) => {
           if (event.kind === 'asked') {
-            prompts.push(event.prompt);
+            prompts.push(...event.prompts);
           }
           answer();
         },
@@ -4105,6 +4179,13 @@ describe('ExecuteAgentTurnUseCase', () => {
           number: 1,
           total: 2,
           message: 'I understood X.',
+          waitingAskers: 0,
+        },
+        {
+          asker: { role: 'DEVELOPER', roleName: 'DEVELOPER', projectName: 'my-app' },
+          question: { text: 'What is the "limit"?', options: [] },
+          number: 2,
+          total: 2,
           waitingAskers: 0,
         },
       ]);
@@ -4183,7 +4264,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         beforeEach(() => {
           agentRegistry.getDelegationContract.mockReturnValue({ project: 'optional', artifact: 'optional', asksUser: true });
-          artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', projectName: 'my-app' }));
+          artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', parentId: 'F-1', projectName: 'my-app' }));
         });
 
         const askAndWait = async (questions: string, whileAsked: () => void = () => undefined) => {
@@ -4298,7 +4379,7 @@ describe('ExecuteAgentTurnUseCase', () => {
           if (event.kind !== 'asked') {
             return;
           }
-          shown.push(`${event.prompt.question.text} (${event.prompt.waitingAskers} waiting)`);
+          shown.push(...event.prompts.map(({ question, waitingAskers }) => `${question.text} (${waitingAskers} waiting)`));
           if (shown.length === 1) {
             releaseSecond();
             void rs.advanceTimersByTimeAsync(0).then(answers);
@@ -4441,7 +4522,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       ceo.mockResponses = ['All done.'];
       developer.mockResponses = ['Built in blue.'];
 
-      expect(questionQueue.current('conv-1')).toMatchObject({ question: { text: 'Which colour?' }, asker: { role: 'DEVELOPER', projectName: 'my-app' } });
+      expect(questionQueue.open('conv-1')).toMatchObject([{ question: { text: 'Which colour?' }, asker: { role: 'DEVELOPER', projectName: 'my-app' } }]);
       const submission = questionQueue.submit('conv-1', { kind: 'option', optionIndex: 2 });
       expect(submission).toMatchObject({ kind: 'answered' });
       const { restoredWork } = submission as { restoredWork: RestoredWorkAnswers };
@@ -4575,7 +4656,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
     describe('on a task', () => {
       const taskDelegation = '<delegate role="DEVELOPER" artifact="T-1" summary="Build it">Build.</delegate>';
-      const seedTask = () => artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', projectName: 'my-app', sections: { technical_solution: 'Use JWT.' } }));
+      const seedTask = () => artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', parentId: 'F-1', projectName: 'my-app', sections: { technical_solution: 'Use JWT.' } }));
       const taskSession = { cwd: '/mock/workspace/my-app', sessionId: 'session-1' };
 
       beforeEach(() => {
@@ -4637,6 +4718,17 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(developer.promptCalls[0]).not.toContain('[DELEGATED_ARTIFACT]');
       });
 
+      it('should resume restored work in the task folder its role works in', async () => {
+        agentRegistry.getDelegationContract.mockReturnValue({ project: 'required', artifact: 'required', asksUser: true, worktree: 'task' });
+        taskFolders.repositories['my-app'] = ['.'];
+        const { developer, work } = await interruptedOnTask();
+
+        await useCase.resume(work.id, turnRequest());
+
+        expect(developer.loadSessionCalls).toEqual([{ cwd: '/workspaces/.worktrees/conv-1/T-1', sessionId: 'session-1' }]);
+        expect(taskFolders.prepared.map(request => request.name)).toEqual(['T-1', 'T-1']);
+      });
+
       it('should bring the system prompt and the task again to restored work whose session showed no sign of its prompt', async () => {
         const { developer, work } = await interruptedOnTask(false);
 
@@ -4677,7 +4769,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       });
 
       describe('with a status flow', () => {
-        const startedTask = () => artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', projectName: 'my-app', status: 'in_progress' }));
+        const startedTask = () => artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', parentId: 'F-1', projectName: 'my-app', status: 'in_progress' }));
         const expectVerdictApplied = async () => expect(await artifacts.get('conv-1', 'T-1')).toMatchObject({
           status: 'in_review',
           history: [{ kind: 'assigned' }, { kind: 'updated', changes: [{ field: 'status', from: 'in_progress', to: 'in_review' }] }, { kind: 'released' }],
@@ -4706,7 +4798,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         it('should leave alone a task that restored work finds in a status the role does not take', async () => {
           const { ceo, developer, work } = await interruptedOnTask();
-          artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', projectName: 'my-app', status: 'cancelled' }));
+          artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', parentId: 'F-1', projectName: 'my-app', status: 'cancelled' }));
           ceo.mockResponses = ['T-1 was cancelled.'];
           developer.mockResponses = ['DONE'];
 
@@ -4837,7 +4929,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const onTask = (id: string, spec: string, attributes = '') => `<delegate role="DEVELOPER" summary="${spec}" artifact="${id}"${attributes}>${spec}</delegate>`;
     const withTasks = (...ids: string[]) => {
       agentRegistry.getDelegationContract.mockImplementation(() => ({ project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true }) as DelegationContract);
-      ids.forEach(id => artifactStore.artifactsOf('conv-1').set(id, buildArtifact({ id, projectName: 'my-app' })));
+      ids.forEach(id => artifactStore.artifactsOf('conv-1').set(id, buildArtifact({ id, parentId: 'F-1', projectName: 'my-app' })));
     };
     /** Holds the next call of a method of the board, from the moment `arm` is called, until `release`. */
     const holdCall = (target: object, method: string) => {
@@ -4952,23 +5044,43 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(developer.port.promptCalls[1]).toMatch(/<user_answers>[\s\S]*Postgres[\s\S]*\[INSTRUCTION_UPDATE\][\s\S]*Add tests too\./);
       });
 
-      it('should tell the agent steered on a feature the projects it may change as they stand now', async () => {
+      it('should tell the agent steered on a multi-project feature the projects it may change as they stand now', async () => {
         withTasks();
         agentRegistry.getArtifactAccess.mockReturnValue({ scope: 'tree', sections: [], fields: [] });
-        workspacePort.listProjectFolders.mockResolvedValue(['my-app', 'web']);
-        artifactStore.artifactsOf('conv-1').set('F-1', buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['my-app'] }));
+        workspacePort.listProjectFolders.mockResolvedValue(['my-app', 'project-a', 'web']);
+        artifactStore.artifactsOf('conv-1').set('F-1', buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['my-app', 'project-a'] }));
         const developer = scriptedDelegate(true);
         ceoAnswers([['FIRST', onTask('F-1', 'Plan F-1.')], ['SECOND', onTask('F-1', 'Cover the site too.')], ['RESULT-ONE', 'Done.']]);
 
         const first = useCase.execute(turnRequest({ prompt: 'FIRST' }));
         await rs.waitFor(() => expect(developer.port.promptCalls).toHaveLength(1));
-        await artifacts.update('conv-1', 'F-1', { projectNames: ['my-app', 'web'] }, { kind: 'user', channel: 'web' });
+        artifactStore.artifactsOf('conv-1').set('F-1', buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['my-app', 'project-a', 'web'] }));
         await sendDuringTurn('SECOND');
         await developer.respond('RESULT-ONE', 1);
         await first;
 
-        expect(developer.port.promptCalls[0]).toContain('you may change files only in this project folder: my-app.');
-        expect(developer.port.steeringPrompts[0]).toContain('Your artifact as it stands now:\nYou work from the workspace root and may read all of it; you may change files only in these project folders: my-app, web.\n\n# F-1 · Artifact F-1');
+        expect(developer.port.promptCalls[0]).toContain('you may change files only in these project folders: my-app, project-a.');
+        expect(developer.port.steeringPrompts[0]).toContain('Your artifact as it stands now:\nYou work from the workspace root and may read all of it; you may change files only in these project folders: my-app, project-a, web.\n\n# F-1 · Artifact F-1');
+      });
+
+      it('should omit the workspace-root scope prompt when steering on a single-project feature', async () => {
+        withTasks();
+        agentRegistry.getArtifactAccess.mockReturnValue({ scope: 'tree', sections: [], fields: [] });
+        workspacePort.listProjectFolders.mockResolvedValue(['my-app']);
+        artifactStore.artifactsOf('conv-1').set('F-1', buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['my-app'] }));
+        const developer = scriptedDelegate(true);
+        ceoAnswers([['FIRST', onTask('F-1', 'Plan F-1.')], ['SECOND', onTask('F-1', 'Keep it simple.')], ['RESULT-ONE', 'Done.']]);
+
+        const first = useCase.execute(turnRequest({ prompt: 'FIRST' }));
+        await rs.waitFor(() => expect(developer.port.promptCalls).toHaveLength(1));
+        await sendDuringTurn('SECOND');
+        await developer.respond('RESULT-ONE', 1);
+        await first;
+
+        expect(developer.port.promptCalls[0]).toContain('[DELEGATED_ARTIFACT]\nYou hold F-1 while you work on it.\nYou work in project my-app; your working folder is its clone.\n\n# F-1 · Artifact F-1');
+        expect(developer.port.steeringPrompts[0]).toContain('Your artifact as it stands now:\nYou work in project my-app; your working folder is its clone.\n\n# F-1 · Artifact F-1');
+        expect(developer.port.promptCalls[0]).not.toContain('You work from the workspace root');
+        expect(developer.port.steeringPrompts[0]).not.toContain('You work from the workspace root');
       });
 
       it('should tell the agent steered on its task what changed on the task since it was sent', async () => {
@@ -5725,7 +5837,11 @@ describe('ExecuteAgentTurnUseCase', () => {
       UX_DESIGNER: { scope: 'tree', sections: ['ux_design'], fields: ['refinement'] },
     };
     const seed = (...artifacts: Parameters<typeof buildArtifact>[0][]) =>
-      artifacts.forEach(artifact => artifactStore.artifactsOf('conv-1').set(artifact.id, buildArtifact({ projectName: 'my-app', ...artifact })));
+      artifacts.forEach(artifact =>
+        artifactStore.artifactsOf('conv-1').set(
+          artifact.id,
+          buildArtifact({ projectName: 'my-app', ...artifact, parentId: artifact.type === 'feature' ? null : (artifact.parentId === undefined ? 'F-1' : artifact.parentId) }),
+        ));
 
     beforeEach(() => {
       agentRegistry.getDelegationContract.mockImplementation((role: string) => contracts[role] ?? {});
@@ -5758,8 +5874,9 @@ describe('ExecuteAgentTurnUseCase', () => {
     });
 
     it('should hand the CEO the id of what it created before taking an answer, so it can still delegate it', async () => {
+      seed({ id: 'F-1', type: 'feature', title: 'Checkout' });
       stubAgentPort.mockResponses = [
-        'I will hand it to the developer. <artifact_create type="task" title="Login" project="my-app" business_refinement="skipped" technical_refinement="skipped"/>',
+        'I will hand it to the developer. <artifact_create type="task" title="Login" parent="F-1" business_refinement="skipped" technical_refinement="skipped"/>',
         '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>',
         'T-1 is built.',
       ];
@@ -6060,11 +6177,25 @@ describe('ExecuteAgentTurnUseCase', () => {
     });
 
     describe('a delegation of a feature', () => {
-      it.each([
-        ['one project', ['my-app'], 'this project folder: my-app'],
-        ['several projects', ['my-app', 'project-a'], 'these project folders: my-app, project-a'],
-      ])('should run with %s from the workspaces root, telling the agent which folders it may change', async (_name, projectNames, folders) => {
-        seed({ id: 'F-1', type: 'feature', title: 'Checkout', projectNames });
+      it('should run a single-project feature in that project folder and include the project in the prompt and result', async () => {
+        seed({ id: 'F-1', type: 'feature', title: 'Checkout', projectNames: ['my-app'] });
+        stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Plan F-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Planned.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(workspacePort.resolveRepositoryPath).toHaveBeenCalledWith('my-app');
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
+        expect(delegateStubPort.promptCalls[0]).toContain(
+          '[DELEGATED_ARTIFACT]\nYou hold F-1 while you work on it.\nYou work in project my-app; your working folder is its clone.\n\n# F-1 · Checkout',
+        );
+        expect(delegateStubPort.promptCalls[0]).not.toContain('You work from the workspace root');
+        expect(stubAgentPort.promptCalls[1]).toContain('<agent_result role="TECH_LEAD" project="my-app" artifact="F-1"');
+        expect(runtime.getActiveDelegations('conv-1')).toEqual([]);
+      });
+
+      it('should run a multi-project feature from the workspaces root, telling the agent which folders it may change', async () => {
+        seed({ id: 'F-1', type: 'feature', title: 'Checkout', projectNames: ['my-app', 'project-a'] });
         stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Plan F-1.</delegate>', 'Done.'];
         delegateStubPort.mockResponses = ['Planned.'];
 
@@ -6073,7 +6204,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(workspacePort.resolveRepositoryPath).not.toHaveBeenCalled();
         expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace']);
         expect(delegateStubPort.promptCalls[0]).toContain(
-          `[DELEGATED_ARTIFACT]\nYou hold F-1 while you work on it.\nYou work from the workspace root and may read all of it; you may change files only in ${folders}.\n\n# F-1 · Checkout`,
+          '[DELEGATED_ARTIFACT]\nYou hold F-1 while you work on it.\nYou work from the workspace root and may read all of it; you may change files only in these project folders: my-app, project-a.\n\n# F-1 · Checkout',
         );
         expect(stubAgentPort.promptCalls[1]).toContain('<agent_result role="TECH_LEAD" artifact="F-1"');
         expect(runtime.getActiveDelegations('conv-1')).toEqual([]);
@@ -6100,7 +6231,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     });
 
     describe('one agent that modifies files per project folder', () => {
-      const runningIn = (role: string, projectName: string | null, artifactId: string | null = null) => {
+      const runningIn = (role: string, projectName: string | null, artifactId: string | null = null, conversationKey = 'conv-1') => {
         const delegationControl = control();
         const running = {
           delegationId: `${role}-${artifactId ?? projectName}`,
@@ -6118,7 +6249,7 @@ describe('ExecuteAgentTurnUseCase', () => {
           control: delegationControl,
           stop: rs.fn(),
         };
-        runtime.registerDelegation('conv-1', running);
+        runtime.registerDelegation(conversationKey, running);
         return running;
       };
       const conflict = (role: string, folder: string, other: string) => `${role} cannot work in project folder "${folder}" at the same time as ${other}`;
@@ -6128,6 +6259,31 @@ describe('ExecuteAgentTurnUseCase', () => {
           { id: 'F-1', type: 'feature', projectNames: ['my-app', 'project-b'] },
           { id: 'T-1', parentId: 'F-1', projectName: 'project-b' },
         );
+      });
+
+      it.each(['DEVELOPER', 'GIT_OPS'])('should refuse a writer while %s of another conversation modifies the same project', async (role) => {
+        runningIn(role, 'project-b', 'T-9', 'conv-2');
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(`${conflict('DEVELOPER', 'project-b', role)} of another conversation, which is already working there`);
+        expect(stubAgentPort.promptCalls[1]).toContain('Tell the user the folder is busy in another conversation');
+      });
+
+      it('should let a writer work beside a read-only agent or a writer of another project in another conversation', async () => {
+        agentRegistry.getDelegationContract.mockImplementation((role: string) => ({
+          project: 'optional',
+          sessionMode: 'overridable',
+          ...(role === 'CODE_REVIEWER' ? { readOnly: true } : {}),
+        }) as DelegationContract);
+        runningIn('CODE_REVIEWER', 'project-b', 'T-8', 'conv-2');
+        runningIn('DEVELOPER', 'my-app', 'T-9', 'conv-3');
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Done.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1] ?? '').not.toContain('cannot work in');
       });
 
       it('should refuse a feature to a writer while another agent modifies one of its projects', async () => {
@@ -6193,6 +6349,300 @@ describe('ExecuteAgentTurnUseCase', () => {
       });
     });
 
+    describe('task folders', () => {
+      const FOLDER = '/workspaces/.worktrees/conv-1';
+      const delegateDeveloper = '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>';
+
+      beforeEach(() => {
+        contracts.DEVELOPER = { ...contracts.DEVELOPER!, worktree: 'task' };
+        taskFolders.repositories['my-app'] = ['.'];
+        seed({ id: 'T-1', title: 'Login API', status: 'ready' });
+      });
+
+      afterEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required' };
+        contracts.UX_DESIGNER = { project: 'optional', sessionMode: 'overridable', artifact: 'optional', asksUser: true };
+      });
+
+      const runningAt = (role: string, artifactId: string, cwd: string, taskFolder?: string, conversationKey = 'conv-1') => {
+        const delegationControl = control();
+        runtime.registerDelegation(conversationKey, {
+          delegationId: `${role}-${artifactId}`,
+          role,
+          roleName: role,
+          agentInfo: { roleName: role, agentName: 'stub' },
+          projectName: 'my-app',
+          artifactId,
+          summary: 'Summary',
+          taskSpec: 'Running task',
+          cwd,
+          ...(taskFolder ? { taskFolder } : {}),
+          startedAt: Date.now(),
+          agentPort: new StubAgentPort(),
+          turn: { cancel: rs.fn(async () => delegationControl.finish('replaced')) } as any,
+          control: delegationControl,
+          stop: rs.fn(),
+        });
+      };
+
+      it('should run the agent in the folder of its task on a branch named after the task, and record the branch on it', async () => {
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/t-1-login-api-36524f' }]);
+        expect(delegateStubPort.createSessionCalls).toEqual([`${FOLDER}/T-1`]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBe('feat/t-1-login-api-36524f');
+      });
+
+      it('should record the planned branch of a legacy standalone task that has only a task folder', async () => {
+        artifactStore.artifactsOf('conv-1').set('T-1', buildArtifact({ id: 'T-1', title: 'Login API', parentId: null, projectName: 'my-app', status: 'ready' }));
+        taskFolders.existing.add(taskFolders.resolvePath('conv-1', 'T-1'));
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect((await artifacts.get('conv-1', 'T-1'))?.branch).toBe('feat/t-1-login-api-36524f');
+      });
+
+      it('should go on when the board cannot record the branch because the task is gone', async () => {
+        const prepare = taskFolders.prepare.bind(taskFolders);
+        taskFolders.prepare = async (request) => {
+          artifactStore.artifactsOf('conv-1').delete('T-1');
+          return prepare(request);
+        };
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toHaveLength(1);
+        expect(await artifacts.get('conv-1', 'T-1')).toBeUndefined();
+      });
+
+      it('should keep the branch the task already records, and prepare only the repositories of its pull requests', async () => {
+        taskFolders.repositories['my-app'] = ['.', 'repositories/api', 'repositories/web'];
+        seed({
+          id: 'T-1',
+          title: 'Login API',
+          status: 'changes_requested',
+          branch: 'feat/login',
+          pullRequests: [{ url: 'https://example.com/pr/1', repository: 'repositories/api', state: 'open', addedAt: '2026-01-01T00:00:00.000Z' }],
+        });
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Fixed.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([{ conversationId: 'conv-1', name: 'T-1', projectName: 'my-app', branch: 'feat/login', repositories: ['repositories/api'] }]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.history.filter(event => event.actor.kind === 'system')).toEqual([]);
+      });
+
+      it('should run in the project folder when the project holds no repository', async () => {
+        taskFolders.repositories['my-app'] = [];
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
+      });
+
+      it('should keep a single-project feature in its project folder and a multi-project feature at the workspaces root without task folders', async () => {
+        seed(
+          { id: 'F-1', type: 'feature', projectNames: ['my-app'] },
+          { id: 'F-2', type: 'feature', projectNames: ['my-app', 'project-a'] },
+        );
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="F-1">Design F-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Designed.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
+
+        delegateStubPort.createSessionCalls = [];
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="F-2">Design F-2.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Designed.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(taskFolders.prepared).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace']);
+      });
+
+      it('should fail the delegation and free the task when the folder cannot be prepared', async () => {
+        taskFolders.failPrepare = new Error('worktree add failed');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.createSessionCalls).toEqual([]);
+        expect(stubAgentPort.promptCalls[1]).toContain('worktree add failed');
+        expect((await artifacts.get('conv-1', 'T-1'))?.assignee).toBeNull();
+      });
+
+      it('should tell the agent what the set-up of its folder reported', async () => {
+        taskFolders.setupFailures = ['pnpm install --frozen-lockfile exited with 1: ERR'];
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.promptCalls[0]).toContain('[TASK_FOLDER]\nThe set-up of your task folder reported:\n- pnpm install --frozen-lockfile exited with 1: ERR');
+      });
+
+      it('should stop a delegation cancelled while its folder is prepared before the agent starts', async () => {
+        const gate: { open?: () => void } = {};
+        const prepare = taskFolders.prepare.bind(taskFolders);
+        taskFolders.prepare = async (request) => {
+          await new Promise<void>((resolve) => {
+            gate.open = resolve;
+          });
+          return prepare(request);
+        };
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        const turn = useCase.execute(turnRequest());
+        await rs.waitFor(() => expect(gate.open).toBeDefined());
+
+        await runtime.cancel('conv-1');
+        gate.open?.();
+        await turn.catch(() => undefined);
+
+        expect(delegateStubPort.createSessionCalls).toEqual([]);
+        expect((await artifacts.get('conv-1', 'T-1'))?.assignee).toBeNull();
+      });
+
+      it('should let an agent that works in a task folder run beside the agent of the project folder and the one of another task', async () => {
+        runningAt('QA', 'T-9', `${FOLDER}/T-9`, `${FOLDER}/T-9`);
+        runningAt('GIT_OPS', 'T-8', '/mock/workspace/my-app');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+        expect(delegateStubPort.createSessionCalls).toEqual([`${FOLDER}/T-1`]);
+      });
+
+      it('should let the same task run in a folder of its own in two conversations', async () => {
+        runningAt('DEVELOPER', 'T-1', '/workspaces/.worktrees/conv-2/T-1', '/workspaces/.worktrees/conv-2/T-1', 'conv-2');
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Done.'];
+        delegateStubPort.mockResponses = ['Built.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+      });
+
+      it('should refuse a second writer in a task folder that an agent already works in', async () => {
+        contracts.UX_DESIGNER = { project: 'required', artifact: 'required', worktree: 'task' };
+        runningAt('DEVELOPER', 'T-1', `${FOLDER}/T-1`, `${FOLDER}/T-1`);
+        stubAgentPort.mockResponses = ['<delegate role="UX_DESIGNER" summary="Designing" artifact="T-1">Design T-1.</delegate>', 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(`UX_DESIGNER cannot work in the task folder ${FOLDER}/T-1 at the same time as DEVELOPER, which is already working there`);
+      });
+
+      it('should refuse the delegation when the task folder cannot be named', async () => {
+        taskFolders.resolvePath = () => {
+          throw new Error('Invalid task folder name: "../x"');
+        };
+        stubAgentPort.mockResponses = [delegateDeveloper, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain('Cannot work out the task folder of DEVELOPER: Invalid task folder name');
+      });
+    });
+
+    describe('several developers at once', () => {
+      const delegateBoth = '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate><delegate role="DEVELOPER" summary="Building" artifact="T-2">Implement T-2.</delegate>';
+      const duplicateRole = 'DEVELOPER appears more than once. A conversation runs one agent per role: merge those tasks into a single delegation.';
+      let developers: StubAgentPort[];
+
+      beforeEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required', worktree: 'task', parallelTasks: true };
+        taskFolders.repositories['my-app'] = ['.'];
+        developers = [new StubAgentPort(), new StubAgentPort()];
+        let created = 0;
+        wire(new StubAgentPortFactory(() => (created++ === 0 ? stubAgentPort : developers.shift()!)));
+        seed({ id: 'T-1', title: 'Login', status: 'ready' }, { id: 'T-2', title: 'Logout', status: 'ready' });
+      });
+
+      afterEach(() => {
+        contracts.DEVELOPER = { project: 'required', sessionMode: 'overridable', artifact: 'required' };
+        parallelDevelopers = false;
+      });
+
+      it('should keep one developer per role while the setting is off', async () => {
+        stubAgentPort.mockResponses = [delegateBoth, 'Sorry.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(stubAgentPort.promptCalls[1]).toContain(duplicateRole);
+      });
+
+      it('should run a developer on each task at once, each in its own task folder, when the setting is on', async () => {
+        parallelDevelopers = true;
+        const [first, second] = developers as [StubAgentPort, StubAgentPort];
+        const working: string[] = [];
+        let releaseBoth!: () => void;
+        const bothWorking = new Promise<void>((resolve) => {
+          releaseBoth = resolve;
+        });
+        for (const [port, name] of [[first, 'T-1'], [second, 'T-2']] as const) {
+          const original = port.prompt.bind(port);
+          port.prompt = async function* (text: string) {
+            working.push(name);
+            if (working.length === 2) {
+              releaseBoth();
+            }
+            await bothWorking;
+            yield* original(text);
+          };
+          port.mockResponses = [`${name} built.`];
+        }
+        stubAgentPort.mockResponses = [delegateBoth, 'Both done.'];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.response).toBe('Both done.');
+        expect(working.sort()).toEqual(['T-1', 'T-2']);
+        expect(first.createSessionCalls).toEqual([`${'/workspaces/.worktrees/conv-1'}/T-1`]);
+        expect(second.createSessionCalls).toEqual([`${'/workspaces/.worktrees/conv-1'}/T-2`]);
+        expect(taskFolders.prepared.map(request => request.name).sort()).toEqual(['T-1', 'T-2']);
+      });
+
+      it('should still send an instruction on a task to the developer already working on it', async () => {
+        parallelDevelopers = true;
+        const [first] = developers as [StubAgentPort];
+        first.supportsSteering = true;
+        const gate: { open?: () => void } = {};
+        const original = first.prompt.bind(first);
+        first.prompt = async function* (text: string) {
+          await new Promise<void>((resolve) => {
+            gate.open = resolve;
+          });
+          yield* original(text);
+        };
+        first.mockResponses = ['Built.'];
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Waiting.'];
+        const turn = useCase.execute(turnRequest());
+        await rs.waitFor(() => expect(gate.open).toBeDefined());
+
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER:T-1')?.artifactId).toBe('T-1');
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER:T-2')).toBeUndefined();
+        expect(runtime.findActiveDelegation('conv-1', 'DEVELOPER')).toBeUndefined();
+        gate.open?.();
+        await turn;
+      });
+    });
+
     describe('a session per task', () => {
       const storedAgentSessions = async () => (await sessionStore.findSession('conv-1'))?.agentSessions;
       const developerSession = (sessionId: string, artifactId: string | null) =>
@@ -6216,8 +6666,8 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(await storedAgentSessions()).toEqual([
           developerSession('dev-project', null),
           developerSession('dev-t1', 'T-1'),
-          { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-          { ...developerSession('session-1', 'T-2'), workEndedAt: expect.any(String) },
+          { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+          { ...developerSession('session-1', 'T-2'), cwd: '/mock/workspace/my-app', workEndedAt: expect.any(String) },
         ]);
       });
 
@@ -6247,8 +6697,8 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(delegateStubPort.promptCalls[0]).toMatch(/^Mock system prompt\.\n\n\[DELEGATED_ARTIFACT\]\nYou hold T-1 while you work on it\.[\s\S]*## Technical solution\nUse JWT\./);
         expect(await storedAgentSessions()).toEqual([
           developerSession('dev-project', null),
-          { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt },
-          { ...developerSession('session-1', 'T-1'), workEndedAt: expect.any(String) },
+          { role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt },
+          { ...developerSession('session-1', 'T-1'), cwd: '/mock/workspace/my-app', workEndedAt: expect.any(String) },
         ]);
       });
 
@@ -6265,7 +6715,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
         expect(delegateStubPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace/my-app', sessionId: 'session-1' }]);
-        expect((await storedAgentSessions())?.filter(binding => binding.artifactId === 'T-1')).toEqual([{ ...developerSession('session-1', 'T-1'), workEndedAt: expect.any(String) }]);
+        expect((await storedAgentSessions())?.filter(binding => binding.artifactId === 'T-1')).toEqual([{ ...developerSession('session-1', 'T-1'), cwd: '/mock/workspace/my-app', workEndedAt: expect.any(String) }]);
       });
 
       it('should refuse the session attribute with an artifact to a role whose contract has no session mode', async () => {
@@ -6354,7 +6804,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       it('should give a feature whole to a resumed session, since what changed in its tasks is not in its own history', async () => {
         sessionStore.seed(buildSessionContext({
-          agentSessions: [{ role: 'TECH_LEAD', agentId: 'stub', sessionId: 'tl-f1', projectName: null, artifactId: 'F-1', workEndedAt: '2026-01-01T00:00:00.000Z' }],
+          agentSessions: [{ role: 'TECH_LEAD', agentId: 'stub', sessionId: 'tl-f1', projectName: 'my-app', artifactId: 'F-1', cwd: '/mock/workspace/my-app', workEndedAt: '2026-01-01T00:00:00.000Z' }],
         }));
         seed({
           id: 'F-1',
@@ -6368,9 +6818,45 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         await useCase.execute(turnRequest());
 
-        expect(delegateStubPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace', sessionId: 'tl-f1' }]);
+        expect(delegateStubPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace/my-app', sessionId: 'tl-f1' }]);
         expect(delegateStubPort.promptCalls[0]).toContain('- Type: feature');
         expect(delegateStubPort.promptCalls[0]).toContain('## Overview\nSell online.');
+      });
+
+      it('should start a new session when a stored session has a different recorded cwd, even without keepsSessionDirectory', async () => {
+        sessionStore.seed(buildSessionContext({
+          agentSessions: [{ role: 'TECH_LEAD', agentId: 'stub', sessionId: 'tl-f1', projectName: 'my-app', artifactId: 'F-1', cwd: '/mock/workspace', ...mockPrompt }],
+        }));
+        seed({ id: 'F-1', type: 'feature', projectNames: ['my-app'] });
+        stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Plan F-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Planned.'];
+
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.loadSessionCalls).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace/my-app']);
+      });
+
+      it.each([
+        ['several projects to one', ['my-app', 'project-a'], ['my-app'], '/mock/workspace', '/mock/workspace/my-app'],
+        ['one project to several', ['my-app'], ['my-app', 'project-a'], '/mock/workspace/my-app', '/mock/workspace'],
+      ])('should start a new session when a feature changes from %s', async (_name, initialProjects, nextProjects, firstCwd, secondCwd) => {
+        seed({ id: 'F-1', type: 'feature', projectNames: initialProjects });
+        stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Plan F-1.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Planned.'];
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.createSessionCalls).toEqual([firstCwd]);
+
+        delegateStubPort.createSessionCalls = [];
+        delegateStubPort.loadSessionCalls = [];
+        artifactStore.artifactsOf('conv-1').set('F-1', buildArtifact({ id: 'F-1', type: 'feature', projectNames: nextProjects }));
+        stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Plan F-1 again.</delegate>', 'Done.'];
+        delegateStubPort.mockResponses = ['Planned again.'];
+        await useCase.execute(turnRequest());
+
+        expect(delegateStubPort.loadSessionCalls).toEqual([]);
+        expect(delegateStubPort.createSessionCalls).toEqual([secondCwd]);
       });
 
       it('should key the session of a feature to the workspaces root, whatever its projects', async () => {
@@ -6381,7 +6867,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         await useCase.execute(turnRequest());
 
         expect(delegateStubPort.createSessionCalls).toEqual(['/mock/workspace']);
-        expect(await storedAgentSessions()).toContainEqual({ role: 'TECH_LEAD', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: 'F-1', workEndedAt: expect.any(String), ...mockPrompt });
+        expect(await storedAgentSessions()).toContainEqual({ role: 'TECH_LEAD', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: 'F-1', cwd: '/mock/workspace', workEndedAt: expect.any(String), ...mockPrompt });
       });
 
       it('should resume the session of a feature after its projects changed, with the projects as they stand now', async () => {
@@ -6418,7 +6904,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         await useCase.execute(turnRequest());
 
-        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-2'), promptHash: undefined, unanswered: true });
+        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-2'), cwd: '/mock/workspace/my-app', promptHash: undefined, unanswered: true });
 
         delegateStubPort.errorToThrowOnPrompt = null;
         stubAgentPort.mockResponses = [delegation, 'Done.'];
@@ -6431,7 +6917,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(prompt).toMatch(/^Mock system prompt\.\n\n\[DELEGATED_ARTIFACT\]/);
         expect(prompt).toContain('## Technical solution\nUse JWT.\n[/DELEGATED_ARTIFACT]\n\nImplement T-2.');
         expect(prompt).not.toContain('[RE-ENTRY]');
-        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-2'), workEndedAt: expect.any(String) });
+        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-2'), cwd: '/mock/workspace/my-app', workEndedAt: expect.any(String) });
       });
 
       it('should keep the earlier end of work of a session whose delegation the agent did not answer', async () => {
@@ -6482,7 +6968,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         await useCase.execute(turnRequest());
 
-        expect(await storedAgentSessions()).toContainEqual({ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, unanswered: true });
+        expect(await storedAgentSessions()).toContainEqual({ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', unanswered: true });
 
         stubAgentPort.errorToThrowOnPrompt = null;
         stubAgentPort.mockResponses = ['Done.'];
@@ -6491,7 +6977,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         expect(stubAgentPort.createSessionCalls).toHaveLength(1);
         expect(stubAgentPort.promptCalls.at(-1)).toMatch(/^Mock system prompt\./);
-        expect(await storedAgentSessions()).toContainEqual({ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, ...mockPrompt });
+        expect(await storedAgentSessions()).toContainEqual({ role: 'CEO', agentId: 'stub', sessionId: 'session-1', projectName: null, artifactId: null, cwd: '/mock/workspace', ...mockPrompt });
       });
 
       it('should leave alone a binding another session of the task took while the agent worked', async () => {
@@ -6539,7 +7025,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         await useCase.execute(turnRequest());
 
         expect(delegateStubPort.promptCalls[0]).toContain('## Technical solution\nUse JWT.\n[/DELEGATED_ARTIFACT]\n\nFix it.');
-        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-1'), workEndedAt: expect.any(String) });
+        expect(await storedAgentSessions()).toContainEqual({ ...developerSession('session-1', 'T-1'), cwd: '/mock/workspace/my-app', workEndedAt: expect.any(String) });
       });
 
       it('should resume the reviewer\'s own review session on its second review of the same task', async () => {
@@ -6916,7 +7402,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         releaseFirst();
         await first;
 
-        expect(stubAgentPort.steeringPrompts[0]).toMatch(/^\[TEAM_PROFILES\][\s\S]*\n\n\[BOARD\]\n- T-1 \[task\] "Login" · status: in_review · project: my-app\n\n\n\[USER_MESSAGE\]/);
+        expect(stubAgentPort.steeringPrompts[0]).toMatch(/^\[TEAM_PROFILES\][\s\S]*\n\n\[BOARD\]\n- T-1 \[task\] "Login" · status: in_review · feature: F-1 · project: my-app\n\n\n\[USER_MESSAGE\]/);
       });
 
       describe('check before the answer', () => {
@@ -7018,6 +7504,292 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(result).toMatchObject({ status: 'completed', response: 'Anotado.' });
       expect(stubAgentPort.promptCalls[1]).toContain('Your last response had only requests');
+    });
+
+    describe('direct change', () => {
+      beforeEach(() => {
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'DEVELOPER') {
+            return {
+              project: 'required',
+              sessionMode: 'overridable',
+              artifact: 'required',
+              worktree: 'task',
+              parallelTasks: true,
+              statusFlow: { from: ['ready', 'in_progress', 'changes_requested'], start: 'in_progress', verdicts: { DONE: 'in_review', INCOMPLETE: 'in_progress' } },
+              directStatusFlow: { from: ['ready', 'in_progress'], start: 'in_progress', incomplete: 'INCOMPLETE', verdicts: { DONE: 'done', TOO_BIG: 'ready', INCOMPLETE: 'in_progress' } },
+            };
+          }
+          if (role === 'CODE_REVIEWER') {
+            return {
+              project: 'required',
+              sessionMode: 'overridable',
+              readOnly: true,
+              artifact: 'required',
+              worktree: 'task',
+              needsReviewableWork: true,
+              statusFlow: { from: ['in_review'], verdicts: { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested' } },
+            };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+      });
+
+      const seedDirect = (id = 'T-1', overrides: Record<string, unknown> = {}) => {
+        seed({ id, parentId: null, projectName: 'my-app', status: 'ready', ...overrides });
+      };
+
+      it('should reject delegating a direct change to roles without directStatusFlow with per-role messages', async () => {
+        seedDirect('T-1');
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'PRODUCT_OWNER') {
+            return { project: 'optional', sessionMode: 'overridable', artifact: 'required', asksUser: true, refines: 'business', statusFlow: { from: ['backlog'], verdicts: { READY: 'ready' } } };
+          }
+          if (role === 'CODE_REVIEWER') {
+            return { project: 'required', sessionMode: 'overridable', readOnly: true, artifact: 'required', worktree: 'task', needsReviewableWork: true, statusFlow: { from: ['in_review'], verdicts: { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested' } } };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="CODE_REVIEWER" summary="Review" artifact="T-1">Review T-1</delegate>',
+          'Switched to full.',
+        ];
+        const first = await useCase.execute(turnRequest());
+        expect(first.status).toBe('completed');
+        expect(stubAgentPort.promptCalls[1]).toContain('T-1 is a standalone direct-change task, so CODE_REVIEWER does not work on it. Move T-1 into a feature or create a separate review task.');
+
+        agentRegistry.getDelegationContract.mockImplementation((role: string): DelegationContract => {
+          if (role === 'CODE_REVIEWER') {
+            return { project: 'optional', sessionMode: 'overridable', artifact: 'required', asksUser: true, refines: 'business', statusFlow: { from: ['backlog'], verdicts: { READY: 'ready' } } };
+          }
+          return { project: 'optional', sessionMode: 'overridable', asksUser: true };
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="CODE_REVIEWER" summary="Refine" artifact="T-1">Refine T-1</delegate>',
+          'No refinement needed.',
+        ];
+        const second = await useCase.execute(turnRequest());
+        expect(second.status).toBe('completed');
+        expect(stubAgentPort.promptCalls[3]).toContain('T-1 is a standalone direct-change task and needs no business refinement. Delegate it directly to the developer, or move T-1 into a feature if it needs planning.');
+      });
+
+      it('should reject a direct change when project is not a repo, dirty, or not on default branch', async () => {
+        seedDirect('T-1');
+
+        projectGit.state = { kind: 'not_a_repo' };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Cannot run.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('is not a git repository');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Dirty.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[3]).toContain('has uncommitted changes');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: 'feat/x', defaultBranch: 'main', isOnDefaultBranch: false, dirty: false };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Wrong branch.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[5]).toContain('is on branch "feat/x" instead of its default branch "main"');
+
+        projectGit.state = { kind: 'ready', head: 'h1', branch: null, defaultBranch: null, isOnDefaultBranch: false, dirty: false };
+        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Fix" artifact="T-1">Fix T-1</delegate>', 'Detached.'];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[7]).toContain('is on detached HEAD instead of its default branch');
+      });
+
+      it('should reject two direct changes in the same project across conversations or with PARALLEL_DEVELOPERS', async () => {
+        parallelDevelopers = true;
+        seed(
+          { id: 'T-1', parentId: null, projectName: 'my-app', status: 'ready' },
+          { id: 'T-2', parentId: null, projectName: 'my-app', status: 'ready' },
+        );
+
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>\n<delegate role="DEVELOPER" summary="Two" artifact="T-2">Do T-2</delegate>',
+          'One at a time.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('only one agent that modifies files may work in a folder at a time');
+
+        let releaseOther!: () => void;
+        const otherPort = new StubAgentPort();
+        runtime.registerDelegation('conv-other', {
+          delegationId: 'd-other',
+          role: 'DEVELOPER',
+          roleName: 'Developer Agent',
+          agentInfo: { roleName: 'Developer Agent', agentName: 'stub' },
+          projectName: 'my-app',
+          artifactId: 'T-9',
+          summary: 'Busy',
+          taskSpec: 'Busy',
+          cwd: '/mock/workspace/my-app',
+          startedAt: Date.now(),
+          agentPort: otherPort,
+          turn: new ActiveTurn(otherPort),
+          control: new DelegationControl({ runId: 'd-other', summary: 'Busy', contextSince: '2026-01-01T00:00:00.000Z' }),
+          stop: async () => {
+            releaseOther?.();
+          },
+        });
+
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>',
+          'Busy in another conversation.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[3]).toContain('only one agent that modifies files may work in a folder at a time');
+      });
+
+      it('should run direct change in project folder without worktree, record commits, force INCOMPLETE if dirty, and allow re-delegation', async () => {
+        seedDirect('T-1');
+        taskFolders.repositories['my-app'] = ['.'];
+        projectGit.commitsByProject.set('my-app', ['c100', 'c200']);
+        delegateStubPort.mockResponses = ['DONE\nUpdated color.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Color" artifact="T-1">Change green to orange</delegate>',
+          'Done and in preview.',
+        ];
+
+        const result = await useCase.execute(turnRequest());
+
+        expect(result.status).toBe('completed');
+        expect(taskFolders.prepared).toEqual([]);
+        const task = await artifacts.get('conv-1', 'T-1');
+        expect(task?.status).toBe('done');
+        expect(task?.directCommits).toEqual(['c100', 'c200']);
+
+        seedDirect('T-2');
+        projectGit.commitsByProject.set('my-app', []);
+        const originalInspect = projectGit.inspect.bind(projectGit);
+        let dirtyAfter = true;
+        let inspectCount = 0;
+        rs.spyOn(projectGit, 'inspect').mockImplementation(async (project) => {
+          inspectCount++;
+          if (dirtyAfter && inspectCount >= 3) {
+            return { kind: 'ready', head: 'h1', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
+          }
+          return originalInspect(project);
+        });
+        delegateStubPort.mockResponses = ['DONE\nChanged.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Color" artifact="T-2">Change green to orange</delegate>',
+          'Uncommitted changes left.',
+        ];
+
+        await useCase.execute(turnRequest());
+        expect((await artifacts.get('conv-1', 'T-2'))?.status).toBe('in_progress');
+        expect((await artifacts.get('conv-1', 'T-2'))?.directClaim).not.toBeNull();
+        expect(stubAgentPort.promptCalls[3]).toContain('verdict="INCOMPLETE"');
+        expect(stubAgentPort.promptCalls[3]).toContain('Project "my-app" still has uncommitted changes, so the task is incomplete. Send the Developer back to finish or revert them, or undo the task.');
+
+        dirtyAfter = false;
+        projectGit.commitsByProject.set('my-app', ['c300']);
+        delegateStubPort.mockResponses = ['DONE\nCommitted.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Finish" artifact="T-2">Finish T-2</delegate>',
+          'Finished.',
+        ];
+        await useCase.execute(turnRequest());
+        const finishedT2 = await artifacts.get('conv-1', 'T-2');
+        expect(finishedT2?.status).toBe('done');
+        expect(finishedT2?.directClaim).toBeNull();
+        expect(finishedT2?.directCommits).toEqual(['c300']);
+      });
+
+      it('should resolve the flow of a run once, so a task folder appearing while it runs does not change it', async () => {
+        seedDirect('T-1');
+        projectGit.commitsByProject.set('my-app', ['c100']);
+        rs.spyOn(taskFolders, 'exists').mockImplementation(async () => delegateStubPort.promptCalls.length > 0);
+        delegateStubPort.mockResponses = ['DONE\nUpdated color.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="Color" artifact="T-1">Change green to orange</delegate>',
+          'Done and in preview.',
+        ];
+
+        await useCase.execute(turnRequest());
+
+        expect((await artifacts.get('conv-1', 'T-1'))?.status).toBe('done');
+      });
+
+      it('should handle follow-up run, restored run, and begin failure inside executeRun', async () => {
+        seedDirect('T-1');
+        projectGit.commitsByProject.set('my-app', ['c10']);
+        delegateStubPort.mockResponses = ['INCOMPLETE\nNeed more.', 'DONE\nFollow-up.'];
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="First" artifact="T-1">First</delegate>',
+          '<delegate role="DEVELOPER" summary="More" artifact="T-1">Follow-up</delegate>',
+          'All done.',
+        ];
+        const followUpTurn = await useCase.execute(turnRequest());
+        expect(followUpTurn.status).toBe('completed');
+        expect((await artifacts.get('conv-1', 'T-1'))?.directCommits).toEqual(['c10']);
+        expect((await artifacts.get('conv-1', 'T-1'))?.directClaim).toBeNull();
+
+        seedDirect('T-2', { status: 'in_progress', directClaim: { baseHead: 'persisted-base' } });
+        openWorkStore.saved = {
+          ...openWorkStore.saved,
+          'conv-1': [
+            {
+              id: 'w-direct',
+              role: 'DEVELOPER',
+              roleName: 'Developer Agent',
+              projectName: 'my-app',
+              artifactId: 'T-2',
+              summary: 'Resume',
+              taskSpec: 'Finish T-2',
+              cwd: '/mock/workspace/my-app',
+              round: 1,
+              root: false,
+            },
+          ],
+        };
+        await openWork.load();
+        projectGit.commitsByProject.set('my-app', ['c20']);
+        delegateStubPort.mockResponses = ['DONE\nResumed.'];
+        stubAgentPort.mockResponses = ['Resumed done.'];
+        const resumed = await useCase.resume('w-direct', turnRequest({ resumable: true }));
+        expect(resumed.status).toBe('completed');
+        expect((await artifacts.get('conv-1', 'T-2'))?.directCommits).toEqual(['c20']);
+
+        seedDirect('T-3');
+        let inspectCalls = 0;
+        const origInspect = projectGit.inspect.bind(projectGit);
+        rs.spyOn(projectGit, 'inspect').mockImplementation(async (project) => {
+          inspectCalls++;
+          if (inspectCalls === 2) {
+            return { kind: 'not_a_repo' };
+          }
+          return origInspect(project);
+        });
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="T3" artifact="T-3">Do T-3</delegate>',
+          'Repo gone.',
+        ];
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls.at(-1)).toContain('is not a git repository');
+      });
+
+      it('should not claim during validation when a sibling fails, and should run settle in finally on failure', async () => {
+        seedDirect('T-1');
+        seedDirect('T-2', { projectName: 'missing-app' });
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>\n<delegate role="DEVELOPER" summary="Two" artifact="T-2">Do T-2</delegate>',
+          'Fixed.',
+        ];
+
+        await useCase.execute(turnRequest());
+        expect(stubAgentPort.promptCalls[1]).toContain('does not exist');
+        expect((await artifacts.get('conv-1', 'T-1'))?.directClaim).toBeNull();
+
+        rs.spyOn(delegateStubPort, 'prompt').mockRejectedValueOnce(new Error('agent crashed'));
+        stubAgentPort.mockResponses = [
+          '<delegate role="DEVELOPER" summary="One" artifact="T-1">Do T-1</delegate>',
+          'Failed.',
+        ];
+        await useCase.execute(turnRequest());
+        expect((await artifacts.get('conv-1', 'T-1'))?.status).toBe('in_progress');
+        expect((await artifacts.get('conv-1', 'T-1'))?.directClaim).not.toBeNull();
+      });
     });
   });
 });

@@ -16,6 +16,8 @@ export function buildArtifact({ projectName, projectNames, ...overrides }: Parti
     refinement: { business: 'done', design: 'done', technical: 'done' },
     assignee: null,
     branch: null,
+    directClaim: null,
+    directCommits: [],
     pullRequests: [],
     sections: {},
     history: [],

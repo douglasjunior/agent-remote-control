@@ -39,23 +39,27 @@ describe('product-owner.prompt', () => {
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('The single exception is a technical choice that changes the behavior the end user sees');
   });
 
-  it('should ask on invented rules, documentation conflicts and divergences between system and documentation', () => {
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('**No invented business rule.**');
+  it('should read a templated project skeleton before judging what exists', () => {
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('A project created from a template already holds a working app skeleton; read its `AGENTS.md` and code before judging what exists.');
+  });
+
+  it('should record explicit assumptions, documentation conflicts and divergences between system and documentation', () => {
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('**Explicit assumptions, never silent guesses.**');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('**Conflict with existing documentation.**');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('record it in `pending_decisions` as a divergence to fix');
   });
 
-  it('should interview over the frontier of business decisions, looking up facts and recommending with a business reason', () => {
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('keep investigating and asking until no open decision is left, nothing was assumed without the user and the checklist below closes');
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Before the first round, map the open business decisions and which ones depend on others');
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Each round asks every decision whose prerequisites are settled, all at once');
+  it('should ask at most one round of 3 to 5 questions, looking up facts and recording assumptions for the rest', () => {
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('at most one round of 3 to 5 questions — only the ones whose answer changes what gets built');
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('For every other detail, assume the recommended option and record it explicitly as an assumption the user can change later');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('how the product works today is a fact to find, never a question');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('the business reason for the option you recommend: what changes for the end user or the business');
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).not.toContain('no limit on rounds');
   });
 
-  it('should have the user confirm the summary of the decisions before writing the board', () => {
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('When every item holds, send one last short round');
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Write the board after the confirmation, or right away when the user insisted on consolidating as it is.');
+  it('should write the board directly after the round without a separate confirmation round', () => {
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Write the board directly after the user answers your round, or right away when no questions were needed.');
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).not.toContain('send one last short round');
   });
 
   it('should keep the board and the files apart', () => {
@@ -63,7 +67,7 @@ describe('product-owner.prompt', () => {
   });
 
   it('should keep open questions as a last resort and check the board before writing to it', () => {
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('"Open questions" is a last resort');
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('`open_questions` is a last resort');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Every entry in `open_questions` has the user explicitly saying they do not know it');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('### Before Writing to the Board');
   });
@@ -90,15 +94,11 @@ describe('product-owner.prompt', () => {
       expect(PRODUCT_OWNER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
     });
 
-    it('should carry the interview rule, the technical boundary and the deliverable', () => {
-      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('every question is a `<question>` tag');
+    it('should carry the one-round limit, recorded assumptions, technical boundary and deliverable', () => {
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('at most one round of 3 to 5 `<question>` tags');
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('assume the recommended option and record it as an assumption the user can change later');
       expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('recorded in `pending_decisions`, neither asked nor decided');
       expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('`business_refinement="done"`');
-    });
-
-    it('should carry the frontier per round and the confirmed summary', () => {
-      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('Each round asks the whole frontier');
-      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('the user confirms the summary of the decisions in one last `<question>`');
     });
   });
 
@@ -109,8 +109,8 @@ describe('product-owner.prompt', () => {
     it('should keep every passage that does not depend on the interface', () => {
       expect(prompt).toContain('### Hunt for What Was Not Said');
       expect(prompt).toContain('### Before Writing to the Board');
-      expect(prompt).toContain('Each round asks every decision whose prerequisites are settled, all at once');
-      expect(prompt).toContain('When every item holds, send one last short round');
+      expect(prompt).toContain('at most one round of 3 to 5 questions');
+      expect(prompt).toContain('Write the board directly after the user answers your round');
       expect(prompt).toContain(buildArtifactProtocolBrief(PRODUCT_OWNER_ARTIFACT_ACCESS, 'tools'));
       expect(prompt).toContain(USER_QUESTIONS_BRIEF);
     });
@@ -122,9 +122,9 @@ describe('product-owner.prompt', () => {
       expect(prompt).not.toContain('<artifact_');
     });
 
-    it('should keep the interview rules in the re-entry note and name the tools', () => {
-      expect(note).toContain('every question is a `<question>` tag');
-      expect(note).toContain('Each round asks the whole frontier');
+    it('should keep the one-round rule in the re-entry note and name the tools', () => {
+      expect(note).toContain('at most one round of 3 to 5 `<question>` tags');
+      expect(note).toContain('record it as an assumption the user can change later');
       expect(note).toContain('the tools of the `arc` MCP server');
     });
   });

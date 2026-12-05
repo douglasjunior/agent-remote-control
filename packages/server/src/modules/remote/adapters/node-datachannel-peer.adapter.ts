@@ -10,12 +10,17 @@ const RELAY_TYPES = { udp: 'TurnUdp', tcp: 'TurnTcp' } as const;
 
 class NodeDataChannelChannel implements IRemoteChannel {
   private readonly messageListeners = new Set<(text: string) => void>();
+  private readonly binaryListeners = new Set<(bytes: Uint8Array) => void>();
   private readonly closeListeners = new Set<() => void>();
 
   constructor(private readonly channel: DataChannel) {
     channel.onMessage((message) => {
-      const text = typeof message === 'string' ? message : Buffer.from(message as ArrayBuffer).toString('utf8');
-      this.messageListeners.forEach(listener => listener(text));
+      if (typeof message === 'string') {
+        this.messageListeners.forEach(listener => listener(message));
+        return;
+      }
+      const bytes = new Uint8Array(message instanceof ArrayBuffer ? message : message.buffer.slice(message.byteOffset, message.byteOffset + message.byteLength));
+      this.binaryListeners.forEach(listener => listener(bytes));
     });
     channel.onClosed(() => this.closeListeners.forEach(listener => listener()));
   }
@@ -28,6 +33,17 @@ class NodeDataChannelChannel implements IRemoteChannel {
     if (this.channel.isOpen()) {
       this.channel.sendMessage(text);
     }
+  }
+
+  sendBinary(bytes: Uint8Array): void {
+    if (this.channel.isOpen()) {
+      this.channel.sendMessageBinary(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    }
+  }
+
+  onBinary(listener: (bytes: Uint8Array) => void): () => void {
+    this.binaryListeners.add(listener);
+    return () => this.binaryListeners.delete(listener);
   }
 
   onMessage(listener: (text: string) => void): () => void {
@@ -68,6 +84,11 @@ class NodeDataChannelPeer implements IRemotePeer {
 
   addCandidate(candidate: string, mid: string): void {
     this.peer.addRemoteCandidate(candidate, mid);
+  }
+
+  isRelayed(): boolean | undefined {
+    const pair = this.peer.getSelectedCandidatePair();
+    return pair === null ? undefined : pair.local.type === 'relay' || pair.remote.type === 'relay';
   }
 
   onAnswer(listener: (sdp: string) => void): void {

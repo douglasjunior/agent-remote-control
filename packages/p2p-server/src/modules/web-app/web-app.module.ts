@@ -7,9 +7,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
+import { previewOrigin } from './preview-config.js';
+
 
 /** Routes the server answers itself; every other GET falls back to the web app's `index.html`. */
-const SERVER_ROUTES = ['/health', SIGNALING_HOST_PATH, SIGNALING_CLIENT_PATH];
+const SERVER_ROUTES = ['/health', '/preview-config', SIGNALING_HOST_PATH, SIGNALING_CLIENT_PATH];
+/** The push service worker registers with a scope under `/push/`, wider than the folder its script sits in. */
+const PUSH_WORKER_FILE = 'push-sw.js';
+const PUSH_WORKER_SCOPE = '/push/';
 const PERMISSIONS_POLICY = 'camera=(), geolocation=(), microphone=(self), payment=(), usb=()';
 
 function webDirectory(): string | undefined {
@@ -49,6 +54,10 @@ function inlineScriptHashes(directory: string | undefined): string[] {
                   if (basename(path) === 'index.html') {
                     response.setHeader('Cache-Control', 'no-store');
                   }
+                  if (basename(path) === PUSH_WORKER_FILE) {
+                    response.setHeader('Service-Worker-Allowed', PUSH_WORKER_SCOPE);
+                    response.setHeader('Cache-Control', 'no-cache');
+                  }
                 },
               },
             },
@@ -60,6 +69,7 @@ function inlineScriptHashes(directory: string | undefined): string[] {
 })
 export class WebAppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
+    const origin = previewOrigin();
     const headers = helmet({
       contentSecurityPolicy: {
         useDefaults: false,
@@ -70,9 +80,12 @@ export class WebAppModule implements NestModule {
           imgSrc: ['\'self\'', 'data:', 'blob:'],
           mediaSrc: ['\'self\'', 'blob:'],
           fontSrc: ['\'self\'', 'data:'],
+          manifestSrc: ['\'self\''],
+          workerSrc: ['\'self\''],
           connectSrc: ['\'self\''],
           objectSrc: ['\'none\''],
           baseUri: ['\'none\''],
+          frameSrc: origin ? [origin] : ['\'none\''],
           formAction: ['\'none\''],
           frameAncestors: ['\'none\''],
         },

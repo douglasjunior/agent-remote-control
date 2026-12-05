@@ -50,7 +50,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
   const navigate = useNavigate();
   const names = useRef(new Map<string, string>());
   const shown = useRef(new Set<string>());
-  const openLogins = useRef<() => void>(() => undefined);
+  const openLogins = useRef<(() => void) | undefined>(undefined);
   const auth = useAgentAuthStatus((agentId) => {
     toast.success(`${names.current.get(agentId) ?? agentId} is logged in`, {
       id: toastId(agentId),
@@ -125,7 +125,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
                 </Button>
               </span>
             ),
-            action: { label: 'Enter code', onClick: keepToast(() => openLogins.current()) },
+            action: { label: 'Enter code', onClick: keepToast(() => openLogins.current?.()) },
           });
           break;
         case 'failed':

@@ -14,6 +14,7 @@ describe('settings', () => {
     ['STT_LANGUAGE', 'auto', 'auto'],
     ['STT_MODEL', 'large-v3-turbo-q5_0', 'large-v3-turbo-q5_0'],
     ['QUESTION_TIMEOUT_MS', 0, 0],
+    ['PREVIEW_IDLE_TIMEOUT_MS', 0, 0],
     ['SESSION_IDLE_TIMEOUT_MS', 2_147_483_647, 2_147_483_647],
   ] as const)('should accept %s = %j', (key, value, parsed) => {
     expect(SETTING_SCHEMAS[key].parse(value)).toEqual(parsed);

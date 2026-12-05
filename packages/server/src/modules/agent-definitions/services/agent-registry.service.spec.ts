@@ -242,7 +242,7 @@ describe('AgentRegistryService', () => {
 
       expect(service.getReentryNote('developer', 'tags')).toBe(noteUpper);
       expect(noteUpper).toContain('as the Developer Agent');
-      expect(noteUpper).toContain('DONE or INCOMPLETE');
+      expect(noteUpper).toContain('DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
     });
 
     it('should build the note for the interface of the session', () => {
@@ -328,6 +328,17 @@ describe('AgentRegistryService', () => {
       expect(found?.name).toBe('Custom Developer');
       expect(service.getSystemPrompt('DEVELOPER', 'tags')).toBe('Overridden prompt');
       expect(service.getReentryNote('DEVELOPER', 'tags')).toBe('Overridden re-entry note');
+    });
+  });
+
+  describe('getProjectAccess', () => {
+    it('should return project permissions for known roles and empty access for unknown roles', () => {
+      expect(service.getProjectAccess('CEO')).toEqual({ create: true, setCommands: true, showPreview: true });
+      expect(service.getProjectAccess('GIT_OPS')).toEqual({ create: true, setCommands: true });
+      expect(service.getProjectAccess('DEVELOPER')).toEqual({ setCommands: true });
+      expect(service.getProjectAccess('IT_SUPPORT')).toEqual({ setCommands: true });
+      expect(service.getProjectAccess('CODE_REVIEWER')).toEqual({});
+      expect(service.getProjectAccess('UNKNOWN')).toEqual({});
     });
   });
 });

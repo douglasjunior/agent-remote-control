@@ -2,20 +2,31 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
+import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
+import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
+import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { AgentToolRequestService } from '../services/agent-tool-request.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
+import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { createServedToolSessions, credentialOf } from '../testing/agent-tool-sessions.fixture.js';
+import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
 import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunAgentToolUseCase } from './run-agent-tool.use-case.js';
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 const CONVERSATION = 'c1';
@@ -28,15 +39,33 @@ function setup() {
       buildArtifact({ id: 'F-1', type: 'feature', title: 'Checkout' }),
       buildArtifact({ id: 'T-1', title: 'API', parentId: 'F-1', assignee: held }),
       buildArtifact({ id: 'T-2', title: 'Cart', parentId: 'F-1', status: 'done' }),
-      buildArtifact({ id: 'T-3', title: 'Docs' }),
+      buildArtifact({ id: 'T-3', title: 'Docs', parentId: 'F-1' }),
     ],
   });
   const skills = new StubAgentSkillsPort();
   skills.skills = { DEVELOPER: [{ name: 'git-flow', description: 'Branches.', content: 'Branch from main.' }] };
   skills.listing = [{ name: 'git-flow', description: 'Branches.', roles: ['DEVELOPER'], builtIn: true }];
   skills.writers = ['CEO'];
-  const requests = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService());
+  const workspace = new StubWorkspacePort(['my-app']);
+  const projectSettings = new StubProjectSettingsPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
+  const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
+  const projectGit = new StubProjectGitPort();
+  const requests = new RunAgentRequestsUseCase(
+    artifacts.service,
+    new AgentRegistryService(),
+    new ArtifactPromptFormatterService(),
+    skills,
+    new AgentRequestParserService(),
+    projects,
+    projectSettings,
+    workspace,
+    previewKit.show,
+    new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
+    new TaskFlowService(new StubTaskFoldersPort()),
+  );
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
     const port = new StubAgentPort();
@@ -99,7 +128,7 @@ describe('RunAgentToolUseCase', () => {
     ['another task than the delegated one', developer, 'artifact_update', { id: 'T-2', branch: 'x' }, '<artifact_update id="T-2" branch="x"/>', true],
     ['a task another agent holds', as('CEO'), 'artifact_update', { id: 'T-1', title: 'New' }, '<artifact_update id="T-1" title="New"/>', true],
     ['the frozen status', as('CEO'), 'artifact_update', { id: 'T-3', status: 'frozen' }, '<artifact_update id="T-3" status="frozen"/>', true],
-    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], parent: 'none', technical_refinement: 'pending' }, '<artifact_update id="T-3" status="blocked" depends_on="none" parent="none" technical_refinement="pending"/>', false],
+    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], technical_refinement: 'pending' }, '<artifact_update id="T-3" status="blocked" depends_on="none" technical_refinement="pending"/>', false],
     ['a comment', reviewer, 'artifact_comment', { id: 't-1', text: ' Looks fine. ' }, '<artifact_comment id="T-1">Looks fine.</artifact_comment>', false],
     ['a comment on an unknown artifact', reviewer, 'artifact_comment', { id: 'T-9', text: 'x' }, '<artifact_comment id="T-9">x</artifact_comment>', true],
     ['a skill of the role', developer, 'skill_read', { names: ['git-flow'] }, '<skill_read name="git-flow"/>', false],
@@ -219,5 +248,69 @@ describe('RunAgentToolUseCase', () => {
     expect(logs).toContain('[Agent Tool Call] Conversation=c1, Role=DEVELOPER, Tool=artifact_update, Failed=true');
     expect(warn).toHaveBeenCalledWith('[Agent Request Failed] Role=DEVELOPER, Request=update, Id=T-9, Reason="Unknown artifact "T-9"."');
     rs.restoreAllMocks();
+  });
+
+  it('should run project_create and project_set_commands tools', async () => {
+    const { useCase, open } = setup();
+    const { credential: ceo } = open({ role: 'CEO', roleName: 'CEO', conversationId: CONVERSATION });
+    const { credential: gitOps } = open({ role: 'GIT_OPS', roleName: 'Git Ops Agent', conversationId: CONVERSATION });
+
+    await expect(useCase.execute(ceo, 'project_create', { name: 'New Shop' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('Created project "new-shop" from template "web-app". Working Vite, React 19'),
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'project_create', { name: 'Another', template: 'web-app' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('Created project "another" from template "web-app".'),
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'project_create', { name: 'Bad', template: 'blog' })).resolves.toEqual({
+      status: 'done',
+      text: 'Unknown template "blog". Use one of: web-app. (in project_create)',
+      isError: true,
+    });
+    await expect(useCase.execute(gitOps, 'project_set_commands', {
+      project: 'my-app',
+      setup_command: 'pnpm install',
+      dev_command: 'pnpm dev -- --port {port}',
+      build_command: 'none',
+      output_dir: 'dist',
+      working_dir: 'apps/web',
+    })).resolves.toEqual({
+      status: 'done',
+      text: 'Recorded commands for project "my-app".',
+      isError: false,
+    });
+    await expect(useCase.execute(gitOps, 'project_set_commands', { project: 'my-app' })).resolves.toEqual({
+      status: 'done',
+      text: 'Provide at least one command or folder to record.',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', {})).resolves.toEqual({
+      status: 'done',
+      text: 'Pass either project or task, not both. (in preview_show)',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('has no dev command recorded'),
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'preview_show', { task: 't-99' })).resolves.toEqual({
+      status: 'done',
+      text: 'Unknown task "T-99"',
+      isError: true,
+    });
+    await expect(useCase.execute(ceo, 'artifact_create', { type: 'task', title: 'Color tweak', project: 'my-app' })).resolves.toEqual({
+      status: 'done',
+      text: expect.stringContaining('Created task T-4 "Color tweak"'),
+      isError: false,
+    });
+    await expect(useCase.execute(ceo, 'task_undo', { task: 'T-4' })).resolves.toEqual({
+      status: 'done',
+      text: 'T-4 has nothing to undo.',
+      isError: true,
+    });
   });
 });

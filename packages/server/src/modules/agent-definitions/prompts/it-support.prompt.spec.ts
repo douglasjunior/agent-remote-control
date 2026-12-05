@@ -3,10 +3,11 @@ import { describe, expect, it } from '@rstest/core';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
-import { buildItSupportReentryNote, IT_SUPPORT_SYSTEM_PROMPT } from './it-support.prompt.js';
+import { buildItSupportReentryNote, buildItSupportSystemPrompt } from './it-support.prompt.js';
 import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
+const IT_SUPPORT_SYSTEM_PROMPT = buildItSupportSystemPrompt('tags');
 const IT_SUPPORT_REENTRY_NOTE = buildItSupportReentryNote('tags');
 
 describe('it-support.prompt', () => {
@@ -47,9 +48,11 @@ describe('it-support.prompt', () => {
   });
 
   describe('on the tools interface', () => {
-    it('should name the tools in the re-entry note and keep the approval rule', () => {
+    it('should name the tools in the system prompt and re-entry note', () => {
+      const prompt = buildItSupportSystemPrompt('tools');
       const note = buildItSupportReentryNote('tools');
 
+      expect(prompt).toContain('`project_set_commands`');
       expect(note).toContain('the tools of the `arc` MCP server');
       expect(note).toContain('read them again with `skill_read` and the `role-guide` skill');
       expect(note).toContain('change nothing on the machine until the user approves your plan');

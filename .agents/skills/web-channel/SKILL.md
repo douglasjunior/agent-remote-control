@@ -125,6 +125,7 @@ Each area has a reference with the exact commands, events, limits and edge cases
 - **Questions**: `question.answer` with an option or a text (with attachments), the server closing questions
   (`closed: true`), and restoring questions and interrupted work after a restart (`work.resume`,
   `conversation.interrupted`). Read [references/questions.md](references/questions.md).
+- **Projects and previews**: `project.create` (`WebProjectsService`), which makes a project from a template and replies with `project.result` while `WebProjectsService` broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification (the `projects` skill); and `preview.open` (the server starts a set-up preview that is stopped), `preview.retry`, `preview.rebuild`, `preview.targets` (answered on request and broadcast whenever a task folder is created or released, from `ITaskFoldersChangeNotifierPort`), `preview.ticket` (`{ project, task?, host }`, the proxy answering only that hostname), `preview.focus` and `preview.reload` broadcasts, which run the dev server (with an authenticated reverse proxy) or the build of a project or of one of its task folders (the `preview` skill).
 - **Board**: the `artifacts.*`/`artifact.*` commands over `IArtifactsPort` acting as the web user, the
   `artifact.result` answers, the `artifact.updated`/`artifact.deleted` broadcasts and `projects.list`. Read
   [references/board.md](references/board.md).
@@ -134,9 +135,13 @@ Each area has a reference with the exact commands, events, limits and edge cases
   `profiles.set`, `squads.list`, `squads.save`, `squads.delete`, `squads.apply`), the cached `quota.get` and `auth.status` queries that answer `quota.failed`/`auth.status.failed`
   (never `error`), and the CLI login (`auth.login`, `auth.input`, `auth.cancel`) broadcast to every connection.
   Read [references/agents.md](references/agents.md).
+- **Pending questions**: `questions.pending` answers the requester with `questions.pending { questions }`, every open
+  question of every conversation (`ListPendingQuestionsUseCase` over `WebConversationEventsService.pendingQuestions()`
+  and the conversation titles), the oldest first. The hosts home of the web app gathers them across hosts.
 - **Settings**: `settings.get`, `settings.set`, `settings.reset` over the runtime settings and the user language,
-  the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
+  the `remote.link.get` query, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
   `{ set }`. Read [references/settings.md](references/settings.md).
+- **Push**: `push.key`, `push.subscribe` and `push.unsubscribe` through `WebPushService`, answered with `push.key` and `push.result`; `subscribe` is logged by type only (the subscription holds the device's keys). Read the [push-notifications](../push-notifications/SKILL.md) skill.
 - **Composer**: `prompts.history`, the per-connection `files.search` session for `@` mentions and the framed
   `upload.*` protocol into `.arc-uploads/<conversationId>/`. Read [references/composer-commands.md](references/composer-commands.md).
 

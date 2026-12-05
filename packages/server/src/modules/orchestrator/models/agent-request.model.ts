@@ -1,3 +1,5 @@
+import type { ProjectTemplateId } from '@agent-remote-control/protocol/project';
+
 import type {
   ArtifactRefinement,
   ArtifactStatus,
@@ -62,6 +64,25 @@ export type AgentRequest =
     readonly description: string;
     readonly roles: readonly string[];
     readonly content: string;
+  }
+  | { readonly kind: 'project_create'; readonly name: string; readonly template: ProjectTemplateId }
+  | {
+    readonly kind: 'project_set_commands';
+    readonly project: string;
+    readonly setupCommand?: string | null;
+    readonly devCommand?: string | null;
+    readonly buildCommand?: string | null;
+    readonly outputDir?: string | null;
+    readonly workingDir?: string | null;
+  }
+  | {
+    readonly kind: 'preview_show';
+    readonly project?: string;
+    readonly task?: string;
+  }
+  | {
+    readonly kind: 'task_undo';
+    readonly task: string;
   }
   /** A tag that could not be read; its reason goes back to the agent among the results. */
   | { readonly kind: 'invalid'; readonly tag: string; readonly reason: string };

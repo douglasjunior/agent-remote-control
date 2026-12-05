@@ -1,5 +1,7 @@
 export const ARTIFACT_TYPES = ['feature', 'task'] as const;
 
+export const SYSTEM_ACTOR = { kind: 'system' } as const;
+
 export const ARTIFACT_STATUSES = [
   'backlog',
   'ready',

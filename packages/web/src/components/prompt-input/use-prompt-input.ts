@@ -75,11 +75,6 @@ export function usePromptInput({ conversationId, initialText = '', disabled = fa
     }
   };
 
-  const reset = () => {
-    recorder.cancel();
-    clear();
-  };
-
   const focus = useCallback(() => fieldRef.current?.focus(), []);
 
   const attachRecording = async () => {
@@ -113,7 +108,6 @@ export function usePromptInput({ conversationId, initialText = '', disabled = fa
     disabled,
     canSubmit,
     submit,
-    reset,
     attachRecording,
     onKeyDown,
     position: history.position,

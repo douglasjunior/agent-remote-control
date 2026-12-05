@@ -8,7 +8,7 @@ export const INTERACTION_STATES_SKILL: AgentSkillDefinition = {
   roles: ['UX_DESIGNER', 'DEVELOPER'],
   buildContent: () => `# Interaction States
 
-Every screen that shows data or takes input has more states than its happy path. Design each one, make it reachable in the prototype, and list it in the design record. A state nobody designed is the one users meet first.
+Every screen that shows data or takes input has more states than its happy path. Design each one and specify it in the design record. A state nobody designed is the one users meet first.
 
 ## The State Inventory
 For every screen and component that shows data, answer: what does it look like when it is empty (first use, and no results for a filter), loading (first load, and refreshing), failed (the whole screen, and one part of it), partially loaded or partially failed, full of data (long names, many items, large numbers), and not allowed (no permission, plan limit, read-only)? Plus, for anything the user changes: in progress, succeeded, failed, and undoable.

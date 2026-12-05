@@ -62,6 +62,10 @@ export type ArtifactHistoryEvent = {
 
 export type ArtifactSections = Partial<Readonly<Record<ArtifactSection, string>>>;
 
+export type DirectClaim = {
+  readonly baseHead: string;
+};
+
 export type Artifact = {
   readonly id: string;
   readonly type: ArtifactType;
@@ -76,6 +80,8 @@ export type Artifact = {
   readonly refinement: ArtifactRefinement;
   readonly assignee: ArtifactAssignee | null;
   readonly branch: string | null;
+  readonly directClaim: DirectClaim | null;
+  readonly directCommits: readonly string[];
   readonly pullRequests: readonly PullRequestLink[];
   readonly sections: ArtifactSections;
   readonly history: readonly ArtifactHistoryEvent[];
@@ -134,6 +140,8 @@ export type ArtifactChanges = {
   readonly sections?: readonly SectionChange[];
   readonly refinement?: Partial<ArtifactRefinement>;
   readonly branch?: string | null;
+  readonly directClaim?: DirectClaim | null;
+  readonly directCommits?: readonly string[];
   /** Added, or updated when a link with the same URL exists. */
   readonly pullRequests?: readonly PullRequestInput[];
   /** Why the change was made, kept in the history. */

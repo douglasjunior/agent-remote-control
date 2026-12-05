@@ -23,6 +23,7 @@ export const HUB_WIDE_QUERY = '(min-width: 1024px)';
 
 const KEY_SECTIONS: Readonly<Record<string, ServerSectionId>> = {
   USER_LANGUAGE: 'general',
+  PUSH_ENABLED: 'general',
 };
 
 const GROUP_SECTIONS: Readonly<Record<string, ServerSectionId>> = {

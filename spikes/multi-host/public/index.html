@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>multi-host spike</title>
+  </head>
+  <body>
+    <pre id="log"></pre>
+    <script type="module">
+      const MB = 1024 * 1024;
+      const KB = 1024;
+      const logEl = document.getElementById('log');
+      const log = (...args) => {
+        const line = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+        logEl.textContent += `${line}\n`;
+      };
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const round = (n) => Math.round(n * 100) / 100;
+
+      function summarize(samples) {
+        const s = [...samples].sort((a, b) => a - b);
+        const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+        const mean = s.reduce((a, b) => a + b, 0) / s.length;
+        return {
+          n: s.length,
+          min: round(s[0]),
+          median: round(q(0.5)),
+          p95: round(q(0.95)),
+          max: round(s[s.length - 1]),
+          mean: round(mean),
+        };
+      }
+
+      function waitForIceComplete(pc) {
+        if (pc.iceGatheringState === 'complete') return Promise.resolve();
+        return new Promise((resolve) => {
+          pc.addEventListener('icegatheringstatechange', () => {
+            if (pc.iceGatheringState === 'complete') resolve();
+          });
+        });
+      }
+
+      function waitForOpen(ch) {
+        if (ch.readyState === 'open') return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          ch.addEventListener('open', resolve, { once: true });
+          ch.addEventListener('error', reject, { once: true });
+        });
+      }
+
+      function waitForLow(ch) {
+        return new Promise((resolve) => ch.addEventListener('bufferedamountlow', resolve, { once: true }));
+      }
+
+      async function fetchJson(url) {
+        return (await fetch(url)).json();
+      }
+
+      class Link {
+        constructor(name, port) {
+          this.name = name;
+          this.port = port;
+          this.seq = 0;
+          this.pending = new Map();
+          this.negotiations = 0;
+          this.connectionStates = [];
+          this.down = null;
+          this.upResolve = null;
+        }
+
+        async connect() {
+          const t0 = performance.now();
+          this.pc = new RTCPeerConnection({ iceServers: [] });
+          this.pc.addEventListener('negotiationneeded', () => {
+            this.negotiations += 1;
+          });
+          this.pc.addEventListener('connectionstatechange', () => {
+            this.connectionStates.push(this.pc.connectionState);
+          });
+          this.arc = this.pc.createDataChannel('arc');
+          await this.pc.setLocalDescription(await this.pc.createOffer());
+          await waitForIceComplete(this.pc);
+          const res = await fetch(`http://localhost:${this.port}/offer`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ type: 'offer', sdp: this.pc.localDescription.sdp }),
+          });
+          if (!res.ok) throw new Error(`${this.name}: offer rejected ${res.status}`);
+          await this.pc.setRemoteDescription(await res.json());
+          await waitForOpen(this.arc);
+          this.connectMs = round(performance.now() - t0);
+          this.arc.addEventListener('message', (e) => this.onArc(e.data));
+        }
+
+        onArc(msg) {
+          if (typeof msg !== 'string' || !msg.startsWith('pong:')) return;
+          const waiter = this.pending.get(msg.slice(5));
+          if (waiter) waiter(performance.now());
+        }
+
+        ping(timeoutMs = 5000) {
+          const id = String(++this.seq);
+          const t0 = performance.now();
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              this.pending.delete(id);
+              reject(new Error(`${this.name} ping ${id} timed out`));
+            }, timeoutMs);
+            this.pending.set(id, (t1) => {
+              clearTimeout(timer);
+              this.pending.delete(id);
+              resolve(t1 - t0);
+            });
+            this.arc.send(`ping:${id}`);
+          });
+        }
+
+        async openPreview() {
+          this.preview = this.pc.createDataChannel('arc-preview');
+          this.preview.binaryType = 'arraybuffer';
+          this.preview.addEventListener('message', (e) => this.onPreview(e.data));
+          await waitForOpen(this.preview);
+        }
+
+        onPreview(data) {
+          if (typeof data !== 'string') {
+            if (this.down) this.down.bytes += data.byteLength;
+            return;
+          }
+          if (data.startsWith('down-begin:')) {
+            this.down.t0 = performance.now();
+          } else if (data.startsWith('down-end:')) {
+            const d = this.down;
+            this.down = null;
+            d.resolve({
+              bytes: d.bytes,
+              ms: performance.now() - d.t0,
+              hostMs: Number(data.split(':')[1]),
+              hostFalseReturns: Number(data.split(':')[2]),
+            });
+          } else if (data.startsWith('up-result:')) {
+            this.upResolve(JSON.parse(data.slice('up-result:'.length)));
+          }
+        }
+
+        downloadFrom(chunkSize, totalBytes) {
+          return new Promise((resolve) => {
+            this.down = { bytes: 0, t0: 0, resolve };
+            this.preview.send(`down-request:${chunkSize}:${totalBytes}`);
+          });
+        }
+
+        async upload(totalBytes, chunkSize) {
+          const ch = this.preview;
+          const chunk = new Uint8Array(chunkSize).fill(0xcd);
+          ch.bufferedAmountLowThreshold = 256 * KB;
+          const hostResult = new Promise((resolve) => {
+            this.upResolve = resolve;
+          });
+          const t0 = performance.now();
+          ch.send('up-begin');
+          let sent = 0;
+          while (sent < totalBytes) {
+            if (ch.bufferedAmount > MB) {
+              await waitForLow(ch);
+              continue;
+            }
+            ch.send(chunk);
+            sent += chunkSize;
+          }
+          ch.send('up-end');
+          const host = await hostResult;
+          return { bytes: host.bytes, messages: host.messages, ms: round(performance.now() - t0), hostMs: round(host.ms) };
+        }
+      }
+
+      function throughput(bytes, ms) {
+        return round(bytes / MB / (ms / 1000));
+      }
+
+      async function pingDuringDownload(link, chunkSize, totalBytes) {
+        let running = true;
+        const samples = [];
+        const download = link.downloadFrom(chunkSize, totalBytes).then((r) => {
+          running = false;
+          return r;
+        });
+        while (running) {
+          samples.push(await link.ping());
+          await sleep(20);
+        }
+        return { download: await download, pingRttMs: summarize(samples) };
+      }
+
+      async function pingIdle(link, count) {
+        const samples = [];
+        for (let i = 0; i < count; i++) {
+          samples.push(await link.ping());
+          await sleep(20);
+        }
+        return summarize(samples);
+      }
+
+      async function isolation(crashed, survivor) {
+        await fetch(`http://localhost:${crashed.port}/crash`, { method: 'POST' }).catch(() => {});
+        const crashAt = performance.now();
+        const survivorSamples = [];
+        let survivorFailures = 0;
+        let crashedDetectedMs = null;
+        while (performance.now() - crashAt < 60000) {
+          try {
+            survivorSamples.push(await survivor.ping());
+          } catch {
+            survivorFailures += 1;
+          }
+          const down = ['failed', 'disconnected', 'closed'].includes(crashed.pc.connectionState);
+          if (down && crashedDetectedMs === null) crashedDetectedMs = round(performance.now() - crashAt);
+          if (crashedDetectedMs !== null && survivorSamples.length >= 100) break;
+          await sleep(100);
+        }
+        let crashedPingError = null;
+        try {
+          await crashed.ping(2000);
+        } catch (err) {
+          crashedPingError = err.message;
+        }
+        return {
+          crashedConnectionStateAtEnd: crashed.pc.connectionState,
+          crashedConnectionStates: crashed.connectionStates,
+          crashedDetectedAfterMs: crashedDetectedMs,
+          crashedPingError,
+          survivorConnectionState: survivor.pc.connectionState,
+          survivorPingRttMs: summarize(survivorSamples),
+          survivorPingFailures: survivorFailures,
+        };
+      }
+
+      async function main() {
+        const A = new Link('A', 4321);
+        const B = new Link('B', 4322);
+        const R = { browser: navigator.userAgent };
+
+        // Task 1: two host connections from one page, pings concurrent.
+        await Promise.all([A.connect(), B.connect()]);
+        R.connectMs = { A: A.connectMs, B: B.connectMs };
+        R.maxMessageSize = { A: A.pc.sctp.maxMessageSize, B: B.pc.sctp.maxMessageSize };
+        const concurrent = { A: [], B: [] };
+        for (let i = 0; i < 50; i++) {
+          const [rttA, rttB] = await Promise.all([A.ping(), B.ping()]);
+          concurrent.A.push(rttA);
+          concurrent.B.push(rttB);
+          await sleep(20);
+        }
+        R.task1 = { A: summarize(concurrent.A), B: summarize(concurrent.B) };
+        log('task1', R.task1);
+
+        // Task 2: second channel on the same connection, no renegotiation.
+        R.negotiationsBeforePreview = { A: A.negotiations, B: B.negotiations };
+        await Promise.all([A.openPreview(), B.openPreview()]);
+        R.negotiationsAfterPreview = { A: A.negotiations, B: B.negotiations };
+        R.previewBinaryType = { A: A.preview.binaryType, B: B.preview.binaryType };
+        R.hostStatsAfterPreview = {
+          A: await fetchJson(`http://localhost:${A.port}/stats`),
+          B: await fetchJson(`http://localhost:${B.port}/stats`),
+        };
+        log('task2', R.hostStatsAfterPreview);
+
+        // Task 3: throughput on host A.
+        R.throughputDown = {};
+        for (const chunk of [16 * KB, 64 * KB, 256 * KB]) {
+          const r = await A.downloadFrom(chunk, 50 * MB);
+          R.throughputDown[`${chunk / KB}KB`] = {
+            bytes: r.bytes,
+            ms: round(r.ms),
+            mbPerSec: throughput(r.bytes, r.ms),
+            hostMs: round(r.hostMs),
+            hostMbPerSec: throughput(r.bytes, r.hostMs),
+            hostFalseReturns: r.hostFalseReturns,
+          };
+          log('down', chunk, R.throughputDown[`${chunk / KB}KB`]);
+        }
+        R.throughputUp = await A.upload(10 * MB, 64 * KB);
+        R.throughputUp.mbPerSec = throughput(R.throughputUp.bytes, R.throughputUp.ms);
+        R.throughputUp.hostMbPerSec = throughput(R.throughputUp.bytes, R.throughputUp.hostMs);
+        log('up', R.throughputUp);
+
+        // Task 4: control-channel latency with and without a bulk transfer on arc-preview.
+        R.hol = {
+          idle: await pingIdle(A, 50),
+          duringDownload64KB: await pingDuringDownload(A, 64 * KB, 50 * MB),
+        };
+        log('hol', R.hol);
+
+        // Task 1 (isolation): kill host A and check that host B keeps working.
+        R.isolation = await isolation(A, B);
+        log('isolation', R.isolation);
+
+        return R;
+      }
+
+      let results;
+      try {
+        results = await main();
+      } catch (err) {
+        results = { error: String(err && err.stack ? err.stack : err) };
+        log('error', results.error);
+      }
+      await fetch('/results', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(results) });
+      window.__done = true;
+    </script>
+  </body>
+</html>

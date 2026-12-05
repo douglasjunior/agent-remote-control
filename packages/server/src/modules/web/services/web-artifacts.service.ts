@@ -16,6 +16,7 @@ import type {
   ArtifactSection,
 } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
@@ -38,6 +39,7 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(IConversationStorePort) private readonly store: IConversationStorePort,
     private readonly registry: WebConnectionRegistryService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   onModuleInit(): void {
@@ -50,12 +52,12 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
 
   /** Every artifact, closed ones included: the browser filters what it shows. */
   async list(conversationId: string): Promise<ArtifactSummary[]> {
-    return (await this.artifacts.list(conversationId, { statuses: 'all' })).map(artifact => this.toSummary(artifact));
+    return Promise.all((await this.artifacts.list(conversationId, { statuses: 'all' })).map(artifact => this.toSummary(conversationId, artifact)));
   }
 
   async detail(conversationId: string, id: string): Promise<ArtifactDetail | undefined> {
     const artifact = await this.artifacts.get(conversationId, id);
-    return artifact ? this.toDetail(artifact) : undefined;
+    return artifact ? this.toDetail(conversationId, artifact) : undefined;
   }
 
   async create(conversationId: string, requestId: string, input: ArtifactCreateInput): Promise<ArtifactResult> {
@@ -100,7 +102,7 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
         return;
       }
       this.registry.broadcast(event.kind === 'saved'
-        ? { type: 'artifact.updated', conversationId: event.conversationId, artifact: this.toSummary(event.artifact) }
+        ? { type: 'artifact.updated', conversationId: event.conversationId, artifact: await this.toSummary(event.conversationId, event.artifact) }
         : { type: 'artifact.deleted', conversationId: event.conversationId, id: event.id });
     } catch (error) {
       this.logger.error(`artifact_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -113,18 +115,20 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
       : { type: 'artifact.result', conversationId, requestId, ok: false, error: outcome.error };
   }
 
-  private toSummary({ sections: _sections, history: _history, ...summary }: Artifact): ArtifactSummary {
+  private async toSummary(conversationId: string, artifact: Artifact): Promise<ArtifactSummary> {
+    const { sections: _sections, history: _history, directClaim: _directClaim, directCommits: _directCommits, ...summary } = artifact;
     return {
       ...summary,
+      flow: await this.taskFlow.flowOf(conversationId, artifact),
       projectNames: [...summary.projectNames],
       dependsOn: [...summary.dependsOn],
       pullRequests: summary.pullRequests.map(link => ({ ...link })),
     };
   }
 
-  private toDetail(artifact: Artifact): ArtifactDetail {
+  private async toDetail(conversationId: string, artifact: Artifact): Promise<ArtifactDetail> {
     return {
-      ...this.toSummary(artifact),
+      ...await this.toSummary(conversationId, artifact),
       sections: { ...artifact.sections },
       history: artifact.history.map(({ changes, ...event }) => ({ ...event, ...(changes ? { changes: [...changes] } : {}) })),
     };

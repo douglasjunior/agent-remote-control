@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IAgentAuthPort } from '../../agent/ports/agent-auth.port.js';
 import type { AgentSettings } from '../../orchestrator/models/agent-settings.model.js';
 import type { TurnAttachment } from '../../orchestrator/models/turn-attachment.model.js';
-import type { QuestionAnswerInput, QuestionSubmission, UserQuestion } from '../../orchestrator/models/user-question.model.js';
+import type { QuestionAnswerInput, QuestionPrompt, QuestionSubmission, UserQuestion } from '../../orchestrator/models/user-question.model.js';
 import { IAgentConfigurationPort } from '../../orchestrator/ports/agent-configuration.port.js';
 import { ITurnRetryPort } from '../../orchestrator/ports/turn-retry.port.js';
 import { IUserQuestionPort } from '../../orchestrator/ports/user-question.port.js';
@@ -18,6 +18,7 @@ import { SubmitAgentConfigSelectionUseCase } from './submit-agent-config-selecti
 
 
 const OPTION_NUMBER = /^\d+$/;
+const QUESTION_REPLY = /^\s*(\d+)\s*:\s*([\s\S]+)$/;
 
 export type ResolveConversationInputInput = {
   readonly conversationId: string;
@@ -55,10 +56,9 @@ export class ResolveConversationInputUseCase {
     const { conversationId, prompt } = input;
     const attachments = input.attachments ?? [];
 
-    const question = this.userQuestions.currentQuestion(conversationId)?.question;
-    if (question) {
-      const submission = this.userQuestions.answerQuestion(conversationId, this.readAnswer(question, prompt, attachments));
-      return this.describeSubmission(submission!);
+    const open = this.userQuestions.openQuestions(conversationId);
+    if (open.length > 0) {
+      return this.answerRound(conversationId, open, prompt, attachments);
     }
 
     if (this.languageChangeRequests.isPending(conversationId)) {
@@ -110,6 +110,24 @@ export class ResolveConversationInputUseCase {
     };
   }
 
+  /**
+   * A reply that starts with the number of an open question and a colon answers that question; any other reply
+   * answers the first one open.
+   */
+  private answerRound(
+    conversationId: string,
+    open: readonly QuestionPrompt[],
+    text: string,
+    attachments: readonly TurnAttachment[],
+  ): ConversationInputResolution {
+    const addressed = QUESTION_REPLY.exec(text);
+    const addressedPrompt = addressed && open.find(({ number }) => number === Number(addressed[1]));
+    const target = addressedPrompt || open[0]!;
+    const answerText = addressedPrompt ? addressed[2]! : text;
+    const submission = this.userQuestions.answerQuestion(conversationId, this.readAnswer(target.question, answerText, attachments), target.number)!;
+    return this.describeSubmission(submission);
+  }
+
   /** A whole number picks an option of a question that has them; any other text is the user's own answer. */
   private readAnswer(question: UserQuestion, text: string, attachments: readonly TurnAttachment[]): QuestionAnswerInput {
     const files = attachments.length > 0 ? { attachments } : {};
@@ -148,9 +166,15 @@ export class ResolveConversationInputUseCase {
   }
 
   private describeSubmission(submission: QuestionSubmission): ConversationInputResolution {
-    if (submission.kind === 'answered') {
-      return submission;
+    switch (submission.kind) {
+      case 'answered':
+        return { kind: 'answered', asker: submission.asker, ...(submission.next && { next: submission.next }) };
+      case 'recorded':
+        return { kind: 'answer_recorded', answered: submission.answered, remaining: submission.remaining };
+      case 'invalid':
+        return { kind: 'invalid_answer', prompt: submission.prompt };
+      case 'closed':
+        return { kind: 'already_answered' };
     }
-    return { kind: submission.kind === 'next' ? 'question' : 'invalid_answer', prompt: submission.prompt };
   }
 }

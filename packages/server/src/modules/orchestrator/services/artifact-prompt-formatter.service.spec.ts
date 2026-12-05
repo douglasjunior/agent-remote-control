@@ -1,12 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
 
 import type { ArtifactActor, ArtifactHistoryEvent } from '../../artifacts/models/artifact.model.js';
+import type { TaskFlows } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 
 import { ArtifactPromptFormatterService } from './artifact-prompt-formatter.service.js';
 
 
 const formatter = new ArtifactPromptFormatterService();
+const full: TaskFlows = new Map();
 const feature = buildArtifact({ id: 'F-1', type: 'feature', title: 'Checkout', status: 'in_progress', sections: { overview: 'Sell online.' } });
 const api = buildArtifact({
   id: 'T-1',
@@ -33,22 +35,23 @@ const all = [feature, api, cart];
 
 describe('ArtifactPromptFormatterService', () => {
   it('should write one line per artifact with what routes the work', () => {
-    expect(formatter.summaryLine(api, all)).toBe(
+    expect(formatter.summaryLine(api, all, full)).toBe(
       '- T-1 [task] "API" · status: in_review · project: shop · parent: F-1 · depends on: T-2 (done), T-9 (deleted) · refinement: business done, design done, technical done · with: CODE_REVIEWER · pull requests: 2',
     );
-    expect(formatter.summaryLine(buildArtifact({ id: 'T-3', dependsOn: ['T-1', 'T-2'] }), all)).toContain('· depends on: T-1 (in_review), T-2 (done) · waiting on: T-1 ·');
-    expect(formatter.summaryLine(buildArtifact({ id: 'F-2', type: 'feature', projectNames: ['shop', 'web'] }), all)).toContain('· projects: shop, web ·');
-    expect(formatter.summaryLine(feature, all)).toBe('- F-1 [feature] "Checkout" · status: in_progress · projects: shop · refinement: business done, design done, technical done');
-    expect(formatter.list([], all)).toBe('No artifact matches.');
-    expect(formatter.list([feature, cart], all).split('\n')).toHaveLength(2);
+    expect(formatter.summaryLine(buildArtifact({ id: 'T-3', dependsOn: ['T-1', 'T-2'] }), all, full)).toContain('· depends on: T-1 (in_review), T-2 (done) · waiting on: T-1 ·');
+    expect(formatter.summaryLine(buildArtifact({ id: 'F-2', type: 'feature', projectNames: ['shop', 'web'] }), all, full)).toContain('· projects: shop, web ·');
+    expect(formatter.summaryLine(feature, all, full)).toBe('- F-1 [feature] "Checkout" · status: in_progress · projects: shop · refinement: business done, design done, technical done');
+    expect(formatter.list([], all, full)).toBe('No artifact matches.');
+    expect(formatter.list([feature, cart], all, full).split('\n')).toHaveLength(2);
   });
 
   it('should render the full content of a task, its sections in catalog order and its comments', () => {
-    expect(formatter.detail(api, all)).toBe([
+    expect(formatter.detail(api, all, full)).toBe([
       '# T-1 · API',
       [
         '- Type: task',
         '- Status: in_review',
+        '- Flow: full',
         '- Project: shop',
         '- Parent: F-1 "Checkout" (feature)',
         '- Depends on: T-2 "Cart" (done); T-9 (deleted)',
@@ -71,33 +74,33 @@ describe('ArtifactPromptFormatterService', () => {
       history: [{ id: 'h', at: ARTIFACT_AT, actor, kind: 'updated', summary: 'Status', changes: [{ field: 'status', from: 'ready', to: 'blocked' }] }],
     });
 
-    expect(formatter.detail(moved({ kind: 'user', channel: 'web' }), all)).toContain('- Status: blocked, set by the user\n');
-    expect(formatter.detail(moved({ kind: 'agent', role: 'CEO', roleName: 'CEO' }), all)).toContain('- Status: blocked\n');
+    expect(formatter.detail(moved({ kind: 'user', channel: 'web' }), all, full)).toContain('- Status: blocked, set by the user\n');
+    expect(formatter.detail(moved({ kind: 'agent', role: 'CEO', roleName: 'CEO' }), all, full)).toContain('- Status: blocked\n');
   });
 
   it('should list the tasks of a feature, or render each in full for a tree', () => {
-    const own = formatter.detail(feature, all);
+    const own = formatter.detail(feature, all, full);
     expect(own).toContain('- Children:\n  - T-1 [task] "API"');
     expect(own).toContain('- Blocks: none');
-    expect(formatter.detail(cart, all)).toContain('- Blocks: T-1 "API" (in_review)');
-    expect(formatter.detail(cart, all)).toContain('No section written yet.');
+    expect(formatter.detail(cart, all, full)).toContain('- Blocks: T-1 "API" (in_review)');
+    expect(formatter.detail(cart, all, full)).toContain('No section written yet.');
 
-    const tree = formatter.detail(feature, all, true).split('\n\n---\n\n');
+    const tree = formatter.detail(feature, all, full, true).split('\n\n---\n\n');
     expect(tree.map(part => part.split('\n')[0])).toEqual(['# F-1 · Checkout', '# T-1 · API', '# T-2 · Cart']);
     expect(tree[0]).not.toContain('- Children:');
   });
 
   describe('digest', () => {
     it('should say so when the board has nothing open', () => {
-      expect(formatter.digest([])).toBe('No open artifact.');
-      expect(formatter.digest([cart, buildArtifact({ id: 'T-3', status: 'cancelled' })])).toBe('No open artifact.');
+      expect(formatter.digest([], full)).toBe('No open artifact.');
+      expect(formatter.digest([cart, buildArtifact({ id: 'T-3', status: 'cancelled' })], full)).toBe('No open artifact.');
     });
 
     it('should list the open artifacts under way, features first and each group in numeric id order', () => {
       const second = buildArtifact({ id: 'F-10', type: 'feature', status: 'backlog' });
       const late = buildArtifact({ id: 'T-10', status: 'blocked' });
 
-      const lines = formatter.digest([late, api, second, feature, cart]).split('\n');
+      const lines = formatter.digest([late, api, second, feature, cart], full).split('\n');
 
       expect(lines.map(line => line.split(' ')[1])).toEqual(['F-1', 'F-10', 'T-1', 'T-10']);
     });
@@ -106,10 +109,10 @@ describe('ArtifactPromptFormatterService', () => {
       const standalone = buildArtifact({ id: 'T-4', title: 'Docs', status: 'changes_requested', projectName: 'site', dependsOn: ['T-5'] });
       const dependency = buildArtifact({ id: 'T-5', status: 'ready' });
 
-      expect(formatter.digest([feature, api, cart, standalone, dependency]).split('\n').slice(0, 3)).toEqual([
+      expect(formatter.digest([feature, api, cart, standalone, dependency], new Map([['T-4', 'direct']])).split('\n').slice(0, 3)).toEqual([
         '- F-1 [feature] "Checkout" · status: in_progress · projects: shop',
         '- T-1 [task] "API" · status: in_review · feature: F-1 · project: shop · with: CODE_REVIEWER · pull requests: 2',
-        '- T-4 [task] "Docs" · status: changes_requested · project: site · waiting on: T-5',
+        '- T-4 [task] "Docs" · status: changes_requested · flow: direct change · project: site · waiting on: T-5',
       ]);
     });
 
@@ -129,14 +132,14 @@ describe('ArtifactPromptFormatterService', () => {
         buildArtifact({ id: 'T-14', parentId: 'F-2', status: 'backlog' }),
       ];
 
-      expect(formatter.digest(board).split('\n').slice(2)).toEqual([
+      expect(formatter.digest(board, full).split('\n').slice(2)).toEqual([
         'Ready: T-5, T-6 (F-1); T-12 (F-2); T-9, T-10',
         'Backlog: T-7 (F-1, owes technical refinement); T-8 (owes business, design and technical refinement); T-11 (F-1, owes business and design refinement); T-13; T-14 (F-2)',
       ]);
     });
 
     it('should leave the ready and backlog lines out when no task is in them', () => {
-      expect(formatter.digest([feature, api, cart]).split('\n')).toHaveLength(2);
+      expect(formatter.digest([feature, api, cart], full).split('\n')).toHaveLength(2);
     });
   });
 
@@ -164,6 +167,7 @@ describe('ArtifactPromptFormatterService', () => {
       '# T-5 · Login',
       '',
       '- Status: changes_requested',
+      '- Flow: full',
       '- Depends on: T-2 "Cart" (done)',
       '- Refinement: business done, design skipped, technical skipped',
       `- With: Developer (DEVELOPER) since ${ARTIFACT_AT}`,
@@ -172,7 +176,7 @@ describe('ArtifactPromptFormatterService', () => {
     ].join('\n');
 
     it('should give the facts, refinements and dependencies included, and say that nothing else changed when nothing did', () => {
-      expect(formatter.changesSince(task([sectionChange('h1', EARLY, 'implementation_notes', 'replaced')]), all, ENDED)).toBe(
+      expect(formatter.changesSince(task([sectionChange('h1', EARLY, 'implementation_notes', 'replaced')]), all, full, ENDED)).toBe(
         `${facts}\n\nNothing on T-5 besides the facts above changed since you last worked on it.`,
       );
     });
@@ -186,13 +190,23 @@ describe('ArtifactPromptFormatterService', () => {
         sectionChange('h5', LATE, 'test_cases', 'cleared'),
       ];
 
-      expect(formatter.changesSince(task(history), all, ENDED)).toBe([
+      expect(formatter.changesSince(task(history), all, full, ENDED)).toBe([
         facts,
         'Below are only the sections changed and the comments added since you last worked on T-5; everything else on it is unchanged.',
         '## Test cases\nCleared.',
         '## Technical solution\nUse JWT.',
         `## Comments\n- ${LATE} CODE_REVIEWER: Missing a test.`,
       ].join('\n\n'));
+    });
+    it('should show direct change flow and directCommits in summary, digest and detail', () => {
+      const direct = buildArtifact({ id: 'T-6', title: 'Color tweak', parentId: null, status: 'done', directCommits: ['abc1234', 'def5678'] });
+      const directOpen = buildArtifact({ id: 'T-7', title: 'Open tweak', parentId: null, status: 'in_progress' });
+      const flows: TaskFlows = new Map([['T-6', 'direct'], ['T-7', 'direct']]);
+      expect(formatter.summaryLine(direct, all, flows)).toContain('· flow: direct change ·');
+      expect(formatter.digest([directOpen], flows)).toContain('· flow: direct change ·');
+      expect(formatter.detail(direct, all, flows)).toContain('- Flow: direct change\n');
+      expect(formatter.detail(direct, all, flows)).toContain('- Direct commits: abc1234, def5678\n');
+      expect(formatter.detail(direct, all, full)).toContain('- Flow: full\n');
     });
   });
 });

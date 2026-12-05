@@ -5,7 +5,7 @@ import type { AgentMarkState } from '../components/agent/agent-mark.js';
 import { agentIdentity, TEAM_ROLES } from '../lib/agent-identity.js';
 import { stepLabel } from '../lib/tool-label.js';
 
-import { openQuestion } from './open-question.js';
+import { openQuestions } from './open-question.js';
 
 
 export interface TeamMember {
@@ -91,7 +91,7 @@ export function deriveTeam(
   }
 
   const last = entries.at(-1);
-  const asking = openQuestion(entries);
+  const asking = openQuestions(entries)[0];
   const otherAsking = asking !== undefined && asking.askerRole !== CEO_ROLE;
   const othersBusy = otherAsking || [...delegates.values()].some(delegate => delegate.member.state === 'working');
 

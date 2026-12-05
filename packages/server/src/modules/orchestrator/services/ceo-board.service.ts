@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { ACTIVE_TASK_STATUSES } from '../../artifacts/constants/artifact-catalog.constant.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { type BoardCheckTask, buildBoardPrompt } from '../prompts/board.prompt.js';
 
 import { ArtifactPromptFormatterService } from './artifact-prompt-formatter.service.js';
@@ -13,10 +14,12 @@ export class CeoBoardService {
   constructor(
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     private readonly formatter: ArtifactPromptFormatterService,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   async buildPrompt(conversationId: string): Promise<string> {
-    return buildBoardPrompt(this.formatter.digest(await this.artifacts.list(conversationId, { statuses: 'all' })));
+    const all = await this.artifacts.list(conversationId, { statuses: 'all' });
+    return buildBoardPrompt(this.formatter.digest(all, await this.taskFlow.flowsOf(conversationId, all)));
   }
 
   /**

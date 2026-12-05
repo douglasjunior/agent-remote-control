@@ -706,7 +706,7 @@ describe('DiscordActivityFormatter', () => {
     };
 
     it('should show the question with its rationale and numbered options', () => {
-      expect(formatter.formatQuestion(prompt)).toBe([
+      expect(formatter.formatQuestions([prompt])).toBe([
         '❓ **Question 2/5** · Product Owner Agent (`my-app`)',
         '**Who approves?**',
         '_Why it matters: It defines the flow._',
@@ -717,18 +717,20 @@ describe('DiscordActivityFormatter', () => {
     });
 
     it('should lead with the agent message and tell how many agents wait for answers', () => {
-      const formatted = formatter.formatQuestion({ ...prompt, message: 'I understood X.', waitingAskers: 2 });
+      const formatted = formatter.formatQuestions([{ ...prompt, message: 'I understood X.', waitingAskers: 2 }]);
 
       expect(formatted).toMatch(/^I understood X\.\n\n❓/);
       expect(formatted).toMatch(/-# ⏳ 2 more agent\(s\) waiting for answers after this one\.$/);
     });
 
     it('should ask for a typed answer when the question has no options', () => {
-      const formatted = formatter.formatQuestion({
-        ...prompt,
-        asker: { ...prompt.asker, projectName: null },
-        question: { text: 'What is the limit?', options: [] },
-      });
+      const formatted = formatter.formatQuestions([
+        {
+          ...prompt,
+          asker: { ...prompt.asker, projectName: null },
+          question: { text: 'What is the limit?', options: [] },
+        },
+      ]);
 
       expect(formatted).toBe([
         '❓ **Question 2/5** · Product Owner Agent',
@@ -738,44 +740,90 @@ describe('DiscordActivityFormatter', () => {
     });
 
     it('should mark the recommended option and tell when the question times out', () => {
-      const formatted = formatter.formatQuestion({
-        ...prompt,
-        question: { ...prompt.question, recommendedIndex: 2 },
-        timeout: { expiresAt: 1_700_000_000_400, durationMs: 300_000 },
-      });
+      const formatted = formatter.formatQuestions([
+        {
+          ...prompt,
+          question: { ...prompt.question, recommendedIndex: 2 },
+          timeout: { expiresAt: 1_700_000_000_400, durationMs: 300_000 },
+        },
+      ]);
 
       expect(formatted).toContain('**2.** Finance _(recommended)_');
-      expect(formatted).toContain('-# ⏱️ Without a reply <t:1700000000:R>, the recommended answer is assumed.');
+      expect(formatted).toContain('-# ⏱️ Without a reply <t:1700000000:R>, the recommended answer is assumed for each open question.');
       expect(formatted).not.toContain('**1.** Manager _(recommended)_');
     });
 
     it('should warn that the agent carries on without an answer when no option is recommended', () => {
-      const formatted = formatter.formatQuestion({ ...prompt, timeout: { expiresAt: 1_700_000_000_000, durationMs: 300_000 } });
+      const formatted = formatter.formatQuestions([{ ...prompt, timeout: { expiresAt: 1_700_000_000_000, durationMs: 300_000 } }]);
 
       expect(formatted).toContain('-# ⏱️ Without a reply <t:1700000000:R>, the agent carries on without an answer.');
     });
 
-    it('should report the recommended answer assumed after the timeout', () => {
+    describe('a round of several questions', () => {
+      const open = { ...prompt, number: 1, total: 2, message: 'I understood X.', waitingAskers: 1, timeout: { expiresAt: 1_700_000_000_000, durationMs: 300_000 } };
+      const typed: QuestionPrompt = { ...open, question: { text: 'What is the limit?', options: [] }, number: 2 };
+      delete (typed as { message?: string }).message;
+
+      it('should show every question in one message, with the agent text, the reply rules and the one timeout once', () => {
+        expect(formatter.formatQuestions([open, typed])).toBe([
+          'I understood X.',
+          '',
+          '❓ **Question 1/2** · Product Owner Agent (`my-app`)',
+          '**Who approves?**',
+          '_Why it matters: It defines the flow._',
+          '**1.** Manager',
+          '**2.** Finance',
+          '❓ **Question 2/2** · Product Owner Agent (`my-app`)',
+          '**What is the limit?**',
+          '-# Reply with the option number or type another answer. /cancel stops everything.',
+          '-# Answer in any order: to pick a question, start a reply with its number and a colon, like `2: 1`. A reply without one answers the first open question.',
+          '-# ⏱️ Without a reply <t:1700000000:R>, the agent carries on without an answer.',
+          '-# ⏳ 1 more agent(s) waiting for answers after this one.',
+        ].join('\n'));
+      });
+
+      it('should say the recommended answers are assumed when any open question has one', () => {
+        const formatted = formatter.formatQuestions([{ ...open, question: { ...open.question, recommendedIndex: 1 } }, typed]);
+
+        expect(formatted).toContain('**1.** Manager _(recommended)_');
+        expect(formatted).toContain('the recommended answer is assumed for each open question.');
+      });
+
+      it('should confirm the answer recorded and name the questions still open', () => {
+        expect(formatter.formatAnswerRecorded({ question: prompt.question, number: 2, answer: 'Manager', optionNumber: 1 }, [open, { ...typed, number: 3 }]))
+          .toBe('✅ Answer to question 2 recorded. Still open: 1, 3.');
+      });
+
+      it('should say a question is answered already', () => {
+        expect(formatter.formatAnswerAlreadyGiven()).toBe('⚠️ That question was already answered.');
+      });
+    });
+
+    it('should report what the timeout assumed for each question of the round', () => {
       const formatted = formatter.formatQuestionTimedOut({
         asker: prompt.asker,
-        answered: { question: prompt.question, answer: 'Finance', optionNumber: 2, timedOut: true },
+        answered: [
+          { question: prompt.question, number: 1, answer: 'Finance', optionNumber: 2, timedOut: true },
+          { question: { text: 'What is the limit?', options: [] }, number: 2, answer: '', timedOut: true },
+        ],
         timeoutMs: 300_000,
       });
 
       expect(formatted).toBe([
-        '⏱️ **No reply in 5 min** · Product Owner Agent (`my-app`) — assumed the recommended answer **2. Finance**',
-        '-# Question: Who approves?',
+        '⏱️ **No reply in 5 min** · Product Owner Agent (`my-app`)',
+        '1. Who approves? → assumed **2. Finance**',
+        '2. What is the limit? → no answer assumed, the agent decides how to proceed',
       ].join('\n'));
     });
 
-    it('should report that nothing was assumed when the question had no recommendation', () => {
+    it('should round a timeout shorter than a minute up to one minute', () => {
       const formatted = formatter.formatQuestionTimedOut({
         asker: { ...prompt.asker, projectName: null },
-        answered: { question: prompt.question, answer: '', timedOut: true },
+        answered: [{ question: prompt.question, number: 1, answer: '', timedOut: true }],
         timeoutMs: 10_000,
       });
 
-      expect(formatted).toContain('**No reply in 1 min** · Product Owner Agent — no answer assumed, the agent decides how to proceed');
+      expect(formatted).toContain('**No reply in 1 min** · Product Owner Agent');
     });
 
     it('should show a failure with the time the retry happens at and how to continue or stop', () => {

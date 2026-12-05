@@ -37,6 +37,9 @@ export class AgentSessionEntity {
   @Column({ name: 'prompt_hash', type: 'text', nullable: true })
   promptHash: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  cwd: string | null;
+
   @ManyToOne(() => SessionEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'conversation_id', foreignKeyConstraintName: 'FK_agent_session_session' })
   session?: SessionEntity;

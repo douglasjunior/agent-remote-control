@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
@@ -320,6 +321,17 @@ describe('RemoteClientTransportAdapter', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^remote_signal_failed: session\.(candidate|offer): /));
   });
 
+  it('should stop handing connections to a listener that unsubscribed', () => {
+    const handed: unknown[] = [];
+    const unsubscribe = transport.onConnection(connection => handed.push(connection));
+    unsubscribe();
+
+    negotiate().emitChannel(new FakeRemoteChannel());
+
+    expect(handed).toHaveLength(0);
+    expect(connections).toHaveLength(1);
+  });
+
   it('should hand the data channel to the web channel and keep it when the browser leaves the signaling server', () => {
     const peer = negotiate();
     const channel = new FakeRemoteChannel();
@@ -364,6 +376,43 @@ describe('RemoteClientTransportAdapter', () => {
     expect(other.closed).toBe(true);
     expect(second.closed).toBe(true);
     expect(connections).toHaveLength(1);
+  });
+
+  it('should accept arc-preview channels on an established peer without closing the peer when a preview closes', () => {
+    const previews: IPreviewConnection[] = [];
+    transport.onPreviewConnection(connection => previews.push(connection));
+    const peer = negotiate();
+    peer.relayed = true;
+
+    const beforeAuth = new FakeRemoteChannel('arc-preview');
+    peer.emitChannel(beforeAuth);
+    expect(beforeAuth.closed).toBe(true);
+    expect(previews).toHaveLength(0);
+
+    const webChannel = new FakeRemoteChannel('arc');
+    peer.emitChannel(webChannel);
+    const channel = new FakeRemoteChannel('arc-preview');
+    peer.emitChannel(channel);
+    previews[0].sendFrame(new Uint8Array([1, 2]));
+    channel.emitClose();
+
+    expect(connections).toHaveLength(1);
+    expect(previews).toHaveLength(1);
+    expect(previews[0].isRelayed()).toBe(true);
+    expect(channel.sentBinary).toEqual([new Uint8Array([1, 2])]);
+    expect(peer.closed).toBe(false);
+  });
+
+  it('should stop telling a preview listener that left', () => {
+    const previews: IPreviewConnection[] = [];
+    const unsubscribe = transport.onPreviewConnection(connection => previews.push(connection));
+    unsubscribe();
+
+    const peer = negotiate();
+    peer.emitChannel(new FakeRemoteChannel('arc'));
+    peer.emitChannel(new FakeRemoteChannel('arc-preview'));
+
+    expect(previews).toHaveLength(0);
   });
 
   it('should drop a negotiation the browser left or that ended', () => {

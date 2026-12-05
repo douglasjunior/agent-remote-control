@@ -45,9 +45,10 @@ attachments) kept in the selection, and runs it with those attachments once the 
 ## Outcomes
 
 - `retry_requested`: sends `formatRetryRequested` and stops;
-- `question`: sends `formatQuestion` with the next question and stops;
+- `answer_recorded`: sends `formatAnswerRecorded` (the questions still open) and stops;
 - `invalid_answer`: sends `formatInvalidAnswer` (valid range followed by the question) and stops;
-- `answered`: sends `formatAnswersSent` and, when another agent is waiting, `formatQuestion` with its question, and stops;
+- `already_answered`: the queue reports the question as no longer open; sends `formatAnswerAlreadyGiven` and stops;
+- `answered`: sends `formatAnswersSent` and, when another agent is waiting, `formatQuestions` with its round, and stops;
 - `selection` and `profiles_menu`: sends `formatSelection` (numbered list of agents, models, efforts or profiles) and stops;
 - `profiles_updated`: sends `formatProfilesUpdated(updatedRoles, profile)` followed by the refreshed `formatSelection` and stops;
 - `profiles_closed`: sends `formatProfilesClosed` and stops;

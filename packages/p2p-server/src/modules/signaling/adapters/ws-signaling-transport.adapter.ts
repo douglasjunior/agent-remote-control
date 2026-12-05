@@ -20,6 +20,9 @@ const UPGRADE_RATE: Rate = { capacity: 30, perSecond: 0.5 };
 const HOST_MESSAGE_RATE: Rate = { capacity: 256, perSecond: 64 };
 const CLIENT_MESSAGE_RATE: Rate = { capacity: 64, perSecond: 16 };
 const POLICY_VIOLATION = 1008;
+/** Client sockets, each one a negotiation with a host, one address opens in a window; the environment overrides both. */
+const DEFAULT_CLIENT_SESSIONS_PER_WINDOW = 20;
+const DEFAULT_CLIENT_SESSION_WINDOW_SECONDS = 60;
 
 type Rate = { readonly capacity: number; readonly perSecond: number };
 
@@ -52,7 +55,35 @@ class TokenBucket {
   }
 }
 
-type AddressUsage = { sockets: number; readonly upgrades: TokenBucket };
+/** At most `limit` takes in any span of `windowMs`: a burst cannot be followed by another until the first one ages out. */
+class SlidingWindow {
+  private readonly takenAt: number[] = [];
+
+  constructor(private readonly limit: number, private readonly windowMs: number) {}
+
+  take(): boolean {
+    this.prune();
+    if (this.takenAt.length >= this.limit) {
+      return false;
+    }
+    this.takenAt.push(Date.now());
+    return true;
+  }
+
+  isEmpty(): boolean {
+    this.prune();
+    return this.takenAt.length === 0;
+  }
+
+  private prune(): void {
+    const cutoff = Date.now() - this.windowMs;
+    while (this.takenAt.length > 0 && this.takenAt[0] <= cutoff) {
+      this.takenAt.shift();
+    }
+  }
+}
+
+type AddressUsage = { sockets: number; readonly upgrades: TokenBucket; readonly clientSessions: SlidingWindow };
 
 class WsSignalingSocket<TSignal> implements ISignalingSocket<TSignal> {
   readonly id = randomUUID();
@@ -106,6 +137,8 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
   private readonly server = new WebSocketServer({ noServer: true, maxPayload: MAX_SIGNAL_BYTES });
   private readonly allowedOrigins = this.parseAllowedOrigins(process.env.P2P_ALLOWED_ORIGINS);
   private readonly trustedProxyHops = this.parseHops(process.env.P2P_TRUSTED_PROXY_HOPS);
+  private readonly clientSessionsPerWindow = this.parsePositive(process.env.P2P_CLIENT_SESSIONS_PER_WINDOW, DEFAULT_CLIENT_SESSIONS_PER_WINDOW);
+  private readonly clientSessionWindowMs = this.parsePositive(process.env.P2P_CLIENT_SESSION_WINDOW_SECONDS, DEFAULT_CLIENT_SESSION_WINDOW_SECONDS) * 1000;
   private readonly hostListeners = new Set<(socket: HostSocket) => void>();
   private readonly clientListeners = new Set<(socket: ClientSocket) => void>();
   private readonly alive = new WeakSet<WebSocket>();
@@ -155,7 +188,7 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
       client.ping();
     }
     for (const [address, usage] of this.addresses) {
-      if (usage.sockets === 0 && usage.upgrades.isFull()) {
+      if (usage.sockets === 0 && usage.upgrades.isFull() && usage.clientSessions.isEmpty()) {
         this.addresses.delete(address);
       }
     }
@@ -174,7 +207,11 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
       return;
     }
     const address = this.clientAddress(request);
-    const usage = this.addresses.get(address) ?? { sockets: 0, upgrades: new TokenBucket(UPGRADE_RATE) };
+    const usage = this.addresses.get(address) ?? {
+      sockets: 0,
+      upgrades: new TokenBucket(UPGRADE_RATE),
+      clientSessions: new SlidingWindow(this.clientSessionsPerWindow, this.clientSessionWindowMs),
+    };
     this.addresses.set(address, usage);
     if (this.server.clients.size >= MAX_SOCKETS) {
       this.logger.warn('signal_capacity_reached');
@@ -183,6 +220,11 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
     }
     if (usage.sockets >= MAX_SOCKETS_PER_ADDRESS || !usage.upgrades.take()) {
       this.logger.warn(`signal_address_limited: address=${address}`);
+      this.refuse(socket, '429 Too Many Requests');
+      return;
+    }
+    if (pathname === SIGNALING_CLIENT_PATH && !usage.clientSessions.take()) {
+      this.logger.warn(`signal_client_sessions_limited: address=${address}`);
       this.refuse(socket, '429 Too Many Requests');
       return;
     }
@@ -248,6 +290,11 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
   private parseHops(raw: string | undefined): number {
     const hops = Number(raw);
     return Number.isInteger(hops) && hops > 0 ? hops : 0;
+  }
+
+  private parsePositive(raw: string | undefined, fallback: number): number {
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0 ? value : fallback;
   }
 
   /** Browsers open the client socket from the page this server serves; an absent `Origin` is not a browser. */

@@ -244,30 +244,32 @@ describe('ConversationView', () => {
     expect(feed.getByText(/2 agents/)).toBeInTheDocument();
   });
 
-  it('should send structured answers and keep only the open question active', async () => {
+  it('should show a round at once and send structured answers to each question in any order', async () => {
     const user = userEvent.setup();
     const { connection } = openConversation({
       entries: [
         { id: 'q1', at: AT, type: 'question', askerRole: 'CEO', askerRoleName: 'CEO', text: 'Old question', options: ['A'], number: 1, total: 1, closed: true },
-        { id: 'q2', at: AT, type: 'question', askerRole: 'TECH_LEAD', askerRoleName: 'Tech Lead', text: 'Pick one', rationale: 'because', options: ['Yes', 'No'], number: 2, total: 3, closed: false },
+        { id: 'q2', at: AT, type: 'question', askerRole: 'TECH_LEAD', askerRoleName: 'Tech Lead', text: 'Pick one', rationale: 'because', options: ['Yes', 'No'], number: 1, total: 2, closed: false },
+        { id: 'q3', at: AT, type: 'question', askerRole: 'TECH_LEAD', askerRoleName: 'Tech Lead', text: 'Explain', options: [], number: 2, total: 2, closed: false },
       ],
     });
-    expect(document.body).toHaveTextContent('Question 2 of 3');
+    expect(document.body).toHaveTextContent('Question 1 of 2');
+    expect(document.body).toHaveTextContent('Question 2 of 2');
     expect(screen.getByText('because')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'A' })).not.toBeInTheDocument();
     expect(screen.getByText('Old question')).toBeInTheDocument();
 
+    const input = screen.getByLabelText('Your answer to question 2');
+    await user.type(input, ' free text {Enter}');
+    expect(connection.sent).toContainEqual({
+      type: 'question.answer', conversationId: 'c1', questionId: 'q3', answer: { kind: 'text', text: 'free text' },
+    });
+    expect(input).toHaveValue('');
+
     await user.click(screen.getByRole('button', { name: 'No' }));
     expect(connection.sent).toContainEqual({
-      type: 'question.answer', conversationId: 'c1', answer: { kind: 'option', optionIndex: 2 },
+      type: 'question.answer', conversationId: 'c1', questionId: 'q2', answer: { kind: 'option', optionIndex: 2 },
     });
-
-    const activeInput = screen.getByLabelText('Your answer');
-    await user.type(activeInput, ' free text {Enter}');
-    expect(connection.sent).toContainEqual({
-      type: 'question.answer', conversationId: 'c1', answer: { kind: 'text', text: 'free text' },
-    });
-    expect(activeInput).toHaveValue('');
   });
 
   it('should retry now or stop retrying from the card of a failed turn, and not say the CEO is thinking while it waits', async () => {

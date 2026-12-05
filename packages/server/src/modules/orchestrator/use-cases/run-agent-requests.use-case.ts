@@ -4,6 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
+import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
+import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
+import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
+import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
+import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
+import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { outputDirInputSchema, projectCommandInputSchema, workingDirInputSchema } from '../../projects/utils/project-command-input.util.js';
+import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { ResolvedResponse } from '../models/pending-request-results.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
@@ -13,6 +21,8 @@ import { AgentRequestParserService } from '../services/agent-request-parser.serv
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { previewForLog } from '../utils/log-preview.util.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
+
+import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
 
 type Result = {
@@ -39,7 +49,7 @@ const READ_RESPONSE_NOTE = `Your last response read from the board or the skills
 const CREATE_RESPONSE_NOTE = `Your last response created artifacts, whose ids are in these results, so it was not taken as your final answer. Go on with your work with those ids, ${WHOLE_ANSWER}`;
 const REQUESTS_ONLY_NOTE = 'Your last response had only requests, so it was not taken as your final answer. Go on with your work, then write your whole final answer, opened the way your instructions say.';
 /** Requests whose results the agent has no need to read, so they are carried out with the final answer they go with. */
-const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write'];
+const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write', 'project_set_commands'];
 
 /** The agent that creates an artifact says what it is, whatever sections its role writes afterwards. */
 const CREATOR_SECTION: ArtifactSection = 'overview';
@@ -64,6 +74,12 @@ export class RunAgentRequestsUseCase {
     private readonly formatter: ArtifactPromptFormatterService,
     @Inject(IAgentSkillsPort) private readonly skills: IAgentSkillsPort,
     private readonly requestParser: AgentRequestParserService,
+    private readonly projects: CreateProjectFromTemplateUseCase,
+    @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
+    @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
+    private readonly showPreview: ShowPreviewUseCase,
+    private readonly undoDirectChange: UndoDirectChangeUseCase,
+    private readonly taskFlow: TaskFlowService,
   ) {}
 
   /**
@@ -178,6 +194,14 @@ export class RunAgentRequestsUseCase {
         return this.listSkills(requester);
       case 'skill_write':
         return this.writeSkill(request, requester);
+      case 'project_create':
+        return this.createProject(request, requester);
+      case 'project_set_commands':
+        return this.setProjectCommands(request, requester);
+      case 'preview_show':
+        return this.runPreviewShow(request, requester);
+      case 'task_undo':
+        return this.runTaskUndo(request, requester, access);
       default:
         return this.comment(request, requester, access);
     }
@@ -224,6 +248,127 @@ export class RunAgentRequestsUseCase {
     return { request: 'skill_write', name, created: result.created, body: `${action} skill "${name}" for ${roles.join(', ')}. Agents of those roles see it in their skill catalog from their next delegation, and its content applies the next time it is read.` };
   }
 
+  private async createProject({ name, template }: Extract<AgentRequest, { kind: 'project_create' }>, { role }: AgentRequester): Promise<Result> {
+    if (!this.agentRegistry.getProjectAccess(role).create) {
+      return { request: 'project_create', name, failed: true, body: 'You cannot create projects from a template.' };
+    }
+    const result = await this.projects.execute({ name, template, runSetup: false });
+    return result.ok
+      ? {
+        request: 'project_create',
+        name: result.project,
+        body: `Created project "${result.project}" from template "${template}". ${PROJECT_TEMPLATES[template].description} Read the project's AGENTS.md before planning work in it.`,
+      }
+      : { request: 'project_create', name, failed: true, body: result.error };
+  }
+
+  private async setProjectCommands(request: Extract<AgentRequest, { kind: 'project_set_commands' }>, { role }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_set_commands', name: request.project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setCommands) {
+      return fail('You cannot set project commands.');
+    }
+    if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
+      return fail(`Unknown project "${request.project}".`);
+    }
+    const change: { -readonly [K in keyof ProjectSettings]?: ProjectSettings[K] } = {};
+    const fields = [
+      ['setup_command', 'setupCommand', request.setupCommand, projectCommandInputSchema],
+      ['dev_command', 'devCommand', request.devCommand, projectCommandInputSchema],
+      ['build_command', 'buildCommand', request.buildCommand, projectCommandInputSchema],
+      ['output_dir', 'outputDir', request.outputDir, outputDirInputSchema],
+    ] as const;
+    for (const [label, key, raw, schema] of fields) {
+      if (raw === undefined) {
+        continue;
+      }
+      if (raw === null) {
+        change[key] = null;
+        continue;
+      }
+      const parsed = schema.safeParse(raw);
+      if (!parsed.success) {
+        return fail(`Invalid ${label}: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
+      }
+      change[key] = parsed.data;
+    }
+    if (typeof change.devCommand === 'string' && !change.devCommand.includes('{port}')) {
+      return fail('Invalid dev_command: include {port} where the dev server takes its port (listening on 127.0.0.1).');
+    }
+    if (request.workingDir !== undefined) {
+      if (request.workingDir === null || request.workingDir === '.') {
+        change.workingDir = null;
+      } else {
+        const parsed = workingDirInputSchema.safeParse(request.workingDir);
+        if (!parsed.success) {
+          return fail(`Invalid working_dir: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
+        }
+        change.workingDir = parsed.data;
+      }
+    }
+    if (Object.keys(change).length === 0) {
+      return fail('Provide at least one command or folder to record.');
+    }
+    await this.projectSettings.save(request.project, change);
+    return { request: 'project_set_commands', name: request.project, body: `Recorded commands for project "${request.project}".` };
+  }
+
+  private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId }: AgentRequester): Promise<Result> {
+    const targetName = request.task ?? request.project ?? '';
+    if (!this.agentRegistry.getProjectAccess(role).showPreview) {
+      return { request: 'preview_show', name: targetName, failed: true, body: 'You cannot show previews.' };
+    }
+    const outcome = await this.showPreview.execute({ conversationId, project: request.project, taskId: request.task });
+    if (outcome.ok) {
+      return {
+        request: 'preview_show',
+        name: targetName,
+        body: outcome.starting
+          ? `The preview of ${outcome.targetLabel} is still starting; it is shown to the user and will appear when ready.`
+          : `The preview of ${outcome.targetLabel} is running and shown to the user.`,
+      };
+    }
+    const tail = outcome.logs && outcome.logs.length > 0 ? `\n${outcome.logs.slice(-10).join('\n')}` : '';
+    return {
+      request: 'preview_show',
+      name: targetName,
+      failed: true,
+      body: `${outcome.error}${tail}`,
+    };
+  }
+
+  private async runTaskUndo(
+    request: Extract<AgentRequest, { kind: 'task_undo' }>,
+    requester: AgentRequester,
+    access: ArtifactAccess,
+  ): Promise<Result> {
+    if (!access.undo) {
+      return { request: 'task_undo', id: request.task, failed: true, body: 'You cannot undo tasks.' };
+    }
+    const outcome = await this.undoDirectChange.execute({
+      conversationId: requester.conversationId,
+      taskId: request.task,
+    });
+    if (!outcome.ok) {
+      return { request: 'task_undo', id: request.task, failed: true, body: outcome.error };
+    }
+    const parts: string[] = [];
+    if (outcome.commitCount > 0) {
+      parts.push(`reverted ${outcome.commitCount} ${outcome.commitCount === 1 ? 'commit' : 'commits'}`);
+    }
+    if (outcome.discardedChanges) {
+      parts.push('discarded uncommitted changes left in the folder');
+    }
+    const detail = parts.length > 0 ? ` (${parts.join(' and ')})` : ' (released the project folder)';
+    const stashNote = outcome.leftoverStash
+      ? ` A temporary copy of the unsaved changes is kept in git stash ${outcome.leftoverStash.slice(0, 7)}.`
+      : '';
+    return {
+      request: 'task_undo',
+      id: request.task,
+      body: `Undid ${request.task}${detail} in project "${outcome.projectName}" and marked it cancelled.${stashNote}`,
+    };
+  }
+
   private async list(request: Extract<AgentRequest, { kind: 'list' }>, { conversationId }: AgentRequester, access: ArtifactAccess, refs: Map<string, string>): Promise<Result> {
     const types = access.scope === 'task' ? ['task' as const] : request.types;
     const parentId = request.parent === undefined || request.parent === null ? request.parent : this.resolveRef(request.parent, refs);
@@ -234,7 +379,7 @@ export class RunAgentRequestsUseCase {
       ...(request.project ? { projectName: request.project } : {}),
     });
     const all = await this.artifacts.list(conversationId, { statuses: 'all' });
-    return { request: 'list', body: this.formatter.list(listed, all) };
+    return { request: 'list', body: this.formatter.list(listed, all, await this.taskFlow.flowsOf(conversationId, all)) };
   }
 
   private async read(request: Extract<AgentRequest, { kind: 'read' }>, { conversationId }: AgentRequester, access: ArtifactAccess): Promise<Result> {
@@ -242,6 +387,7 @@ export class RunAgentRequestsUseCase {
       return { request: 'read', id: request.ids.join(','), failed: true, body: 'Reading a whole feature with its tasks is reserved to the agents that manage the board. Read the artifacts one at a time.' };
     }
     const all = await this.artifacts.list(conversationId, { statuses: 'all' });
+    const flows = await this.taskFlow.flowsOf(conversationId, all);
     const bodies: string[] = [];
     for (const id of request.ids) {
       const artifact = all.find(candidate => candidate.id === id);
@@ -249,7 +395,7 @@ export class RunAgentRequestsUseCase {
       if (refusal) {
         return { request: 'read', id: request.ids.join(','), failed: true, body: refusal };
       }
-      bodies.push(this.formatter.detail(artifact!, all, request.tree));
+      bodies.push(this.formatter.detail(artifact!, all, flows, request.tree));
     }
     return { request: 'read', id: request.ids.join(','), body: bodies.join('\n\n---\n\n') };
   }

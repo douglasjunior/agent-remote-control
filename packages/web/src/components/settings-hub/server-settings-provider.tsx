@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, 
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { randomId } from '../../lib/random-id.js';
 import type { DiscordTestState } from '../server-settings/discord-connection-test.js';
 import { checkDraft, isChanged, type SettingDraft } from '../server-settings/setting-drafts.js';
 
@@ -112,7 +113,7 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
   }, [changes, checks]);
 
   const send = (keys: readonly string[], command: (requestId: string) => Parameters<typeof connection.send>[0]) => {
-    const requestId = crypto.randomUUID();
+    const requestId = randomId();
     pending.current = { requestId, keys };
     setSaving(true);
     setFailure(null);

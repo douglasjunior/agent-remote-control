@@ -119,6 +119,21 @@ describe('WsClientTransportAdapter', () => {
     connection.send({ type: 'auth.ok' });
   });
 
+  it('should stop notifying a close listener after it unsubscribes', async () => {
+    const client = open('/ws', `http://127.0.0.1:${port}`);
+    await outcome(client);
+    const connection = connections[0];
+    let closes = 0;
+    const unsubscribe = connection.onClose(() => closes++);
+    const serverClosed = new Promise<void>(done => connection.onClose(done));
+    unsubscribe();
+
+    client.close();
+    await serverClosed;
+
+    expect(closes).toBe(0);
+  });
+
   it('should close the connection from the server with a code', async () => {
     const client = open('/ws', `http://127.0.0.1:${port}`);
     await outcome(client);

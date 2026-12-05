@@ -178,14 +178,14 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
   registerDelegation(conversationKey: string, delegation: ActiveDelegation): void {
     const runtime = this.getOrCreate(conversationKey);
     this.clearIdleTimer(runtime);
-    runtime.activeDelegations.set(this.delegationKey(delegation.role), delegation);
+    runtime.activeDelegations.set(this.delegationKey(delegation), delegation);
   }
 
-  /** Ignores a delegation that was already replaced by a newer one for the same role. */
+  /** Ignores a delegation that was already replaced by a newer one for the same slot. */
   unregisterDelegation(conversationKey: string, delegation: ActiveDelegation): void {
     const runtime = this.runtimes.get(conversationKey);
     if (!runtime) return;
-    const key = this.delegationKey(delegation.role);
+    const key = this.delegationKey(delegation);
     if (runtime.activeDelegations.get(key) !== delegation) {
       return;
     }
@@ -198,8 +198,22 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
     return runtime ? Array.from(runtime.activeDelegations.values()) : [];
   }
 
-  findActiveDelegation(conversationKey: string, role: string): ActiveDelegation | undefined {
-    return this.runtimes.get(conversationKey)?.activeDelegations.get(this.delegationKey(role));
+  /** The delegations at work in every conversation, with the conversation of each. */
+  getAllActiveDelegations(): readonly { readonly conversationKey: string; readonly delegation: ActiveDelegation }[] {
+    return Array.from(this.runtimes, ([conversationKey, runtime]) =>
+      Array.from(runtime.activeDelegations.values(), delegation => ({ conversationKey, delegation }))).flat();
+  }
+
+  /** The active delegation occupying `projectName` directly (not in a task folder), across all conversations. */
+  findActiveProjectFolderDelegation(projectName: string): ActiveDelegation | undefined {
+    return this.getAllActiveDelegations()
+      .find(({ delegation }) => delegation.projectName === projectName && !delegation.taskFolder)
+      ?.delegation;
+  }
+
+  /** The agent kept under `slot`, the role of the agent unless several agents of the role work at once (`DelegationSlotService`). */
+  findActiveDelegation(conversationKey: string, slot: string): ActiveDelegation | undefined {
+    return this.runtimes.get(conversationKey)?.activeDelegations.get(slot.toUpperCase());
   }
 
   /**
@@ -254,8 +268,8 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
     }
   }
 
-  private delegationKey(role: string): string {
-    return role.toUpperCase();
+  private delegationKey({ slot, role }: ActiveDelegation): string {
+    return (slot ?? role).toUpperCase();
   }
 
   private getOrCreate(conversationKey: string): ConversationRuntime {

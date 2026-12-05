@@ -1,5 +1,5 @@
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
-import type { ArtifactAccess, DelegationContract } from '../../orchestrator/ports/agent-registry.port.js';
+import type { ArtifactAccess, DelegationContract, ProjectAccess } from '../../orchestrator/ports/agent-registry.port.js';
 
 import type { AgentRole } from './agent-role.type.js';
 
@@ -16,6 +16,7 @@ export interface AgentDefinition {
   readonly defaultSessionMode?: AgentSessionMode;
   readonly delegation: DelegationContract;
   readonly artifacts: ArtifactAccess;
+  readonly projects?: ProjectAccess;
   /** Lists every skill, reads any of them and writes the user's skills through skill requests. */
   readonly writesSkills?: true;
   /** What the agent reads with a prompt that reaches a session it already has. */

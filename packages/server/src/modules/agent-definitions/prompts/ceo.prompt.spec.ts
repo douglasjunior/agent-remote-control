@@ -122,12 +122,16 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).not.toContain('<skill_read');
     });
 
-    it('should describe the workspace, its boundaries and the conversation style', () => {
+    it('should describe the workspace, its boundaries and the plain-language conversation style', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('Your CWD is the workspaces root, a multi-project container');
       expect(CEO_SYSTEM_PROMPT).toContain('an independent project, with one repository or several nested ones, and the agent of a task works inside exactly one of them');
       expect(CEO_SYSTEM_PROMPT).toContain('Stay inside your CWD and its subfolders');
       expect(CEO_SYSTEM_PROMPT).toContain('get their explicit confirmation before you act or authorize an agent to');
-      expect(CEO_SYSTEM_PROMPT).toContain('Talk like a friendly, experienced tech lead in a chat');
+      expect(CEO_SYSTEM_PROMPT).toContain('Talk like a friendly, helpful product partner in a chat');
+      expect(CEO_SYSTEM_PROMPT).not.toContain('experienced tech lead');
+      expect(CEO_SYSTEM_PROMPT).toContain('Use plain words about outcomes in every message to the user');
+      expect(CEO_SYSTEM_PROMPT).toContain('never git, branch, main, merge, remote, worktree, commit, tool names or role-internal names');
+      expect(CEO_SYSTEM_PROMPT).toContain('Say "save this version"');
     });
   });
 
@@ -199,9 +203,14 @@ describe('ceo.prompt', () => {
 
     it('should add a new request to an open artifact that still allows it and otherwise create one', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('A new request joins an open artifact that still allows it (`backlog`, `ready`, or `changes_requested` for a correction)');
-      expect(CEO_SYSTEM_PROMPT).toContain('Otherwise create a task, or a feature for an initiative');
+      expect(CEO_SYSTEM_PROMPT).toContain('Otherwise decide the structure: a request that one task resolves becomes a standalone task (no parent feature — a direct change in the app, previewed, saved, and undoable), and a request that needs planning or several tasks becomes a feature with tasks (the full flow).');
       expect(CEO_SYSTEM_PROMPT).toContain('`business_refinement="pending"` when what to build or why is open, `design_refinement="pending"` when it has screens or interactions whose look and flow are not settled, `technical_refinement="pending"` when how to build it needs planning, every refinement `skipped`');
       expect(CEO_SYSTEM_PROMPT).toContain('project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped">');
+    });
+
+    it('should explain when to create a standalone task vs a feature with tasks', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('a request that one task resolves becomes a standalone task (no parent feature — a direct change in the app, previewed, saved, and undoable)');
+      expect(CEO_SYSTEM_PROMPT).toContain('a request that needs planning or several tasks becomes a feature with tasks (the full flow)');
     });
 
     it('should let the server move the statuses from the verdicts and keep the user\'s own', () => {
@@ -214,9 +223,31 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('You set a status only for what is a decision: `done`, `blocked`');
     });
 
-    it('should merge into the default branch only with the user\'s go-ahead', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('Merging into a repository\'s default branch needs the user\'s go-ahead');
-      expect(CEO_SYSTEM_PROMPT).toContain('the agent that merges acts only on a specification that says the user approved it');
+    it.each(['tags', 'tools'] as const)('should never recommend an option on a question that asks for consent (%s)', (agentInterface) => {
+      const prompt = buildCeoSystemPrompt([developer], agentInterface);
+
+      expect(prompt).toContain('Shall I save this version?") with no `recommended` option');
+      expect(prompt).toContain('consent is never assumed');
+    });
+
+    it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+      expect(CEO_SYSTEM_PROMPT).toContain('Only an error routes the task back to be fixed before telling the user');
+      expect(CEO_SYSTEM_PROMPT).toContain('if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment');
+      expect(CEO_SYSTEM_PROMPT).toContain('Your app is open beside the chat. Shall I save this version?');
+      expect(CEO_SYSTEM_PROMPT).toContain('offering to save the remaining tasks without asking each time');
+      expect(CEO_SYSTEM_PROMPT).toContain('only after a yes does the agent that merges integrate it into the repository\'s default branch');
+      expect(CEO_SYSTEM_PROMPT).toContain('With a standing go-ahead, tell the user the app is open beside the chat (or appearing in a moment), ask nothing, and delegate the save directly to the agent that merges, noting that the user approved it.');
+    });
+
+    it('should handle direct-change task DONE, TOO_BIG, INCOMPLETE and undo requests', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `<preview_show project="my-app"/>` for that project');
+      expect(CEO_SYSTEM_PROMPT).toContain('never ask "may I save"');
+      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, turn the request into a feature (create the feature and move the task into it with `<artifact_update id="T-1" parent="F-1"/>` once its claim is released, or cancel it and plan the feature)');
+      expect(CEO_SYSTEM_PROMPT).toContain('If a standalone task ends `INCOMPLETE` (including when uncommitted changes or a branch mismatch left it incomplete)');
+      expect(CEO_SYSTEM_PROMPT).toContain('When the user asks to undo a direct change (done or unfinished), call `<task_undo task="T-1"/>`');
+      expect(CEO_SYSTEM_PROMPT).toContain('If `<task_undo task="T-1"/>` fails, explain why in plain words, send the same task back to the Developer to repair it');
+      expect(CEO_SYSTEM_PROMPT).toContain('tell the user they can also cancel it from the board');
     });
 
     it('should give the artifact requests the CEO uses', () => {
@@ -233,8 +264,15 @@ describe('ceo.prompt', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain('  - The server keeps a task `ready` exactly while no refinement is pending, moving it between `backlog` and `ready`, and a feature follows its tasks.');
     });
 
-    it('should say that a tested task, or an approved one with nothing to run, is ready to merge', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('- A `tested` task, or an `approved` one with nothing to run, is ready to merge.');
+    it('should show the preview of a tested task before asking the user to save', () => {
+      expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+    });
+
+    it('should record the commands of a project when the preview has none, with the tags', () => {
+      const prompt = buildCeoSystemPrompt([], 'tags');
+
+      expect(prompt).toContain('<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev --host 127.0.0.1 --port {port}"');
+      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
     });
 
     it('should say that a response that creates gets its results back before it delegates or answers', () => {
@@ -311,8 +349,18 @@ describe('ceo.prompt', () => {
       expect(prompt).not.toContain('is not your answer: delegate or answer in the next one');
     });
 
-    it('should put a fact the task lacks on it with artifact_comment before delegating', () => {
+    it('should put a fact the task lacks on it with artifact_comment before delegating and call preview_show on tested tasks', () => {
       expect(prompt).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
+      expect(prompt).toContain('When a task inside a feature becomes `tested`, call `preview_show` for that task first.');
+      expect(prompt).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `preview_show` with that project');
+      expect(prompt).toContain('create the feature and move the task into it with `artifact_update` with `parent: "F-1"`');
+      expect(prompt).toContain('When the user asks to undo a direct change (done or unfinished), call `task_undo`');
+      expect(prompt).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
+    });
+
+    it('should record the commands of a project when the preview has none, with the tool', () => {
+      expect(prompt).toContain('`project_set_commands` records the setup, dev, build and output commands that run a project');
+      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
     });
 
     it('should write no board request tag', () => {
