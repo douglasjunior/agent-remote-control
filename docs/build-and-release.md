@@ -73,12 +73,13 @@ that was downloaded, so signing is required to release there.
 | Secret | Purpose |
 |---|---|
 | `CSC_LINK`, `CSC_KEY_PASSWORD` | macOS Developer ID Application certificate (a base64 `.p12` or its link) |
-| `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Notarization with an App Store Connect API key |
+| `APPLE_API_KEY` (base64 of the `.p8`, which the workflow writes to a file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Notarization with an App Store Connect team API key |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code signing certificate |
 
 `electron-builder.yml` holds no signing values: electron-builder reads these variables, and the workflow passes the
-secrets to its "Package" step only. The notarization secrets come with the macOS certificate: `notarize: true` fails a
-signed build that lacks them.
+secrets to its "Package" step only. On a published release with `CSC_LINK` set, the macOS builds run with
+`-c.mac.forceCodeSigning=true`, so a missing or broken identity fails the job instead of shipping an app that macOS
+calls damaged.
 
 ### Publishing
 
