@@ -129,6 +129,17 @@ describe('AppUpdateWorkflow', () => {
     expect(log).toEqual(['Update error: no release feed yet (latest-mac.yml answered 404)']);
   });
 
+  it('should log a missing app-update.yml once, as one line', async () => {
+    const { port, log, workflow } = create();
+    const message = 'ENOENT: no such file or directory, open \'/x/Resources/app-update.yml\'\n    at stack';
+    port.checkError = new Error(message);
+    workflow.start();
+    port.emit({ kind: 'error', message });
+    await settle(workflow);
+
+    expect(log).toEqual(['Updates are off: this build has no app-update.yml (a development or unpacked build).']);
+  });
+
   it('should keep only the first line of a failure', async () => {
     const { port, log, workflow } = create();
     port.checkError = new Error('first line\nsecond line');

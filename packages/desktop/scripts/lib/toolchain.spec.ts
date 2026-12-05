@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 
 import {
+  corepackScript,
   fetchToolchain,
   MINGIT,
   mingitArchive,
@@ -9,6 +10,7 @@ import {
   normalizeNodeVersion,
   parseAssetDigest,
   parseChecksum,
+  parsePnpmVersion,
   resolveTarget,
   sha256,
   withLongPaths,
@@ -23,16 +25,19 @@ const MINGIT_ARCHIVE = new TextEncoder().encode('mingit archive');
 type Fake = ToolchainDependencies & {
   files: Map<string, string | Uint8Array>;
   calls: string[];
+  runs: { command: string; args: string[]; env: Record<string, string> }[];
   responses: Map<string, { status: number; body: Uint8Array | string | object }>;
 };
 
 function createDependencies(): Fake {
   const files = new Map<string, string | Uint8Array>();
   const calls: string[] = [];
+  const runs: Fake['runs'] = [];
   const responses = new Map<string, { status: number; body: Uint8Array | string | object }>();
   return {
     files,
     calls,
+    runs,
     responses,
     fetch: async (url) => {
       calls.push(`fetch ${url}`);
@@ -63,6 +68,9 @@ function createDependencies(): Fake {
     },
     extract: async (archive, destination, strip) => {
       calls.push(`extract ${archive} -> ${destination} strip ${strip}`);
+    },
+    run: async (command, args, env) => {
+      runs.push({ command, args, env });
     },
     log: () => undefined,
   };
@@ -133,6 +141,24 @@ describe('parseChecksum', () => {
   });
 });
 
+describe('parsePnpmVersion', () => {
+  it('should read the pinned version, with or without a hash', () => {
+    expect(parsePnpmVersion('pnpm@12.16.1')).toBe('12.16.1');
+    expect(parsePnpmVersion('pnpm@12.16.1+sha512.abc')).toBe('12.16.1');
+  });
+
+  it.each(['npm@10.0.0', 'pnpm@^12', undefined])('should refuse %s', (value) => {
+    expect(() => parsePnpmVersion(value)).toThrow('is not a pinned pnpm version.');
+  });
+});
+
+describe('corepackScript', () => {
+  it('should sit in lib on macOS and Linux and in bin on Windows', () => {
+    expect(corepackScript('/t', 'linux')).toBe(join('/t', 'lib', 'node_modules', 'corepack', 'dist', 'corepack.js'));
+    expect(corepackScript('/t', 'win32')).toBe(join('/t', 'bin', 'node_modules', 'corepack', 'dist', 'corepack.js'));
+  });
+});
+
 describe('MinGit', () => {
   it('should build the release addresses', () => {
     expect(mingitArchive({ version: '2.47.1', tag: 'v2.47.1.windows.1' })).toEqual({
@@ -172,7 +198,7 @@ describe('fetchToolchain', () => {
     const target = resolveTarget('linux', 'x64');
     serveNode(deps, 'v24.23.0', target);
 
-    const result = await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    const result = await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
 
     expect(result).toEqual({ skipped: false });
     expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'node-v24.23.0-linux-x64.tar.gz')} -> ${outDir} strip 1`);
@@ -180,8 +206,36 @@ describe('fetchToolchain', () => {
     expect(deps.calls).toContain(`remove ${join(outDir, '.downloads')}`);
     expect(deps.calls.filter(call => call.startsWith('fetch '))).toHaveLength(2);
     expect(JSON.parse(deps.files.get(join(outDir, 'toolchain.json')) as string)).toEqual({
-      nodeVersion: 'v24.23.0', platform: 'linux', arch: 'x64', mingit: null,
+      nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', platform: 'linux', arch: 'x64', mingit: null,
     });
+  });
+
+  it('should enable the pnpm shims and seed the Corepack cache with the pinned pnpm', async () => {
+    const deps = createDependencies();
+    const target = resolveTarget('darwin', 'arm64');
+    serveNode(deps, 'v24.23.0', target);
+
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
+
+    const env = { COREPACK_HOME: join(outDir, 'corepack'), COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' };
+    const script = corepackScript(outDir, 'darwin');
+    expect(deps.runs).toEqual([
+      { command: join(outDir, 'bin', 'node'), args: [script, 'enable', '--install-directory', join(outDir, 'bin'), 'pnpm'], env },
+      { command: join(outDir, 'bin', 'node'), args: [script, 'prepare', 'pnpm@12.16.1', '--activate'], env },
+      { command: join(outDir, 'bin', 'node'), args: [script, 'pnpm', '--version'], env },
+    ]);
+  });
+
+  it('should run the Windows node.exe for the pnpm shims', async () => {
+    const deps = createDependencies();
+    const target = resolveTarget('win32', 'x64');
+    serveNode(deps, 'v24.23.0', target);
+    serveMinGit(deps);
+
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
+
+    expect(deps.runs[0].command).toBe(join(outDir, 'bin', 'node.exe'));
+    expect(deps.runs[0].args[0]).toBe(corepackScript(outDir, 'win32'));
   });
 
   it('should refuse an archive whose checksum differs from the published one', async () => {
@@ -189,7 +243,7 @@ describe('fetchToolchain', () => {
     const target = resolveTarget('darwin', 'arm64');
     serveNode(deps, 'v24.23.0', target, 'd'.repeat(64));
 
-    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps })).rejects.toThrow('The checksum of https://nodejs.org/dist/v24.23.0/node-v24.23.0-darwin-arm64.tar.gz is');
+    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps })).rejects.toThrow('The checksum of https://nodejs.org/dist/v24.23.0/node-v24.23.0-darwin-arm64.tar.gz is');
 
     expect(deps.calls.some(call => call.startsWith('extract'))).toBe(false);
     expect(deps.files.has(join(outDir, 'toolchain.json'))).toBe(false);
@@ -198,7 +252,7 @@ describe('fetchToolchain', () => {
   it('should fail when a download is not answered', async () => {
     const deps = createDependencies();
 
-    await expect(fetchToolchain({ target: resolveTarget('linux', 'x64'), nodeVersion: 'v24.23.0', outDir, deps }))
+    await expect(fetchToolchain({ target: resolveTarget('linux', 'x64'), nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps }))
       .rejects.toThrow('https://nodejs.org/dist/v24.23.0/SHASUMS256.txt answered 404.');
   });
 
@@ -210,7 +264,7 @@ describe('fetchToolchain', () => {
     const readText = deps.readText;
     deps.readText = async path => path === join(outDir, 'git', 'etc', 'gitconfig') ? '[core]\n\tautocrlf = true\n' : readText(path);
 
-    await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
 
     expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'node-v24.23.0-win-x64.zip')} -> ${join(outDir, 'bin')} strip 1`);
     expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'MinGit-2.56.1.2-64-bit.zip')} -> ${join(outDir, 'git')} strip 0`);
@@ -224,7 +278,7 @@ describe('fetchToolchain', () => {
     serveNode(deps, 'v24.23.0', target);
     serveMinGit(deps);
 
-    await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
 
     expect(deps.files.get(join(outDir, 'git', 'etc', 'gitconfig'))).toBe('[core]\n\tlongpaths = true\n');
   });
@@ -235,17 +289,17 @@ describe('fetchToolchain', () => {
     serveNode(deps, 'v24.23.0', target);
     serveMinGit(deps, `sha256:${'e'.repeat(64)}`);
 
-    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps })).rejects.toThrow('MinGit-2.56.1.2-64-bit.zip is');
+    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps })).rejects.toThrow('MinGit-2.56.1.2-64-bit.zip is');
   });
 
   it('should not download again when the folder already holds the same toolchain', async () => {
     const deps = createDependencies();
     const target = resolveTarget('darwin', 'x64');
     serveNode(deps, 'v24.23.0', target);
-    await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
     deps.calls.length = 0;
 
-    const result = await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    const result = await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
 
     expect(result).toEqual({ skipped: true });
     expect(deps.calls).toEqual([]);
@@ -256,9 +310,9 @@ describe('fetchToolchain', () => {
     const target = resolveTarget('darwin', 'x64');
     serveNode(deps, 'v24.23.0', target);
     serveNode(deps, 'v24.24.0', target);
-    await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
+    await fetchToolchain({ target, nodeVersion: 'v24.23.0', pnpmVersion: '12.16.1', outDir, deps });
 
-    const result = await fetchToolchain({ target, nodeVersion: 'v24.24.0', outDir, deps });
+    const result = await fetchToolchain({ target, nodeVersion: 'v24.24.0', pnpmVersion: '12.16.1', outDir, deps });
 
     expect(result).toEqual({ skipped: false });
   });

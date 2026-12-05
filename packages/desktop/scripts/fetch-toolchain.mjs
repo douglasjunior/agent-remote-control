@@ -1,13 +1,13 @@
-// Downloads the Node.js (and MinGit on Windows) the app runs the server with into build/resources/toolchain.
+// Downloads the Node.js (pnpm through Corepack, and MinGit on Windows) the app runs the server with into build/resources/toolchain.
 // Usage: node scripts/fetch-toolchain.mjs [--platform <platform>] [--arch <arch>]
 // The target is the machine that runs the script unless the flags say otherwise; archives are unpacked with the
-// system's `tar`, so a cross target works only when this machine can unpack its archive format.
+// system's `tar`, so a cross target works only when this machine can unpack its archive format and run its Node.js (the pnpm step).
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { fetchToolchain, normalizeNodeVersion, resolveTarget } from './lib/toolchain.mjs';
+import { fetchToolchain, normalizeNodeVersion, parsePnpmVersion, resolveTarget } from './lib/toolchain.mjs';
 
 
 const desktopDir = resolve(import.meta.dirname, '..');
@@ -16,6 +16,7 @@ const outDir = join(desktopDir, 'build', 'resources', 'toolchain');
 const { values } = parseArgs({ options: { platform: { type: 'string' }, arch: { type: 'string' } } });
 const target = resolveTarget(values.platform ?? process.platform, values.arch ?? process.arch);
 const nodeVersion = normalizeNodeVersion(await readFile(resolve(desktopDir, '../../.node-version'), 'utf8'));
+const pnpmVersion = parsePnpmVersion(JSON.parse(await readFile(resolve(desktopDir, '../../package.json'), 'utf8')).packageManager);
 
 // Windows ships bsdtar, which unpacks zip files; a GNU tar earlier on the PATH (Git Bash) does not.
 const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
@@ -23,6 +24,7 @@ const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\W
 await fetchToolchain({
   target,
   nodeVersion,
+  pnpmVersion,
   outDir,
   deps: {
     fetch: url => fetch(url, {
@@ -44,6 +46,11 @@ await fetchToolchain({
       const child = spawn(tar, args, { stdio: 'inherit' });
       child.once('error', fail);
       child.once('exit', code => code === 0 ? done() : fail(new Error(`tar exited with ${code}.`)));
+    }),
+    run: (command, args, env) => new Promise((done, fail) => {
+      const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env }, windowsHide: true });
+      child.once('error', fail);
+      child.once('exit', code => code === 0 ? done() : fail(new Error(`${command} ${args.join(' ')} exited with ${code}.`)));
     }),
     log: message => console.log(message),
   },

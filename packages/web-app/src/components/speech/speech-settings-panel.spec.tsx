@@ -61,6 +61,7 @@ describe('the Speech section of the settings', () => {
     expect(screen.getByText(/not offered for this system yet/)).toBeInTheDocument();
     expect(screen.getByText(/brew install whisper-cpp ffmpeg/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Model')).not.toBeInTheDocument();
   });
 
   it('should tell other systems to install the tools or set their paths', () => {

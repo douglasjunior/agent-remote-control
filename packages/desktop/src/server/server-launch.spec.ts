@@ -40,4 +40,11 @@ describe('buildServerLaunch', () => {
   it('should pass the toolchain folder when there is one', () => {
     expect(buildServerLaunch({ ...inputs, toolchainDir: '/app/toolchain' }).env.ARC_TOOLCHAIN_DIR).toBe('/app/toolchain');
   });
+
+  it('should point Corepack at its cache without a prompt', () => {
+    const { env } = buildServerLaunch({ ...inputs, corepackHome: '/data/corepack' });
+
+    expect(env.COREPACK_HOME).toBe('/data/corepack');
+    expect(env.COREPACK_ENABLE_DOWNLOAD_PROMPT).toBe('0');
+  });
 });

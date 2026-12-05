@@ -139,6 +139,6 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
   a `SpeechRing` on the button while installing.
 - Settings › Speech (`SpeechSettingsPanel`): while no part is available it says speech recognition is not offered for this system yet and how to provide the tools (`brew install whisper-cpp ffmpeg` on `darwin`, else install `whisper-cli` and `ffmpeg`, or set `STT_WHISPER_BIN` and `STT_FFMPEG_BIN`) and offers no Install; the microphone then records and attaches the audio at once. State, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
   "Use the NVIDIA GPU (download about 600 MB)" while `cuda.state` is `offered` (sends `speech.install { cuda: true }`)
-  and the model select, whose choice sends `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of
+  and the model select (hidden while no part is available, since nothing downloads), whose choice sends `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of
   the section. `stepLabel(step, platform)` words the progress ("Preparing speech recognition for this Mac" for the
   `warmup` step on `darwin`).

@@ -87,23 +87,25 @@ export function SpeechSettingsPanel() {
             </Button>
           </div>
         )}
-        <div className="flex flex-col gap-1.5">
-          <span id="speech-model-label" className="text-xs font-medium text-muted-foreground">Model</span>
-          <Select
-            value={model}
-            onValueChange={next => typeof next === 'string' && next !== model && install({ model: next })}
-            items={items}
-            disabled={setup.state === 'installing' || setup.state === 'disabled'}
-          >
-            <SelectTrigger aria-labelledby="speech-model-label" className="w-full min-w-0">
-              <SelectValue placeholder="Choose a model" />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">A larger model understands more and takes longer. Choosing another model downloads it.</p>
-        </div>
+        {(setup.state !== 'missing' || isInstallable(setup)) && (
+          <div className="flex flex-col gap-1.5">
+            <span id="speech-model-label" className="text-xs font-medium text-muted-foreground">Model</span>
+            <Select
+              value={model}
+              onValueChange={next => typeof next === 'string' && next !== model && install({ model: next })}
+              items={items}
+              disabled={setup.state === 'installing' || setup.state === 'disabled'}
+            >
+              <SelectTrigger aria-labelledby="speech-model-label" className="w-full min-w-0">
+                <SelectValue placeholder="Choose a model" />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">A larger model understands more and takes longer. Choosing another model downloads it.</p>
+          </div>
+        )}
       </div>
     </section>
   );

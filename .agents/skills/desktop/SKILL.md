@@ -58,7 +58,9 @@ a WebSocket at the address the main process gives it through the preload script.
 - `buildServerLaunch` is the whole configuration of the server, passed as environment variables: `ARC_ENV_FILE` empty (no
   `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `HOST` (`127.0.0.1`, or `0.0.0.0` with `lanAccess`),
   `WEB_STATIC_DIR`, `WEB_ALLOWED_ORIGINS` (the renderer's origins, so the server accepts their WebSocket) and, when
-  installed, `ARC_TOOLCHAIN_DIR`. The access token is never an argument or a variable.
+  installed, `ARC_TOOLCHAIN_DIR` with `COREPACK_HOME` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. `prepareCorepackHome` copies the
+  shipped `<toolchain>/corepack` cache to `<userData>/corepack` on the first launch (the install folder can be read-only)
+  and returns that folder. The access token is never an argument or a variable.
 - `ForkServerLauncher` calls `child_process.spawn` on the bundled Node.js with the server entry and `stdio: ['ignore',
   'pipe', 'pipe', 'ipc']` (`fork` throws once the `runAsNode` fuse is off), `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
 - `ServerSupervisor` parses every message with `serverToAppMessageSchema` and drops what does not parse:
@@ -176,14 +178,18 @@ a WebSocket at the address the main process gives it through the preload script.
 
 `pnpm package:desktop` runs, in `packages/desktop`: `scripts/fetch-toolchain.mjs`, `scripts/stage-resources.mjs`, the build
 (main process and renderer into `dist`, which the asar holds) and `electron-builder --publish never`. Everything lands in `build/resources` (ignored by git), laid out as `resolveAppLayout`
-expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on Windows, with `npm.cmd` beside it).
+expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on Windows, with `npm.cmd` and `pnpm.cmd` beside it), `toolchain/corepack`.
 
 - The logic of both scripts is in `scripts/lib/*.mjs` and takes `fetch`, the file system and process runners as `deps`; the
   specs cover it with fakes. The `.mjs` entry files only wire the real ones and are outside the tests.
 - `fetch-toolchain.mjs` takes the version from `.node-version`, verifies the archive against the release's
   `SHASUMS256.txt`, and on Windows verifies MinGit against the `digest` of its GitHub release asset and sets
   `core.longpaths`. No checksum is written in the repository. MinGit sits in `toolchain/git` (its `cmd` folder is not on
-  the server's `PATH`).
+  the server's `PATH`). It also runs the toolchain's own Node.js with its Corepack (`corepack enable --install-directory
+  toolchain/bin pnpm`, `.cmd` shims on Windows), then `corepack prepare pnpm@<version> --activate` and `corepack pnpm
+  --version` with `COREPACK_HOME=toolchain/corepack`, where `<version>` is the `packageManager` pnpm of the root
+  `package.json` (the second command downloads pnpm, the third its native binary), so `toolchain/bin/pnpm` works offline. The
+  pnpm step runs the target's Node.js, so the target must be the platform of the machine that builds.
 - `stage-resources.mjs` builds protocol, server and web, runs `pnpm deploy --prod --config.node-linker=hoisted` with the
   toolchain's Node.js first on the `PATH` (so `better-sqlite3` is the binary of that runtime), copies `dist`, `templates` and
   the web build, removes the server's sources and the platform packages of the agent CLIs (`@anthropic-ai/claude-agent-sdk-*`,
@@ -222,6 +228,9 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   the turns in progress, so it is the person's choice. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".
+- A build without `app-update.yml` (electron-builder writes it only for dmg and zip on macOS, NSIS and AppImage targets,
+  not for `--dir`) reports `ENOENT ... app-update.yml`; the workflow logs that once as "Updates are off: this build has no
+  app-update.yml (a development or unpacked build)".
 
 ## Checklist
 

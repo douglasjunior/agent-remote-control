@@ -12,6 +12,22 @@ const SUPPORTED_TARGETS = new Set(['darwin-arm64', 'darwin-x64', 'win32-x64', 'l
 /** Entries of the Node.js archive that the app never runs. */
 const NODE_UNUSED_ENTRIES = ['include', 'share', 'CHANGELOG.md', 'README.md', 'LICENSE'];
 
+/** The pnpm version of a `packageManager` field (`pnpm@12.16.1`, optionally followed by `+sha512.<hash>`). */
+export function parsePnpmVersion(packageManager) {
+  const match = /^pnpm@(\d+\.\d+\.\d+)(?:\+.+)?$/.exec(String(packageManager ?? '').trim());
+  if (!match) {
+    throw new Error(`"${packageManager}" is not a pinned pnpm version.`);
+  }
+  return match[1];
+}
+
+/** Where the Corepack that ships with Node.js sits inside a toolchain folder. */
+export function corepackScript(outDir, platform) {
+  return platform === 'win32'
+    ? join(outDir, 'bin', 'node_modules', 'corepack', 'dist', 'corepack.js')
+    : join(outDir, 'lib', 'node_modules', 'corepack', 'dist', 'corepack.js');
+}
+
 /**
  * @typedef {object} Target
  * @property {string} platform `process.platform` of the target.
@@ -100,6 +116,7 @@ export function withLongPaths(config) {
  * @property {(path: string) => Promise<void>} mkdir
  * @property {(path: string) => Promise<void>} remove
  * @property {(archive: string, destination: string, stripComponents: number) => Promise<void>} extract
+ * @property {(command: string, args: string[], env: Record<string, string>) => Promise<void>} run Runs a program of the target's platform.
  * @property {(message: string) => void} log
  */
 
@@ -128,14 +145,15 @@ async function downloadVerified(deps, url, expected, archivePath) {
  * @param {object} options
  * @param {Target} options.target
  * @param {string} options.nodeVersion A release tag such as `v24.23.0`.
+ * @param {string} options.pnpmVersion The pnpm of the `packageManager` field, such as `12.16.1`.
  * @param {string} options.outDir
  * @param {{ version: string, tag: string }} [options.mingit]
  * @param {ToolchainDependencies} options.deps
  * @returns {Promise<{ skipped: boolean }>}
  */
-export async function fetchToolchain({ target, nodeVersion, outDir, mingit = MINGIT, deps }) {
+export async function fetchToolchain({ target, nodeVersion, pnpmVersion, outDir, mingit = MINGIT, deps }) {
   const windows = target.platform === 'win32';
-  const stamp = JSON.stringify({ nodeVersion, platform: target.platform, arch: target.arch, mingit: windows ? mingit.tag : null });
+  const stamp = JSON.stringify({ nodeVersion, pnpmVersion, platform: target.platform, arch: target.arch, mingit: windows ? mingit.tag : null });
   const markerPath = join(outDir, 'toolchain.json');
   if (await deps.readText(markerPath) === stamp) {
     deps.log(`The toolchain of ${nodeVersion} for ${target.platform}-${target.arch} is already in ${outDir}.`);
@@ -165,8 +183,25 @@ export async function fetchToolchain({ target, nodeVersion, outDir, mingit = MIN
   }
 
   await deps.remove(downloads);
+  await seedPnpm({ target, pnpmVersion, outDir, deps });
   await deps.writeFile(markerPath, stamp);
   return { skipped: false };
+}
+
+/**
+ * Puts the pnpm shims in `<outDir>/bin` (Corepack's `corepack enable`, `.cmd` files on Windows) and downloads the pinned
+ * pnpm and its native binary into `<outDir>/corepack`, the cache the app copies to the user's data folder, so the first project installs offline.
+ * It runs the toolchain's own Node.js, so the target must be the platform of this machine.
+ */
+async function seedPnpm({ target, pnpmVersion, outDir, deps }) {
+  const node = join(outDir, 'bin', target.platform === 'win32' ? 'node.exe' : 'node');
+  const corepack = corepackScript(outDir, target.platform);
+  const env = { COREPACK_HOME: join(outDir, 'corepack'), COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' };
+  deps.log(`Preparing pnpm ${pnpmVersion}`);
+  await deps.run(node, [corepack, 'enable', '--install-directory', join(outDir, 'bin'), 'pnpm'], env);
+  await deps.run(node, [corepack, 'prepare', `pnpm@${pnpmVersion}`, '--activate'], env);
+  // pnpm 11 and later download their native binary on first run and keep it in the cache.
+  await deps.run(node, [corepack, 'pnpm', '--version'], env);
 }
 
 async function fetchMinGit(deps, mingit, downloads, gitDir) {

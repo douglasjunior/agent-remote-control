@@ -21,6 +21,8 @@ export type ServerLaunchInputs = {
   allowedOrigins: readonly string[];
   /** The bundled Node.js, npm and pnpm, which the server pins at the front of its `PATH`. Unset while developing. */
   toolchainDir?: string;
+  /** The writable Corepack cache that holds pnpm. Set with the toolchain. */
+  corepackHome?: string;
 };
 
 /** The address the server binds: loopback, or every interface when other devices may connect. */
@@ -41,6 +43,11 @@ export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
   };
   if (inputs.toolchainDir) {
     env.ARC_TOOLCHAIN_DIR = inputs.toolchainDir;
+  }
+  if (inputs.corepackHome) {
+    env.COREPACK_HOME = inputs.corepackHome;
+    // A pnpm that is not in the cache downloads without asking, since no terminal is there to answer.
+    env.COREPACK_ENABLE_DOWNLOAD_PROMPT = '0';
   }
   return { entry: inputs.entry, nodePath: inputs.nodePath, env };
 }

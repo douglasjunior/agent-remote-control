@@ -26,6 +26,9 @@ export type AppUpdateWorkflowOptions = {
   checkIntervalMs?: number;
 };
 
+/** electron-builder writes app-update.yml next to dmg, zip, NSIS and AppImage builds only. */
+const NO_UPDATE_CONFIG = /ENOENT.*app-update\.yml/;
+
 const DEFAULT_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 type Listener = (state: UpdateState) => void;
@@ -70,7 +73,7 @@ export class AppUpdateWorkflow {
     try {
       await this.options.port.check();
     } catch (error) {
-      this.warnOnce(`Update check failed: ${shortMessage(messageOf(error))}`);
+      this.reportFailure('Update check failed', messageOf(error));
     }
     // No `available` event means there is nothing newer.
     if (this.state.kind === 'checking') {
@@ -108,8 +111,14 @@ export class AppUpdateWorkflow {
     } else if (event.kind === 'downloaded') {
       this.set({ kind: 'ready', version: event.version, action: this.options.mustMoveToApplications() ? 'move' : 'restart' });
     } else {
-      this.warnOnce(`Update error: ${shortMessage(event.message)}`);
+      this.reportFailure('Update error', event.message);
     }
+  }
+
+  private reportFailure(prefix: string, message: string): void {
+    this.warnOnce(NO_UPDATE_CONFIG.test(message)
+      ? 'Updates are off: this build has no app-update.yml (a development or unpacked build).'
+      : `${prefix}: ${shortMessage(message)}`);
   }
 
   private warnOnce(text: string): void {
