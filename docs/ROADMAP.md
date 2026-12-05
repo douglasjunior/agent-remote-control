@@ -368,6 +368,7 @@ packages/desktop/
 
 - **Build.** The main process is TypeScript compiled to ES modules by the repository's `typescript` (TS 6), like `protocol`. The main window has no renderer of its own: it shows the web app. The splash window is a static page in `src/windows/splash/`. Its preload exposes only the splash actions through `contextBridge`: choose the projects folder, try again, and open the log folder.
 - **Tests.** Every file except `main.ts` takes its Electron, `child_process` and file system dependencies through its constructor, and Rstest covers it at 100% like the other packages.
+- **Data of development and of the installed app.** `main.ts` calls `app.setPath('userData', …)` before anything reads it and before `requestSingleInstanceLock()`: `<appData>/ARC` when `app.isPackaged`, `<appData>/ARC Dev` otherwise. `pnpm dev:desktop` then never touches the person's conversations, never shares the `DATA_DIR`, the preferences or the token of the installed app, and runs while the installed app is open, since the single-instance lock lives in `userData`.
 - **Development.** `pnpm dev:desktop` builds the server and the web app, then runs Electron against them with the system Node.js as the toolchain. `sign-dev-electron.mjs` re-signs the downloaded `Electron.app` ad hoc. macOS refuses notifications from a bundle whose `Info.plist` is not sealed.
 
 #### Window and lifecycle
@@ -580,18 +581,27 @@ The stages run in this order, on a runner of the target's platform and architect
    - It runs with the pinned Node.js, so the prebuilt native binaries match the runtime that loads them.
 3. **Web.** The default build of `packages/web` (not `p2p`) into `build/resources/web`.
 4. **Toolchain.** `fetch-toolchain.mjs` into `build/resources/toolchain`.
-5. **Installer.** `electron-builder --publish never` with `extraResources` for the three folders, outside the asar archive, because Node.js loads and spawns their files by path.
+5. **Smoke test.** Before the installer, `smoke-server.mjs` starts `build/resources/server` with the staged Node.js of the toolchain (not the runner's), on a free port with a temporary `DATA_DIR`, waits for `GET /health`, then stops it. It catches a native module built for another ABI, a dependency `pnpm deploy` dropped, and a path that only works inside the repository, all of which would otherwise surface on a user's machine.
+6. **Installer.** `electron-builder --publish never` with `extraResources` for the three folders, outside the asar archive, because Node.js loads and spawns their files by path.
 
 `electron-builder.yml`:
 
-- **Identity.** `appId: work.douglasjunior.arc`, `productName: ARC`, and `extraMetadata.name: arc-desktop`, which names the install folder and the Linux executable.
+- **Identity.** `appId: work.douglasjunior.arc` and `productName: ARC`.
+  - `extraMetadata.name: arc-desktop` names the per-user NSIS folder (`%LOCALAPPDATA%\Programs\arc-desktop`), the Linux executable and `.desktop` file, and the update cache folder. The workspace keeps its own `name` (`@agent-remote-control/desktop`) for pnpm. An existing NSIS install keeps its folder: the installer reads `InstallLocation` from the registry.
+  - `extraMetadata.productName: ARC` is what Electron reports as `app.name` in the packaged app: the macOS menu shows it in About, Hide and Quit, and Linux uses it as `WM_CLASS`, which matches `StartupWMClass` of the `.desktop` file. The `productName` of the builder configuration only names the installers and the bundle and does not reach the packaged `package.json`.
+- **Version.** electron-builder takes the version from `packages/desktop/package.json`, and electron-updater compares it with `latest*.yml`. `desktop.yml` sets it from the release tag (`extraMetadata.version`, the tag without a leading `v`) so every installer and update file carries the release's version; the file in git stays `0.0.0`.
 - **`artifactName: ARC-${arch}.${ext}`.** No version in the name, so the "latest" links never change.
 - **macOS.**
-  - Targets: `dmg` and `zip`, one build per architecture. The `zip` feeds the update.
+  - Targets: `dmg` and `zip`, one build per architecture, chosen with `--arm64` or `--x64` on the command line. The targets carry no `arch`: with one there, electron-builder ignores the command-line flag. The `zip` feeds the update, because Squirrel.Mac installs only from a `zip`.
+  - The `dmg` itself is not signed (`dmg.sign: false`, the default): Gatekeeper checks the app inside it, and a signed `dmg` conflicts with notarization.
   - `hardenedRuntime: true` and `notarize: true`.
   - The bundled `node` runs under the hardened runtime, so `entitlementsInherit` grants `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` for V8. electron-builder signs every Mach-O file in the bundle, including `node` and the `.node` modules.
 - **Windows.** `nsis` (x64), per user, no admin rights.
-- **Linux.** `AppImage` (x64) with `toolsets.appimage: "1.0.3"`. That runtime embeds FUSE, which Ubuntu 22.04 and later lack (`libfuse2`).
+- **Linux.** `AppImage` (x64) with `toolsets.appimage: "1.0.3"`. The default runtime needs `libfuse2`, which Ubuntu 22.04 and later do not install; this static runtime embeds it and needs only the kernel's FUSE module and `fusermount3`, present on desktop distributions. A `deb` target would need a homepage and a maintainer email in the packaged `package.json`.
+- **Icons.** One source, `packages/desktop/branding/arc.svg`. `build-icons.mjs` (run by hand when the art changes, with `rsvg-convert` from librsvg) writes the PNGs into `packages/desktop/build/`, the default `buildResources`, and they are committed. electron-builder only converts a PNG and never crops it, so each platform gets its own crop:
+  - `icon-mac.png` (`mac.icon`): a rounded square of 824 px centered in 1024 px, the macOS app icon grid, since macOS applies no mask.
+  - `icon.png` (`win.icon`, `linux.icon`): a rounded square edge to edge, from which electron-builder makes the `.ico` and the AppImage icon.
+  - The tray needs its own small icons: a template image on macOS (`trayTemplate.png` and `@2x`, black on transparent, so the menu bar tints it) and a colored 32 px PNG elsewhere.
 - **`publish`.** `provider: github`, so electron-updater reads `latest*.yml` from the releases.
 
 ### Updates
@@ -626,6 +636,7 @@ The stages run in this order, on a runner of the target's platform and architect
 | `ubuntu-22.04` | Linux x64 AppImage, built on the oldest supported glibc so it runs on older distributions |
 
 - **Assets.** Each job uploads its installer and its `latest*.yml` to the GitHub release.
+- **One `latest-mac.yml`.** The two macOS jobs each write a `latest-mac.yml`, and the second upload would replace the first, leaving one architecture without updates. The macOS jobs upload theirs as workflow artifacts instead, and a final `merge-mac-feed` job joins their `files` lists into one `latest-mac.yml` (keeping `version` and `releaseDate`, which match) and uploads it. electron-updater on a Mac picks the file whose name carries its own architecture.
 - **Pre-releases** build too, and reach only installations that opt in.
 - **`workflow_dispatch`** builds unsigned installers from any branch as workflow artifacts, for testing.
 
@@ -634,6 +645,19 @@ The stages run in this order, on a runner of the target's platform and architect
 - **macOS.** Developer ID Application certificate (`CSC_LINK`, `CSC_KEY_PASSWORD`). Notarization through an App Store Connect API key (`APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`), which does not depend on a person's Apple ID password.
 - **Windows.** Azure Trusted Signing (`AZURE_*`) or an OV certificate (`WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`).
 - **Without the secrets.** The workflow builds unsigned installers and says so in the release notes. macOS refuses to open them ("damaged"), so on macOS signing is a requirement for release, not a polish item. Windows shows a SmartScreen warning.
+- **macOS updates need the Developer ID.** Squirrel.Mac installs a new app only if it meets the *designated requirement* of the running one. With a Developer ID, that is the Team ID plus the bundle id, which every signed release meets, also after the certificate is renewed. An ad hoc signature's requirement is the hash of that very build, which no new version meets: the download finishes and the install fails. A Mac that installed an unsigned or ad hoc build reinstalls once from the `dmg`, then updates normally.
+- **Signed but not notarized** (the certificate without the notarization key): electron-builder warns and goes on. The app opens only after Settings › Privacy & Security › "Open Anyway", and from macOS 15 on the right-click › Open shortcut does not skip the warning. A release needs both.
+- **Release builds refuse to be unsigned.** In `desktop.yml` on a published release, `mac.forceCodeSigning: true` (through `-c.mac.forceCodeSigning=true`) makes a missing identity fail the job instead of shipping an app that macOS calls damaged. `workflow_dispatch` builds leave it off.
+
+**Getting the Apple credentials** (delivery 5.10). Each step has an owner; only step 2 needs the Account Holder of the Apple Developer account, because Apple lets no other role create a Developer ID.
+
+1. **Certificate request (CSR)**, on the Mac that keeps the private key: Keychain Access › Certificate Assistant › Request a Certificate From a Certificate Authority, saved to disk. The private key stays in that Mac's login keychain; the CSR is public.
+2. **Certificate**, by the Account Holder, at developer.apple.com › Certificates › + › **Developer ID Application**, profile type **G2 Sub-CA**, with the CSR. The `.cer` is public too. Developer ID Installer, Apple Distribution and Mac Installer Distribution do not fit: the first signs `.pkg` files, and the other two are for the Mac App Store only.
+3. **Install**, on the Mac of step 1: the **Developer ID - G2** intermediate from apple.com/certificateauthority first (without it `codesign` does not see the identity), then the `.cer`. `security find-identity -v -p codesigning` lists `Developer ID Application: <name> (<Team ID>)`.
+4. **Export** the certificate with its private key as a password-protected `.p12`, kept in a password manager, never in git: base64 into the `CSC_LINK` secret, the password into `CSC_KEY_PASSWORD`. Renew before expiry by repeating steps 1–4, and never revoke the old certificate: revoking stops already installed apps from opening.
+5. **Notarization key**: an App Store Connect **team** API key (Users and Access › Integrations › App Store Connect API › Team Keys, role Developer). Individual keys do not work with `notarytool`. The Account Holder requests API access once; an Admin creates the key. The `.p8` downloads once: base64 into `APPLE_API_KEY` (the workflow writes it to a file and passes the path), with `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`.
+
+**Checking a signed build:** `codesign -dv --verbose=2 ARC.app` shows the Team ID and `runtime` in the flags; `spctl --assess -vv --type execute ARC.app` answers `accepted` with `source=Notarized Developer ID`; `xcrun stapler validate ARC.app` confirms the stapled ticket. A rejected notarization prints a submission id, and `xcrun notarytool log <id>` with the same key shows the reason.
 
 [Build and release](build-and-release.md) describes the workflow, its secrets and how to test an installer from `workflow_dispatch`.
 
@@ -650,10 +674,19 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
 | 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, both with dynamic backends (CPU variants and Vulkan) and a separate CUDA archive, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
-| 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs` with the removal of the agent CLIs, its guard and the size print ([The package](#the-package)), `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
-| 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.8 |
+| 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs` with the removal of the agent CLIs, its guard and the size print ([The package](#the-package)), `smoke-server.mjs`, `build-icons.mjs` and the committed icons, the separate `userData` of development, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
+| 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the version from the tag, the `merge-mac-feed` job, the build and release guide. Unsigned until the certificates exist | 5.8 |
 | 5.10 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.9 |
 | 5.11 | **Every setting from the interface** | Catalog entries for every variable the server reads, the ESLint rule, the boot-time reads through the settings store, `kind: 'secret'`, server-side validation, `restart`, `portInUse` and `setting` over the supervisor channel, "Restart now", and the Settings screens with source, badge and reset. Skills: settings, web-app, web-channel; README and the Docker documentation | 5.1 |
+
+**Open in the branch's 5.2, 5.8 and 5.9.** The code on `docs/desktop-app` still lacks these parts of the plan above:
+
+- The separate `userData` of development (`ARC Dev`) in `main.ts`, before the single-instance lock.
+- `extraMetadata.productName: ARC` in `electron-builder.yml`.
+- `smoke-server.mjs` and its step in `desktop.yml`, before `electron-builder`.
+- `build-icons.mjs`, `branding/arc.svg` and the per-platform icons in `packages/desktop/build/`. `electron-builder.yml` points at `../web/public/icons/icon-512.png`, which has no macOS grid and no tray variants.
+- The `merge-mac-feed` job. Both macOS jobs publish `latest-mac.yml` with `--publish always`, so the last one replaces the other's.
+- `-c.mac.forceCodeSigning=true` on release builds once the certificate exists (5.10).
 
 5.1 and 5.6 can start together. After 5.1, 5.2, 5.4, 5.7 and 5.11 can run in parallel, and after 5.2, so can 5.3 and 5.8.
 
@@ -682,6 +715,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 - **A Docker image with GPU speech to text** (CUDA base image, NVIDIA Container Toolkit on the host).
 - **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
 - **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
+- **Not the Mac App Store.** Every app there runs in the App Sandbox, inherited by its child processes, which may then run only what is inside the bundle and touch only what the person picks in a dialog. ARC's agents run the person's own CLIs, read `~/.claude`, `~/.codex`, `~/.gitconfig` and SSH keys, and run `git`, `pnpm` and tests in the projects folder. Guideline 2.5.2 also forbids running code that is not in the bundle. A `mas` build packages and signs without errors and fails only at run time and in review.
 
 ## Stage 6: Publish
 
