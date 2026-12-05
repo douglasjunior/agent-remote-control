@@ -1,8 +1,9 @@
 import type { ArtifactSection as Section } from '@agent-remote-control/protocol/artifact';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { SECTION_LABELS } from '../../artifacts/artifact-labels.js';
+import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { Markdown } from '../entries/markdown.js';
 import { IconButton } from '../icon-button.js';
 import { Button } from '../ui/button.js';
@@ -20,9 +21,11 @@ export function ArtifactSectionCard({ section, text, onSave, startEditing = fals
   readonly startEditing?: boolean;
   readonly onClose?: () => void;
 }) {
+  const { t } = useTranslation('board');
+  const { sections } = useArtifactLabels();
   const [draft, setDraft] = useState<string | null>(startEditing ? text : null);
   const [saving, setSaving] = useState(false);
-  const label = SECTION_LABELS[section];
+  const label = sections[section];
   const headingId = `section-${section}`;
 
   const close = () => {
@@ -46,7 +49,7 @@ export function ArtifactSectionCard({ section, text, onSave, startEditing = fals
           <IconButton
             variant="ghost"
             size="icon-xs"
-            label={`Edit ${label}`}
+            label={t('section.edit', { section: label })}
             onClick={() => setDraft(text)}
             className="ml-auto opacity-60 group-hover/section:opacity-100 focus-visible:opacity-100"
           >
@@ -66,8 +69,8 @@ export function ArtifactSectionCard({ section, text, onSave, startEditing = fals
               autoFocus
             />
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={close}>Cancel</Button>
-              <Button size="sm" onClick={() => void save(draft)} disabled={saving}>Save</Button>
+              <Button size="sm" variant="ghost" onClick={close}>{t('actions.cancel', { ns: 'common' })}</Button>
+              <Button size="sm" onClick={() => void save(draft)} disabled={saving}>{t('actions.save', { ns: 'common' })}</Button>
             </div>
           </div>
         )}

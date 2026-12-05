@@ -1,4 +1,5 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
+import { useTranslation } from 'react-i18next';
 
 import { isDesktopApp } from '../../lib/desktop-app.js';
 import { AgentAvailability } from '../auth/agent-availability.js';
@@ -11,7 +12,8 @@ import { SpeechSettingsPanel } from '../speech/speech-settings-panel.js';
 
 import { useServerSettings } from './server-settings-provider.js';
 import { SettingsSectionHeader } from './settings-section-header.js';
-import { type ServerSectionId, sectionById, sectionOf } from './settings-sections.js';
+import { type ServerSectionId, sectionOf, sectionTexts } from './settings-sections.js';
+import { UiLanguageField } from './ui-language-field.js';
 
 
 /** The model is chosen in the Speech panel, whose choice also downloads it. */
@@ -33,17 +35,19 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
   const { views, drafts, checks, saving, saves, discordTest, draft, reset, testDiscord } = useServerSettings();
-  const { label, description } = sectionById(section);
+  const { t } = useTranslation('settings');
+  const { label, description } = sectionTexts(section);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6">
         <SettingsSectionHeader title={label} description={description} />
         {section === 'agents' && <AgentAvailability />}
+        {section === 'general' && <UiLanguageField />}
         {section === 'general' && !isDesktopApp() && <PushNotificationsControl />}
         {section === 'speech' && <SpeechSettingsPanel />}
         {views === null
-          ? <p role="status" className="text-sm text-muted-foreground">Loading settings…</p>
+          ? <p role="status" className="text-sm text-muted-foreground">{t('hub.loading')}</p>
           : groupsOf(views.filter(view => sectionOf(view) === section && view.key !== MODEL_KEY)).map(([group, members]) => (
             <section key={group} aria-labelledby={`settings-group-${group}`} className="flex flex-col gap-2">
               <h4 id={`settings-group-${group}`} className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -70,7 +74,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
             </section>
           ))}
         <p className="px-1 text-xs text-muted-foreground">
-          A value saved here takes the place of its environment variable; reset it to use the variable or the default again.
+          {t('hub.overrideNote')}
         </p>
       </div>
     </div>

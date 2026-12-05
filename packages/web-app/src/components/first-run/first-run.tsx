@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useStoredFlag } from '../../lib/use-stored-flag.js';
 import { useAgentAuth } from '../auth/agent-auth-provider.js';
@@ -11,12 +12,7 @@ import { PhoneStep } from './phone-step.js';
 import { RequirementsStep } from './requirements-step.js';
 
 
-const STEPS = [
-  { title: 'Requirements', description: 'What this computer needs for the agents to work.', Content: RequirementsStep },
-  { title: 'Agent', description: 'Pick an agent to do the work, and sign in to it.', Content: AgentStep },
-  { title: 'Phone', description: 'Open ARC from your phone, from anywhere.', Content: PhoneStep },
-  { title: 'First project', description: 'Start from a template, or skip and just talk to the CEO.', Content: null },
-] as const;
+const STEP_CONTENTS = [RequirementsStep, AgentStep, PhoneStep, null] as const;
 
 /**
  * The first run: a short wizard that opens when the first check of the logins finds no agent signed in, and stays
@@ -24,6 +20,7 @@ const STEPS = [
  * `localStorage`, so it does not open again.
  */
 export function FirstRun() {
+  const { t } = useTranslation('access');
   const { agents } = useAgentAuth();
   const [dismissed, setDismissed] = useStoredFlag('arc.firstRunDismissed', false);
   const [open, setOpen] = useState(false);
@@ -42,15 +39,22 @@ export function FirstRun() {
     setOpen(false);
     setDismissed(true);
   };
-  const { title, description, Content } = STEPS[step]!;
-  const last = step === STEPS.length - 1;
+  const steps = [
+    { title: t('firstRun.requirements.title'), description: t('firstRun.requirements.description') },
+    { title: t('firstRun.agent.title'), description: t('firstRun.agent.description') },
+    { title: t('firstRun.phone.title'), description: t('firstRun.phone.description') },
+    { title: t('firstRun.project.title'), description: t('firstRun.project.description') },
+  ];
+  const { title, description } = steps[step]!;
+  const Content = STEP_CONTENTS[step]!;
+  const last = step === steps.length - 1;
 
   return (
     <>
       <Dialog open={open} onOpenChange={close}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <p className="text-xs font-medium text-muted-foreground">{`Step ${step + 1} of ${STEPS.length}`}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t('firstRun.step', { current: step + 1, total: steps.length })}</p>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
@@ -64,14 +68,14 @@ export function FirstRun() {
                   setProjectOpen(true);
                 }}
               >
-                Create a project
+                {t('firstRun.project.create')}
               </Button>
             )
             : <Content />}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={close}>{last ? 'Done' : 'Skip setup'}</Button>
-            {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>Back</Button>}
-            {!last && <Button type="button" onClick={() => setStep(step + 1)}>Next</Button>}
+            <Button type="button" variant="ghost" onClick={close}>{last ? t('actions.done', { ns: 'common' }) : t('firstRun.skip')}</Button>
+            {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
+            {!last && <Button type="button" onClick={() => setStep(step + 1)}>{t('firstRun.next')}</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

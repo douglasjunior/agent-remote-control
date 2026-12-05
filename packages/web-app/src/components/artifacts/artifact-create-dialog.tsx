@@ -1,9 +1,10 @@
 import { ARTIFACT_TYPES, REFINEMENT_KINDS, type ArtifactType, type RefinementKind } from '@agent-remote-control/protocol/artifact';
 import { FolderGit2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { TYPE_LABELS } from '../../artifacts/artifact-labels.js';
+import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { dependencyCandidates, parentCandidates } from '../../artifacts/artifact-tree.js';
 import { useBoard } from '../../artifacts/use-board.js';
 import { IconButton } from '../icon-button.js';
@@ -20,25 +21,7 @@ import { ProjectsSelect } from './projects-select.js';
 
 const NONE = '';
 
-const REFINEMENT_SWITCHES: Readonly<Record<RefinementKind, { readonly title: string; readonly description: string; readonly owedByDefault: boolean }>> = {
-  business: {
-    title: 'Business refinement by the Product Owner',
-    description: 'Rules, user stories, acceptance criteria and test cases, discussed with you.',
-    owedByDefault: true,
-  },
-  design: {
-    title: 'Design refinement by the UX Designer',
-    description: 'Screens, states and a working prototype to approve before it is built.',
-    owedByDefault: false,
-  },
-  technical: {
-    title: 'Technical refinement by the Tech Lead',
-    description: 'The technical solution, before any code is written.',
-    owedByDefault: true,
-  },
-};
-
-const DEFAULT_REFINEMENTS = Object.fromEntries(REFINEMENT_KINDS.map(kind => [kind, REFINEMENT_SWITCHES[kind].owedByDefault])) as Record<RefinementKind, boolean>;
+const DEFAULT_REFINEMENTS: Readonly<Record<RefinementKind, boolean>> = { business: true, design: false, technical: true };
 
 function RefinementSwitch({ id, checked, onChange, title, description }: {
   readonly id: string;
@@ -68,9 +51,10 @@ function TaskProject({ featureProjects, projects, value, onChange }: {
   readonly value: string;
   readonly onChange: (project: string) => void;
 }) {
+  const { t } = useTranslation('board');
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">Project</span>
+      <span className="text-sm font-medium">{t('createDialog.project')}</span>
       {featureProjects?.length === 1
         ? (
           <>
@@ -78,19 +62,19 @@ function TaskProject({ featureProjects, projects, value, onChange }: {
               <FolderGit2 aria-hidden className="size-3.5 text-muted-foreground" />
               {featureProjects[0]}
             </span>
-            <span className="text-xs text-muted-foreground">The project of its feature.</span>
+            <span className="text-xs text-muted-foreground">{t('createDialog.featureProject')}</span>
           </>
         )
         : (
           <>
             <ChoiceSelect
-              label="Project"
+              label={t('createDialog.project')}
               value={value}
-              choices={[...(value === NONE ? [{ value: NONE, label: 'Choose a project' }] : []), ...(featureProjects ?? projects).map(project => ({ value: project, label: project }))]}
+              choices={[...(value === NONE ? [{ value: NONE, label: t('createDialog.chooseProject') }] : []), ...(featureProjects ?? projects).map(project => ({ value: project, label: project }))]}
               onChange={onChange}
               className="w-full"
             />
-            {featureProjects && <span className="text-xs text-muted-foreground">One of the projects of its feature.</span>}
+            {featureProjects && <span className="text-xs text-muted-foreground">{t('createDialog.oneOfFeatureProjects')}</span>}
           </>
         )}
     </div>
@@ -107,6 +91,8 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
   readonly onOpenChange: (open: boolean) => void;
   readonly defaultParentId?: string;
 }) {
+  const { t } = useTranslation('board');
+  const { types } = useArtifactLabels();
   const { board, projects, createArtifact } = useBoard(conversationId);
   const artifacts = Object.values(board.byId);
   const [type, setType] = useState<ArtifactType>('task');
@@ -119,6 +105,11 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
   const [refinements, setRefinements] = useState(DEFAULT_REFINEMENTS);
   const [saving, setSaving] = useState(false);
 
+  const refinementTexts: Readonly<Record<RefinementKind, { readonly title: string; readonly description: string }>> = {
+    business: { title: t('createDialog.refinements.businessTitle'), description: t('createDialog.refinements.businessDescription') },
+    design: { title: t('createDialog.refinements.designTitle'), description: t('createDialog.refinements.designDescription') },
+    technical: { title: t('createDialog.refinements.technicalTitle'), description: t('createDialog.refinements.technicalDescription') },
+  };
   const parents = parentCandidates(type, artifacts);
   const effectiveParent = parents.some(parent => parent.id === parentId) ? parentId : NONE;
   const parentProjects = effectiveParent ? board.byId[effectiveParent].projectNames : undefined;
@@ -150,7 +141,7 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
     });
     setSaving(false);
     if (result.ok) {
-      toast.success(`${result.id} created`);
+      toast.success(t('createDialog.created', { id: result.id }));
       onOpenChange(false);
     }
   };
@@ -159,34 +150,34 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{type === 'feature' ? 'New feature' : 'New task'}</DialogTitle>
-          <DialogDescription>Describe what needs to be done. The CEO routes it through the team by its status.</DialogDescription>
+          <DialogTitle>{type === 'feature' ? t('createDialog.newFeature') : t('createDialog.newTask')}</DialogTitle>
+          <DialogDescription>{t('createDialog.description')}</DialogDescription>
         </DialogHeader>
         <form id="artifact-create" onSubmit={event => void submit(event)} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Type</span>
+              <span className="text-sm font-medium">{t('createDialog.type')}</span>
               <ChoiceSelect
-                label="Type"
+                label={t('createDialog.type')}
                 value={type}
-                choices={ARTIFACT_TYPES.map(value => ({ value, label: TYPE_LABELS[value] }))}
+                choices={ARTIFACT_TYPES.map(value => ({ value, label: types[value] }))}
                 onChange={value => changeLevel(value as ArtifactType, parentId)}
                 className="w-full"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="artifact-title">Title</Label>
-              <Input id="artifact-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should be delivered?" autoFocus />
+              <Label htmlFor="artifact-title">{t('createDialog.titleLabel')}</Label>
+              <Input id="artifact-title" value={title} onChange={event => setTitle(event.target.value)} placeholder={t('createDialog.titlePlaceholder')} autoFocus />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {type === 'task' && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">Feature</span>
+                <span className="text-sm font-medium">{t('createDialog.feature')}</span>
                 <ChoiceSelect
-                  label="Feature"
+                  label={t('createDialog.feature')}
                   value={effectiveParent}
-                  choices={[{ value: NONE, label: 'Standalone task' }, ...parents.map(parent => ({ value: parent.id, label: `${parent.id} · ${parent.title}` }))]}
+                  choices={[{ value: NONE, label: t('createDialog.standaloneTask') }, ...parents.map(parent => ({ value: parent.id, label: `${parent.id} · ${parent.title}` }))]}
                   onChange={id => changeLevel(type, id)}
                   className="w-full"
                 />
@@ -194,21 +185,21 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
             )}
             {type === 'feature' && (
               <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-sm font-medium">Projects</span>
-                <ProjectsSelect label="Projects" value={chosenProjects} choices={projects} onChange={setChosenProjects} />
+                <span className="text-sm font-medium">{t('createDialog.projects')}</span>
+                <ProjectsSelect label={t('createDialog.projects')} value={chosenProjects} choices={projects} onChange={setChosenProjects} />
               </div>
             )}
             {type === 'task' && <TaskProject featureProjects={parentProjects} projects={projects} value={projectName} onChange={setChosenProject} />}
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Depends on</span>
+            <span className="text-sm font-medium">{t('createDialog.dependsOn')}</span>
             {dependsOn.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {dependsOn.map(id => (
                   <li key={id} className="inline-flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs">
                     <span className="font-mono">{id}</span>
                     <span className="max-w-40 truncate text-muted-foreground">{board.byId[id]?.title}</span>
-                    <IconButton type="button" variant="ghost" size="icon-xs" label={`Remove dependency ${id}`} onClick={() => setDependsOn(dependsOn.filter(other => other !== id))}>
+                    <IconButton type="button" variant="ghost" size="icon-xs" label={t('createDialog.removeDependency', { id })} onClick={() => setDependsOn(dependsOn.filter(other => other !== id))}>
                       <X />
                     </IconButton>
                   </li>
@@ -216,44 +207,44 @@ export function ArtifactCreateDialog({ conversationId, open, onOpenChange, defau
               </ul>
             )}
             <ChoiceSelect
-              label="Add a dependency"
+              label={t('createDialog.addDependency')}
               value={NONE}
-              choices={[{ value: NONE, label: 'Add a dependency…' }, ...dependencyChoices.map(sibling => ({ value: sibling.id, label: `${sibling.id} · ${sibling.title}` }))]}
+              choices={[{ value: NONE, label: t('createDialog.addDependencyChoice') }, ...dependencyChoices.map(sibling => ({ value: sibling.id, label: `${sibling.id} · ${sibling.title}` }))]}
               onChange={id => id && setDependsOn([...dependsOn, id])}
               className="w-full"
               disabled={dependencyChoices.length === 0}
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="artifact-overview">Overview</Label>
+            <Label htmlFor="artifact-overview">{t('createDialog.overview')}</Label>
             <Textarea
               id="artifact-overview"
               value={overview}
               onChange={event => setOverview(event.target.value)}
-              placeholder="Context, the problem and the expected outcome. Markdown is welcome."
+              placeholder={t('createDialog.overviewPlaceholder')}
               className="max-h-64 min-h-24"
             />
           </div>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium">Refinement</legend>
+            <legend className="mb-1.5 text-sm font-medium">{t('createDialog.refinement')}</legend>
             {REFINEMENT_KINDS.map(kind => (
               <RefinementSwitch
                 key={kind}
                 id={`artifact-${kind}-refinement`}
                 checked={refinements[kind]}
                 onChange={checked => setRefinements({ ...refinements, [kind]: checked })}
-                title={REFINEMENT_SWITCHES[kind].title}
-                description={REFINEMENT_SWITCHES[kind].description}
+                title={refinementTexts[kind].title}
+                description={refinementTexts[kind].description}
               />
             ))}
             {REFINEMENT_KINDS.every(kind => !refinements[kind]) && (
-              <p className="text-xs text-muted-foreground">A simple item: it goes straight to the Developer.</p>
+              <p className="text-xs text-muted-foreground">{t('createDialog.simpleItem')}</p>
             )}
           </fieldset>
         </form>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" form="artifact-create" disabled={saving || title.trim() === '' || (type === 'feature' ? chosenProjects.length === 0 : projectName === NONE)}>Create</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('actions.cancel', { ns: 'common' })}</Button>
+          <Button type="submit" form="artifact-create" disabled={saving || title.trim() === '' || (type === 'feature' ? chosenProjects.length === 0 : projectName === NONE)}>{t('createDialog.create')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Badge } from '../ui/badge.js';
 import { Button } from '../ui/button.js';
 
@@ -6,27 +8,27 @@ import { AgentLoginCard } from './agent-login-card.js';
 import { IDLE } from './agent-login-state.js';
 
 
-const STATUS_LABEL = {
-  authenticated: 'Logged in',
-  unauthenticated: 'Not logged in',
-  unknown: 'Unknown',
-} as const;
-
 /**
  * The sign-in of one installed agent CLI: its login state, the button that logs it in and the card of a login in
  * progress. An agent with no CLI login shows nothing.
  */
 export function AgentLogins({ agentId }: { readonly agentId: string }) {
+  const { t } = useTranslation('access');
   const { agents, loginStates, login, submitCode, cancel } = useAgentAuth();
 
   if (agents === null) {
-    return <p className="text-xs text-muted-foreground">Checking the login…</p>;
+    return <p className="text-xs text-muted-foreground">{t('agentLogins.checking')}</p>;
   }
   const agent = agents.find(candidate => candidate.agentId === agentId);
   if (!agent) {
     return null;
   }
   const state = loginStates[agentId] ?? IDLE;
+  const statusLabel = {
+    authenticated: t('agentLogins.loggedIn'),
+    unauthenticated: t('agentLogins.notLoggedIn'),
+    unknown: t('agentLogins.unknown'),
+  }[agent.status];
   const busy = state.kind !== 'idle' && state.kind !== 'failed';
 
   return (
@@ -35,16 +37,18 @@ export function AgentLogins({ agentId }: { readonly agentId: string }) {
         <span className="min-w-0 truncate text-xs text-muted-foreground">{agent.detail}</span>
         <div className="flex shrink-0 items-center gap-2">
           <Badge variant={agent.status === 'authenticated' ? 'secondary' : agent.status === 'unknown' ? 'outline' : 'destructive'}>
-            {STATUS_LABEL[agent.status]}
+            {statusLabel}
           </Badge>
           <Button
             size="sm"
             variant={agent.status === 'authenticated' ? 'outline' : 'default'}
             disabled={busy}
-            aria-label={`${agent.status === 'authenticated' ? 'Re-authenticate' : 'Authenticate'} ${agent.displayName}`}
+            aria-label={agent.status === 'authenticated'
+              ? t('agentLogins.reauthenticateLabel', { agent: agent.displayName })
+              : t('agentLogins.authenticateLabel', { agent: agent.displayName })}
             onClick={() => login(agentId)}
           >
-            {agent.status === 'authenticated' ? 'Re-authenticate' : 'Authenticate'}
+            {agent.status === 'authenticated' ? t('agentLogins.reauthenticate') : t('agentLogins.authenticate')}
           </Button>
         </div>
       </div>

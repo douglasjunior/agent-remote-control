@@ -1,4 +1,5 @@
 import type { KnownHost } from '../../connection/known-hosts.js';
+import { i18n } from '../../i18n/i18n.js';
 
 import type { HostLive } from './use-host-connections.js';
 
@@ -10,29 +11,32 @@ export type HostState = {
   readonly note?: string;
 };
 
-const SIGN_IN: HostState = { label: 'Needs sign-in', tone: 'bad', note: 'Open it to enter its access token again.' };
+/** The labels are read when the state is built, so a screen that shows one re-renders on a language change. */
+function signIn(): HostState {
+  return { label: i18n.t('hostState.signIn.label', { ns: 'access' }), tone: 'bad', note: i18n.t('hostState.signIn.note', { ns: 'access' }) };
+}
 
 /** How a host shows on the home screen, from what its connection last reported. */
 export function hostState(host: Pick<KnownHost, 'hasToken'>, live: HostLive | undefined): HostState {
   if (!host.hasToken) {
-    return SIGN_IN;
+    return signIn();
   }
   switch (live?.status ?? 'connecting') {
     case 'starting':
-      return { label: 'Starting…', tone: 'pending' };
+      return { label: i18n.t('hostState.starting.label', { ns: 'access' }), tone: 'pending' };
     case 'connecting':
-      return { label: 'Connecting…', tone: 'pending' };
+      return { label: i18n.t('hostState.connecting.label', { ns: 'access' }), tone: 'pending' };
     case 'open':
       return live?.transport === 'turn'
-        ? { label: 'Online, through a relay', tone: 'good', note: 'No direct path exists from here, so a relay carries the messages. They stay encrypted.' }
-        : { label: 'Online', tone: 'good' };
+        ? { label: i18n.t('hostState.relay.label', { ns: 'access' }), tone: 'good', note: i18n.t('hostState.relay.note', { ns: 'access' }) }
+        : { label: i18n.t('hostState.online.label', { ns: 'access' }), tone: 'good' };
     case 'closed':
-      return { label: 'Offline', tone: 'bad', note: 'It is not answering. Check that the computer is on and Agent Remote Control is running.' };
+      return { label: i18n.t('hostState.offline.label', { ns: 'access' }), tone: 'bad', note: i18n.t('hostState.offline.note', { ns: 'access' }) };
     case 'unauthorized':
-      return SIGN_IN;
+      return signIn();
     case 'incompatible':
-      return { label: 'Needs an update', tone: 'bad', note: 'It runs a version this page cannot talk to. Update Agent Remote Control on that computer.' };
+      return { label: i18n.t('hostState.incompatible.label', { ns: 'access' }), tone: 'bad', note: i18n.t('hostState.incompatible.note', { ns: 'access' }) };
     case 'untrusted':
-      return { label: 'Not trusted', tone: 'bad', note: 'It presented another certificate than the one in your link, so this page refused it. Open its link again.' };
+      return { label: i18n.t('hostState.untrusted.label', { ns: 'access' }), tone: 'bad', note: i18n.t('hostState.untrusted.note', { ns: 'access' }) };
   }
 }

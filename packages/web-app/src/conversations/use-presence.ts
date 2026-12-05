@@ -1,24 +1,10 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { agentIdentity } from '../lib/agent-identity.js';
 
 import type { TeamMember } from './team-state.js';
 
-
-function titleFor(members: readonly TeamMember[]): string | null {
-  if (members.some(member => member.state === 'waiting')) {
-    return '❓ Needs your answer';
-  }
-  const working = members.filter(member => member.state === 'working');
-  if (working.length > 1) {
-    return `🛠 ${working.length} agents working…`;
-  }
-  const [only] = working;
-  if (!only) {
-    return null;
-  }
-  return only.role === 'CEO' ? '💭 Thinking…' : `🛠 ${agentIdentity(only.role, only.roleName).label} working…`;
-}
 
 /**
  * Lets the user know from afar what the team is up to: the tab title tells who works or that an answer is needed,
@@ -26,7 +12,17 @@ function titleFor(members: readonly TeamMember[]): string | null {
  * announces a question while the tab is hidden.
  */
 export function usePresence(members: readonly TeamMember[]): void {
-  const title = titleFor(members);
+  const { t } = useTranslation('feed');
+  const working = members.filter(member => member.state === 'working');
+  const [only] = working;
+  let title: string | null = null;
+  if (members.some(member => member.state === 'waiting')) {
+    title = `❓ ${t('presence.needsAnswer')}`;
+  } else if (working.length > 1) {
+    title = `🛠 ${t('presence.manyWorking', { count: working.length })}`;
+  } else if (only) {
+    title = only.role === 'CEO' ? `💭 ${t('presence.thinking')}` : `🛠 ${t('presence.working', { name: agentIdentity(only.role, only.roleName).label })}`;
+  }
   const active = members.find(member => member.state === 'working' || member.state === 'waiting');
   const asking = members.find(member => member.state === 'waiting');
   const glowColor = active ? agentIdentity(active.role, active.roleName).color : null;
@@ -54,9 +50,10 @@ export function usePresence(members: readonly TeamMember[]): void {
 
   const askingRole = asking?.role;
   const askingSummary = asking?.summary;
+  const notificationTitle = t('presence.notificationTitle');
   useEffect(() => {
     if (askingRole && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification('Needs your answer', { body: askingSummary ?? agentIdentity(askingRole).label });
+      new Notification(notificationTitle, { body: askingSummary ?? agentIdentity(askingRole).label });
     }
-  }, [askingRole, askingSummary]);
+  }, [askingRole, askingSummary, notificationTitle]);
 }

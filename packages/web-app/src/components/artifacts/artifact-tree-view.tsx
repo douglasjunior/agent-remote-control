@@ -1,6 +1,7 @@
 import type { ArtifactSummary } from '@agent-remote-control/protocol/artifact';
 import { ChevronRight, FolderGit2, Snowflake } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { artifactPath } from '../../artifacts/artifact-paths.js';
@@ -32,12 +33,13 @@ function Progress({ artifact, artifacts, projectName }: {
   readonly artifacts: readonly ArtifactSummary[];
   readonly projectName: string;
 }) {
+  const { t } = useTranslation('board');
   const { done, total } = taskProgress(artifact.id, artifacts, projectName);
   if (total === 0) {
     return null;
   }
   return (
-    <span className="hidden items-center gap-1.5 sm:inline-flex" title={`${done} of ${total} tasks done${artifact.projectNames.length > 1 ? ` in ${projectName}` : ''}`}>
+    <span className="hidden items-center gap-1.5 sm:inline-flex" title={artifact.projectNames.length > 1 ? t('tree.progressTitleIn', { done, total, project: projectName }) : t('tree.progressTitle', { done, total })}>
       <span aria-hidden className="h-1 w-12 overflow-hidden rounded-full bg-muted">
         <span className="block h-full rounded-full bg-good transition-[width] duration-500" style={{ width: `${(done / total) * 100}%` }} />
       </span>
@@ -52,11 +54,15 @@ function TreeRow({ node, depth, projectName, context }: {
   readonly projectName: string;
   readonly context: RowContext;
 }) {
+  const { t } = useTranslation('board');
   const { artifact, children } = node;
   const placement = `${projectName}/${artifact.id}`;
   const open = !context.collapsed.has(placement);
   const grouping = artifact.type === 'feature';
   const shared = artifact.projectNames.length > 1;
+  const toggleLabel = open
+    ? (shared ? t('tree.collapseIn', { id: artifact.id, project: projectName }) : t('tree.collapse', { id: artifact.id }))
+    : (shared ? t('tree.expandIn', { id: artifact.id, project: projectName }) : t('tree.expand', { id: artifact.id }));
 
   return (
     <li>
@@ -72,7 +78,7 @@ function TreeRow({ node, depth, projectName, context }: {
             <button
               type="button"
               aria-expanded={open}
-              aria-label={`${open ? 'Collapse' : 'Expand'} ${artifact.id}${shared ? ` in ${projectName}` : ''}`}
+              aria-label={toggleLabel}
               onClick={() => context.toggle(placement)}
               className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
@@ -94,7 +100,7 @@ function TreeRow({ node, depth, projectName, context }: {
         <span className="flex shrink-0 items-center gap-1.5">
           {shared && (
             <span className="hidden sm:inline-flex">
-              <ProjectChip projectNames={artifact.projectNames.filter(name => name !== projectName)} titlePrefix="Also in" />
+              <ProjectChip projectNames={artifact.projectNames.filter(name => name !== projectName)} titlePrefix={t('indicators.alsoIn')} />
             </span>
           )}
           {grouping && <Progress artifact={artifact} artifacts={context.artifacts} projectName={projectName} />}
@@ -102,7 +108,7 @@ function TreeRow({ node, depth, projectName, context }: {
           <WaitingChip artifact={artifact} byId={context.byId} />
           <PullRequestChip artifact={artifact} />
           {artifact.status === 'frozen' && (
-            <IconButton variant="ghost" size="icon-xs" label={`Unfreeze ${artifact.id}`} onClick={() => context.unfreeze(artifact)} className="text-frozen">
+            <IconButton variant="ghost" size="icon-xs" label={t('tree.unfreeze', { id: artifact.id })} onClick={() => context.unfreeze(artifact)} className="text-frozen">
               <Snowflake />
             </IconButton>
           )}
@@ -120,6 +126,7 @@ function TreeRow({ node, depth, projectName, context }: {
 }
 
 function ProjectSection({ tree, context }: { readonly tree: ProjectTree; readonly context: RowContext }) {
+  const { t } = useTranslation('board');
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
@@ -128,14 +135,14 @@ function ProjectSection({ tree, context }: { readonly tree: ProjectTree; readonl
         {tree.projectName}
       </h2>
       {tree.features.length > 0 && (
-        <ul aria-label={`Features of ${tree.projectName}`} className="flex flex-col">
+        <ul aria-label={t('tree.featuresOf', { project: tree.projectName })} className="flex flex-col">
           {tree.features.map(node => <TreeRow key={node.artifact.id} node={node} depth={0} projectName={tree.projectName} context={context} />)}
         </ul>
       )}
       {tree.standalone.length > 0 && (
         <>
-          <h3 className="px-1 pt-2 text-[11.5px] font-medium tracking-[.05em] text-muted-foreground uppercase">Standalone tasks</h3>
-          <ul aria-label={`Standalone tasks of ${tree.projectName}`} className="flex flex-col">
+          <h3 className="px-1 pt-2 text-[11.5px] font-medium tracking-[.05em] text-muted-foreground uppercase">{t('tree.standalone')}</h3>
+          <ul aria-label={t('tree.standaloneOf', { project: tree.projectName })} className="flex flex-col">
             {tree.standalone.map(node => <TreeRow key={node.artifact.id} node={node} depth={0} projectName={tree.projectName} context={context} />)}
           </ul>
         </>
@@ -154,6 +161,7 @@ export function ArtifactTreeView({ conversationId, artifacts, byId, filter }: {
   readonly byId: Readonly<Record<string, ArtifactSummary>>;
   readonly filter: ArtifactFilter;
 }) {
+  const { t } = useTranslation('board');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [unfreezing, setUnfreezing] = useState<ArtifactSummary | null>(null);
   const trees = buildTree(artifacts, filter);
@@ -173,7 +181,7 @@ export function ArtifactTreeView({ conversationId, artifacts, byId, filter }: {
   };
 
   if (trees.length === 0) {
-    return <p className="px-1 py-6 text-center text-sm text-muted-foreground">Nothing matches the filters.</p>;
+    return <p className="px-1 py-6 text-center text-sm text-muted-foreground">{t('tree.noMatch')}</p>;
   }
 
   return (

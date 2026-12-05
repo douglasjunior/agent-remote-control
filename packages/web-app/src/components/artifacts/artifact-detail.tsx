@@ -1,9 +1,10 @@
 import { ARTIFACT_SECTIONS, type ArtifactDetail as Detail, type ArtifactSection, type ArtifactStatus, type ArtifactUpdateInput } from '@agent-remote-control/protocol/artifact';
 import { ChevronRight, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
-import { SECTION_LABELS, TYPE_LABELS } from '../../artifacts/artifact-labels.js';
+import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { artifactPath, boardPath } from '../../artifacts/artifact-paths.js';
 import { childrenOf, stopsWork, taskProgress } from '../../artifacts/artifact-tree.js';
 import { useBoard } from '../../artifacts/use-board.js';
@@ -33,6 +34,7 @@ import { ArtifactUnfreezeDialog } from './artifact-unfreeze-dialog.js';
 
 
 function Title({ artifact, onRename }: { readonly artifact: Detail; readonly onRename: (title: string) => Promise<boolean> }) {
+  const { t } = useTranslation('board');
   const [draft, setDraft] = useState<string | null>(null);
 
   const submit = async (event: FormEvent, title: string) => {
@@ -46,7 +48,7 @@ function Title({ artifact, onRename }: { readonly artifact: Detail; readonly onR
     return (
       <div className="group/title flex min-w-0 items-start gap-1">
         <h1 className="min-w-0 font-heading text-xl leading-tight font-semibold text-balance sm:text-2xl">{artifact.title}</h1>
-        <IconButton variant="ghost" size="icon-sm" label="Rename" onClick={() => setDraft(artifact.title)} className="opacity-60 group-hover/title:opacity-100 focus-visible:opacity-100">
+        <IconButton variant="ghost" size="icon-sm" label={t('detail.rename')} onClick={() => setDraft(artifact.title)} className="opacity-60 group-hover/title:opacity-100 focus-visible:opacity-100">
           <Pencil />
         </IconButton>
       </div>
@@ -54,15 +56,16 @@ function Title({ artifact, onRename }: { readonly artifact: Detail; readonly onR
   }
   return (
     <form onSubmit={event => void submit(event, draft)} className="flex flex-wrap items-center gap-2">
-      <Input aria-label="Title" value={draft} onChange={event => setDraft(event.target.value)} className="h-9 min-w-0 flex-1 text-base" autoFocus />
-      <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
-      <Button type="submit" size="sm" disabled={draft.trim() === ''}>Save</Button>
+      <Input aria-label={t('detail.titleLabel')} value={draft} onChange={event => setDraft(event.target.value)} className="h-9 min-w-0 flex-1 text-base" autoFocus />
+      <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>{t('actions.cancel', { ns: 'common' })}</Button>
+      <Button type="submit" size="sm" disabled={draft.trim() === ''}>{t('actions.save', { ns: 'common' })}</Button>
     </form>
   );
 }
 
 /** Who holds the artifact right now: it stays with one agent until that agent's delegation ends. */
 function Presence({ artifact }: { readonly artifact: Detail }) {
+  const { t } = useTranslation('board');
   const now = useNow(artifact.assignee !== null);
   if (!artifact.assignee) {
     return null;
@@ -77,8 +80,8 @@ function Presence({ artifact }: { readonly artifact: Detail }) {
     >
       <AgentMark role={role} roleName={roleName} state="working" size="md" />
       <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{`${label} is working on it`}</span>
-        <span className="text-xs text-muted-foreground">{`Picked it up ${formatRelativeTime(since, now)}`}</span>
+        <span className="text-sm font-medium">{t('assignee.workingOn', { agent: label })}</span>
+        <span className="text-xs text-muted-foreground">{t('detail.pickedUp', { when: formatRelativeTime(since, now) })}</span>
       </div>
     </div>
   );
@@ -89,6 +92,7 @@ function Tasks({ conversationId, artifact, onAdd }: {
   readonly artifact: Detail;
   readonly onAdd: () => void;
 }) {
+  const { t } = useTranslation('board');
   const { board } = useBoard(conversationId);
   const artifacts = Object.values(board.byId);
   const children = childrenOf(artifact.id, artifacts);
@@ -96,15 +100,15 @@ function Tasks({ conversationId, artifact, onAdd }: {
   return (
     <section aria-labelledby="artifact-children" className="flex flex-col gap-2 rounded-2xl border bg-card px-4 py-3">
       <header className="flex items-center gap-2">
-        <h3 id="artifact-children" className="font-heading text-sm font-semibold">Tasks</h3>
-        {total > 0 && <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{`${done}/${total} tasks done`}</span>}
+        <h3 id="artifact-children" className="font-heading text-sm font-semibold">{t('detail.tasks')}</h3>
+        {total > 0 && <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{t('detail.tasksDone', { done, total })}</span>}
         <Button size="xs" variant="ghost" className="ml-auto" onClick={onAdd}>
           <Plus />
-          Add task
+          {t('detail.addTask')}
         </Button>
       </header>
       {children.length === 0
-        ? <p className="text-sm text-muted-foreground">No tasks yet.</p>
+        ? <p className="text-sm text-muted-foreground">{t('detail.noTasks')}</p>
         : (
           <ul className="flex flex-col">
             {children.map(child => (
@@ -123,41 +127,44 @@ function Tasks({ conversationId, artifact, onAdd }: {
 }
 
 function FrozenBanner({ onUnfreeze }: { readonly onUnfreeze: () => void }) {
+  const { t } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
   return (
     <div
       role="note"
-      aria-label="Frozen"
+      aria-label={statuses.frozen}
       className="flex flex-wrap items-center gap-3 rounded-2xl border border-frozen/45 bg-[color-mix(in_oklab,var(--frozen)_10%,var(--card))] px-3.5 py-2.5"
     >
       <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--frozen)_18%,transparent)] text-frozen">
         <Snowflake aria-hidden className="size-4" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-medium">Frozen after too many delegations</span>
-        <span className="text-xs text-muted-foreground">The agents kept going around in circles on it, so no agent can pick it up until you move it on.</span>
+        <span className="text-sm font-medium">{t('detail.frozenTitle')}</span>
+        <span className="text-xs text-muted-foreground">{t('detail.frozenBody')}</span>
       </div>
-      <Button size="sm" variant="outline" onClick={onUnfreeze}>Unfreeze</Button>
+      <Button size="sm" variant="outline" onClick={onUnfreeze}>{t('detail.unfreeze')}</Button>
     </div>
   );
 }
 
 function DeleteButton({ artifact, onDelete }: { readonly artifact: Detail; readonly onDelete: () => void }) {
+  const { t } = useTranslation('board');
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton variant="ghost" label="Delete" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-destructive">
+      <IconButton variant="ghost" label={t('actions.delete', { ns: 'common' })} onClick={() => setOpen(true)} className="text-muted-foreground hover:text-destructive">
         <Trash2 />
       </IconButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Delete ${artifact.id}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{t('detail.deleteTitle', { id: artifact.id })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`"${artifact.title}" and its history are removed for good. Setting the status to Cancelled keeps the record instead.`}
+              {t('detail.deleteBody', { title: artifact.title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>{t('detail.keepIt')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -165,7 +172,7 @@ function DeleteButton({ artifact, onDelete }: { readonly artifact: Detail; reado
                 onDelete();
               }}
             >
-              Delete
+              {t('actions.delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -176,6 +183,8 @@ function DeleteButton({ artifact, onDelete }: { readonly artifact: Detail; reado
 
 /** A feature or a task in full: its text by section, its properties, the tasks of a feature and its activity. */
 export function ArtifactDetail({ conversationId, artifact }: { readonly conversationId: string; readonly artifact: Detail }) {
+  const { t } = useTranslation('board');
+  const { types, sections } = useArtifactLabels();
   const { board, projects, updateArtifact, commentArtifact, deleteArtifact } = useBoard(conversationId);
   const navigate = useNavigate();
   const [adding, setAdding] = useState<ArtifactSection | null>(null);
@@ -209,8 +218,8 @@ export function ArtifactDetail({ conversationId, artifact }: { readonly conversa
 
   return (
     <article className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 sm:px-5">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
-        <Link to={boardPath(conversationId)} className="rounded-sm hover:text-foreground">Tasks</Link>
+      <nav aria-label={t('detail.breadcrumb')} className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+        <Link to={boardPath(conversationId)} className="rounded-sm hover:text-foreground">{t('detail.tasks')}</Link>
         {parent && (
           <span className="flex min-w-0 items-center gap-1">
             <ChevronRight aria-hidden className="size-3.5 shrink-0" />
@@ -221,7 +230,7 @@ export function ArtifactDetail({ conversationId, artifact }: { readonly conversa
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <ArtifactTypeIcon type={artifact.type} />
-          <span className="font-mono text-[12.5px] text-muted-foreground">{`${TYPE_LABELS[artifact.type]} ${artifact.id}`}</span>
+          <span className="font-mono text-[12.5px] text-muted-foreground">{t('detail.typeAndId', { type: types[artifact.type], id: artifact.id })}</span>
           <ArtifactStatusBadge status={artifact.status} />
           <DirectChangeChip artifact={artifact} />
           <span className="ml-auto">
@@ -245,16 +254,16 @@ export function ArtifactDetail({ conversationId, artifact }: { readonly conversa
               onSave={text => update({ sections: { [section]: text } })}
             />
           ))}
-          {shown.length === 0 && <p className="text-sm text-muted-foreground">No description yet. Add a section, or let the Product Owner and the Tech Lead refine it.</p>}
+          {shown.length === 0 && <p className="text-sm text-muted-foreground">{t('detail.noDescription')}</p>}
           {empty.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="self-start border-dashed" />}>
                 <Plus />
-                Add section
+                {t('detail.addSection')}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
                 {empty.map(section => (
-                  <DropdownMenuItem key={section} onClick={() => setAdding(section)}>{SECTION_LABELS[section]}</DropdownMenuItem>
+                  <DropdownMenuItem key={section} onClick={() => setAdding(section)}>{sections[section]}</DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -263,7 +272,7 @@ export function ArtifactDetail({ conversationId, artifact }: { readonly conversa
             <ArtifactActivity history={artifact.history} onComment={async text => (await commentArtifact(artifact.id, text)).ok} />
           </div>
         </div>
-        <aside aria-label="Properties" className="order-first @3xl:order-none">
+        <aside aria-label={t('properties.label')} className="order-first @3xl:order-none">
           <ArtifactProperties conversationId={conversationId} artifact={artifact} byId={board.byId} projects={projects} onChange={changes => void change(changes)} />
         </aside>
       </div>

@@ -1,3 +1,6 @@
+import { i18n } from '../i18n/i18n.js';
+
+
 export type MarkId = 'ceo' | 'po' | 'ux' | 'lead' | 'dev' | 'review' | 'qa' | 'git' | 'it' | 'generic';
 
 export interface AgentIdentity {
@@ -14,87 +17,105 @@ export interface AgentIdentity {
   readonly color: string;
 }
 
-const KNOWN_IDENTITIES: Readonly<Record<string, AgentIdentity>> = {
+const KNOWN_IDENTITIES: Readonly<Record<string, { readonly mark: MarkId; readonly color: string; readonly text: () => Omit<AgentIdentity, 'mark' | 'color'> }>> = {
   CEO: {
     mark: 'ceo',
-    label: 'CEO',
-    tagline: 'Leads the team and talks to you',
-    stage: 'Leads',
-    responsibility: 'Understands what you want, picks who does what, and checks every result before it reaches you.',
-    example: 'What can you do for this project?',
     color: 'var(--agent-ceo)',
+    text: () => ({
+      label: i18n.t('agents.ceo.label'),
+      tagline: i18n.t('agents.ceo.tagline'),
+      stage: i18n.t('agents.ceo.stage'),
+      responsibility: i18n.t('agents.ceo.responsibility'),
+      example: i18n.t('agents.ceo.example'),
+    }),
   },
   PRODUCT_OWNER: {
     mark: 'po',
-    label: 'Product Owner',
-    tagline: 'Figures out what to build',
-    stage: 'Idea',
-    responsibility: 'Turns your idea into clear requirements and asks you what only you can decide.',
-    example: 'Help me define a new feature',
     color: 'var(--agent-product-owner)',
+    text: () => ({
+      label: i18n.t('agents.productOwner.label'),
+      tagline: i18n.t('agents.productOwner.tagline'),
+      stage: i18n.t('agents.productOwner.stage'),
+      responsibility: i18n.t('agents.productOwner.responsibility'),
+      example: i18n.t('agents.productOwner.example'),
+    }),
   },
   UX_DESIGNER: {
     mark: 'ux',
-    label: 'UX Designer',
-    tagline: 'Designs how it looks and feels',
-    stage: 'Design',
-    responsibility: 'Designs the screens and every state they go through, and builds a working prototype for you to try before any code is written.',
-    example: 'Design the onboarding screens',
     color: 'var(--agent-ux-designer)',
+    text: () => ({
+      label: i18n.t('agents.uxDesigner.label'),
+      tagline: i18n.t('agents.uxDesigner.tagline'),
+      stage: i18n.t('agents.uxDesigner.stage'),
+      responsibility: i18n.t('agents.uxDesigner.responsibility'),
+      example: i18n.t('agents.uxDesigner.example'),
+    }),
   },
   TECH_LEAD: {
     mark: 'lead',
-    label: 'Tech Lead',
-    tagline: 'Plans how to build it',
-    stage: 'Plan',
-    responsibility: 'Chooses the technical approach and splits the work into steps a developer can follow.',
-    example: 'Plan how to add a login screen',
     color: 'var(--agent-tech-lead)',
+    text: () => ({
+      label: i18n.t('agents.techLead.label'),
+      tagline: i18n.t('agents.techLead.tagline'),
+      stage: i18n.t('agents.techLead.stage'),
+      responsibility: i18n.t('agents.techLead.responsibility'),
+      example: i18n.t('agents.techLead.example'),
+    }),
   },
   DEVELOPER: {
     mark: 'dev',
-    label: 'Developer',
-    tagline: 'Writes the code',
-    stage: 'Build',
-    responsibility: 'Builds the plan, writes the tests, and fixes what the review finds.',
-    example: 'Fix the failing tests',
     color: 'var(--agent-developer)',
+    text: () => ({
+      label: i18n.t('agents.developer.label'),
+      tagline: i18n.t('agents.developer.tagline'),
+      stage: i18n.t('agents.developer.stage'),
+      responsibility: i18n.t('agents.developer.responsibility'),
+      example: i18n.t('agents.developer.example'),
+    }),
   },
   CODE_REVIEWER: {
     mark: 'review',
-    label: 'Reviewer',
-    tagline: 'Checks quality and safety',
-    stage: 'Review',
-    responsibility: 'Inspects the work with fresh eyes and sends it back when something is wrong.',
-    example: 'Review my latest changes',
     color: 'var(--agent-code-reviewer)',
+    text: () => ({
+      label: i18n.t('agents.codeReviewer.label'),
+      tagline: i18n.t('agents.codeReviewer.tagline'),
+      stage: i18n.t('agents.codeReviewer.stage'),
+      responsibility: i18n.t('agents.codeReviewer.responsibility'),
+      example: i18n.t('agents.codeReviewer.example'),
+    }),
   },
   QA: {
     mark: 'qa',
-    label: 'QA',
-    tagline: 'Tests the app in practice',
-    stage: 'Test',
-    responsibility: 'Runs the app and goes through it like a user, in the browser, the API or a phone, and reports whether it passed or failed.',
-    example: 'Test the checkout flow',
     color: 'var(--agent-qa)',
+    text: () => ({
+      label: i18n.t('agents.qa.label'),
+      tagline: i18n.t('agents.qa.tagline'),
+      stage: i18n.t('agents.qa.stage'),
+      responsibility: i18n.t('agents.qa.responsibility'),
+      example: i18n.t('agents.qa.example'),
+    }),
   },
   GIT_OPS: {
     mark: 'git',
-    label: 'Git Ops',
-    tagline: 'Syncs and delivers the code',
-    stage: 'Ship',
-    responsibility: 'Prepares the repository and opens the pull request that delivers the work.',
-    example: 'Clone a repository for me',
     color: 'var(--agent-git-ops)',
+    text: () => ({
+      label: i18n.t('agents.gitOps.label'),
+      tagline: i18n.t('agents.gitOps.tagline'),
+      stage: i18n.t('agents.gitOps.stage'),
+      responsibility: i18n.t('agents.gitOps.responsibility'),
+      example: i18n.t('agents.gitOps.example'),
+    }),
   },
   IT_SUPPORT: {
     mark: 'it',
-    label: 'IT Support',
-    tagline: 'Sets up and fixes the machine',
-    stage: 'Environment',
-    responsibility: 'Installs programs, changes system settings and fixes the environment, after you approve a plain-language plan.',
-    example: 'Install Docker for me',
     color: 'var(--agent-it-support)',
+    text: () => ({
+      label: i18n.t('agents.itSupport.label'),
+      tagline: i18n.t('agents.itSupport.tagline'),
+      stage: i18n.t('agents.itSupport.stage'),
+      responsibility: i18n.t('agents.itSupport.responsibility'),
+      example: i18n.t('agents.itSupport.example'),
+    }),
   },
 };
 
@@ -109,14 +130,19 @@ function hueOf(role: string) {
   return hash;
 }
 
+/** The identity of a role in the active language; a role the app does not know takes the name the server gave it. */
 export function agentIdentity(role: string, roleName?: string): AgentIdentity {
-  return KNOWN_IDENTITIES[role] ?? {
+  const known = KNOWN_IDENTITIES[role];
+  if (known) {
+    return { mark: known.mark, color: known.color, ...known.text() };
+  }
+  return {
     mark: 'generic',
     label: roleName ?? role,
-    tagline: 'Helps the team',
-    stage: 'Helps',
-    responsibility: 'Takes on the work the CEO hands over and reports back.',
-    example: 'Ask for help',
+    tagline: i18n.t('agents.generic.tagline'),
+    stage: i18n.t('agents.generic.stage'),
+    responsibility: i18n.t('agents.generic.responsibility'),
+    example: i18n.t('agents.generic.example'),
     color: `oklch(0.62 0.15 ${hueOf(role)})`,
   };
 }

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { AgentMark } from '../agent/agent-mark.js';
@@ -10,11 +11,12 @@ export function AgentName({ role, roleName, onFocus }: {
   readonly roleName?: string;
   readonly onFocus: (role: string) => void;
 }) {
+  const { t } = useTranslation('feed');
   const { label, color } = agentIdentity(role, roleName);
   return (
     <button
       type="button"
-      aria-label={`Show only ${label}`}
+      aria-label={t('agentName.showOnly', { name: label })}
       onClick={() => onFocus(role)}
       style={{ '--c': color } as CSSProperties}
       className="block rounded-sm text-left text-[13.5px] font-semibold text-(--c) outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"

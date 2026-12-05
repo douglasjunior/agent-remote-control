@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { i18n } from '../../i18n/i18n.js';
+
 
 const FORMATS = [
   { mimeType: 'audio/webm;codecs=opus', extension: 'webm' },
@@ -17,12 +19,12 @@ const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 
 function describeFailure(cause: unknown): string {
   const name = cause instanceof DOMException ? cause.name : '';
   if (name === 'NotAllowedError') {
-    return 'Microphone access was denied';
+    return i18n.t('voiceRecorder.denied', { ns: 'composer' });
   }
   if (name === 'OverconstrainedError' || name === 'NotFoundError') {
-    return 'The selected microphone is not available';
+    return i18n.t('voiceRecorder.unavailable', { ns: 'composer' });
   }
-  return 'Could not start the recording';
+  return i18n.t('voiceRecorder.failed', { ns: 'composer' });
 }
 
 /**

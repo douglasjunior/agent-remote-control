@@ -1,7 +1,9 @@
+import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { DEFAULT_LANGUAGE, resolveActiveLanguage, storeLanguage, SUPPORTED_LANGUAGES, type UiLanguage } from './language.js';
+import { resolveActiveLanguage, storeLanguage } from './language.js';
+import { rememberLanguageForPush } from './push-language.js';
 import { BUNDLED_RESOURCES } from './resources.js';
 
 
@@ -26,6 +28,7 @@ export function initializeI18n(language: UiLanguage = resolveActiveLanguage()) {
     });
   }
   document.documentElement.lang = language;
+  void rememberLanguageForPush(language);
   return i18n;
 }
 

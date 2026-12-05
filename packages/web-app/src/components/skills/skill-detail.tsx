@@ -1,6 +1,7 @@
 import type { SkillDetail as Skill } from '@agent-remote-control/protocol/skill';
 import { ArrowLeft, Lock, MessageSquarePlus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
 import { useConversations } from '../../conversations/conversations-context.js';
@@ -18,22 +19,23 @@ import { SkillRoles } from './skill-roles.js';
 
 
 function DeleteSkillButton({ name, onDelete }: { readonly name: string; readonly onDelete: () => void }) {
+  const { t } = useTranslation('composer');
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton variant="ghost" label="Delete" onClick={() => setOpen(true)} className="shrink-0 text-muted-foreground hover:text-destructive">
+      <IconButton variant="ghost" label={t('actions.delete', { ns: 'common' })} onClick={() => setOpen(true)} className="shrink-0 text-muted-foreground hover:text-destructive">
         <Trash2 />
       </IconButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Delete the skill ${name}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{t('skillDetail.deleteTitle', { name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              It is removed from the server for good, and the agents that read it stop seeing it from their next session.
+              {t('skillDetail.deleteDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>{t('skillDetail.keepIt')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -41,7 +43,7 @@ function DeleteSkillButton({ name, onDelete }: { readonly name: string; readonly
                 onDelete();
               }}
             >
-              Delete
+              {t('actions.delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -52,6 +54,7 @@ function DeleteSkillButton({ name, onDelete }: { readonly name: string; readonly
 
 /** A skill in full; a custom one can be changed by asking the CEO in a new conversation, or deleted. */
 export function SkillDetail({ skill, onDelete }: { readonly skill: Skill; readonly onDelete: () => void }) {
+  const { t } = useTranslation('composer');
   const { startConversation } = useConversations();
   const state = settingsState(useLocation());
 
@@ -59,7 +62,7 @@ export function SkillDetail({ skill, onDelete }: { readonly skill: Skill; readon
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-4 sm:p-6">
       <Link to={skillsPath()} state={state} className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground @3xl/hub:hidden">
         <ArrowLeft aria-hidden className="size-4" />
-        Back
+        {t('actions.back', { ns: 'common' })}
       </Link>
       <header className="flex flex-col gap-3">
         <div className="flex items-start gap-2">
@@ -69,10 +72,10 @@ export function SkillDetail({ skill, onDelete }: { readonly skill: Skill; readon
               ? (
                 <Badge variant="secondary">
                   <Lock aria-hidden />
-                  Built-in
+                  {t('skillDetail.builtIn')}
                 </Badge>
               )
-              : <Badge variant="outline">Custom</Badge>}
+              : <Badge variant="outline">{t('skillDetail.custom')}</Badge>}
           </div>
           {!skill.builtIn && <DeleteSkillButton name={skill.name} onDelete={onDelete} />}
         </div>
@@ -82,15 +85,15 @@ export function SkillDetail({ skill, onDelete }: { readonly skill: Skill; readon
       {skill.builtIn
         ? (
           <p className="rounded-xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
-            Built-in skills ship with the server and are read-only. To teach the agents something else, ask the CEO for a custom skill.
+            {t('skillDetail.builtInNote')}
           </p>
         )
         : (
           <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 px-4 py-3 @lg:flex-row @lg:items-center @lg:justify-between">
-            <p className="text-[13px] text-muted-foreground">Want it to say something else? The CEO rewrites it for you.</p>
+            <p className="text-[13px] text-muted-foreground">{t('skillDetail.customNote')}</p>
             <Button size="sm" className="h-auto min-h-8 w-full shrink-0 py-1.5 whitespace-normal @lg:w-auto" onClick={() => startConversation(changeSkillPrompt(skill.name))}>
               <MessageSquarePlus />
-              Ask the CEO
+              {t('skillDetail.askCeo')}
             </Button>
           </div>
         )}

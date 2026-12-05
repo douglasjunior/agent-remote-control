@@ -1,5 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { ArtifactsProvider } from '../artifacts/artifacts-context.js';
@@ -56,6 +57,7 @@ const DOCKED_QUERY = '(min-width: 768px)';
 const CONVERSATION_LIST_ID = 'conversation-list';
 
 function AppShell() {
+  const { t } = useTranslation();
   const { status, transport } = useConnection();
   const { needsLogin } = useAgentAuth();
   const location = useLocation();
@@ -86,26 +88,26 @@ function AppShell() {
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <IconButton
               variant="ghost"
-              label={listOpen ? 'Hide conversations' : 'Show conversations'}
+              label={listOpen ? t('appLayout.hideConversations') : t('appLayout.showConversations')}
               aria-expanded={listOpen}
               aria-controls={docked ? CONVERSATION_LIST_ID : undefined}
               onClick={toggleList}
             >
               {listOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
             </IconButton>
-            <Button size="sm" aria-label="New conversation" className="shrink-0" onClick={newConversation}>
+            <Button size="sm" aria-label={t('appLayout.newConversation')} className="shrink-0" onClick={newConversation}>
               <Plus />
-              <span className="hidden sm:inline">New conversation</span>
+              <span className="hidden sm:inline">{t('appLayout.newConversation')}</span>
             </Button>
             <h1 className="hidden min-w-0 truncate text-sm font-semibold sm:block">Agent Remote Control</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Tooltip>
-              <TooltipTrigger render={<Link to={SETTINGS_PATH} state={settingsState(location)} aria-label={needsLogin ? 'Settings, agent login needed' : 'Settings'} className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative')} />}>
+              <TooltipTrigger render={<Link to={SETTINGS_PATH} state={settingsState(location)} aria-label={needsLogin ? t('appLayout.settingsLoginNeeded') : t('appLayout.settings')} className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative')} />}>
                 <Settings />
                 {needsLogin && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive" />}
               </TooltipTrigger>
-              <TooltipContent>Settings</TooltipContent>
+              <TooltipContent>{t('appLayout.settings')}</TooltipContent>
             </Tooltip>
             <DesktopUpdateNotice />
             <UsageIndicator />
@@ -123,8 +125,8 @@ function AppShell() {
         <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
           <SheetContent side="left">
             <SheetHeader className="sr-only">
-              <SheetTitle>Conversations</SheetTitle>
-              <SheetDescription>Pick a conversation.</SheetDescription>
+              <SheetTitle>{t('appLayout.conversations')}</SheetTitle>
+              <SheetDescription>{t('appLayout.pickConversation')}</SheetDescription>
             </SheetHeader>
             <ConversationList onNavigate={() => setDrawerOpen(false)} />
           </SheetContent>

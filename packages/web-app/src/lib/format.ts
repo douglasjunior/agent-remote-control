@@ -1,19 +1,21 @@
+import { i18n } from '../i18n/i18n.js';
+import { localeOf } from '../i18n/language.js';
+
+
 const UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 86_400],
   ['hour', 3_600],
   ['minute', 60],
 ];
 
-const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
 export function formatRelativeTime(iso: string, now: number): string {
   const seconds = Math.round((Date.parse(iso) - now) / 1000);
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) {
-      return formatter.format(Math.round(seconds / size), unit);
+      return new Intl.RelativeTimeFormat(localeOf(i18n.language), { numeric: 'auto' }).format(Math.round(seconds / size), unit);
     }
   }
-  return 'just now';
+  return i18n.t('time.justNow');
 }
 
 /** The largest unit only, for a narrow column: `<1m`, `46m`, `3h`, `4d`. */

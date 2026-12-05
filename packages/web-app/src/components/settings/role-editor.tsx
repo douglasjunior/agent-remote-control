@@ -1,5 +1,6 @@
 import type { AgentOption } from '@agent-remote-control/protocol/agent-option';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { OptionSelect } from './option-select.js';
 import { type ProfileDraft, profileDraftState } from './profile-choice.js';
@@ -18,6 +19,7 @@ export function RoleEditor({ label, agents, value, options, onChange }: {
   readonly options: AgentOptions;
   readonly onChange: (value: ProfileDraft) => void;
 }) {
+  const { t } = useTranslation('settings');
   const { agentId, models, modelList, modelId, efforts, effortId } = profileDraftState(value, agents, options);
   const { requestModels, requestEfforts } = options;
 
@@ -33,32 +35,32 @@ export function RoleEditor({ label, agents, value, options, onChange }: {
     }
   }, [agentId, modelId, requestEfforts]);
 
-  const agentName = agents.find(agent => agent.id === agentId)?.name ?? 'This agent';
+  const agentName = agents.find(agent => agent.id === agentId)?.name ?? t('roleEditor.thisAgent');
 
   return (
     <div role={label ? 'group' : undefined} aria-label={label} className="grid gap-3 sm:grid-cols-3">
       <OptionSelect
-        label="Agent"
+        label={t('roleEditor.agent')}
         value={agentId}
         options={agents}
-        placeholder="Choose an agent"
-        emptyText="No agent is installed."
+        placeholder={t('roleEditor.chooseAgent')}
+        emptyText={t('roleEditor.noAgent')}
         onChange={id => onChange({ agentId: id })}
       />
       <OptionSelect
-        label="Model"
+        label={t('roleEditor.model')}
         value={modelId}
         options={models}
-        placeholder={agentId ? 'Choose a model' : 'Pick an agent first'}
-        emptyText={`${agentName} runs on its default model.`}
+        placeholder={agentId ? t('roleEditor.chooseModel') : t('roleEditor.pickAgentFirst')}
+        emptyText={t('roleEditor.defaultModel', { agent: agentName })}
         onChange={id => onChange({ agentId, modelId: id })}
       />
       <OptionSelect
-        label="Effort"
+        label={t('roleEditor.effort')}
         value={effortId}
         options={modelList?.length === 0 ? [] : efforts}
-        placeholder={modelId ? 'Choose an effort' : 'Pick a model first'}
-        emptyText="No effort to choose."
+        placeholder={modelId ? t('roleEditor.chooseEffort') : t('roleEditor.pickModelFirst')}
+        emptyText={t('roleEditor.noEffort')}
         onChange={id => onChange({ agentId, modelId, effortId: id })}
       />
     </div>

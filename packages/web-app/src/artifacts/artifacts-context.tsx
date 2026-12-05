@@ -6,6 +6,7 @@ import {
 import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
+import { i18n } from '../i18n/i18n.js';
 import { randomId } from '../lib/random-id.js';
 
 import { artifactsReducer, initialArtifactsState, type ArtifactsState } from './artifacts-reducer.js';
@@ -23,8 +24,6 @@ type ArtifactsContextValue = {
 
 type Mutation = Extract<ClientCommand, { requestId: string }> & { type: `artifact.${string}` };
 type MutationCommand = Mutation extends infer M ? (M extends Mutation ? Omit<M, 'requestId'> : never) : never;
-
-const CONNECTION_LOST = 'The connection to the server was lost.';
 
 const ArtifactsContext = createContext<ArtifactsContextValue | null>(null);
 
@@ -50,7 +49,7 @@ export function ArtifactsProvider({ children }: { readonly children: ReactNode }
       return;
     }
     for (const settle of pending.current.values()) {
-      settle({ ok: false, error: CONNECTION_LOST });
+      settle({ ok: false, error: i18n.t('connectionLost', { ns: 'board' }) });
     }
     pending.current.clear();
   }, [connection, status]);

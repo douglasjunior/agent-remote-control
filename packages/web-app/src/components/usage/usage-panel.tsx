@@ -1,5 +1,6 @@
 import type { AgentQuotaBucket, AgentQuotaReport } from '@agent-remote-control/protocol/agent-quota';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { formatCountdown, formatRelativeTime } from '../../lib/format.js';
 import { useNow } from '../../lib/use-now.js';
@@ -17,11 +18,12 @@ const CAPTION = 'text-[11.5px] font-medium tracking-[.05em] text-muted-foregroun
 const MINUTE_MS = 60_000;
 
 function ResetCell({ resetTime, now }: { readonly resetTime: string | undefined; readonly now: number }) {
+  const { t } = useTranslation('composer');
   const remaining = resetTime === undefined ? Number.NaN : Date.parse(resetTime) - now;
   if (Number.isNaN(remaining) || remaining <= 0) {
     return <span />;
   }
-  const spoken = remaining < MINUTE_MS ? 'resets in under a minute' : `resets ${formatRelativeTime(resetTime!, now)}`;
+  const spoken = remaining < MINUTE_MS ? t('usagePanel.resetsSoon') : t('usagePanel.resets', { when: formatRelativeTime(resetTime!, now) });
 
   return (
     <span title={spoken} className="text-right font-mono text-xs text-muted-foreground tabular-nums">
@@ -36,6 +38,7 @@ function BucketRow({ bucket, label, now }: {
   readonly label: string;
   readonly now: number;
 }) {
+  const { t } = useTranslation('composer');
   const level = quotaLevel(bucket.remainingFraction);
 
   return (
@@ -49,7 +52,7 @@ function BucketRow({ bucket, label, now }: {
       </span>
       <span className={cn('text-right font-mono text-[12.5px] tabular-nums', level === 'good' ? 'text-foreground' : `font-semibold ${LEVEL_TEXT[level]}`)}>
         {`${quotaPercent(bucket.remainingFraction)}%`}
-        <span className="sr-only"> used</span>
+        <span className="sr-only">{` ${t('usagePanel.used')}`}</span>
       </span>
       <ResetCell resetTime={bucket.resetTime} now={now} />
     </li>
@@ -57,6 +60,7 @@ function BucketRow({ bucket, label, now }: {
 }
 
 function AgentSection({ report, now }: { readonly report: AgentQuotaReport; readonly now: number }) {
+  const { t } = useTranslation('composer');
   const groups = report.quota?.groups ?? [];
   const tightest = tightestFraction(report);
 
@@ -67,7 +71,7 @@ function AgentSection({ report, now }: { readonly report: AgentQuotaReport; read
         <h4 className="min-w-0 flex-1 truncate font-heading text-[14.5px] leading-[1.4] font-semibold">{report.agent.name}</h4>
         {tightest === undefined && (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {report.status === 'failed' ? 'Could not read usage' : 'No usage data'}
+            {report.status === 'failed' ? t('usagePanel.readFailed') : t('usagePanel.noData')}
           </span>
         )}
       </div>
@@ -87,6 +91,7 @@ function AgentSection({ report, now }: { readonly report: AgentQuotaReport; read
 
 /** One line per limit in aligned columns, so the eye runs down the percents and only low limits draw color. */
 export function UsagePanel({ quota }: { readonly quota: AgentQuotaView }) {
+  const { t } = useTranslation('composer');
   const now = useNow(true);
   const { reports, fetchedAt, refreshing, failed, refresh } = quota;
 
@@ -94,31 +99,31 @@ export function UsagePanel({ quota }: { readonly quota: AgentQuotaView }) {
     <div className="flex min-h-0 flex-col motion-safe:animate-in motion-safe:fade-in">
       <header className="flex items-center justify-between gap-3 py-2 pr-2 pl-4">
         <div className="min-w-0">
-          <h3 className="font-heading text-[17px] leading-tight font-semibold">Agent usage</h3>
+          <h3 className="font-heading text-[17px] leading-tight font-semibold">{t('usagePanel.title')}</h3>
           {failed
-            ? <p className="text-xs font-medium text-attention">Could not refresh</p>
-            : fetchedAt && <p className="text-xs text-muted-foreground">{`Updated ${formatRelativeTime(fetchedAt, Math.max(now, Date.parse(fetchedAt)))}`}</p>}
+            ? <p className="text-xs font-medium text-attention">{t('usagePanel.refreshFailed')}</p>
+            : fetchedAt && <p className="text-xs text-muted-foreground">{t('usagePanel.updated', { when: formatRelativeTime(fetchedAt, Math.max(now, Date.parse(fetchedAt))) })}</p>}
         </div>
-        <IconButton variant="ghost" size="icon-sm" label="Refresh usage" disabled={refreshing} onClick={refresh}>
+        <IconButton variant="ghost" size="icon-sm" label={t('usagePanel.refresh')} disabled={refreshing} onClick={refresh}>
           <RefreshCw className={cn(refreshing && 'motion-safe:animate-spin')} />
         </IconButton>
       </header>
       {reports !== null && reports.length > 0 && (
         <div aria-hidden className={cn(COLUMNS, CAPTION, 'mx-2 border-y py-1 text-[10.5px]')}>
-          <span>Limit</span>
+          <span>{t('usagePanel.limit')}</span>
           <span />
-          <span className="text-right">Used</span>
-          <span className="text-right">Resets</span>
+          <span className="text-right">{t('usagePanel.usedColumn')}</span>
+          <span className="text-right">{t('usagePanel.resetsColumn')}</span>
         </div>
       )}
       <div className="min-h-0 flex-1 divide-y overflow-y-auto px-2 pb-2">
         {reports === null && !failed && (
           <p className="flex items-center gap-2 px-2 py-2.5 text-[13.5px] text-muted-foreground">
             <LoaderCircle className="size-4 motion-safe:animate-spin" />
-            Reading the limits…
+            {t('usagePanel.reading')}
           </p>
         )}
-        {reports?.length === 0 && <p className="px-2 py-2.5 text-[13.5px] text-muted-foreground">No agent CLI was found in the PATH.</p>}
+        {reports?.length === 0 && <p className="px-2 py-2.5 text-[13.5px] text-muted-foreground">{t('usagePanel.noCli')}</p>}
         {reports?.map(report => <AgentSection key={report.agent.id} report={report} now={now} />)}
       </div>
     </div>

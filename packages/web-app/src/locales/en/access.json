@@ -1,1 +1,210 @@
-{}
+{
+  "agentAvailability": {
+    "label": "Agents",
+    "looking": "Looking for the agents…",
+    "installed": "Installed",
+    "notInstalled": "Not installed",
+    "howToInstallLabel": "How to install {{agent}}",
+    "howToInstall": "How to install",
+    "checkAgain": "Check again"
+  },
+  "agentLoginCard": {
+    "openLoginPage": "Open login page",
+    "copyCode": "Copy code",
+    "copyFailed": "Could not copy. Select the code and copy it by hand.",
+    "label": "{{agent}} login",
+    "starting": "Starting the login…",
+    "oneTimeCode": "One-time code",
+    "waiting": "Waiting for you to finish in the browser…",
+    "verifying": "Checking the code…",
+    "rejected": "That code was not accepted. Paste it again.",
+    "pasteCode": "Paste the code the browser shows",
+    "send": "Send"
+  },
+  "agentLogins": {
+    "checking": "Checking the login…",
+    "loggedIn": "Logged in",
+    "notLoggedIn": "Not logged in",
+    "unknown": "Unknown",
+    "reauthenticateLabel": "Re-authenticate {{agent}}",
+    "authenticateLabel": "Authenticate {{agent}}",
+    "reauthenticate": "Re-authenticate",
+    "authenticate": "Authenticate"
+  },
+  "agentAuth": {
+    "loggedIn": "{{name}} is logged in",
+    "notLoggedIn": "{{name}} is not logged in",
+    "authenticate": "Authenticate",
+    "starting": "Starting the {{name}} login…",
+    "logIn": "Log in to {{name}}",
+    "checkingCode": "Checking the code…",
+    "finishing": "Finishing the {{name}} login.",
+    "pasteCode": "Paste the code the browser shows.",
+    "enterCode": "Enter code",
+    "failed": "{{name}} login failed"
+  },
+  "startup": {
+    "connecting": "Connecting…",
+    "startingServer": "Starting the server…",
+    "startingTitle": "Starting ARC",
+    "chooseFolder": {
+      "title": "Where should ARC keep your projects?",
+      "body": "Every project you create lives in its own folder here. You can change the folder later from the tray menu.",
+      "useSuggested": "Use this folder"
+    },
+    "chooseAnotherFolder": "Choose another folder…",
+    "openLogs": "Open the log folder",
+    "quit": "Quit",
+    "missingFolder": {
+      "title": "Your projects folder is missing",
+      "body": "ARC keeps your projects in this folder, which cannot be found. If it is on a drive or a network share, reconnect it and try again."
+    },
+    "error": {
+      "title": "ARC could not start",
+      "body": "The server stopped several times in a row. The last lines of its output may say why.",
+      "output": "Server output"
+    },
+    "notes": {
+      "restarting": "Restarting…",
+      "stopped": "ARC stopped unexpectedly. Restarting…"
+    },
+    "folderProblems": {
+      "notAbsolute": "Choose a folder by its full path.",
+      "systemFolder": "This is a system folder. Choose a folder of your own, such as one inside your home folder.",
+      "insideApp": "This folder belongs to ARC itself and can be replaced when ARC updates. Choose another one.",
+      "notWritable": "ARC cannot write in this folder. Choose another one."
+    }
+  },
+  "updateNotice": {
+    "move": "Move to Applications to update",
+    "restart": "Restart to update ({{version}})",
+    "short": "Update"
+  },
+  "firstRun": {
+    "agentStep": {
+      "hint": "Install at least one agent with its instructions, choose Check again, then sign in to it. You can add the others later in Settings."
+    },
+    "requirements": {
+      "title": "Requirements",
+      "description": "What this computer needs for the agents to work."
+    },
+    "agent": {
+      "title": "Agent",
+      "description": "Pick an agent to do the work, and sign in to it."
+    },
+    "phone": {
+      "title": "Phone",
+      "description": "Open ARC from your phone, from anywhere."
+    },
+    "project": {
+      "title": "First project",
+      "description": "Start from a template, or skip and just talk to the CEO.",
+      "create": "Create a project"
+    },
+    "step": "Step {{current}} of {{total}}",
+    "skip": "Skip setup",
+    "next": "Next",
+    "phoneStep": {
+      "enterAddress": "Enter the address of a signaling server.",
+      "intro": "Remote access lets you open ARC from your phone, from anywhere. Enter the address of your signaling server, turn it on and a QR code appears to scan.",
+      "server": "Signaling server",
+      "turnOn": "Turn on remote access"
+    },
+    "requirementsStep": {
+      "checking": "Checking this computer…",
+      "git": "Git",
+      "gitInstalled": "Installed. The agents use it to keep each task in its own folder.",
+      "gitMissing": "Missing. The agents use it to keep each task in its own folder.",
+      "finishInstaller": "Finish the installer window that opened on this computer, then choose Check again.",
+      "installTools": "Install the Command Line Tools",
+      "checkAgain": "Check again"
+    },
+    "installFailed": "The install failed."
+  },
+  "recentConversations": {
+    "title": "Recent conversations",
+    "seeAll": "See all"
+  },
+  "squadPicker": {
+    "defaultSquad": "{{name}} (default)",
+    "custom": "Custom (inherit)",
+    "label": "Squad"
+  },
+  "copyLink": {
+    "copy": "Copy link",
+    "failed": "Could not copy. Select the link and copy it by hand."
+  },
+  "shareDialog": {
+    "qrLabel": "QR code with the link to this server",
+    "title": "Open on another device",
+    "description": "Scan the code with the camera of your phone to continue there.",
+    "loading": "Loading the link…",
+    "remoteOff": "Remote access is off. Turn it on and set the address of a signaling server (REMOTE_URL) in <settings>Settings, Network</settings> to get a code here.",
+    "warning": "Anyone who scans this code can control your agents, so show it only to yourself."
+  },
+  "hostCard": {
+    "nameOf": "Name of {{name}}",
+    "open": "Open {{name}}",
+    "rename": "Rename {{name}}",
+    "remove": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeDescription": "This browser forgets the computer and its access token. The computer itself is untouched; open its link again to add it back.",
+    "keep": "Keep it"
+  },
+  "needsYou": {
+    "title": "Needs you",
+    "titleWithCount": "Needs you ({{count}})",
+    "empty": "Nothing is waiting for you.",
+    "asks": "{{role}} asks"
+  },
+  "hostState": {
+    "signIn": {
+      "label": "Needs sign-in",
+      "note": "Open it to enter its access token again."
+    },
+    "starting": {
+      "label": "Starting…"
+    },
+    "connecting": {
+      "label": "Connecting…"
+    },
+    "relay": {
+      "label": "Online, through a relay",
+      "note": "No direct path exists from here, so a relay carries the messages. They stay encrypted."
+    },
+    "online": {
+      "label": "Online"
+    },
+    "offline": {
+      "label": "Offline",
+      "note": "It is not answering. Check that the computer is on and Agent Remote Control is running."
+    },
+    "incompatible": {
+      "label": "Needs an update",
+      "note": "It runs a version this page cannot talk to. Update Agent Remote Control on that computer."
+    },
+    "untrusted": {
+      "label": "Not trusted",
+      "note": "It presented another certificate than the one in your link, so this page refused it. Open its link again."
+    }
+  },
+  "hostsHome": {
+    "computers": "Your computers",
+    "empty": "This browser has not opened a computer yet. Open the link your server prints at startup, or scan its QR code from Settings, Network, Remote access, and it appears here."
+  },
+  "missingToken": {
+    "title": "Access token",
+    "description": "Enter the token printed in the server log (\"Web interface access token\").",
+    "connect": "Connect"
+  },
+  "remoteLinkMissing": {
+    "title": "Open your server's link",
+    "description": "This page reaches an Agent Remote Control server from anywhere. Open the link your server printed in its log at startup (\"Remote access link\")."
+  },
+  "home": {
+    "heading": "What should your squad build today?",
+    "messageLabel": "Message",
+    "placeholder": "Tell the CEO what you need…",
+    "startConversation": "Start conversation"
+  }
+}

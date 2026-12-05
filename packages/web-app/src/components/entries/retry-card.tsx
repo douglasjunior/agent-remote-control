@@ -1,4 +1,5 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button.js';
 
@@ -15,16 +16,17 @@ export function RetryCard({ entry, onFocus, onRetryNow, onStopRetrying }: {
   readonly onRetryNow: () => void;
   readonly onStopRetrying: () => void;
 }) {
+  const { t } = useTranslation('feed');
   return (
     <AgentMessage role="CEO" roleName={entry.roleName} onFocus={onFocus}>
       <div data-retry-id={entry.id} className="flex flex-col gap-3 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
         <p className="text-destructive [overflow-wrap:anywhere]">{entry.errorMessage}</p>
         {!entry.closed && (
           <>
-            <EntryCountdown timeout={entry.timeout} label="Time left until the next attempt" description={`Trying again automatically (attempt ${entry.attempt})`} />
+            <EntryCountdown timeout={entry.timeout} label={t('retryCard.timeLeft')} description={t('retryCard.trying', { attempt: entry.attempt })} />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={onRetryNow}>Retry now</Button>
-              <Button size="sm" variant="outline" onClick={onStopRetrying}>Stop retrying</Button>
+              <Button size="sm" onClick={onRetryNow}>{t('retryCard.retryNow')}</Button>
+              <Button size="sm" variant="outline" onClick={onStopRetrying}>{t('retryCard.stop')}</Button>
             </div>
           </>
         )}

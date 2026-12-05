@@ -1,6 +1,7 @@
 import type { ArtifactStatus } from '@agent-remote-control/protocol/artifact';
 import { ListTodo, ListTree, Plus, Search, SquareKanban } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { type ArtifactFilter, EMPTY_FILTER } from '../../artifacts/artifact-tree.js';
 import { useBoard } from '../../artifacts/use-board.js';
@@ -20,9 +21,10 @@ const SEGMENT = 'h-7 gap-1.5 rounded-md px-2.5 text-[13px] font-normal text-mute
 
 /** List or kanban; the labels show once the board is wide enough, and name the choices for assistive technology before. */
 function ViewSwitch({ kanban, onChange }: { readonly kanban: boolean; readonly onChange: (kanban: boolean) => void }) {
+  const { t } = useTranslation('board');
   return (
     <ToggleGroup
-      aria-label="View"
+      aria-label={t('board.viewLabel')}
       value={[kanban ? 'kanban' : 'list']}
       onValueChange={([view]) => view !== undefined && onChange(view === 'kanban')}
       spacing={0.5}
@@ -30,29 +32,30 @@ function ViewSwitch({ kanban, onChange }: { readonly kanban: boolean; readonly o
     >
       <ToggleGroupItem value="list" className={SEGMENT}>
         <ListTree aria-hidden />
-        <span className="sr-only @sm:not-sr-only">List</span>
+        <span className="sr-only @sm:not-sr-only">{t('board.list')}</span>
       </ToggleGroupItem>
       <ToggleGroupItem value="kanban" className={SEGMENT}>
         <SquareKanban aria-hidden />
-        <span className="sr-only @sm:not-sr-only">Kanban</span>
+        <span className="sr-only @sm:not-sr-only">{t('board.kanban')}</span>
       </ToggleGroupItem>
     </ToggleGroup>
   );
 }
 
 function EmptyState({ onCreate }: { readonly onCreate: () => void }) {
+  const { t } = useTranslation('board');
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><ListTodo aria-hidden /></span>
       <div className="flex flex-col gap-1">
-        <p className="font-heading text-base font-medium">No tasks yet</p>
+        <p className="font-heading text-base font-medium">{t('board.emptyTitle')}</p>
         <p className="max-w-sm text-sm text-muted-foreground">
-          Create one here, or tell the CEO what you need: the Product Owner turns ideas into features and tasks.
+          {t('board.emptyBody')}
         </p>
       </div>
       <Button onClick={onCreate}>
         <Plus />
-        New task
+        {t('board.newTask')}
       </Button>
     </div>
   );
@@ -64,6 +67,7 @@ function EmptyState({ onCreate }: { readonly onCreate: () => void }) {
  * sheet.
  */
 export function ArtifactBoard({ conversationId }: { readonly conversationId: string }) {
+  const { t } = useTranslation('board');
   const { board, projects, updateArtifact } = useBoard(conversationId);
   const [kanban, setKanban] = useStoredFlag('arc.artifactsBoard', false);
   const [featureBoard, setFeatureBoard] = useStoredFlag('arc.artifactsBoardFeatures', false);
@@ -80,7 +84,7 @@ export function ArtifactBoard({ conversationId }: { readonly conversationId: str
       <div className="flex h-full flex-col gap-3 overflow-hidden px-4 pt-4 @2xl:gap-4 @2xl:px-5">
         <div className="flex items-center gap-3">
           <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <h3 className="truncate font-heading text-base font-semibold">Mission board</h3>
+            <h3 className="truncate font-heading text-base font-semibold">{t('board.title')}</h3>
             {board.loaded && <span className="text-sm text-muted-foreground tabular-nums">{artifacts.length}</span>}
           </div>
           <ViewSwitch kanban={kanban} onChange={setKanban} />
@@ -89,8 +93,8 @@ export function ArtifactBoard({ conversationId }: { readonly conversationId: str
           <div className="relative min-w-0 flex-1 @2xl:w-60 @2xl:flex-none">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Search tasks"
-              placeholder="Search by id or title"
+              aria-label={t('board.searchLabel')}
+              placeholder={t('board.searchPlaceholder')}
               value={filter.text}
               onChange={event => change({ text: event.target.value })}
               className="pl-8"
@@ -98,12 +102,12 @@ export function ArtifactBoard({ conversationId }: { readonly conversationId: str
           </div>
           <ArtifactFiltersSheet {...filters} className="shrink-0 @2xl:hidden" />
           <InlineArtifactFilters {...filters} className="hidden @2xl:flex" />
-          <IconButton label="New" className="shrink-0 @2xl:ml-auto @2xl:w-auto @2xl:px-2.5" onClick={create}>
+          <IconButton label={t('board.new')} className="shrink-0 @2xl:ml-auto @2xl:w-auto @2xl:px-2.5" onClick={create}>
             <Plus />
-            <span className="hidden @2xl:inline">New</span>
+            <span className="hidden @2xl:inline">{t('board.new')}</span>
           </IconButton>
         </div>
-        {!board.loaded && <p className="text-sm text-muted-foreground">Loading tasks…</p>}
+        {!board.loaded && <p className="text-sm text-muted-foreground">{t('board.loading')}</p>}
         {board.loaded && artifacts.length === 0 && <EmptyState onCreate={create} />}
         {board.loaded && artifacts.length > 0 && (kanban
           ? <ArtifactKanban conversationId={conversationId} type={featureBoard ? 'feature' : 'task'} artifacts={artifacts} byId={board.byId} filter={{ ...filter, type: null }} onMove={move} />

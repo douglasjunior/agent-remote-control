@@ -1,17 +1,18 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
 
+import { i18n } from '../../i18n/i18n.js';
+
 
 /** How a duration setting is edited; the server, the protocol and the environment keep milliseconds. */
 export type TimeUnit = {
   readonly name: 'minutes' | 'seconds';
-  readonly singular: 'minute' | 'second';
   /** The compact form `formatDuration` writes this unit in. */
   readonly short: 'm' | ' s';
   readonly ms: number;
 };
 
-const MINUTES: TimeUnit = { name: 'minutes', singular: 'minute', short: 'm', ms: 60_000 };
-const SECONDS: TimeUnit = { name: 'seconds', singular: 'second', short: ' s', ms: 1_000 };
+const MINUTES: TimeUnit = { name: 'minutes', short: 'm', ms: 60_000 };
+const SECONDS: TimeUnit = { name: 'seconds', short: ' s', ms: 1_000 };
 const NUMBER = /^(\d+(\.\d*)?|\.\d+)$/;
 
 /** A `*_MS` integer is edited in seconds when its default is under a minute, and in minutes otherwise. */
@@ -33,8 +34,14 @@ export function parseUnitText(text: string, unit: TimeUnit): number | null {
   return NUMBER.test(value) ? Math.round(Number(value) * unit.ms) : null;
 }
 
+/** The unit written out in the language of the interface, as the label beside a duration field. */
+export function unitName(unit: TimeUnit): string {
+  return unit.name === 'minutes' ? i18n.t('timeUnits.minutesName', { ns: 'settings' }) : i18n.t('timeUnits.secondsName', { ns: 'settings' });
+}
+
 /** `1 minute`, `1.5 minutes`, `30 seconds`. */
 export function formatInUnit(ms: number, unit: TimeUnit): string {
   const text = toUnitText(ms, unit);
-  return `${text} ${text === '1' ? unit.singular : unit.name}`;
+  const options = { ns: 'settings', count: Number(text), text } as const;
+  return unit.name === 'minutes' ? i18n.t('timeUnits.minutes', options) : i18n.t('timeUnits.seconds', options);
 }

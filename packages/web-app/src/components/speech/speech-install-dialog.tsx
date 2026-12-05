@@ -1,4 +1,5 @@
 import type { SpeechSetupState } from '@agent-remote-control/protocol/speech';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
@@ -21,47 +22,48 @@ export function SpeechInstallDialog({ open, setup, platform, onInstall, onCancel
   readonly onNotNow: () => void;
   readonly onClose: () => void;
 }) {
+  const { t } = useTranslation('settings');
   return (
     <Dialog open={open} onOpenChange={next => !next && onClose()}>
       <DialogContent>
         {setup && isInstallable(setup) && (
           <>
             <DialogHeader>
-              <DialogTitle>Speech recognition</DialogTitle>
+              <DialogTitle>{t('speechDialog.title')}</DialogTitle>
               <DialogDescription>
-                {`To understand your voice, ARC downloads speech recognition to this computer once (${installSize(setup)}). Install now?`}
+                {t('speechDialog.install', { size: installSize(setup) })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={onNotNow}>Not now</Button>
-              <Button onClick={onInstall}>Install</Button>
+              <Button variant="outline" onClick={onNotNow}>{t('speechDialog.notNow')}</Button>
+              <Button onClick={onInstall}>{t('speechDialog.installButton')}</Button>
             </DialogFooter>
           </>
         )}
         {setup?.state === 'installing' && (
           <>
             <DialogHeader>
-              <DialogTitle>Installing speech recognition</DialogTitle>
-              <DialogDescription>You can close this and keep working. The download goes on.</DialogDescription>
+              <DialogTitle>{t('speechDialog.installingTitle')}</DialogTitle>
+              <DialogDescription>{t('speechDialog.installingHint')}</DialogDescription>
             </DialogHeader>
             <Progress value={percentOf(setup.progress)}>
               <ProgressLabel>{stepLabel(setup.part, platform)}</ProgressLabel>
               <ProgressValue />
             </Progress>
             <DialogFooter>
-              <Button variant="outline" onClick={onCancel}>Cancel</Button>
+              <Button variant="outline" onClick={onCancel}>{t('actions.cancel', { ns: 'common' })}</Button>
             </DialogFooter>
           </>
         )}
         {setup?.state === 'failed' && (
           <>
             <DialogHeader>
-              <DialogTitle>Speech recognition did not install</DialogTitle>
+              <DialogTitle>{t('speechDialog.failedTitle')}</DialogTitle>
               <DialogDescription role="alert">{setup.reason}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={onNotNow}>Not now</Button>
-              <Button onClick={onInstall}>Try again</Button>
+              <Button variant="outline" onClick={onNotNow}>{t('speechDialog.notNow')}</Button>
+              <Button onClick={onInstall}>{t('actions.retry', { ns: 'common' })}</Button>
             </DialogFooter>
           </>
         )}

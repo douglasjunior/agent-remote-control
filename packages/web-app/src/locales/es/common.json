@@ -25,5 +25,213 @@
     "saving": "Guardando…",
     "search": "Buscar",
     "yes": "Sí"
+  },
+  "agents": {
+    "ceo": {
+      "label": "CEO",
+      "tagline": "Lidera al equipo y habla contigo",
+      "stage": "Lidera",
+      "responsibility": "Entiende lo que quieres, elige quién hace qué y revisa cada resultado antes de que llegue a ti.",
+      "example": "¿Qué puedes hacer por este proyecto?"
+    },
+    "productOwner": {
+      "label": "Product Owner",
+      "tagline": "Descubre qué construir",
+      "stage": "Idea",
+      "responsibility": "Convierte tu idea en requisitos claros y te pregunta lo que solo tú puedes decidir.",
+      "example": "Ayúdame a definir una nueva función"
+    },
+    "uxDesigner": {
+      "label": "UX Designer",
+      "tagline": "Diseña cómo se ve y se siente",
+      "stage": "Diseño",
+      "responsibility": "Diseña las pantallas y cada estado por el que pasan, y crea un prototipo funcional para que lo pruebes antes de escribir código.",
+      "example": "Diseña las pantallas de incorporación"
+    },
+    "techLead": {
+      "label": "Tech Lead",
+      "tagline": "Planifica cómo construirlo",
+      "stage": "Plan",
+      "responsibility": "Elige el enfoque técnico y divide el trabajo en pasos que un desarrollador pueda seguir.",
+      "example": "Planifica cómo añadir una pantalla de inicio de sesión"
+    },
+    "developer": {
+      "label": "Desarrollador",
+      "tagline": "Escribe el código",
+      "stage": "Construcción",
+      "responsibility": "Construye el plan, escribe las pruebas y corrige lo que encuentre la revisión.",
+      "example": "Corrige las pruebas que fallan"
+    },
+    "codeReviewer": {
+      "label": "Revisor",
+      "tagline": "Verifica calidad y seguridad",
+      "stage": "Revisión",
+      "responsibility": "Inspecciona el trabajo con ojos nuevos y lo devuelve cuando algo está mal.",
+      "example": "Revisa mis últimos cambios"
+    },
+    "qa": {
+      "label": "QA",
+      "tagline": "Prueba la app en la práctica",
+      "stage": "Prueba",
+      "responsibility": "Ejecuta la app y la recorre como un usuario, en el navegador, en la API o en un teléfono, e informa si pasó o falló.",
+      "example": "Prueba el flujo de pago"
+    },
+    "gitOps": {
+      "label": "Git Ops",
+      "tagline": "Sincroniza y entrega el código",
+      "stage": "Entrega",
+      "responsibility": "Prepara el repositorio y abre el pull request que entrega el trabajo.",
+      "example": "Clona un repositorio por mí"
+    },
+    "itSupport": {
+      "label": "Soporte de TI",
+      "tagline": "Configura y arregla el equipo",
+      "stage": "Entorno",
+      "responsibility": "Instala programas, cambia ajustes del sistema y arregla el entorno, después de que apruebes un plan en lenguaje sencillo.",
+      "example": "Instala Docker por mí"
+    },
+    "generic": {
+      "tagline": "Ayuda al equipo",
+      "stage": "Ayuda",
+      "responsibility": "Asume el trabajo que el CEO le encarga e informa del resultado.",
+      "example": "Pide ayuda"
+    }
+  },
+  "appLayout": {
+    "hideConversations": "Ocultar conversaciones",
+    "showConversations": "Mostrar conversaciones",
+    "newConversation": "Nueva conversación",
+    "settings": "Ajustes",
+    "settingsLoginNeeded": "Ajustes, se necesita iniciar sesión del agente",
+    "conversations": "Conversaciones",
+    "pickConversation": "Elige una conversación."
+  },
+  "composer": {
+    "message": "Mensaje",
+    "placeholder": "Escribe a los agentes…",
+    "send": "Enviar",
+    "stop": "Detener"
+  },
+  "heldMessage": {
+    "title": "Esperando a que se configuren los agentes",
+    "attachments": "{{count}} archivo(s) adjunto(s)",
+    "note": "Tu mensaje se envía en cuanto estén configurados."
+  },
+  "teamIntro": {
+    "title": "Conoce a tu equipo",
+    "subtitle": "Dile al CEO lo que necesitas. Él incorpora a quien mejor encaje con el trabajo."
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "connectionBadge": {
+    "label": "{{status}} por {{transport}}",
+    "status": {
+      "starting": "Iniciando",
+      "connecting": "Conectando",
+      "open": "Conectado",
+      "unauthorized": "No autorizado",
+      "closed": "Desconectado",
+      "incompatible": "Incompatible",
+      "untrusted": "No confiable"
+    },
+    "transport": {
+      "websocket": {
+        "title": "WebSocket",
+        "description": "Esta página habla por WebSocket con el servidor que la sirve, en esta máquina o en su red."
+      },
+      "webrtc": {
+        "title": "WebRTC, directo",
+        "description": "Tu navegador y tu servidor hablan directamente, de igual a igual, con cifrado de extremo a extremo. El servidor de señalización solo los presentó y no transporta ningún mensaje."
+      },
+      "turn": {
+        "title": "WebRTC por un relé TURN",
+        "description": "No hay un camino directo entre esta red y la de tu servidor, así que un relé TURN reenvía los mensajes. Siguen cifrados de extremo a extremo y el relé no puede leerlos, pero cada uno da un rodeo más largo."
+      }
+    },
+    "note": {
+      "incompatible": "Tu servidor ejecuta una versión de Agent Remote Control con la que esta página no puede comunicarse. Actualiza el servidor para conectar.",
+      "untrusted": "El servidor que respondió presentó un certificado distinto del de tu enlace, así que esta página lo rechazó. Abre de nuevo el enlace que mostró tu servidor."
+    },
+    "allComputers": "Todos tus equipos"
+  },
+  "conversationList": {
+    "title": "Título de la conversación",
+    "running": "En ejecución",
+    "actionsFor": "Acciones de {{title}}",
+    "rename": "Renombrar",
+    "unarchive": "Desarchivar",
+    "archive": "Archivar",
+    "conversations": "Conversaciones",
+    "archivedCount": "Archivadas ({{count}})",
+    "archivedConversations": "Conversaciones archivadas"
+  },
+  "conversationNav": {
+    "label": "Conversación",
+    "chat": "Chat",
+    "tasks": "Tareas",
+    "preview": "Vista previa",
+    "squad": "Squad",
+    "openTasks_one": "{{count}} abierta",
+    "openTasks_other": "{{count}} abiertas"
+  },
+  "conversationView": {
+    "untitled": "Conversación",
+    "titleLabel": "Título de la conversación",
+    "rename": "Renombrar conversación",
+    "focusShowEveryone": "Solo {{label}}, mostrar a todos",
+    "focusOnly": "Solo {{label}}",
+    "hidePreview": "Ocultar vista previa",
+    "showPreview": "Mostrar vista previa",
+    "hideSquad": "Ocultar panel del squad",
+    "showSquad": "Mostrar panel del squad",
+    "showSquadWithStatus": "Mostrar panel del squad ({{status}})"
+  },
+  "settingsSheet": {
+    "title": "Ajustes",
+    "description": "El agente de código, el modelo y el esfuerzo con que se ejecuta cada rol en esta conversación.",
+    "saved": "{{label}} guardado",
+    "squadApplied": "Squad {{name}} aplicado",
+    "squad": "Squad",
+    "current": "Ahora: ",
+    "custom": "Personalizado",
+    "squadName": "Squad {{name}}",
+    "squadCustomized": "Squad {{name}} · personalizado",
+    "manageSquads": "Gestionar squads",
+    "applySquad": "Aplicar squad",
+    "noSquad": "Aún no hay ningún squad",
+    "applyPlaceholder": "Aplicar un squad…",
+    "saveAsSquad": "Guardar como squad",
+    "everyRole": "Todos los roles",
+    "firstSetup": "Elige con qué se ejecuta el equipo para empezar esta conversación.",
+    "oneForAll": "Un agente, modelo y esfuerzo para los {{count}} roles.",
+    "setForEveryRole": "Definir para todos los roles",
+    "applyToAll": "Aplicar a los {{count}} roles",
+    "roles": "Roles",
+    "notInstalled": "no instalado",
+    "change": "Cambiar {{role}}",
+    "changeShort": "Cambiar"
+  },
+  "toolLabel": {
+    "tests": "Ejecutando pruebas",
+    "git": "Trabajando con Git",
+    "search": "Buscando en el proyecto",
+    "edit": "Editando código",
+    "read": "Leyendo archivos",
+    "project": "Ejecutando comandos del proyecto",
+    "online": "Buscando algo en internet",
+    "command": "Ejecutando un comando",
+    "skillRead": "Leyendo una skill",
+    "skillWrite": "Escribiendo una skill",
+    "thinking": "Pensando"
+  },
+  "roleProfile": {
+    "notConfigured": "Sin configurar"
+  },
+  "time": {
+    "justNow": "ahora mismo"
   }
 }

@@ -1,3 +1,5 @@
+import { initializeI18n } from '../i18n/i18n.js';
+
 import { formatCountdown, formatDuration, formatRelativeTime } from './format.js';
 
 
@@ -25,6 +27,13 @@ describe('formatRelativeTime', () => {
     ['2026-01-08T12:00:00.000Z', '2 days ago'],
   ])('should format %s', (iso, expected) => {
     expect(formatRelativeTime(iso, now)).toBe(expected);
+  });
+
+  it('should write the time in the language of the interface', () => {
+    initializeI18n('pt');
+
+    expect(formatRelativeTime('2026-01-10T11:59:40.000Z', now)).toBe('agora mesmo');
+    expect(formatRelativeTime('2026-01-10T11:55:00.000Z', now)).toBe('há 5 minutos');
   });
 });
 

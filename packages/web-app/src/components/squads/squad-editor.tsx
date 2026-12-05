@@ -5,6 +5,7 @@ import type { Squad } from '@agent-remote-control/protocol/squad';
 import { ArrowLeft, LoaderCircle, Minus, Plus, Trash2 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
 import { agentIdentity } from '../../lib/agent-identity.js';
@@ -32,22 +33,23 @@ type Drafts = Readonly<Record<string, ProfileDraft>>;
 export type SquadSave = Omit<Extract<ClientCommand, { type: 'squads.save' }>, 'type'>;
 
 function DeleteSquadButton({ name, onDelete }: { readonly name: string; readonly onDelete: () => void }) {
+  const { t } = useTranslation('squads');
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton variant="ghost" label="Delete" onClick={() => setOpen(true)} className="shrink-0 text-muted-foreground hover:text-destructive">
+      <IconButton variant="ghost" label={t('actions.delete', { ns: 'common' })} onClick={() => setOpen(true)} className="shrink-0 text-muted-foreground hover:text-destructive">
         <Trash2 />
       </IconButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Delete the squad ${name}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{t('squadEditor.deleteTitle', { name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Conversations that applied it keep their agents, models and efforts.
+              {t('squadEditor.deleteDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>{t('squadEditor.keepIt')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -55,7 +57,7 @@ function DeleteSquadButton({ name, onDelete }: { readonly name: string; readonly
                 onDelete();
               }}
             >
-              Delete
+              {t('actions.delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -83,6 +85,7 @@ export function SquadEditor({ squad, initialProfiles, roles, agents, options, sa
   readonly onSave: (squad: SquadSave) => void;
   readonly onDelete?: () => void;
 }) {
+  const { t } = useTranslation('squads');
   const location = useLocation();
   const id = useId();
   const [name, setName] = useState(squad?.name ?? '');
@@ -109,37 +112,37 @@ export function SquadEditor({ squad, initialProfiles, roles, agents, options, sa
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-4 sm:p-6">
       <Link to={squadsPath()} state={settingsState(location)} className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground @3xl/hub:hidden">
         <ArrowLeft aria-hidden className="size-4" />
-        Back
+        {t('actions.back', { ns: 'common' })}
       </Link>
       <header className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h4 className="font-heading text-lg font-semibold break-all">{squad?.name ?? 'New squad'}</h4>
-          {squad?.isDefault && <Badge variant="secondary">Default</Badge>}
+          <h4 className="font-heading text-lg font-semibold break-all">{squad?.name ?? t('squadEditor.newSquad')}</h4>
+          {squad?.isDefault && <Badge variant="secondary">{t('squadEditor.default')}</Badge>}
         </div>
         {squad && onDelete && <DeleteSquadButton name={squad.name} onDelete={onDelete} />}
       </header>
 
       <div className="flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-name`} className="text-sm font-medium">Name</label>
+          <label htmlFor={`${id}-name`} className="text-sm font-medium">{t('squadEditor.name')}</label>
           <Input id={`${id}-name`} value={name} maxLength={MAX_SQUAD_NAME_LENGTH} disabled={saving} onChange={event => setName(event.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-description`} className="text-sm font-medium">Description</label>
+          <label htmlFor={`${id}-description`} className="text-sm font-medium">{t('squadEditor.description')}</label>
           <Textarea
             id={`${id}-description`}
             value={description}
             maxLength={MAX_SQUAD_DESCRIPTION_LENGTH}
-            placeholder="What this squad is good for"
+            placeholder={t('squadEditor.descriptionPlaceholder')}
             disabled={saving}
             onChange={event => setDescription(event.target.value)}
           />
         </div>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span id={`${id}-default`} className="text-sm font-medium">Default for new conversations</span>
+            <span id={`${id}-default`} className="text-sm font-medium">{t('squadEditor.defaultTitle')}</span>
             <span id={`${id}-default-hint`} className="text-xs text-muted-foreground">
-              Applied to every conversation that starts without settings. Only one squad is the default.
+              {t('squadEditor.defaultHint')}
             </span>
           </div>
           <Switch
@@ -153,8 +156,8 @@ export function SquadEditor({ squad, initialProfiles, roles, agents, options, sa
       </div>
 
       <section aria-labelledby={`${id}-roles`} className="flex flex-col gap-2">
-        <h5 id={`${id}-roles`} className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Roles</h5>
-        <ul aria-label="Roles" className="flex flex-col gap-2">
+        <h5 id={`${id}-roles`} className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t('squadEditor.roles')}</h5>
+        <ul aria-label={t('squadEditor.roles')} className="flex flex-col gap-2">
           {roles.map(({ role, roleName }) => {
             const identity = agentIdentity(role, roleName);
             const draft = drafts[role];
@@ -171,19 +174,19 @@ export function SquadEditor({ squad, initialProfiles, roles, agents, options, sa
                   <AgentMark role={role} roleName={roleName} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{identity.label}</p>
-                    {!draft && <p className="text-xs text-muted-foreground">Not in this squad: a conversation keeps its own setup for this role.</p>}
+                    {!draft && <p className="text-xs text-muted-foreground">{t('squadEditor.notInSquad')}</p>}
                   </div>
                   {draft
                     ? (
-                      <Button variant="ghost" size="sm" aria-label={`Leave ${identity.label} out`} disabled={saving} onClick={() => setDraft(role, undefined)}>
+                      <Button variant="ghost" size="sm" aria-label={t('squadEditor.leaveOutLabel', { name: identity.label })} disabled={saving} onClick={() => setDraft(role, undefined)}>
                         <Minus className="size-3.5" />
-                        <span className="hidden sm:inline">Leave out</span>
+                        <span className="hidden sm:inline">{t('squadEditor.leaveOut')}</span>
                       </Button>
                     )
                     : (
-                      <Button variant="outline" size="sm" aria-label={`Add ${identity.label}`} disabled={saving} onClick={() => setDraft(role, {})}>
+                      <Button variant="outline" size="sm" aria-label={t('squadEditor.addLabel', { name: identity.label })} disabled={saving} onClick={() => setDraft(role, {})}>
                         <Plus className="size-3.5" />
-                        <span className="hidden sm:inline">Add</span>
+                        <span className="hidden sm:inline">{t('actions.add', { ns: 'common' })}</span>
                       </Button>
                     )}
                 </div>
@@ -198,10 +201,10 @@ export function SquadEditor({ squad, initialProfiles, roles, agents, options, sa
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {error && <p role="alert" className="mr-auto min-w-0 text-sm text-destructive">{error}</p>}
-        {!error && !complete && <p className="mr-auto text-xs text-muted-foreground">Pick the agent, model and effort of every role in the squad.</p>}
+        {!error && !complete && <p className="mr-auto text-xs text-muted-foreground">{t('squadEditor.pickAll')}</p>}
         <Button disabled={!ready || saving} aria-busy={saving} onClick={save}>
           {saving && <LoaderCircle className="animate-spin" />}
-          {saving ? 'Saving…' : squad ? 'Save squad' : 'Create squad'}
+          {saving ? t('actions.saving', { ns: 'common' }) : squad ? t('squadEditor.save') : t('squadEditor.create')}
         </Button>
       </div>
     </article>

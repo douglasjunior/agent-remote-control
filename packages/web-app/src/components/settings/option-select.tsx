@@ -1,5 +1,6 @@
 import type { AgentOption } from '@agent-remote-control/protocol/agent-option';
 import { LoaderCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js';
 
@@ -15,6 +16,7 @@ export function OptionSelect({ label, value, options, placeholder, emptyText, on
   readonly emptyText: string;
   readonly onChange: (id: string) => void;
 }) {
+  const { t } = useTranslation('settings');
   const loading = options === 'loading';
   const items = Array.isArray(options) ? options as readonly AgentOption[] : [];
   const selected = items.some(option => option.id === value) ? value : null;
@@ -36,7 +38,7 @@ export function OptionSelect({ label, value, options, placeholder, emptyText, on
                 ? (
                   <span role="status" className="flex items-center gap-1.5 text-muted-foreground">
                     <LoaderCircle className="animate-spin" />
-                    Loading…
+                    {t('actions.loading', { ns: 'common' })}
                   </span>
                 )
                 : <SelectValue placeholder={placeholder} />}

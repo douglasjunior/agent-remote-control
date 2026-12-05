@@ -1,7 +1,9 @@
 import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
+import { i18n } from '../../i18n/i18n.js';
 import { settingsPath, settingsState } from '../settings-hub/settings-paths.js';
 import { Button } from '../ui/button.js';
 
@@ -46,13 +48,14 @@ function keepToast(onClick: () => void) {
  * the description there.
  */
 export function AgentAuthProvider({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation('access');
   const location = useLocation();
   const navigate = useNavigate();
   const names = useRef(new Map<string, string>());
   const shown = useRef(new Set<string>());
   const openLogins = useRef<(() => void) | undefined>(undefined);
   const auth = useAgentAuthStatus((agentId) => {
-    toast.success(`${names.current.get(agentId) ?? agentId} is logged in`, {
+    toast.success(i18n.t('agentAuth.loggedIn', { ns: 'access', name: names.current.get(agentId) ?? agentId }), {
       id: toastId(agentId),
       duration: SUCCESS_TOAST_MS,
       dismissible: true,
@@ -86,16 +89,16 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
       const name = agent.displayName;
       switch (state.kind) {
         case 'idle':
-          toast.warning(`${name} is not logged in`, {
+          toast.warning(t('agentAuth.notLoggedIn', { name }), {
             ...base,
-            action: { label: 'Authenticate', onClick: keepToast(() => login(agent.agentId)) },
+            action: { label: t('agentAuth.authenticate'), onClick: keepToast(() => login(agent.agentId)) },
           });
           break;
         case 'starting':
-          toast.loading(`Starting the ${name} login…`, base);
+          toast.loading(t('agentAuth.starting', { name }), base);
           break;
         case 'waiting':
-          toast.loading(`Log in to ${name}`, {
+          toast.loading(t('agentAuth.logIn', { name }), {
             ...base,
             description: (
               <span className="flex flex-col gap-1.5">
@@ -103,36 +106,36 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
                 {state.code && <LoginCode code={state.code} />}
               </span>
             ),
-            action: { label: 'Cancel', onClick: keepToast(() => cancel(agent.agentId)) },
+            action: { label: t('actions.cancel', { ns: 'common' }), onClick: keepToast(() => cancel(agent.agentId)) },
           });
           break;
         case 'verifying':
-          toast.loading('Checking the code…', {
+          toast.loading(t('agentAuth.checkingCode'), {
             ...base,
-            description: `Finishing the ${name} login.`,
-            action: { label: 'Cancel', onClick: keepToast(() => cancel(agent.agentId)) },
+            description: t('agentAuth.finishing', { name }),
+            action: { label: t('actions.cancel', { ns: 'common' }), onClick: keepToast(() => cancel(agent.agentId)) },
           });
           break;
         case 'prompt':
-          toast.loading(`Log in to ${name}`, {
+          toast.loading(t('agentAuth.logIn', { name }), {
             ...base,
             description: (
               <span className="flex flex-col gap-1.5">
                 <LoginLink url={state.url} />
-                <span>Paste the code the browser shows.</span>
+                <span>{t('agentAuth.pasteCode')}</span>
                 <Button type="button" variant="outline" size="xs" className="self-start" onClick={() => cancel(agent.agentId)}>
-                  Cancel
+                  {t('actions.cancel', { ns: 'common' })}
                 </Button>
               </span>
             ),
-            action: { label: 'Enter code', onClick: keepToast(() => openLogins.current?.()) },
+            action: { label: t('agentAuth.enterCode'), onClick: keepToast(() => openLogins.current?.()) },
           });
           break;
         case 'failed':
-          toast.error(`${name} login failed`, {
+          toast.error(t('agentAuth.failed', { name }), {
             ...base,
             description: state.reason,
-            action: { label: 'Try again', onClick: keepToast(() => login(agent.agentId)) },
+            action: { label: t('actions.retry', { ns: 'common' }), onClick: keepToast(() => login(agent.agentId)) },
           });
           break;
       }
@@ -143,7 +146,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
       }
     }
     shown.current = wanted;
-  }, [agents, loginStates, login, cancel]);
+  }, [agents, loginStates, login, cancel, t]);
 
   return <AgentAuthContext.Provider value={value}>{children}</AgentAuthContext.Provider>;
 }

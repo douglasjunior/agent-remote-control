@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { percentOf } from './speech-format.js';
 
 
@@ -6,10 +8,11 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** A ring around the microphone button that fills as speech recognition downloads; the button reopens the dialog with "Cancel". */
 export function SpeechRing({ progress }: { readonly progress: number }) {
+  const { t } = useTranslation('settings');
   return (
     <svg
       role="progressbar"
-      aria-label="Installing speech recognition"
+      aria-label={t('speech.installing')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percentOf(progress)}

@@ -1,6 +1,7 @@
 import type { Squad } from '@agent-remote-control/protocol/squad';
 import { Plus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -15,7 +16,7 @@ import { buttonVariants } from '../ui/button.js';
 
 import { NEW_SQUAD_PATH, type SettingsState, squadsPath, settingsState } from './settings-paths.js';
 import { SettingsSectionHeader } from './settings-section-header.js';
-import { sectionById } from './settings-sections.js';
+import { sectionTexts } from './settings-sections.js';
 
 
 /** What the section waits for after a command: the next `squads` settles it, an `error` without a conversation refuses it. */
@@ -23,6 +24,7 @@ type Pending = { readonly kind: 'save'; readonly name: string; readonly isNew: b
 
 /** The squads: the list beside the squad picked from it or a new one, asked for again on every reconnection. */
 export function SquadsSection() {
+  const { t } = useTranslation('settings');
   const { connection, status } = useConnection();
   const { state } = useConversations();
   const { squadId } = useParams();
@@ -40,7 +42,7 @@ export function SquadsSection() {
   const target = creating ? '' : squadId;
   const error = failure && failure.target === target ? failure.message : null;
   const noAgents = state.agents.length === 0;
-  const { label, description } = sectionById('squads');
+  const { label, description } = sectionTexts('squads');
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'squads') {
@@ -49,13 +51,13 @@ export function SquadsSection() {
       pending.current = null;
       setSaving(false);
       if (settled?.kind === 'save') {
-        toast.success(`${settled.name} saved`);
+        toast.success(t('squads.saved', { name: settled.name }));
         const created = event.squads.find(squad => squad.name === settled.name);
         if (settled.isNew && created) {
           void navigate(squadsPath(created.id), { state: settingsState(location) });
         }
       } else if (settled?.kind === 'delete') {
-        toast.success(`${settled.name} deleted`);
+        toast.success(t('squads.deleted', { name: settled.name }));
         void navigate(squadsPath(), { state: settingsState(location) });
       }
     } else if (event.type === 'error' && !event.conversationId && pending.current) {
@@ -68,7 +70,7 @@ export function SquadsSection() {
         toast.error(event.message);
       }
     }
-  }), [connection, navigate, location]);
+  }), [connection, navigate, location, t]);
 
   useEffect(() => {
     if (status === 'open') {
@@ -99,15 +101,15 @@ export function SquadsSection() {
       return (
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><Users aria-hidden /></span>
-          <p className="font-heading text-base font-medium">Pick a squad</p>
+          <p className="font-heading text-base font-medium">{t('squads.pick')}</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            A squad sets the agent, model and effort of several roles at once. Apply one from the settings of a conversation.
+            {t('squads.pickHint')}
           </p>
         </div>
       );
     }
     if (squads === null) {
-      return <p role="status" className="p-6 text-sm text-muted-foreground">Loading…</p>;
+      return <p role="status" className="p-6 text-sm text-muted-foreground">{t('actions.loading', { ns: 'common' })}</p>;
     }
     const views = Object.values(state.byId);
     if (creating) {
@@ -126,7 +128,7 @@ export function SquadsSection() {
     }
     const squad = squads.find(candidate => candidate.id === squadId);
     if (!squad) {
-      return <p className="p-6 text-sm text-muted-foreground">This squad does not exist anymore.</p>;
+      return <p className="p-6 text-sm text-muted-foreground">{t('squads.missing')}</p>;
     }
     return (
       <SquadEditor
@@ -152,18 +154,18 @@ export function SquadsSection() {
           action={(
             <Link to={NEW_SQUAD_PATH} state={settingsState(location)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               <Plus />
-              New squad
+              {t('squads.new')}
             </Link>
           )}
         />
       </div>
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] border-t @3xl/hub:grid-cols-[minmax(17rem,22rem)_1fr]">
-        <aside aria-label="Squads" className={cn('min-h-0 overflow-y-auto border-r', selected && 'hidden @3xl/hub:block')}>
+        <aside aria-label={t('squads.list')} className={cn('min-h-0 overflow-y-auto border-r', selected && 'hidden @3xl/hub:block')}>
           {squads === null
-            ? <p role="status" className="p-6 text-sm text-muted-foreground">Loading squads…</p>
+            ? <p role="status" className="p-6 text-sm text-muted-foreground">{t('squads.loading')}</p>
             : <SquadList squads={squads} />}
         </aside>
-        <section aria-label="Squad" className={cn('@container min-h-0 overflow-y-auto', !selected && 'hidden @3xl/hub:block')}>
+        <section aria-label={t('squads.detail')} className={cn('@container min-h-0 overflow-y-auto', !selected && 'hidden @3xl/hub:block')}>
           {renderDetail()}
         </section>
       </div>

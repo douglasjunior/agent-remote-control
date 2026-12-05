@@ -1,1 +1,90 @@
-{}
+{
+  "panel": {
+    "title": "Vista previa"
+  },
+  "notices": {
+    "direct": "La vista previa necesita una conexión directa. Esta pasa por un relay, lo que haría más lenta la conversación.",
+    "mixedContent": "La vista previa por esta conexión requiere abrir la página por http o con una conexión remota directa.",
+    "notSetUp": "La vista previa remota no está configurada en este servidor. Su administrador define P2P_PREVIEW_ORIGIN.",
+    "hostFailed": "No se pudo preguntar a este servidor si muestra vistas previas.",
+    "noApp": "Aún no hay ninguna app"
+  },
+  "targetSelect": {
+    "yourApp": "Tu app",
+    "changesInProgress": "Cambios en curso",
+    "label": "Proyecto de la vista previa",
+    "placeholder": "Selecciona un proyecto"
+  },
+  "failure": {
+    "title": "La app no pudo iniciar.",
+    "setupFailed": "Falló la instalación de lo que la app necesita.",
+    "setupLog": "Registro de instalación",
+    "startFailed": "Falló el inicio de la app.",
+    "startLog": "Registro de inicio",
+    "buildFailed": "Falló la compilación de la app.",
+    "buildLog": "Registro de compilación",
+    "showLog": "Mostrar el registro",
+    "logCut": "Se cortó el comienzo del registro.",
+    "requestFix": "Pedir una corrección",
+    "copyLog": "Copiar el registro",
+    "copyFailed": "No se pudo copiar. Selecciona el registro y cópialo a mano."
+  },
+  "refusal": {
+    "title": "La vista previa no se puede mostrar ahora."
+  },
+  "body": {
+    "checking": "Comprobando la vista previa…",
+    "notConfigured": "Esta app aún no está lista para la vista previa. El botón de abajo pide en el chat que se configure la vista previa.",
+    "askSetUp": "Pedir que se configure la vista previa",
+    "startingPreview": "Iniciando la vista previa…",
+    "installingDependencies": "Instalando dependencias…",
+    "buildingProject": "Compilando el proyecto…",
+    "startingDevServer": "Iniciando el servidor de desarrollo…"
+  },
+  "frame": {
+    "previewOf": "Vista previa de {{label}}"
+  },
+  "proxy": {
+    "reload": "Recargar vista previa",
+    "openInNewTab": "Abrir vista previa en una pestaña nueva",
+    "loading": "Cargando vista previa…"
+  },
+  "tunnel": {
+    "connecting": "Conectando con el host…",
+    "relay": "Relay de la vista previa",
+    "loading": "Cargando la vista previa…",
+    "liveReload": "Recarga automática",
+    "refresh": "Actualizar vista previa",
+    "checkingServer": "Comprobando el servidor…",
+    "closed": "Se cerró la conexión de la vista previa."
+  },
+  "newProject": {
+    "button": "Nuevo proyecto",
+    "title": "Nuevo proyecto",
+    "description": "Empieza desde una plantilla. El proyecto aparece en tu espacio de trabajo como cualquier otro.",
+    "template": "Plantilla",
+    "templates": {
+      "webApp": {
+        "label": "App web",
+        "description": "Un sitio React con páginas, rutas, Tailwind CSS y componentes listos. Instala sus dependencias, así que tarda un minuto."
+      }
+    },
+    "name": "Nombre",
+    "namePlaceholder": "Mi tienda",
+    "creating": "Creando…",
+    "create": "Crear proyecto",
+    "ready": "El proyecto \"{{project}}\" está listo",
+    "setupFailed": "El proyecto \"{{project}}\" se creó, pero falló la instalación de sus dependencias"
+  },
+  "push": {
+    "unsupported": "Este navegador no puede mostrar notificaciones push. En un iPhone o iPad, añade la app a la pantalla de inicio y ábrela desde allí.",
+    "blocked": "El navegador bloquea las notificaciones de este sitio. Permítelas en los ajustes del sitio y vuelve a intentarlo.",
+    "hostOff": "Este host no envía notificaciones push. Activa \"Notificaciones push\" abajo.",
+    "title": "Notificaciones en este dispositivo",
+    "description": "Recibe una notificación cuando un agente te haga una pregunta o los agentes terminen, aunque esta página esté cerrada.",
+    "enable": "Notificarme en este dispositivo",
+    "disable": "Dejar de notificar este dispositivo",
+    "hostDidNotAnswer": "El host no respondió",
+    "incompleteSubscription": "El navegador entregó una suscripción incompleta"
+  }
+}

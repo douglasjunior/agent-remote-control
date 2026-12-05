@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { agentIdentity, type MarkId } from '../../lib/agent-identity.js';
 import { cn } from '../../lib/utils.js';
@@ -9,14 +10,6 @@ export type AgentMarkState = 'idle' | 'working' | 'waiting' | 'done' | 'failed';
 export type AgentMarkSize = 'sm' | 'md' | 'lg';
 
 const DIAMETERS: Readonly<Record<AgentMarkSize, string>> = { sm: '26px', md: '34px', lg: '36px' };
-
-const STATE_LABELS: Readonly<Record<AgentMarkState, string>> = {
-  idle: 'idle',
-  working: 'working',
-  waiting: 'waiting for you',
-  done: 'done',
-  failed: 'failed',
-};
 
 const DOT = { fill: 'currentColor', stroke: 'none' } as const;
 
@@ -104,13 +97,21 @@ export function AgentMark({ role, roleName, state = 'idle', size = 'md', dim = f
   readonly dim?: boolean;
   readonly className?: string;
 }) {
+  const { t } = useTranslation('composer');
   const { mark, label, color } = agentIdentity(role, roleName);
+  const stateLabels: Readonly<Record<AgentMarkState, string>> = {
+    idle: t('agentMark.idle'),
+    working: t('agentMark.working'),
+    waiting: t('agentMark.waiting'),
+    done: t('agentMark.done'),
+    failed: t('agentMark.failed'),
+  };
   const badged = state === 'done' || state === 'failed';
 
   return (
     <span
       role="img"
-      aria-label={`${label}, ${STATE_LABELS[state]}`}
+      aria-label={t('agentMark.label', { role: label, state: stateLabels[state] })}
       data-state={state}
       data-mark={mark}
       className={cn(

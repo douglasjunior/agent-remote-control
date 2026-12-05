@@ -1,6 +1,7 @@
 import { instanceIdFromPath } from '@agent-remote-control/protocol/remote-link';
 import { ConnectionProvider } from '@agent-remote-control/web-app/connection/connection-context.js';
 import { createAppConnection } from '@agent-remote-control/web-app/connection/create-server-connection.js';
+import { initializeI18n } from '@agent-remote-control/web-app/i18n/i18n.js';
 import { HostsHomePage } from '@agent-remote-control/web-app/pages/hosts-home-page.js';
 import { RemoteLinkMissingPage } from '@agent-remote-control/web-app/pages/remote-link-missing-page.js';
 import { routes } from '@agent-remote-control/web-app/router.js';
@@ -17,6 +18,8 @@ if (import.meta.env.DEV) {
 
 const app = createAppConnection(import.meta.env.ARC_TARGET);
 const hostedHome = import.meta.env.ARC_TARGET === 'p2p' && instanceIdFromPath(location.pathname) === null;
+
+initializeI18n();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

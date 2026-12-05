@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { i18n } from '../../i18n/i18n.js';
+
 
 export const MICROPHONE_STORAGE_KEY = 'arc.microphone';
 export const DEFAULT_MICROPHONE_ID = '';
@@ -40,7 +42,7 @@ export function useMicrophones() {
   const refresh = useCallback(async () => {
     const all = await navigator.mediaDevices.enumerateDevices();
     const inputs = all.filter(device => device.kind === 'audioinput' && !VIRTUAL_IDS.has(device.deviceId));
-    setDevices(inputs.map((device, index) => ({ id: device.deviceId, label: device.label || `Microphone ${index + 1}` })));
+    setDevices(inputs.map((device, index) => ({ id: device.deviceId, label: device.label || i18n.t('microphones.fallback', { ns: 'composer', number: index + 1 }) })));
     return inputs.some(device => device.label === '');
   }, []);
 

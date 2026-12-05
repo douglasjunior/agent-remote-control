@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConnection } from '../connection/connection-context.js';
 import type { IServerConnection } from '../connection/server-connection.js';
+import { i18n } from '../i18n/i18n.js';
 import { randomId } from '../lib/random-id.js';
 
 import { findPushRegistration, isPushSupported, pushHostId, registerPushWorker, SUBSCRIPTION_CHANGED, subscribeToHost } from './push-worker.js';
@@ -25,7 +26,7 @@ function ask<Answer extends ServerEvent>(
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       stop();
-      reject(new Error('The host did not answer'));
+      reject(new Error(i18n.t('push.hostDidNotAnswer', { ns: 'preview' })));
     }, ANSWER_TIMEOUT_MS);
     const stop = connection.onEvent((event) => {
       const answer = answerTo(event);
@@ -53,7 +54,7 @@ async function askResult(connection: IServerConnection, command: Extract<ClientC
 function sendSubscription(connection: IServerConnection, subscription: PushSubscription): Promise<void> {
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) {
-    return Promise.reject(new Error('The browser gave an incomplete subscription'));
+    return Promise.reject(new Error(i18n.t('push.incompleteSubscription', { ns: 'preview' })));
   }
   return askResult(connection, {
     type: 'push.subscribe',

@@ -1,1 +1,424 @@
-{}
+{
+  "hub": {
+    "title": "Settings",
+    "close": "Close settings",
+    "restartNeeded": "Restart the server to apply {{settings}}.",
+    "restartNow": "Restart now",
+    "restarting": "Restarting…",
+    "loading": "Loading settings…",
+    "overrideNote": "A value saved here takes the place of its environment variable; reset it to use the variable or the default again."
+  },
+  "nav": {
+    "sections": "Settings sections",
+    "invalid": "(has an invalid value)",
+    "unsaved": "(has unsaved changes)"
+  },
+  "saveBar": {
+    "unsaved_one": "{{count}} unsaved change",
+    "unsaved_other": "{{count}} unsaved changes",
+    "discard": "Discard",
+    "save": "Save changes"
+  },
+  "provider": {
+    "saved": "Settings saved",
+    "connectionClosed": "The connection closed before the server confirmed the change. Check the values and try again."
+  },
+  "skills": {
+    "deleted": "{{name}} deleted",
+    "pick": "Pick a skill",
+    "pickHint": "Skills are what the agents read on demand. Custom ones are yours: ask the CEO to create or change them.",
+    "notFound": "No skill is named \"{{name}}\".",
+    "askCeo": "Ask the CEO for a new skill",
+    "new": "New skill",
+    "list": "Skills",
+    "loading": "Loading skills…",
+    "detail": "Skill"
+  },
+  "squads": {
+    "saved": "{{name}} saved",
+    "deleted": "{{name}} deleted",
+    "pick": "Pick a squad",
+    "pickHint": "A squad sets the agent, model and effort of several roles at once. Apply one from the settings of a conversation.",
+    "missing": "This squad does not exist anymore.",
+    "new": "New squad",
+    "list": "Squads",
+    "loading": "Loading squads…",
+    "detail": "Squad"
+  },
+  "sections": {
+    "general": {
+      "label": "General",
+      "description": "How the agents talk to you."
+    },
+    "agents": {
+      "label": "Agents",
+      "description": "Log in to the agent CLIs and tune the login check."
+    },
+    "squads": {
+      "label": "Squads",
+      "description": "Who runs each role, set in one go."
+    },
+    "skills": {
+      "label": "Skills",
+      "description": "What the agents read on demand."
+    },
+    "network": {
+      "label": "Network",
+      "description": "The port, who may reach this server and remote access."
+    },
+    "discord": {
+      "label": "Discord",
+      "description": "The bot that brings the conversations to Discord."
+    },
+    "speech": {
+      "label": "Speech",
+      "description": "Understand voice messages: download speech recognition and choose its model."
+    },
+    "advanced": {
+      "label": "Advanced",
+      "description": "Attachments, sessions, shell commands, retries and the folders set at start."
+    }
+  },
+  "groups": {
+    "general": "General",
+    "network": "Server",
+    "discord": "Discord",
+    "web": "Web interface",
+    "remote": "Remote access",
+    "agents": "Agent login",
+    "shell": "Shell commands",
+    "turns": "Turns and delegations",
+    "speech": "Speech-to-text",
+    "system": "Set at start",
+    "sessionsAndLogs": "Sessions and logs"
+  },
+  "settingUnits": {
+    "days": "days",
+    "characters": "characters",
+    "MB": "MB",
+    "files": "files"
+  },
+  "settingTexts": {
+    "USER_LANGUAGE": {
+      "label": "Agent language",
+      "description": "The language the agents write to you in, not the language of the interface. Reset it and the CEO takes it from your next message."
+    },
+    "WORKSPACE_DIR": {
+      "label": "Projects folder",
+      "description": "The folder that holds your projects. Leave it empty for the workspaces folder of the server."
+    },
+    "PORT": {
+      "label": "Port",
+      "description": "The port the server listens on, for the web interface and the agent tools."
+    },
+    "HOST": {
+      "label": "Listen on",
+      "description": "0.0.0.0 lets other devices of your network open the web interface; 127.0.0.1 keeps it to this machine."
+    },
+    "WEB_ENABLED": {
+      "label": "Web interface",
+      "description": "Serve the web interface. Turning it off leaves only Discord, so it needs the Discord bot set up."
+    },
+    "WEB_ACCESS_TOKEN": {
+      "label": "Access token",
+      "description": "The token a browser signs in with. Leave it empty to use the one generated on the first start. Remote access needs at least 32 characters."
+    },
+    "DISCORD_ENABLED": {
+      "label": "Discord bot",
+      "description": "Connects the bot while it has a token. Turn it off to keep the token without connecting."
+    },
+    "DISCORD_BOT_TOKEN": {
+      "label": "Bot token",
+      "description": "From the Bot tab of the Discord Developer Portal. It is never shown again once saved."
+    },
+    "DISCORD_GUILD_ID": {
+      "label": "Server ID",
+      "description": "Registers the slash commands in this server only. Leave it empty to register them globally."
+    },
+    "WEB_ALLOWED_ORIGINS": {
+      "label": "Allowed origins",
+      "description": "Other browser origins that may open the WebSocket, separated by commas. The page's own origin always may."
+    },
+    "WEB_UPLOAD_MAX_MB": {
+      "label": "Largest attachment",
+      "description": "The biggest file a message from the web may attach, up to 1024 MB."
+    },
+    "WEB_MAX_ATTACHMENTS": {
+      "label": "Attachments per message",
+      "description": "How many files a message from the web may attach, up to 100."
+    },
+    "PUSH_ENABLED": {
+      "label": "Push notifications",
+      "description": "Send a notification to the devices that subscribed when an agent asks you a question or a turn ends. Turning it off sends nothing."
+    },
+    "REMOTE_ENABLED": {
+      "label": "Remote access",
+      "description": "Reach this server from anywhere through the signaling server below. Turning it off drops the remote browsers."
+    },
+    "REMOTE_URL": {
+      "label": "Signaling server",
+      "description": "HTTPS URL of a signaling server you trust: it serves the page that reads your access token."
+    },
+    "SESSION_IDLE_TIMEOUT_MS": {
+      "label": "Idle session timeout",
+      "description": "How long a quiet conversation keeps its agents running."
+    },
+    "QUESTION_TIMEOUT_MS": {
+      "label": "Question timeout",
+      "description": "How long a question waits for you before its recommended answer is taken. 0 waits for good."
+    },
+    "PREVIEW_IDLE_TIMEOUT_MS": {
+      "label": "Preview idle timeout",
+      "description": "How long a project preview keeps running once nobody has it open. 0 keeps it until you stop it."
+    },
+    "LOG_RETENTION_DAYS": {
+      "label": "Log retention",
+      "description": "How long the log files are kept."
+    },
+    "AGENT_AUTH_ENABLED": {
+      "label": "Agent login",
+      "description": "Log the agent CLIs in from this interface and with /agent-auth on Discord."
+    },
+    "AGENT_AUTH_LOGIN_TIMEOUT_MS": {
+      "label": "Login timeout",
+      "description": "How long a login waits to be finished in the browser."
+    },
+    "AGENT_AUTH_STATUS_TIMEOUT_MS": {
+      "label": "Login check timeout",
+      "description": "How long a check of the login state may take."
+    },
+    "SHELL_COMMAND_ENABLED": {
+      "label": "Shell commands",
+      "description": "Run commands on the host with /shell on Discord. Anyone who reaches the bot can then run any command."
+    },
+    "SHELL_COMMAND_TIMEOUT_MS": {
+      "label": "Command timeout",
+      "description": "When a shell command is stopped."
+    },
+    "SHELL_COMMAND_MAX_OUTPUT_CHARS": {
+      "label": "Output limit",
+      "description": "How much of a command's output is kept, from its end."
+    },
+    "TURN_RETRY_BASE_DELAY_MS": {
+      "label": "First retry after",
+      "description": "The wait before a failed turn is tried again; each retry waits twice as long. 0 turns the retries off."
+    },
+    "TURN_RETRY_MAX_DELAY_MS": {
+      "label": "Longest wait",
+      "description": "The longest a single wait before a retry gets."
+    },
+    "TURN_RETRY_MAX_TOTAL_MS": {
+      "label": "Retry for",
+      "description": "How long after the first failure the retries go on."
+    },
+    "ARTIFACT_MAX_DELEGATIONS": {
+      "label": "Delegations before freezing",
+      "description": "A task that went through this many delegations freezes until you take it out. 0 turns it off."
+    },
+    "DELEGATION_SPEC_MAX_CHARS": {
+      "label": "Specification limit",
+      "description": "The longest specification the CEO may write for a task of the board. 0 turns it off."
+    },
+    "AGENT_RESULT_MAX_CHARS": {
+      "label": "Result limit",
+      "description": "The longest result that reaches the CEO whole once its task moved on. 0 turns the cut off."
+    },
+    "PARALLEL_DEVELOPERS": {
+      "label": "Several developers at once",
+      "description": "Lets the CEO run a developer on each of several tasks at the same time, every one in its own task folder. Each extra developer costs tokens and can conflict with the others when it merges, so it is off by default."
+    },
+    "STT_PROVIDER": {
+      "label": "Provider",
+      "description": "whisper-cpp transcribes audio on this computer; none hands the audio to the agent as a file."
+    },
+    "STT_MODEL": {
+      "label": "Model",
+      "description": "The whisper.cpp model, read as ggml-<name>.bin from the models folder of DATA_DIR."
+    },
+    "STT_DEVICE": {
+      "label": "Speech device",
+      "description": "auto uses the best device that works, gpu fails when no GPU works, and cpu never uses a GPU."
+    },
+    "STT_MODEL_PATH": {
+      "label": "Model file",
+      "description": "A model file of your own; it takes the place of the model name."
+    },
+    "STT_LANGUAGE": {
+      "label": "Speech language",
+      "description": "auto detects it, or a two-letter code such as en."
+    },
+    "STT_THREADS": {
+      "label": "CPU threads",
+      "description": "0 uses every CPU."
+    },
+    "STT_TIMEOUT_MS": {
+      "label": "Step timeout",
+      "description": "The longest each transcription step may take."
+    },
+    "STT_WHISPER_BIN": {
+      "label": "whisper-cli executable",
+      "description": "Its name on the PATH, or its path."
+    },
+    "STT_FFMPEG_BIN": {
+      "label": "ffmpeg executable",
+      "description": "Its name on the PATH, or its path."
+    },
+    "AGENT_MCP_ENABLED": {
+      "label": "Agent tools over MCP",
+      "description": "Give the agents that take MCP servers the board and skill tools. Off, every agent writes its requests as tags."
+    },
+    "AGENT_CLI_CREDENTIAL_STORE": {
+      "label": "Credential store",
+      "description": "Where the agent CLIs that support it keep their login, such as file or keychain. Empty lets each CLI choose."
+    },
+    "CODEX_PATH": {
+      "label": "Codex executable",
+      "description": "The path of the Codex ACP adapter. Empty finds it on the PATH."
+    },
+    "CODEX_CONFIG": {
+      "label": "Codex configuration",
+      "description": "A JSON object of Codex options passed to every Codex session."
+    },
+    "CURSOR_API_ENDPOINT": {
+      "label": "Cursor API endpoint",
+      "description": "The Cursor API the Cursor agent calls. Empty uses Cursor's own."
+    },
+    "CURSOR_AUTH_TOKEN": {
+      "label": "Cursor token",
+      "description": "A Cursor token used in place of the login of the Cursor CLI."
+    },
+    "DATA_DIR": {
+      "label": "Data folder",
+      "description": "Where the database, logs, skills and keys of this server live."
+    },
+    "ARC_ENV_FILE": {
+      "label": "Environment file",
+      "description": "The .env file read at start; empty reads none."
+    },
+    "ARC_TOOLCHAIN_DIR": {
+      "label": "Bundled tools",
+      "description": "The Node.js and Git the desktop app ships, put first on the PATH."
+    },
+    "WEB_STATIC_DIR": {
+      "label": "Web app folder",
+      "description": "The built web app the server serves."
+    }
+  },
+  "timeUnits": {
+    "minutesName": "minutes",
+    "secondsName": "seconds",
+    "minutes_one": "{{text}} minute",
+    "minutes_other": "{{text}} minutes",
+    "seconds_one": "{{text}} second",
+    "seconds_other": "{{text}} seconds"
+  },
+  "drafts": {
+    "wholeNumber": "Use a whole number",
+    "durationFormat": "Use a number of {{unit}}, such as 1.5",
+    "durationTooLarge": "That is more {{unit}} than can be saved"
+  },
+  "discordTest": {
+    "hint": "Checks the token in the form, or the saved one, and the server ID, without saving them.",
+    "testing": "Testing…",
+    "test": "Test connection",
+    "connected": "Connected as <strong>{{bot}}</strong>.",
+    "connectedInGuild": "Connected as <strong>{{bot}}</strong> in <strong>{{guild}}</strong>."
+  },
+  "remotePairing": {
+    "unavailable": "To open this server from a phone, turn remote access on and set the address of a signaling server (REMOTE_URL). A QR code appears here once both are set.",
+    "hint": "Pair a phone: scan the code with its camera and the page opens already signed in. Anyone who scans it can control your agents, so show it only to yourself.",
+    "hide": "Hide QR code",
+    "show": "Show QR code"
+  },
+  "field": {
+    "sourceSaved": "Saved",
+    "sourceEnv": "Environment",
+    "sourceDefault": "Default",
+    "unsaved": "Unsaved",
+    "appliesOnRestart": "Applies when the server restarts.",
+    "reset": "Reset to default",
+    "whereSet": "Where this value is set",
+    "envOnly": "This value can only be set with the environment variable <code>{{name}}</code>.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "set": "Set",
+    "notSet": "Not set",
+    "offSuffix": " · off",
+    "off": "off",
+    "chooseFolder": "Choose…",
+    "clearedOnSave": "Cleared when you save",
+    "undo": "Undo",
+    "pasteValue": "Paste the new value",
+    "replace": "Replace",
+    "setValue": "Set",
+    "clear": "Clear"
+  },
+  "roleEditor": {
+    "thisAgent": "This agent",
+    "agent": "Agent",
+    "chooseAgent": "Choose an agent",
+    "noAgent": "No agent is installed.",
+    "model": "Model",
+    "chooseModel": "Choose a model",
+    "pickAgentFirst": "Pick an agent first",
+    "defaultModel": "{{agent}} runs on its default model.",
+    "effort": "Effort",
+    "chooseEffort": "Choose an effort",
+    "pickModelFirst": "Pick a model first",
+    "noEffort": "No effort to choose."
+  },
+  "speech": {
+    "sizeGb": "about {{size}} GB",
+    "sizeMb": "about {{size}} MB",
+    "step": {
+      "warmupMac": "Preparing speech recognition for this Mac",
+      "warmup": "Testing speech recognition",
+      "tools": "Downloading the speech tools",
+      "model": "Downloading the speech model",
+      "encoder": "Downloading the Apple Neural Engine model",
+      "cuda": "Downloading the NVIDIA GPU files"
+    },
+    "device": {
+      "cpu": "the CPU",
+      "vulkan": "the GPU, {{name}} (Vulkan)",
+      "cuda": "the NVIDIA GPU, {{name}}",
+      "metal": "the GPU (Metal)",
+      "coreml": "the Apple Neural Engine (Core ML)"
+    },
+    "installing": "Installing speech recognition",
+    "unavailableMac": "Speech recognition is not offered for this system yet. To use it, run brew install whisper-cpp ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages reach the agents as audio files.",
+    "unavailable": "Speech recognition is not offered for this system yet. To use it, install whisper-cli and ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages reach the agents as audio files.",
+    "summaryReady": "Speech recognition is installed on this computer.",
+    "summaryDisabled": "Speech-to-text is turned off, so voice messages reach the agents as audio files.",
+    "summaryMissing": "Not installed. ARC downloads it to this computer once ({{size}}).",
+    "checking": "Checking speech recognition…",
+    "modelOption": "{{name}} ({{size}})",
+    "modelRecommended": "{{name}} ({{size}}), recommended",
+    "title": "Speech recognition",
+    "status": "Status",
+    "badge": {
+      "installing": "Installing",
+      "missing": "Not installed",
+      "ready": "Ready",
+      "failed": "Failed",
+      "off": "Off"
+    },
+    "runsOn": "Runs on {{device}}.",
+    "gpuUnusable": "{{gpu}} did not work, so speech recognition runs on the CPU until its driver changes.",
+    "install": "Install",
+    "cudaFound": "An NVIDIA GPU was found. Its own files make transcription faster.",
+    "useCuda": "Use the NVIDIA GPU (download {{size}})",
+    "model": "Model",
+    "chooseModel": "Choose a model",
+    "modelHint": "A larger model understands more and takes longer. Choosing another model downloads it."
+  },
+  "speechDialog": {
+    "title": "Speech recognition",
+    "install": "To understand your voice, ARC downloads speech recognition to this computer once ({{size}}). Install now?",
+    "notNow": "Not now",
+    "installButton": "Install",
+    "installingTitle": "Installing speech recognition",
+    "installingHint": "You can close this and keep working. The download goes on.",
+    "failedTitle": "Speech recognition did not install"
+  }
+}

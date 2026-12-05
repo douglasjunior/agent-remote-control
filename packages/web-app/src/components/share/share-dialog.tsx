@@ -1,5 +1,6 @@
 import { Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useMatch, useSearchParams } from 'react-router';
 
 import { IconButton } from '../icon-button.js';
@@ -17,6 +18,7 @@ import { useRemoteLink } from './use-remote-link.js';
  * `share=1` query opens the dialog and is removed, so the desktop app can show it by loading `/?share=1`.
  */
 export function ShareDialog() {
+  const { t } = useTranslation('access');
   const [open, setOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const shareRequested = searchParams.get('share') === '1';
@@ -37,14 +39,14 @@ export function ShareDialog() {
 
   return (
     <>
-      <IconButton variant="ghost" label="Open on another device" onClick={() => setOpen(true)}>
+      <IconButton variant="ghost" label={t('shareDialog.title')} onClick={() => setOpen(true)}>
         <Smartphone />
       </IconButton>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Open on another device</DialogTitle>
-            <DialogDescription>Scan the code with the camera of your phone to continue there.</DialogDescription>
+            <DialogTitle>{t('shareDialog.title')}</DialogTitle>
+            <DialogDescription>{t('shareDialog.description')}</DialogDescription>
           </DialogHeader>
           <ShareDialogBody onNavigate={() => setOpen(false)} />
         </DialogContent>
@@ -54,23 +56,24 @@ export function ShareDialog() {
 }
 
 function ShareDialogBody({ onNavigate }: { readonly onNavigate: () => void }) {
+  const { t } = useTranslation('access');
   const location = useLocation();
   const conversationId = useMatch({ path: '/c/:conversationId', end: false })?.params.conversationId;
   const remoteLink = useRemoteLink();
 
   if (remoteLink === undefined) {
-    return <p role="status" className="text-sm text-muted-foreground">Loading the link…</p>;
+    return <p role="status" className="text-sm text-muted-foreground">{t('shareDialog.loading')}</p>;
   }
   if (remoteLink === null) {
     return (
       <p className="text-sm leading-snug text-muted-foreground">
-        Remote access is off. Turn it on and set the address of a signaling server (REMOTE_URL) in
-        {' '}
-        <Link to={settingsPath('network')} state={settingsState(location)} onClick={onNavigate} className="font-medium text-foreground underline underline-offset-2">
-          Settings, Network
-        </Link>
-        {' '}
-        to get a code here.
+        <Trans
+          t={t}
+          i18nKey="shareDialog.remoteOff"
+          components={{
+            settings: <Link to={settingsPath('network')} state={settingsState(location)} onClick={onNavigate} className="font-medium text-foreground underline underline-offset-2" />,
+          }}
+        />
       </p>
     );
   }
@@ -81,7 +84,7 @@ function ShareDialogBody({ onNavigate }: { readonly onNavigate: () => void }) {
       <RemoteQrCode link={link} />
       <p className="max-h-16 overflow-y-auto text-xs break-all text-muted-foreground">{link}</p>
       <CopyLinkButton link={link} />
-      <p className="text-[13px] leading-snug text-muted-foreground">Anyone who scans this code can control your agents, so show it only to yourself.</p>
+      <p className="text-[13px] leading-snug text-muted-foreground">{t('shareDialog.warning')}</p>
     </div>
   );
 }

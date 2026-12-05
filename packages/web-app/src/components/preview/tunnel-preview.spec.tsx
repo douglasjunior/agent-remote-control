@@ -12,12 +12,13 @@ import { summary } from '../../test/artifact-fixtures.js';
 import type { FakePreviewChannel } from '../../test/fake-server-connection.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
-import { DIRECT_NOTICE } from './tunnel-frame.js';
-import { HOST_FAILED_NOTICE, NOT_SET_UP_NOTICE } from './tunnel-preview.js';
 import { PROBE_LIMIT_MS } from './use-tunnel-preview.js';
 
 
 const ORIGIN = 'https://preview.example.com';
+const DIRECT_NOTICE = 'Preview needs a direct connection. This one goes through a relay, which would slow the conversation down.';
+const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_ORIGIN.';
+const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows previews.';
 
 /** A `preview.state` with the fields a test changes; the status decides which others it needs. */
 function state(change: Record<string, unknown> = {}): ServerEvent {

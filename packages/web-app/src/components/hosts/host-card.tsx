@@ -1,5 +1,6 @@
 import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { displayName, type KnownHost } from '../../connection/known-hosts.js';
 import { cn } from '../../lib/utils.js';
@@ -24,6 +25,7 @@ export function HostCard({ host, state, onRename, onRemove }: {
   readonly onRename: (name: string) => void;
   readonly onRemove: () => void;
 }) {
+  const { t } = useTranslation('access');
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const name = displayName(host);
@@ -33,7 +35,7 @@ export function HostCard({ host, state, onRename, onRemove }: {
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {renaming
-            ? <TitleInput title={name} label={`Name of ${name}`} onSave={onRename} onDone={() => setRenaming(false)} />
+            ? <TitleInput title={name} label={t('hostCard.nameOf', { name })} onSave={onRename} onDone={() => setRenaming(false)} />
             : <h3 className="truncate text-base font-semibold">{name}</h3>}
           <p className="font-mono text-xs text-muted-foreground">{host.instanceId.slice(0, 8)}</p>
         </div>
@@ -43,13 +45,13 @@ export function HostCard({ host, state, onRename, onRemove }: {
       <div className="flex items-center justify-between gap-2">
         <a href={hostPath(host.instanceId)} className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5')}>
           <ExternalLink aria-hidden />
-          {`Open ${name}`}
+          {t('hostCard.open', { name })}
         </a>
         <div className="flex gap-1">
-          <IconButton variant="ghost" label={`Rename ${name}`} onClick={() => setRenaming(true)}>
+          <IconButton variant="ghost" label={t('hostCard.rename', { name })} onClick={() => setRenaming(true)}>
             <Pencil />
           </IconButton>
-          <IconButton variant="ghost" label={`Remove ${name}`} className="text-muted-foreground hover:text-destructive" onClick={() => setConfirming(true)}>
+          <IconButton variant="ghost" label={t('hostCard.remove', { name })} className="text-muted-foreground hover:text-destructive" onClick={() => setConfirming(true)}>
             <Trash2 />
           </IconButton>
         </div>
@@ -57,13 +59,13 @@ export function HostCard({ host, state, onRename, onRemove }: {
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{t('hostCard.removeTitle', { name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              This browser forgets the computer and its access token. The computer itself is untouched; open its link again to add it back.
+              {t('hostCard.removeDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>{t('hostCard.keep')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -71,7 +73,7 @@ export function HostCard({ host, state, onRename, onRemove }: {
                 onRemove();
               }}
             >
-              Remove
+              {t('actions.remove', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

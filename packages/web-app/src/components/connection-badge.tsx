@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Cable, type LucideIcon, Waypoints } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { ConnectionStatus, ConnectionTransport } from '../connection/server-connection.js';
 
@@ -6,37 +7,10 @@ import { badgeVariants } from './ui/badge.js';
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from './ui/popover.js';
 
 
-const LABELS: Record<ConnectionStatus, string> = {
-  starting: 'Starting',
-  connecting: 'Connecting',
-  open: 'Connected',
-  unauthorized: 'Unauthorized',
-  closed: 'Disconnected',
-  incompatible: 'Incompatible',
-  untrusted: 'Untrusted',
-};
-
-const TRANSPORTS: Record<ConnectionTransport, { readonly icon: LucideIcon; readonly title: string; readonly description: string }> = {
-  websocket: {
-    icon: Cable,
-    title: 'WebSocket',
-    description: 'This page talks to the server that serves it over a WebSocket, on this machine or on its network.',
-  },
-  webrtc: {
-    icon: ArrowLeftRight,
-    title: 'WebRTC, direct',
-    description: 'Your browser and your server talk directly, peer to peer, encrypted end to end. The signaling server only introduced them and carries none of the messages.',
-  },
-  turn: {
-    icon: Waypoints,
-    title: 'WebRTC through a TURN relay',
-    description: 'No direct path exists between this network and your server\'s, so a TURN relay forwards the messages. They stay encrypted end to end and the relay cannot read them, but each one takes a longer way.',
-  },
-};
-
-const STATUS_NOTES: Partial<Record<ConnectionStatus, string>> = {
-  incompatible: 'Your server runs a version of Agent Remote Control this page cannot talk to. Update the server to connect.',
-  untrusted: 'The server that answered presented a certificate other than the one in your link, so this page refused it. Open the link your server printed again.',
+const ICONS: Record<ConnectionTransport, LucideIcon> = {
+  websocket: Cable,
+  webrtc: ArrowLeftRight,
+  turn: Waypoints,
 };
 
 /** The connection status, with an icon of the transport whose popover, open on hover, explains it; below `sm` only the icon and the color show it. */
@@ -44,8 +18,28 @@ export function ConnectionBadge({ status, transport }: {
   readonly status: ConnectionStatus;
   readonly transport: ConnectionTransport;
 }) {
-  const { icon: Icon, title, description } = TRANSPORTS[transport];
-  const note = STATUS_NOTES[status];
+  const { t } = useTranslation();
+  const Icon = ICONS[transport];
+  const labels: Record<ConnectionStatus, string> = {
+    starting: t('connectionBadge.status.starting'),
+    connecting: t('connectionBadge.status.connecting'),
+    open: t('connectionBadge.status.open'),
+    unauthorized: t('connectionBadge.status.unauthorized'),
+    closed: t('connectionBadge.status.closed'),
+    incompatible: t('connectionBadge.status.incompatible'),
+    untrusted: t('connectionBadge.status.untrusted'),
+  };
+  const transports: Record<ConnectionTransport, { readonly title: string; readonly description: string }> = {
+    websocket: { title: t('connectionBadge.transport.websocket.title'), description: t('connectionBadge.transport.websocket.description') },
+    webrtc: { title: t('connectionBadge.transport.webrtc.title'), description: t('connectionBadge.transport.webrtc.description') },
+    turn: { title: t('connectionBadge.transport.turn.title'), description: t('connectionBadge.transport.turn.description') },
+  };
+  const notes: Partial<Record<ConnectionStatus, string>> = {
+    incompatible: t('connectionBadge.note.incompatible'),
+    untrusted: t('connectionBadge.note.untrusted'),
+  };
+  const { title, description } = transports[transport];
+  const note = notes[status];
   const variant = status === 'open' ? 'default' : status === 'connecting' || status === 'starting' ? 'secondary' : 'destructive';
 
   return (
@@ -53,10 +47,10 @@ export function ConnectionBadge({ status, transport }: {
       <PopoverTrigger
         openOnHover
         delay={150}
-        render={<button type="button" aria-label={`${LABELS[status]} over ${title}`} className={badgeVariants({ variant })} />}
+        render={<button type="button" aria-label={t('connectionBadge.label', { status: labels[status], transport: title })} className={badgeVariants({ variant })} />}
       >
         <Icon data-icon="inline-start" aria-hidden />
-        <span className="hidden sm:inline">{LABELS[status]}</span>
+        <span className="hidden sm:inline">{labels[status]}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
@@ -65,7 +59,7 @@ export function ConnectionBadge({ status, transport }: {
         </PopoverHeader>
         {note && <p className="text-sm text-destructive">{note}</p>}
         {transport !== 'websocket' && (
-          <a href="/" className="text-sm font-medium underline underline-offset-4">All your computers</a>
+          <a href="/" className="text-sm font-medium underline underline-offset-4">{t('connectionBadge.allComputers')}</a>
         )}
       </PopoverContent>
     </Popover>

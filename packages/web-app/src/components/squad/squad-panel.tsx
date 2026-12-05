@@ -1,6 +1,7 @@
 import type { RoleProfile } from '@agent-remote-control/protocol/agent-profile';
 import { UserRoundCog } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { TeamMember } from '../../conversations/team-state.js';
 import { useNow } from '../../lib/use-now.js';
@@ -32,23 +33,31 @@ export function SquadPanel({ members, profiles = [], focus, highlight, delivery,
   /** Opens the agent, model and effort of each role; without it the header has no settings button. */
   readonly onSettings?: () => void;
 }) {
+  const { t } = useTranslation('squads');
   const root = useRef<HTMLElement>(null);
   const stations = useRef<HTMLDivElement>(null);
   const spine = useSquadSpine(stations, members.length);
   useSquadMotion({ root, stations, members, delivery });
 
   const status = squadStatus(members);
+  const idleTexts = { failed: t('squadPanel.failed'), delivered: t('squadPanel.delivered'), ready: t('squadPanel.ready') };
+  const parts = [
+    ...(status.working > 0 ? [t('squadPanel.working', { count: status.working })] : []),
+    ...(status.waiting ? [t('squadPanel.needsAnswer')] : []),
+    ...(status.stopped > 0 ? [t('squadPanel.stopped', { count: status.stopped })] : []),
+  ];
+  const statusText = parts.length > 0 ? parts.join(' · ') : idleTexts[status.idle];
   const now = useNow(members.some(member => member.state === 'working' || member.state === 'waiting'));
   const delegating = members.some(member => member.role !== COORDINATOR && (member.state === 'working' || member.state === 'waiting'));
 
   return (
-    <section ref={root} aria-label="Your squad" className="squad-panel relative flex h-full min-h-0 flex-col overflow-hidden bg-card">
+    <section ref={root} aria-label={t('squadPanel.title')} className="squad-panel relative flex h-full min-h-0 flex-col overflow-hidden bg-card">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklab,var(--muted-foreground)_26%,transparent)_1px,transparent_1px)] bg-[length:22px_22px] opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]"
       />
       <header className="relative flex min-h-[60px] items-center justify-between gap-3 border-b px-5 py-3.5">
-        <h2 className="font-heading text-[17px] leading-tight font-semibold">Your squad</h2>
+        <h2 className="font-heading text-[17px] leading-tight font-semibold">{t('squadPanel.title')}</h2>
         <div className="flex items-center gap-2">
           <span aria-live="polite" className="inline-flex items-center gap-2 text-[13px] whitespace-nowrap text-muted-foreground">
             <i
@@ -56,10 +65,10 @@ export function SquadPanel({ members, profiles = [], focus, highlight, delivery,
               data-live={status.live}
               className={cn('squad-live-dot size-[7px] rounded-full', status.live ? 'bg-good shadow-[0_0_0_0_var(--good)]' : 'bg-muted-foreground/60')}
             />
-            {status.text}
+            {statusText}
           </span>
           {onSettings && (
-            <IconButton variant="ghost" size="icon-sm" label="Agent settings" onClick={onSettings}>
+            <IconButton variant="ghost" size="icon-sm" label={t('squadPanel.settings')} onClick={onSettings}>
               <UserRoundCog />
             </IconButton>
           )}

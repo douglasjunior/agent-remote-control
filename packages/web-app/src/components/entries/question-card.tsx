@@ -1,6 +1,7 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 import { useEffect, useState, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
@@ -27,6 +28,7 @@ export function QuestionCard({ entry, onAnswer }: {
   readonly entry: QuestionEntry;
   readonly onAnswer: (questionId: string, answer: QuestionAnswer) => void;
 }) {
+  const { t } = useTranslation('feed');
   const { connection } = useConnection();
   const answering = useQuestionInput(entry.id);
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +62,10 @@ export function QuestionCard({ entry, onAnswer }: {
         {entry.askerRoleName}
         {entry.projectName && <span className="font-normal text-muted-foreground">{` · ${entry.projectName}`}</span>}
         {' '}
-        asks
+        {t('questionCard.asks')}
         {entry.total > 1 && (
           <span className="ml-2 font-normal text-muted-foreground">
-            {`Question ${entry.number} of ${entry.total}`}
+            {t('questionCard.position', { number: entry.number, total: entry.total })}
           </span>
         )}
       </p>
@@ -72,7 +74,10 @@ export function QuestionCard({ entry, onAnswer }: {
         <Markdown text={entry.text} className="font-heading text-base font-semibold" />
         {detailed && entry.rationale && (
           <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Why it matters: </span>
+            <span className="font-medium text-foreground">
+              {t('questionCard.whyItMatters')}
+              {' '}
+            </span>
             {entry.rationale}
           </p>
         )}
@@ -90,8 +95,8 @@ export function QuestionCard({ entry, onAnswer }: {
                 <span aria-hidden className="font-mono text-xs text-muted-foreground">{index + 1}</span>
                 <span className="min-w-0 flex-1">{option}</span>
                 {answer?.optionNumber === index + 1
-                  ? <Badge>{answer.assumed ? 'Assumed' : 'Your answer'}</Badge>
-                  : entry.recommendedIndex === index + 1 && <Badge variant="secondary">Recommended</Badge>}
+                  ? <Badge>{answer.assumed ? t('questionCard.assumed') : t('questionCard.yourAnswer')}</Badge>
+                  : entry.recommendedIndex === index + 1 && <Badge variant="secondary">{t('questionCard.recommended')}</Badge>}
               </Button>
             ))}
           </div>
@@ -100,25 +105,25 @@ export function QuestionCard({ entry, onAnswer }: {
           <PromptInput
             input={answering.input}
             layout="inline"
-            label={entry.total > 1 ? `Your answer to question ${entry.number}` : 'Your answer'}
-            placeholder="Write your own answer…"
-            submitLabel="Answer"
+            label={entry.total > 1 ? t('questionCard.answerToQuestion', { number: entry.number }) : t('questionCard.yourAnswer')}
+            placeholder={t('questionCard.placeholder')}
+            submitLabel={t('questionCard.submit')}
           />
         )}
         {answer && answer.optionNumber === undefined && (
           <div className="flex flex-col gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-sm">
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
               {answer.text === ''
-                ? <span className="text-muted-foreground">No answer in time, the agent decides how to proceed</span>
+                ? <span className="text-muted-foreground">{t('questionCard.noAnswer')}</span>
                 : (
                   <>
-                    <span className="font-medium">{answer.assumed ? 'Assumed: ' : 'Your answer: '}</span>
+                    <span className="font-medium">{answer.assumed ? t('questionCard.assumedPrefix') : t('questionCard.answerPrefix')}</span>
                     {answer.text}
                   </>
                 )}
             </p>
             {answer.attachments && (
-              <ul aria-label="Attachments" className="flex flex-wrap gap-1">
+              <ul aria-label={t('attachments')} className="flex flex-wrap gap-1">
                 {answer.attachments.map(attachment => <AttachmentChip key={attachment.path} name={attachment.name} />)}
               </ul>
             )}
@@ -128,10 +133,10 @@ export function QuestionCard({ entry, onAnswer }: {
         {open && entry.timeout && (
           <EntryCountdown
             timeout={entry.timeout}
-            label="Time left to answer"
+            label={t('questionCard.timeLeft')}
             description={entry.recommendedIndex !== undefined
-              ? 'The recommended answer is assumed if you do not reply'
-              : 'The agent carries on without an answer if you do not reply'}
+              ? t('questionCard.recommendedAssumed')
+              : t('questionCard.carriesOn')}
           />
         )}
       </div>

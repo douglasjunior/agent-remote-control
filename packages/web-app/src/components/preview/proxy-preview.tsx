@@ -1,6 +1,7 @@
 import type { PreviewTask } from '@agent-remote-control/protocol/preview';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { serverHostname } from '../../lib/desktop-app.js';
@@ -19,8 +20,6 @@ type IssuedTicket = {
   readonly ticket: string;
   readonly frame: string;
 };
-
-export const MIXED_CONTENT_NOTICE = 'Preview over this connection needs the page to be opened over http, or a direct remote connection.';
 
 /** The proxy is plain HTTP on a port of the host the page was opened from, which a page served over https cannot frame. */
 function proxyOrigin(host: string, port: number): string {
@@ -47,12 +46,14 @@ type ProxyPreviewProps = {
  * https cannot frame the plain-HTTP proxy (mixed content), so it gets a notice instead.
  */
 export function ProxyPreview(props: ProxyPreviewProps) {
+  const { t } = useTranslation('preview');
   return location.protocol === 'https:'
-    ? <NoticePanel id={props.id}>{MIXED_CONTENT_NOTICE}</NoticePanel>
+    ? <NoticePanel id={props.id}>{t('notices.mixedContent')}</NoticePanel>
     : <ProxyFrame {...props} />;
 }
 
 function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
+  const { t } = useTranslation('preview');
   const host = serverHostname();
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
@@ -95,20 +96,20 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
   return (
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
-        <h2 className="shrink-0 font-heading text-sm font-semibold">Preview</h2>
+        <h2 className="shrink-0 font-heading text-sm font-semibold">{t('panel.title')}</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {baseUrl !== undefined && (
             <>
-              <IconButton variant="ghost" size="icon" label="Reload preview" onClick={() => setFrame(current => current + 1)}>
+              <IconButton variant="ghost" size="icon" label={t('proxy.reload')} onClick={() => setFrame(current => current + 1)}>
                 <RotateCw />
               </IconButton>
               <a
                 href={`${baseUrl}/`}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Open preview in a new tab"
-                title="Open preview in a new tab"
+                aria-label={t('proxy.openInNewTab')}
+                title={t('proxy.openInNewTab')}
                 className={buttonVariants({ variant: 'ghost', size: 'icon' })}
               >
                 <ExternalLink aria-hidden />
@@ -117,7 +118,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
           )}
         </div>
       </div>
-      {choice === null && <Notice>No app yet</Notice>}
+      {choice === null && <Notice>{t('notices.noApp')}</Notice>}
       {choice !== null && (
         <PreviewBody view={view} refusal={refusal} project={choice.target.project} task={choice.target.task} mode="dev" onRetry={retry} onDraft={onDraft}>
           {frameUrl !== undefined
@@ -125,12 +126,12 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
               <iframe
                 key={`${activeTicket!.port}:${activeTicket!.ticket}:${frameKey}`}
                 src={frameUrl}
-                title={`Preview of ${choice.label}`}
+                title={t('frame.previewOf', { label: choice.label })}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
                 className="min-h-0 flex-1 bg-white"
               />
             )
-            : <Loading text="Loading preview…" />}
+            : <Loading text={t('proxy.loading')} />}
         </PreviewBody>
       )}
     </Shell>

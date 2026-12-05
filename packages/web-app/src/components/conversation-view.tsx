@@ -1,6 +1,7 @@
 import { NOT_CONFIGURED_NOTICE_ID } from '@agent-remote-control/protocol/conversation-entry';
 import { MonitorPlay, PanelRightClose, PanelRightOpen, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { isClosed } from '../artifacts/artifact-tree.js';
@@ -67,6 +68,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   /** Text the composer starts with, for the user to finish and send. */
   readonly initialPrompt?: string;
 }) {
+  const { t } = useTranslation();
   const { connection, status } = useConnection();
   const { state, renameConversation, heldMessages, returnedMessages, returnHeldMessage, acknowledgeReturned } = useConversations();
   const [renaming, setRenaming] = useState(false);
@@ -81,7 +83,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   );
   const openTasks = Object.values(board.byId).filter(artifact => artifact.type === 'task' && !isClosed(artifact.status)).length;
   const view = state.byId[conversationId] ?? emptyConversationView;
-  const title = state.list.find(item => item.id === conversationId)?.title ?? 'Conversation';
+  const title = state.list.find(item => item.id === conversationId)?.title ?? t('conversationView.untitled');
   const [settingsRequested, setSettingsRequested] = useState(false);
   const [settingsDismissed, setSettingsDismissed] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
@@ -230,6 +232,11 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   }, [team, toggleFocus, chatShown, navigate, conversationId]);
   const attention = squadNeedsAttention(team);
   const tally = squadStatus(team);
+  const tallyText = [
+    ...(tally.working > 0 ? [t('squadPanel.working', { count: tally.working, ns: 'squads' })] : []),
+    ...(tally.waiting ? [t('squadPanel.needsAnswer', { ns: 'squads' })] : []),
+    ...(tally.stopped > 0 ? [t('squadPanel.stopped', { count: tally.stopped, ns: 'squads' })] : []),
+  ].join(' · ');
   const focusedLabel = focus === null ? null : agentIdentity(focus, team.find(member => member.role === focus)?.roleName).label;
 
   const section = pane.kind === 'board' || pane.kind === 'artifact' ? 'tasks' : squadPane ? 'squad' : previewPane ? 'preview' : 'chat';
@@ -239,7 +246,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
         ? (
           <TitleInput
             title={title}
-            label="Conversation title"
+            label={t('conversationView.titleLabel')}
             onSave={next => renameConversation(conversationId, next)}
             onDone={() => setRenaming(false)}
             className="min-w-0 flex-1 font-heading text-[15px] font-semibold"
@@ -251,7 +258,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
             <IconButton
               variant="ghost"
               size="icon-xs"
-              label="Rename conversation"
+              label={t('conversationView.rename')}
               onClick={() => setRenaming(true)}
               className="shrink-0 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             >
@@ -263,13 +270,13 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       {focus !== null && (
         <button
           type="button"
-          aria-label={`${focusedLabel} only, show everyone`}
+          aria-label={t('conversationView.focusShowEveryone', { label: focusedLabel })}
           onClick={() => setFocus(null)}
           style={{ '--c': agentIdentity(focus).color } as CSSProperties}
           className="inline-flex items-center gap-2 rounded-full bg-[color-mix(in_oklab,var(--c)_18%,transparent)] py-[5px] pr-[11px] pl-1.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <AgentMark role={focus} size="sm" className="size-5" />
-          {`${focusedLabel} only`}
+          {t('conversationView.focusOnly', { label: focusedLabel })}
           <span aria-hidden>×</span>
         </button>
       )}
@@ -352,7 +359,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
         <HeaderActions>
           <IconButton
             variant="ghost"
-            label={previewDocked ? 'Hide preview' : 'Show preview'}
+            label={previewDocked ? t('conversationView.hidePreview') : t('conversationView.showPreview')}
             aria-expanded={previewDocked}
             aria-controls={PREVIEW_PANEL_ID}
             disabled={previewTight}
@@ -362,7 +369,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
           </IconButton>
           <IconButton
             variant="ghost"
-            label={squadDocked ? 'Hide squad panel' : `Show squad panel${attention ? ` (${tally.text})` : ''}`}
+            label={squadDocked ? t('conversationView.hideSquad') : attention ? t('conversationView.showSquadWithStatus', { status: tallyText }) : t('conversationView.showSquad')}
             aria-expanded={squadDocked}
             aria-controls={SQUAD_PANEL_ID}
             className="relative"
@@ -389,7 +396,7 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
                 active={section}
                 openTasks={openTasks}
                 preview
-                squad={{ working: tally.working, attention, description: tally.live || attention ? tally.text : undefined }}
+                squad={{ working: tally.working, attention, description: tallyText || undefined }}
                 fill
               />
             </div>

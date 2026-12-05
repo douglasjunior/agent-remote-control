@@ -1,4 +1,5 @@
 import { ArrowLeft, RotateCw, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
 import { useMediaQuery } from '../../lib/use-media-query.js';
@@ -17,6 +18,7 @@ import { DEFAULT_SECTION, HUB_WIDE_QUERY, isSettingsSection } from './settings-s
 const LEGACY_SECTION_PARAM = 'tab';
 
 function HubFrame() {
+  const { t } = useTranslation('settings');
   const { marks, restart, restarting, restartServer } = useServerSettings();
   const location = useLocation();
   const navigate = useNavigate();
@@ -35,8 +37,8 @@ function HubFrame() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
-        <h2 className="font-heading text-lg font-semibold">Settings</h2>
-        <IconButton variant="ghost" size="icon-sm" label="Close settings" onClick={close}>
+        <h2 className="font-heading text-lg font-semibold">{t('hub.title')}</h2>
+        <IconButton variant="ghost" size="icon-sm" label={t('hub.close')} onClick={close}>
           <X />
         </IconButton>
       </header>
@@ -47,7 +49,7 @@ function HubFrame() {
             {!wide && atSection && (
               <Link to={SETTINGS_PATH} state={settingsState(location)} className="inline-flex w-fit items-center gap-1.5 px-4 pt-4 text-sm text-muted-foreground hover:text-foreground sm:px-6">
                 <ArrowLeft aria-hidden className="size-4" />
-                Back
+                {t('actions.back', { ns: 'common' })}
               </Link>
             )}
             {restart.pending.length > 0 && (
@@ -55,11 +57,11 @@ function HubFrame() {
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-attention bg-[color-mix(in_oklab,var(--attention)_9%,var(--card))] px-3 py-2.5 text-sm">
                   <p role="status" className="flex min-w-0 flex-1 items-start gap-2">
                     <RotateCw aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    {`Restart the server to apply ${restart.pending.map(key => settingText(key).label).join(', ')}.`}
+                    {t('hub.restartNeeded', { settings: restart.pending.map(key => settingText(key).label).join(', ') })}
                   </p>
                   {restart.available && (
                     <Button size="sm" variant="outline" disabled={restarting} onClick={restartServer}>
-                      {restarting ? 'Restarting…' : 'Restart now'}
+                      {restarting ? t('hub.restarting') : t('hub.restartNow')}
                     </Button>
                   )}
                 </div>

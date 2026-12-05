@@ -1,11 +1,13 @@
 import type { ArtifactStatus, ArtifactSummary, ArtifactType } from '@agent-remote-control/protocol/artifact';
 import { ArrowRightLeft, Layers, Snowflake } from 'lucide-react';
 import { useId, useState, type CSSProperties, type DragEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { STATUS_LABELS, STATUS_TONES } from '../../artifacts/artifact-labels.js';
+import { STATUS_TONES, useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { artifactPath } from '../../artifacts/artifact-paths.js';
 import { type ArtifactFilter, childrenOf, compareArtifacts, isClosed, matchesFilter, stopsWork, taskProgress } from '../../artifacts/artifact-tree.js';
+import { localeOf } from '../../i18n/language.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { cn } from '../../lib/utils.js';
 import { IconButton } from '../icon-button.js';
@@ -35,6 +37,8 @@ function MoveMenu({ artifact, onMove, onUnfreeze }: {
   readonly onMove: (status: ArtifactStatus) => void;
   readonly onUnfreeze: () => void;
 }) {
+  const { t } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -42,7 +46,7 @@ function MoveMenu({ artifact, onMove, onUnfreeze }: {
           <IconButton
             variant="ghost"
             size="icon-sm"
-            label={`Move ${artifact.id}`}
+            label={t('kanban.move', { id: artifact.id })}
             className="opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
           />
         )}
@@ -54,14 +58,14 @@ function MoveMenu({ artifact, onMove, onUnfreeze }: {
           <>
             <DropdownMenuItem onClick={onUnfreeze}>
               <Snowflake className="text-frozen" />
-              Unfreeze…
+              {t('kanban.unfreezeMenu')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuGroup><DropdownMenuLabel>Move to</DropdownMenuLabel></DropdownMenuGroup>
+        <DropdownMenuGroup><DropdownMenuLabel>{t('kanban.moveTo')}</DropdownMenuLabel></DropdownMenuGroup>
         <DropdownMenuRadioGroup value={artifact.status} onValueChange={status => onMove(status as ArtifactStatus)}>
-          {Object.entries(STATUS_LABELS).map(([status, label]) => (
+          {Object.entries(statuses).map(([status, label]) => (
             <DropdownMenuRadioItem key={status} closeOnClick value={status}>{label}</DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -72,19 +76,21 @@ function MoveMenu({ artifact, onMove, onUnfreeze }: {
 
 /** The tasks of a feature, as one bar split by status, with how many are done. */
 function FeatureProgress({ feature, artifacts }: { readonly feature: ArtifactSummary; readonly artifacts: readonly ArtifactSummary[] }) {
+  const { t, i18n } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
   const tasks = childrenOf(feature.id, artifacts);
   const { done, total } = taskProgress(feature.id, artifacts);
   if (total === 0) {
-    return <span className="text-[12px] text-muted-foreground">No tasks yet</span>;
+    return <span className="text-[12px] text-muted-foreground">{t('kanban.noTasks')}</span>;
   }
   const counts = COLUMNS
     .filter(status => status !== 'cancelled')
     .map(status => [status, tasks.filter(task => task.status === status).length] as const)
     .filter(([, count]) => count > 0);
-  const breakdown = counts.map(([status, count]) => `${count} ${STATUS_LABELS[status].toLowerCase()}`).join(', ');
+  const breakdown = counts.map(([status, count]) => t('kanban.breakdown', { count, status: statuses[status].toLocaleLowerCase(localeOf(i18n.language)) })).join(', ');
   return (
     <div className="flex items-center gap-2" title={breakdown}>
-      <span role="img" aria-label={`${done} of ${total} tasks done: ${breakdown}`} className="flex h-1.5 flex-1 gap-px overflow-hidden rounded-full bg-muted">
+      <span role="img" aria-label={t('kanban.progressLabel', { done, total, breakdown })} className="flex h-1.5 flex-1 gap-px overflow-hidden rounded-full bg-muted">
         {counts.map(([status, count]) => (
           <span
             key={status}
@@ -160,20 +166,22 @@ function ColumnChips({ columns, columnId }: {
   readonly columns: readonly { readonly status: ArtifactStatus; readonly count: number }[];
   readonly columnId: (status: ArtifactStatus) => string;
 }) {
+  const { t } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
   return (
-    <div role="group" aria-label="Columns" className="-mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-1 @2xl:hidden">
+    <div role="group" aria-label={t('kanban.columns')} className="-mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-1 @2xl:hidden">
       {columns.map(({ status, count }) => (
         <button
           key={status}
           type="button"
-          aria-label={`${STATUS_LABELS[status]}, ${count}`}
+          aria-label={t('kanban.columnChip', { status: statuses[status], count })}
           aria-controls={columnId(status)}
           onClick={() => document.getElementById(columnId(status))?.scrollIntoView({ block: 'nearest', inline: 'start' })}
           style={{ '--tone': STATUS_TONES[status] } as CSSProperties}
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden className="size-1.5 rounded-full bg-(--tone)" />
-          {STATUS_LABELS[status]}
+          {statuses[status]}
           <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{count}</span>
         </button>
       ))}
@@ -193,6 +201,7 @@ export function ArtifactKanban({ conversationId, type, artifacts, byId, filter, 
   readonly filter: ArtifactFilter;
   readonly onMove: (id: string, status: ArtifactStatus) => void;
 }) {
+  const { statuses } = useArtifactLabels();
   const [target, setTarget] = useState<ArtifactStatus | null>(null);
   const [unfreezing, setUnfreezing] = useState<{ readonly artifact: ArtifactSummary; readonly status?: ArtifactStatus } | null>(null);
   const [stopping, setStopping] = useState<{ readonly artifact: ArtifactSummary; readonly status: ArtifactStatus } | null>(null);
@@ -230,7 +239,7 @@ export function ArtifactKanban({ conversationId, type, artifacts, byId, filter, 
           <section
             key={status}
             id={columnId(status)}
-            aria-label={STATUS_LABELS[status]}
+            aria-label={statuses[status]}
             data-drop-target={target === status}
             onDragOver={(event) => {
               event.preventDefault();
@@ -243,7 +252,7 @@ export function ArtifactKanban({ conversationId, type, artifacts, byId, filter, 
           >
             <header className="flex items-center gap-2 px-3 pt-3 pb-2">
               <span aria-hidden className="size-2 rounded-full bg-(--tone)" />
-              <h2 className="text-[13px] font-semibold">{STATUS_LABELS[status]}</h2>
+              <h2 className="text-[13px] font-semibold">{statuses[status]}</h2>
               <span className="ml-auto rounded-full bg-background/70 px-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">{cards.length}</span>
             </header>
             <ul className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">

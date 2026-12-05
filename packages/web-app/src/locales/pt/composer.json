@@ -1,1 +1,93 @@
-{}
+{
+  "attachmentChip": {
+    "uploading": "Enviando",
+    "remove": "Remover {{name}}"
+  },
+  "fileMentionPopup": {
+    "files": "Arquivos",
+    "searching": "Buscando…"
+  },
+  "promptInput": {
+    "attach": "Anexar",
+    "discardRecording": "Descartar gravação",
+    "attachRecording": "Anexar gravação",
+    "recordAudio": "Gravar áudio",
+    "chooseMicrophone": "Escolher microfone",
+    "microphone": "Microfone",
+    "systemDefault": "Padrão do sistema",
+    "recording": "Gravando",
+    "dropFiles": "Solte os arquivos para anexá-los",
+    "history": "Histórico {{position}}/{{total}}",
+    "attachments": "Anexos",
+    "attachFiles": "Anexar arquivos"
+  },
+  "microphones": {
+    "fallback": "Microfone {{number}}"
+  },
+  "voiceRecorder": {
+    "denied": "O acesso ao microfone foi negado",
+    "unavailable": "O microfone selecionado não está disponível",
+    "failed": "Não foi possível iniciar a gravação"
+  },
+  "attachments": {
+    "readFailed": "Não foi possível ler o arquivo",
+    "connectionLost": "Conexão perdida",
+    "uploadFailed": "Falha no envio",
+    "tooLarge": "O arquivo é maior que {{mb}} MB"
+  },
+  "usageWindow": {
+    "week": "Semana",
+    "month": "Mês"
+  },
+  "usageIndicator": {
+    "label": "Uso dos agentes",
+    "labelHighest": "Uso dos agentes, máximo de {{percent}}% usado"
+  },
+  "usagePanel": {
+    "resetsSoon": "reinicia em menos de um minuto",
+    "resets": "reinicia {{when}}",
+    "used": "usado",
+    "readFailed": "Não foi possível ler o uso",
+    "noData": "Sem dados de uso",
+    "title": "Uso dos agentes",
+    "refreshFailed": "Não foi possível atualizar",
+    "updated": "Atualizado {{when}}",
+    "refresh": "Atualizar uso",
+    "limit": "Limite",
+    "usedColumn": "Usado",
+    "resetsColumn": "Reinicia",
+    "reading": "Lendo os limites…",
+    "noCli": "Nenhuma CLI de agente foi encontrada no PATH."
+  },
+  "agentMark": {
+    "idle": "ocioso",
+    "working": "trabalhando",
+    "waiting": "aguardando você",
+    "done": "concluído",
+    "failed": "falhou",
+    "label": "{{role}}, {{state}}"
+  },
+  "skillRoles": {
+    "readBy": "Lida por"
+  },
+  "skillDetail": {
+    "deleteTitle": "Excluir a skill {{name}}?",
+    "deleteDescription": "Ela é removida do servidor de vez, e os agentes que a leem deixam de vê-la a partir da próxima sessão.",
+    "keepIt": "Manter",
+    "builtIn": "Nativa",
+    "custom": "Personalizada",
+    "builtInNote": "As skills nativas vêm com o servidor e são somente leitura. Para ensinar outra coisa aos agentes, peça uma skill personalizada ao CEO.",
+    "customNote": "Quer que ela diga outra coisa? O CEO a reescreve para você.",
+    "askCeo": "Pedir ao CEO"
+  },
+  "skillList": {
+    "search": "Buscar skills",
+    "filterByRole": "Filtrar por função",
+    "everyRole": "Todas as funções",
+    "noMatch": "Nenhuma skill corresponde.",
+    "custom": "Personalizadas",
+    "customHint": "você pode alterar",
+    "builtIn": "Nativas",
+    "builtInHint": "vêm com o servidor"
+  }
+}

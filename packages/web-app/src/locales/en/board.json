@@ -1,1 +1,241 @@
-{}
+{
+  "types": {
+    "feature": "Feature",
+    "task": "Task"
+  },
+  "typesPlural": {
+    "feature": "Features",
+    "task": "Tasks"
+  },
+  "statuses": {
+    "backlog": "Backlog",
+    "ready": "Ready",
+    "in_progress": "In progress",
+    "in_review": "In review",
+    "changes_requested": "Changes requested",
+    "approved": "Approved",
+    "in_testing": "In testing",
+    "tested": "Tested",
+    "done": "Done",
+    "blocked": "Blocked",
+    "frozen": "Frozen",
+    "cancelled": "Cancelled"
+  },
+  "sections": {
+    "overview": "Overview",
+    "user_stories": "User stories",
+    "scope": "Scope",
+    "business_rules": "Business rules",
+    "flows": "Flows and edge cases",
+    "acceptance_criteria": "Acceptance criteria",
+    "test_cases": "Test cases",
+    "glossary": "Glossary",
+    "pending_decisions": "Pending decisions",
+    "open_questions": "Open questions",
+    "ux_design": "UX design",
+    "technical_solution": "Technical solution",
+    "implementation_notes": "Implementation notes",
+    "review_findings": "Review findings",
+    "test_report": "Test report"
+  },
+  "refinementKinds": {
+    "business": "Business",
+    "design": "Design",
+    "technical": "Technical"
+  },
+  "refinementStates": {
+    "pending": "Pending",
+    "done": "Done",
+    "skipped": "Not needed"
+  },
+  "pullRequestStates": {
+    "open": "open",
+    "merged": "merged",
+    "closed": "closed"
+  },
+  "connectionLost": "The connection to the server was lost.",
+  "board": {
+    "title": "Mission board",
+    "viewLabel": "View",
+    "list": "List",
+    "kanban": "Kanban",
+    "searchLabel": "Search tasks",
+    "searchPlaceholder": "Search by id or title",
+    "new": "New",
+    "loading": "Loading tasks…",
+    "emptyTitle": "No tasks yet",
+    "emptyBody": "Create one here, or tell the CEO what you need: the Product Owner turns ideas into features and tasks.",
+    "newTask": "New task"
+  },
+  "pane": {
+    "missing": "{{id}} does not exist, or it was deleted.",
+    "backToBoard": "Back to the board"
+  },
+  "activity": {
+    "title": "Activity",
+    "you": "You",
+    "system": "System",
+    "commentLabel": "Comment",
+    "commentPlaceholder": "Add a note for the team. Agents read comments when they open this item.",
+    "comment": "Comment",
+    "fields": {
+      "status": "Status",
+      "title": "Title",
+      "parent": "Parent",
+      "depends_on": "Depends on",
+      "business_refinement": "Business refinement",
+      "design_refinement": "Design refinement",
+      "technical_refinement": "Technical refinement",
+      "branch": "Branch",
+      "direct_commits": "Direct commits",
+      "direct_claim": "Direct claim",
+      "projects": "Projects",
+      "project": "Project"
+    }
+  },
+  "assignee": {
+    "workingOn": "{{agent}} is working on it"
+  },
+  "indicators": {
+    "project": "Project",
+    "projects": "Projects",
+    "alsoIn": "Also in",
+    "projectsLabel": "{{prefix}} {{names}}",
+    "waitingOn": "Waiting on {{names}}",
+    "pullRequests_one": "{{count}} pull request",
+    "pullRequests_other": "{{count}} pull requests",
+    "directChange": "Direct change"
+  },
+  "choose": {
+    "projects": "Choose projects",
+    "removeProject": "Remove {{project}}",
+    "noProject": "No project found."
+  },
+  "createDialog": {
+    "newFeature": "New feature",
+    "newTask": "New task",
+    "description": "Describe what needs to be done. The CEO routes it through the team by its status.",
+    "created": "{{id}} created",
+    "type": "Type",
+    "titleLabel": "Title",
+    "titlePlaceholder": "What should be delivered?",
+    "feature": "Feature",
+    "standaloneTask": "Standalone task",
+    "projects": "Projects",
+    "project": "Project",
+    "featureProject": "The project of its feature.",
+    "chooseProject": "Choose a project",
+    "oneOfFeatureProjects": "One of the projects of its feature.",
+    "dependsOn": "Depends on",
+    "removeDependency": "Remove dependency {{id}}",
+    "addDependency": "Add a dependency",
+    "addDependencyChoice": "Add a dependency…",
+    "overview": "Overview",
+    "overviewPlaceholder": "Context, the problem and the expected outcome. Markdown is welcome.",
+    "refinement": "Refinement",
+    "simpleItem": "A simple item: it goes straight to the Developer.",
+    "create": "Create",
+    "refinements": {
+      "businessTitle": "Business refinement by the Product Owner",
+      "businessDescription": "Rules, user stories, acceptance criteria and test cases, discussed with you.",
+      "designTitle": "Design refinement by the UX Designer",
+      "designDescription": "Screens, states and a working prototype to approve before it is built.",
+      "technicalTitle": "Technical refinement by the Tech Lead",
+      "technicalDescription": "The technical solution, before any code is written."
+    }
+  },
+  "filters": {
+    "project": "Project",
+    "allProjects": "All projects",
+    "cards": "Cards",
+    "taskCards": "Task cards",
+    "featureCards": "Feature cards",
+    "type": "Type",
+    "featuresAndTasks": "Features and tasks",
+    "hideClosed": "Hide done and cancelled",
+    "filters": "Filters",
+    "active": ", {{count}} active",
+    "clear": "Clear filters"
+  },
+  "kanban": {
+    "move": "Move {{id}}",
+    "unfreezeMenu": "Unfreeze…",
+    "moveTo": "Move to",
+    "noTasks": "No tasks yet",
+    "breakdown": "{{count}} {{status}}",
+    "progressLabel": "{{done}} of {{total}} tasks done: {{breakdown}}",
+    "columns": "Columns",
+    "columnChip": "{{status}}, {{count}}"
+  },
+  "tree": {
+    "progressTitle": "{{done}} of {{total}} tasks done",
+    "progressTitleIn": "{{done}} of {{total}} tasks done in {{project}}",
+    "collapse": "Collapse {{id}}",
+    "expand": "Expand {{id}}",
+    "collapseIn": "Collapse {{id}} in {{project}}",
+    "expandIn": "Expand {{id}} in {{project}}",
+    "unfreeze": "Unfreeze {{id}}",
+    "featuresOf": "Features of {{project}}",
+    "standalone": "Standalone tasks",
+    "standaloneOf": "Standalone tasks of {{project}}",
+    "noMatch": "Nothing matches the filters."
+  },
+  "properties": {
+    "label": "Properties",
+    "status": "Status",
+    "refinement": "Refinement",
+    "refinementOf": "{{kind}} refinement",
+    "projects": "Projects",
+    "project": "Project",
+    "featureProject": "The project of its feature",
+    "feature": "Feature",
+    "standaloneTask": "Standalone task",
+    "dependsOn": "Depends on",
+    "removeDependency": "Remove dependency {{id}}",
+    "addDependency": "Add a dependency",
+    "addDependencyChoice": "Add a dependency…",
+    "blocks": "Blocks",
+    "branch": "Branch",
+    "pullRequests": "Pull requests",
+    "dates": "Dates",
+    "datesText": "Created {{created}} · updated {{updated}}"
+  },
+  "section": {
+    "edit": "Edit {{section}}"
+  },
+  "detail": {
+    "rename": "Rename",
+    "titleLabel": "Title",
+    "pickedUp": "Picked it up {{when}}",
+    "tasks": "Tasks",
+    "tasksDone": "{{done}}/{{total}} tasks done",
+    "addTask": "Add task",
+    "noTasks": "No tasks yet.",
+    "frozenTitle": "Frozen after too many delegations",
+    "frozenBody": "The agents kept going around in circles on it, so no agent can pick it up until you move it on.",
+    "unfreeze": "Unfreeze",
+    "deleteTitle": "Delete {{id}}?",
+    "deleteBody": "\"{{title}}\" and its history are removed for good. Setting the status to Cancelled keeps the record instead.",
+    "keepIt": "Keep it",
+    "breadcrumb": "Breadcrumb",
+    "typeAndId": "{{type}} {{id}}",
+    "noDescription": "No description yet. Add a section, or let the Product Owner and the Tech Lead refine it.",
+    "addSection": "Add section"
+  },
+  "stopWork": {
+    "anAgent": "An agent",
+    "title": "Move {{id}} to {{status}}?",
+    "body": "{{agent}} is working on it right now. Moving it stops the agent before it finishes, and the CEO keeps the status you chose.",
+    "keepWorking": "Keep working",
+    "moveAndStop": "Move and stop"
+  },
+  "unfreezeDialog": {
+    "title": "Unfreeze {{id}}",
+    "body": "\"{{title}}\" went through too many delegations and stopped. Choose where it goes back to; its delegation count starts over.",
+    "moveTo": "Move to",
+    "instructionLabel": "Instruction for the CEO",
+    "instructionPlaceholder": "Optional: what should change so the task does not get stuck again.",
+    "instructionHint": "Kept on the task as a comment and sent to the CEO in the chat.",
+    "unfreeze": "Unfreeze"
+  }
+}

@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Mic, Paperclip, Send, Trash2 } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '../../lib/utils.js';
 import { IconButton } from '../icon-button.js';
@@ -35,6 +36,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
   const {
     attachments, recorder, microphones, mentions, disabled, registerField, text, setText, canSubmit, submit, onKeyDown, position, attachRecording, speech,
   } = input;
+  const { t } = useTranslation('composer');
   const pickerRef = useRef<HTMLInputElement>(null);
   const recording = recorder.status === 'recording';
   const inline = layout === 'inline';
@@ -43,7 +45,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
   const installing = speech.setup?.state === 'installing' && !speech.open ? speech.setup : undefined;
 
   const attach = (
-    <IconButton variant="ghost" label="Attach" className={toolClass} disabled={disabled || recording} onClick={() => pickerRef.current?.click()}>
+    <IconButton variant="ghost" label={t('promptInput.attach')} className={toolClass} disabled={disabled || recording} onClick={() => pickerRef.current?.click()}>
       <Paperclip />
     </IconButton>
   );
@@ -51,10 +53,10 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
   const voice = recording
     ? (
       <>
-        <IconButton variant="ghost" label="Discard recording" className={toolClass} onClick={recorder.cancel}>
+        <IconButton variant="ghost" label={t('promptInput.discardRecording')} className={toolClass} onClick={recorder.cancel}>
           <Trash2 />
         </IconButton>
-        <IconButton label="Attach recording" className={toolClass} onClick={() => void attachRecording()}>
+        <IconButton label={t('promptInput.attachRecording')} className={toolClass} onClick={() => void attachRecording()}>
           <Check />
         </IconButton>
       </>
@@ -64,7 +66,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
         <span className="relative flex">
           <IconButton
             variant="ghost"
-            label="Record audio"
+            label={t('promptInput.recordAudio')}
             className={cn('rounded-r-none', toolClass)}
             disabled={disabled || recorder.status === 'starting'}
             onClick={speech.press}
@@ -75,14 +77,14 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
         </span>
         <DropdownMenu onOpenChange={open => open && void microphones.load()}>
           <DropdownMenuTrigger
-            render={<IconButton variant="ghost" label="Choose microphone" className="h-8 w-5 rounded-l-none px-0" disabled={disabled} />}
+            render={<IconButton variant="ghost" label={t('promptInput.chooseMicrophone')} className="h-8 w-5 rounded-l-none px-0" disabled={disabled} />}
           >
             <ChevronDown className="size-3" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="w-64">
-            <DropdownMenuGroup><DropdownMenuLabel>Microphone</DropdownMenuLabel></DropdownMenuGroup>
+            <DropdownMenuGroup><DropdownMenuLabel>{t('promptInput.microphone')}</DropdownMenuLabel></DropdownMenuGroup>
             <DropdownMenuRadioGroup value={microphones.selectedId} onValueChange={microphones.select}>
-              <DropdownMenuRadioItem closeOnClick value={DEFAULT_MICROPHONE_ID}>System default</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem closeOnClick value={DEFAULT_MICROPHONE_ID}>{t('promptInput.systemDefault')}</DropdownMenuRadioItem>
               {microphones.devices.map(device => (
                 <DropdownMenuRadioItem key={device.id} closeOnClick value={device.id}>{device.label}</DropdownMenuRadioItem>
               ))}
@@ -96,7 +98,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
     ? (
       <div
         role="status"
-        aria-label="Recording"
+        aria-label={t('promptInput.recording')}
         className={cn('flex min-w-0 flex-1 items-center gap-2 px-3 text-sm', inline ? 'h-8' : 'h-10 rounded-md border')}
       >
         <span className="size-2 animate-pulse rounded-full bg-destructive" />
@@ -143,19 +145,19 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
     >
       {attachments.dragging && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/90 text-sm text-primary">
-          Drop files to attach them
+          {t('promptInput.dropFiles')}
         </div>
       )}
       {position && (
         <span className="absolute -top-5 left-2 text-xs text-muted-foreground">
-          {`History ${position.position}/${position.total}`}
+          {t('promptInput.history', { position: position.position, total: position.total })}
         </span>
       )}
       {recorder.error && (
         <p role="alert" className="text-xs text-destructive">{recorder.error}</p>
       )}
       {attachments.items.length > 0 && (
-        <ul aria-label="Attachments" className="flex flex-wrap gap-1">
+        <ul aria-label={t('promptInput.attachments')} className="flex flex-wrap gap-1">
           {attachments.items.map(item => (
             <AttachmentChip key={item.id} name={item.name} status={item.status} error={item.error} onRemove={() => attachments.remove(item.id)} />
           ))}
@@ -183,7 +185,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
           type="file"
           multiple
           hidden
-          aria-label="Attach files"
+          aria-label={t('promptInput.attachFiles')}
           onChange={(event) => {
             attachments.addFiles([...(event.target.files ?? [])]);
             event.target.value = '';

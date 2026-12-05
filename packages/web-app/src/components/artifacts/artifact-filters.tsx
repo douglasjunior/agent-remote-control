@@ -1,8 +1,8 @@
 import { ARTIFACT_TYPES, type ArtifactType } from '@agent-remote-control/protocol/artifact';
 import { SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { TYPE_LABELS } from '../../artifacts/artifact-labels.js';
 import { type ArtifactFilter, EMPTY_FILTER } from '../../artifacts/artifact-tree.js';
 import { cn } from '../../lib/utils.js';
 import { Button } from '../ui/button.js';
@@ -46,44 +46,46 @@ function Field({ label, stacked, children }: { readonly label: string; readonly 
  * or `stacked` with visible labels in the filters sheet.
  */
 function FilterControls({ filter, projects, kanban, featureBoard, onChange, onFeatureBoardChange, stacked }: FilterProps & { readonly stacked: boolean }) {
+  const { t } = useTranslation('board');
+  const typesPlural = { feature: t('typesPlural.feature'), task: t('typesPlural.task') };
   return (
     <>
-      <Field label="Project" stacked={stacked}>
+      <Field label={t('filters.project')} stacked={stacked}>
         <ChoiceSelect
-          label="Project"
+          label={t('filters.project')}
           value={filter.project ?? ALL}
-          choices={[{ value: ALL, label: 'All projects' }, ...projects.map(project => ({ value: project, label: project }))]}
+          choices={[{ value: ALL, label: t('filters.allProjects') }, ...projects.map(project => ({ value: project, label: project }))]}
           onChange={value => onChange({ project: value || null })}
           className={cn(stacked && 'w-full')}
         />
       </Field>
       {kanban
         ? (
-          <Field label="Cards" stacked={stacked}>
+          <Field label={t('filters.cards')} stacked={stacked}>
             <ChoiceSelect
-              label="Cards"
+              label={t('filters.cards')}
               value={featureBoard ? 'feature' : 'task'}
-              choices={[{ value: 'task', label: 'Task cards' }, { value: 'feature', label: 'Feature cards' }]}
+              choices={[{ value: 'task', label: t('filters.taskCards') }, { value: 'feature', label: t('filters.featureCards') }]}
               onChange={value => onFeatureBoardChange(value === 'feature')}
               className={cn(stacked && 'w-full')}
             />
           </Field>
         )
         : (
-          <Field label="Type" stacked={stacked}>
+          <Field label={t('filters.type')} stacked={stacked}>
             <ChoiceSelect
-              label="Type"
+              label={t('filters.type')}
               value={filter.type ?? ALL}
-              choices={[{ value: ALL, label: 'Features and tasks' }, ...ARTIFACT_TYPES.map(type => ({ value: type, label: `${TYPE_LABELS[type]}s` }))]}
+              choices={[{ value: ALL, label: t('filters.featuresAndTasks') }, ...ARTIFACT_TYPES.map(type => ({ value: type, label: typesPlural[type] }))]}
               onChange={value => onChange({ type: (value || null) as ArtifactType | null })}
               className={cn(stacked && 'w-full')}
             />
           </Field>
         )}
       <Label className={cn('gap-2 text-[13px] font-normal', stacked ? 'justify-between py-1' : 'text-muted-foreground')}>
-        {stacked && 'Hide done and cancelled'}
+        {stacked && t('filters.hideClosed')}
         <Switch checked={filter.hideClosed} onCheckedChange={hideClosed => onChange({ hideClosed })} size={stacked ? 'default' : 'sm'} />
-        {!stacked && 'Hide done and cancelled'}
+        {!stacked && t('filters.hideClosed')}
       </Label>
     </>
   );
@@ -100,22 +102,23 @@ export function InlineArtifactFilters({ className, ...props }: FilterProps & { r
 
 /** A "Filters" button with the number of active filters, opening them in a bottom sheet, for a narrow board. */
 export function ArtifactFiltersSheet({ className, ...props }: FilterProps & { readonly className?: string }) {
+  const { t } = useTranslation('board');
   const count = activeFilters(props);
   return (
     <Sheet>
       <SheetTrigger render={<Button variant="outline" className={className} />}>
         <SlidersHorizontal aria-hidden />
-        Filters
+        {t('filters.filters')}
         {count > 0 && (
           <>
             <span aria-hidden className="rounded-full bg-primary px-1.5 font-mono text-[10.5px] leading-4 text-primary-foreground tabular-nums">{count}</span>
-            <span className="sr-only">{`, ${count} active`}</span>
+            <span className="sr-only">{t('filters.active', { count })}</span>
           </>
         )}
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[85dvh] gap-2 overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)]">
         <SheetHeader className="pb-0">
-          <SheetTitle>Filters</SheetTitle>
+          <SheetTitle>{t('filters.filters')}</SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pt-2">
           <FilterControls {...props} stacked />
@@ -127,9 +130,9 @@ export function ArtifactFiltersSheet({ className, ...props }: FilterProps & { re
             disabled={count === 0}
             onClick={() => props.onChange({ project: EMPTY_FILTER.project, type: EMPTY_FILTER.type, hideClosed: EMPTY_FILTER.hideClosed })}
           >
-            Clear filters
+            {t('filters.clear')}
           </Button>
-          <SheetClose render={<Button className="flex-1" />}>Done</SheetClose>
+          <SheetClose render={<Button className="flex-1" />}>{t('actions.done', { ns: 'common' })}</SheetClose>
         </SheetFooter>
       </SheetContent>
     </Sheet>

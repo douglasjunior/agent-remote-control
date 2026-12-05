@@ -1,1 +1,93 @@
-{}
+{
+  "attachmentChip": {
+    "uploading": "Subiendo",
+    "remove": "Quitar {{name}}"
+  },
+  "fileMentionPopup": {
+    "files": "Archivos",
+    "searching": "Buscando…"
+  },
+  "promptInput": {
+    "attach": "Adjuntar",
+    "discardRecording": "Descartar grabación",
+    "attachRecording": "Adjuntar grabación",
+    "recordAudio": "Grabar audio",
+    "chooseMicrophone": "Elegir micrófono",
+    "microphone": "Micrófono",
+    "systemDefault": "Predeterminado del sistema",
+    "recording": "Grabando",
+    "dropFiles": "Suelta los archivos para adjuntarlos",
+    "history": "Historial {{position}}/{{total}}",
+    "attachments": "Adjuntos",
+    "attachFiles": "Adjuntar archivos"
+  },
+  "microphones": {
+    "fallback": "Micrófono {{number}}"
+  },
+  "voiceRecorder": {
+    "denied": "Se denegó el acceso al micrófono",
+    "unavailable": "El micrófono seleccionado no está disponible",
+    "failed": "No se pudo iniciar la grabación"
+  },
+  "attachments": {
+    "readFailed": "No se pudo leer el archivo",
+    "connectionLost": "Conexión perdida",
+    "uploadFailed": "Falló la subida",
+    "tooLarge": "El archivo supera {{mb}} MB"
+  },
+  "usageWindow": {
+    "week": "Semana",
+    "month": "Mes"
+  },
+  "usageIndicator": {
+    "label": "Uso de los agentes",
+    "labelHighest": "Uso de los agentes, máximo {{percent}}% usado"
+  },
+  "usagePanel": {
+    "resetsSoon": "se reinicia en menos de un minuto",
+    "resets": "se reinicia {{when}}",
+    "used": "usado",
+    "readFailed": "No se pudo leer el uso",
+    "noData": "Sin datos de uso",
+    "title": "Uso de los agentes",
+    "refreshFailed": "No se pudo actualizar",
+    "updated": "Actualizado {{when}}",
+    "refresh": "Actualizar uso",
+    "limit": "Límite",
+    "usedColumn": "Usado",
+    "resetsColumn": "Reinicia",
+    "reading": "Leyendo los límites…",
+    "noCli": "No se encontró ninguna CLI de agente en el PATH."
+  },
+  "agentMark": {
+    "idle": "inactivo",
+    "working": "trabajando",
+    "waiting": "esperándote",
+    "done": "terminado",
+    "failed": "falló",
+    "label": "{{role}}, {{state}}"
+  },
+  "skillRoles": {
+    "readBy": "Leída por"
+  },
+  "skillDetail": {
+    "deleteTitle": "¿Eliminar la skill {{name}}?",
+    "deleteDescription": "Se elimina del servidor para siempre, y los agentes que la leen dejan de verla desde su próxima sesión.",
+    "keepIt": "Conservarla",
+    "builtIn": "Integrada",
+    "custom": "Personalizada",
+    "builtInNote": "Las skills integradas vienen con el servidor y son de solo lectura. Para enseñar algo distinto a los agentes, pide al CEO una skill personalizada.",
+    "customNote": "¿Quieres que diga otra cosa? El CEO la reescribe por ti.",
+    "askCeo": "Pedir al CEO"
+  },
+  "skillList": {
+    "search": "Buscar skills",
+    "filterByRole": "Filtrar por rol",
+    "everyRole": "Todos los roles",
+    "noMatch": "Ninguna skill coincide.",
+    "custom": "Personalizadas",
+    "customHint": "puedes cambiarlas",
+    "builtIn": "Integradas",
+    "builtInHint": "vienen con el servidor"
+  }
+}

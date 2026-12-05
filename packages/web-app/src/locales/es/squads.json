@@ -1,1 +1,55 @@
-{}
+{
+  "squadPanel": {
+    "title": "Tu squad",
+    "settings": "Ajustes de los agentes",
+    "working_one": "{{count}} trabajando",
+    "working_other": "{{count}} trabajando",
+    "needsAnswer": "necesita tu respuesta",
+    "stopped_one": "{{count}} detenido",
+    "stopped_other": "{{count}} detenidos",
+    "failed": "Algo falló",
+    "delivered": "Respuesta entregada",
+    "ready": "Listo"
+  },
+  "station": {
+    "starting": "Iniciando",
+    "thinking": "Pensando",
+    "askingYou": "Preguntándote",
+    "answerDelivered": "Respuesta entregada",
+    "hitProblem": "Encontró un problema",
+    "coordinating": "Coordinando el squad",
+    "waitingOnSquad": "Esperando al squad",
+    "notInstalled": "no instalado",
+    "waitingForAnswer": "Esperando tu respuesta",
+    "failed": "Falló",
+    "responsibility": "Responsabilidad",
+    "interrupted": "Interrumpido inesperadamente",
+    "continueLabel": "Continuar {{name}}",
+    "continue": "Continuar"
+  },
+  "squadList": {
+    "empty": "Aún no hay ningún squad. Crea uno o guarda la configuración de una conversación como squad desde sus ajustes.",
+    "default": "Predeterminado",
+    "sets": "Define"
+  },
+  "squadEditor": {
+    "deleteTitle": "¿Eliminar el squad {{name}}?",
+    "deleteDescription": "Las conversaciones que lo aplicaron conservan sus agentes, modelos y esfuerzos.",
+    "keepIt": "Conservar",
+    "newSquad": "Nuevo squad",
+    "default": "Predeterminado",
+    "name": "Nombre",
+    "description": "Descripción",
+    "descriptionPlaceholder": "Para qué sirve este squad",
+    "defaultTitle": "Predeterminado para conversaciones nuevas",
+    "defaultHint": "Se aplica a toda conversación que empieza sin ajustes. Solo un squad es el predeterminado.",
+    "roles": "Roles",
+    "notInSquad": "Fuera de este squad: la conversación conserva su propia configuración para este rol.",
+    "leaveOutLabel": "Dejar fuera a {{name}}",
+    "leaveOut": "Dejar fuera",
+    "addLabel": "Añadir {{name}}",
+    "pickAll": "Elige el agente, el modelo y el esfuerzo de cada rol del squad.",
+    "save": "Guardar squad",
+    "create": "Crear squad"
+  }
+}

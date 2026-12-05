@@ -1,6 +1,7 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
 import { ArrowDown } from 'lucide-react';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 
 import { useConnection } from '../../connection/connection-context.js';
@@ -52,6 +53,7 @@ function FeedRow(props: ComponentProps<'div'>) {
 }
 
 function FeedHeader({ context }: { readonly context: FeedContext }) {
+  const { t } = useTranslation('feed');
   const { available, loading, load } = context.earlier;
   if (!available) {
     return <div className="h-7" />;
@@ -59,8 +61,8 @@ function FeedHeader({ context }: { readonly context: FeedContext }) {
   return (
     <div className={`${COLUMN_CLASSES} flex justify-center py-3`}>
       {loading
-        ? <p role="status" className="text-[13px] text-muted-foreground">Loading earlier messages…</p>
-        : <Button variant="ghost" size="sm" onClick={load}>Load earlier messages</Button>}
+        ? <p role="status" className="text-[13px] text-muted-foreground">{t('list.loadingEarlier')}</p>
+        : <Button variant="ghost" size="sm" onClick={load}>{t('list.loadEarlier')}</Button>}
     </div>
   );
 }
@@ -104,6 +106,7 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
   readonly onRetryNow: () => void;
   readonly onStopRetrying: () => void;
 }) {
+  const { t } = useTranslation('feed');
   const { connection } = useConnection();
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const { atEnd, follow, release, scrollToEnd } = useStickToEnd(viewport);
@@ -238,7 +241,7 @@ export function FeedList({ ref, entries, earlier = NOTHING_EARLIER, team, draft,
         </div>
         {!atEnd && (
           <IconButton
-            label="Scroll to bottom"
+            label={t('list.scrollToBottom')}
             variant="outline"
             className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background/90 shadow-md backdrop-blur-sm animate-in fade-in zoom-in-90"
             onClick={() => {

@@ -1,8 +1,9 @@
 import type { ArtifactStatus, ArtifactSummary } from '@agent-remote-control/protocol/artifact';
 import { Snowflake } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { STATUS_LABELS, UNFREEZE_STATUSES } from '../../artifacts/artifact-labels.js';
+import { ENGLISH_STATUS_LABELS, UNFREEZE_STATUSES, useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { useBoard } from '../../artifacts/use-board.js';
 import { useConnection } from '../../connection/connection-context.js';
 import { Button } from '../ui/button.js';
@@ -25,6 +26,8 @@ export function ArtifactUnfreezeDialog({ conversationId, artifact, open, onOpenC
   readonly onOpenChange: (open: boolean) => void;
   readonly defaultStatus?: ArtifactStatus;
 }) {
+  const { t } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
   const { connection } = useConnection();
   const { updateArtifact, commentArtifact } = useBoard(conversationId);
   const [status, setStatus] = useState<ArtifactStatus>(UNFREEZE_STATUSES.includes(defaultStatus) ? defaultStatus : 'ready');
@@ -41,7 +44,7 @@ export function ArtifactUnfreezeDialog({ conversationId, artifact, open, onOpenC
       connection.send({
         type: 'message.send',
         conversationId,
-        text: `Task ${artifact.id} "${artifact.title}" was unfrozen and moved to ${STATUS_LABELS[status]}. Instructions: ${text}`,
+        text: `Task ${artifact.id} "${artifact.title}" was unfrozen and moved to ${ENGLISH_STATUS_LABELS[status]}. Instructions: ${text}`,
       });
     }
     setSaving(false);
@@ -56,38 +59,38 @@ export function ArtifactUnfreezeDialog({ conversationId, artifact, open, onOpenC
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Snowflake aria-hidden className="size-4 text-frozen" />
-            {`Unfreeze ${artifact.id}`}
+            {t('unfreezeDialog.title', { id: artifact.id })}
           </DialogTitle>
           <DialogDescription>
-            {`"${artifact.title}" went through too many delegations and stopped. Choose where it goes back to; its delegation count starts over.`}
+            {t('unfreezeDialog.body', { title: artifact.title })}
           </DialogDescription>
         </DialogHeader>
         <form id="artifact-unfreeze" onSubmit={event => void submit(event)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Move to</span>
+            <span className="text-sm font-medium">{t('unfreezeDialog.moveTo')}</span>
             <ChoiceSelect
-              label="Move to"
+              label={t('unfreezeDialog.moveTo')}
               value={status}
-              choices={UNFREEZE_STATUSES.map(value => ({ value, label: STATUS_LABELS[value] }))}
+              choices={UNFREEZE_STATUSES.map(value => ({ value, label: statuses[value] }))}
               onChange={value => setStatus(value as ArtifactStatus)}
               className="w-full"
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="artifact-unfreeze-instruction">Instruction for the CEO</Label>
+            <Label htmlFor="artifact-unfreeze-instruction">{t('unfreezeDialog.instructionLabel')}</Label>
             <Textarea
               id="artifact-unfreeze-instruction"
               value={instruction}
               onChange={event => setInstruction(event.target.value)}
-              placeholder="Optional: what should change so the task does not get stuck again."
+              placeholder={t('unfreezeDialog.instructionPlaceholder')}
               className="max-h-48 min-h-20"
             />
-            <span className="text-xs text-muted-foreground">Kept on the task as a comment and sent to the CEO in the chat.</span>
+            <span className="text-xs text-muted-foreground">{t('unfreezeDialog.instructionHint')}</span>
           </div>
         </form>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" form="artifact-unfreeze" disabled={saving}>Unfreeze</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('actions.cancel', { ns: 'common' })}</Button>
+          <Button type="submit" form="artifact-unfreeze" disabled={saving}>{t('unfreezeDialog.unfreeze')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

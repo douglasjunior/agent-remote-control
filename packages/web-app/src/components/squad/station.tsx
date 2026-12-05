@@ -1,5 +1,6 @@
 import type { RoleProfile } from '@agent-remote-control/protocol/agent-profile';
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { TeamMember } from '../../conversations/team-state.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
@@ -11,22 +12,6 @@ import { Button } from '../ui/button.js';
 
 
 const COORDINATOR = 'CEO';
-
-function present(member: TeamMember, delegating: boolean): { state: AgentMarkState; line: string; action?: string } {
-  const { tagline } = agentIdentity(member.role, member.roleName);
-  if (member.role !== COORDINATOR) {
-    return { state: member.state, line: member.summary ?? tagline, action: member.doing ?? 'Starting' };
-  }
-  switch (member.state) {
-    case 'working': return { state: 'working', line: 'Thinking', action: member.doing ?? 'Thinking' };
-    case 'waiting': return { state: 'waiting', line: 'Asking you' };
-    case 'done': return { state: 'done', line: 'Answer delivered' };
-    case 'failed': return { state: 'failed', line: 'Hit a problem' };
-    case 'idle': return delegating
-      ? { state: 'working', line: 'Coordinating the squad', action: 'Waiting on the squad' }
-      : { state: 'idle', line: tagline };
-  }
-}
 
 function timeOf(member: TeamMember, state: AgentMarkState, now: number): string | undefined {
   if ((state === 'working' || state === 'waiting') && member.startedAt !== undefined) {
@@ -51,10 +36,26 @@ export function Station({ member, profile, index, now, delegating, selected, hig
   readonly onSelect: (role: string) => void;
   readonly onContinue: (workId: string) => void;
 }) {
-  const { label, stage, color, responsibility } = agentIdentity(member.role, member.roleName);
-  const { state, line, action } = present(member, delegating);
+  const { t } = useTranslation('squads');
+  const { label, stage, color, responsibility, tagline } = agentIdentity(member.role, member.roleName);
+  const { state, line, action } = present();
   const time = timeOf(member, state, now);
   const { interruptedWorkId } = member;
+
+  function present(): { state: AgentMarkState; line: string; action?: string } {
+    if (member.role !== COORDINATOR) {
+      return { state: member.state, line: member.summary ?? tagline, action: member.doing ?? t('station.starting') };
+    }
+    switch (member.state) {
+      case 'working': return { state: 'working', line: t('station.thinking'), action: member.doing ?? t('station.thinking') };
+      case 'waiting': return { state: 'waiting', line: t('station.askingYou') };
+      case 'done': return { state: 'done', line: t('station.answerDelivered') };
+      case 'failed': return { state: 'failed', line: t('station.hitProblem') };
+      case 'idle': return delegating
+        ? { state: 'working', line: t('station.coordinating'), action: t('station.waitingOnSquad') }
+        : { state: 'idle', line: tagline };
+    }
+  }
 
   return (
     <li>
@@ -84,7 +85,7 @@ export function Station({ member, profile, index, now, delegating, selected, hig
           {profile && (
             <span data-profile className="mb-0.5 flex min-w-0 items-center gap-1.5 font-mono text-[11.5px] leading-[1.4] text-muted-foreground/80">
               <span className="truncate">{profileSummary(profile)}</span>
-              {profile.agent && !profile.agent.available && <span className="shrink-0 font-sans font-medium text-destructive">not installed</span>}
+              {profile.agent && !profile.agent.available && <span className="shrink-0 font-sans font-medium text-destructive">{t('station.notInstalled')}</span>}
             </span>
           )}
           <span className={cn('line-clamp-2 block text-sm leading-[1.4] text-muted-foreground', (state === 'working' || state === 'waiting') && 'font-medium text-foreground')}>{line}</span>
@@ -96,11 +97,11 @@ export function Station({ member, profile, index, now, delegating, selected, hig
               <span key={action} className="squad-ticker-text min-w-0 truncate">{action}</span>
             </span>
           )}
-          {state === 'waiting' && <span className="mt-[7px] block text-[13px] font-semibold text-attention">Waiting for your answer</span>}
-          {state === 'failed' && <span className="mt-[7px] block text-[13px] font-semibold text-destructive">Failed</span>}
+          {state === 'waiting' && <span className="mt-[7px] block text-[13px] font-semibold text-attention">{t('station.waitingForAnswer')}</span>}
+          {state === 'failed' && <span className="mt-[7px] block text-[13px] font-semibold text-destructive">{t('station.failed')}</span>}
           {selected && (
             <span className="mt-[9px] block text-[13.5px] text-muted-foreground motion-safe:animate-in motion-safe:fade-in">
-              <span className="mb-px block text-[11.5px] font-medium tracking-[.05em] text-muted-foreground/80 uppercase">Responsibility</span>
+              <span className="mb-px block text-[11.5px] font-medium tracking-[.05em] text-muted-foreground/80 uppercase">{t('station.responsibility')}</span>
               {responsibility}
             </span>
           )}
@@ -108,8 +109,8 @@ export function Station({ member, profile, index, now, delegating, selected, hig
       </button>
       {interruptedWorkId !== undefined && (
         <div className="flex items-center justify-between gap-2 pr-2.5 pb-2 pl-[72px]">
-          <span className="text-[13px] font-semibold text-attention">Interrupted unexpectedly</span>
-          <Button size="sm" variant="outline" aria-label={`Continue ${label}`} onClick={() => onContinue(interruptedWorkId)}>Continue</Button>
+          <span className="text-[13px] font-semibold text-attention">{t('station.interrupted')}</span>
+          <Button size="sm" variant="outline" aria-label={t('station.continueLabel', { name: label })} onClick={() => onContinue(interruptedWorkId)}>{t('station.continue')}</Button>
         </div>
       )}
     </li>

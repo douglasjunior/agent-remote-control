@@ -2,6 +2,7 @@ import type { Squad } from '@agent-remote-control/protocol/squad';
 import { Pencil, Users } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
@@ -26,18 +27,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 /** The editor open in the sheet: one role's, or the one that applies to every role. */
 const EVERY_ROLE = '*';
 
-function squadState(appliedSquad: { readonly name: string } | undefined, customized: boolean): string {
-  if (!appliedSquad) {
-    return 'Custom';
-  }
-  return customized ? `Squad ${appliedSquad.name} · customized` : `Squad ${appliedSquad.name}`;
-}
-
 export function SettingsSheet({ conversationId, open, onOpenChange }: {
   readonly conversationId: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const { connection, status } = useConnection();
   const { state } = useConversations();
   const location = useLocation();
@@ -82,7 +77,7 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
   const save = (roles: readonly string[] | undefined, label: string) => (choice: ProfileChoice) => {
     setError(null);
     setSaving(true);
-    savingLabel.current = `${label} saved`;
+    savingLabel.current = t('settingsSheet.saved', { label });
     connection.send({ type: 'profiles.set', conversationId, ...(roles && { roles: [...roles] }), ...choice });
   };
 
@@ -91,7 +86,7 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
     setError(null);
     setEditing(null);
     setSaving(true);
-    savingLabel.current = `Squad ${squad.name} applied`;
+    savingLabel.current = t('settingsSheet.squadApplied', { name: squad.name });
     connection.send({ type: 'squads.apply', conversationId, squadId });
   };
 
@@ -119,36 +114,36 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>Settings</SheetTitle>
-          <SheetDescription>The coding agent, model and effort each role runs on in this conversation.</SheetDescription>
+          <SheetTitle>{t('settingsSheet.title')}</SheetTitle>
+          <SheetDescription>{t('settingsSheet.description')}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-6">
-          <section aria-label="Squad" className="flex flex-col gap-3 rounded-xl border bg-card/60 p-3">
+          <section aria-label={t('settingsSheet.squad')} className="flex flex-col gap-3 rounded-xl border bg-card/60 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 text-sm">
-                <span className="text-muted-foreground">Now: </span>
-                <span className="font-medium">{squadState(view.appliedSquad, view.customized)}</span>
+                <span className="text-muted-foreground">{t('settingsSheet.current')}</span>
+                <span className="font-medium">{view.appliedSquad ? t(view.customized ? 'settingsSheet.squadCustomized' : 'settingsSheet.squadName', { name: view.appliedSquad.name }) : t('settingsSheet.custom')}</span>
               </p>
               <Link to={squadsPath()} state={settingsState(location)} className={buttonVariants({ variant: 'link', size: 'sm', className: 'h-auto px-0' })}>
-                Manage squads
+                {t('settingsSheet.manageSquads')}
               </Link>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <ChoiceSelect
-                label="Apply squad"
+                label={t('settingsSheet.applySquad')}
                 size="sm"
                 value=""
                 className="min-w-40 flex-1"
                 disabled={squads.length === 0 || saving}
-                choices={[{ value: '', label: squads.length === 0 ? 'No squad yet' : 'Apply a squad…' }, ...squads.map(squad => ({ value: squad.id, label: squad.name }))]}
+                choices={[{ value: '', label: squads.length === 0 ? t('settingsSheet.noSquad') : t('settingsSheet.applyPlaceholder') }, ...squads.map(squad => ({ value: squad.id, label: squad.name }))]}
                 onChange={value => value && applySquad(value)}
               />
-              <Button variant="outline" size="sm" disabled={!view.configured} onClick={saveAsSquad}>Save as squad</Button>
+              <Button variant="outline" size="sm" disabled={!view.configured} onClick={saveAsSquad}>{t('settingsSheet.saveAsSquad')}</Button>
             </div>
             {error && openEditor === null && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </section>
           <section
-            aria-label="Every role"
+            aria-label={t('settingsSheet.everyRole')}
             className={cn('rounded-xl border bg-card/60 p-3 transition-colors', openEditor === EVERY_ROLE && 'border-primary/50')}
           >
             <div className="flex items-center gap-3">
@@ -156,20 +151,20 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
                 <Users className="size-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">Every role</p>
+                <p className="text-sm font-medium">{t('settingsSheet.everyRole')}</p>
                 <p className="text-xs text-muted-foreground">
                   {firstSetup
-                    ? 'Choose what the team runs on to start this conversation.'
-                    : `One agent, model and effort for all ${view.profiles.length} roles.`}
+                    ? t('settingsSheet.firstSetup')
+                    : t('settingsSheet.oneForAll', { count: view.profiles.length })}
                 </p>
               </div>
               {openEditor !== EVERY_ROLE && (
-                <Button variant="outline" size="sm" onClick={() => edit(EVERY_ROLE)}>Set for every role</Button>
+                <Button variant="outline" size="sm" onClick={() => edit(EVERY_ROLE)}>{t('settingsSheet.setForEveryRole')}</Button>
               )}
             </div>
-            {openEditor === EVERY_ROLE && editorFor(EVERY_ROLE, 'Every role', {}, undefined, `Apply to all ${view.profiles.length} roles`)}
+            {openEditor === EVERY_ROLE && editorFor(EVERY_ROLE, t('settingsSheet.everyRole'), {}, undefined, t('settingsSheet.applyToAll', { count: view.profiles.length }))}
           </section>
-          <ul aria-label="Roles" className="flex flex-col gap-2">
+          <ul aria-label={t('settingsSheet.roles')} className="flex flex-col gap-2">
             {view.profiles.map((profile) => {
               const identity = agentIdentity(profile.role, profile.roleName);
               const isOpen = openEditor === profile.role;
@@ -188,18 +183,18 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
                       <p className="text-sm font-medium">{identity.label}</p>
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <span className="truncate">{profileSummary(profile)}</span>
-                        {profile.agent && !profile.agent.available && <Badge variant="destructive">not installed</Badge>}
+                        {profile.agent && !profile.agent.available && <Badge variant="destructive">{t('settingsSheet.notInstalled')}</Badge>}
                       </p>
                     </div>
                     {!isOpen && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Change ${identity.label}`}
+                        aria-label={t('settingsSheet.change', { role: identity.label })}
                         onClick={() => edit(profile.role)}
                       >
                         <Pencil className="size-3.5" />
-                        <span className="hidden sm:inline">Change</span>
+                        <span className="hidden sm:inline">{t('settingsSheet.changeShort')}</span>
                       </Button>
                     )}
                   </div>
@@ -208,7 +203,7 @@ export function SettingsSheet({ conversationId, open, onOpenChange }: {
                     identity.label,
                     { agentId: profile.agent?.id, modelId: profile.model?.id, effortId: profile.effort?.id },
                     [profile.role],
-                    'Save',
+                    t('actions.save'),
                   )}
                 </li>
               );

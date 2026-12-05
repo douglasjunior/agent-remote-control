@@ -1,5 +1,6 @@
 import { ListTodo, MessagesSquare, MonitorPlay, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { boardPath } from '../artifacts/artifact-paths.js';
@@ -61,26 +62,27 @@ export function ConversationNav({ conversationId, active, openTasks, preview = f
   readonly fill?: boolean;
   readonly className?: string;
 }) {
+  const { t } = useTranslation();
   return (
-    <nav aria-label="Conversation" className={cn('inline-flex shrink-0 rounded-lg bg-muted p-0.5', fill && 'flex w-full', className)}>
-      <SectionLink to={conversationPath(conversationId)} label="Chat" icon={<MessagesSquare aria-hidden />} active={active === 'chat'} fill={fill} />
+    <nav aria-label={t('conversationNav.label')} className={cn('inline-flex shrink-0 rounded-lg bg-muted p-0.5', fill && 'flex w-full', className)}>
+      <SectionLink to={conversationPath(conversationId)} label={t('conversationNav.chat')} icon={<MessagesSquare aria-hidden />} active={active === 'chat'} fill={fill} />
       <SectionLink
         to={boardPath(conversationId)}
-        label="Tasks"
+        label={t('conversationNav.tasks')}
         icon={<ListTodo aria-hidden />}
         active={active === 'tasks'}
         fill={fill}
-        description={openTasks > 0 ? `${openTasks} open` : undefined}
+        description={openTasks > 0 ? t('conversationNav.openTasks', { count: openTasks }) : undefined}
       >
         {openTasks > 0 && <Count value={openTasks} />}
       </SectionLink>
       {preview && (
-        <SectionLink to={previewPath(conversationId)} label="Preview" icon={<MonitorPlay aria-hidden />} active={active === 'preview'} fill={fill} />
+        <SectionLink to={previewPath(conversationId)} label={t('conversationNav.preview')} icon={<MonitorPlay aria-hidden />} active={active === 'preview'} fill={fill} />
       )}
       {squad && (
         <SectionLink
           to={squadPath(conversationId)}
-          label="Squad"
+          label={t('conversationNav.squad')}
           icon={<UsersRound aria-hidden />}
           active={active === 'squad'}
           fill={fill}

@@ -1,17 +1,18 @@
 import { ChevronRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 
 import { cn } from '../../lib/utils.js';
 
 import type { SectionMark } from './server-settings-provider.js';
 import { settingsPath, settingsState } from './settings-paths.js';
-import { SETTINGS_SECTIONS } from './settings-sections.js';
+import { SETTINGS_SECTIONS, sectionTexts } from './settings-sections.js';
 import type { ServerSectionId } from './settings-sections.js';
 
 
-const MARK_LABELS: Readonly<Record<SectionMark, { readonly label: string; readonly dot: string }>> = {
-  invalid: { label: 'has an invalid value', dot: 'bg-destructive' },
-  unsaved: { label: 'has unsaved changes', dot: 'bg-attention' },
+const MARK_DOTS: Readonly<Record<SectionMark, string>> = {
+  invalid: 'bg-destructive',
+  unsaved: 'bg-attention',
 };
 
 /**
@@ -22,13 +23,15 @@ export function SettingsNav({ wide, marks }: {
   readonly wide: boolean;
   readonly marks: ReadonlyMap<ServerSectionId, SectionMark>;
 }) {
+  const { t } = useTranslation('settings');
   const location = useLocation();
   const state = settingsState(location);
 
   return (
-    <nav aria-label="Settings sections" className={cn('min-h-0 overflow-y-auto p-3', wide ? 'w-56 shrink-0 border-r' : 'flex-1')}>
+    <nav aria-label={t('nav.sections')} className={cn('min-h-0 overflow-y-auto p-3', wide ? 'w-56 shrink-0 border-r' : 'flex-1')}>
       <ul className="flex flex-col gap-1">
-        {SETTINGS_SECTIONS.map(({ id, label, description, icon: Icon }) => {
+        {SETTINGS_SECTIONS.map(({ id, icon: Icon }) => {
+          const { label, description } = sectionTexts(id);
           const mark = marks.get(id as ServerSectionId);
           return (
             <li key={id}>
@@ -50,8 +53,8 @@ export function SettingsNav({ wide, marks }: {
                     {mark && (
                       <>
                         {' '}
-                        <span aria-hidden className={`inline-block size-1.5 rounded-full align-middle ${MARK_LABELS[mark].dot}`} />
-                        <span className="sr-only">{`(${MARK_LABELS[mark].label})`}</span>
+                        <span aria-hidden className={`inline-block size-1.5 rounded-full align-middle ${MARK_DOTS[mark]}`} />
+                        <span className="sr-only">{mark === 'invalid' ? t('nav.invalid') : t('nav.unsaved')}</span>
                       </>
                     )}
                   </span>

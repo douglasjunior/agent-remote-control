@@ -37,7 +37,8 @@ const api = detail({
         { field: 'status', from: 'ready', to: 'in_progress' },
         { field: 'section:overview', to: 'replaced' },
         { field: 'section:unknown_part', to: 'appended' },
-        { field: 'dependsOn', from: '', to: 'T-1' },
+        { field: 'depends_on', from: '', to: 'T-1' },
+        { field: 'custom_field', to: 'x' },
         { field: 'branch' },
       ],
     },
@@ -278,6 +279,7 @@ describe('ArtifactPane', () => {
     expect(within(activity).getByText('unknown_part')).toBeInTheDocument();
     expect(within(activity).getByText('Depends on')).toBeInTheDocument();
     expect(within(activity).getByText('Branch')).toBeInTheDocument();
+    expect(within(activity).getByText('custom_field')).toBeInTheDocument();
 
     const box = within(activity).getByRole('textbox', { name: 'Comment' });
     await user.type(box, 'Use the shared client');

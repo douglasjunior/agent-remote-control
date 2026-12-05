@@ -1,8 +1,10 @@
 import type { ArtifactActor, ArtifactFieldChange, ArtifactHistoryEvent } from '@agent-remote-control/protocol/artifact';
 import { Cpu, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { SECTION_LABELS, STATUS_LABELS, REFINEMENT_LABELS } from '../../artifacts/artifact-labels.js';
+import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
+import { localeOf } from '../../i18n/language.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { formatRelativeTime } from '../../lib/format.js';
 import { useNow } from '../../lib/use-now.js';
@@ -12,15 +14,7 @@ import { Button } from '../ui/button.js';
 import { Textarea } from '../ui/textarea.js';
 
 
-const VALUE_LABELS: Readonly<Record<string, string>> = { ...STATUS_LABELS, ...REFINEMENT_LABELS };
 const SECTION_PREFIX = 'section:';
-
-function actorName(actor: ArtifactActor): string {
-  if (actor.kind === 'agent') {
-    return agentIdentity(actor.role, actor.roleName).label;
-  }
-  return actor.kind === 'user' ? 'You' : 'System';
-}
 
 function ActorAvatar({ actor }: { readonly actor: ArtifactActor }) {
   if (actor.kind === 'agent') {
@@ -34,21 +28,33 @@ function ActorAvatar({ actor }: { readonly actor: ArtifactActor }) {
   );
 }
 
-/** `dependsOn` reads as "Depends on", `section:test_cases` as "Test cases". */
-function fieldLabel(field: string): string {
-  if (field.startsWith(SECTION_PREFIX)) {
-    const section = field.slice(SECTION_PREFIX.length);
-    return SECTION_LABELS[section as keyof typeof SECTION_LABELS] ?? section;
-  }
-  const words = field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_.]/g, ' ').trim().toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function valueLabel(value: string): string {
-  return VALUE_LABELS[value] ?? value;
-}
-
 function Change({ change }: { readonly change: ArtifactFieldChange }) {
+  const { t } = useTranslation('board');
+  const { sections, statuses, refinementStates } = useArtifactLabels();
+  const valueLabels: Readonly<Record<string, string>> = { ...statuses, ...refinementStates };
+  const fieldLabels: Readonly<Record<string, string>> = {
+    status: t('activity.fields.status'),
+    title: t('activity.fields.title'),
+    parent: t('activity.fields.parent'),
+    depends_on: t('activity.fields.depends_on'),
+    business_refinement: t('activity.fields.business_refinement'),
+    design_refinement: t('activity.fields.design_refinement'),
+    technical_refinement: t('activity.fields.technical_refinement'),
+    branch: t('activity.fields.branch'),
+    direct_commits: t('activity.fields.direct_commits'),
+    direct_claim: t('activity.fields.direct_claim'),
+    projects: t('activity.fields.projects'),
+    project: t('activity.fields.project'),
+  };
+  /** `depends_on` reads as "Depends on", `section:test_cases` as "Test cases"; a field this list does not know keeps its own name. */
+  const fieldLabel = (field: string): string => {
+    if (field.startsWith(SECTION_PREFIX)) {
+      const section = field.slice(SECTION_PREFIX.length);
+      return sections[section as keyof typeof sections] ?? section;
+    }
+    return fieldLabels[field] ?? field;
+  };
+  const valueLabel = (value: string): string => valueLabels[value] ?? value;
   return (
     <li className="flex flex-wrap items-baseline gap-1 text-[12.5px] text-muted-foreground">
       <span className="font-medium text-foreground/80">{fieldLabel(change.field)}</span>
@@ -64,6 +70,13 @@ function Change({ change }: { readonly change: ArtifactFieldChange }) {
 }
 
 function HistoryItem({ event, now }: { readonly event: ArtifactHistoryEvent; readonly now: number }) {
+  const { t, i18n } = useTranslation('board');
+  const actorName = (actor: ArtifactActor): string => {
+    if (actor.kind === 'agent') {
+      return agentIdentity(actor.role, actor.roleName).label;
+    }
+    return actor.kind === 'user' ? t('activity.you') : t('activity.system');
+  };
   return (
     <li className="group/item relative flex gap-3 pb-5 last:pb-0">
       <span aria-hidden className="absolute top-8 bottom-1 left-[12.5px] w-px bg-border group-last/item:hidden" />
@@ -73,7 +86,7 @@ function HistoryItem({ event, now }: { readonly event: ArtifactHistoryEvent; rea
           <span className="font-medium">{actorName(event.actor)}</span>
           {' '}
           <span className="text-muted-foreground">{event.summary}</span>
-          <time dateTime={event.at} title={new Date(event.at).toLocaleString()} className="ml-2 text-xs text-muted-foreground/80">
+          <time dateTime={event.at} title={new Date(event.at).toLocaleString(localeOf(i18n.language))} className="ml-2 text-xs text-muted-foreground/80">
             {formatRelativeTime(event.at, now)}
           </time>
         </p>
@@ -97,6 +110,7 @@ export function ArtifactActivity({ history, onComment }: {
   readonly history: readonly ArtifactHistoryEvent[];
   readonly onComment: (text: string) => Promise<boolean>;
 }) {
+  const { t } = useTranslation('board');
   const now = useNow(true);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -112,16 +126,16 @@ export function ArtifactActivity({ history, onComment }: {
 
   return (
     <section aria-labelledby="artifact-activity" className="flex flex-col gap-4">
-      <h3 id="artifact-activity" className="font-heading text-sm font-semibold">Activity</h3>
+      <h3 id="artifact-activity" className="font-heading text-sm font-semibold">{t('activity.title')}</h3>
       <form onSubmit={event => void submit(event)} className="flex flex-col gap-2">
         <Textarea
-          aria-label="Comment"
-          placeholder="Add a note for the team. Agents read comments when they open this item."
+          aria-label={t('activity.commentLabel')}
+          placeholder={t('activity.commentPlaceholder')}
           value={text}
           onChange={event => setText(event.target.value)}
           className="max-h-48 min-h-16"
         />
-        <Button type="submit" size="sm" className="self-end" disabled={sending || text.trim() === ''}>Comment</Button>
+        <Button type="submit" size="sm" className="self-end" disabled={sending || text.trim() === ''}>{t('activity.comment')}</Button>
       </form>
       <ol className="flex flex-col">
         {[...history].reverse().map(event => <HistoryItem key={event.id} event={event} now={now} />)}

@@ -1,6 +1,7 @@
 import type { ConversationSummary } from '@agent-remote-control/protocol/conversation';
 import { Archive, ArchiveRestore, ChevronRight, Ellipsis, LoaderCircle, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 
 import { useConversations } from '../conversations/conversations-context.js';
@@ -19,6 +20,7 @@ function ConversationRow({ conversation, now, onNavigate }: {
   readonly now: number;
   readonly onNavigate?: () => void;
 }) {
+  const { t } = useTranslation();
   const { state, renameConversation, archiveConversation } = useConversations();
   const [renaming, setRenaming] = useState(false);
   const busy = (state.byId[conversation.id]?.state ?? 'idle') !== 'idle';
@@ -30,7 +32,7 @@ function ConversationRow({ conversation, now, onNavigate }: {
         <div className="px-1 py-1">
           <TitleInput
             title={conversation.title}
-            label="Conversation title"
+            label={t('conversationList.title')}
             onSave={title => renameConversation(conversation.id, title)}
             onDone={() => setRenaming(false)}
           />
@@ -50,7 +52,7 @@ function ConversationRow({ conversation, now, onNavigate }: {
           <span className="truncate font-medium">{conversation.title}</span>
           <span className="text-xs text-muted-foreground">{formatRelativeTime(conversation.updatedAt, now)}</span>
         </span>
-        {busy && <LoaderCircle aria-label="Running" className="size-4 shrink-0 animate-spin" />}
+        {busy && <LoaderCircle aria-label={t('conversationList.running')} className="size-4 shrink-0 animate-spin" />}
       </NavLink>
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -58,7 +60,7 @@ function ConversationRow({ conversation, now, onNavigate }: {
             <IconButton
               variant="ghost"
               size="icon-sm"
-              label={`Actions for ${conversation.title}`}
+              label={t('conversationList.actionsFor', { title: conversation.title })}
               hidden={renaming}
               className="absolute top-1/2 right-1.5 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100"
             />
@@ -70,11 +72,11 @@ function ConversationRow({ conversation, now, onNavigate }: {
         <DropdownMenuContent align="end" className="w-44" finalFocus={!renaming}>
           <DropdownMenuItem onClick={() => setRenaming(true)}>
             <Pencil />
-            Rename
+            {t('conversationList.rename')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => archiveConversation(conversation.id, !archived)}>
             {archived ? <ArchiveRestore /> : <Archive />}
-            {archived ? 'Unarchive' : 'Archive'}
+            {archived ? t('conversationList.unarchive') : t('conversationList.archive')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -87,6 +89,7 @@ function ConversationRow({ conversation, now, onNavigate }: {
  * unless the viewer opened it, and still openable.
  */
 export function ConversationList({ onNavigate }: { readonly onNavigate?: () => void }) {
+  const { t } = useTranslation();
   const { state } = useConversations();
   const now = useNow(true);
   const [archivedOpen, setArchivedOpen] = useStoredFlag('arc.archivedConversationsOpen', false);
@@ -94,7 +97,7 @@ export function ConversationList({ onNavigate }: { readonly onNavigate?: () => v
   const archived = state.list.filter(conversation => conversation.archivedAt !== undefined);
 
   return (
-    <nav className="flex h-full flex-col gap-2 p-3" aria-label="Conversations">
+    <nav className="flex h-full flex-col gap-2 p-3" aria-label={t('conversationList.conversations')}>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         <ul className="flex flex-col gap-1">
           {active.map(conversation => <ConversationRow key={conversation.id} conversation={conversation} now={now} onNavigate={onNavigate} />)}
@@ -108,10 +111,10 @@ export function ConversationList({ onNavigate }: { readonly onNavigate?: () => v
               className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[12px] font-medium tracking-[.04em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <ChevronRight aria-hidden className={cn('size-3.5 transition-transform duration-200 motion-reduce:transition-none', archivedOpen && 'rotate-90')} />
-              {`Archived (${archived.length})`}
+              {t('conversationList.archivedCount', { count: archived.length })}
             </button>
             {archivedOpen && (
-              <ul aria-label="Archived conversations" className="flex flex-col gap-1">
+              <ul aria-label={t('conversationList.archivedConversations')} className="flex flex-col gap-1">
                 {archived.map(conversation => <ConversationRow key={conversation.id} conversation={conversation} now={now} onNavigate={onNavigate} />)}
               </ul>
             )}

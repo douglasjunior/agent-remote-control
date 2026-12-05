@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { agentIdentity, TEAM_ROLES } from '../lib/agent-identity.js';
 
@@ -7,11 +8,12 @@ import { AgentMark } from './agent/agent-mark.js';
 
 /** What a conversation without messages shows: the team, and a request each member could take. */
 export function TeamIntro({ onPick }: { readonly onPick: (text: string) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col justify-center gap-6 overflow-y-auto px-4 py-8">
       <div className="flex flex-col gap-1 text-center">
-        <h3 className="font-heading text-2xl font-semibold">Meet your team</h3>
-        <p className="text-sm text-muted-foreground">Tell the CEO what you need. It brings in whoever is best for the job.</p>
+        <h3 className="font-heading text-2xl font-semibold">{t('teamIntro.title')}</h3>
+        <p className="text-sm text-muted-foreground">{t('teamIntro.subtitle')}</p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {TEAM_ROLES.map((role) => {

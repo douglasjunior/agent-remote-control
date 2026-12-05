@@ -1,1 +1,241 @@
-{}
+{
+  "types": {
+    "feature": "Funcionalidade",
+    "task": "Tarefa"
+  },
+  "typesPlural": {
+    "feature": "Funcionalidades",
+    "task": "Tarefas"
+  },
+  "statuses": {
+    "backlog": "Backlog",
+    "ready": "Pronto",
+    "in_progress": "Em andamento",
+    "in_review": "Em revisão",
+    "changes_requested": "Mudanças solicitadas",
+    "approved": "Aprovado",
+    "in_testing": "Em teste",
+    "tested": "Testado",
+    "done": "Concluído",
+    "blocked": "Bloqueado",
+    "frozen": "Congelado",
+    "cancelled": "Cancelado"
+  },
+  "sections": {
+    "overview": "Visão geral",
+    "user_stories": "Histórias de usuário",
+    "scope": "Escopo",
+    "business_rules": "Regras de negócio",
+    "flows": "Fluxos e casos extremos",
+    "acceptance_criteria": "Critérios de aceite",
+    "test_cases": "Casos de teste",
+    "glossary": "Glossário",
+    "pending_decisions": "Decisões pendentes",
+    "open_questions": "Perguntas em aberto",
+    "ux_design": "Design de UX",
+    "technical_solution": "Solução técnica",
+    "implementation_notes": "Notas de implementação",
+    "review_findings": "Achados da revisão",
+    "test_report": "Relatório de testes"
+  },
+  "refinementKinds": {
+    "business": "Negócio",
+    "design": "Design",
+    "technical": "Técnico"
+  },
+  "refinementStates": {
+    "pending": "Pendente",
+    "done": "Concluído",
+    "skipped": "Desnecessário"
+  },
+  "pullRequestStates": {
+    "open": "aberto",
+    "merged": "mesclado",
+    "closed": "fechado"
+  },
+  "connectionLost": "A conexão com o servidor foi perdida.",
+  "board": {
+    "title": "Quadro da missão",
+    "viewLabel": "Visualização",
+    "list": "Lista",
+    "kanban": "Kanban",
+    "searchLabel": "Buscar tarefas",
+    "searchPlaceholder": "Buscar por id ou título",
+    "new": "Novo",
+    "loading": "Carregando tarefas…",
+    "emptyTitle": "Nenhuma tarefa ainda",
+    "emptyBody": "Crie uma aqui ou diga ao CEO o que você precisa: o Product Owner transforma ideias em funcionalidades e tarefas.",
+    "newTask": "Nova tarefa"
+  },
+  "pane": {
+    "missing": "{{id}} não existe ou foi excluído.",
+    "backToBoard": "Voltar ao quadro"
+  },
+  "activity": {
+    "title": "Atividade",
+    "you": "Você",
+    "system": "Sistema",
+    "commentLabel": "Comentário",
+    "commentPlaceholder": "Adicione uma nota para a equipe. Os agentes leem os comentários quando abrem este item.",
+    "comment": "Comentar",
+    "fields": {
+      "status": "Status",
+      "title": "Título",
+      "parent": "Pai",
+      "depends_on": "Depende de",
+      "business_refinement": "Refinamento de negócio",
+      "design_refinement": "Refinamento de design",
+      "technical_refinement": "Refinamento técnico",
+      "branch": "Branch",
+      "direct_commits": "Commits diretos",
+      "direct_claim": "Reivindicação direta",
+      "projects": "Projetos",
+      "project": "Projeto"
+    }
+  },
+  "assignee": {
+    "workingOn": "{{agent}} está trabalhando nisso"
+  },
+  "indicators": {
+    "project": "Projeto",
+    "projects": "Projetos",
+    "alsoIn": "Também em",
+    "projectsLabel": "{{prefix}} {{names}}",
+    "waitingOn": "Aguardando {{names}}",
+    "pullRequests_one": "{{count}} pull request",
+    "pullRequests_other": "{{count}} pull requests",
+    "directChange": "Mudança direta"
+  },
+  "choose": {
+    "projects": "Escolha os projetos",
+    "removeProject": "Remover {{project}}",
+    "noProject": "Nenhum projeto encontrado."
+  },
+  "createDialog": {
+    "newFeature": "Nova funcionalidade",
+    "newTask": "Nova tarefa",
+    "description": "Descreva o que precisa ser feito. O CEO a encaminha pela equipe conforme o status.",
+    "created": "{{id}} criado",
+    "type": "Tipo",
+    "titleLabel": "Título",
+    "titlePlaceholder": "O que deve ser entregue?",
+    "feature": "Funcionalidade",
+    "standaloneTask": "Tarefa avulsa",
+    "projects": "Projetos",
+    "project": "Projeto",
+    "featureProject": "O projeto da funcionalidade dela.",
+    "chooseProject": "Escolha um projeto",
+    "oneOfFeatureProjects": "Um dos projetos da funcionalidade dela.",
+    "dependsOn": "Depende de",
+    "removeDependency": "Remover dependência {{id}}",
+    "addDependency": "Adicionar uma dependência",
+    "addDependencyChoice": "Adicionar uma dependência…",
+    "overview": "Visão geral",
+    "overviewPlaceholder": "Contexto, o problema e o resultado esperado. Markdown é bem-vindo.",
+    "refinement": "Refinamento",
+    "simpleItem": "Um item simples: vai direto para o Developer.",
+    "create": "Criar",
+    "refinements": {
+      "businessTitle": "Refinamento de negócio pelo Product Owner",
+      "businessDescription": "Regras, histórias de usuário, critérios de aceite e casos de teste, discutidos com você.",
+      "designTitle": "Refinamento de design pelo UX Designer",
+      "designDescription": "Telas, estados e um protótipo funcional para aprovar antes de construir.",
+      "technicalTitle": "Refinamento técnico pelo Tech Lead",
+      "technicalDescription": "A solução técnica, antes de escrever qualquer código."
+    }
+  },
+  "filters": {
+    "project": "Projeto",
+    "allProjects": "Todos os projetos",
+    "cards": "Cartões",
+    "taskCards": "Cartões de tarefas",
+    "featureCards": "Cartões de funcionalidades",
+    "type": "Tipo",
+    "featuresAndTasks": "Funcionalidades e tarefas",
+    "hideClosed": "Ocultar concluídas e canceladas",
+    "filters": "Filtros",
+    "active": ", {{count}} ativos",
+    "clear": "Limpar filtros"
+  },
+  "kanban": {
+    "move": "Mover {{id}}",
+    "unfreezeMenu": "Descongelar…",
+    "moveTo": "Mover para",
+    "noTasks": "Nenhuma tarefa ainda",
+    "breakdown": "{{count}} {{status}}",
+    "progressLabel": "{{done}} de {{total}} tarefas concluídas: {{breakdown}}",
+    "columns": "Colunas",
+    "columnChip": "{{status}}, {{count}}"
+  },
+  "tree": {
+    "progressTitle": "{{done}} de {{total}} tarefas concluídas",
+    "progressTitleIn": "{{done}} de {{total}} tarefas concluídas em {{project}}",
+    "collapse": "Recolher {{id}}",
+    "expand": "Expandir {{id}}",
+    "collapseIn": "Recolher {{id}} em {{project}}",
+    "expandIn": "Expandir {{id}} em {{project}}",
+    "unfreeze": "Descongelar {{id}}",
+    "featuresOf": "Funcionalidades de {{project}}",
+    "standalone": "Tarefas avulsas",
+    "standaloneOf": "Tarefas avulsas de {{project}}",
+    "noMatch": "Nada corresponde aos filtros."
+  },
+  "properties": {
+    "label": "Propriedades",
+    "status": "Status",
+    "refinement": "Refinamento",
+    "refinementOf": "Refinamento {{kind}}",
+    "projects": "Projetos",
+    "project": "Projeto",
+    "featureProject": "O projeto da funcionalidade dela",
+    "feature": "Funcionalidade",
+    "standaloneTask": "Tarefa avulsa",
+    "dependsOn": "Depende de",
+    "removeDependency": "Remover dependência {{id}}",
+    "addDependency": "Adicionar uma dependência",
+    "addDependencyChoice": "Adicionar uma dependência…",
+    "blocks": "Bloqueia",
+    "branch": "Branch",
+    "pullRequests": "Pull requests",
+    "dates": "Datas",
+    "datesText": "Criado {{created}} · atualizado {{updated}}"
+  },
+  "section": {
+    "edit": "Editar {{section}}"
+  },
+  "detail": {
+    "rename": "Renomear",
+    "titleLabel": "Título",
+    "pickedUp": "Assumiu {{when}}",
+    "tasks": "Tarefas",
+    "tasksDone": "{{done}}/{{total}} tarefas concluídas",
+    "addTask": "Adicionar tarefa",
+    "noTasks": "Nenhuma tarefa ainda.",
+    "frozenTitle": "Congelado após delegações demais",
+    "frozenBody": "Os agentes ficaram andando em círculos nele, então nenhum agente pode assumi-lo até você seguir em frente.",
+    "unfreeze": "Descongelar",
+    "deleteTitle": "Excluir {{id}}?",
+    "deleteBody": "\"{{title}}\" e o histórico dele são removidos de vez. Definir o status como Cancelado mantém o registro.",
+    "keepIt": "Manter",
+    "breadcrumb": "Trilha de navegação",
+    "typeAndId": "{{type}} {{id}}",
+    "noDescription": "Ainda sem descrição. Adicione uma seção ou deixe o Product Owner e o Tech Lead refinarem.",
+    "addSection": "Adicionar seção"
+  },
+  "stopWork": {
+    "anAgent": "Um agente",
+    "title": "Mover {{id}} para {{status}}?",
+    "body": "{{agent}} está trabalhando nisso agora. Mover interrompe o agente antes de terminar, e o CEO mantém o status que você escolheu.",
+    "keepWorking": "Continuar trabalhando",
+    "moveAndStop": "Mover e interromper"
+  },
+  "unfreezeDialog": {
+    "title": "Descongelar {{id}}",
+    "body": "\"{{title}}\" passou por delegações demais e parou. Escolha para onde ela volta; a contagem de delegações recomeça.",
+    "moveTo": "Mover para",
+    "instructionLabel": "Instrução para o CEO",
+    "instructionPlaceholder": "Opcional: o que deve mudar para a tarefa não travar de novo.",
+    "instructionHint": "Fica na tarefa como comentário e é enviada ao CEO no chat.",
+    "unfreeze": "Descongelar"
+  }
+}

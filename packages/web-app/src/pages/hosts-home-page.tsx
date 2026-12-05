@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { HostCard } from '../components/hosts/host-card.js';
 import { hostState } from '../components/hosts/host-state.js';
@@ -17,6 +18,7 @@ export function HostsHomePage({ store = new KnownHostStore(), create = createHos
   readonly store?: KnownHostStore;
   readonly create?: CreateHostConnection;
 }) {
+  const { t } = useTranslation('access');
   const [hosts, setHosts] = useState(() => store.list());
   const live = useHostConnections(hosts, create);
   const inbox = useMemo<InboxItem[]>(
@@ -37,13 +39,12 @@ export function HostsHomePage({ store = new KnownHostStore(), create = createHos
           <NeedsYouInbox items={inbox} />
           <section aria-labelledby="computers-title" className="flex flex-col gap-2">
             <h2 id="computers-title" className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Your computers
+              {t('hostsHome.computers')}
             </h2>
             {hosts.length === 0
               ? (
                 <p className="rounded-xl bg-card px-4 py-4 text-sm text-muted-foreground ring-1 ring-foreground/10">
-                  This browser has not opened a computer yet. Open the link your server prints at startup, or scan its QR code
-                  from Settings, Network, Remote access, and it appears here.
+                  {t('hostsHome.empty')}
                 </p>
               )
               : (

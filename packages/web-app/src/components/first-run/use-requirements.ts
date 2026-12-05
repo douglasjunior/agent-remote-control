@@ -2,6 +2,7 @@ import type { RequirementInstallName, RequirementsReport } from '@agent-remote-c
 import { useCallback, useEffect, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { i18n } from '../../i18n/i18n.js';
 
 
 export type RequirementInstallState =
@@ -29,7 +30,7 @@ export function useRequirements(enabled: boolean): Requirements {
     if (event.type === 'requirements') {
       setReport({ git: event.git, installable: event.installable });
     } else if (event.type === 'requirements.install') {
-      setInstall(event.state === 'started' ? { kind: 'started' } : { kind: 'failed', error: event.error ?? 'The install failed.' });
+      setInstall(event.state === 'started' ? { kind: 'started' } : { kind: 'failed', error: event.error ?? i18n.t('firstRun.installFailed', { ns: 'access' }) });
     }
   }), [connection]);
 

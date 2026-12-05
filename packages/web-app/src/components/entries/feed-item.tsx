@@ -1,4 +1,5 @@
 import { Ban, CheckCheck, Clock3 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { EntryItem } from '../../conversations/group-entries.js';
 import { cn } from '../../lib/utils.js';
@@ -16,10 +17,10 @@ import { RetryCard } from './retry-card.js';
 
 /** How a message sent while a turn ran reached the CEO: a status icon, what it means and its color. */
 const DELIVERY_STATUS = {
-  queued: { Icon: Clock3, description: 'The CEO reads this message with its next prompt.', color: 'text-muted-foreground' },
-  steered: { Icon: CheckCheck, description: 'Sent into the CEO\'s prompt while it was working.', color: 'text-primary' },
-  delivered: { Icon: CheckCheck, description: 'The CEO read this message with the running turn.', color: 'text-muted-foreground' },
-  cancelled: { Icon: Ban, description: 'Stopped before the CEO read it.', color: 'text-muted-foreground' },
+  queued: { Icon: Clock3, color: 'text-muted-foreground' },
+  steered: { Icon: CheckCheck, color: 'text-primary' },
+  delivered: { Icon: CheckCheck, color: 'text-muted-foreground' },
+  cancelled: { Icon: Ban, color: 'text-muted-foreground' },
 } as const;
 
 const NOTICE_STYLES = {
@@ -44,7 +45,15 @@ interface FeedItemProps {
 }
 
 function DeliveryStatus({ delivery }: { readonly delivery: keyof typeof DELIVERY_STATUS }) {
-  const { Icon, description, color } = DELIVERY_STATUS[delivery];
+  const { t } = useTranslation('feed');
+  const { Icon, color } = DELIVERY_STATUS[delivery];
+  const descriptions = {
+    queued: t('delivery.queued'),
+    steered: t('delivery.steered'),
+    delivered: t('delivery.delivered'),
+    cancelled: t('delivery.cancelled'),
+  };
+  const description = descriptions[delivery];
   return (
     <Tooltip>
       <TooltipTrigger
@@ -58,6 +67,7 @@ function DeliveryStatus({ delivery }: { readonly delivery: keyof typeof DELIVERY
 }
 
 function FeedItemBody({ item, activityRunning, running, expanded, focus, onFocus, onHover, onExpandedChange, onAnswer, onRetryNow, onStopRetrying }: FeedItemProps) {
+  const { t } = useTranslation('feed');
   if (item.kind === 'activity') {
     return (
       <ActivityGroup
@@ -79,7 +89,7 @@ function FeedItemBody({ item, activityRunning, running, expanded, focus, onFocus
           <div className="flex w-fit max-w-full flex-col gap-1 rounded-[18px_18px_5px_18px] bg-primary px-[15px] py-2.5 text-sm [overflow-wrap:anywhere] text-primary-foreground">
             {entry.text !== '' && <p className="whitespace-pre-wrap">{entry.text}</p>}
             {entry.attachments && (
-              <ul aria-label="Attachments" className="flex flex-wrap gap-1">
+              <ul aria-label={t('attachments')} className="flex flex-wrap gap-1">
                 {entry.attachments.map(attachment => (
                   <AttachmentChip key={attachment.path} name={attachment.name} className="border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground" />
                 ))}

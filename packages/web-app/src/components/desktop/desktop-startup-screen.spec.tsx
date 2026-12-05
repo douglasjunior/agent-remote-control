@@ -26,7 +26,7 @@ describe('DesktopStartupScreen', () => {
   });
 
   it('should show the note of the main process as the step', () => {
-    show({ kind: 'starting', note: 'Restarting…' }, true);
+    show({ kind: 'starting', note: 'restarting' }, true);
 
     expect(screen.getByRole('status')).toHaveTextContent('Restarting…');
   });
@@ -44,9 +44,15 @@ describe('DesktopStartupScreen', () => {
   });
 
   it('should explain in words why a folder cannot be used', () => {
-    show({ kind: 'choose-folder', suggested: '/p', message: 'That is a system folder.' });
+    show({ kind: 'choose-folder', suggested: '/p', problem: 'systemFolder' });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('That is a system folder.');
+    expect(screen.getByRole('alert')).toHaveTextContent('This is a system folder. Choose a folder of your own, such as one inside your home folder.');
+  });
+
+  it('should say why the server starts again after a crash', () => {
+    show({ kind: 'starting', note: 'stopped' }, false);
+
+    expect(screen.getByRole('status')).toHaveTextContent('ARC stopped unexpectedly. Restarting…');
   });
 
   it('should offer the recovery actions when the projects folder is missing', async () => {

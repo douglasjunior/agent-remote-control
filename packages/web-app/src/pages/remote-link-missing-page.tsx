@@ -1,16 +1,18 @@
+import { useTranslation } from 'react-i18next';
+
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card.js';
 
 
 /** The hosted web app opened without the remote link of a host, so it knows no host to reach. */
 export function RemoteLinkMissingPage() {
+  const { t } = useTranslation('access');
   return (
     <div className="flex h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Open your server&apos;s link</CardTitle>
+          <CardTitle>{t('remoteLinkMissing.title')}</CardTitle>
           <CardDescription>
-            This page reaches an Agent Remote Control server from anywhere. Open the link your server printed in its
-            log at startup (&quot;Remote access link&quot;).
+            {t('remoteLinkMissing.description')}
           </CardDescription>
         </CardHeader>
       </Card>

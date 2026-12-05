@@ -1,5 +1,6 @@
 import type { Attachment } from '@agent-remote-control/protocol/attachment';
 import { Square } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { IconButton } from './icon-button.js';
 import { PromptInput } from './prompt-input/prompt-input.js';
@@ -14,6 +15,7 @@ export function Composer({ conversationId, initialText = '', disabled, running, 
   readonly onSend: (text: string, attachments: readonly Attachment[]) => void;
   readonly onStop: () => void;
 }) {
+  const { t } = useTranslation();
   const input = usePromptInput({ conversationId, initialText, disabled, onSubmit: onSend });
 
   return (
@@ -21,11 +23,11 @@ export function Composer({ conversationId, initialText = '', disabled, running, 
       <div className="mx-auto w-full max-w-[640px]">
         <PromptInput
           input={input}
-          label="Message"
-          placeholder="Message the agents…"
-          submitLabel="Send"
+          label={t('composer.message')}
+          placeholder={t('composer.placeholder')}
+          submitLabel={t('composer.send')}
           actions={running && (
-            <IconButton variant="outline" label="Stop" onClick={onStop}>
+            <IconButton variant="outline" label={t('composer.stop')} onClick={onStop}>
               <Square />
             </IconButton>
           )}

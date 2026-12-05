@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import type { TeamMember } from '../../conversations/team-state.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import { cn } from '../../lib/utils.js';
@@ -24,13 +26,15 @@ export function WorkingLabel({ children }: { readonly children: string }) {
 
 /** Shown from the moment the turn starts until the first step or the response appears. */
 export function WorkingIndicator({ members }: { readonly members: readonly TeamMember[] }) {
+  const { t } = useTranslation('feed');
   const working = members.filter(member => member.state === 'working');
   const lead = working.length === 1 ? working[0]! : undefined;
-  let label = 'CEO is thinking…';
+  let label = t('working.ceoThinking');
   if (lead) {
-    label = `${agentIdentity(lead.role, lead.roleName).label} is ${lead.role === 'CEO' ? 'thinking' : 'working'}…`;
+    const name = agentIdentity(lead.role, lead.roleName).label;
+    label = lead.role === 'CEO' ? t('working.thinking', { name }) : t('working.working', { name });
   } else if (working.length > 1) {
-    label = `${working.length} agents are working…`;
+    label = t('working.manyWorking', { count: working.length });
   }
 
   return (

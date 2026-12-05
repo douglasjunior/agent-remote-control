@@ -1,5 +1,6 @@
 import type { SettingsRestart, SettingView } from '@agent-remote-control/protocol/settings';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
@@ -57,6 +58,7 @@ function without(drafts: Drafts, keys: readonly string[]): Drafts {
  * switching sections. A change is saved with the others and reaches every open hub.
  */
 export function ServerSettingsProvider({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation('settings');
   const { connection, status } = useConnection();
   const [views, setViews] = useState<readonly SettingView[] | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -88,12 +90,12 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
       }
       setDrafts(current => without(current, saved));
       setSaves(count => count + 1);
-      toast.success('Settings saved');
+      toast.success(t('provider.saved'));
     } else if (event.type === 'settings.discord.test.result') {
       const { type: _type, ...result } = event;
       setDiscordTest({ status: 'done', result });
     }
-  }), [connection]);
+  }), [connection, t]);
 
   useEffect(() => {
     if (status === 'open') {
@@ -105,9 +107,9 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
     } else if (pending.current) {
       pending.current = null;
       setSaving(false);
-      setFailure('The connection closed before the server confirmed the change. Check the values and try again.');
+      setFailure(t('provider.connectionClosed'));
     }
-  }, [connection, status]);
+  }, [connection, status, t]);
 
   const changes = useMemo(() => (views ?? []).filter(view => isChanged(view, drafts[view.key])), [views, drafts]);
   const checks = useMemo(() => new Map(changes.map(view => [view.key, checkDraft(view, drafts[view.key]!)])), [changes, drafts]);

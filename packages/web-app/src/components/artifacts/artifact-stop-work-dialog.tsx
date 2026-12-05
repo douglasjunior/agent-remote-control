@@ -1,6 +1,7 @@
 import type { ArtifactStatus, ArtifactSummary } from '@agent-remote-control/protocol/artifact';
+import { useTranslation } from 'react-i18next';
 
-import { STATUS_LABELS } from '../../artifacts/artifact-labels.js';
+import { useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { agentIdentity } from '../../lib/agent-identity.js';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -14,19 +15,21 @@ export function ArtifactStopWorkDialog({ artifact, status, onConfirm, onCancel }
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
-  const agent = artifact.assignee ? agentIdentity(artifact.assignee.role, artifact.assignee.roleName).label : 'An agent';
+  const { t } = useTranslation('board');
+  const { statuses } = useArtifactLabels();
+  const agent = artifact.assignee ? agentIdentity(artifact.assignee.role, artifact.assignee.roleName).label : t('stopWork.anAgent');
   return (
     <AlertDialog open onOpenChange={open => !open && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{`Move ${artifact.id} to ${STATUS_LABELS[status]}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{t('stopWork.title', { id: artifact.id, status: statuses[status] })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`${agent} is working on it right now. Moving it stops the agent before it finishes, and the CEO keeps the status you chose.`}
+            {t('stopWork.body', { agent })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep working</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>Move and stop</AlertDialogAction>
+          <AlertDialogCancel>{t('stopWork.keepWorking')}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>{t('stopWork.moveAndStop')}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

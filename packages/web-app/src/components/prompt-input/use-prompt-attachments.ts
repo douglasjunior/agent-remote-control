@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { UploadLimits } from '../../connection/connection-context.js';
 import type { IServerConnection } from '../../connection/server-connection.js';
+import { i18n } from '../../i18n/i18n.js';
 import { randomId } from '../../lib/random-id.js';
 
 
@@ -20,7 +21,7 @@ function readBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read the file'));
+    reader.onerror = () => reject(reader.error ?? new Error(i18n.t('attachments.readFailed', { ns: 'composer' })));
     reader.readAsDataURL(blob);
   });
 }
@@ -65,7 +66,7 @@ function uploadFile(
         }
       } catch (error) {
         connection.send({ type: 'upload.abort', uploadId });
-        fail(error instanceof Error ? error : new Error('Could not read the file'));
+        fail(error instanceof Error ? error : new Error(i18n.t('attachments.readFailed', { ns: 'composer' })));
       }
     };
 
@@ -85,7 +86,7 @@ function uploadFile(
     }));
     cleanups.push(connection.onStatus((status) => {
       if (status !== 'open') {
-        fail(new Error('Connection lost'));
+        fail(new Error(i18n.t('attachments.connectionLost', { ns: 'composer' })));
       }
     }));
 
@@ -141,7 +142,7 @@ export function usePromptAttachments(
       .then(attachment => update(id, { status: 'ready', attachment }))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          update(id, { status: 'error', error: error instanceof Error ? error.message : 'Upload failed' });
+          update(id, { status: 'error', error: error instanceof Error ? error.message : i18n.t('attachments.uploadFailed', { ns: 'composer' }) });
         }
       })
       .finally(() => running.current.delete(id));
@@ -159,7 +160,7 @@ export function usePromptAttachments(
         id: randomId(),
         name: file.name,
         status: tooLarge ? 'error' : 'uploading',
-        ...(tooLarge && { error: `File is larger than ${Number((maxBytes / BYTES_PER_MB).toFixed(2))} MB` }),
+        ...(tooLarge && { error: i18n.t('attachments.tooLarge', { ns: 'composer', mb: Number((maxBytes / BYTES_PER_MB).toFixed(2)) }) }),
       };
       return { item, file };
     });

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { cn } from '../../lib/utils.js';
 import { Button } from '../ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js';
@@ -27,10 +29,11 @@ function Meter({ fraction, loading = false }: { readonly fraction?: number; read
 
 /** Always on screen: one meter per agent, each at its closest limit, and the highest percent used. A click opens every limit. */
 export function UsageIndicator() {
+  const { t } = useTranslation('composer');
   const quota = useAgentQuota();
   const { reports, failed } = quota;
   const lowest = lowestFraction(reports ?? []);
-  const label = lowest === undefined ? 'Agent usage' : `Agent usage, highest ${quotaPercent(lowest)}% used`;
+  const label = lowest === undefined ? t('usageIndicator.label') : t('usageIndicator.labelHighest', { percent: quotaPercent(lowest) });
 
   return (
     <Popover>

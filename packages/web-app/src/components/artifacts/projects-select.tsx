@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import {
   Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor,
 } from '../ui/combobox.js';
@@ -14,6 +16,7 @@ export function ProjectsSelect({ label, value, choices, onChange, minSelected = 
   readonly onChange: (projects: string[]) => void;
   readonly minSelected?: number;
 }) {
+  const { t } = useTranslation('board');
   const anchor = useComboboxAnchor();
   return (
     <Combobox multiple items={choices} value={[...value]} onValueChange={next => next.length >= minSelected && onChange(next)}>
@@ -21,14 +24,14 @@ export function ProjectsSelect({ label, value, choices, onChange, minSelected = 
         <ComboboxValue>
           {(selected: string[]) => (
             <>
-              {selected.map(project => <ComboboxChip key={project} showRemove={selected.length > minSelected} removeLabel={`Remove ${project}`}>{project}</ComboboxChip>)}
-              <ComboboxChipsInput aria-label={label} placeholder={selected.length === 0 ? 'Choose projects' : undefined} />
+              {selected.map(project => <ComboboxChip key={project} showRemove={selected.length > minSelected} removeLabel={t('choose.removeProject', { project })}>{project}</ComboboxChip>)}
+              <ComboboxChipsInput aria-label={label} placeholder={selected.length === 0 ? t('choose.projects') : undefined} />
             </>
           )}
         </ComboboxValue>
       </ComboboxChips>
       <ComboboxContent anchor={anchor}>
-        <ComboboxEmpty>No project found.</ComboboxEmpty>
+        <ComboboxEmpty>{t('choose.noProject')}</ComboboxEmpty>
         <ComboboxList>
           {(project: string) => <ComboboxItem key={project} value={project}>{project}</ComboboxItem>}
         </ComboboxList>

@@ -65,7 +65,7 @@ describe('DesktopStartupGate', () => {
 
     act(() => {
       connection.emitStatus('starting');
-      api.changeStartup({ kind: 'starting', note: 'Restarting…' });
+      api.changeStartup({ kind: 'starting', note: 'restarting' });
     });
     expect(screen.getByRole('status')).toHaveTextContent('Restarting…');
 

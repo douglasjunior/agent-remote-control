@@ -2,6 +2,7 @@ import type { PreviewMode } from '@agent-remote-control/protocol/preview';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { i18n } from '../../i18n/i18n.js';
 import { PreviewTunnelClient } from '../../preview/preview-tunnel-client.js';
 
 import type { PreviewTarget } from './use-preview.js';
@@ -17,7 +18,7 @@ export type TunnelPreviewState =
   | { readonly kind: 'direct' }
   | { readonly kind: 'failed'; readonly message: string };
 
-const CLOSED_MESSAGE = 'The preview connection closed.';
+const closedMessage = () => i18n.t('tunnel.closed', { ns: 'preview' });
 
 /**
  * A preview connection to the host for `target`, opened while `enabled`. It is `ready` once the host serves the target
@@ -65,7 +66,7 @@ export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabl
           }
         } catch {
           if (!decided) {
-            end({ kind: 'failed', message: CLOSED_MESSAGE });
+            end({ kind: 'failed', message: closedMessage() });
           }
           return;
         }
@@ -75,7 +76,7 @@ export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabl
     const channel = connection.openPreviewChannel({
       onOpen: () => tunnel.open(),
       onFrame: frame => tunnel.receive(frame),
-      onClose: () => end({ kind: 'failed', message: CLOSED_MESSAGE }),
+      onClose: () => end({ kind: 'failed', message: closedMessage() }),
       onPath: (found) => {
         path = found;
         void settle();

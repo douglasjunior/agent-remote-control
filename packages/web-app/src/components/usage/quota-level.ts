@@ -1,5 +1,7 @@
 import type { AgentQuotaBucket, AgentQuotaReport } from '@agent-remote-control/protocol/agent-quota';
 
+import { i18n } from '../../i18n/i18n.js';
+
 
 export type QuotaLevel = 'good' | 'attention' | 'critical';
 
@@ -15,11 +17,11 @@ export const LEVEL_TEXT: Record<QuotaLevel, string> = {
   critical: 'text-destructive',
 };
 
-const WINDOW_LABELS: Readonly<Record<string, string>> = {
-  '5h': '5h',
-  '7d': 'Week',
-  weekly: 'Week',
-  monthly: 'Month',
+const WINDOW_LABELS: Readonly<Record<string, () => string>> = {
+  '5h': () => '5h',
+  '7d': () => i18n.t('usageWindow.week', { ns: 'composer' }),
+  weekly: () => i18n.t('usageWindow.week', { ns: 'composer' }),
+  monthly: () => i18n.t('usageWindow.month', { ns: 'composer' }),
 };
 
 export function clampFraction(fraction: number): number {
@@ -37,7 +39,7 @@ export function quotaPercent(fraction: number): number {
 }
 
 export function windowLabel(bucket: AgentQuotaBucket): string {
-  return WINDOW_LABELS[bucket.window] ?? bucket.name;
+  return WINDOW_LABELS[bucket.window]?.() ?? bucket.name;
 }
 
 /**

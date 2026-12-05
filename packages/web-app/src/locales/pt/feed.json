@@ -1,1 +1,92 @@
-{}
+{
+  "activity": {
+    "completed": "concluído",
+    "failed": "falhou",
+    "running": "em execução",
+    "skillRead": "Leu a skill",
+    "skillReadFailed": "Não foi possível ler a skill",
+    "skillWriteFailed": "Não foi possível gravar a skill",
+    "skillCreated": "Criou a skill",
+    "skillUpdated": "Atualizou a skill",
+    "stepCount_one": "{{count}} etapa",
+    "stepCount_other": "{{count}} etapas",
+    "thinking": "Pensando",
+    "showDetails": "Mostrar detalhes"
+  },
+  "agentName": {
+    "showOnly": "Mostrar apenas {{name}}"
+  },
+  "agentResponse": {
+    "agentCount_one": "{{count}} agente",
+    "agentCount_other": "{{count}} agentes",
+    "failed": "O agente falhou.",
+    "cancelled": "Cancelado"
+  },
+  "attachments": "Anexos",
+  "questionCard": {
+    "asks": "pergunta",
+    "position": "Pergunta {{number}} de {{total}}",
+    "whyItMatters": "Por que importa:",
+    "assumed": "Presumida",
+    "yourAnswer": "Sua resposta",
+    "recommended": "Recomendada",
+    "answerToQuestion": "Sua resposta à pergunta {{number}}",
+    "placeholder": "Escreva sua própria resposta…",
+    "submit": "Responder",
+    "noAnswer": "Sem resposta a tempo, o agente decide como seguir",
+    "assumedPrefix": "Presumida: ",
+    "answerPrefix": "Sua resposta: ",
+    "timeLeft": "Tempo restante para responder",
+    "recommendedAssumed": "A resposta recomendada será presumida se você não responder",
+    "carriesOn": "O agente segue sem resposta se você não responder"
+  },
+  "retryCard": {
+    "timeLeft": "Tempo restante até a próxima tentativa",
+    "trying": "Tentando de novo automaticamente (tentativa {{attempt}})",
+    "retryNow": "Tentar agora",
+    "stop": "Parar de tentar"
+  },
+  "waitingLine": {
+    "manyQuestions_other": "{{name}} aguarda suas respostas a {{count}} perguntas",
+    "oneQuestion": "{{name}} aguarda sua resposta",
+    "goToQuestions": "Ir para as perguntas",
+    "goToQuestion": "Ir para a pergunta"
+  },
+  "working": {
+    "ceoThinking": "O CEO está pensando…",
+    "thinking": "{{name}} está pensando…",
+    "working": "{{name}} está trabalhando…",
+    "manyWorking_other": "{{count}} agentes estão trabalhando…"
+  },
+  "handoff": {
+    "promptFrom": "Prompt do {{name}}",
+    "updateFrom": "Nova instrução do {{name}}",
+    "stopped": "Interrompido",
+    "failed": "Falhou",
+    "seeWhatWentWrong": "Ver o que deu errado",
+    "seeResult": "Ver o resultado",
+    "seeSteps": "Ver as etapas",
+    "seePrompt": "Ver o prompt",
+    "openArtifact": "Abrir {{id}}",
+    "delegation": "Delegação"
+  },
+  "delivery": {
+    "queued": "O CEO lê esta mensagem no próximo prompt.",
+    "steered": "Enviada ao prompt do CEO enquanto ele trabalhava.",
+    "delivered": "O CEO leu esta mensagem durante o turno em andamento.",
+    "cancelled": "Interrompida antes de o CEO ler."
+  },
+  "list": {
+    "loadingEarlier": "Carregando mensagens anteriores…",
+    "loadEarlier": "Carregar mensagens anteriores",
+    "scrollToBottom": "Rolar até o fim"
+  },
+  "presence": {
+    "needsAnswer": "Precisa da sua resposta",
+    "manyWorking_other": "{{count}} agentes trabalhando…",
+    "thinking": "Pensando…",
+    "working": "{{name}} trabalhando…",
+    "notificationTitle": "Precisa da sua resposta"
+  },
+  "connectionLost": "Conexão perdida"
+}

@@ -1,5 +1,6 @@
 import { SETTING_SCHEMAS } from '@agent-remote-control/protocol/settings';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { randomId } from '../../lib/random-id.js';
@@ -15,6 +16,7 @@ import { Label } from '../ui/label.js';
  * exists, the code is the same as in Settings › Network.
  */
 export function PhoneStep() {
+  const { t } = useTranslation('access');
   const { connection } = useConnection();
   const [saves, setSaves] = useState(0);
   const link = useRemoteLink(saves);
@@ -40,7 +42,7 @@ export function PhoneStep() {
     event.preventDefault();
     const parsed = SETTING_SCHEMAS.REMOTE_URL.safeParse(url);
     if (!parsed.success || parsed.data === '') {
-      setError(parsed.success ? 'Enter the address of a signaling server.' : parsed.error.issues[0]!.message);
+      setError(parsed.success ? t('firstRun.phoneStep.enterAddress') : parsed.error.issues[0]!.message);
       return;
     }
     const requestId = randomId();
@@ -61,10 +63,10 @@ export function PhoneStep() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Remote access lets you open ARC from your phone, from anywhere. Enter the address of your signaling server, turn it on and a QR code appears to scan.
+        {t('firstRun.phoneStep.intro')}
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="first-run-remote-url">Signaling server</Label>
+        <Label htmlFor="first-run-remote-url">{t('firstRun.phoneStep.server')}</Label>
         <Input
           id="first-run-remote-url"
           value={url}
@@ -75,7 +77,7 @@ export function PhoneStep() {
         />
         {error !== null && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </div>
-      <Button type="submit" className="self-start" disabled={saving}>Turn on remote access</Button>
+      <Button type="submit" className="self-start" disabled={saving}>{t('firstRun.phoneStep.turnOn')}</Button>
     </form>
   );
 }

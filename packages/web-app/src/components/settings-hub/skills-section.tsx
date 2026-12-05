@@ -1,6 +1,7 @@
 import type { SkillDetail as Skill, SkillSummary } from '@agent-remote-control/protocol/skill';
 import { BookOpenText, MessageSquarePlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -15,11 +16,12 @@ import { Button } from '../ui/button.js';
 
 import { settingsState, skillsPath } from './settings-paths.js';
 import { SettingsSectionHeader } from './settings-section-header.js';
-import { sectionById } from './settings-sections.js';
+import { sectionTexts } from './settings-sections.js';
 
 
 /** The skills the agents read on demand: the list beside the skill picked from it, asked for again on every reconnection. */
 export function SkillsSection() {
+  const { t } = useTranslation('settings');
   const { connection, status } = useConnection();
   const { startConversation } = useConversations();
   const { skillName } = useParams();
@@ -28,7 +30,7 @@ export function SkillsSection() {
   const pendingDeletes = useRef(new Map<string, string>());
   const [skills, setSkills] = useState<readonly SkillSummary[] | null>(null);
   const [details, setDetails] = useState<Readonly<Record<string, Skill | null>>>({});
-  const { label, description } = sectionById('skills');
+  const { label, description } = sectionTexts('skills');
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'skills.list') {
@@ -46,13 +48,13 @@ export function SkillsSection() {
       const name = pendingDeletes.current.get(event.requestId)!;
       pendingDeletes.current.delete(event.requestId);
       if (event.ok) {
-        toast.success(`${name} deleted`);
+        toast.success(t('skills.deleted', { name }));
         void navigate(skillsPath(), { state: settingsState(location) });
       } else {
         toast.error(event.error);
       }
     }
-  }), [connection, skillName, navigate, location]);
+  }), [connection, skillName, navigate, location, t]);
 
   const deleteSkill = (name: string) => {
     const requestId = randomId();
@@ -77,20 +79,20 @@ export function SkillsSection() {
       return (
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><BookOpenText aria-hidden /></span>
-          <p className="font-heading text-base font-medium">Pick a skill</p>
+          <p className="font-heading text-base font-medium">{t('skills.pick')}</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Skills are what the agents read on demand. Custom ones are yours: ask the CEO to create or change them.
+            {t('skills.pickHint')}
           </p>
         </div>
       );
     }
     const detail = details[skillName];
     if (detail === undefined) {
-      return <p role="status" className="p-6 text-sm text-muted-foreground">Loading…</p>;
+      return <p role="status" className="p-6 text-sm text-muted-foreground">{t('actions.loading', { ns: 'common' })}</p>;
     }
     return detail
       ? <SkillDetail key={detail.name} skill={detail} onDelete={() => deleteSkill(detail.name)} />
-      : <p className="p-6 text-sm text-muted-foreground">{`No skill is named "${skillName}".`}</p>;
+      : <p className="p-6 text-sm text-muted-foreground">{t('skills.notFound', { name: skillName })}</p>;
   };
 
   return (
@@ -100,20 +102,20 @@ export function SkillsSection() {
           title={label}
           description={description}
           action={(
-            <Button variant="outline" size="sm" title="Ask the CEO for a new skill" onClick={() => startConversation(CREATE_SKILL_PROMPT)}>
+            <Button variant="outline" size="sm" title={t('skills.askCeo')} onClick={() => startConversation(CREATE_SKILL_PROMPT)}>
               <MessageSquarePlus />
-              New skill
+              {t('skills.new')}
             </Button>
           )}
         />
       </div>
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] border-t @3xl/hub:grid-cols-[minmax(17rem,22rem)_1fr]">
-        <aside aria-label="Skills" className={cn('min-h-0 border-r', skillName && 'hidden @3xl/hub:block')}>
+        <aside aria-label={t('skills.list')} className={cn('min-h-0 border-r', skillName && 'hidden @3xl/hub:block')}>
           {skills === null
-            ? <p role="status" className="p-6 text-sm text-muted-foreground">Loading skills…</p>
+            ? <p role="status" className="p-6 text-sm text-muted-foreground">{t('skills.loading')}</p>
             : <SkillList skills={skills} />}
         </aside>
-        <section aria-label="Skill" className={cn('@container min-h-0 overflow-y-auto', !skillName && 'hidden @3xl/hub:block')}>
+        <section aria-label={t('skills.detail')} className={cn('@container min-h-0 overflow-y-auto', !skillName && 'hidden @3xl/hub:block')}>
           {renderDetail()}
         </section>
       </div>

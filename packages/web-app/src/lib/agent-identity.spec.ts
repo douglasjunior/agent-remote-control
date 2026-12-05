@@ -1,9 +1,18 @@
 import { describe, expect, it } from '@rstest/core';
 
+import { initializeI18n } from '../i18n/i18n.js';
+
 import { agentIdentity, TEAM_ROLES } from './agent-identity.js';
 
 
 describe('agentIdentity', () => {
+  it('should describe the roles in the language of the interface', () => {
+    initializeI18n('es');
+
+    expect(agentIdentity('DEVELOPER').label).toBe('Desarrollador');
+    expect(agentIdentity('SOMEONE', 'Someone').tagline).toBe('Ayuda al equipo');
+  });
+
   it('should give every team role its own mark, stage and color', () => {
     const identities = TEAM_ROLES.map(role => agentIdentity(role));
 

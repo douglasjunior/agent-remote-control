@@ -68,8 +68,8 @@ describe('ServerSettingsSection', () => {
 
     expect(screen.getByRole('heading', { name: 'General', level: 3 })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['General']);
-    expect(within(field('Language')).getByText('Default')).toBeInTheDocument();
-    expect(within(field('Language')).queryByText('USER_LANGUAGE')).not.toBeInTheDocument();
+    expect(within(field('Agent language')).getByText('Default')).toBeInTheDocument();
+    expect(within(field('Agent language')).queryByText('USER_LANGUAGE')).not.toBeInTheDocument();
 
     await openSection(user, 'Discord');
     expect(within(field('Server ID')).getByText('Environment')).toBeInTheDocument();
@@ -321,8 +321,8 @@ describe('ServerSettingsSection', () => {
   it('should show the message of a change the server refuses and keep it to try again', async () => {
     const user = userEvent.setup();
     const { connection } = openSettings();
-    await user.clear(within(field('Language')).getByRole('textbox'));
-    await user.type(within(field('Language')).getByRole('textbox'), 'Spanish');
+    await user.clear(within(field('Agent language')).getByRole('textbox'));
+    await user.type(within(field('Agent language')).getByRole('textbox'), 'Spanish');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     const { requestId } = lastSent(connection) as { requestId: string };
@@ -342,8 +342,8 @@ describe('ServerSettingsSection', () => {
   it('should keep the changes and say the save is unconfirmed when the connection closes before the answer', async () => {
     const user = userEvent.setup();
     const { connection } = openSettings();
-    await user.clear(within(field('Language')).getByRole('textbox'));
-    await user.type(within(field('Language')).getByRole('textbox'), 'Spanish');
+    await user.clear(within(field('Agent language')).getByRole('textbox'));
+    await user.type(within(field('Agent language')).getByRole('textbox'), 'Spanish');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     act(() => connection.emitStatus('connecting'));
@@ -351,7 +351,7 @@ describe('ServerSettingsSection', () => {
     act(() => connection.emitEvent({ type: 'settings', settings: SETTINGS }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('The connection closed before the server confirmed the change.');
-    expect(within(field('Language')).getByRole('textbox')).toHaveValue('Spanish');
+    expect(within(field('Agent language')).getByRole('textbox')).toHaveValue('Spanish');
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
     expect(screen.queryByText('Settings saved')).not.toBeInTheDocument();
   });

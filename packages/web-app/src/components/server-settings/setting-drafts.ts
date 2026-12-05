@@ -1,6 +1,8 @@
 import { SETTING_SCHEMAS, USER_LANGUAGE_KEY, type SettingView, userLanguageSchema } from '@agent-remote-control/protocol/settings';
 
-import { parseUnitText, type TimeUnit, timeUnitOf, toUnitText } from './setting-units.js';
+import { i18n } from '../../i18n/i18n.js';
+
+import { parseUnitText, type TimeUnit, timeUnitOf, toUnitText, unitName } from './setting-units.js';
 
 
 /** What the user changed in a field: a switch's state, a field's text, or a secret's replacement (`''` clears it). */
@@ -51,7 +53,7 @@ export function checkDraft(view: SettingView, draft: SettingDraft): Checked {
   }
   if (view.kind === 'integer') {
     const text = String(draft).trim();
-    return DIGITS.test(text) ? checkValue(view.key, Number(text)) : { ok: false, error: 'Use a whole number' };
+    return DIGITS.test(text) ? checkValue(view.key, Number(text)) : { ok: false, error: i18n.t('drafts.wholeNumber', { ns: 'settings' }) };
   }
   return checkValue(view.key, draft);
 }
@@ -59,10 +61,10 @@ export function checkDraft(view: SettingView, draft: SettingDraft): Checked {
 function checkDuration(key: string, text: string, unit: TimeUnit): Checked {
   const ms = parseUnitText(text, unit);
   if (ms === null) {
-    return { ok: false, error: `Use a number of ${unit.name}, such as 1.5` };
+    return { ok: false, error: i18n.t('drafts.durationFormat', { ns: 'settings', unit: unitName(unit) }) };
   }
   if (!Number.isSafeInteger(ms)) {
-    return { ok: false, error: `That is more ${unit.name} than can be saved` };
+    return { ok: false, error: i18n.t('drafts.durationTooLarge', { ns: 'settings', unit: unitName(unit) }) };
   }
   return checkValue(key, ms);
 }

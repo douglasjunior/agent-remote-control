@@ -1,6 +1,7 @@
 import type { SkillSummary } from '@agent-remote-control/protocol/skill';
 import { Search, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 
 import { agentIdentity } from '../../lib/agent-identity.js';
@@ -53,6 +54,7 @@ function SkillGroup({ title, hint, skills, state }: {
 
 /** Every skill, the user's own first, filtered by text and by the role that reads it. */
 export function SkillList({ skills }: { readonly skills: readonly SkillSummary[] }) {
+  const { t } = useTranslation('composer');
   const state = settingsState(useLocation());
   const [query, setQuery] = useState('');
   const [role, setRole] = useState(ALL_ROLES);
@@ -68,14 +70,14 @@ export function SkillList({ skills }: { readonly skills: readonly SkillSummary[]
       <div className="flex flex-col gap-2 border-b p-3">
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search skills" placeholder="Search skills" value={query} onChange={event => setQuery(event.target.value)} className="pl-8" />
+          <Input aria-label={t('skillList.search')} placeholder={t('skillList.search')} value={query} onChange={event => setQuery(event.target.value)} className="pl-8" />
         </div>
         <ChoiceSelect
-          label="Filter by role"
+          label={t('skillList.filterByRole')}
           size="sm"
           value={role}
           onChange={setRole}
-          choices={[{ value: ALL_ROLES, label: 'Every role' }, ...roles.map(value => ({ value, label: agentIdentity(value).label }))]}
+          choices={[{ value: ALL_ROLES, label: t('skillList.everyRole') }, ...roles.map(value => ({ value, label: agentIdentity(value).label }))]}
         />
       </div>
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
@@ -83,13 +85,13 @@ export function SkillList({ skills }: { readonly skills: readonly SkillSummary[]
           ? (
             <p className="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground">
               <Sparkles aria-hidden className="size-5" />
-              No skill matches.
+              {t('skillList.noMatch')}
             </p>
           )
           : (
             <>
-              <SkillGroup title="Custom" hint="yours to change" skills={visible.filter(skill => !skill.builtIn)} state={state} />
-              <SkillGroup title="Built-in" hint="ships with the server" skills={visible.filter(skill => skill.builtIn)} state={state} />
+              <SkillGroup title={t('skillList.custom')} hint={t('skillList.customHint')} skills={visible.filter(skill => !skill.builtIn)} state={state} />
+              <SkillGroup title={t('skillList.builtIn')} hint={t('skillList.builtInHint')} skills={visible.filter(skill => skill.builtIn)} state={state} />
             </>
           )}
       </div>

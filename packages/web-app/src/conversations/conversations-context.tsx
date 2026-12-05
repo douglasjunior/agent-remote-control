@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
 import { useConnection } from '../connection/connection-context.js';
+import { i18n } from '../i18n/i18n.js';
 import { randomId } from '../lib/random-id.js';
 
 import {
@@ -172,7 +173,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
 
   const createDraftConversation = useCallback(() => new Promise<string>((resolve, reject) => {
     if (status !== 'open') {
-      reject(new Error('Connection lost'));
+      reject(new Error(i18n.t('connectionLost', { ns: 'feed' })));
       return;
     }
     const requestId = randomId();

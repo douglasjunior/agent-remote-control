@@ -8,11 +8,11 @@ import { stubClipboard } from '../../test/clipboard.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
-import { MIXED_CONTENT_NOTICE } from './proxy-preview.js';
-import { DIRECT_NOTICE } from './tunnel-frame.js';
 import { PREVIEW_POLL_MS } from './use-preview.js';
 
 
+const DIRECT_NOTICE = 'Preview needs a direct connection. This one goes through a relay, which would slow the conversation down.';
+const MIXED_CONTENT_NOTICE = 'Preview over this connection needs the page to be opened over http, or a direct remote connection.';
 const PROXY_PORT = 5201;
 
 /** A `preview.state` with the fields a test changes; the status decides which others it needs. */

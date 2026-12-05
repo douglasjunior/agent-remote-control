@@ -1,5 +1,6 @@
 import { ChevronRight, SquareCheck } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { artifactPath } from '../../artifacts/artifact-paths.js';
@@ -17,22 +18,15 @@ import { Markdown } from './markdown.js';
 
 const RESTING_MARK: Record<HandoffStatus, AgentMarkState> = { working: 'idle', done: 'done', failed: 'failed', cancelled: 'idle' };
 
-function triggerLabel({ status, response, steps }: Handoff): string {
-  if (status === 'failed') {
-    return 'See what went wrong';
-  }
-  if (response) {
-    return 'See the result';
-  }
-  return steps.length > 0 ? 'See the steps' : 'See the prompt';
-}
 
 /** A prompt can run for pages, so it scrolls in place and leaves the steps and the result in view. */
-function HandoffPrompt({ prompt, label = 'Prompt' }: { readonly prompt: string; readonly label?: string }) {
+function HandoffPrompt({ prompt, kind = 'prompt' }: { readonly prompt: string; readonly kind?: 'prompt' | 'update' }) {
+  const { t } = useTranslation('feed');
+  const name = agentIdentity('CEO').label;
   return (
     <div className="rounded-r-lg border-l-2 border-(--c) bg-[color-mix(in_oklab,var(--c)_7%,transparent)] py-2 pr-1 pl-3">
       <p className="mb-1 text-[11.5px] font-medium tracking-[.05em] text-muted-foreground/80 uppercase">
-        {`${label} from the ${agentIdentity('CEO').label}`}
+        {kind === 'prompt' ? t('handoff.promptFrom', { name }) : t('handoff.updateFrom', { name })}
       </p>
       <div className="max-h-60 overflow-y-auto pr-2">
         <Markdown text={prompt} className="text-foreground" />
@@ -49,6 +43,7 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
   readonly onOpenChange: (open: boolean) => void;
   readonly onHover: (role: string | null) => void;
 }) {
+  const { t } = useTranslation('feed');
   const { label, color } = agentIdentity(handoff.role, handoff.roleName);
   const working = handoff.status === 'working' && running;
   const stopped = handoff.status === 'cancelled' || (handoff.status === 'working' && !running);
@@ -58,8 +53,14 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
   const time = working
     ? formatDuration(Math.max(0, now - handoff.startedAt))
     : stopped
-      ? 'Stopped'
-      : `${handoff.status === 'failed' ? 'Failed · ' : ''}${formatDuration(handoff.durationMs ?? 0)}`;
+      ? t('handoff.stopped')
+      : `${handoff.status === 'failed' ? `${t('handoff.failed')} · ` : ''}${formatDuration(handoff.durationMs ?? 0)}`;
+  let trigger = handoff.steps.length > 0 ? t('handoff.seeSteps') : t('handoff.seePrompt');
+  if (handoff.status === 'failed') {
+    trigger = t('handoff.seeWhatWentWrong');
+  } else if (handoff.response) {
+    trigger = t('handoff.seeResult');
+  }
 
   return (
     <Collapsible
@@ -78,7 +79,7 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
     >
       <div className="flex items-center">
         <CollapsibleTrigger
-          aria-label={triggerLabel(handoff)}
+          aria-label={trigger}
           className="group flex min-w-0 flex-1 items-center gap-[11px] px-[13px] py-2.5 text-left outline-none hover:bg-[color-mix(in_oklab,var(--c)_7%,transparent)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <AgentMark role={handoff.role} roleName={handoff.roleName} state={markState} size="sm" />
@@ -92,7 +93,7 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
         {handoff.artifactId && (
           <Link
             to={artifactPath(conversationId, handoff.artifactId)}
-            title={`Open ${handoff.artifactId}`}
+            title={t('handoff.openArtifact', { id: handoff.artifactId })}
             className="mr-[13px] inline-flex shrink-0 items-center gap-1 rounded-md bg-[color-mix(in_oklab,var(--c)_12%,transparent)] px-1.5 py-0.5 font-mono text-[11.5px] text-foreground outline-none hover:bg-[color-mix(in_oklab,var(--c)_20%,transparent)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <SquareCheck aria-hidden className="size-3" />
@@ -102,7 +103,7 @@ function HandoffRow({ handoff, running, open, dimmed, onOpenChange, onHover }: {
       </div>
       <CollapsibleContent className="flex flex-col gap-2.5 px-[13px] pt-0.5 pb-[13px] text-sm text-muted-foreground">
         {handoff.prompt && <HandoffPrompt prompt={handoff.prompt} />}
-        {handoff.updates.map((update, index) => <HandoffPrompt key={index} prompt={update} label="New instruction" />)}
+        {handoff.updates.map((update, index) => <HandoffPrompt key={index} prompt={update} kind="update" />)}
         {handoff.steps.length > 0 && <ActivitySteps steps={handoff.steps} />}
         {handoff.response && <Markdown text={handoff.response} className="text-foreground" />}
         {handoff.errorMessage && <p className="text-destructive">{handoff.errorMessage}</p>}
@@ -120,8 +121,9 @@ export function SquadCard({ handoffs, running, focus, expanded, onExpandedChange
   readonly onExpandedChange: (id: string, open: boolean) => void;
   readonly onHover: (role: string | null) => void;
 }) {
+  const { t } = useTranslation('feed');
   return (
-    <section aria-label="Delegation" className="flex flex-col gap-1.5">
+    <section aria-label={t('handoff.delegation')} className="flex flex-col gap-1.5">
       {handoffs.map(handoff => (
         <HandoffRow
           key={handoff.id}

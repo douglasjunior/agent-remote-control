@@ -1,5 +1,6 @@
 import { Hammer } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { IconButton } from '../icon-button.js';
 import { Label } from '../ui/label.js';
@@ -11,9 +12,6 @@ import { usePreviewOrigin } from './use-preview-origin.js';
 import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
-
-export const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_ORIGIN.';
-export const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows previews.';
 
 /**
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
@@ -29,6 +27,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   /** Hands the composer of the conversation a draft message. */
   readonly onDraft: (draft: string) => void;
 }) {
+  const { t } = useTranslation('preview');
   const host = usePreviewOrigin(active);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const [live, setLive] = useState(false);
@@ -39,24 +38,24 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   return (
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
-        <h2 className="shrink-0 font-heading text-sm font-semibold">Preview</h2>
+        <h2 className="shrink-0 font-heading text-sm font-semibold">{t('panel.title')}</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
-            Live reload
-            <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label="Live reload" />
+            {t('tunnel.liveReload')}
+            <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label={t('tunnel.liveReload')} />
           </Label>
           {running && mode === 'bundled' && (
-            <IconButton variant="ghost" size="icon-sm" label="Refresh preview" onClick={rebuild}>
+            <IconButton variant="ghost" size="icon-sm" label={t('tunnel.refresh')} onClick={rebuild}>
               <Hammer />
             </IconButton>
           )}
         </div>
       </div>
-      {host.status === 'loading' && <Loading text="Checking the server…" />}
-      {host.status === 'failed' && <Notice>{HOST_FAILED_NOTICE}</Notice>}
-      {host.status === 'ready' && host.origin === null && <Notice>{NOT_SET_UP_NOTICE}</Notice>}
-      {host.status === 'ready' && host.origin !== null && choice === null && <Notice>No app yet</Notice>}
+      {host.status === 'loading' && <Loading text={t('tunnel.checkingServer')} />}
+      {host.status === 'failed' && <Notice>{t('notices.hostFailed')}</Notice>}
+      {host.status === 'ready' && host.origin === null && <Notice>{t('notices.notSetUp')}</Notice>}
+      {host.status === 'ready' && host.origin !== null && choice === null && <Notice>{t('notices.noApp')}</Notice>}
       {host.status === 'ready' && host.origin !== null && choice !== null && (
         <>
           <PreviewBody

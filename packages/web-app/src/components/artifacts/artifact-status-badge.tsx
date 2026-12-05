@@ -2,12 +2,13 @@ import type { ArtifactStatus } from '@agent-remote-control/protocol/artifact';
 import { Snowflake } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-import { STATUS_LABELS, STATUS_TONES } from '../../artifacts/artifact-labels.js';
+import { STATUS_TONES, useArtifactLabels } from '../../artifacts/artifact-labels.js';
 import { cn } from '../../lib/utils.js';
 
 
 /** A pill tinted with the status tone, so a status reads the same in the list, on the board and in the detail. */
 export function ArtifactStatusBadge({ status, className }: { readonly status: ArtifactStatus; readonly className?: string }) {
+  const { statuses } = useArtifactLabels();
   return (
     <span
       data-status={status}
@@ -21,7 +22,7 @@ export function ArtifactStatusBadge({ status, className }: { readonly status: Ar
       {status === 'frozen'
         ? <Snowflake aria-hidden className="size-3 text-(--tone)" />
         : <span aria-hidden className="size-1.5 rounded-full bg-(--tone)" />}
-      {STATUS_LABELS[status]}
+      {statuses[status]}
     </span>
   );
 }

@@ -9,32 +9,33 @@ const member = (role: string, state: TeamMember['state']): TeamMember => ({ role
 
 describe('squadStatus', () => {
   it('should be ready when everyone is idle', () => {
-    expect(squadStatus([member('CEO', 'idle'), member('DEVELOPER', 'idle')])).toEqual({ live: false, text: 'Ready', working: 0 });
+    expect(squadStatus([member('CEO', 'idle'), member('DEVELOPER', 'idle')]))
+      .toEqual({ live: false, working: 0, waiting: false, stopped: 0, idle: 'ready' });
   });
 
   it('should tally the agents at work', () => {
     expect(squadStatus([member('CEO', 'idle'), member('DEVELOPER', 'working'), member('GIT_OPS', 'working')]))
-      .toEqual({ live: true, text: '2 working', working: 2 });
+      .toEqual({ live: true, working: 2, waiting: false, stopped: 0, idle: 'ready' });
   });
 
-  it('should tell a question for the user after the tally', () => {
+  it('should tell a question for the user', () => {
     expect(squadStatus([member('DEVELOPER', 'working'), member('PRODUCT_OWNER', 'waiting')]))
-      .toEqual({ live: true, text: '1 working · needs your answer', working: 1 });
+      .toEqual({ live: true, working: 1, waiting: true, stopped: 0, idle: 'ready' });
   });
 
-  it('should say the answer was delivered once the CEO is done', () => {
-    expect(squadStatus([member('CEO', 'done'), member('DEVELOPER', 'done')]).text).toBe('Answer delivered');
+  it('should tell the answer was delivered once the CEO is done', () => {
+    expect(squadStatus([member('CEO', 'done'), member('DEVELOPER', 'done')]).idle).toBe('delivered');
   });
 
-  it('should say something failed', () => {
-    expect(squadStatus([member('CEO', 'idle'), member('DEVELOPER', 'failed')]).text).toBe('Something failed');
+  it('should tell something failed', () => {
+    expect(squadStatus([member('CEO', 'idle'), member('DEVELOPER', 'failed')]).idle).toBe('failed');
   });
 
-  it('should say how many agents stopped, without counting as live', () => {
+  it('should count the agents that stopped, without counting as live', () => {
     const stopped = { ...member('DEVELOPER', 'idle'), interruptedWorkId: 'w' };
 
-    expect(squadStatus([member('CEO', 'idle'), stopped])).toEqual({ live: false, text: '1 stopped', working: 0 });
-    expect(squadStatus([member('CEO', 'working'), stopped]).text).toBe('1 working · 1 stopped');
+    expect(squadStatus([member('CEO', 'idle'), stopped])).toMatchObject({ live: false, stopped: 1 });
+    expect(squadStatus([member('CEO', 'working'), stopped])).toMatchObject({ live: true, working: 1, stopped: 1 });
   });
 });
 

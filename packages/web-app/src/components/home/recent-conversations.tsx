@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { conversationPath } from '../../conversations/conversation-paths.js';
@@ -14,6 +15,7 @@ const RECENT_LIMIT = 6;
  * only with `onSeeAll`.
  */
 export function RecentConversations({ onSeeAll }: { readonly onSeeAll?: () => void }) {
+  const { t } = useTranslation('access');
   const { state } = useConversations();
   const now = useNow(true);
   const recent = state.list.filter(conversation => conversation.archivedAt === undefined).slice(0, RECENT_LIMIT);
@@ -25,8 +27,8 @@ export function RecentConversations({ onSeeAll }: { readonly onSeeAll?: () => vo
   return (
     <section aria-labelledby="recent-conversations" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 id="recent-conversations" className="text-sm font-medium text-muted-foreground">Recent conversations</h3>
-        {onSeeAll && <Button variant="link" size="sm" className="h-auto p-0" onClick={onSeeAll}>See all</Button>}
+        <h3 id="recent-conversations" className="text-sm font-medium text-muted-foreground">{t('recentConversations.title')}</h3>
+        {onSeeAll && <Button variant="link" size="sm" className="h-auto p-0" onClick={onSeeAll}>{t('recentConversations.seeAll')}</Button>}
       </div>
       <ul className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
         {recent.map(conversation => (

@@ -1,5 +1,6 @@
 import type { Squad } from '@agent-remote-control/protocol/squad';
 import { Users } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 
 import { cn } from '../../lib/utils.js';
@@ -10,13 +11,14 @@ import { Badge } from '../ui/badge.js';
 
 /** Every squad by name, the default one marked, each with the roles it sets. */
 export function SquadList({ squads }: { readonly squads: readonly Squad[] }) {
+  const { t } = useTranslation('squads');
   const state = settingsState(useLocation());
 
   if (squads.length === 0) {
     return (
       <p className="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground">
         <Users aria-hidden className="size-5" />
-        No squad yet. Create one, or save the setup of a conversation as a squad from its settings.
+        {t('squadList.empty')}
       </p>
     );
   }
@@ -34,10 +36,10 @@ export function SquadList({ squads }: { readonly squads: readonly Squad[] }) {
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-[13px] font-medium">{squad.name}</span>
-              {squad.isDefault && <Badge variant="secondary">Default</Badge>}
+              {squad.isDefault && <Badge variant="secondary">{t('squadList.default')}</Badge>}
             </span>
             {squad.description && <span className="line-clamp-2 text-[12.5px] leading-snug text-muted-foreground">{squad.description}</span>}
-            <SkillRoles roles={squad.profiles.map(profile => profile.role)} label="Sets" />
+            <SkillRoles roles={squad.profiles.map(profile => profile.role)} label={t('squadList.sets')} />
           </NavLink>
         </li>
       ))}

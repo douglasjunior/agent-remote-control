@@ -1,4 +1,5 @@
 import { File, Folder, LoaderCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '../../lib/utils.js';
 
@@ -41,6 +42,7 @@ export function FileMentionPopup({ id, items, highlightedIndex, isWalking, optio
   readonly onHighlightChange: (index: number) => void;
   readonly onAccept: (item: MentionItem) => void;
 }) {
+  const { t } = useTranslation('composer');
   const renderItem = (item: MentionItem, index: number) => {
     const Icon = item.kind === 'directory' ? Folder : File;
     const highlighted = index === highlightedIndex;
@@ -73,7 +75,7 @@ export function FileMentionPopup({ id, items, highlightedIndex, isWalking, optio
 
   return (
     <div className="absolute right-0 bottom-full left-0 z-20 mb-1 flex flex-col rounded-lg border bg-popover text-popover-foreground shadow-md">
-      <ul id={id} role="listbox" aria-label="Files" className="max-h-60 overflow-y-auto p-1">
+      <ul id={id} role="listbox" aria-label={t('fileMentionPopup.files')} className="max-h-60 overflow-y-auto p-1">
         {items.map(renderItem)}
       </ul>
       <div className="flex items-center gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground">
@@ -81,7 +83,7 @@ export function FileMentionPopup({ id, items, highlightedIndex, isWalking, optio
         {isWalking && (
           <>
             <LoaderCircle aria-hidden data-testid="walking-spinner" className="size-3 animate-spin" />
-            Searching…
+            {t('fileMentionPopup.searching')}
           </>
         )}
       </div>

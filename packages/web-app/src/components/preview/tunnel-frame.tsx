@@ -1,6 +1,7 @@
 import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { PreviewBridge } from '../../preview/preview-bridge.js';
 import { Button } from '../ui/button.js';
@@ -9,7 +10,6 @@ import { Notice } from './preview-parts.js';
 import { useTunnelPreview } from './use-tunnel-preview.js';
 
 
-export const DIRECT_NOTICE = 'Preview needs a direct connection. This one goes through a relay, which would slow the conversation down.';
 const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups';
 const RELAY_SANDBOX = 'allow-scripts allow-same-origin';
 
@@ -31,6 +31,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
   readonly reloadCount?: number;
   readonly label: string;
 }) {
+  const { t } = useTranslation('preview');
   const [sessionId] = useState(() => newSessionId());
   const { state, retry } = useTunnelPreview({ project, task }, mode, true);
   const [relayReady, setRelayReady] = useState(false);
@@ -58,13 +59,13 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
   }, [state, origin]);
 
   if (state.kind === 'direct') {
-    return <Notice>{DIRECT_NOTICE}</Notice>;
+    return <Notice>{t('notices.direct')}</Notice>;
   }
   if (state.kind === 'failed') {
     return (
       <div className="m-auto flex flex-col items-center gap-3 px-6 text-center text-sm">
         <p role="alert" className="text-destructive">{state.message}</p>
-        <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
+        <Button variant="outline" size="sm" onClick={retry}>{t('actions.retry', { ns: 'common' })}</Button>
       </div>
     );
   }
@@ -72,7 +73,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
     return (
       <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-        Connecting to the host…
+        {t('tunnel.connecting')}
       </div>
     );
   }
@@ -81,7 +82,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
       <iframe
         ref={relay}
         src={`${origin}/__arc/relay.html?parent=${encodeURIComponent(location.origin)}&session=${encodeURIComponent(sessionId)}`}
-        title="Preview relay"
+        title={t('tunnel.relay')}
         sandbox={RELAY_SANDBOX}
         tabIndex={-1}
         aria-hidden
@@ -93,7 +94,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
             key={`${revision}:${reloadCount}`}
             ref={frame}
             src={`${origin}/?__arc_session=${encodeURIComponent(sessionId)}`}
-            title={`Preview of ${label}`}
+            title={t('frame.previewOf', { label })}
             sandbox={FRAME_SANDBOX}
             className="min-h-0 flex-1 bg-white"
           />
@@ -101,7 +102,7 @@ export function TunnelFrame({ origin, project, task, mode, revision, reloadCount
         : (
           <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-            Loading the preview…
+            {t('tunnel.loading')}
           </div>
         )}
     </>
