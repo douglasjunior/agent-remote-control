@@ -111,6 +111,17 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     return available;
   }
 
+  resolveCommand(agentId: string): string | null {
+    const provider = this.providers.find(candidate => candidate.agentId === agentId);
+    for (const binary of provider?.binaries ?? []) {
+      const path = this.fileSystem.resolveInPath(binary);
+      if (path) {
+        return path;
+      }
+    }
+    return null;
+  }
+
   create(agentId: string): IAgentPort {
     const provider = this.providers.find(candidate => candidate.agentId === agentId);
     if (!provider) {

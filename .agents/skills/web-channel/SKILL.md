@@ -134,10 +134,9 @@ Each area has a reference with the exact commands, events, limits and edge cases
 - **Agents**: the stateless configuration API (`agents.list`, `models.list`, `efforts.list`, `profiles.get`,
   `profiles.set`, `squads.list`, `squads.save`, `squads.delete`, `squads.apply`), the cached `quota.get` and `auth.status` queries that answer `quota.failed`/`auth.status.failed`
   (never `error`), the CLI login (`auth.login`, `auth.input`, `auth.cancel`) broadcast to every connection, and the
-  agent install (`WebAgentInstallService`): `agents.installs { refresh? }` answers the requester with
-  `agents.installs { agents }` (`refresh` reads the `PATH` and broadcasts `auth.status` again), and
-  `agents.install { agentId, update? }` broadcasts `agents.install` `installing`, then `installed` or `failed` with
-  `error`, then `agents.installs` and, after a success, `auth.status`. `agents.install` is logged by type.
+  agent detection (`WebAgentAvailabilityService`): `agents.installs { refresh? }` answers the requester with
+  `agents.installs { agents }` (`installed`, `version`, `instructionsUrl`; the CLI's path stays on the server), and
+  `refresh` reads the `PATH` and broadcasts `auth.status` again.
   The first run checks the machine (`WebRequirementsService`, answering the requester only): `requirements.get { refresh? }`
   answers `requirements { git: { ok, hint? }, installable }` (`CheckRequirementsUseCase`: `git` on the `PATH`;
   `installable` lists `xcode-clt` on macOS while git is missing), and `requirements.install { name: 'xcode-clt' }` runs

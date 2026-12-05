@@ -20,7 +20,7 @@ import { CodexAdapter } from './codex.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binaryPath: string | null = null): StubFileSystem {
+function fileSystemStub(binaryPath: string | null = '/usr/local/bin/codex'): StubFileSystem {
   const fileSystem = new StubFileSystem();
   if (binaryPath) {
     fileSystem.addBinary('codex', binaryPath);
@@ -126,12 +126,11 @@ describe('CodexAdapter', () => {
       expect(spawnCall(spawn).options.env?.CODEX_PATH).toBe('/opt/codex');
     });
 
-    it('should let the bridge use its bundled binary when codex is not in PATH', async () => {
+    it('should not start the bridge, which would run its bundled binary, when codex is not in PATH', async () => {
       const { adapter, spawn } = buildAdapter(fileSystemStub(null));
 
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CODEX_PATH).toBeUndefined();
+      await expect(adapter.connect()).rejects.toThrow('The codex agent CLI was not found in PATH (codex is not on the PATH).');
+      expect(spawn).not.toHaveBeenCalled();
     });
   });
 
@@ -316,7 +315,7 @@ describe('CodexAdapter', () => {
 
     it('should return undefined when codex is not installed', async () => {
       rs.stubEnv('CODEX_PATH', '');
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
 
       expect(await adapter.getQuota()).toBeUndefined();
       expect(spawn).not.toHaveBeenCalled();

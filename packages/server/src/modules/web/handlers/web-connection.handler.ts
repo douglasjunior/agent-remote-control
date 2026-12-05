@@ -9,7 +9,7 @@ import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
-import { WebAgentInstallService } from '../services/web-agent-install.service.js';
+import { WebAgentAvailabilityService } from '../services/web-agent-availability.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
@@ -53,7 +53,6 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'work.resume',
   'auth.login',
   'auth.cancel',
-  'agents.install',
   'requirements.install',
   'artifact.create',
   'artifact.update',
@@ -116,7 +115,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly push: WebPushService,
     private readonly projects: WebProjectsService,
     private readonly previews: WebPreviewService,
-    private readonly agentInstalls: WebAgentInstallService,
+    private readonly agentAvailability: WebAgentAvailabilityService,
     private readonly requirements: WebRequirementsService,
   ) {}
 
@@ -297,13 +296,11 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         this.agentAuth.cancel(command.agentId);
         return;
       case 'agents.installs':
-        return this.agentInstalls.list(connection, command.refresh);
+        return this.agentAvailability.list(connection, command.refresh);
       case 'requirements.get':
         return this.requirements.get(connection, command.refresh);
       case 'requirements.install':
         return this.requirements.install(connection, command.name);
-      case 'agents.install':
-        return this.agentInstalls.install(command.agentId, command.update);
       case 'models.list': {
         const models = await this.agentOptions.models(command.agentId);
         connection.send(models

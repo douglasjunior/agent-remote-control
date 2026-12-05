@@ -174,7 +174,6 @@ export const SETTING_TEXTS: Readonly<Record<string, SettingText>> = {
   DATA_DIR: { label: 'Data folder', description: 'Where the database, logs, skills and keys of this server live.' },
   ARC_ENV_FILE: { label: 'Environment file', description: 'The .env file read at start; empty reads none.' },
   ARC_TOOLCHAIN_DIR: { label: 'Bundled tools', description: 'The Node.js and Git the desktop app ships, put first on the PATH.' },
-  AGENT_TOOLS_DIR: { label: 'Agent CLIs folder', description: 'Where the agent CLIs installed from this interface live.' },
   WEB_STATIC_DIR: { label: 'Web app folder', description: 'The built web app the server serves.' },
 };
 

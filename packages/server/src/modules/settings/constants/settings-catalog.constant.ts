@@ -71,7 +71,6 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   DATA_DIR: define('DATA_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   ARC_ENV_FILE: define('ARC_ENV_FILE', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   ARC_TOOLCHAIN_DIR: define('ARC_TOOLCHAIN_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
-  AGENT_TOOLS_DIR: define('AGENT_TOOLS_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   WEB_STATIC_DIR: define('WEB_STATIC_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
 };
 

@@ -39,6 +39,7 @@ function agentFactory(create: (agentId: string) => Partial<IAgentPort> | undefin
     listAgents: () => AGENTS,
     listAvailableAgents: () => AGENTS,
     isAgentAvailable: () => true,
+    resolveCommand: agentId => `/usr/local/bin/${agentId}`,
     create: agentId => create(agentId) as IAgentPort,
   };
 }

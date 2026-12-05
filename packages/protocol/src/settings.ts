@@ -101,7 +101,6 @@ export const SETTING_SCHEMAS = {
   DATA_DIR: z.string(),
   ARC_ENV_FILE: z.string(),
   ARC_TOOLCHAIN_DIR: z.string(),
-  AGENT_TOOLS_DIR: z.string(),
   WEB_STATIC_DIR: z.string(),
 };
 

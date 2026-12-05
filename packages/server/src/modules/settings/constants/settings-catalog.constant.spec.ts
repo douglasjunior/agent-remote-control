@@ -40,10 +40,9 @@ describe('SETTINGS_CATALOG', () => {
       'DATA_DIR',
       'ARC_ENV_FILE',
       'ARC_TOOLCHAIN_DIR',
-      'AGENT_TOOLS_DIR',
       'WEB_STATIC_DIR',
     ]);
-    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].group === 'system')).toHaveLength(5);
+    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].group === 'system')).toHaveLength(4);
   });
 
   it('should keep secrets for the tokens', () => {

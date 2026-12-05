@@ -11,6 +11,8 @@ export interface IAgentPortFactory {
   listAgents(): readonly AgentProviderInfo[];
   listAvailableAgents(): readonly AgentProviderInfo[];
   isAgentAvailable(agentId: string): boolean;
+  /** The path of the agent's CLI on the `PATH`, or null when it is not installed. */
+  resolveCommand(agentId: string): string | null;
   create(agentId: string): IAgentPort;
 }
 

@@ -5,18 +5,15 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
-import { StubAgentInstaller } from '../../agent/testing/stub-agent-installer.js';
+import { StubAgentAvailability } from '../../agent/testing/stub-agent-availability.js';
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
-import { InstallAgentUseCase } from '../../agent/use-cases/install-agent.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
-import { ListAgentInstallsUseCase } from '../../agent/use-cases/list-agent-installs.use-case.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
-import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
@@ -35,7 +32,7 @@ import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
-import { WebAgentInstallService } from '../services/web-agent-install.service.js';
+import { WebAgentAvailabilityService } from '../services/web-agent-availability.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
@@ -84,8 +81,6 @@ describe('WebConnectionHandler', () => {
   const logContext = new ConversationLogContextService();
   let connection: FakeClientConnection;
   let agentAuth: StubAgentAuthPort;
-  let installer: StubAgentInstaller;
-  let agentFactory: StubAgentPortFactory;
   let settings: ReturnType<typeof createWebSettings>;
   let remoteDir: string;
   let push: ReturnType<typeof createWebPush>;
@@ -102,8 +97,6 @@ describe('WebConnectionHandler', () => {
     const conversationUploads = new WebConversationUploadsService(workspace, uploads);
     agentAuth = new StubAgentAuthPort();
     const webAgentAuth = new WebAgentAuthService(agentAuth, harness.registry);
-    installer = new StubAgentInstaller();
-    agentFactory = new StubAgentPortFactory();
     settings = createWebSettings(configuration, harness.registry);
     push = createWebPush();
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
@@ -173,10 +166,8 @@ describe('WebConnectionHandler', () => {
       push.service,
       webProjects,
       previews,
-      new WebAgentInstallService(
-        new InstallAgentUseCase(installer, agentFactory, new StubUserPath()),
-        new ListAgentInstallsUseCase(installer, agentFactory, new StubUserPath()),
-        harness.registry,
+      new WebAgentAvailabilityService(
+        new StubAgentAvailability([{ agentId: 'stub', displayName: 'Stub Agent', installed: false }]),
         webAgentAuth,
       ),
       new WebRequirementsService(
@@ -406,23 +397,11 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'No login is waiting for a code.' } }]);
     });
 
-    it('should answer agents.installs and follow agents.install on every connection, logging the install by type only', async () => {
-      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-      agentFactory.unavailableAgentIds.add('stub');
-      installer.onInstalled = agentId => agentFactory.unavailableAgentIds.delete(agentId);
-
-      connection.receive({ type: 'agents.installs' });
-      await settle();
-      connection.receive({ type: 'agents.install', agentId: 'stub' });
+    it('should answer agents.installs with the agents found on the PATH', async () => {
+      connection.receive({ type: 'agents.installs', refresh: true });
       await settle();
 
-      expect(sent()).toEqual(expect.arrayContaining([
-        { type: 'agents.installs', agents: [{ agentId: 'stub', displayName: 'Stub Agent', installed: false, method: 'package' }] },
-        { type: 'agents.install', agentId: 'stub', state: 'installing' },
-        { type: 'agents.install', agentId: 'stub', state: 'installed' },
-      ]));
-      expect(log).toHaveBeenCalledWith('[Command] agents.install');
-      log.mockRestore();
+      expect(sent()).toContainEqual({ type: 'agents.installs', agents: [{ agentId: 'stub', displayName: 'Stub Agent', installed: false }] });
     });
 
     it('should answer requirements.get, and refuse requirements.install away from macOS, logging the install by type only', async () => {

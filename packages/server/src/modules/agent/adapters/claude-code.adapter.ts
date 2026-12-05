@@ -1,11 +1,14 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
+import { resolveCmdShim } from '../utils/cmd-shim.util.js';
+import { missingCliError } from '../utils/missing-cli-error.util.js';
 
 import {
   AbstractAcpAdapter,
@@ -186,18 +189,20 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   }
 
   /**
-   * `CLAUDE_CODE_EXECUTABLE` is how the Claude Agent SDK runs the user's `claude` from `PATH`
-   * instead of the binary bundled with the SDK.
+   * `CLAUDE_CODE_EXECUTABLE` makes the Claude Agent SDK run the user's `claude`: one set in the environment, else the
+   * one on the `PATH`. Without either the agent does not start, since the SDK would run the binary of its own
+   * dependencies, which the desktop app does not ship. The SDK runs the path directly, so an npm `.cmd` shim on
+   * Windows gives way to the script it points to.
    */
   private buildClaudeEnv(cwd: string): NodeJS.ProcessEnv {
     const env = this.buildAgentEnv(cwd);
     env.SLASH_COMMAND_TOOL_CHAR_BUDGET = SKILL_LISTING_CHAR_BUDGET;
     env.CLAUDE_CODE_ARTIFACT = ARTIFACT_ENABLED;
-    delete env.CLAUDE_CODE_EXECUTABLE;
-    const claudePath = this.fileSystem.resolveInPath('claude');
-    if (claudePath) {
-      env.CLAUDE_CODE_EXECUTABLE = claudePath;
+    const claudePath = env.CLAUDE_CODE_EXECUTABLE || this.fileSystem.resolveInPath('claude');
+    if (!claudePath) {
+      throw missingCliError('claude');
     }
+    env.CLAUDE_CODE_EXECUTABLE = resolveCmdShim(claudePath, file => readFileSync(file, 'utf8'));
     return env;
   }
 }

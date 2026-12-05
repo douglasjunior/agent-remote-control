@@ -7,7 +7,7 @@ export const IUserPathPort = Symbol('IUserPathPort');
  */
 export interface IUserPathPort {
   /**
-   * Puts the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, `AGENT_TOOLS_DIR/bin`) first, then the user's current `PATH`, then
+   * Puts the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows) first, then the user's current `PATH`, then
    * the process `PATH`, each folder once. A read that fails or times out keeps the folders already there. Calls made
    * while a read runs share it.
    */

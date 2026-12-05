@@ -4,8 +4,7 @@ description: >
   Integrates AI coding agent CLIs over the Agent Client Protocol (ACP) behind the IAgentPort
   port: session lifecycle and resumption, cancellation, streaming activities, the agent factory
   and the per-CLI adapters (Antigravity, Claude Code, Copilot, Codex, Cursor, OpenCode), plus
-  the CLI login and login-state probes that authenticate them, and the installer that puts the CLIs in
-  AGENT_TOOLS_DIR. Use when implementing, extending or consuming agents, ACP subprocesses,
+  the CLI login and login-state probes that authenticate them, and the detection of the CLIs the user installed. Use when implementing, extending or consuming agents, ACP subprocesses,
   session/load, cancellation, quotas, agent login or agent install.
 ---
 
@@ -52,7 +51,7 @@ The factory exposes:
 - `isAgentAvailable(agentId: string): boolean`: whether that agent's CLI is visible in the `PATH`; `false` for an unknown ID;
 - `create(agentId: string): IAgentPort`: new agent instance, built regardless of the `PATH`; throws `Unknown agent "<id>". Available agents: ...` for an ID outside the catalog.
 
-**PATH visibility**: each catalog entry declares the binaries that identify it — `agy` → `agy`, `claude` → `claude`, `copilot` → `copilot`, `codex` → `codex`, `cursor` → `cursor-agent` or `agent` (`CURSOR_BINARIES`), `opencode` → `opencode`. Claude Code and Codex also need their CLI in the `PATH`, although they run through bundled npm bridges. An agent is available when any of its binaries is found by `IFileSystemPort.isInPath`. Availability is evaluated on every call and never cached, so installing an agent while the application runs makes it appear.
+**PATH visibility**: each catalog entry declares the binaries that identify it — `agy` → `agy`, `claude` → `claude`, `copilot` → `copilot`, `codex` → `codex`, `cursor` → `cursor-agent` or `agent` (`CURSOR_BINARIES`), `opencode` → `opencode`. Claude Code and Codex also need their CLI in the `PATH`, although they run through npm bridges: the adapters never let a bridge fall back to the binary of its own dependencies. An agent is available when any of its binaries is found by `IFileSystemPort.isInPath`. Availability is evaluated on every call and never cached, so installing an agent while the application runs makes it appear.
 
 The catalog `agentId` equals the `agentName` of the created port, and consumers compare the live port with the chosen
 agent through it.
@@ -190,34 +189,21 @@ Details per agent: [references/cli-login.md](references/cli-login.md).
 - The link, the code and the pasted text are never logged; logs carry the agent id and the outcome only.
 - `AGENT_AUTH_ENABLED=false` makes `isEnabled()` false, `listAuthInfo()` empty and `startLogin` throw.
 
-## Agent Install (`IAgentInstallerPort`)
+## Agent Detection (`IAgentAvailabilityPort`)
 
-`IAgentInstallerPort` (`ports/agent-installer.port.ts`, `NodeAgentInstallerAdapter`) installs a CLI into
-`AGENT_TOOLS_DIR` (default `DATA_DIR/agents`; the Docker image sets `/home/node/.local`), whose executables folder
-`IUserPathPort` puts first on the `PATH`. `recipe(agentId)` gives the method; `install(agentId)` never rejects and
-answers `{ ok }` or `{ ok: false, error }` with the end of the installer's output; an installer still running after
-10 minutes is stopped.
+The app installs no agent CLI and ships none: the user installs each with its vendor's instructions, and the server
+runs the one it finds on the `PATH`. `IAgentAvailabilityPort` (`ports/agent-availability.port.ts`,
+`CliAgentAvailabilityAdapter`) lists every agent of `listAgents()` with `installed`, the CLI's `path`
+(`IAgentPortFactory.resolveCommand`), its `version` (the first `x.y[.z]` that `<cli> --version` prints within 10 s,
+kept by path until a refresh) and `instructionsUrl` (`AGENT_INSTALL_INSTRUCTIONS`). `list({ refresh: true })` reads the
+`PATH` first (`IUserPathPort.refresh`, "Check again"). `testing/stub-agent-availability.ts`: `StubAgentAvailability`.
 
-| Agent | Method |
-|---|---|
-| `claude` | `bundled`: a link (a copy of `claude.exe` on Windows) to the platform binary of `@anthropic-ai/claude-agent-sdk`, resolved through `@agentclientprotocol/claude-agent-acp`; the `-musl` build when the glibc one is absent |
-| `codex` | `bundled`: a launcher (`codex`, `codex.cmd` on Windows) that runs `@openai/codex/bin/codex.js` of `@agentclientprotocol/codex-acp` with the server's Node.js |
-| `copilot`, `opencode` | `package`: `npm install --global --prefix AGENT_TOOLS_DIR` (`@github/copilot`, `opencode-ai`), through `cmd.exe` on Windows |
-| `cursor`, `agy` | `script`: the vendor's `curl … \| bash` under `bash -o pipefail`, which installs into `~/.local/bin`; `manual` on Windows, with the vendor's instructions URL |
+Docker installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`.
 
-- `InstallAgentUseCase.execute(agentId, { update })`: an installed agent is kept unless `update`; requests for one
-  agent share the install in progress; a success reads the `PATH` again (`IUserPathPort.refresh`) and fails with a
-  plain message when the command is still not found; an error thrown on the way is answered as `{ ok: false }`.
-- `ListAgentInstallsUseCase.execute({ refresh })`: every agent of `listAgents()` with `installed`, `method` and
-  `instructionsUrl`; `refresh` reads the `PATH` first ("Check again").
-- `InstallListedAgentsUseCase` installs a comma-separated list (`antigravity` names `agy`) in turn and logs a failure
-  (`agent_install_skipped`). `src/install-agents.ts` runs it on `ARC_AGENTS` and `ARC_AGENTS_UPDATE` without starting
-  the server; the Docker entrypoint calls it.
 - `CheckRequirementsUseCase.execute({ refresh })` reports whether `git` is on the `PATH` (`IFileSystemPort.isInPath`) with a
   plain hint per platform, and offers `xcode-clt` on macOS. `InstallRequirementUseCase.execute(name)` opens the macOS
   installer with `xcode-select --install` through `IProcessRunnerPort` and refuses elsewhere. The web channel serves both
   as `requirements.*`.
-- `testing/stub-agent-installer.ts`: `StubAgentInstaller` with `recipes`, `outcome`, `release` and `onInstalled`.
 
 ## Prescriptive Rules
 

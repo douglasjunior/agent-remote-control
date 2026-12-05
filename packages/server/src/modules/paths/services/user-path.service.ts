@@ -1,11 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { IUserPathSourcePort } from '../ports/user-path-source.port.js';
 import type { IUserPathPort } from '../ports/user-path.port.js';
-
-import { AgentToolsDirectoryService } from './agent-tools-directory.service.js';
 
 
 /** A missing agent CLI triggers a read at most this often. */
@@ -17,10 +14,7 @@ export class UserPathService implements IUserPathPort {
   private running?: Promise<void>;
   private lastRefresh = Number.NEGATIVE_INFINITY;
 
-  constructor(
-    @Inject(IUserPathSourcePort) private readonly source: IUserPathSourcePort,
-    private readonly agentTools: AgentToolsDirectoryService,
-  ) {}
+  constructor(@Inject(IUserPathSourcePort) private readonly source: IUserPathSourcePort) {}
 
   refresh(): Promise<void> {
     this.running ??= this.read().finally(() => {
@@ -54,17 +48,12 @@ export class UserPathService implements IUserPathPort {
   }
 
   /**
-   * The app's own tools come first, so a different `node` or `git` on the user's `PATH` never replaces them, then the
-   * agent CLIs the server installed, and `~/.local/bin`, where the vendor scripts of Cursor and Antigravity install
-   * theirs. `ARC_TOOLCHAIN_DIR` is set by the desktop app only.
+   * The app's own tools come first, so a different `node` or `git` on the user's `PATH` never replaces them.
+   * `ARC_TOOLCHAIN_DIR` is set by the desktop app only.
    */
   private pinned(): string[] {
     const toolchain = process.env.ARC_TOOLCHAIN_DIR?.trim();
-    return [
-      ...(toolchain ? [join(toolchain, 'bin'), ...(this.source.windows ? [join(toolchain, 'git', 'cmd')] : [])] : []),
-      this.agentTools.binDirectory(this.source.windows ? 'win32' : 'linux'),
-      ...(this.source.windows ? [] : [join(homedir(), '.local', 'bin')]),
-    ];
+    return toolchain ? [join(toolchain, 'bin'), ...(this.source.windows ? [join(toolchain, 'git', 'cmd')] : [])] : [];
   }
 
   private split(path: string | null | undefined, separator: string): string[] {

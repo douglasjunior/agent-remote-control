@@ -36,7 +36,7 @@ Every module that reads a setting imports `SettingsModule`.
   `WEB_ACCESS_TOKEN`, `STT_PROVIDER`, `AGENT_CLI_CREDENTIAL_STORE`, `CODEX_PATH`, `CODEX_CONFIG`,
   `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`.
 - `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the
-  `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR`, `AGENT_TOOLS_DIR` and
+  `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR` and
   `WEB_STATIC_DIR`. The page shows them read-only. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off
   sending and registering push; `PushNotifierService` and the push use cases read it on every use.
 - `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)

@@ -73,6 +73,14 @@ describe('AcpAgentPortFactoryAdapter', () => {
       ]);
     });
 
+    it('should resolve the command of an agent from the first of its binaries on the PATH', () => {
+      fileSystem.addBinary('cursor-agent', '/home/me/.local/bin/cursor-agent');
+
+      expect(factory.resolveCommand('cursor')).toBe('/home/me/.local/bin/cursor-agent');
+      expect(factory.resolveCommand('claude')).toBeNull();
+      expect(factory.resolveCommand('gpt')).toBeNull();
+    });
+
     it('should not offer an unknown agent', () => {
       expect(factory.isAgentAvailable('gpt')).toBe(false);
     });

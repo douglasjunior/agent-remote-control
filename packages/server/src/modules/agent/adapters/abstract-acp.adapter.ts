@@ -248,8 +248,9 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       );
       this.connection = connection;
     } catch (err) {
-      const error = this.missingBinaryError
-        ? this.buildMissingBinaryError(this.missingBinaryError)
+      const missingBinary = this.missingBinaryError ?? (this.isMissingBinaryError(err) ? err : null);
+      const error = missingBinary
+        ? this.buildMissingBinaryError(missingBinary)
         : this.buildTransportError(err, 'connect');
       this.releaseTransport();
       throw error;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   acpHarness,
@@ -19,7 +20,7 @@ import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binaryPath: string | null = null): StubFileSystem {
+function fileSystemStub(binaryPath: string | null = '/usr/local/bin/claude'): StubFileSystem {
   const fileSystem = new StubFileSystem();
   if (binaryPath) {
     fileSystem.addBinary('claude', binaryPath);
@@ -151,22 +152,32 @@ describe('ClaudeCodeAdapter', () => {
       expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/usr/local/bin/claude');
     });
 
-    it('should prefer the claude CLI in PATH over an executable inherited from the environment', async () => {
+    it('should keep an executable set in the environment over the claude CLI in PATH', async () => {
       process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
       const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/claude'));
 
       await adapter.connect();
 
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/usr/local/bin/claude');
+      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/custom/bin/claude');
     });
 
-    it('should let the agent use its bundled binary when claude is not in PATH', async () => {
-      process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
-      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
+    it('should hand the SDK the script an npm .cmd shim runs, since it runs the path directly', async () => {
+      const folder = mkdtempSync(join(tmpdir(), 'claude-shim-'));
+      const shim = join(folder, 'claude.cmd');
+      writeFileSync(shim, '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*');
+      const { adapter, spawn } = buildAdapter(fileSystemStub(shim));
 
       await adapter.connect();
 
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBeUndefined();
+      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe(join(folder, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js'));
+      rmSync(folder, { recursive: true, force: true });
+    });
+
+    it('should not start the agent, whose SDK would run its bundled binary, when claude is not in PATH', async () => {
+      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
+
+      await expect(adapter.connect()).rejects.toThrow('The claude agent CLI was not found in PATH (claude is not on the PATH).');
+      expect(spawn).not.toHaveBeenCalled();
     });
   });
 
