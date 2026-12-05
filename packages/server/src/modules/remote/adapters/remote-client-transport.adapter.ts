@@ -107,7 +107,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
    * from the settings page drops the browsers it let in.
    */
   restart(): Promise<void> {
-    this.restarts = this.restarts.catch(() => undefined).then(async () => {
+    this.restarts = this.restarts.then(async () => {
       this.stop();
       await this.start();
     });
