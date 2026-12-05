@@ -1,23 +1,25 @@
 import { AppToServerMessage } from '@agent-remote-control/protocol/supervisor-message';
-import { ChildProcess, fork } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 
 
 import { IServerLauncher, IServerProcess, ServerLaunch } from './server-launch.js';
 
 
-type Fork = typeof fork;
+type Spawn = typeof spawn;
 
-/** Starts the server with `child_process.fork`, which opens the IPC channel the supervisor messages travel over. */
+/**
+ * Starts the server with `child_process.spawn` and an `ipc` stdio entry, which opens the channel the supervisor messages
+ * travel over. `fork` is unavailable once the `runAsNode` fuse is off, and the server runs on the bundled Node.js anyway.
+ */
 export class ForkServerLauncher implements IServerLauncher {
   constructor(
-    private readonly forkProcess: Fork,
+    private readonly spawnProcess: Spawn,
     private readonly baseEnv: NodeJS.ProcessEnv,
     private readonly platform: NodeJS.Platform,
   ) {}
 
   launch(launch: ServerLaunch): IServerProcess {
-    const child = this.forkProcess(launch.entry, [], {
-      execPath: launch.nodePath,
+    const child = this.spawnProcess(launch.nodePath, [launch.entry], {
       env: { ...this.baseEnv, ...launch.env },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,

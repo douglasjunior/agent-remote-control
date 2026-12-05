@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
-import { execFile, fork } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -77,7 +77,7 @@ function start() {
   const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'preferences.json')));
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
   const supervisor = new ServerSupervisor({
-    launcher: new ForkServerLauncher(fork, process.env, platform),
+    launcher: new ForkServerLauncher(spawn, process.env, platform),
     launch: () => {
       const { port, projectsFolder, lanAccess } = preferences.get();
       return buildServerLaunch({

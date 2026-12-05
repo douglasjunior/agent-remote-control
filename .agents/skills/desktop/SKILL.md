@@ -41,8 +41,8 @@ of its own: the main window loads `http://127.0.0.1:<port>/`, the page the serve
 - `buildServerLaunch` is the whole configuration of the server, passed as environment variables: `ARC_ENV_FILE` empty (no
   `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `HOST` (`127.0.0.1`, or `0.0.0.0` with `lanAccess`),
   `WEB_STATIC_DIR` and, when installed, `ARC_TOOLCHAIN_DIR`. The access token is never an argument or a variable.
-- `ForkServerLauncher` calls `child_process.fork` with `execPath` the bundled Node.js, `stdio: ['ignore', 'pipe', 'pipe',
-  'ipc']`, `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
+- `ForkServerLauncher` calls `child_process.spawn` on the bundled Node.js with the server entry and `stdio: ['ignore',
+  'pipe', 'pipe', 'ipc']` (`fork` throws once the `runAsNode` fuse is off), `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
 - `ServerSupervisor` parses every message with `serverToAppMessageSchema` and drops what does not parse:
   - `ready` tells `ServerOutput` to hide the token and starts a 60 s timer; the failure count resets only when the
     timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `portInUse`,

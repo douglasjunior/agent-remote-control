@@ -66,7 +66,10 @@ removes the platform packages of the agent CLIs that the ACP bridges carry (`cla
 Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app.
 
 An unsigned build on macOS is quarantined when downloaded: remove the flag with `xattr -dr com.apple.quarantine ARC.app`
-to open it. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip looking for a certificate in the keychain.
+to open it. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip looking for a certificate in the keychain. On Apple Silicon
+the fuses invalidate the signature of the Electron binary, and macOS kills an app left without a valid one at launch
+(`Code Signature Invalid`). To run a build made on that Mac, sign it ad hoc first:
+`codesign --force --deep --sign - packages/desktop/release/mac-arm64/ARC.app`.
 
 ### Signing
 

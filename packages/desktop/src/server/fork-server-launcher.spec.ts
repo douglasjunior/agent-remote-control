@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
@@ -22,23 +22,23 @@ const launch: ServerLaunch = { entry: '/server/main.js', nodePath: '/node', env:
 
 function create(platform: NodeJS.Platform) {
   const child = new FakeChild();
-  const calls: { entry: string; args: readonly string[]; options: any }[] = [];
-  const forkProcess = ((entry: string, args: readonly string[], options: any) => {
-    calls.push({ entry, args, options });
+  const calls: { command: string; args: readonly string[]; options: any }[] = [];
+  const spawnProcess = ((command: string, args: readonly string[], options: any) => {
+    calls.push({ command, args, options });
     return child;
-  }) as unknown as typeof fork;
-  const process = new ForkServerLauncher(forkProcess, { PATH: '/bin', PORT: '1' }, platform).launch(launch);
+  }) as unknown as typeof spawn;
+  const process = new ForkServerLauncher(spawnProcess, { PATH: '/bin', PORT: '1' }, platform).launch(launch);
   return { child, calls, process };
 }
 
 describe('ForkServerLauncher', () => {
-  it('should fork the server with the bundled node, an IPC channel and the merged environment', () => {
+  it('should spawn the bundled node on the server entry with an IPC channel and the merged environment', () => {
     const { calls } = create('linux');
 
     expect(calls).toHaveLength(1);
-    expect(calls[0].entry).toBe('/server/main.js');
+    expect(calls[0].command).toBe('/node');
+    expect(calls[0].args).toEqual(['/server/main.js']);
     expect(calls[0].options).toEqual({
-      execPath: '/node',
       env: { PATH: '/bin', PORT: '4317' },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
