@@ -23,7 +23,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get<IAppLoggerPort>(IAppLoggerPort));
   app.enableShutdownHooks();
-  await app.get<IUserPathPort>(IUserPathPort, { strict: false }).refresh();
+  // Merging the user's PATH reads a login shell, which can take seconds; what needs it awaits `settled()`.
+  app.get<IUserPathPort>(IUserPathPort, { strict: false }).refresh().catch(error => logger.error(`user_path_refresh_failed: ${error instanceof Error ? error.message : String(error)}`));
   const environment = app.get(ServerEnvironmentService, { strict: false });
   const supervisor = app.get(HostSupervisorService, { strict: false });
   supervisor.bindLifecycle(() => app.close(), code => process.exit(code));

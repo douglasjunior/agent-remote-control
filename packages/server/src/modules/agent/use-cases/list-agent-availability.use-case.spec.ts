@@ -28,6 +28,7 @@ describe('ListAgentAvailabilityUseCase', () => {
       { agentId: 'cursor', displayName: 'Cursor', installed: false, instructionsUrl: AGENT_INSTALL_INSTRUCTIONS.cursor },
     ]);
     expect(userPath.refreshes).toBe(0);
+    expect(userPath.settles).toBe(1);
   });
 
   it('should read the PATH before listing on refresh', async () => {

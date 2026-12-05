@@ -230,7 +230,7 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   the arguments are constants (`['--acp', '--stdio']`, `['app-server']`, the login and probe arguments of the provider
   table). No call site passes user text as an argument to a CLI; the one command built from user text, `/shell`, runs
   `sh -c <command>` on purpose.
-- `ListAgentAvailabilityUseCase.execute({ refresh })` awaits `IUserPathPort.refresh()` first when asked, and returns
+- `ListAgentAvailabilityUseCase.execute({ refresh })` awaits `IUserPathPort.refresh()` first when asked (else `settled()`, the read still running from startup), and returns
   `{ agentId, displayName, installed, instructionsUrl }` for every agent of `listAgents()`; the path stays on the
   server. `AGENT_INSTALL_INSTRUCTIONS` (`constants/agent-install-instructions.constant.ts`) holds each vendor's install
   page by `agentId`. The web channel serves it as `agents.availability`.

@@ -12,6 +12,8 @@ import { NodeProcessRunnerAdapter } from './node-process-runner.adapter.js';
  * The runner every module starts its CLIs and commands with. `run` and `runInteractive` start their process through
  * `spawn`, so each child gets the environment of `IChildEnvironmentPort`, with `options.env` added over it, and is
  * registered with `IChildProcessRegistryPort`, which ends it with everything it started when the server shuts down.
+ * On POSIX each child leads a process group of its own (`detached`), unless it inherits the terminal, so the registry
+ * signals the group.
  */
 @Injectable()
 export class ManagedProcessRunnerAdapter extends NodeProcessRunnerAdapter {
@@ -24,8 +26,14 @@ export class ManagedProcessRunnerAdapter extends NodeProcessRunnerAdapter {
 
   override spawn(command: string, args: readonly string[], options?: ProcessSpawnOptions): ChildProcess {
     const env = this.environment.build({ cwd: options?.cwd, settings: options?.settings, defaults: options?.defaults, variables: options?.env });
-    const child = super.spawn(command, args, { ...options, env });
-    this.registry.register(child);
+    const leadsGroup = process.platform !== 'win32' && (options?.detached ?? !this.sharesTerminal(options?.stdio));
+    const child = super.spawn(command, args, { ...options, env, detached: leadsGroup });
+    this.registry.register(child, { leadsGroup });
     return child;
+  }
+
+  /** A child that reads the terminal must stay in its foreground process group, or the terminal stops it. */
+  private sharesTerminal(stdio: ProcessSpawnOptions['stdio']): boolean {
+    return stdio === 'inherit' || (Array.isArray(stdio) && stdio.includes('inherit'));
   }
 }

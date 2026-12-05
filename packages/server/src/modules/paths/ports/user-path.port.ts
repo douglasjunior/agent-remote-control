@@ -12,6 +12,8 @@ export interface IUserPathPort {
    * while a read runs share it.
    */
   refresh(): Promise<void>;
+  /** Resolves once the refresh in flight, if any, has ended; never rejects. A caller that needs the merged `PATH` and did not ask for a refresh awaits it. */
+  settled(): Promise<void>;
   /** Refreshes in the background unless a refresh ran in the last minute: an agent CLI was not found. */
   refreshStale(): void;
 }

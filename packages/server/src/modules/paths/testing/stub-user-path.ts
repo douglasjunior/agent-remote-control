@@ -12,6 +12,13 @@ export class StubUserPath implements IUserPathPort {
     return this.failure ? Promise.reject(this.failure) : Promise.resolve();
   }
 
+  settles = 0;
+
+  settled(): Promise<void> {
+    this.settles += 1;
+    return Promise.resolve();
+  }
+
   refreshStale(): void {
     this.staleRefreshes += 1;
   }

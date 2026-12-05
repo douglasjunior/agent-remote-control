@@ -35,7 +35,7 @@ microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md
   `install({ cuda? })` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model and its encoder with their
   `.part` and `.part.etag` files (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
   and setting change. `SpeechSetupService` implements it over the use cases.
-- **Finding the device without a setup.** On start (when nothing is missing and the driver changed or no device is
+- **Finding the device without a setup.** `onModuleInit` loads the device records in the background (a read that fails is logged, listeners are told once it ends) and does not hold the server's listen. On start (when nothing is missing and the driver changed or no device is
   known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress
   step, so voice messages are transcribed meanwhile. A `SpeechSetupError` from it becomes a `failed` state.
 - **`isEnabled()`** of `WhisperCppAdapter` is true only while the state is `ready`; callers then keep the audio as an

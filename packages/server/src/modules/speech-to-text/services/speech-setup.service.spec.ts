@@ -1,4 +1,5 @@
 import type { SettingKey } from '@agent-remote-control/protocol/settings';
+import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
@@ -20,6 +21,14 @@ import { SpeechSetupService } from './speech-setup.service.js';
 import { SpeechToolsLockService } from './speech-tools-lock.service.js';
 
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
 describe('SpeechSetupService', () => {
   let files: StubSpeechFiles;
   let downloader: StubSpeechDownloader;
@@ -37,7 +46,8 @@ describe('SpeechSetupService', () => {
   /** Starts the module again, as a restart does. */
   const start = async () => {
     service.onModuleDestroy();
-    await service.onModuleInit();
+    service.onModuleInit();
+    await harness.devices.load();
   };
 
   beforeEach(async () => {
@@ -78,9 +88,42 @@ describe('SpeechSetupService', () => {
       settings,
       notifier,
     );
-    await service.onModuleInit();
+    service.onModuleInit();
+    await harness.devices.load();
     changes = 0;
     service.onChange(() => changes++);
+  });
+
+  it('should return from the module init before the device records load, then tell the listeners', async () => {
+    const load = deferred<void>();
+    rs.spyOn(harness.devices, 'load').mockReturnValue(load.promise);
+    service.onModuleDestroy();
+    service.onModuleInit();
+    const before = changes;
+
+    load.resolve();
+
+    await rs.waitFor(() => expect(changes).toBeGreaterThan(before));
+  });
+
+  it('should log device records that cannot be read and leave the server running', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    rs.spyOn(harness.devices, 'load').mockRejectedValue(new Error('locked'));
+    const refresh = rs.spyOn(harness.devices, 'needsWarmUp');
+
+    service.onModuleInit();
+
+    await rs.waitFor(() => expect(warn).toHaveBeenCalledWith('speech_devices_unreadable: locked'));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('should log a device read that fails without an Error', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    rs.spyOn(harness.devices, 'load').mockRejectedValue('locked');
+
+    service.onModuleInit();
+
+    await rs.waitFor(() => expect(warn).toHaveBeenCalledWith('speech_devices_unreadable: locked'));
   });
 
   it('should report the parts to download and their total while speech recognition is missing', () => {

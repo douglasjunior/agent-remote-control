@@ -52,7 +52,7 @@ catalog key, and never hand `process.env` to `spawn` or `execFile`.
 
 `IChildProcessRegistryPort` (`ChildProcessRegistryService`) tracks every child until it emits `close`:
 
-- `register(child, { leadsGroup? })`: a child spawned `detached` on POSIX leads its process group (`leadsGroup: true`).
+- `register(child, { leadsGroup? })`: a child spawned `detached` on POSIX leads its process group (`leadsGroup: true`). `ManagedProcessRunnerAdapter.spawn` starts every child detached on POSIX and registers it as a group leader, except one that inherits the terminal (`runInteractive`: a detached child leaves the terminal's foreground group and is stopped when it reads it); `options.detached` overrides. `NodeProcessRunnerAdapter` forwards `detached` off Windows only.
 - `terminate(child)` ends the child and its whole tree and resolves once it closed: the descendants are read from
   `ps -A -o pid=,ppid=` before the first signal, `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each
   descendant, and after the 3 s grace period `SIGKILL` goes to the same set plus the descendants that appeared since.

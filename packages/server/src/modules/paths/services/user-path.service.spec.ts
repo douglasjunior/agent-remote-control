@@ -6,6 +6,14 @@ import { StubUserPathSource } from '../testing/stub-user-path.js';
 import { UserPathService } from './user-path.service.js';
 
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
 describe('UserPathService', () => {
   const create = (source: StubUserPathSource) => new UserPathService(source);
 
@@ -19,6 +27,30 @@ describe('UserPathService', () => {
     rs.unstubAllEnvs();
     rs.restoreAllMocks();
     rs.useRealTimers();
+  });
+
+  it('should settle once the refresh in flight ends, and at once when none runs, even after a failed read', async () => {
+    rs.stubEnv('PATH', '/usr/bin');
+    const source = new StubUserPathSource(['/opt/bin']);
+    const release = deferred<void>();
+    source.release = release.promise;
+    const service = create(source);
+    await service.settled();
+
+    void service.refresh();
+    let settled = false;
+    const waiting = service.settled().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    release.resolve();
+    await waiting;
+
+    expect(process.env.PATH).toContain('/opt/bin');
+    source.read = () => Promise.reject(new Error('shell gone'));
+    void service.refresh().catch(() => undefined);
+    await expect(service.settled()).resolves.toBeUndefined();
   });
 
   it('should put the pinned folders first, then the user\'s PATH, then the process PATH, each folder once', async () => {

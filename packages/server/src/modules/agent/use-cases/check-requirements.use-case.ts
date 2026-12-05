@@ -12,7 +12,7 @@ const GIT_HINTS: Readonly<Partial<Record<NodeJS.Platform, string>>> = {
 
 const GIT_HINT_DEFAULT = 'Install git with your system package manager, then check again.';
 
-/** What the server needs from the machine: `git`, which the projects and the task folders run. `refresh` reads the user's `PATH` first. */
+/** What the server needs from the machine: `git`, which the projects and the task folders run. `refresh` reads the user's `PATH` again first; otherwise a read still running from startup is awaited. */
 @Injectable()
 export class CheckRequirementsUseCase {
   platform: NodeJS.Platform = process.platform;
@@ -23,9 +23,7 @@ export class CheckRequirementsUseCase {
   ) {}
 
   async execute({ refresh = false }: { readonly refresh?: boolean } = {}): Promise<RequirementsReport> {
-    if (refresh) {
-      await this.userPath.refresh();
-    }
+    await (refresh ? this.userPath.refresh() : this.userPath.settled());
     if (this.fileSystem.isInPath('git')) {
       return { git: { ok: true }, installable: [] };
     }

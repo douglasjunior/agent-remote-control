@@ -24,6 +24,10 @@ export class UserPathService implements IUserPathPort {
     return this.running;
   }
 
+  async settled(): Promise<void> {
+    await this.running?.catch(() => undefined);
+  }
+
   refreshStale(): void {
     if (Date.now() - this.lastRefresh >= STALE_AFTER_MS) {
       void this.refresh();

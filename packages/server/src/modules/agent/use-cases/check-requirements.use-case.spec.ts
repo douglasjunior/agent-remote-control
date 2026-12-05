@@ -20,6 +20,7 @@ describe('CheckRequirementsUseCase', () => {
 
     expect(await useCase.execute()).toEqual({ git: { ok: true }, installable: [] });
     expect(userPath.refreshes).toBe(0);
+    expect(userPath.settles).toBe(1);
   });
 
   it('should offer the Xcode Command Line Tools on macOS when git is missing', async () => {

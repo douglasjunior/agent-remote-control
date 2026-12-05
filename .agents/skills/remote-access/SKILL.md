@@ -143,7 +143,7 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   announced at once). Identical URLs are never announced twice in a row, new ones are. A change of `REMOTE_ENABLED`
   (`ISettingsChangeNotifierPort`) restarts it live: it stops the signaling client, ends every remote
   session and its peer, so turning remote access off drops the browsers it let in, and starts again with the settings
-  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. On `session.request` it
+  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. A failure to open remote access (an unreadable identity, say) is logged as `Remote access off: <reason>`, announces no remote link and leaves the server running; the next change of `REMOTE_ENABLED` tries again. On `session.request` it
   checks the proof with `timingSafeEqual` before spending anything: a valid one is `host.accept`, a wrong one
   `host.reject`, after which requests get `host.close` unchecked for 1 s, doubled per rejection in a row up to 30 s. The
   backoff counts per `source`, so whoever guesses never locks out other addresses; the host remembers the 1 024 sources

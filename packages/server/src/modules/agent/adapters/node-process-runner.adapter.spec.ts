@@ -105,6 +105,20 @@ describe('NodeProcessRunnerAdapter', () => {
       });
     });
 
+    it('should start the child as a process group leader when asked, outside Windows', () => {
+      new NodeProcessRunnerAdapter().spawn('claude', [], { detached: true });
+
+      expect(spawnMock).toHaveBeenCalledWith('claude', [], expect.objectContaining({ detached: true }));
+    });
+
+    it('should not detach on Windows, where the child has no process group to lead', () => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+
+      new NodeProcessRunnerAdapter().spawn('claude.cmd', [], { detached: true });
+
+      expect(crossSpawnMock.mock.calls[0]![2]).not.toHaveProperty('detached');
+    });
+
     it('should tolerate omitted options', () => {
       const adapter = new NodeProcessRunnerAdapter();
 

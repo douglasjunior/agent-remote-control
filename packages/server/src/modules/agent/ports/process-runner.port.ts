@@ -17,6 +17,8 @@ export type ProcessSpawnOptions = {
   /** Settings of the catalog the child reads from its environment. */
   readonly settings?: readonly SettingKey[];
   readonly signal?: AbortSignal;
+  /** The child leads a process group of its own, so a signal to the group reaches everything it starts. POSIX only: Windows ignores it. */
+  readonly detached?: boolean;
 };
 
 export interface IProcessRunnerPort {

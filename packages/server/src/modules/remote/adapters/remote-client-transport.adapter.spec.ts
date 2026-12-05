@@ -140,6 +140,18 @@ describe('RemoteClientTransportAdapter', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('Remote access off: the access token must hold at least 32 characters'));
   });
 
+  it('should boot with remote access off and no remote link when it cannot open', async () => {
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    rs.spyOn(identity, 'identity').mockRejectedValueOnce('unreadable');
+    const idle = new FakeSignalingClient();
+
+    await expect(create(idle).onApplicationBootstrap()).resolves.toBeUndefined();
+
+    expect(idle.options).toBeUndefined();
+    expect(error).toHaveBeenCalledWith('Remote access off: unreadable');
+    expect(presenter.presented.at(-1)?.remoteLink).toBeNull();
+  });
+
   describe('when its settings change', () => {
     it('should end the remote connections and stay off once turned off', async () => {
       const peer = negotiate();
@@ -163,15 +175,23 @@ describe('RemoteClientTransportAdapter', () => {
       expect(presenter.presented).toHaveLength(2);
     });
 
-    it('should run two restarts one after the other, and the next one after a restart that failed', async () => {
-      const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-      rs.spyOn(identity, 'identity').mockRejectedValueOnce(new Error('disk gone'));
-
-      await expect(transport.restart()).rejects.toThrow('disk gone');
+    it('should run two restarts one after the other', async () => {
       await Promise.all([transport.restart(), transport.restart()]);
 
       expect(signaling.starts).toBe(3);
-      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('should keep restarting after a restart that failed to open remote access', async () => {
+      const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      rs.spyOn(identity, 'identity').mockRejectedValueOnce(new Error('disk gone'));
+
+      await transport.restart();
+      expect(error).toHaveBeenCalledWith('Remote access off: disk gone');
+      expect(presenter.presented.at(-1)?.remoteLink).toBeNull();
+
+      await transport.restart();
+      expect(signaling.starts).toBe(2);
+      expect(presenter.presented.at(-1)?.remoteLink).toContain('localhost');
     });
 
     it('should stop listening once destroyed', async () => {

@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 
+
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
+import { ManagedProcessRunnerAdapter } from '../agent/adapters/managed-process-runner.adapter.js';
 
 import { ChildProcessesModule } from './child-processes.module.js';
 import { IChildEnvironmentPort } from './ports/child-environment.port.js';
@@ -53,6 +55,27 @@ describe('ChildProcessesModule', () => {
     });
     expect(isAlive(child.pid!)).toBe(true);
     expect(isAlive(grandchild)).toBe(true);
+
+    await module.close();
+
+    expect(isAlive(child.pid!)).toBe(false);
+    expect(isAlive(grandchild)).toBe(false);
+  });
+
+  (process.platform === 'win32' ? it.skip : it)('should end a child the managed runner started as a group leader, with what it started, when the application closes', async () => {
+    const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
+    await module.init();
+    const runner = new ManagedProcessRunnerAdapter(module.get(IChildEnvironmentPort), module.get(IChildProcessRegistryPort));
+    const child = runner.spawn(process.execPath, ['-e', PARENT], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const grandchild = await new Promise<number>((resolve) => {
+      child.stdout!.on('data', (chunk: Buffer) => {
+        const match = /grandchild=(\d+)/.exec(chunk.toString('utf8'));
+        if (match) {
+          resolve(Number(match[1]));
+        }
+      });
+    });
+    expect(process.kill(-child.pid!, 0)).toBe(true);
 
     await module.close();
 

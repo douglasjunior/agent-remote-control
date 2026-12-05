@@ -37,8 +37,8 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
     @Inject(ISettingsChangeNotifierPort) private readonly notifier: ISettingsChangeNotifierPort,
   ) {}
 
-  /** Reads the device records, then looks in the background for the device when the driver changed or none was found yet. */
-  async onModuleInit(): Promise<void> {
+  /** Reads the device records and then looks for the device when the driver changed or none was found yet, in the background. */
+  onModuleInit(): void {
     this.stops.push(
       this.installation.onChange(() => this.notify()),
       this.devices.onChange(() => this.notify()),
@@ -52,8 +52,18 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
         }
       }),
     );
-    await this.devices.load();
-    void this.refreshDevice(false);
+    void this.loadDevices();
+  }
+
+  private async loadDevices(): Promise<void> {
+    try {
+      await this.devices.load();
+    } catch (error) {
+      this.logger.warn(`speech_devices_unreadable: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    this.notify();
+    await this.refreshDevice(false);
   }
 
   onModuleDestroy(): void {

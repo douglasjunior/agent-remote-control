@@ -85,7 +85,7 @@ terminal banner is written again when the link arrives after it.
   stdin closed, the last `PATH=` line, `SIGKILL` after 5 s) or `WindowsRegistryPathSourceAdapter` (PowerShell printing
   the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables). A failed read
   keeps the folders already there; simultaneous calls share one read.
-- `main.ts` refreshes the `PATH` before listening. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
+- `main.ts` starts the `PATH` refresh before listening without awaiting it (a failure is logged); `settled()` resolves once the read in flight ends, and `ListAgentAvailabilityUseCase` and `CheckRequirementsUseCase` await it when they were not asked to refresh. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
   for a missing agent, which reads again in the background at most once a minute, and `ListAgentAvailabilityUseCase`
   awaits `refresh()` on "Check again" in Settings › Agents.
 

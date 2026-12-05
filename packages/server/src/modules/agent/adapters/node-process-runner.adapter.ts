@@ -26,6 +26,7 @@ export class NodeProcessRunnerAdapter implements IProcessRunnerPort {
       stdio: options?.stdio,
       env: options?.env,
       signal: options?.signal,
+      ...(options?.detached && process.platform !== 'win32' ? { detached: true } : {}),
     });
   }
 
