@@ -52,7 +52,7 @@ describe('ProjectsFolder', () => {
   });
 
   it('should refuse a relative path', async () => {
-    expect((await create('linux', '/h').folder.check('projects')).problem).toMatch(/full path/);
+    expect((await create('linux', '/h').folder.check('projects')).problem).toBe('notAbsolute');
   });
 
   it.each([
@@ -66,15 +66,15 @@ describe('ProjectsFolder', () => {
   ] as const)('should refuse the system folder %s %s', async (platform, path) => {
     const { folder, fileSystem } = create(platform, '/h');
 
-    expect((await folder.check(path)).problem).toMatch(/system folder/);
+    expect((await folder.check(path)).problem).toBe('systemFolder');
     expect(fileSystem.ensured).toEqual([]);
   });
 
   it('should refuse the folders of the app itself and what is inside them', async () => {
     const { folder } = create('linux', '/home/ana', ['/opt/ARC/resources', '/home/ana/.config/ARC']);
 
-    expect((await folder.check('/home/ana/.config/ARC')).problem).toMatch(/belongs to ARC/);
-    expect((await folder.check('/opt/ARC/resources/projects')).problem).toMatch(/belongs to ARC/);
+    expect((await folder.check('/home/ana/.config/ARC')).problem).toBe('insideApp');
+    expect((await folder.check('/opt/ARC/resources/projects')).problem).toBe('insideApp');
     expect(await folder.check('/home/ana/.config/ARC-projects')).toEqual({});
   });
 
@@ -82,7 +82,7 @@ describe('ProjectsFolder', () => {
     const { folder, fileSystem } = create('linux', '/home/ana');
     fileSystem.failure = failure;
 
-    expect((await folder.check('/home/ana/p')).problem).toMatch(/cannot write/);
+    expect((await folder.check('/home/ana/p')).problem).toBe('notWritable');
   });
 
   it.each([
@@ -91,13 +91,13 @@ describe('ProjectsFolder', () => {
     ['linux', '/home/ana/Dropbox/p'],
     ['linux', '/home/ana/Google Drive/p'],
   ] as const)('should warn about a cloud-synced folder %s %s', async (platform, path) => {
-    expect((await create(platform, '/h').folder.check(path)).warning).toMatch(/synced to the cloud/);
+    expect((await create(platform, '/h').folder.check(path)).warning).toBe('cloudSynced');
   });
 
   it('should warn about a long path on Windows only', async () => {
     const long = `C:\\Users\\Ana\\${'a'.repeat(60)}`;
 
-    expect((await create('win32', 'C:\\Users\\Ana').folder.check(long)).warning).toMatch(/long/);
+    expect((await create('win32', 'C:\\Users\\Ana').folder.check(long)).warning).toBe('longPath');
     expect(await create('linux', '/h').folder.check(`/${'a'.repeat(70)}`)).toEqual({});
   });
 });

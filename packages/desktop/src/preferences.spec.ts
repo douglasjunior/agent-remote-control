@@ -41,4 +41,9 @@ describe('Preferences', () => {
     expect(JSON.parse(file.writes[0])).toEqual(expected);
     expect(new Preferences(file).get().projectsFolder).toBe('/projects');
   });
+
+  it('should keep the language the person chose and drop one the app is not translated into', () => {
+    expect(new Preferences(new MemoryFile('{"language":"pt"}')).get().language).toBe('pt');
+    expect(new Preferences(new MemoryFile('{"language":"fr","projectsFolder":"/p"}')).get()).toMatchObject({ projectsFolder: '/p', language: undefined });
+  });
 });

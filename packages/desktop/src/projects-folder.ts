@@ -1,3 +1,4 @@
+import type { DesktopFolderProblem, DesktopFolderWarning } from '@agent-remote-control/protocol/desktop-api';
 import { posix, win32 } from 'node:path';
 
 
@@ -10,10 +11,10 @@ export interface IFolderFileSystem {
 }
 
 export type FolderCheck = {
-  /** Why the folder cannot be used, in plain words. */
-  problem?: string;
+  /** Why the folder cannot be used. */
+  problem?: DesktopFolderProblem;
   /** What the person should know before using the folder anyway. */
-  warning?: string;
+  warning?: DesktopFolderWarning;
 };
 
 export type ProjectsFolderContext = {
@@ -51,20 +52,20 @@ export class ProjectsFolder {
 
   async check(folder: string): Promise<FolderCheck> {
     if (!this.path.isAbsolute(folder)) {
-      return { problem: 'Choose a folder by its full path.' };
+      return { problem: 'notAbsolute' };
     }
     const resolved = this.path.resolve(folder);
     if (this.isRoot(resolved) || this.isSystemFolder(resolved)) {
-      return { problem: 'This is a system folder. Choose a folder of your own, such as one inside your home folder.' };
+      return { problem: 'systemFolder' };
     }
     if (this.context.appFolders.some(appFolder => this.isInside(appFolder, resolved))) {
-      return { problem: 'This folder belongs to ARC itself and can be replaced when ARC updates. Choose another one.' };
+      return { problem: 'insideApp' };
     }
     try {
       await this.context.fileSystem.ensure(resolved);
       await this.context.fileSystem.assertWritable(resolved);
     } catch {
-      return { problem: 'ARC cannot write in this folder. Choose another one.' };
+      return { problem: 'notWritable' };
     }
     return this.warningFor(resolved);
   }
@@ -72,10 +73,10 @@ export class ProjectsFolder {
   private warningFor(folder: string): FolderCheck {
     const normalized = `${folder.replaceAll('\\', '/')}/`;
     if (CLOUD_FOLDER_PATTERNS.some(pattern => pattern.test(normalized))) {
-      return { warning: 'This folder looks synced to the cloud. Syncing node_modules and git worktrees is slow and can corrupt them.' };
+      return { warning: 'cloudSynced' };
     }
     if (this.context.platform === 'win32' && folder.length > WINDOWS_PATH_WARNING_LENGTH) {
-      return { warning: 'This path is long, and task folders nest deep under it. Windows may refuse some of them.' };
+      return { warning: 'longPath' };
     }
     return {};
   }

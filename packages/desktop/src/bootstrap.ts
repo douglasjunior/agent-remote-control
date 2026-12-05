@@ -1,3 +1,5 @@
+import type { DesktopFolderProblem, DesktopFolderWarning } from '@agent-remote-control/protocol/desktop-api';
+
 import type { DesktopBridge } from './desktop-bridge.js';
 import { Notifications } from './notifications.js';
 import { Preferences } from './preferences.js';
@@ -11,8 +13,8 @@ import { MainWindow } from './windows/main-window.js';
 export interface IDesktopDialogs {
   pickDirectory(defaultPath: string): Promise<string | undefined>;
   /** Whether the person uses the folder anyway. */
-  confirmWarning(warning: string): Promise<boolean>;
-  showProblem(problem: string): Promise<void>;
+  confirmWarning(warning: DesktopFolderWarning): Promise<boolean>;
+  showProblem(problem: DesktopFolderProblem): Promise<void>;
   /** Says the old projects stay where they are; true when the person asks to open the old folder. */
   announceFolderChange(oldFolder: string): Promise<boolean>;
 }
@@ -144,17 +146,17 @@ export class Bootstrap {
   private async askForFolder(): Promise<void> {
     const { dialogs, folders, startup } = this.deps;
     const suggested = folders.suggested();
-    let message: string | undefined;
+    let problem: DesktopFolderProblem | undefined;
     for (;;) {
-      const action = await startup.ask({ kind: 'choose-folder', suggested, message });
-      message = undefined;
+      const action = await startup.ask({ kind: 'choose-folder', suggested, problem });
+      problem = undefined;
       const candidate = action === 'choose-folder' ? await dialogs.pickDirectory(suggested) : suggested;
       if (!candidate) {
         continue;
       }
       const check = await folders.check(candidate);
       if (check.problem) {
-        message = check.problem;
+        problem = check.problem;
       } else if (!check.warning || await dialogs.confirmWarning(check.warning)) {
         this.useProjectsFolder(candidate);
         return;
@@ -172,7 +174,7 @@ export class Bootstrap {
       case 'stopping':
         this.deps.log('Server restarting');
         this.deps.bridge.setAddress(null);
-        await this.deps.startup.show({ kind: 'starting', note: 'Restarting…' });
+        await this.deps.startup.show({ kind: 'starting', note: 'restarting' });
         return;
       case 'down':
         return this.handleDown();
@@ -203,7 +205,7 @@ export class Bootstrap {
     this.deps.log('Server stopped unexpectedly');
     this.deps.bridge.setAddress(null);
     await this.pickPort();
-    await this.deps.startup.show({ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' });
+    await this.deps.startup.show({ kind: 'starting', note: 'stopped' });
   }
 
   private async handleFailed(): Promise<void> {

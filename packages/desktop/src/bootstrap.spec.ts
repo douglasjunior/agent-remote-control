@@ -184,7 +184,7 @@ describe('Bootstrap startup', () => {
 
     await bootstrap.run();
 
-    expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', message: undefined });
+    expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', problem: undefined });
     expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', lanAccess: false, prereleases: false, startAtLogin: false, trayNoticeShown: false });
     expect(calls).toEqual(['start']);
   });
@@ -218,7 +218,7 @@ describe('Bootstrap startup', () => {
 
     await bootstrap.run();
 
-    expect(states[1]).toMatchObject({ kind: 'choose-folder', message: expect.stringContaining('system folder') });
+    expect(states[1]).toMatchObject({ kind: 'choose-folder', problem: 'systemFolder' });
     expect(prefs.get().projectsFolder).toBe('/home/ana/ARC Projects');
   });
 
@@ -305,7 +305,7 @@ describe('Bootstrap server events', () => {
 
   it('should hand a notify message to the notifications', async () => {
     const { emit, notified } = create();
-    const message = { type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' } as const;
+    const message = { type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c1' } as const;
 
     await emit(message);
 
@@ -329,7 +329,7 @@ describe('Bootstrap server events', () => {
 
     expect(addresses.at(-1)).toBeNull();
     expect(picks()).toBe(1);
-    expect(states).toEqual([{ kind: 'starting', note: 'ARC stopped unexpectedly. Restarting…' }]);
+    expect(states).toEqual([{ kind: 'starting', note: 'stopped' }]);
     await emit({ ...READY, port: 4500 });
     expect(addresses.at(-1)).toEqual({ url: 'ws://127.0.0.1:4500', token: 'tok' });
   });
@@ -429,7 +429,7 @@ describe('Bootstrap window and tray actions', () => {
     await emit({ type: 'stopping' });
 
     expect(addresses.at(-1)).toBeNull();
-    expect(states).toEqual([{ kind: 'starting', note: 'Restarting…' }]);
+    expect(states).toEqual([{ kind: 'starting', note: 'restarting' }]);
     expect(picks()).toBe(0);
   });
 

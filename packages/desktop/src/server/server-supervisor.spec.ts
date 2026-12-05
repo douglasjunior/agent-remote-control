@@ -56,7 +56,7 @@ describe('ServerSupervisor', () => {
 
   it.each([
     [{ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' }],
-    [{ type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' }],
+    [{ type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c1' }],
   ])('should pass %j on to the app', (message) => {
     const { launcher, supervisor, events } = create();
     supervisor.start();

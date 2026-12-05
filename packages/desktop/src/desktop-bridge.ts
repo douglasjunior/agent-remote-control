@@ -7,6 +7,7 @@ import {
   type DesktopStartupState,
   type DesktopUpdateState,
 } from '@agent-remote-control/protocol/desktop-api';
+import { isSupportedLanguage, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 
 import { originOf } from './windows/origin.js';
 
@@ -33,6 +34,10 @@ export type DesktopBridgeDependencies = {
   send(channel: string, payload: unknown): void;
   restartToUpdate(): void;
   openExternal(url: string): void;
+  /** The language the person chose, or `null` while the system's language applies. */
+  language(): UiLanguage | null;
+  /** Saves the language the person chose in the interface. */
+  setLanguage(language: UiLanguage): void;
 };
 
 /**
@@ -67,7 +72,9 @@ export class DesktopBridge {
 
   /** What a renderer reads when it starts; `null` for a page that is not the renderer. */
   init(sender: DesktopSender): DesktopInit | null {
-    return this.trusts(sender) ? { version: this.deps.version, address: this.address, update: this.update, startup: this.startup } : null;
+    return this.trusts(sender)
+      ? { version: this.deps.version, address: this.address, update: this.update, startup: this.startup, language: this.deps.language() }
+      : null;
   }
 
   restartToUpdate(sender: DesktopSender): void {
@@ -95,6 +102,13 @@ export class DesktopBridge {
       return null;
     }
     return await this.deps.chooseFolder(typeof startAt === 'string' ? startAt : '') ?? null;
+  }
+
+  /** Keeps the language the person chose in the interface; anything but a supported language is dropped. */
+  setLanguage(sender: DesktopSender, language: unknown): void {
+    if (this.trusts(sender) && isSupportedLanguage(typeof language === 'string' ? language : null)) {
+      this.deps.setLanguage(language as UiLanguage);
+    }
   }
 
   connected(sender: DesktopSender): void {

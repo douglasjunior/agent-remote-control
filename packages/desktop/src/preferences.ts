@@ -1,3 +1,4 @@
+import { SUPPORTED_LANGUAGES } from '@agent-remote-control/protocol/ui-language';
 import { z } from 'zod';
 
 
@@ -10,6 +11,8 @@ const preferencesSchema = z.object({
   startAtLogin: z.boolean().default(false),
   /** Whether the notice that closing the window leaves ARC in the tray was shown (Linux). */
   trayNoticeShown: z.boolean().default(false),
+  /** The language the person chose for the interface; absent while the system's language applies. */
+  language: z.enum(SUPPORTED_LANGUAGES).optional().catch(undefined),
 });
 
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;

@@ -1,3 +1,4 @@
+import type { Translate } from './i18n/translator.js';
 import type { Preferences } from './preferences.js';
 
 
@@ -7,6 +8,7 @@ export type TrayNoticeDependencies = {
   /** Whether the app is quitting, which closes its windows too. */
   isQuitting(): boolean;
   show(title: string, body: string): void;
+  translate: Translate;
 };
 
 /**
@@ -17,11 +19,11 @@ export class TrayNotice {
   constructor(private readonly deps: TrayNoticeDependencies) {}
 
   windowClosed(): void {
-    const { platform, preferences, isQuitting, show } = this.deps;
+    const { platform, preferences, isQuitting, show, translate } = this.deps;
     if (platform !== 'linux' || isQuitting() || preferences.get().trayNoticeShown) {
       return;
     }
     preferences.update({ trayNoticeShown: true });
-    show('ARC is still running', 'Closing the window keeps ARC running in the tray. Quit it from the tray icon.');
+    show(translate('trayNotice.title'), translate('trayNotice.body'));
   }
 }

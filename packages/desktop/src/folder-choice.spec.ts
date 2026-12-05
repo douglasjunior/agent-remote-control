@@ -1,8 +1,10 @@
+import type { DesktopFolderProblem, DesktopFolderWarning } from '@agent-remote-control/protocol/desktop-api';
+
 import { FolderChoice } from './folder-choice.js';
 
 
-function create(picks: (string | undefined)[], checks: Record<string, { problem?: string; warning?: string }>, confirmations: boolean[] = []) {
-  const problems: string[] = [];
+function create(picks: (string | undefined)[], checks: Record<string, { problem?: DesktopFolderProblem; warning?: DesktopFolderWarning }>, confirmations: boolean[] = []) {
+  const problems: DesktopFolderProblem[] = [];
   const startedAt: string[] = [];
   const choice = new FolderChoice({
     folders: { check: async path => checks[path] ?? {} },
@@ -35,14 +37,14 @@ describe('FolderChoice', () => {
   });
 
   it('should explain a folder that cannot be used and open the dialog again', async () => {
-    const { choice, problems } = create(['/Applications', '/home/ana/Work'], { '/Applications': { problem: 'System folder.' } });
+    const { choice, problems } = create(['/Applications', '/home/ana/Work'], { '/Applications': { problem: 'systemFolder' } });
 
     await expect(choice.choose('/p')).resolves.toBe('/home/ana/Work');
-    expect(problems).toEqual(['System folder.']);
+    expect(problems).toEqual(['systemFolder']);
   });
 
   it('should use a folder with a warning only when the person agrees', async () => {
-    const warned = { '/d/p': { warning: 'Synced.' }, '/d/q': { warning: 'Synced.' } };
+    const warned = { '/d/p': { warning: 'cloudSynced' as const }, '/d/q': { warning: 'cloudSynced' as const } };
     const { choice } = create(['/d/p', '/d/q'], warned, [false, true]);
 
     await expect(choice.choose('/p')).resolves.toBe('/d/q');

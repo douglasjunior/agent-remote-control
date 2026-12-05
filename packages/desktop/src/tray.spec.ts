@@ -1,7 +1,8 @@
+import { Translator } from './i18n/translator.js';
 import { createTray, ITray, TrayMenuItem, trayIconFile } from './tray.js';
 
 
-function create(startAtLogin = false) {
+function create(startAtLogin = false, translator = new Translator('en')) {
   const calls: string[] = [];
   let menu: TrayMenuItem[] = [];
   let click: () => void = () => undefined;
@@ -21,7 +22,7 @@ function create(startAtLogin = false) {
     changeProjectsFolder: () => calls.push('change folder'),
     setStartAtLogin: enabled => calls.push(`login ${enabled}`),
     quit: () => calls.push('quit'),
-  }, { startAtLogin });
+  }, { startAtLogin }, translator.t);
   return {
     calls,
     get menu() {
@@ -67,11 +68,30 @@ describe('createTray', () => {
 
   it('should keep the update offer when the switch changes', () => {
     const created = create();
-    created.controller.setUpdateOffer({ label: 'Restart to update', click: () => undefined });
+    created.controller.setUpdateOffer({ action: 'restart', version: '1.2.0', click: () => undefined });
 
     created.menu[5].click!();
 
-    expect(created.menu[0].label).toBe('Restart to update');
+    expect(created.menu[0].label).toBe('Restart to update (1.2.0)');
+  });
+
+  it('should offer to move the app to Applications before it can update', () => {
+    const created = create();
+
+    created.controller.setUpdateOffer({ action: 'move', version: '1.2.0', click: () => undefined });
+
+    expect(created.menu[0].label).toBe('Move to Applications to update');
+  });
+
+  it('should write the menu again in the language in use when asked to refresh', () => {
+    const translator = new Translator('en');
+    const created = create(false, translator);
+    created.controller.setUpdateOffer({ action: 'restart', version: '1.2.0', click: () => undefined });
+
+    translator.setLanguage('pt');
+    created.controller.refresh();
+
+    expect(created.menu.map(item => item.label ?? item.type)).toEqual(['Reiniciar para atualizar (1.2.0)', 'separator', 'Abrir o ARC', 'Abrir em outro dispositivo', 'Pasta de projetos', 'Iniciar com o sistema', 'separator', 'Encerrar o ARC']);
   });
 
   it('should open the window when the icon is clicked', () => {
@@ -85,8 +105,8 @@ describe('createTray', () => {
   it('should show the update offer above the other items and take it away', () => {
     const created = create();
 
-    created.controller.setUpdateOffer({ label: 'Restart to update', click: () => created.calls.push('update') });
-    expect(created.menu.map(item => item.label ?? item.type).slice(0, 3)).toEqual(['Restart to update', 'separator', 'Open ARC']);
+    created.controller.setUpdateOffer({ action: 'restart', version: '1.2.0', click: () => created.calls.push('update') });
+    expect(created.menu.map(item => item.label ?? item.type).slice(0, 3)).toEqual(['Restart to update (1.2.0)', 'separator', 'Open ARC']);
     created.menu[0].click!();
     created.controller.setUpdateOffer(undefined);
 

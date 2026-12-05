@@ -1,3 +1,4 @@
+import { Translator } from './i18n/translator.js';
 import { INativeNotification, Notifications, NotifyMessage } from './notifications.js';
 
 
@@ -21,9 +22,9 @@ class FakeNotification implements INativeNotification {
   }
 }
 
-const MESSAGE: NotifyMessage = { type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c 1' };
+const MESSAGE: NotifyMessage = { type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c 1' };
 
-function create(options: { supported?: boolean; showing?: boolean } = {}) {
+function create(options: { supported?: boolean; showing?: boolean; language?: 'en' | 'pt' | 'es' } = {}) {
   const created: FakeNotification[] = [];
   const opened: string[] = [];
   const logged: string[] = [];
@@ -37,6 +38,7 @@ function create(options: { supported?: boolean; showing?: boolean } = {}) {
     isShowingConversation: id => (options.showing ?? false) && id === 'c 1',
     open: path => opened.push(path),
     log: text => logged.push(text),
+    translate: new Translator(options.language ?? 'en').t,
   });
   return { notifications, created, opened, logged };
 }
@@ -67,7 +69,7 @@ describe('Notifications', () => {
     created[0].click();
 
     expect(created).toHaveLength(1);
-    expect([created[0].title, created[0].body, created[0].shown]).toEqual(['Question', 'Pick one', true]);
+    expect([created[0].title, created[0].body, created[0].shown]).toEqual(['An agent has a question', 'Open the conversation to answer it.', true]);
     expect(opened).toEqual(['/c/c%201']);
   });
 
@@ -78,7 +80,24 @@ describe('Notifications', () => {
     notifications.notify({ ...MESSAGE, conversationId: 'other' });
 
     expect(created).toHaveLength(1);
-    expect(created[0].title).toBe('Question');
+    expect(created[0].title).toBe('An agent has a question');
+  });
+
+  it('should write the notification in the language in use, whatever English text the server sent', () => {
+    const { notifications, created } = create({ language: 'pt' });
+
+    for (const kind of ['question', 'turn', 'setup', 'login', 'quota', 'failed'] as const) {
+      notifications.notify({ ...MESSAGE, kind });
+    }
+
+    expect(created.map(notification => notification.title)).toEqual([
+      'Um agente tem uma pergunta',
+      'Os agentes terminaram',
+      'Um agente não consegue iniciar',
+      'Um agente precisa que você faça login',
+      'Um agente atingiu o limite de uso',
+      'Um agente parou com um erro',
+    ]);
   });
 
   it('should stay silent where the system cannot show notifications', () => {

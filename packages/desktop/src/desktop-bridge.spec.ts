@@ -1,9 +1,11 @@
+import type { UiLanguage } from '@agent-remote-control/protocol/ui-language';
+
 import { DesktopBridge } from './desktop-bridge.js';
 
 
 const PAGE = { pageUrl: 'app://arc/c/1', contentsId: 7 };
 
-function create() {
+function create(language: UiLanguage | null = null) {
   const sent: { channel: string; payload: unknown }[] = [];
   const calls: string[] = [];
   const bridge = new DesktopBridge({
@@ -19,14 +21,31 @@ function create() {
     send: (channel, payload) => sent.push({ channel, payload }),
     restartToUpdate: () => calls.push('restart'),
     openExternal: url => calls.push(`open ${url}`),
+    language: () => language,
+    setLanguage: next => calls.push(`language ${next}`),
   });
   return { bridge, sent, calls };
 }
 
 describe('DesktopBridge', () => {
+  it('should hand the renderer the language the person chose', () => {
+    expect(create('pt').bridge.init(PAGE)).toMatchObject({ language: 'pt' });
+  });
+
+  it('should keep a supported language the renderer chose and drop anything else', () => {
+    const { bridge, calls } = create();
+
+    bridge.setLanguage(PAGE, 'es');
+    bridge.setLanguage(PAGE, 'fr');
+    bridge.setLanguage(PAGE, 42);
+    bridge.setLanguage({ pageUrl: 'https://example.com/', contentsId: 7 }, 'pt');
+
+    expect(calls).toEqual(['language es']);
+  });
+
   it('should give a starting renderer the version, the address and the update', () => {
     const { bridge } = create();
-    expect(bridge.init(PAGE)).toEqual({ version: '1.2.3', address: null, update: { kind: 'none' }, startup: { kind: 'starting' } });
+    expect(bridge.init(PAGE)).toEqual({ version: '1.2.3', address: null, update: { kind: 'none' }, startup: { kind: 'starting' }, language: null });
 
     bridge.setAddress({ url: 'ws://127.0.0.1:4317', token: 't' });
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
@@ -37,6 +56,7 @@ describe('DesktopBridge', () => {
       address: { url: 'ws://127.0.0.1:4317', token: 't' },
       update: { kind: 'ready', version: '2.0.0', action: 'restart' },
       startup: { kind: 'ready' },
+      language: null,
     });
   });
 

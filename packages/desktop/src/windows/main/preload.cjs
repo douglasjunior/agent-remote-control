@@ -15,6 +15,7 @@ if (init) {
   let address = init.address;
   let update = init.update;
   let startup = init.startup;
+  let language = init.language;
   subscribe('desktop:address', (value) => {
     address = value;
   });
@@ -49,5 +50,10 @@ if (init) {
     openExternal: url => ipcRenderer.send('desktop:open-external', url),
     chooseFolder: startAt => ipcRenderer.invoke('desktop:choose-folder', startAt),
     reportConnected: () => ipcRenderer.send('desktop:connected'),
+    language: () => language,
+    setLanguage: (next) => {
+      language = next;
+      ipcRenderer.send('desktop:language', next);
+    },
   });
 }

@@ -4,11 +4,13 @@ import {
   DESKTOP_CONNECTED_CHANNEL,
   DESKTOP_STARTUP_ACTION_CHANNEL,
   DESKTOP_INIT_CHANNEL,
+  DESKTOP_LANGUAGE_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
   DESKTOP_RESTART_TO_UPDATE_CHANNEL,
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
+import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control/protocol/ui-language';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
@@ -27,6 +29,8 @@ import { DesktopBridge } from './desktop-bridge.js';
 import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { FolderChoice } from './folder-choice.js';
+import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
+import { Translator } from './i18n/translator.js';
 import { LoginItem } from './login-item.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
@@ -88,11 +92,16 @@ const layout = resolveAppLayout({
   developmentNode: process.env.ARC_DEV_NODE,
 });
 
+// The language of the menus, dialogs and notifications: the one the person chose in the app, else the system's.
+const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'preferences.json')));
+const translator = new Translator(preferences.get().language ?? languageFromPreferences(app.getPreferredSystemLanguages()) ?? DEFAULT_LANGUAGE);
+
 const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'), 1024 * 1024);
 const reporter = new FatalErrorReporter({
   log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
   showErrorBox: (title, content) => dialog.showErrorBox(title, content),
   exit: code => app.exit(code),
+  translate: translator.t,
 });
 process.on('uncaughtException', error => reporter.report(error));
 process.on('unhandledRejection', reason => reporter.report(reason));
@@ -110,7 +119,6 @@ if (claimSingleInstance({
 
 function start() {
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
-  const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'preferences.json')));
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
   const ports = new PortPicker(findFreePort, () => serverHost(preferences.get().lanAccess));
   const supervisor = new ServerSupervisor({
@@ -150,6 +158,7 @@ function start() {
     preferences,
     isQuitting: () => quitting,
     show: (title, body) => new Notification({ title, body }).show(),
+    translate: translator.t,
   });
   const mainWindow = new MainWindow(createMainBrowserWindow, url => void shell.openExternal(url).catch(() => undefined), {
     appUrl,
@@ -168,6 +177,11 @@ function start() {
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
     openExternal: url => void shell.openExternal(url).catch(() => undefined),
+    language: () => preferences.get().language ?? null,
+    setLanguage: (language) => {
+      preferences.update({ language });
+      translator.setLanguage(language);
+    },
   });
   const startup = new StartupScreen({
     publish: state => bridge.setStartup(state),
@@ -217,6 +231,7 @@ function start() {
       isShowingConversation: id => mainWindow.showsConversation(id),
       open: path => void bootstrap?.openWindow(path),
       log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+      translate: translator.t,
     }),
     output,
     openPath: path => void shell.openPath(path),
@@ -234,6 +249,7 @@ function start() {
   ipcMain.on(DESKTOP_STARTUP_ACTION_CHANNEL, (event, action) => bridge.startupAction(senderOf(event), action));
   ipcMain.handle(DESKTOP_CHOOSE_FOLDER_CHANNEL, (event, startAt) => bridge.chooseFolder(senderOf(event), startAt));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
+  ipcMain.on(DESKTOP_LANGUAGE_CHANNEL, (event, language) => bridge.setLanguage(senderOf(event), language));
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
@@ -292,24 +308,25 @@ function start() {
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
       return permissions.allowsCheck({ permission, requestingUrl: requestingOrigin, mediaType: (details as { mediaType?: string }).mediaType });
     });
-    Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({
+    const applyAppMenu = () => Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({
       platform,
       development: !app.isPackaged,
       toggleReactGrab: () => mainWindow.send(DESKTOP_TOGGLE_REACT_GRAB_CHANNEL, null),
+      translate: translator.t,
     }) as Electron.MenuItemConstructorOptions[]));
+    applyAppMenu();
     const tray = createAppTray(preferences.get().startAtLogin, loginItem.available, (enabled) => {
       preferences.update({ startAtLogin: enabled });
       loginItem.apply(enabled);
       tray.setStartAtLoginAvailable(loginItem.available);
     });
+    translator.onChange(() => {
+      applyAppMenu();
+      tray.refresh();
+    });
     updates.subscribe((state) => {
       bridge.setUpdate(state.kind === 'ready' ? { kind: 'ready', version: state.version, action: state.action } : { kind: 'none' });
-      tray.setUpdateOffer(state.kind === 'ready'
-        ? {
-          label: state.action === 'move' ? 'Move to Applications to update' : `Restart to update (${state.version})`,
-          click: () => void updates.install(),
-        }
-        : undefined);
+      tray.setUpdateOffer(state.kind === 'ready' ? { action: state.action, version: state.version, click: () => void updates.install() } : undefined);
     });
     updates.start();
     powerMonitor.on('resume', () => void updates.check());
@@ -343,7 +360,7 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
     changeProjectsFolder: () => void bootstrap?.changeProjectsFolder(),
     setStartAtLogin,
     quit: () => app.quit(),
-  }, { startAtLogin, startAtLoginAvailable });
+  }, { startAtLogin, startAtLoginAvailable }, translator.t);
 }
 
 function createMainBrowserWindow(): IAppWindow {
@@ -373,18 +390,20 @@ function createDialogs(): IDesktopDialogs {
       return canceled ? undefined : filePaths[0];
     },
     confirmWarning: async (warning) => {
-      const { response } = await dialog.showMessageBox({ type: 'warning', message: warning, buttons: ['Use this folder anyway', 'Choose another folder'], defaultId: 1, cancelId: 1 });
+      const { t } = translator;
+      const { response } = await dialog.showMessageBox({ type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
       return response === 0;
     },
     showProblem: async (problem) => {
-      await dialog.showMessageBox({ type: 'error', message: problem });
+      await dialog.showMessageBox({ type: 'error', message: folderProblemText(problem, translator.t) });
     },
     announceFolderChange: async (oldFolder) => {
+      const { t } = translator;
       const { response } = await dialog.showMessageBox({
         type: 'info',
-        message: 'ARC now keeps projects in the new folder.',
-        detail: `The projects in ${oldFolder} stay where they are. Conversations about them show the project as missing.`,
-        buttons: ['OK', 'Open the old folder'],
+        message: t('dialogs.folderChanged'),
+        detail: t('dialogs.folderChangedDetail', { folder: oldFolder }),
+        buttons: [t('dialogs.ok'), t('dialogs.openOldFolder')],
         defaultId: 0,
       });
       return response === 1;

@@ -1,12 +1,14 @@
 import { FatalErrorReporter } from './fatal-error-reporter.js';
+import { Translator } from './i18n/translator.js';
 
 
-function create() {
+function create(language: 'en' | 'pt' | 'es' = 'en') {
   const calls: string[] = [];
   const reporter = new FatalErrorReporter({
     log: text => calls.push(`log ${text.split('\n')[0]}`),
     showErrorBox: (title, content) => calls.push(`box ${title} | ${content.replaceAll('\n', ' ')}`),
     exit: code => calls.push(`exit ${code}`),
+    translate: new Translator(language).t,
   });
   return { calls, reporter };
 }
@@ -22,6 +24,14 @@ describe('FatalErrorReporter', () => {
       'box ARC stopped | ARC ran into a problem and has to close.  no folder',
       'exit 1',
     ]);
+  });
+
+  it('should say what happened in the language in use', () => {
+    const { calls, reporter } = create('pt');
+
+    reporter.report(new Error('no folder'));
+
+    expect(calls[1]).toBe('box O ARC parou | O ARC encontrou um problema e precisa fechar.  no folder');
   });
 
   it('should report what is not an Error', () => {

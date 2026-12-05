@@ -1,5 +1,7 @@
 import { ServerToAppMessage } from '@agent-remote-control/protocol/supervisor-message';
 
+import type { Translate } from './i18n/translator.js';
+
 
 export type NotifyMessage = Extract<ServerToAppMessage, { type: 'notify' }>;
 
@@ -19,7 +21,26 @@ export type NotificationsDependencies = {
   open(path: string): void;
   /** Writes a line to the desktop log. */
   log(text: string): void;
+  translate: Translate;
 };
+
+/** The text of a notification in the language in use; the message's own English text is not shown. */
+function textOf(kind: NotifyMessage['kind'], t: Translate): { title: string; body: string } {
+  switch (kind) {
+    case 'question':
+      return { title: t('notifications.question.title'), body: t('notifications.question.body') };
+    case 'turn':
+      return { title: t('notifications.turn.title'), body: t('notifications.turn.body') };
+    case 'setup':
+      return { title: t('notifications.setup.title'), body: t('notifications.setup.body') };
+    case 'login':
+      return { title: t('notifications.login.title'), body: t('notifications.login.body') };
+    case 'quota':
+      return { title: t('notifications.quota.title'), body: t('notifications.quota.body') };
+    case 'failed':
+      return { title: t('notifications.failed.title'), body: t('notifications.failed.body') };
+  }
+}
 
 /** Shows the server's `notify` messages as system notifications; a click opens the conversation. */
 export class Notifications {
@@ -39,7 +60,8 @@ export class Notifications {
       deps.log('Notification skipped: the window shows that conversation');
       return;
     }
-    const notification = deps.create(message.title, message.body);
+    const { title, body } = textOf(message.kind, deps.translate);
+    const notification = deps.create(title, body);
     this.active.add(notification);
     notification.onClose(() => this.active.delete(notification));
     notification.onClick(() => {
