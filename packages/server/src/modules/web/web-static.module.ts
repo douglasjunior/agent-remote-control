@@ -3,6 +3,9 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import type { Response } from 'express';
 import { basename, resolve } from 'node:path';
 
+import { PathsModule } from '../paths/paths.module.js';
+import { ServerEnvironmentService } from '../paths/services/server-environment.service.js';
+
 
 /** Routes the server answers itself; every other GET falls back to the web app's `index.html`. */
 const SERVER_ROUTES = ['/health', '/ws'];
@@ -14,8 +17,10 @@ const PUSH_WORKER_SCOPE = '/push/';
 @Module({
   imports: [
     ServeStaticModule.forRootAsync({
-      useFactory: () => {
-        const directory = process.env.WEB_STATIC_DIR?.trim();
+      imports: [PathsModule],
+      inject: [ServerEnvironmentService],
+      useFactory: (environment: ServerEnvironmentService) => {
+        const directory = environment.staticDirectory();
         return directory
           ? [
             {
