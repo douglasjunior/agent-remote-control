@@ -18,8 +18,6 @@ export type WayIn = z.infer<typeof wayInSchema>;
 export const serverToAppMessageSchema = z.discriminatedUnion('type', [
   /** The server listens on `port`; `token` signs the window in. */
   z.object({ type: z.literal('ready'), port, token: z.string().min(1), wayIn: wayInSchema }),
-  /** Listening failed because another program holds `port`. */
-  z.object({ type: z.literal('portInUse'), port }),
   /** A setting that applies on restart was saved. */
   z.object({ type: z.literal('restart') }),
   z.object({ type: z.literal('wayIn'), ...wayInSchema.shape }),
@@ -31,7 +29,5 @@ export type ServerToAppMessage = z.infer<typeof serverToAppMessageSchema>;
 export const appToServerMessageSchema = z.discriminatedUnion('type', [
   /** Close every resource and exit with code 0: the app quits, updates or restarts the server. */
   z.object({ type: z.literal('shutdown') }),
-  /** Save a setting, as the settings page would: the tray changed the projects folder, the splash window chose a port. */
-  z.object({ type: z.literal('setting'), key: z.string(), value: z.unknown() }),
 ]);
 export type AppToServerMessage = z.infer<typeof appToServerMessageSchema>;

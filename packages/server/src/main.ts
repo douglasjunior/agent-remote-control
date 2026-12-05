@@ -27,16 +27,7 @@ async function bootstrap() {
   const environment = app.get(ServerEnvironmentService, { strict: false });
   const supervisor = app.get(HostSupervisorService, { strict: false });
   supervisor.bindLifecycle(() => app.close(), code => process.exit(code));
-  const port = environment.port();
-  try {
-    await app.listen(port, environment.host());
-  } catch (error) {
-    // An app that supervises the server picks a free port and sends it as a setting, which restarts the server.
-    if (supervisor.reportListenFailure(error, port)) {
-      return;
-    }
-    throw error;
-  }
+  await app.listen(environment.port(), environment.host());
   await app.get(WayInService, { strict: false }).announce();
 }
 await bootstrap();

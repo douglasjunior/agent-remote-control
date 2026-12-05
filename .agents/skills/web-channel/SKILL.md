@@ -40,7 +40,9 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   in the `WEB_ALLOWED_ORIGINS` setting (comma-separated, compared without a trailing slash, set only by its environment
   variable), read on every upgrade.
 - A missing or malformed `Origin` is rejected. Rejection answers `403` and destroys the socket.
-- When the web app reaches the server directly (no proxy), its origin goes in `WEB_ALLOWED_ORIGINS`.
+- When the web app reaches the server directly (no proxy), its origin goes in `WEB_ALLOWED_ORIGINS`. The desktop app's
+  renderer is one: the app passes `app://arc` (and the dev server's origin in development) through the variable. The
+  setting takes `scheme://host` origins of any scheme, and a change from a page whose origin is one of them must keep it.
 
 ## Access token and auth gate
 

@@ -44,13 +44,13 @@ describe('ProcessIpcSupervisorAdapter', () => {
       received.push(message);
     });
 
-    channel.emit('message', { type: 'setting', key: 'PORT', value: 4318 });
+    channel.emit('message', { type: 'shutdown' });
     channel.emit('message', { type: 'exit' });
     await rs.waitFor(() => expect(received).toHaveLength(1));
     unsubscribe();
     channel.emit('message', { type: 'shutdown' });
 
-    expect(received).toEqual([{ type: 'setting', key: 'PORT', value: 4318 }]);
+    expect(received).toEqual([{ type: 'shutdown' }]);
     expect(warn).toHaveBeenCalledWith('supervisor_message_invalid');
     expect(channel.listenerCount('message')).toBe(0);
     expect(channel.listenerCount('disconnect')).toBe(0);

@@ -1,11 +1,6 @@
 import { Logger } from '@nestjs/common';
 
 import { serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
-import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
-import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
-import { FakeSettingChecks } from '../../settings/testing/fake-setting-checks.js';
-import { FakeSettingsStore } from '../../settings/testing/fake-settings-store.js';
-import { ChangeSettingsUseCase } from '../../settings/use-cases/change-settings.use-case.js';
 import { FakeSupervisor } from '../testing/fake-supervisor.js';
 
 import { CONTAINER_RESTART_EXIT_CODE, HostSupervisorService } from './host-supervisor.service.js';
@@ -13,25 +8,17 @@ import { CONTAINER_RESTART_EXIT_CODE, HostSupervisorService } from './host-super
 
 describe('HostSupervisorService', () => {
   let supervisor: FakeSupervisor;
-  let store: FakeSettingsStore;
-  let runtime: RuntimeSettingsService;
-  let notifier: SettingsChangeNotifierService;
-  let checks: FakeSettingChecks;
   let close: ReturnType<typeof rs.fn<() => Promise<void>>>;
   let exit: ReturnType<typeof rs.fn<(code: number) => void>>;
 
   const create = (attached = true, inContainer = false) => {
     supervisor = new FakeSupervisor(attached);
     const environment = Object.assign(serverEnvironmentOf(4317), { runsInContainer: () => inContainer });
-    return new HostSupervisorService(supervisor, new ChangeSettingsUseCase(store, runtime, notifier, checks), environment);
+    return new HostSupervisorService(supervisor, environment);
   };
 
   beforeEach(() => {
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    store = new FakeSettingsStore();
-    runtime = new RuntimeSettingsService();
-    notifier = new SettingsChangeNotifierService();
-    checks = new FakeSettingChecks();
     close = rs.fn(() => Promise.resolve());
     exit = rs.fn();
   });
@@ -62,57 +49,6 @@ describe('HostSupervisorService', () => {
       expect(exit).toHaveBeenCalledWith(1);
       expect(error).toHaveBeenCalledWith('shutdown_failed: stuck');
     });
-  });
-
-  describe('settings', () => {
-    it('should save a setting the app sends, and ask the app to restart for one that applies on restart', async () => {
-      const service = create();
-      service.bindLifecycle(close, exit);
-
-      await supervisor.receive({ type: 'setting', key: 'PORT', value: 4318 });
-
-      expect(runtime.get('PORT')).toBe(4318);
-      await rs.waitFor(() => expect(supervisor.sent).toEqual([{ type: 'restart' }]));
-    });
-
-    it('should not ask for a restart for a live setting', async () => {
-      const service = create();
-      service.bindLifecycle(close, exit);
-
-      await supervisor.receive({ type: 'setting', key: 'QUESTION_TIMEOUT_MS', value: 0 });
-      await rs.waitFor(() => expect(runtime.get('QUESTION_TIMEOUT_MS')).toBe(0));
-
-      expect(supervisor.sent).toEqual([]);
-    });
-
-    it('should not ask for a restart when a restart setting is saved from the settings page', async () => {
-      const service = create();
-      service.bindLifecycle(close, exit);
-
-      await new ChangeSettingsUseCase(store, runtime, notifier, checks).execute({ values: { PORT: 4318 } });
-
-      expect(supervisor.sent).toEqual([]);
-    });
-
-    it('should log a setting it refuses', async () => {
-      const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      const service = create();
-      service.bindLifecycle(close, exit);
-
-      await supervisor.receive({ type: 'setting', key: 'PORT', value: 'soon' });
-
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('supervisor_setting_refused: PORT:'));
-    });
-  });
-
-  it('should report a port another program holds only to an app that supervises the server', () => {
-    const inUse = Object.assign(new Error('in use'), { code: 'EADDRINUSE' });
-
-    expect(create().reportListenFailure(inUse, 4317)).toBe(true);
-    expect(supervisor.sent).toEqual([{ type: 'portInUse', port: 4317 }]);
-    expect(create().reportListenFailure(new Error('denied'), 80)).toBe(false);
-    expect(create().reportListenFailure(undefined, 80)).toBe(false);
-    expect(create(false).reportListenFailure(inUse, 4317)).toBe(false);
   });
 
   describe('restart', () => {
@@ -150,7 +86,6 @@ describe('HostSupervisorService', () => {
 
     service.onModuleDestroy();
     await supervisor.receive({ type: 'shutdown' });
-    notifier.notify(['PORT']);
 
     expect(close).not.toHaveBeenCalled();
     expect(supervisor.listening).toBe(0);

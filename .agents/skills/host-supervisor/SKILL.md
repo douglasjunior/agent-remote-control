@@ -2,8 +2,8 @@
 name: host-supervisor
 description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
-  the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, portInUse, restart,
-  wayIn, notify, shutdown, setting), shutdown with app.close(), the way-in module that announces the token and links to
+  the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
+  wayIn, notify, shutdown), shutdown with app.close(), the way-in module that announces the token and links to
   the app or the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
@@ -35,11 +35,9 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 |---|---|---|
 | Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link and the token; the LAN URL and the remote link it knows by then are in `wayIn` |
 | Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, when the LAN URL or the remote link becomes known or changes after `ready` |
-| Server → app | `portInUse { port }` | `HostSupervisorService.reportListenFailure`, when `app.listen` fails with `EADDRINUSE` |
-| Server → app | `restart` | `HostSupervisorService`, after the app's own `setting` of a restart setting, and for "Restart now" |
+| Server → app | `restart` | `HostSupervisorService`, for "Restart now" |
 | Server → app | `notify` | Native notifications |
 | App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
-| App → server | `setting { key, value }` | Saved through `ChangeSettingsUseCase` like a change from the settings page; a refusal is logged (`supervisor_setting_refused`) |
 
 - The token travels over the channel only, never on a command line or in a log.
 
@@ -50,11 +48,14 @@ application, so the Nest shutdown hooks stop previews and `ChildProcessRegistryS
 running (agent CLIs, logins, dev servers, set-up and workspace commands) with the processes they started, then exits with 0, or with 1 when closing
 throws. Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.
 
-## Port in use and restart
+## Port and restart
 
-- When `app.listen` fails with `EADDRINUSE` under an app, `reportListenFailure` sends `portInUse` and `main.ts` keeps the
-  process alive: the app sends `setting { key: 'PORT' }`, saving it sends `restart`, and the app sends `shutdown` and
-  forks the server again. Unsupervised, the error ends the process.
+- The app picks a free port at every start and passes it as `PORT`. When `app.listen` fails, with `EADDRINUSE` or any
+  other error, the process ends with the error: under an app that is a crash, and the app picks another port before it
+  starts the server again. The server tells the app nothing about it.
+- The app passes the origins of its renderer in `WEB_ALLOWED_ORIGINS` (`app://arc`, and the dev server's origin in
+  development): the renderer is not served by the server, so its WebSocket is cross-origin. The setting accepts
+  `scheme://host` origins that `new URL` has no origin for.
 - `IServerRestartPort` (`HostSupervisorService`): `canRestart()` is true under an app or in a container (`/.dockerenv`,
   `ServerEnvironmentService.runsInContainer()`); `restart()` sends `restart` to the app, or in a container closes the
   application and exits with `CONTAINER_RESTART_EXIT_CODE` (75), not 0, so an `on-failure` policy restarts it too.
