@@ -218,7 +218,7 @@ with full autonomy. It therefore runs on its own origin:
 ### Detecting the relay
 
 The web app already reports `turn` when a candidate of the selected pair is `relay`
-(`packages/web/src/connection/webrtc-server-connection.ts`), and that state switches the preview off. Two cases need
+(`packages/web-app/src/connection/webrtc-server-connection.ts`), and that state switches the preview off. Two cases need
 care:
 
 - A page that failed a direct attempt takes the relay for the rest of its life, so a phone moving from Wi-Fi to a

@@ -130,7 +130,7 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
   `STT_MODEL` first; `cuda` also installs the NVIDIA GPU backend when offered), `speech.cancel` and `speech.remove`.
 - `STT_DEVICE` (`auto`, `gpu`, `cpu`; live) is a regular setting of group `speech`.
 
-## Web (`packages/web/src/components/speech/`)
+## Web (`packages/web-app/src/components/speech/`)
 
 - `ConnectionProvider` keeps the last `speech.status` as `speech`; `useSpeech()` sends the commands.
 - `useSpeechGate` (prompt input) sends the microphone button to `SpeechInstallDialog` while the state needs a setup

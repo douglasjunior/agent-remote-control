@@ -126,7 +126,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/web/**/*.{ts,tsx}'],
+    files: ['packages/{web,web-app}/**/*.{ts,tsx}', 'packages/desktop/src/renderer/**/*.{ts,tsx}'],
     extends: [react.configs.flat.recommended, react.configs.flat['jsx-runtime'], reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     settings: {
       react: { version: 'detect' },
@@ -180,7 +180,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/web/src/components/ui/**/*.tsx'],
+    files: ['packages/web-app/src/components/ui/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

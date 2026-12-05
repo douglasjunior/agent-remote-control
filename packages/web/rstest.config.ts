@@ -8,8 +8,7 @@ export default defineConfig({
   globals: true,
   include: ['src/**/*.spec.{ts,tsx}'],
   testEnvironment: 'jsdom',
-  setupFiles: ['./src/test/setup.ts'],
   coverage: {
-    exclude: ['src/components/ui/**', 'src/main.tsx', 'src/test/**', 'src/**/*.spec.{ts,tsx}'],
+    exclude: ['src/main.tsx', 'src/**/*.spec.{ts,tsx}'],
   },
 });

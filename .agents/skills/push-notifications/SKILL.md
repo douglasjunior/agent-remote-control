@@ -56,7 +56,7 @@ server of the project takes part. The push service sees metadata only: a payload
 `toJSON()`) and `push.unsubscribe` (`requestId`, `endpoint`) answer `push.result`. The payload of a push is
 `{ type: 'question' | 'turn', conversationId }` (`pushPayloadSchema`).
 
-## Page (`packages/web`)
+## Page (`packages/web-app`, worker in `packages/web/public`)
 
 - `public/manifest.webmanifest` (`id`, `scope` and `start_url` at `/`, `display: standalone`, icons of 192 and 512 px
   and a maskable one of 512 px) is linked from `index.html`; the CSP of the p2p-server allows `manifest-src` and `worker-src` from `'self'`.

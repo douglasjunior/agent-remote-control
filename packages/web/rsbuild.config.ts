@@ -25,6 +25,8 @@ export default defineConfig(({ envMode }) => {
   return {
     plugins: [pluginReact(), pluginTailwindcss()],
     source: {
+      // The app is a workspace package outside this one, which Rsbuild compiles only when it is listed.
+      include: [/web-app[\\/]src/],
       entry: { index: './src/main.tsx' },
       define: { 'import.meta.env.ARC_TARGET': JSON.stringify(p2p ? 'p2p' : 'server') },
     },

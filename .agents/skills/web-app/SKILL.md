@@ -1,7 +1,7 @@
 ---
 name: web-app
 description: >
-  React web app in packages/web: folder layout, the IServerConnection interface and its WebSocket and
+  React web app in packages/web-app (shared) and packages/web (browser entry): folder layout, the IServerConnection interface and its WebSocket and
   WebRTC implementations, the p2p build, the connection badge, access token handling, conversation state, the feed and composer, the mission
   board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, network, Discord, speech and advanced sections), the import convention,
   testing with Testing Library and fake connections, and vendored shadcn/ui components. Use when
@@ -17,15 +17,27 @@ description: >
 > *which* rule — it is the nature of the change: a layout, connection, import or testing rule
 > changed → update; a visual tweak that preserves the described behavior → leave it alone.
 
-`packages/web` (`@agent-remote-control/web`) is a React + Rsbuild + React Router + Tailwind v4 + shadcn/ui
-app. It talks to the server only through `@agent-remote-control/protocol`, over a WebSocket.
+The interface is a React + React Router + Tailwind v4 + shadcn/ui app in two packages. `packages/web-app`
+(`@agent-remote-control/web-app`) holds everything both entries render: components, connection, conversations, pages,
+router, theme, push, lib, ui, the styles (`index.css`) and the test helpers. It exports its files by subpath
+(`"./*": "./src/*"`, no barrel): an entry imports `@agent-remote-control/web-app/connection/connection-context.js`. It
+has no build of its own; each entry compiles it, so an entry's Rsbuild config lists the package in `source.include` and
+sets `resolve.conditionNames: ['source', '...']` for the protocol's sources. `packages/web`
+(`@agent-remote-control/web`) is the browser entry: `main.tsx`, `index.html`, `public/`, the Rsbuild config and the `p2p`
+build. The desktop renderer (`packages/desktop/src/renderer/`) is the second entry. The app talks to the server only
+through `@agent-remote-control/protocol`, over a WebSocket or WebRTC.
 
 ## Layout
 
 ```text
-packages/web/src/
-├── main.tsx                 # bootstrap: ConnectionProvider + RouterProvider
-├── router.tsx               # route table (`routes`) and the browser router
+packages/web/
+├── index.html, public/      # the page, the manifest, icons, the push worker and the preview origin scripts
+├── rsbuild.config.ts        # the `server` and `p2p` builds, the dev proxy
+└── src/main.tsx             # bootstrap: ConnectionProvider + RouterProvider over `createAppConnection`
+
+packages/web-app/src/
+├── index.css                # Tailwind and the theme variables, imported by each entry
+├── router.tsx               # route table (`routes`)
 ├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
@@ -116,11 +128,11 @@ packages/web/src/
 
 ## Static files and push
 
-`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
+`packages/web/public/` (specs of its scripts sit beside `src/main.tsx` in `packages/web`) is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 
-- Relative imports with the `.js` suffix, which Rsbuild resolves to `.ts`/`.tsx`. The `@/` alias is not used.
+- Relative imports with the `.js` suffix, which Rsbuild resolves to `.ts`/`.tsx`. The `@/` alias is not used. An entry imports the app through the package subpath with the same `.js` suffix (`@agent-remote-control/web-app/router.js`).
 - `components/ui/**` is shadcn code kept as vendored source (style `base-nova`, Base UI); it is excluded from
   coverage. Look for a shadcn component before writing one, install it with the shadcn CLI and restore
   relative imports after each CLI run.

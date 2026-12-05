@@ -2,7 +2,7 @@
 
 > **Maintaining this reference**
 >
-> Update it whenever a rule for testing components or hooks in `packages/web` changes: how state updates are
+> Update it whenever a rule for testing components or hooks in `packages/web-app` changes: how state updates are
 > synchronized, how interactions are simulated, how asynchronous results and timers are awaited.
 
 Every React state update in a spec happens inside `act`. An update outside it makes React print "An update to X

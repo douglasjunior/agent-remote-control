@@ -13,6 +13,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/protocol/package.json ./packages/protocol/package.json
 COPY packages/server/package.json ./packages/server/package.json
 COPY packages/web/package.json ./packages/web/package.json
+COPY packages/web-app/package.json ./packages/web-app/package.json
 RUN pnpm install --frozen-lockfile
 
 # Compiles the protocol, the server and the web app with the installed dependencies
@@ -22,6 +23,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages/protocol/node_modules ./packages/protocol/node_modules
 COPY --from=deps /app/packages/server/node_modules ./packages/server/node_modules
 COPY --from=deps /app/packages/web/node_modules ./packages/web/node_modules
+COPY --from=deps /app/packages/web-app/node_modules ./packages/web-app/node_modules
 RUN pnpm --filter @agent-remote-control/server... --filter @agent-remote-control/web... build
 
 # Extracts the server with only its production dependencies into a self-contained directory

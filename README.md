@@ -67,7 +67,7 @@ To use the browser, follow [Web interface](#-web-interface), and [Remote access]
 
 ## 🌐 Web interface
 
-A browser interface to chat with the agents without Discord. It is a separate app (`packages/web`) that talks to the server over a WebSocket at `/ws`.
+A browser interface to chat with the agents without Discord. The interface lives in `packages/web-app`, and `packages/web` is the browser entry that builds it; it talks to the server over a WebSocket at `/ws`.
 
 1. **Start the server** (`pnpm dev:server`, or `pnpm dev` to start the server and the web app together).
 2. **Read the startup banner** the server prints, apart from its logs: a QR code, the link to open (with remote access off, your LAN address, so a phone on the same Wi-Fi can scan it) and the access token. The token is also in `DATA_DIR/web/access-token`. In Docker, run `docker logs <container>`.
