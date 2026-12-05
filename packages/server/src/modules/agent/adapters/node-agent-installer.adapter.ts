@@ -114,7 +114,7 @@ export class NodeAgentInstallerAdapter implements IAgentInstallerPort {
   }
 
   private quote(text: string): string {
-    return `'${text.replaceAll("'", "'\\''")}'`;
+    return `'${text.replaceAll('\'', '\'\\\'\'')}'`;
   }
 
   /** npm is a `.cmd` file on Windows, which only a shell runs. */
