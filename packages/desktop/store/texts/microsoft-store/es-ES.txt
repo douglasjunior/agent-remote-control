@@ -23,7 +23,7 @@ PENSADO PARA PROYECTOS REALES
 • Elige el agente, el modelo y el esfuerzo para todo el equipo o para cada rol, y guarda las elecciones como un escuadrón.
 • Adjunta archivos e imágenes o graba un mensaje de voz.
 • Añade tus propias skills: guías cortas que los agentes leen cuando una tarea lo requiere.
-• Experiencia de aplicación nativa: menú en la bandeja, inicio con el sistema y actualizaciones automáticas.
+• Experiencia de aplicación nativa: menú en la bandeja y actualizaciones automáticas a través de Microsoft Store.
 
 ÚSALO DESDE EL MÓVIL
 Activa el acceso remoto, escanea un código QR y abre ARC en el móvil o en cualquier navegador. Los mensajes viajan cifrados de extremo a extremo entre el dispositivo y tu PC, y puedes recibir notificaciones cuando un agente tiene una pregunta o termina un turno. En la misma red Wi-Fi, el código QR funciona sin acceso remoto. ARC también puede responder a través de un bot de Discord.
@@ -65,7 +65,7 @@ Adjunta archivos e imágenes o graba un mensaje de voz en el cuadro de mensaje.
 ---- Característica 10 (límite: 200 caracteres | usado: 88) ----
 Crea tus propias skills: guías cortas que los agentes leen cuando una tarea lo requiere.
 ---- Característica 11 (límite: 200 caracteres | usado: 72) ----
-Menú en la bandeja, inicio con el sistema y actualizaciones automáticas.
+Menú en la bandeja y actualizaciones automáticas a través de Microsoft Store.
 ---- Característica 12 (límite: 200 caracteres | usado: 80) ----
 Código abierto (MIT). Tus repositorios y credenciales se quedan en tu ordenador.
 
