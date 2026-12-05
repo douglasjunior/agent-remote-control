@@ -279,7 +279,7 @@ describe('AppLayout', () => {
     const topBar = document.querySelector('header')!;
     const slot = topBar.lastElementChild!.lastElementChild!;
     expect(slot).toBeEmptyDOMElement();
-    expect(within(topBar).getAllByRole('button').at(-1)).toHaveAccessibleName('Theme');
+    expect(within(topBar).getAllByRole('button').at(-1)).toHaveAccessibleName('Open on another device');
   });
 
   describe('below sm', () => {

@@ -18,6 +18,7 @@ import { ConversationList } from './conversation-list.js';
 import { HOME_PATH, homeFocusState } from './home/home-paths.js';
 import { IconButton } from './icon-button.js';
 import { SETTINGS_PATH, settingsState } from './settings-hub/settings-paths.js';
+import { ShareDialog } from './share/share-dialog.js';
 import { ThemeToggle } from './theme-toggle.js';
 import { Button, buttonVariants } from './ui/button.js';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet.js';
@@ -104,6 +105,7 @@ function AppShell() {
             <UsageIndicator />
             <ConnectionBadge status={status} transport={transport} />
             <ThemeToggle />
+            <ShareDialog />
             <div ref={setHeaderActions} className="contents" />
           </div>
         </header>
