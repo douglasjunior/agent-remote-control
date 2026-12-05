@@ -213,7 +213,7 @@ describe('fetchToolchain', () => {
     await fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps });
 
     expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'node-v24.23.0-win-x64.zip')} -> ${join(outDir, 'bin')} strip 1`);
-    expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'MinGit-2.47.1-64-bit.zip')} -> ${join(outDir, 'git')} strip 0`);
+    expect(deps.calls).toContain(`extract ${join(outDir, '.downloads', 'MinGit-2.56.1.2-64-bit.zip')} -> ${join(outDir, 'git')} strip 0`);
     expect(deps.files.get(join(outDir, 'git', 'etc', 'gitconfig'))).toBe('[core]\n\tautocrlf = true\n[core]\n\tlongpaths = true\n');
     expect(deps.calls.some(call => call === `remove ${join(outDir, 'include')}`)).toBe(false);
   });
@@ -235,7 +235,7 @@ describe('fetchToolchain', () => {
     serveNode(deps, 'v24.23.0', target);
     serveMinGit(deps, `sha256:${'e'.repeat(64)}`);
 
-    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps })).rejects.toThrow('MinGit-2.47.1-64-bit.zip is');
+    await expect(fetchToolchain({ target, nodeVersion: 'v24.23.0', outDir, deps })).rejects.toThrow('MinGit-2.56.1.2-64-bit.zip is');
   });
 
   it('should not download again when the folder already holds the same toolchain', async () => {

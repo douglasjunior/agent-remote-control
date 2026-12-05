@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const NODE_DIST = 'https://nodejs.org/dist';
 
 /** The MinGit release bundled on Windows. Its checksum is read from the release at build time. */
-export const MINGIT = { version: '2.47.1', tag: 'v2.47.1.windows.1' };
+export const MINGIT = { version: '2.56.1.2', tag: 'v2.56.1.windows.2' };
 
 const SUPPORTED_TARGETS = new Set(['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64', 'linux-arm64']);
 
