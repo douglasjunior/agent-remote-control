@@ -146,7 +146,7 @@ A person who does not program installs ARC like any other app: download, open, s
 | Where the window points | **The server's own origin**, `http://127.0.0.1:<port>/` | The window is the web app a browser opens: no preload script, no IPC between page and app. |
 | New shared packages | **None** | `protocol`, `web` and `server` are packages already. The desktop package consumes the server's deploy folder and the web app's build. |
 | Network exposure | **Loopback by default** | The phone reaches the desktop over remote access, which only makes outbound connections. Listening on the LAN is an opt-in preference. |
-| Platforms | **macOS, Windows and Linux from the first release**: macOS arm64 and x64, Windows x64, Linux x64 (AppImage) | [Platform support](#platform-support) lists what differs on each one. Linux arm64 and a `deb` package come later. |
+| Platforms | **macOS, Windows and Linux from the first release**: macOS arm64 and x64, Windows x64, Linux x64 (AppImage and `deb`) | [Platform support](#platform-support) lists what differs on each one. Linux arm64 and `rpm` come later. |
 
 ### The server process
 
@@ -597,7 +597,8 @@ The stages run in this order, on a runner of the target's platform and architect
   - `hardenedRuntime: true` and `notarize: true`.
   - The bundled `node` runs under the hardened runtime, so `entitlementsInherit` grants `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` for V8. electron-builder signs every Mach-O file in the bundle, including `node` and the `.node` modules.
 - **Windows.** `nsis` (x64), per user, no admin rights.
-- **Linux.** `AppImage` (x64) with `toolsets.appimage: "1.0.3"`. The default runtime needs `libfuse2`, which Ubuntu 22.04 and later do not install; this static runtime embeds it and needs only the kernel's FUSE module and `fusermount3`, present on desktop distributions. A `deb` target would need a homepage and a maintainer email in the packaged `package.json`.
+- **Linux.** `AppImage` (x64) with `toolsets.appimage: "1.0.3"`. The default runtime needs `libfuse2`, which Ubuntu 22.04 and later do not install; this static runtime embeds it and needs only the kernel's FUSE module and `fusermount3`, present on desktop distributions.
+- **Debian and Ubuntu.** A `deb` (x64) beside the AppImage. `linux.maintainer` is `Douglas Nassif Roma Junior <opensource@douglasjunior.work>`, the project's public address; no personal address goes into the package. The `deb` also needs `homepage` (the GitHub repository) in `packages/desktop/package.json`, which electron-builder copies into the package. A `deb` gets no automatic update: electron-updater replaces only an AppImage on Linux, so `app-update.factory.ts` picks the unsupported adapter when `APPIMAGE` is unset.
 - **Icons.** One source, `packages/desktop/branding/arc.svg`. `build-icons.mjs` (run by hand when the art changes, with `rsvg-convert` from librsvg) writes the PNGs into `packages/desktop/build/`, the default `buildResources`, and they are committed. electron-builder only converts a PNG and never crops it, so each platform gets its own crop:
   - `icon-mac.png` (`mac.icon`): a rounded square of 824 px centered in 1024 px, the macOS app icon grid, since macOS applies no mask.
   - `icon.png` (`win.icon`, `linux.icon`): a rounded square edge to edge, from which electron-builder makes the `.ico` and the AppImage icon.
@@ -636,7 +637,7 @@ The stages run in this order, on a runner of the target's platform and architect
 | `ubuntu-22.04` | Linux x64 AppImage, built on the oldest supported glibc so it runs on older distributions |
 
 - **Assets.** Each job uploads its installer and its `latest*.yml` to the GitHub release.
-- **One `latest-mac.yml`.** The two macOS jobs each write a `latest-mac.yml`, and the second upload would replace the first, leaving one architecture without updates. The macOS jobs upload theirs as workflow artifacts instead, and a final `merge-mac-feed` job joins their `files` lists into one `latest-mac.yml` (keeping `version` and `releaseDate`, which match) and uploads it. electron-updater on a Mac picks the file whose name carries its own architecture.
+- **One `latest-mac.yml`.** The two macOS jobs each write a `latest-mac.yml`, and the second upload would replace the first, leaving one architecture without updates. The macOS jobs upload theirs as workflow artifacts instead, and a final job joins them with `merge-mac-feeds.mjs`: it joins their `files` lists into one `latest-mac.yml` (keeping `version` and `releaseDate`, which match) and uploads it. electron-updater on a Mac picks the file whose name carries its own architecture.
 - **Pre-releases** build too, and reach only installations that opt in.
 - **`workflow_dispatch`** builds unsigned installers from any branch as workflow artifacts, for testing.
 
@@ -675,17 +676,17 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, both with dynamic backends (CPU variants and Vulkan) and a separate CUDA archive, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
 | 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs` with the removal of the agent CLIs, its guard and the size print ([The package](#the-package)), `smoke-server.mjs`, `build-icons.mjs` and the committed icons, the separate `userData` of development, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
-| 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the version from the tag, the `merge-mac-feed` job, the build and release guide. Unsigned until the certificates exist | 5.8 |
+| 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the version from the tag, `merge-mac-feeds.mjs`, the build and release guide. Unsigned until the certificates exist | 5.8 |
 | 5.10 | **Signing and notarization** | Secrets and `electron-builder.yml`, once the Apple Developer account and the Windows certificate exist | 5.9 |
 | 5.11 | **Every setting from the interface** | Catalog entries for every variable the server reads, the ESLint rule, the boot-time reads through the settings store, `kind: 'secret'`, server-side validation, `restart`, `portInUse` and `setting` over the supervisor channel, "Restart now", and the Settings screens with source, badge and reset. Skills: settings, web-app, web-channel; README and the Docker documentation | 5.1 |
 
-**Open in the branch's 5.2, 5.8 and 5.9.** The code on `docs/desktop-app` still lacks these parts of the plan above:
+**Open in the branch's 5.2, 5.8, 5.9 and 5.10.** The code on `docs/desktop-app` still lacks these parts of the plan above:
 
 - The separate `userData` of development (`ARC Dev`) in `main.ts`, before the single-instance lock.
-- `extraMetadata.productName: ARC` in `electron-builder.yml`.
+- `extraMetadata.productName: ARC` in `electron-builder.yml` (the top-level `productName` does not reach `app.name`).
+- `homepage` in `packages/desktop/package.json` for the `deb`.
 - `smoke-server.mjs` and its step in `desktop.yml`, before `electron-builder`.
 - `build-icons.mjs`, `branding/arc.svg` and the per-platform icons in `packages/desktop/build/`. `electron-builder.yml` points at `../web/public/icons/icon-512.png`, which has no macOS grid and no tray variants.
-- The `merge-mac-feed` job. Both macOS jobs publish `latest-mac.yml` with `--publish always`, so the last one replaces the other's.
 - `-c.mac.forceCodeSigning=true` on release builds once the certificate exists (5.10).
 
 5.1 and 5.6 can start together. After 5.1, 5.2, 5.4, 5.7 and 5.11 can run in parallel, and after 5.2, so can 5.3 and 5.8.
@@ -714,7 +715,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 - **An agent installer** in the app, for people who never open a terminal.
 - **A Docker image with GPU speech to text** (CUDA base image, NVIDIA Container Toolkit on the host).
 - **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
-- **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
+- **More packages.** Linux arm64, `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
 - **Not the Mac App Store.** Every app there runs in the App Sandbox, inherited by its child processes, which may then run only what is inside the bundle and touch only what the person picks in a dialog. ARC's agents run the person's own CLIs, read `~/.claude`, `~/.codex`, `~/.gitconfig` and SSH keys, and run `git`, `pnpm` and tests in the projects folder. Guideline 2.5.2 also forbids running code that is not in the bundle. A `mas` build packages and signs without errors and fails only at run time and in review.
 
 ## Stage 6: Publish
