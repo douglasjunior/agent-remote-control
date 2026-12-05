@@ -410,7 +410,7 @@ Every delivery runs on the three systems, and CI runs the desktop package's test
 | Start at login | `app.setLoginItemSettings` | `app.setLoginItemSettings` | An XDG autostart file in `~/.config/autostart/arc.desktop`, which Electron does not write on Linux |
 | Notifications | Notification Center, after the system asks once | Toast, which needs `app.setAppUserModelId('work.douglasjunior.arc')` | libnotify |
 | Paths | `~/Library/Application Support/ARC` | `%APPDATA%\ARC`, long paths on in MinGit | `~/.config/ARC` |
-| Speech to text | The macOS build of whisper.cpp: Metal and Core ML (Neural Engine) on Apple Silicon, Accelerate on Intel | whisper.cpp on CPU, `.exe` | whisper.cpp on CPU |
+| Speech to text | The macOS build of whisper.cpp: Metal and Core ML (Neural Engine) on Apple Silicon, Accelerate on Intel | Vulkan on any GPU, CUDA on NVIDIA as an optional download, the best CPU variant otherwise | Vulkan on any GPU, CUDA on NVIDIA as an optional download, the best CPU variant otherwise |
 
 ### Agents and first run
 
@@ -442,7 +442,7 @@ The server transcribes voice messages with whisper.cpp (`whisper-cli`), and ffmp
 
 | Part | Source | Size |
 |---|---|---|
-| `whisper-cli` | Built by ARC's `speech-tools.yml` workflow from a pinned whisper.cpp tag, per platform and architecture, with `GGML_NATIVE=OFF` so it runs on any CPU of the architecture. See [whisper.cpp on macOS](#whispercpp-on-macos) for the Mac builds | A few MB |
+| `whisper-cli` and its backends | Built by ARC's `speech-tools.yml` workflow from a pinned whisper.cpp tag, per platform and architecture. See [whisper.cpp on macOS](#whispercpp-on-macos) and [GPU on Windows and Linux](#gpu-on-windows-and-linux) | A few MB; the optional CUDA backend is several hundred MB |
 | `ffmpeg` | Built by the same workflow from a pinned FFmpeg release, LGPL, with only what voice messages need: the WebM, Ogg, MP4 and WAV demuxers, the Opus, Vorbis, AAC, MP3 and PCM decoders, the PCM encoder and the resampler | A few MB |
 | Model | `ggml-<STT_MODEL>.bin` from the whisper.cpp model repository on Hugging Face, into `DATA_DIR/models/`, the folder Docker uses | 466 MB for `small` |
 | Core ML encoder (Apple Silicon only) | `ggml-<STT_MODEL>-encoder.mlmodelc.zip` from the same repository, unpacked beside the model, where `whisper-cli` looks for it | A few hundred MB for `small` |
@@ -480,6 +480,24 @@ The server transcribes voice messages with whisper.cpp (`whisper-cli`), and ffmp
 3. **When it is ready.** The dialog closes and recording starts, so the first voice message is not lost to a second tap.
 4. **On failure.** It says what failed in plain words (no disk space, no connection, a file that did not match) and offers "Try again".
 5. **Settings › Speech.** It shows the same state, with "Install", "Remove" and the model (`base`, `small`, `medium`, with their sizes and a recommendation). Changing the model downloads the new one.
+
+#### GPU on Windows and Linux
+
+On Windows and Linux, whisper.cpp is built with **dynamically loaded backends** (`GGML_BACKEND_DL=ON`). `whisper-cli` and the `ggml` core are one set of files, and each backend is a separate library that ggml loads at runtime when the machine can use it:
+
+| Backend | Build | Runs on | Shipped |
+|---|---|---|---|
+| CPU | `GGML_CPU_ALL_VARIANTS=ON`: one library per instruction set (SSE4.2, AVX, AVX2, AVX-512 on x64), and ggml loads the best one the CPU supports | Every machine | Always |
+| Vulkan | `GGML_VULKAN=ON` | NVIDIA, AMD and Intel GPUs, integrated ones included, with the GPU driver's Vulkan support (always on Windows; `libvulkan1` and the Mesa or vendor driver on Linux) | Always, a few MB |
+| CUDA | `GGML_CUDA=ON`, with the CUDA runtime and cuBLAS libraries beside it | NVIDIA GPUs with a recent driver | An optional download, offered only when an NVIDIA GPU is found |
+
+- **The CPU fallback is always there.** A machine without a GPU, or without Vulkan, transcribes on the best CPU variant. This also removes the AVX2 loss of a single `GGML_NATIVE=OFF` build.
+- **Detection.** When the setup ends, and again after a driver change, the server runs the warm-up transcription and reads which device whisper.cpp chose from its output. The result goes in the `speech.status` event: `cpu`, `vulkan` with the device name, `cuda` with the device name, `metal`, or `coreml`.
+  - A GPU run that fails or crashes is retried on the CPU (`-ng`), and the server records that GPU as unusable until the next driver change. A broken driver never leaves the person without transcription.
+- **CUDA as a second step.** When the device list shows an NVIDIA GPU, Settings › Speech offers "Use the NVIDIA GPU (download about 600 MB)". The archive `speech-tools-cuda-<os>-x64` installs beside the other backends, with its own checksum, and ggml prefers CUDA over Vulkan on that GPU.
+- **`STT_DEVICE`** is a live setting: `auto` (default: CUDA, then Vulkan, then CPU, or Metal and Core ML on the Mac), `gpu` (fails visibly when no GPU works) or `cpu`.
+- **Model recommendation.** Settings › Speech recommends a model by the device in use: `small` on a CPU, `large-v3-turbo` on a GPU with at least 4 GB of memory and on Apple Silicon. The model is still the person's choice, and changing it downloads the new one.
+- **Docker** keeps the CPU build. A GPU image needs the NVIDIA Container Toolkit on the host and a CUDA base image, which is listed under [Later](#later).
 
 #### whisper.cpp on macOS
 
@@ -575,7 +593,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
 | 5.4 | **Agent installer** | `IAgentInstallerPort`, `AGENT_TOOLS_DIR`, `install-agents.ts`, the `agents.install` commands, Settings › Agents, the Docker entrypoint and its documentation. CI builds the Docker image | 5.1 |
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
-| 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
+| 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, both with dynamic backends (CPU variants and Vulkan) and a separate CUDA archive, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
 | 5.8 | **Packaging** | `fetch-toolchain.mjs`, `stage-resources.mjs`, `electron-builder.yml` with fuses, `pnpm package:desktop` for the current machine | 5.2 |
 | 5.9 | **Updates and release pipeline** | `update/`, `desktop.yml` with `workflow_dispatch`, the build and release guide. Unsigned until the certificates exist | 5.8 |
@@ -597,6 +615,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 - Close the window and get a native notification when a question opens; click it and land on the conversation.
 - Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
 - Press the microphone, install speech recognition from the dialog, and see the first message transcribed. Cut the network halfway and see it resume.
+- Check the device Settings › Speech reports. Test on machines with an NVIDIA GPU (Vulkan, then the CUDA download), an AMD GPU, an Intel integrated GPU only, and no GPU at all (a VM). Break the GPU driver and see transcription fall back to the CPU.
 - Change a live setting, a restart setting (the port) and the projects folder from Settings, and stay signed in after each.
 - Quit, and find no `node`, agent, dev server or `whisper-cli` process left.
 - Turn on start at login, restart the machine, and reach ARC from the phone without opening it.
@@ -604,7 +623,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 
 ### Later
 
-- **GPU speech to text** on Windows and Linux (CUDA, Vulkan), offered as a separate download.
+- **A Docker image with GPU speech to text** (CUDA base image, NVIDIA Container Toolkit on the host).
 - **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
 - **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
 
