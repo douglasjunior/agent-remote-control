@@ -190,7 +190,7 @@ The server owns its `PATH` through **`IUserPathPort`** in the `paths` module, so
   - **macOS and Linux:** it runs `$SHELL -ilc env` and takes the last `PATH=` line, since rc files may print text. It closes stdin, because an interactive rc that reads the terminal would wait forever, and kills with `SIGKILL` after 5 s, because an interactive shell ignores `SIGTERM`.
   - **Windows:** it reads the machine and user `Path` from the registry with PowerShell, printing UTF-8 JSON. `reg query` prints in the console's OEM code page and would corrupt folder names with accents. It expands `%VAR%` with the process, machine and user variables, in Windows' order.
   - A failure or a timeout keeps the current `PATH`, and simultaneous calls share one read.
-- **Pinned folders.** `ARC_TOOLCHAIN_DIR/bin` and `AGENT_TOOLS_DIR/bin` stay in front of every refresh.
+- **Pinned folder.** `ARC_TOOLCHAIN_DIR/bin` stays in front of every refresh.
 - **When it runs.** Once on boot, and again when an agent CLI is not found and when "Check again" is pressed in Settings › Agents.
 
 `ARC_TOOLCHAIN_DIR` is an `envOnly` setting, unset outside the desktop app.
@@ -414,23 +414,20 @@ Every delivery runs on the three systems, and CI runs the desktop package's test
 
 ### Agents and first run
 
-The agent install recipes of `docker-entrypoint.sh` move into the server behind **`IAgentInstallerPort`** (agent module). Docker and the desktop app then install agents the same way:
+The app installs no agent CLI and ships none: the person installs each one with its vendor's instructions, and the server finds it on the `PATH`.
 
-| Agent | Install |
-|---|---|
-| Claude Code | Bundled: a link from `AGENT_TOOLS_DIR/bin/claude` to the platform binary of `@anthropic-ai/claude-agent-sdk` in the server's `node_modules` |
-| Codex | Bundled: resolved from the server's dependencies, nothing to install |
-| Copilot, OpenCode | `npm install --global --prefix AGENT_TOOLS_DIR` of `@github/copilot` and `opencode-ai`, with the toolchain's npm |
-| Cursor, Antigravity | Their official install scripts on macOS and Linux. On Windows, "Install" opens their official instructions and "Check again" refreshes the `PATH` |
-
-- **`AGENT_TOOLS_DIR`.** An `envOnly` setting, default `DATA_DIR/agents`. The Docker image sets it to `/home/node/.local`, which is already on its `PATH`.
-- **Docker entrypoint.** It keeps `ARC_AGENTS` and `ARC_AGENTS_UPDATE` and calls `node dist/install-agents.js`, an entry point beside `migrate-legacy.ts` that runs the same use case. The README and the Docker documentation describe it.
-- **Settings › Agents.** It offers "Install", "Update" and "Check again" for each agent, through new `agents.install` commands. The existing `auth.*` flow signs in.
+- **Detection.** `IAgentAvailabilityPort` (agent module) reports, for each agent, whether its CLI is on the `PATH`, its path and its version. It refreshes the `PATH` first (see [The user's PATH](#the-users-path)).
+- **No fallback to a dependency.** The ACP bridges `@agentclientprotocol/claude-agent-acp` and `@agentclientprotocol/codex-acp` stay server dependencies, but they always run the user's CLI:
+  - The Claude Code adapter sets `CLAUDE_CODE_EXECUTABLE` to the `claude` found on the `PATH`. On Windows, a `.cmd` shim from npm is read and replaced by the script or `.exe` it points to, because the SDK runs the path it gets directly.
+  - The Codex adapter sets `CODEX_PATH` to the `codex` found on the `PATH`.
+  - A value already set in the environment wins. Without one and without the CLI on the `PATH`, the adapter refuses to start and the agent is "Not installed": the bridge would otherwise fall back to the binary its own dependencies carry.
+- **Settings › Agents.** Each agent shows "Installed" with its version, or "Not installed" with a link to its vendor's install instructions and "Check again". The existing `auth.*` flow signs in.
+- **Docker** installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`.
 
 **First run.** A short wizard in the web app, shown while no agent is signed in. It also helps people who run Docker:
 
 1. **Requirements.** The server checks `git` and, on macOS, offers to install the Xcode Command Line Tools. It names what is missing in plain words.
-2. **Agent.** It installs one agent and signs in to it.
+2. **Agent.** It lists the agents found, links to the install instructions of the missing ones, offers "Check again", and signs in to one.
 3. **Phone.** It turns on remote access and shows the QR code.
 4. **First project.** The "New project" dialog.
 
@@ -521,7 +518,8 @@ The stages run in this order, on a runner of the target's platform and architect
 1. `pnpm install`, then `pnpm build`, which builds `protocol` before `server` and `web`.
 2. **Server.** `pnpm --filter @agent-remote-control/server deploy --prod --config.node-linker=hoisted build/resources/server`, the same deploy as the Dockerfile's `prod-deps` stage.
    - It is hoisted because electron-builder copies pnpm's symlinked layout unreliably on Windows.
-   - It runs on the target runner, so the native modules and `@anthropic-ai/claude-agent-sdk`'s platform binary match the target.
+   - It runs on the target runner, so the native modules match the target.
+   - `stage-resources.mjs` then removes the agent CLIs that the ACP bridges pull in as dependencies: the platform packages of `@anthropic-ai/claude-agent-sdk` and of `@openai/codex`, several hundred MB that the adapters never run.
    - It runs with the pinned Node.js, so the prebuilt native binaries match the runtime that loads them.
 3. **Web.** The default build of `packages/web` (not `p2p`) into `build/resources/web`.
 4. **Toolchain.** `fetch-toolchain.mjs` into `build/resources/toolchain`.
@@ -591,7 +589,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 | 5.1 | **Server ready to be supervised** | `.node-version` (`ci.yml`, Dockerfile `ARG`, `publish.yml`); `ARC_ENV_FILE`; `HOST`; `IUserPathPort` with `ARC_TOOLCHAIN_DIR`; the `way-in` module replacing `startup-banner`; the `host-supervisor` module, `supervisor-message.ts` and `shutdown`; `IProcessRunnerPort.reexec()` removed (only its tests call it). Skills: logging, remote-access, web-channel, settings, a new `host-supervisor` skill; `AGENTS.md` structure | — |
 | 5.2 | **Desktop shell in development** | `packages/desktop` without update and notifications: supervisor, output, port picker, projects folder on first launch, windows, navigation guard, shutdown, tray, single instance, preferences, fatal error reporter, `sign-dev-electron.mjs`, `pnpm dev:desktop`; the `/?share=1` query in the web app. New `desktop` skill | 5.1 |
 | 5.3 | **Native notifications** | Composite `IPushNotifierPort`, `notify`, `notifications.ts`, the `ARCDesktop` user agent and the hidden "Notify me on this device". Skills: push-notifications, desktop | 5.2 |
-| 5.4 | **Agent installer** | `IAgentInstallerPort`, `AGENT_TOOLS_DIR`, `install-agents.ts`, the `agents.install` commands, Settings › Agents, the Docker entrypoint and its documentation. CI builds the Docker image | 5.1 |
+| 5.4 | **Agent detection** | `IAgentAvailabilityPort`, the Claude Code and Codex adapters on the user's CLI only, the `agents.*` availability commands and Settings › Agents. Skills: agent-port, web-channel, web-app | 5.1 |
 | 5.5 | **First run** | The requirements check and the wizard of the web app | 5.4 |
 | 5.6 | **Speech tools** | `speech-tools.yml` building `whisper-cli` and the minimal ffmpeg for macOS arm64 (Metal and Core ML) on `macos-15`, macOS x64 (Accelerate) on `macos-15-intel`, Windows x64 on `windows-latest` and Linux x64 on `ubuntu-22.04`, both with dynamic backends (CPU variants and Vulkan) and a separate CUDA archive, plus the checksums of the models and the Core ML encoders, and the first `speech-tools-<version>` release | — |
 | 5.7 | **Speech setup** | `ISpeechSetupPort`, `InstallSpeechToolsUseCase`, binary resolution, `install-speech.ts` and the Docker entrypoint, the `speech.*` commands and event, the microphone dialog and Settings › Speech. Skills: settings, web-channel, web-app, a new `speech-to-text` skill | 5.1, 5.6 |
@@ -605,12 +603,12 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 ### Verification
 
 **Coverage.** 100% on:
-- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), the agent installer, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), the catalog (no `process.env` read outside it, precedence, secrets never sent back, lock-out refusals, restart on save), `ARC_ENV_FILE` unset, empty and set.
+- **Server:** the IPC adapter, `WayInService` and its presenters, the composite notifier, `IUserPathPort` (login shell output with text before `PATH=`, timeout, Windows registry with `%VAR%` and accents), agent detection, the speech setup (resume, checksum mismatch, no disk space, cancel, a setup shared by two devices), the catalog (no `process.env` read outside it, precedence, secrets never sent back, lock-out refusals, restart on save), `ARC_ENV_FILE` unset, empty and set.
 - **Desktop:** restart with backoff, tree kill, port fallback, the navigation guard, the shutdown deadline, and each update state.
 
 **End to end, on clean machines.** A new macOS user account on Apple Silicon and on an Intel Mac, a Windows 11 VM, an Ubuntu 24.04 VM with GNOME and a Fedora VM with KDE, none with Node.js, pnpm or developer tools. On each one:
 - Install, open, and see the window signed in; quit and open again, and stay signed in.
-- Install and sign in to one agent from the wizard; install a second one from a terminal while the app is open, then "Check again".
+- Open the app with no agent installed and follow the wizard's link; install one, press "Check again" and sign in. Install a second one from a terminal while the app is open, then "Check again".
 - On the first launch, choose a projects folder with a space and an accent in its name, then create a project and see its preview. Choose a OneDrive or iCloud folder and see the warning. Unplug a drive that holds the projects folder and open the app. Run a task in a worktree on Windows with a long project name.
 - Close the window and get a native notification when a question opens; click it and land on the conversation.
 - Scan the QR code with a phone over mobile data. Turn on LAN access and open the LAN link on the same Wi-Fi; the phone still offers "Notify me on this device".
@@ -623,6 +621,7 @@ Each delivery is one pull request from `main`. It passes `pnpm ts`, `pnpm lint`,
 
 ### Later
 
+- **An agent installer** in the app, for people who never open a terminal.
 - **A Docker image with GPU speech to text** (CUDA base image, NVIDIA Container Toolkit on the host).
 - **Sandbox by default.** Agents confined to the project folder at minimum, ideally inside a container.
 - **More packages.** Linux arm64, `deb` and `rpm`, and the Microsoft Store, whose own signing removes the need for a Windows certificate.
