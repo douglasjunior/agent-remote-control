@@ -1,9 +1,13 @@
 import { join } from 'node:path';
 
 
-/** The user data folder: the app run from source keeps its own, so a development build never touches an installed app's data. */
+/**
+ * The user data folder, named after the full product name: on the case-insensitive file systems of macOS and Windows,
+ * `ARC` is the folder of the Arc browser. The app run from source keeps its own, so a development build never touches
+ * an installed app's data.
+ */
 export function userDataFolder(appData: string, isPackaged: boolean): string {
-  return join(appData, isPackaged ? 'ARC' : 'ARC Dev');
+  return join(appData, isPackaged ? 'Agent Remote Control' : 'Agent Remote Control Dev');
 }
 
 export type AppLayoutInputs = {

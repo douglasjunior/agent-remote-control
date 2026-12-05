@@ -150,7 +150,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
   `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
   `app.setAppUserModelId('work.douglasjunior.arc')`.
-- `main.ts` sets `userData` before anything reads it: `<appData>/ARC` packaged, `<appData>/ARC Dev` from source
+- `main.ts` sets `userData` before anything reads it: `<appData>/Agent Remote Control` packaged, `<appData>/Agent Remote Control Dev` from source (never `ARC`: on the case-insensitive file systems of macOS and Windows that is the Arc browser's folder)
   (`userDataFolder`).
 - The application menu (`buildAppMenu`) keeps the standard edit, view and window roles, and the application menu on macOS.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).

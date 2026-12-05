@@ -45,7 +45,7 @@ describe('resolveAppLayout', () => {
 
 describe('userDataFolder', () => {
   it('should keep the installed app and the app run from source in separate folders', () => {
-    expect(userDataFolder('/home/ana/.config', true)).toBe(join('/home/ana/.config', 'ARC'));
-    expect(userDataFolder('/home/ana/.config', false)).toBe(join('/home/ana/.config', 'ARC Dev'));
+    expect(userDataFolder('/home/ana/.config', true)).toBe(join('/home/ana/.config', 'Agent Remote Control'));
+    expect(userDataFolder('/home/ana/.config', false)).toBe(join('/home/ana/.config', 'Agent Remote Control Dev'));
   });
 });

@@ -166,7 +166,7 @@ Voice messages are transcribed on your computer. The first time, ARC offers to d
 <details>
 <summary><b>Where is my data?</b></summary>
 
-In the app's data folder: `~/Library/Application Support/ARC` on macOS, `%APPDATA%\ARC` on Windows and `~/.config/ARC` on Linux. Conversations, the board and settings live in `data/arc.sqlite`, and your own skills in `data/skills/`. Your repositories are in the projects folder you chose.
+In the app's data folder: `~/Library/Application Support/Agent Remote Control` on macOS, `%APPDATA%\Agent Remote Control` on Windows and `~/.config/Agent Remote Control` on Linux. Conversations, the board and settings live in `data/arc.sqlite`, and your own skills in `data/skills/`. Your repositories are in the projects folder you chose.
 
 </details>
 
