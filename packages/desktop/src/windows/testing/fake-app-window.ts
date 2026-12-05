@@ -6,6 +6,8 @@ export class FakeAppWindow implements IAppWindow {
   loaded: string[] = [];
   actions: string[] = [];
   minimized = false;
+  focused = false;
+  currentUrl = '';
   readonly contents: IGuardedContents & { preventedNavigations: string[]; navigate(url: string): void };
   private closedListener: () => void = () => undefined;
   private navigationListener: (event: NavigationEvent, url: string) => void = () => undefined;
@@ -29,6 +31,15 @@ export class FakeAppWindow implements IAppWindow {
 
   async loadURL(url: string) {
     this.loaded.push(url);
+    this.currentUrl = url;
+  }
+
+  isFocused() {
+    return this.focused;
+  }
+
+  url() {
+    return this.currentUrl;
   }
 
   show() {

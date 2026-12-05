@@ -22,6 +22,9 @@ export interface IAppWindow {
   focus(): void;
   restore(): void;
   isMinimized(): boolean;
+  isFocused(): boolean;
+  /** The address the page shows now, which follows the web app's own navigation. */
+  url(): string;
   onClosed(listener: () => void): void;
 }
 
@@ -60,6 +63,15 @@ export class MainWindow {
     if (this.window) {
       await this.show(address);
     }
+  }
+
+  /** Whether the window is in front of the person and shows that conversation. */
+  showsConversation(conversationId: string): boolean {
+    const window = this.window;
+    if (!window || window.isMinimized() || !window.isFocused() || !URL.canParse(window.url())) {
+      return false;
+    }
+    return new URL(window.url()).pathname === `/c/${encodeURIComponent(conversationId)}`;
   }
 
   private create(): IAppWindow {

@@ -72,6 +72,7 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   const followed: ServerAddress[] = [];
   const sent: unknown[] = [];
   const opened: string[] = [];
+  const notified: unknown[] = [];
   const fatal: unknown[] = [];
   const busyPorts = new Set<number>();
   let asked = 0;
@@ -117,6 +118,7 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
       },
     },
     dialogs,
+    notifications: { notify: message => notified.push(message) },
     output: { last: () => ['last line'] },
     openPath: path => opened.push(path),
     logsDir: '/data/logs',
@@ -124,7 +126,7 @@ function create(preferences: { port?: number; projectsFolder?: string } = {}) {
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, sent, opened, fatal, busyPorts,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, followed, sent, opened, notified, fatal, busyPorts,
     whenAsked: (listener: (count: number) => void) => {
       onAsk = listener;
     },
@@ -241,6 +243,15 @@ describe('Bootstrap server events', () => {
     expect(calls).toEqual(['hide']);
     expect(shown).toEqual([{ address: { port: 4317, token: 'tok' }, path: undefined }]);
     expect(prefs.get().port).toBe(4317);
+  });
+
+  it('should hand a notify message to the notifications', async () => {
+    const { emit, notified } = create({ port: 4317 });
+    const message = { type: 'notify', title: 'Question', body: 'Pick one', conversationId: 'c1' } as const;
+
+    await emit(message);
+
+    expect(notified).toEqual([message]);
   });
 
   it('should follow a restarted server with its new port and keep the port it listens on', async () => {

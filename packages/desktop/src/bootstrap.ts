@@ -1,3 +1,4 @@
+import { Notifications } from './notifications.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { PortPicker } from './server/port-picker.js';
@@ -23,6 +24,7 @@ export type BootstrapDependencies = {
   splash: Pick<SplashWindow, 'ask' | 'show' | 'hide'>;
   mainWindow: Pick<MainWindow, 'show' | 'follow'>;
   dialogs: IDesktopDialogs;
+  notifications: Pick<Notifications, 'notify'>;
   output: { last(): string[] };
   /** Opens a folder in the system's file manager. */
   openPath(path: string): void;
@@ -139,6 +141,9 @@ export class Bootstrap {
         return this.handleReady(event.port, event.token);
       case 'portInUse':
         return this.handlePortInUse(event.port);
+      case 'notify':
+        this.deps.notifications.notify(event);
+        return;
       case 'failed':
         return this.handleFailed();
       default:

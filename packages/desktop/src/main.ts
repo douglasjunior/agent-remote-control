@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, shell, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, fork } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -7,8 +7,10 @@ import { join } from 'node:path';
 
 import { resolveAppLayout } from './app-layout.js';
 import { Bootstrap, IDesktopDialogs } from './bootstrap.js';
+import { APP_USER_MODEL_ID, desktopUserAgent } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
+import { Notifications } from './notifications.js';
 import { JsonPreferencesFile } from './preferences-file.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
@@ -33,6 +35,9 @@ const RELEASES_URL = 'https://github.com/douglasjunior/agent-remote-control/rele
 
 // The name decides the user data folder: ~/Library/Application Support/ARC, %APPDATA%\ARC and ~/.config/ARC.
 app.setName('ARC');
+// Toast notifications on Windows need the id; the user agent tells the web app it runs inside the app.
+app.setAppUserModelId(APP_USER_MODEL_ID);
+app.userAgentFallback = desktopUserAgent(app.userAgentFallback, app.getVersion());
 
 const platform = process.platform;
 const userData = app.getPath('userData');
@@ -111,6 +116,19 @@ function start() {
     splash,
     mainWindow,
     dialogs: createDialogs(),
+    notifications: new Notifications({
+      isSupported: () => Notification.isSupported(),
+      create: (title, body) => {
+        const notification = new Notification({ title, body });
+        return {
+          onClick: listener => notification.on('click', listener),
+          onClose: listener => notification.on('close', listener),
+          show: () => notification.show(),
+        };
+      },
+      isShowingConversation: id => mainWindow.showsConversation(id),
+      open: path => void bootstrap?.openWindow(path),
+    }),
     output,
     openPath: path => void shell.openPath(path),
     logsDir,
@@ -189,6 +207,8 @@ function createMainBrowserWindow(): IAppWindow {
     focus: () => window.focus(),
     restore: () => window.restore(),
     isMinimized: () => window.isMinimized(),
+    isFocused: () => window.isFocused(),
+    url: () => window.webContents.getURL(),
     onClosed: listener => window.on('closed', listener),
   };
 }
