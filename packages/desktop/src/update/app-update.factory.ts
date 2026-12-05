@@ -14,8 +14,8 @@ export type AppUpdateInputs = {
 };
 
 /**
- * Updates need an installation that can replace itself: the app run from source cannot, and neither can a Linux
- * install outside an AppImage, such as the `deb` package, which the system's package manager updates.
+ * Updates need an installation that can replace itself: the app run from source cannot, and on Linux only an
+ * AppImage can.
  */
 export function createAppUpdate(inputs: AppUpdateInputs): IAppUpdatePort {
   const replaceable = inputs.isPackaged && (inputs.platform !== 'linux' || Boolean(inputs.appImage));

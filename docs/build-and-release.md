@@ -39,14 +39,14 @@ the Actions tab:
 | `macos-15` | macOS arm64 `dmg` and `zip` |
 | `macos-15-intel` | macOS x64 `dmg` and `zip` |
 | `windows-latest` | Windows x64 NSIS installer |
-| `ubuntu-22.04` | Linux x64 `AppImage` and `deb`, built on the oldest supported glibc |
+| `ubuntu-22.04` | Linux x64 `AppImage`, built on the oldest supported glibc |
 
 Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
 toolchain's Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
 the installer), the desktop build and `electron-builder`, so the native modules and the toolchain match the runner.
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
-`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Only the
-AppImage updates itself on Linux; a `deb` install takes a new version only when the person installs the new `deb`.
+`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
+only the AppImage, which updates itself.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
 `gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one

@@ -58,13 +58,11 @@ nsis:
 linux:
   category: Development
   icon: build/icon.png
-  maintainer: Douglas Nassif Roma Junior <opensource@douglasjunior.work>
   target:
     - target: AppImage
       arch: x64
-    - target: deb
-      arch: x64
-# The AppImage runtime of this toolset embeds FUSE, which Ubuntu 22.04 and later lack (libfuse2).
+# This toolset's static AppImage runtime carries its own FUSE 3 and mounts with fusermount3, so the AppImage runs where
+# libfuse2 is missing (Ubuntu 22.04 and later); the default toolset (0.0.0) needs libfuse2.
 toolsets:
   appimage: "1.0.3"
 publish:

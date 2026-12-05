@@ -56,13 +56,13 @@ ARC runs on macOS (Apple Silicon or Intel), Windows and Linux (x64). **[Download
 |---|---|
 | macOS (Apple Silicon or Intel) | `.dmg` |
 | Windows | `.exe` installer |
-| Linux | `.AppImage` or `.deb` |
+| Linux | `.AppImage` |
 
 - **macOS:** open the `.dmg` and drag **ARC** into **Applications**. The app is signed and notarized by Apple, so it opens like any other app.
 - **Windows:** run the installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
-- **Linux:** for the AppImage, make it executable (`chmod +x ARC-*.AppImage`) and run it. For the `.deb`, install it with `sudo apt install ./ARC-*.deb`.
+- **Linux:** make the AppImage executable (`chmod +x ARC-*.AppImage`) and run it.
 
-ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu (the `.deb` updates by installing the new `.deb`).
+ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu.
 
 **Other ways to run it:** [Docker](docs/DOCKER.md) for a server or a headless machine, or [from source](docs/DEVELOPMENT.md) if you want to hack on it.
 
@@ -145,7 +145,7 @@ The installer has not built reputation yet. Click **More info**, then **Run anyw
 <details>
 <summary><b>The AppImage does not start</b></summary>
 
-Make it executable (`chmod +x`). On Ubuntu 22.04 and later it may need FUSE 2: `sudo apt install libfuse2`. Or use the `.deb`.
+Make it executable (`chmod +x`). It carries its own FUSE library and needs only the kernel's FUSE module and `fusermount3`, which desktop distributions include; on a minimal install, add the `fuse3` package.
 
 </details>
 
@@ -173,7 +173,7 @@ In the app's data folder: `~/Library/Application Support/ARC` on macOS, `%APPDAT
 <details>
 <summary><b>How do I update or uninstall?</b></summary>
 
-Updates download in the background and install when you quit; the Linux `.deb` needs a new download. To uninstall, remove the app as usual (move it to the Trash, use **Apps** in the Windows settings, or `sudo apt remove` for the `.deb`). Delete the data folder above to remove its data too.
+Updates download in the background, and **Restart to update** in the tray menu installs them. To uninstall, remove the app as usual: move it to the Trash on macOS, use **Apps** in the Windows settings, or delete the AppImage on Linux. Delete the data folder above to remove its data too.
 
 </details>
 

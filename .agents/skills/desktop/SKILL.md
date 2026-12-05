@@ -180,7 +180,7 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 `src/update/` keeps electron-updater behind `IAppUpdatePort` (`check`, `download`, `install`, events).
 
 - `createAppUpdate` returns the electron-updater adapter only for a packaged app that can replace itself: macOS, Windows
-  and a Linux AppImage (`APPIMAGE` set). The app run from source and the `deb` get `UnsupportedAppUpdateAdapter`.
+  and a Linux AppImage (`APPIMAGE` set). The app run from source and a Linux run outside an AppImage get `UnsupportedAppUpdateAdapter`.
 - The adapter turns `autoDownload`, `autoInstallOnAppQuit` and `allowDowngrade` off and `allowPrerelease` from the
   `prereleases` preference.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
