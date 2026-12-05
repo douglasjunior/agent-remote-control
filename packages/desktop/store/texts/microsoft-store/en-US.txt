@@ -97,7 +97,7 @@ developer tools
 ==== Copyright and trademark info (limit: 200 characters | used: 95) ====
 © 2026 Douglas Nassif Roma Junior. Third-party names are trademarks of their respective owners.
 
-==== Additional license terms (limit: 10000 characters | used: 471) ====
+==== Additional license terms (limit: 10000 characters | used: 161) ====
 ARC is open source software released under the MIT License. The full text is available at https://github.com/douglasjunior/agent-remote-control/blob/main/LICENSE
 
 ==== Developed by ====
