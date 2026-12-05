@@ -1,0 +1,81 @@
+---
+name: host-supervisor
+description: >
+  The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
+  the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, portInUse, restart,
+  wayIn, notify, shutdown, setting), shutdown with app.close(), the way-in module that announces the token and links to
+  the app or the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
+  the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
+---
+
+# Host supervisor
+
+> **Maintaining this skill**
+>
+> Update this document whenever a rule described here changes: the message contract, which module may use the IPC
+> channel, the shutdown sequence, the presenters of the way in, or how the `PATH` is built. A refactor that keeps the
+> described behaviour leaves it alone.
+
+The desktop app starts the server with `child_process.fork`, which opens an IPC channel. Docker, `pnpm dev` and
+`node dist/main.js` have none. The server behaves the same either way, except for what this skill lists.
+
+## The channel
+
+- `packages/server/src/modules/host-supervisor/` is the only module that touches `process.send` or the `message` and
+  `disconnect` events of `process`. Any other module that needs the app goes through `ISupervisorPort`.
+- `HostSupervisorModule` binds `ISupervisorPort` in a factory: `ProcessIpcSupervisorAdapter` when `process.send` is a
+  function, `DetachedSupervisorAdapter` (`attached: false`, sends nothing, hears nothing) otherwise.
+- The messages are the zod schemas of `@agent-remote-control/protocol/supervisor-message`
+  (`serverToAppMessageSchema`, `appToServerMessageSchema`), parsed by both ends. A message that does not parse is logged
+  (`supervisor_message_invalid`) and dropped. A listener that throws is logged (`supervisor_listener_failed`).
+- A closed channel (`disconnect`) reaches the listeners as `shutdown`: the server never outlives the app that forked it.
+- `send` drops the message once the channel is closed.
+
+| Direction | Message | Sent by |
+|---|---|---|
+| Server → app | `ready { port, token, wayIn }` | `SupervisorWayInPresenterAdapter`, the first time the way in is announced |
+| Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, on every later change |
+| Server → app | `portInUse { port }` | `HostSupervisorService.reportListenFailure`, when `app.listen` fails with `EADDRINUSE` |
+| Server → app | `restart`, `notify` | Settings applied on restart and native notifications |
+| App → server | `shutdown` | `HostSupervisorService.bindShutdown` |
+| App → server | `setting { key, value }` | Saved like a change from the settings page |
+
+- The token travels over the channel only, never on a command line or in a log.
+
+## Shutdown
+
+`main.ts` calls `bindShutdown(() => app.close(), code => process.exit(code))`. The first `shutdown` closes the
+application, so the Nest shutdown hooks stop previews and agent processes, then exits with 0, or with 1 when closing
+throws. Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.
+
+## The way in
+
+`WayInService` (`way-in` module) owns the token and the links shown to a person. `RemoteClientTransportAdapter` calls
+`setRemoteLink(link | null)`; `main.ts` calls `announce()` after `app.listen`. It announces `WayIn` (port, token, local
+URL, LAN URL, remote link) to every `IWayInPresenterPort` once ready and on each change, never the same URLs twice in a
+row, and nothing while the web channel is off.
+
+- Unsupervised, the presenter is `TerminalWayInPresenterAdapter`, the banner written through `ITerminalPort`.
+- Supervised, it is `SupervisorWayInPresenterAdapter` only: the app captures the server's output into a log file that
+  must not hold the token.
+
+## Start
+
+- `ARC_ENV_FILE` (`env-config.ts`): unset reads the repository root's `.env`, empty reads no file, a path reads that file.
+- `HOST` (`ServerEnvironmentService.host()`, default `0.0.0.0`) is passed to `app.listen`. `loopbackOnly()` is true for
+  `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
+- `IUserPathPort` (`paths` module, `UserPathService`) sets `process.env.PATH`, which every child process inherits:
+  the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows, then the `AGENT_TOOLS_DIR`
+  executables), the user's `PATH`, then the process `PATH`, each folder once (case-insensitive and without the trailing
+  slash on Windows). `IUserPathSourcePort` reads the user's `PATH`: `LoginShellPathSourceAdapter` (`$SHELL -ilc env`,
+  stdin closed, the last `PATH=` line, `SIGKILL` after 5 s) or `WindowsRegistryPathSourceAdapter` (PowerShell printing
+  the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables). A failed read
+  keeps the folders already there; simultaneous calls share one read.
+- `main.ts` refreshes the `PATH` before listening. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
+  for a missing agent, which reads again in the background at most once a minute.
+
+## Testing
+
+- `host-supervisor/testing/fake-supervisor.ts`: `FakeSupervisor` records `sent` and plays the app with `receive`.
+- `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
+- `paths/testing/stub-user-path.ts`: `StubUserPath` counts refreshes; `StubUserPathSource` answers reads in order.

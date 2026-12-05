@@ -202,46 +202,4 @@ describe('NodeProcessRunnerAdapter', () => {
       await expect(promise).resolves.toBe(0);
     });
   });
-
-  describe('reexec', () => {
-    it('should re-spawn the current process argv inheriting the terminal', () => {
-      const adapter = new NodeProcessRunnerAdapter();
-
-      adapter.reexec();
-
-      expect(spawnMock).toHaveBeenCalledWith(
-        process.argv[0],
-        process.argv.slice(1),
-        {
-          stdio: 'inherit',
-          env: undefined,
-          signal: undefined,
-        },
-      );
-    });
-
-    it('should exit the current process with the child exit code', () => {
-      const exitSpy = rs
-        .spyOn(process, 'exit')
-        .mockImplementation((() => undefined) as never);
-      const adapter = new NodeProcessRunnerAdapter();
-
-      adapter.reexec();
-      spawnedProcs[0].emit('exit', 3);
-
-      expect(exitSpy).toHaveBeenCalledWith(3);
-    });
-
-    it('should default a null child exit code to 0 when re-executing', () => {
-      const exitSpy = rs
-        .spyOn(process, 'exit')
-        .mockImplementation((() => undefined) as never);
-      const adapter = new NodeProcessRunnerAdapter();
-
-      adapter.reexec();
-      spawnedProcs[0].emit('exit', null);
-
-      expect(exitSpy).toHaveBeenCalledWith(0);
-    });
-  });
 });

@@ -2,12 +2,24 @@ import { Injectable } from '@nestjs/common';
 
 
 const DEFAULT_PORT = 3000;
+const DEFAULT_HOST = '0.0.0.0';
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
-/** How the server is started: the boot-only `PORT` it listens on and `WEB_STATIC_DIR`, the built web app it serves. */
+/** How the server is started: the boot-only `PORT` and `HOST` it listens on and `WEB_STATIC_DIR`, the built web app it serves. */
 @Injectable()
 export class ServerEnvironmentService {
   port(): number {
     return Number(process.env.PORT) || DEFAULT_PORT;
+  }
+
+  /** The address the server listens on: every interface unless `HOST` names one, as the desktop app does with `127.0.0.1`. */
+  host(): string {
+    return process.env.HOST?.trim() || DEFAULT_HOST;
+  }
+
+  /** Whether only this machine reaches the server, which leaves no LAN address to show. */
+  loopbackOnly(): boolean {
+    return LOOPBACK_HOSTS.has(this.host());
   }
 
   /** `WEB_ENABLED`: the web channel is on unless it is `false`. */

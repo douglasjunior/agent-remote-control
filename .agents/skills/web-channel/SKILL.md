@@ -49,7 +49,7 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   `randomBytes(24).toString('base64url')` and file mode `0o600` under the file's lock, so hosts that start together on
   one `DATA_DIR` share one token. `token()` returns it and throws before the module starts; `verify` compares with
   `timingSafeEqual` and returns false on a length mismatch.
-- The token is shown to the operator only by the startup banner (`startup-banner` module: `StartupBannerService`), never logged.
+- The token is shown to the operator only by the way in (`way-in` module: `WayInService`): the terminal banner, or the `ready` message to the app that supervises the server. It is never logged.
 - `WebConnectionHandler` waits at most 5 s for an `auth` command on each connection. A wrong token, any
   other first command or a timeout sends `auth.failed` and closes with code `4401`. Commands from a
   connection that has not authenticated are never routed.

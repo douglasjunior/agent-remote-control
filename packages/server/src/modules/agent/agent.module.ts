@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { PathsModule } from '../paths/paths.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 
 import { AcpAgentPortFactoryAdapter } from './adapters/acp-agent-port-factory.adapter.js';
@@ -14,7 +15,7 @@ import { AgentAuthConfigService } from './services/agent-auth-config.service.js'
 
 
 @Module({
-  imports: [SettingsModule],
+  imports: [PathsModule, SettingsModule],
   providers: [
     AgentAuthConfigService,
     {

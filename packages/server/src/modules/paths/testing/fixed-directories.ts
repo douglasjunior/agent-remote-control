@@ -7,8 +7,10 @@ export const dataDirectoryAt = (path: string): DataDirectoryService => ({ resolv
 
 export const workspaceDirectoryAt = (path: string): WorkspaceDirectoryService => ({ resolve: () => path });
 
-export const serverEnvironmentOf = (port: number, staticDirectory?: string, webEnabled = true): ServerEnvironmentService => ({
+export const serverEnvironmentOf = (port: number, staticDirectory?: string, webEnabled = true, host = '0.0.0.0'): ServerEnvironmentService => ({
   port: () => port,
+  host: () => host,
+  loopbackOnly: () => host === '127.0.0.1',
   webEnabled: () => webEnabled,
   staticDirectory: () => staticDirectory,
 });

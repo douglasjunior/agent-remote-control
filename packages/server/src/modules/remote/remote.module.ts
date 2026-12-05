@@ -4,8 +4,8 @@ import { AccessTokenModule } from '../access-token/access-token.module.js';
 import { PathsModule } from '../paths/paths.module.js';
 import { IPreviewTransportPort } from '../preview/ports/preview-transport.port.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { StartupBannerModule } from '../startup-banner/startup-banner.module.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { WayInModule } from '../way-in/way-in.module.js';
 
 import { NodeDataChannelPeerAdapter } from './adapters/node-datachannel-peer.adapter.js';
 import { RemoteClientTransportAdapter } from './adapters/remote-client-transport.adapter.js';
@@ -18,7 +18,7 @@ import { RemoteLinkService } from './services/remote-link.service.js';
 
 
 @Module({
-  imports: [AccessTokenModule, PathsModule, SettingsModule, StartupBannerModule, StorageModule],
+  imports: [AccessTokenModule, PathsModule, SettingsModule, StorageModule, WayInModule],
   providers: [
     { provide: IRemotePeerFactoryPort, useClass: NodeDataChannelPeerAdapter },
     { provide: ISignalingClientPort, useClass: WsSignalingClientAdapter },

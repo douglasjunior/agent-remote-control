@@ -28,17 +28,18 @@ agent-remote-control/
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the one-time import of legacy JSON files
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
+│       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, wayIn, portInUse, shutdown
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
-│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution shared by the modules that persist data or use the workspace, and the boot-only PORT and WEB_STATIC_DIR (ServerEnvironmentService)
+│       │   │   ├── paths/                  # DATA_DIR, WORKSPACE_DIR and AGENT_TOOLS_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService), and the user's PATH merged into the process PATH (IUserPathPort)
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
-│       │   │   ├── startup-banner/         # Startup banner written straight to the terminal (ITerminalPort), never to the logs: QR code, link (remote link, or the LAN address when remote access is off) and access token
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
+│       │   │   ├── way-in/                 # How to reach the web app (local, LAN and remote links with the access token), announced to the terminal banner (ITerminalPort, never the logs) or to the supervising app
 │       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │
 │       │   │   Internal folders of a module (each module uses only the ones it needs):

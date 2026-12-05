@@ -30,4 +30,13 @@ describe('ServerEnvironmentService', () => {
     expect(new ServerEnvironmentService().port()).toBe(3000);
     expect(new ServerEnvironmentService().staticDirectory()).toBeUndefined();
   });
+
+  it('should listen on every interface unless HOST names one', () => {
+    rs.stubEnv('HOST', '');
+    expect(new ServerEnvironmentService().host()).toBe('0.0.0.0');
+    expect(new ServerEnvironmentService().loopbackOnly()).toBe(false);
+    rs.stubEnv('HOST', ' 127.0.0.1 ');
+    expect(new ServerEnvironmentService().host()).toBe('127.0.0.1');
+    expect(new ServerEnvironmentService().loopbackOnly()).toBe(true);
+  });
 });

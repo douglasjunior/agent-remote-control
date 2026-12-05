@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { IUserPathPort } from '../../paths/ports/user-path.port.js';
 import type {
   AgentProviderInfo,
   IAgentPortFactory,
@@ -32,6 +33,8 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
+    @Inject(IUserPathPort)
+    private readonly userPath: IUserPathPort,
   ) {
     this.providers = [
       {
@@ -92,9 +95,17 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
       .map(provider => this.toInfo(provider));
   }
 
+  /** A known agent that is missing reads the user's `PATH` again in the background, in case its CLI was just installed. */
   isAgentAvailable(agentId: string): boolean {
     const provider = this.providers.find(candidate => candidate.agentId === agentId);
-    return provider !== undefined && this.hasBinaryInPath(provider);
+    if (!provider) {
+      return false;
+    }
+    const available = this.hasBinaryInPath(provider);
+    if (!available) {
+      this.userPath.refreshStale();
+    }
+    return available;
   }
 
   create(agentId: string): IAgentPort {
