@@ -2,15 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
-import { emitInstalledStatus as emitStatus, emitLogin, sentOfType } from '../../test/auth-fixtures.js';
+import { emitAvailability, emitInstalledStatus as emitStatus, emitLogin, sentOfType } from '../../test/auth-fixtures.js';
 import type { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { renderApp } from '../../test/render-app.js';
 
 
-/** Opens the code input of the Agents section from the toast; the settings it lists arrive empty. */
+/** Opens the code input of the Agents section from the toast; the settings it lists arrive empty and Claude Code is installed. */
 async function enterCode(connection: FakeServerConnection, user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Enter code' }));
   act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+  emitAvailability(connection, ['claude', true]);
 }
 
 describe('AgentAuthProvider', () => {
