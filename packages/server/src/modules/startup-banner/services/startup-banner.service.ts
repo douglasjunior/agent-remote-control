@@ -20,7 +20,9 @@ type BannerLines = { readonly qrUrl: string; readonly lines: readonly ({ text: s
  */
 @Injectable()
 export class StartupBannerService {
+  private latest?: { readonly remoteLink: string | null };
   private shown?: { readonly remoteLink: string | null };
+  private ready = false;
 
   constructor(
     private readonly accessToken: AccessTokenService,
@@ -29,12 +31,28 @@ export class StartupBannerService {
     @Inject(ITerminalPort) private readonly terminal: ITerminalPort,
   ) {}
 
-  /** Prints the banner for the link of remote access now (null while it is off), unless these very values are on screen. */
+  /** Records the link of remote access now (null while it is off) and prints it once the server is ready. */
   async show(remoteLink: string | null): Promise<void> {
-    if (this.shown?.remoteLink === remoteLink) {
+    this.latest = { remoteLink };
+    await this.print();
+  }
+
+  /**
+   * Called once the server listens and Nest has flushed its startup logs, so the banner ends up below them. It prints
+   * the latest value, and every later one as it comes.
+   */
+  async announce(): Promise<void> {
+    this.ready = true;
+    await this.print();
+  }
+
+  /** Prints the latest value, unless the web channel is off, which leaves no URL or token to show, or unless these very values are on screen. */
+  private async print(): Promise<void> {
+    if (!this.ready || !this.environment.webEnabled() || !this.latest || this.shown?.remoteLink === this.latest.remoteLink) {
       return;
     }
-    this.shown = { remoteLink };
+    const { remoteLink } = this.latest;
+    this.shown = this.latest;
     const token = this.accessToken.token();
     const { qrUrl, lines } = remoteLink ? this.remoteLines(remoteLink) : this.localLines(token);
     const qr = await this.qrCode(qrUrl);

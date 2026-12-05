@@ -14,6 +14,15 @@ describe('ServerEnvironmentService', () => {
     expect(new ServerEnvironmentService().staticDirectory()).toBe('/app/web');
   });
 
+  it('should turn the web channel off only with WEB_ENABLED=false', () => {
+    rs.stubEnv('WEB_ENABLED', 'false');
+    expect(new ServerEnvironmentService().webEnabled()).toBe(false);
+    rs.stubEnv('WEB_ENABLED', 'true');
+    expect(new ServerEnvironmentService().webEnabled()).toBe(true);
+    rs.stubEnv('WEB_ENABLED', '');
+    expect(new ServerEnvironmentService().webEnabled()).toBe(true);
+  });
+
   it('should default the port and serve no web app when they are unset', () => {
     rs.stubEnv('PORT', '');
     rs.stubEnv('WEB_STATIC_DIR', ' ');

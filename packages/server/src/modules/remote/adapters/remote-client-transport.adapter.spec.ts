@@ -47,8 +47,9 @@ describe('RemoteClientTransportAdapter', () => {
   let settings: StubRuntimeSettings;
   let settingsChanges: SettingsChangeNotifierService;
   let terminal: RecordingTerminal;
+  let banner: StartupBannerService;
 
-  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, new StartupBannerService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), terminal), client, peers, settingsChanges);
+  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, banner, client, peers, settingsChanges);
   const request = (index = 1, withProof = proof, source = SOURCE) =>
     signaling.receive({ type: 'session.request', sessionId: sessionId(index), source, fingerprint: BROWSER_FINGERPRINT, proof: withProof });
   const wrongProof = () => `${proof[0] === 'A' ? 'B' : 'A'}${proof.slice(1)}`;
@@ -70,6 +71,8 @@ describe('RemoteClientTransportAdapter', () => {
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), createNodeLockedFiles(), settings);
     accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake());
     terminal = new RecordingTerminal();
+    banner = new StartupBannerService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), terminal);
+    await banner.announce();
     signaling = new FakeSignalingClient();
     peers = new FakeRemotePeerFactory();
     transport = create();

@@ -17,10 +17,14 @@ const ESCAPE = String.fromCharCode(27);
 describe('StartupBannerService', () => {
   let terminal: RecordingTerminal;
 
-  const create = async (colors = false, lan: string | null = null, environment = serverEnvironmentOf(3000)) => {
+  const create = async (colors = false, lan: string | null = null, environment = serverEnvironmentOf(3000), announced = true) => {
     terminal = new RecordingTerminal(colors);
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
-    return new StartupBannerService(accessToken, environment, lanAddressAt(lan), terminal);
+    const banner = new StartupBannerService(accessToken, environment, lanAddressAt(lan), terminal);
+    if (announced) {
+      await banner.announce();
+    }
+    return banner;
   };
   const lines = () => terminal.writes[0].split('\n');
 
@@ -106,6 +110,40 @@ describe('StartupBannerService', () => {
     await banner.show(null);
 
     expect(terminal.writes).toHaveLength(4);
+  });
+
+  it('should print nothing until announced, then the link recorded before it, once', async () => {
+    const banner = await create(false, null, serverEnvironmentOf(3000), false);
+
+    await banner.show(null);
+    await banner.show(REMOTE_LINK);
+    expect(terminal.writes).toHaveLength(0);
+    await banner.announce();
+    await banner.announce();
+
+    expect(terminal.writes).toHaveLength(1);
+    expect(terminal.writes[0]).toContain(REMOTE_LINK);
+  });
+
+  it('should print a link that arrives after the announcement right away, once', async () => {
+    const banner = await create(false, null, serverEnvironmentOf(3000), false);
+
+    await banner.announce();
+    expect(terminal.writes).toHaveLength(0);
+    await banner.show(REMOTE_LINK);
+    await banner.show(REMOTE_LINK);
+
+    expect(terminal.writes).toHaveLength(1);
+    expect(terminal.writes[0]).toContain(REMOTE_LINK);
+  });
+
+  it('should stay silent when the web channel is off', async () => {
+    const banner = await create(false, null, serverEnvironmentOf(3000, undefined, false));
+
+    await banner.show(REMOTE_LINK);
+    await banner.announce();
+
+    expect(terminal.writes).toHaveLength(0);
   });
 
   it('should never write to the logger', async () => {

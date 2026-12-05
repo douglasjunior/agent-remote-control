@@ -10,6 +10,11 @@ export class ServerEnvironmentService {
     return Number(process.env.PORT) || DEFAULT_PORT;
   }
 
+  /** `WEB_ENABLED`: the web channel is on unless it is `false`. */
+  webEnabled(): boolean {
+    return process.env.WEB_ENABLED !== 'false';
+  }
+
   /** Undefined when the server does not serve the web app. */
   staticDirectory(): string | undefined {
     return process.env.WEB_STATIC_DIR?.trim() || undefined;

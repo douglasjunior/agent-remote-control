@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { IAppLoggerPort } from './modules/logging/ports/app-logger.port.js';
 import { ServerEnvironmentService } from './modules/paths/services/server-environment.service.js';
+import { StartupBannerService } from './modules/startup-banner/services/startup-banner.service.js';
 
 
 async function bootstrap() {
@@ -17,5 +18,6 @@ async function bootstrap() {
   app.useLogger(app.get<IAppLoggerPort>(IAppLoggerPort));
   app.enableShutdownHooks();
   await app.listen(app.get(ServerEnvironmentService, { strict: false }).port());
+  await app.get(StartupBannerService, { strict: false }).announce();
 }
 await bootstrap();
