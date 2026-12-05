@@ -14,6 +14,11 @@ out="$(cd "$out" && pwd)"
 
 work="$(mktemp -d)"
 curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o "$work/ffmpeg.tar.xz"
+sum="$( (sha256sum "$work/ffmpeg.tar.xz" 2>/dev/null || shasum -a 256 "$work/ffmpeg.tar.xz") | cut -d' ' -f1)"
+if [ -z "$FFMPEG_SHA256" ] || [ "$sum" != "$FFMPEG_SHA256" ]; then
+  echo "ffmpeg-${FFMPEG_VERSION}.tar.xz has SHA-256 $sum, not FFMPEG_SHA256 ('$FFMPEG_SHA256') of versions.env" >&2
+  exit 1
+fi
 tar -xJf "$work/ffmpeg.tar.xz" -C "$work"
 cd "$work/ffmpeg-${FFMPEG_VERSION}"
 

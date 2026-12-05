@@ -77,7 +77,15 @@ that was downloaded, so signing is required to release there.
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code signing certificate |
 
 `electron-builder.yml` holds no signing values: electron-builder reads these variables, and the workflow passes the
-secrets as variables.
+secrets to its "Package" step only. The notarization secrets come with the macOS certificate: `notarize: true` fails a
+signed build that lacks them.
+
+### Publishing
+
+Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. On a
+published release whose tag is `v<major>.<minor>.<patch>` (with an optional `-<pre-release>`), the `publish` job joins
+the `latest-mac.yml` of the two Mac builds into one that lists both architectures (`scripts/merge-mac-feeds.mjs`) and
+uploads every installer, blockmap and feed to the release.
 
 ## CapRover apps
 
@@ -139,8 +147,10 @@ archives (`speech-tools-cuda-<os>-x64`) and `speech-tools-manifest.json`. The ve
 
 To bump a version:
 
-1. Change `WHISPER_CPP_TAG` or `FFMPEG_VERSION` in `scripts/speech-tools/versions.env`, and raise
-   `SPEECH_TOOLS_VERSION`: a release is never rebuilt under the same tag.
+1. Change `WHISPER_CPP_TAG` with its `WHISPER_CPP_COMMIT` (`git ls-remote https://github.com/ggml-org/whisper.cpp
+   refs/tags/<tag>^{}`), or `FFMPEG_VERSION` with its `FFMPEG_SHA256` (of `ffmpeg-<version>.tar.xz`, checked against
+   its signature on ffmpeg.org), in `scripts/speech-tools/versions.env`, and raise `SPEECH_TOOLS_VERSION`: the builds stop
+   while a pin is empty or does not match, and an existing `speech-tools-<version>` release is never replaced.
 2. Merge into `main`. The workflow runs on a change to that file or to `scripts/speech-tools/`, and can also be started
    from the Actions tab (`gh workflow run speech-tools.yml`).
 3. Download `speech-tools-manifest.json` from the new release and copy each archive's `url`, `sha256` and `size` into the

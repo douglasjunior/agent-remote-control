@@ -41,12 +41,9 @@ jobs:
     defaults:
       run:
         shell: bash
+    # The secrets reach only the signing steps, never the builds and the third-party actions.
     env:
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      SIGN: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,9 +91,13 @@ jobs:
         shell: msys2 {0}
         run: scripts/speech-tools/build-ffmpeg.sh build/ffmpeg --extra-ldflags=-static
 
+      - name: Check that whisper-cli starts from its own folder
+        run: build/whisper/whisper-cli${{ matrix.platform == 'win32' && '.exe' || '' }} --help > /dev/null
+
       - name: Import the signing certificate
-        if: matrix.platform == 'darwin' && env.APPLE_CERTIFICATE != ''
+        if: matrix.platform == 'darwin' && env.SIGN == 'true'
         env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
@@ -111,7 +112,12 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
 
       - name: Sign and notarize (macOS)
-        if: matrix.platform == 'darwin' && env.APPLE_CERTIFICATE != ''
+        if: matrix.platform == 'darwin' && env.SIGN == 'true'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           scripts/speech-tools/sign-macos.sh build/whisper
           scripts/speech-tools/sign-macos.sh build/ffmpeg
@@ -182,6 +188,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source scripts/speech-tools/versions.env
+          if gh release view "speech-tools-$SPEECH_TOOLS_VERSION" > /dev/null 2>&1; then
+            echo "::notice::speech-tools-$SPEECH_TOOLS_VERSION exists already; raise SPEECH_TOOLS_VERSION to publish a new build"
+            exit 0
+          fi
           gh release create "speech-tools-$SPEECH_TOOLS_VERSION" dist/* \
             --target "$GITHUB_SHA" \
             --title "Speech tools $SPEECH_TOOLS_VERSION" \

@@ -21,6 +21,11 @@ out="$(cd "$out" && pwd)"
 
 work="$(mktemp -d)"
 git clone --depth 1 --branch "$WHISPER_CPP_TAG" https://github.com/ggml-org/whisper.cpp "$work/src"
+commit="$(git -C "$work/src" rev-parse HEAD)"
+if [ -z "$WHISPER_CPP_COMMIT" ] || [ "$commit" != "$WHISPER_CPP_COMMIT" ]; then
+  echo "whisper.cpp $WHISPER_CPP_TAG is $commit, not WHISPER_CPP_COMMIT ('$WHISPER_CPP_COMMIT') of versions.env" >&2
+  exit 1
+fi
 
 flags=(-DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DBUILD_SHARED_LIBS=ON)
 
@@ -43,8 +48,11 @@ case "$platform-$arch-$variant" in
     ;;
 esac
 
+# whisper-cli finds its libraries beside itself once packaged.
 if [ "$platform" = "linux" ]; then
   flags+=(-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN')
+elif [ "$platform" = "darwin" ]; then
+  flags+=(-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path)
 fi
 
 cmake -S "$work/src" -B "$work/build" "${flags[@]}"
