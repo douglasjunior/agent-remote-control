@@ -63,8 +63,6 @@ jobs:
             args: --linux --x64
     permissions:
       contents: read
-    env:
-      # The secrets of a pull request from a fork are empty already; this keeps them out of it by rule.
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/desktop-prepare
