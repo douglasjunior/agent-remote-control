@@ -316,8 +316,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
   }
 
   /**
-   * Deletes the branch when the remote's default branch holds its work: every commit is an ancestor of it (merge), or
-   * has an equivalent patch in it (squash or rebase). `git branch -d` would compare with the clone's own checkout.
+   * Deletes the branch when the default branch holds its work: every commit is an ancestor of it (merge), or has an
+   * equivalent patch in it (squash or rebase). The default branch is the remote's when the clone has an `origin`, else
+   * the branch the clone has checked out. `git branch -d` would compare with the clone's own checkout.
    */
   private deleteIfMerged(clone: string, branch: string): Promise<boolean> {
     return this.withCloneLock(clone, async () => {
@@ -325,19 +326,29 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
       if (branch === 'HEAD') {
         return false;
       }
-      const remoteDefault = await this.remoteDefault(clone, current);
-      if (!remoteDefault) {
+      const target = await this.defaultBranch(clone, current);
+      if (!target) {
         return false;
       }
-      await this.commands.run(clone, 'git', ['fetch', '--prune', 'origin'], { timeoutMs: FETCH_TIMEOUT_MS });
-      const ancestor = await this.commands.run(clone, 'git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, remoteDefault]);
+      const ancestor = await this.commands.run(clone, 'git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, target]);
       let merged = ancestor.exitCode === 0;
       if (!merged && ancestor.exitCode === 1) {
-        const cherry = await this.commands.run(clone, 'git', ['cherry', remoteDefault, `refs/heads/${branch}`]);
+        const cherry = await this.commands.run(clone, 'git', ['cherry', target, `refs/heads/${branch}`]);
         merged = cherry.exitCode === 0 && cherry.output.split('\n').filter(Boolean).every(line => line.startsWith('-'));
       }
       return merged && (await this.commands.run(clone, 'git', ['branch', '-D', branch])).exitCode === 0;
     });
+  }
+
+  private async defaultBranch(clone: string, current: string): Promise<string | undefined> {
+    if ((await this.commands.run(clone, 'git', ['remote', 'get-url', 'origin'])).exitCode !== 0) {
+      return current ? `refs/heads/${current}` : undefined;
+    }
+    const remoteDefault = await this.remoteDefault(clone, current);
+    if (remoteDefault) {
+      await this.commands.run(clone, 'git', ['fetch', '--prune', 'origin'], { timeoutMs: FETCH_TIMEOUT_MS });
+    }
+    return remoteDefault;
   }
 
   private async remoteDefault(clone: string, current: string): Promise<string | undefined> {

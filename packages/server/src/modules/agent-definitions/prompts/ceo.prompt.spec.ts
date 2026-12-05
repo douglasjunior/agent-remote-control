@@ -223,6 +223,13 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('You set a status only for what is a decision: `done`, `blocked`');
     });
 
+    it.each(['tags', 'tools'] as const)('should never recommend an option on a question that asks for consent (%s)', (agentInterface) => {
+      const prompt = buildCeoSystemPrompt([developer], agentInterface);
+
+      expect(prompt).toContain('Shall I save this version?") with no `recommended` option');
+      expect(prompt).toContain('consent is never assumed');
+    });
+
     it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
       expect(CEO_SYSTEM_PROMPT).toContain('Only an error routes the task back to be fixed before telling the user');

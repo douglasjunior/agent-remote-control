@@ -352,7 +352,7 @@ describe('GitTaskFoldersAdapter', () => {
 
       const released = await adapter.release('c1', 'T-3');
 
-      expect(released).toEqual({ released: true, kept: [], deletedBranches: [] });
+      expect(released).toEqual({ released: true, kept: [], deletedBranches: ['feat/t-3-login'] });
       expect(existsSync(folder.path)).toBe(false);
       expect(existsSync(join(project('shop'), '.git', 'worktrees', 'T-3'))).toBe(false);
       await rs.waitFor(() => expect(changes.filter(change => change.change === 'released')).toHaveLength(1));
@@ -424,6 +424,47 @@ describe('GitTaskFoldersAdapter', () => {
 
       expect(released).toEqual({ released: true, kept: [], deletedBranches: [] });
       expect(branches(project('shop'))).toContain('feat/t-3-login');
+    });
+
+    it('should delete a merged branch compared with the checked-out branch when the clone has no remote', async () => {
+      const folder = await adapter.prepare(request());
+      commitFile(folder.path, 'work.txt');
+      git(project('shop'), 'merge', '-q', '--no-ff', '-m', 'merge', 'feat/t-3-login');
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released.deletedBranches).toEqual(['feat/t-3-login']);
+      expect(branches(project('shop'))).toEqual(['main']);
+    });
+
+    it('should keep the branch while the checked-out branch lacks its work when the clone has no remote', async () => {
+      const folder = await adapter.prepare(request());
+      commitFile(folder.path, 'work.txt');
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released).toEqual({ released: true, kept: [], deletedBranches: [] });
+      expect(branches(project('shop'))).toContain('feat/t-3-login');
+    });
+
+    it('should keep the branch when the clone has no remote and sits on a detached head', async () => {
+      await adapter.prepare(request());
+      git(project('shop'), 'checkout', '-q', '--detach');
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released.deletedBranches).toEqual([]);
+    });
+
+    it('should keep the branch when the remote sets no head and does not hold the checked-out branch', async () => {
+      addRemote(project('shop'), join(base, 'remote.git'));
+      git(project('shop'), 'remote', 'set-head', 'origin', '-d');
+      git(project('shop'), 'checkout', '-q', '-b', 'local-only');
+      await adapter.prepare(request());
+
+      const released = await adapter.release('c1', 'T-3');
+
+      expect(released.deletedBranches).toEqual([]);
     });
 
     it('should find the remote default branch from origin/HEAD when the remote sets it', async () => {

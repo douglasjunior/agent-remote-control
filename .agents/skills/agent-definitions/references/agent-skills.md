@@ -37,7 +37,8 @@ has lost it. A reader that browses skills for the user (`readAny`) gets the tags
 The guide to asking the user in full (`skills/asking-the-user.skill.ts`); the essentials are inline in
 `USER_QUESTIONS_BRIEF`. It references each role's own scope and round limits without restating them, and covers the
 grammar, options without "Other", the recommended option first and marked `recommended` (assumed when the user does not
-reply in time) and worded so accepting it is an informed decision, the text outside the tags as the context so each
+reply in time, so never on a question that asks for consent: saving, deleting, putting online, spending, anything
+irreversible) and worded so accepting it is an informed decision, the text outside the tags as the context so each
 question stands on its own, a `rationale` always filled in plain language without jargon, facts looked up before asking,
 keeping rounds short by assuming recommended defaults for secondary details as explicit assumptions without a separate
 confirmation round, and the `<user_answers>` format, with `<attachment path="…"/>` for files the user attaches and

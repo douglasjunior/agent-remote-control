@@ -17,6 +17,10 @@ describe('user-questions.prompt', () => {
     expect(USER_QUESTIONS_BRIEF).toContain('`status="timed_out"` as provisional');
   });
 
+  it('should never recommend an option on a question that asks for consent', () => {
+    expect(USER_QUESTIONS_BRIEF).toContain('never on a question that asks for the user\'s consent');
+  });
+
   it('should keep each question standing on its own', () => {
     expect(USER_QUESTIONS_BRIEF).toContain('each question stands on its own');
   });

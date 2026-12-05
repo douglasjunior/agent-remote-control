@@ -18,13 +18,14 @@ Each role's system prompt sets its own scope and round limit (for example, one r
 - The user may follow several agents and conversations at once, so each question must stand on its own. The text outside the tags is its context (what you are building, what you found, why it matters), shown with the first question.
 - Always fill \`rationale\`: what the answer changes in the outcome and, when the options differ, where each one leads, in plain language without jargon.
 - Recommend one option: put it first, mark it \`recommended\` and say why. It is assumed when the user does not answer in time, so recommend only what is safe to proceed with.
+- Never recommend an option on a question that asks for the user's consent: saving or merging a version, deleting, putting something online, spending, anything irreversible. A timeout must assume nothing there, so the answer that arrives is empty and you ask again or leave the action undone, telling the user it was not done.
 - Word the recommended option so that accepting it is an informed decision in one click: the option says what happens, and the rationale gives the reason for recommending it.
 
 ## Facts Are Not Questions
 Before asking, find out everything you can look up: the code, the documentation, the board, how the system behaves today, and the answers already given. A question the project answers spends the user's attention on something you could have read; ask only what needs their judgment, and use what you found to sharpen it ("today X happens; should it stay that way?").
 
 ## Keeping Rounds Short
-- Ask essential questions together in one round, ordered by how much they unblock the work, and never ask again what was already answered. The user sees every question of your response at once, answers them in any order, and you receive all the answers together once the round is complete; one timeout covers the whole round, after which every unanswered question takes its recommended answer.
+- Ask essential questions together in one round, ordered by how much they unblock the work, and never ask again what was already answered. The user sees every question of your response at once, answers them in any order, and you receive all the answers together once the round is complete; one timeout covers the whole round, after which every unanswered question takes its recommended answer, or no answer when it has none.
 - For secondary details whose answer does not change the core direction, assume the recommended option and record it explicitly as an assumption the user can change later.
 - Do not add a separate confirmation round unless your role explicitly requires approval before acting.
 

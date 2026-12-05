@@ -32,6 +32,10 @@ describe('asking-the-user skill', () => {
     expect(skill).toContain('ask only what needs their judgment');
   });
 
+  it('should never recommend an option on a consent question', () => {
+    expect(skill).toContain('Never recommend an option on a question that asks for the user\'s consent');
+  });
+
   it('should keep rounds short and assume recommended defaults for secondary details', () => {
     expect(skill).toContain('## Keeping Rounds Short');
     expect(skill).toContain('Ask essential questions together in one round');
