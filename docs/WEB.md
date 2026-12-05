@@ -1,0 +1,106 @@
+# Web interface
+
+A browser interface to chat with the agents without Discord. The interface lives in `packages/web-app`, and `packages/web` is the browser entry that builds it; it talks to the server over a WebSocket at `/ws`.
+
+1. **Start the server** (`pnpm dev:server`, or `pnpm dev` to start the server and the web app together).
+2. **Read the startup banner** the server prints, apart from its logs: a QR code, the link to open (with remote access off, your LAN address, so a phone on the same Wi-Fi can scan it) and the access token. The token is also in `DATA_DIR/web/access-token`. In Docker, run `docker logs <container>`.
+3. **Open the web app** and paste the token on first use. A `#token=<token>` fragment in the URL also works; it is stored and removed from the address bar.
+
+Conversations are listed in the left sidebar, where each one can be renamed or archived from its menu; archived ones move to a collapsed group at the end of the list and still open. The book icon in the header opens the **skills** the agents read, with the roles that read each one and its full content; a custom skill has an "Ask the CEO" button that opens a conversation asking for a change to it, and a Delete button. Each skill an agent reads or writes shows in its activity, in the web feed and in the Discord thread, and the squad panel shows the agent, model and effort of each role. The gear icon opens the **settings**: the Discord bot token (with a button that tests it before saving), the remote access, the timeouts and limits, the speech-to-text and the language agents write to you in, each showing whether its value was saved there, comes from an environment variable or is the default (see [Configuration](CONFIGURATION.md)).
+
+The **Settings** button of a conversation (the gear in its squad panel) sets the agent, model and effort of every role, or of one role at a time. A **squad** saves those choices for the whole team: pick one in "Apply squad" and every role it sets takes its agent, model and effort, while the roles it leaves out stay as they are; you can still change any role afterwards, and the sheet then shows the squad as customized. "Save as squad" turns the conversation's choices into a new squad, and "Manage squads" (also on the settings page) opens the squads page, where each squad is created, edited or deleted. The squad marked "Default for new conversations" is what every new conversation starts with; without one, a new conversation takes the choices of the most recently configured one. Editing a squad later leaves the conversations that applied it as they are.
+
+**First run.** Until an agent is signed in, the web app opens a short wizard: it checks that `git` is installed (on macOS it can open the Xcode Command Line Tools installer), lists the agents found, links to the install instructions of the missing ones and signs in to one, turns on remote access to show the QR code that pairs a phone, and opens the "New project" dialog. You can skip it; the choice is remembered in the browser. Settings › Agents lists each agent CLI as installed (with its version) or not installed (with a link to its install instructions), and "Check again" looks for them again.
+
+**Projects and preview.** The "New project" button of the home screen creates a project from a template: today the **Web app** (Vite, React, React Router, Tailwind CSS and shadcn/ui, in `packages/server/templates/web-app`). The server copies it into `WORKSPACE_DIR/<name>`, starts a repository on `main` with a first commit and runs `pnpm install` there, so `pnpm` must be available on the machine that runs the server (the Docker image enables it through Corepack). The monitor icon in the conversation header opens the **preview** beside the chat: it opens the dev server of the chosen project on a free port of `127.0.0.1` and shows it in a frame, with reload and open in a new tab. A project that is not from a template needs a dev command that an agent records for it (with `{port}` where the port goes; the panel offers to ask the CEO); the server never guesses a package manager. A failure shows the step that failed and its whole log, with "Try again" and "Request a fix". The preview works from a page opened on the same machine as the server (`localhost`); remote access shows that the preview is on that computer. It stops after `PREVIEW_IDLE_TIMEOUT_MS` without the panel open and when the server stops, and an open panel starts it again.
+
+| Mode | Command | URL |
+|---|---|---|
+| Development | `pnpm dev:web` | `http://localhost:5173` |
+| Production build | `pnpm build && pnpm preview:web` | `http://localhost:5173` |
+| Production (server) | `WEB_STATIC_DIR=packages/web/dist`, the server serves the build on `PORT` (the Docker image does) | `http://localhost:3000` |
+| Production (nginx) | nginx serving `packages/web/dist` | your domain |
+
+Rsbuild (`dev` and `preview`) proxies `/ws` and `/health` to the server, using the `PORT` from the root `.env` (default `3000`), so the browser sees a single origin and the server's origin check passes. If the web app reaches the server directly instead, list its origin in `WEB_ALLOWED_ORIGINS`.
+
+**nginx example**
+
+```nginx
+server {
+  listen 80;
+  server_name arc.example.com;
+
+  root /srv/agent-remote-control/web;   # a copy of packages/web/dist
+  index index.html;
+
+  location / {
+    try_files $uri /index.html;
+  }
+
+  location /ws {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+  }
+
+  location /health {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+  }
+}
+```
+
+| Variable | Description | Default |
+|---|---|---|
+| `WEB_ENABLED` | Set to `false` to leave the web channel out of the server | `true` |
+| `WEB_ACCESS_TOKEN` | Access token; generated into `DATA_DIR/web/access-token` when empty | *(generated)* |
+| `WEB_ALLOWED_ORIGINS` | Extra origins (comma-separated, such as `https://arc.example.com`; the desktop app passes `app://arc`) allowed to open the WebSocket | *(same origin only)* |
+| `WEB_UPLOAD_MAX_MB` | Largest file a message from the web may attach, in MB (up to `1024`) | `10` |
+| `WEB_MAX_ATTACHMENTS` | Files a message from the web may attach (up to `100`) | `10` |
+| `PUSH_ENABLED` | Set to `false` to stop sending push notifications to the devices that subscribed (see [Push notifications](#push-notifications)) | `true` |
+| `WEB_STATIC_DIR` | Directory with the built web app (`packages/web/dist`); the server serves it on `PORT`, at the same origin as `/ws`. The Docker image sets it | *(not served)* |
+
+
+## Remote access
+
+Reach your server from any browser in the world, with no port to open on your router and no VPN. Remote access is **off by default**: set `REMOTE_URL` in the environment and `REMOTE_ENABLED=true`, or turn `REMOTE_ENABLED` on from the settings page of the web interface, and the startup banner shows the link as a QR code and as text:
+
+```text
+<REMOTE_URL>/i/<instance id>#fp=<certificate fingerprint>&token=<access token>
+```
+
+Opening it loads the web app from the signaling server, which only introduces your browser to your server. They then talk over a WebRTC data channel, directly when the networks allow it and through a TURN relay when they do not, encrypted end to end either way. The connection badge in the header shows which of the two carries it (or the WebSocket, for the local web interface).
+
+- **Keep the link private.** It carries the access token, like a `#token=` link.
+- **Pair a phone with a QR code.** The "Open on another device" button in the top bar (and Settings > Advanced > Remote access) shows the code once remote access is on, and from a conversation the phone opens that same conversation: scan it with the phone's camera and the page opens already signed in. The code is drawn by the web app itself, so the link goes to no other service.
+- **The link pins your server.** The page refuses any server that does not present the certificate whose fingerprint the link carries, and the instance id derives from that certificate, so not even the signaling server can stand in for yours.
+- **The token stays between the browser and your server.** Before your server spends anything on a browser, the browser proves it holds the token with a code bound to its own certificate, which the signaling server relays without learning the token. Each wrong proof makes the next ones from the same address wait longer.
+- **A strong token is required.** Remote access stays off when `WEB_ACCESS_TOKEN` holds fewer than 32 characters; leave it empty to use the generated one.
+- **The link survives restarts.** The certificate and its key live in `DATA_DIR/remote`; delete that folder for a new link.
+
+> [!IMPORTANT]
+> **Remote access trusts the operator of the signaling server.** The page that opens the link comes from `REMOTE_URL`, and whoever operates that server could serve a page that reads the access token. That is why `REMOTE_URL` has no default: point it at a server you trust, or [host your own](remote-access.md).
+
+**Public signaling server.** The author of this project runs a public signaling server, with a TURN relay, that anyone may use **at their own risk**:
+
+```env
+REMOTE_URL=https://arc-p2p-server.arc.douglasjunior.work
+```
+
+It stores nothing: it has no database, it keeps the servers online and the connections being negotiated in memory only, and it never sees your conversations, which travel end to end encrypted between your browser and your server, through the relay included. Its logs record only connection events, such as instance ids and the addresses its rate limits refuse, never your access token or your messages.
+
+> [!WARNING]
+> **Disclaimer.** The public signaling server and TURN relay are provided free of charge, "as is", without warranty of any kind, express or implied, including availability, capacity, performance, security or fitness for a particular purpose. They may be changed, rate limited, suspended or shut down at any time, without notice. Using them means trusting their operator with the page that reads your access token, which controls agents that run commands on your machine. In no event shall the author be liable for any claim, damage or other liability, including unauthorized access to your machine, loss of data or interruption of service, arising from or in connection with their use. If you do not accept these terms, do not use them: [host your own](remote-access.md).
+
+| Variable | Description | Default |
+|---|---|---|
+| `REMOTE_ENABLED` | Set to `true` to reach this server through the signaling server | `false` |
+| `REMOTE_URL` | HTTPS URL of the signaling server that introduces browsers to this server and serves the web app of the link; plain HTTP only for `localhost` | *(required with remote access)* |
+
+[Self-hosting the signaling server and the TURN relay](remote-access.md) covers `packages/p2p-server`, coturn and their deployment with CapRover.
+
+## Push notifications
+
+A device can get a notification when an agent asks you a question, a turn ends, or an agent stops because its CLI cannot start, it needs a login, hit its usage limit or failed, even with the page closed. Open **Settings > General** on the device and choose **Notify me on this device**: the browser asks for the permission and subscribes to the push service of its vendor. The server sends each push itself, signed with its own keys (kept in `DATA_DIR/push/vapid.json`); no server of this project takes part. A push carries only a type and a conversation id, so the push service of the vendor sees metadata and never content. Set `PUSH_ENABLED=false`, or turn it off in the settings, to send nothing. [Remote access](remote-access.md#push-notifications) lists the hosts the server calls.
