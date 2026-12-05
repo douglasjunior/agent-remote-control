@@ -1,0 +1,192 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import { execFile, fork } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+
+import { resolveAppLayout } from './app-layout.js';
+import { Bootstrap, IDesktopDialogs } from './bootstrap.js';
+import { FatalErrorReporter } from './fatal-error-reporter.js';
+import { NodeFolderFileSystem } from './node-folder-file-system.js';
+import { JsonPreferencesFile } from './preferences-file.js';
+import { Preferences } from './preferences.js';
+import { ProjectsFolder } from './projects-folder.js';
+import { ForkServerLauncher } from './server/fork-server-launcher.js';
+import { isPortFree, PortPicker } from './server/port-picker.js';
+import { killProcessTree } from './server/process-tree.js';
+import { RotatingLogFile } from './server/rotating-log-file.js';
+import { buildServerLaunch } from './server/server-launch.js';
+import { ServerOutput } from './server/server-output.js';
+import { ServerSupervisor } from './server/server-supervisor.js';
+import { Shutdown } from './shutdown.js';
+import { claimSingleInstance } from './single-instance.js';
+import { createTray } from './tray.js';
+import { IAppWindow, MAIN_WINDOW_OPTIONS, MainWindow } from './windows/main-window.js';
+import { ISplashBrowserWindow, SPLASH_ACTION_CHANNEL, SplashWindow, splashWindowOptions } from './windows/splash-window.js';
+
+
+// The name decides the user data folder: ~/Library/Application Support/ARC, %APPDATA%\ARC and ~/.config/ARC.
+app.setName('ARC');
+
+const platform = process.platform;
+const userData = app.getPath('userData');
+const dataDir = join(userData, 'data');
+const logsDir = join(dataDir, 'logs');
+const layout = resolveAppLayout({
+  isPackaged: app.isPackaged,
+  platform,
+  resourcesPath: process.resourcesPath,
+  moduleDir: import.meta.dirname,
+  developmentNode: process.env.ARC_DEV_NODE,
+});
+
+const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'));
+const reporter = new FatalErrorReporter({
+  log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+  showErrorBox: (title, content) => dialog.showErrorBox(title, content),
+  exit: code => app.exit(code),
+});
+process.on('uncaughtException', error => reporter.report(error));
+process.on('unhandledRejection', reason => reporter.report(reason));
+
+let bootstrap: Bootstrap | undefined;
+
+if (claimSingleInstance({
+  requestSingleInstanceLock: () => app.requestSingleInstanceLock(),
+  quit: () => app.quit(),
+  onSecondInstance: listener => app.on('second-instance', listener),
+}, () => void bootstrap?.openWindow())) {
+  start();
+}
+
+function start() {
+  const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'preferences.json')));
+  const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
+  const supervisor = new ServerSupervisor({
+    launcher: new ForkServerLauncher(fork, process.env, platform),
+    launch: () => {
+      const { port, projectsFolder, lanAccess } = preferences.get();
+      return buildServerLaunch({
+        entry: layout.serverEntry,
+        nodePath: layout.nodePath,
+        dataDir,
+        workspaceDir: projectsFolder!,
+        port: port!,
+        lanAccess,
+        webStaticDir: layout.webDir,
+        toolchainDir: layout.toolchainDir,
+      });
+    },
+    output,
+    killTree: pid => killProcessTree(pid, {
+      platform,
+      kill: (target, signal) => process.kill(target, signal),
+      taskkill: args => new Promise<void>((resolve) => {
+        execFile('taskkill', args, () => resolve());
+      }),
+    }),
+    timers: { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) },
+  });
+
+  const splash = new SplashWindow(createSplashBrowserWindow, join(import.meta.dirname, 'windows', 'splash', 'index.html'), () => app.quit());
+  const mainWindow = new MainWindow(createMainBrowserWindow, url => void shell.openExternal(url).catch(() => undefined));
+  const folders = new ProjectsFolder({
+    platform,
+    home: homedir(),
+    appFolders: [userData, process.resourcesPath],
+    fileSystem: new NodeFolderFileSystem(),
+  });
+
+  bootstrap = new Bootstrap({
+    preferences,
+    folders,
+    ports: new PortPicker(isPortFree),
+    supervisor,
+    splash,
+    mainWindow,
+    dialogs: createDialogs(),
+    output,
+    openPath: path => void shell.openPath(path),
+    logsDir,
+    reportFatal: error => reporter.report(error),
+  });
+
+  ipcMain.on(SPLASH_ACTION_CHANNEL, (_event, action) => splash.handleAction(action));
+  // Closing the last window keeps the server and the tray running.
+  app.on('window-all-closed', () => undefined);
+  app.on('activate', () => void bootstrap?.openWindow());
+  const shutdown = new Shutdown(() => supervisor.close(), () => app.exit(0));
+  app.on('before-quit', event => shutdown.handleBeforeQuit(event));
+
+  void app.whenReady().then(async () => {
+    createAppTray();
+    await bootstrap!.run();
+  }).catch(error => reporter.report(error));
+}
+
+function createAppTray() {
+  const icon = nativeImage.createFromPath(join(import.meta.dirname, 'assets', 'tray.png')).resize({ width: 18, height: 18 });
+  const tray = new Tray(icon);
+  createTray({
+    setToolTip: text => tray.setToolTip(text),
+    setMenu: items => tray.setContextMenu(Menu.buildFromTemplate(items)),
+    onClick: listener => tray.on('click', listener),
+  }, {
+    open: () => void bootstrap?.openWindow(),
+    openOnAnotherDevice: () => void bootstrap?.openWindow('/?share=1'),
+    openProjectsFolder: () => bootstrap?.openProjectsFolder(),
+    changeProjectsFolder: () => void bootstrap?.changeProjectsFolder(),
+    quit: () => app.quit(),
+  });
+}
+
+function createMainBrowserWindow(): IAppWindow {
+  const window = new BrowserWindow({ ...MAIN_WINDOW_OPTIONS, webPreferences: { ...MAIN_WINDOW_OPTIONS.webPreferences } });
+  return {
+    contents: window.webContents,
+    loadURL: url => window.loadURL(url),
+    show: () => window.show(),
+    focus: () => window.focus(),
+    restore: () => window.restore(),
+    isMinimized: () => window.isMinimized(),
+    onClosed: listener => window.on('closed', listener),
+  };
+}
+
+function createSplashBrowserWindow(): ISplashBrowserWindow {
+  const options = splashWindowOptions(join(import.meta.dirname, 'windows', 'splash', 'preload.cjs'));
+  const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
+  return {
+    loadFile: path => window.loadFile(path),
+    send: (channel, state) => window.webContents.send(channel, state),
+    show: () => window.show(),
+    close: () => window.close(),
+    onClosed: listener => window.on('closed', listener),
+  };
+}
+
+function createDialogs(): IDesktopDialogs {
+  return {
+    pickDirectory: async (defaultPath) => {
+      const { canceled, filePaths } = await dialog.showOpenDialog({ defaultPath, properties: ['openDirectory', 'createDirectory'] });
+      return canceled ? undefined : filePaths[0];
+    },
+    confirmWarning: async (warning) => {
+      const { response } = await dialog.showMessageBox({ type: 'warning', message: warning, buttons: ['Use this folder anyway', 'Choose another folder'], defaultId: 1, cancelId: 1 });
+      return response === 0;
+    },
+    showProblem: async (problem) => {
+      await dialog.showMessageBox({ type: 'error', message: problem });
+    },
+    announceFolderChange: async (oldFolder) => {
+      const { response } = await dialog.showMessageBox({
+        type: 'info',
+        message: 'ARC now keeps projects in the new folder.',
+        detail: `The projects in ${oldFolder} stay where they are. Conversations about them show the project as missing.`,
+        buttons: ['OK', 'Open the old folder'],
+        defaultId: 0,
+      });
+      return response === 1;
+    },
+  };
+}

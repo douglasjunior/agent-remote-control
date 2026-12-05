@@ -176,6 +176,12 @@ export default defineConfig([
     },
   },
   {
+    files: ['packages/desktop/src/windows/splash/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
     files: ['packages/web/src/components/ui/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',

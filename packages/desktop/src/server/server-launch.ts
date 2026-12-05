@@ -1,0 +1,50 @@
+import { AppToServerMessage } from '@agent-remote-control/protocol/supervisor-message';
+
+
+/** How to start the server: the script, the Node.js that runs it and the environment variables it reads. */
+export type ServerLaunch = {
+  entry: string;
+  nodePath: string;
+  env: Record<string, string>;
+};
+
+export type ServerLaunchInputs = {
+  entry: string;
+  nodePath: string;
+  dataDir: string;
+  workspaceDir: string;
+  port: number;
+  lanAccess: boolean;
+  /** The built web app the server serves on its own port. */
+  webStaticDir: string;
+  /** The bundled Node.js, npm and pnpm, which the server pins at the front of its `PATH`. Unset while developing. */
+  toolchainDir?: string;
+};
+
+export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
+  const env: Record<string, string> = {
+    // An empty file name reads no `.env`: the app configures the server through these variables alone.
+    ARC_ENV_FILE: '',
+    DATA_DIR: inputs.dataDir,
+    WORKSPACE_DIR: inputs.workspaceDir,
+    PORT: String(inputs.port),
+    HOST: inputs.lanAccess ? '0.0.0.0' : '127.0.0.1',
+    WEB_STATIC_DIR: inputs.webStaticDir,
+  };
+  if (inputs.toolchainDir) {
+    env.ARC_TOOLCHAIN_DIR = inputs.toolchainDir;
+  }
+  return { entry: inputs.entry, nodePath: inputs.nodePath, env };
+}
+
+export interface IServerProcess {
+  readonly pid: number | undefined;
+  send(message: AppToServerMessage): void;
+  onMessage(listener: (message: unknown) => void): void;
+  onOutput(listener: (source: 'stdout' | 'stderr', chunk: string) => void): void;
+  onExit(listener: (code: number | null) => void): void;
+}
+
+export interface IServerLauncher {
+  launch(launch: ServerLaunch): IServerProcess;
+}
