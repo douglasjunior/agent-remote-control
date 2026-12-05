@@ -354,7 +354,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 
 ## 🐳 Docker
 
-Every release is published to Docker Hub as [`douglasjunior/agent-remote-control`](https://hub.docker.com/r/douglasjunior/agent-remote-control) (`linux/amd64` and `linux/arm64`) with the tags `X.Y.Z`, `X.Y`, `X` and `latest`. The image runs as the non-root `node` user and ships Git and the GitHub CLI.
+Every release is published to Docker Hub as [`douglasjunior/agent-remote-control`](https://hub.docker.com/r/douglasjunior/agent-remote-control) (`linux/amd64` and `linux/arm64`) with the tags `X.Y.Z`, `X.Y`, `X` and `latest` ([build and release](docs/build-and-release.md)). The image runs as the non-root `node` user and ships Git and the GitHub CLI.
 
 **Agent CLIs**
 

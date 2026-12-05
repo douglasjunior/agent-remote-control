@@ -290,6 +290,8 @@ Point the apps at this repository in their Deployment tab, on the branch the rel
 demand from the Actions tab for one app or all. It reads the webhooks from the repository secrets
 `CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL` and `CAPROVER_PREVIEW_WEBHOOK_URL`. The hosted web app refuses hosts of another
 protocol version, so it follows releases rather than every push.
+[Build and release](build-and-release.md) lists the apps of the public deployment and how to change them from the
+command line.
 
 To try the relay alone, open the [Trickle ICE](https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/)
 page with the TURN URL and a credential: a candidate of type `relay` means it works. In the web app, the connection
