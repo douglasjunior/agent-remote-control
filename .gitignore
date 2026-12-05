@@ -10,6 +10,7 @@ node_modules
 !/packages/desktop/build
 /packages/desktop/build/*
 !/packages/desktop/build/*.png
+!/packages/desktop/build/appx/
 /packages/*/release
 
 # TypeScript build cache

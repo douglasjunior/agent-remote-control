@@ -51,6 +51,19 @@ win:
   target:
     - target: nsis
       arch: x64
+# The Microsoft Store package (MSIX), built apart from the NSIS installer: `electron-builder --win appx --x64`, on Windows
+# only. The values are the product identity of Partner Center (public); the Store signs the package, so it is built
+# unsigned. The manifest version is <major>.<minor>.<patch>.0 and the runFullTrust capability is always added.
+appx:
+  identityName: DouglasNassif.AgentRemoteControl
+  publisher: CN=9D5DF781-5AEA-4A83-82B8-8E478A742303
+  publisherDisplayName: Douglas Nassif
+  displayName: Agent Remote Control
+  applicationId: AgentRemoteControl
+  languages:
+    - en-US
+  backgroundColor: transparent
+  artifactName: ARC-${version}-${arch}.${ext}
 nsis:
   oneClick: true
   perMachine: false

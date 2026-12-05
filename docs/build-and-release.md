@@ -39,6 +39,7 @@ the Actions tab:
 | `macos-15` | macOS arm64 `dmg` and `zip` |
 | `macos-15-intel` | macOS x64 `dmg` and `zip` |
 | `windows-latest` | Windows x64 NSIS installer |
+| `windows-latest` (job `store`) | Windows x64 Microsoft Store package (`appx`), see [Microsoft Store](#microsoft-store) |
 | `ubuntu-22.04` | Linux x64 `AppImage`, built on the oldest supported glibc |
 
 Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
@@ -47,6 +48,12 @@ the installer), the desktop build and `electron-builder`, so the native modules 
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
 `node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
 only the AppImage, which updates itself.
+
+A push to any branch other than `main` that changes `packages/desktop`, `web-app`, `web`, `server`, `protocol`,
+`pnpm-lock.yaml`, the workflow or `.github/actions/desktop-prepare` builds every installer, the Store package included, as
+workflow artifacts and publishes nothing; the Mac builds are signed and notarized with the repository's secrets, so a
+branch gets installers to test before it is merged. A newer push to the same branch cancels the run in progress. The steps the jobs share (toolchain, dependencies, staging, smoke test, build)
+are the composite action `.github/actions/desktop-prepare`.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
 `gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one
@@ -148,9 +155,71 @@ validate ARC.app` confirms the stapled ticket. A rejected notarization prints a 
 `notarization successful` in place of `skipped macOS notarization`. Apple refuses to notarize an app without the hardened
 runtime, which is why `electron-builder.yml` keeps it on.
 
+### Microsoft Store
+
+The Store package is an MSIX (`.appx`) of the same app, built apart from the NSIS installer that GitHub Releases ships:
+`appx` is not in `win.target`, and the `store` job of `desktop.yml` runs
+`electron-builder --win appx --x64`, which works on Windows only (it uses the Windows SDK's `makeappx`). It uploads the
+workflow artifact `arc-microsoft-store`; for now the owner uploads that file to Partner Center by hand.
+
+**Identity.** The `appx` section of `electron-builder.yml` holds the product identity of Partner Center (public values,
+under Product management › Product identity): `identityName` `DouglasNassif.AgentRemoteControl`, `publisher`
+`CN=9D5DF781-5AEA-4A83-82B8-8E478A742303`, `publisherDisplayName` `Douglas Nassif`, the reserved name `Agent Remote
+Control` as `displayName`, and Store ID `9NQPBTZB29N2` (https://apps.microsoft.com/detail/9NQPBTZB29N2). The Store
+refuses a package whose identity differs from these. `applicationId` is `AgentRemoteControl` and the only language is
+`en-US`.
+
+**What electron-builder 26 does.** The manifest `Version` is the version of the release as `<major>.<minor>.<patch>.0`:
+the Store reserves the last number, and `setBuildNumber` stays off, so `1.2.3` and `1.2.3-beta.1` both become `1.2.3.0`.
+Raise the release version for every submission, since the Store takes a version once. The `runFullTrust` capability is
+always added, which a desktop app that runs as a normal process needs (`EntryPoint="Windows.FullTrustApplication"`).
+The tiles come from `packages/desktop/build/appx/` (`StoreLogo`, `Square44x44Logo`, `Square150x150Logo` and
+`Wide310x150Logo` at five scales, and the app list icon at five target sizes), written by `build-icons.mjs` from
+`branding/arc.svg` and committed; `makepri` turns them into `resources.pri`.
+
+**Signing.** The Store signs the package, so it is built unsigned and the `store` job passes no `WIN_CSC_*` variable. Do
+not upload a package signed with another certificate.
+
+**Behavior of the Store install.** The Store updates the app, so `process.windowsStore` selects
+`UnsupportedAppUpdateAdapter` and the tray offers no update. "Start at login" is shown unavailable: inside an MSIX
+package `app.setLoginItemSettings` has no effect, and the appx `StartupTask` extension (`addAutoLaunchExtension`) needs
+a WinRT call of the app to turn it on.
+
+#### Testing the package on Windows
+
+Neither way is for the Store upload.
+
+- **Unpacked layout.** Turn on Developer Mode (Settings › System › For developers). Build the package as the `store` job
+  does (or take its artifact), unpack it with `makeappx unpack /p ARC-<version>-x64.appx /d unpacked` (from the Windows
+  SDK) and register the manifest: `Add-AppxPackage -Register unpacked\AppxManifest.xml`. Remove it with
+  `Get-AppxPackage DouglasNassif.AgentRemoteControl | Remove-AppxPackage`.
+- **Self-signed certificate.** `electron-builder create-self-signed-cert -p 9D5DF781-5AEA-4A83-82B8-8E478A742303` writes a
+  `.pfx` whose subject matches the publisher (the value without `CN=`). Set `WIN_CSC_LINK` to its path and
+  `WIN_CSC_KEY_PASSWORD`, build, import the certificate into Trusted People, and double-click the `.appx`.
+
+Because MSIX runs the app in a container, writes under `%AppData%` and some registry paths are virtualized to a private
+copy. Check that the agent CLIs the app starts (Claude Code, Codex and the others) still find their logins and
+configuration, and that the projects folder the person picks is read and written normally.
+
+#### Uploading in Partner Center
+
+1. Create a submission of the product (Agent Remote Control), then under Packages upload the `.appx`.
+2. The package declares a restricted capability, so the submission asks to justify `runFullTrust`. Paste:
+
+   > ARC is a desktop app that runs the user's own AI coding agent CLIs (Claude Code, Codex and others) as child processes
+   > over the Agent Client Protocol, and runs git and other developer tools the same way. It reads and writes the project
+   > folders the user picks, outside the app's package folder. A sandboxed UWP app cannot start those programs or reach
+   > those folders, so the app needs full trust.
+
+3. Before publishing, send the package to a **package flight** (a private group of testers) to try the install and the
+   update from the Store, then submit it for certification.
+
+A later upload from CI uses the `msstore` CLI, which needs an app registered in Microsoft Entra ID with access to
+Partner Center. None is set up.
+
 ### Publishing
 
-Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. It runs on a published release, from the Actions tab, and on every push to a branch other than `main` that touches the app, the server, the web packages, the lockfile or the workflow, so a branch gets its installers to test before it is merged (a newer push to the same branch cancels the run in progress). On a
+Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. On a
 published release whose tag is `v<major>.<minor>.<patch>` (with an optional `-<pre-release>`), the `publish` job joins
 the `latest-mac.yml` of the two Mac builds into one that lists both architectures (`scripts/merge-mac-feeds.mjs`) and
 uploads every installer, blockmap and feed to the release.

@@ -12,6 +12,8 @@ export type LoginItemDependencies = {
   platform: NodeJS.Platform;
   /** Only an installed app registers itself: a run from source would register the Electron binary. */
   isPackaged: boolean;
+  /** `process.windowsStore`: inside an MSIX package `app.setLoginItemSettings` has no effect, so the switch is unavailable. */
+  windowsStore?: boolean;
   /** macOS and Windows keep the login item in the system, through `app.setLoginItemSettings`. */
   setSystemLoginItem(enabled: boolean): void;
   /** Linux: the `autostart` folder of the XDG configuration, `~/.config/autostart`. */
@@ -33,13 +35,12 @@ export class LoginItem {
 
   /** False once the system refused the login item (an app outside Applications, an ad hoc build): the switch is unavailable. */
   get available(): boolean {
-    return !this.failed;
+    return !this.failed && !this.deps.windowsStore;
   }
 
   /** Makes the system match the preference, which is idempotent: the app calls it at every launch. */
   apply(enabled: boolean): void {
-    const { isPackaged } = this.deps;
-    if (!isPackaged || this.failed) {
+    if (!this.deps.isPackaged || !this.available) {
       return;
     }
     try {

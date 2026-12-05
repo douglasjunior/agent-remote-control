@@ -1,0 +1,54 @@
+# The steps every desktop build shares, run after actions/checkout: the Node.js toolchain, the dependencies, the downloaded
+# toolchain and the staged server, the smoke test of the staged server and the desktop build. What packages the result is
+# left to the calling job.
+name: Prepare the desktop build
+inputs:
+  tag:
+    description: The release tag; empty outside a release, which takes the version of packages/desktop/package.json
+    default: ''
+  github-token:
+    description: Token for the GitHub API calls of the toolchain download
+    required: true
+outputs:
+  version:
+    description: The version to package
+    value: ${{ steps.version.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - run: corepack enable
+      shell: bash
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - name: Read the version
+      id: version
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        if [ -n "$TAG" ]; then
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The release tag $TAG is not v<major>.<minor>.<patch>[-<pre-release>]"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        else
+          echo "version=$(node -p "require('./packages/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+        fi
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - name: Fetch the toolchain
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-toolchain.mjs
+    - name: Stage the server and the web app
+      shell: bash
+      run: pnpm --filter @agent-remote-control/desktop exec node scripts/stage-resources.mjs
+    - name: Start the staged server
+      shell: bash
+      run: pnpm --filter @agent-remote-control/desktop exec node scripts/smoke-server.mjs
+    - shell: bash
+      run: pnpm --filter @agent-remote-control/desktop build

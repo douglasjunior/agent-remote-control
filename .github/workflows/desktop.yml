@@ -2,8 +2,10 @@
 #
 # - On a published release a last job uploads the installers and their latest*.yml update feeds to the release, which is
 #   where the app looks for updates. The feeds of the two Mac builds become one latest-mac.yml listing both.
-# - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app, the installers are
-#   built and kept as workflow artifacts, for testing.
+# - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app or what it
+#   packages, every installer is built and kept as workflow artifacts, for testing; nothing is published.
+# - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`; the
+#   owner uploads it to Partner Center by hand. The Store signs it, so no signing secret reaches that job.
 #
 # Signing is optional. Without the secrets below the installers are unsigned: macOS refuses to open them and Windows
 # shows a SmartScreen warning. With CSC_LINK, a release build of the Mac app fails rather than ship unsigned. See
@@ -29,6 +31,7 @@ on:
       - packages/protocol/**
       - pnpm-lock.yaml
       - .github/workflows/desktop.yml
+      - .github/actions/desktop-prepare/**
 
 permissions:
   contents: write
@@ -60,43 +63,20 @@ jobs:
             args: --linux --x64
     permissions:
       contents: read
+    env:
+      # The secrets of a pull request from a fork are empty already; this keeps them out of it by rule.
     steps:
       - uses: actions/checkout@v4
-      - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/desktop-prepare
+        id: prepare
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - name: Read the version
-        id: version
-        shell: bash
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          if [ -n "$TAG" ]; then
-            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::The release tag $TAG is not v<major>.<minor>.<patch>[-<pre-release>]"
-              exit 1
-            fi
-            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=$(node -p "require('./packages/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
-          fi
-      - run: pnpm install --frozen-lockfile
-      - name: Fetch the toolchain
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-toolchain.mjs
-      - name: Stage the server and the web app
-        run: pnpm --filter @agent-remote-control/desktop exec node scripts/stage-resources.mjs
-      - name: Start the staged server
-        run: pnpm --filter @agent-remote-control/desktop exec node scripts/smoke-server.mjs
-      - run: pnpm --filter @agent-remote-control/desktop build
+          tag: ${{ github.event.release.tag_name }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       # The signing secrets reach this step only, never the dependency installs and the downloads before it.
       - name: Package
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.prepare.outputs.version }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
@@ -126,6 +106,33 @@ jobs:
             packages/desktop/release/latest*.yml
           if-no-files-found: error
 
+  store:
+    name: Build the Microsoft Store package
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/desktop-prepare
+        id: prepare
+        with:
+          tag: ${{ github.event.release.tag_name }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      # Unsigned on purpose: the Store signs the package, and no signing variable is set for this step.
+      - name: Package
+        shell: bash
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          pnpm --filter @agent-remote-control/desktop exec electron-builder --win appx --x64 --publish never \
+            --config.extraMetadata.version="$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arc-microsoft-store
+          path: packages/desktop/release/*.appx
+          if-no-files-found: error
+
   publish:
     name: Upload the installers to the release
     needs: build
@@ -140,7 +147,7 @@ jobs:
         run: |
           mkdir release
           node packages/desktop/scripts/merge-mac-feeds.mjs release/latest-mac.yml artifacts/arc-macos-15/latest-mac.yml artifacts/arc-macos-15-intel/latest-mac.yml
-          find artifacts -type f ! -name latest-mac.yml -exec cp {} release/ \;
+          find artifacts -type f ! -name latest-mac.yml ! -path 'artifacts/arc-microsoft-store/*' -exec cp {} release/ \;
       - name: Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

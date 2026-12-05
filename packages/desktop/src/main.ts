@@ -178,6 +178,7 @@ function start() {
   const loginItem = new LoginItem({
     platform,
     isPackaged: app.isPackaged,
+    windowsStore: process.windowsStore,
     setSystemLoginItem: enabled => app.setLoginItemSettings({ openAtLogin: enabled }),
     autostartFolder: join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'autostart'),
     files: new NodeAutostartFiles(),
@@ -250,6 +251,7 @@ function start() {
       isPackaged: app.isPackaged,
       platform,
       appImage: process.env.APPIMAGE,
+      windowsStore: process.windowsStore,
       allowPrerelease: preferences.get().prereleases,
       createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
     }),

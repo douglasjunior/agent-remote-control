@@ -104,4 +104,13 @@ describe('LoginItem', () => {
     expect(system).toEqual([]);
     expect(files.written.size + files.removed.length).toBe(0);
   });
+
+  it('should be unavailable and register nothing in a Microsoft Store package', () => {
+    const { item, system } = create({ platform: 'win32', windowsStore: true });
+
+    item.apply(true);
+
+    expect(item.available).toBe(false);
+    expect(system).toEqual([]);
+  });
 });

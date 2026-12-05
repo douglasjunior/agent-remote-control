@@ -39,6 +39,50 @@ export function templateIconSvg(source) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${shapes}</svg>`;
 }
 
+const STORE_SCALES = [100, 125, 150, 200, 400];
+const STORE_TARGET_SIZES = [16, 24, 32, 48, 256];
+
+/**
+ * A wide tile: the icon centered at the height of the tile, with a transparent background.
+ *
+ * @param {string} source
+ */
+export function wideTileSvg(source) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300">'
+    + `<svg x="170" y="30" width="240" height="240" viewBox="0 0 512 512">${innerOf(source)}</svg>`
+    + '</svg>';
+}
+
+/**
+ * The tiles of the Microsoft Store package, in `build/appx/` where electron-builder reads them: the base sizes at the
+ * scales Windows picks from, and the app list icon at the sizes it asks for.
+ *
+ * @param {string} source
+ * @returns {{ output: string, svg: string, size: number }[]}
+ */
+export function storeIconRenders(source) {
+  const square = [
+    ['StoreLogo', 50],
+    ['Square44x44Logo', 44],
+    ['Square150x150Logo', 150],
+  ].flatMap(([name, base]) => STORE_SCALES.map(scale => ({
+    output: `appx/${name}.scale-${scale}.png`,
+    svg: source,
+    size: Math.round(base * scale / 100),
+  })));
+  const wide = STORE_SCALES.map(scale => ({
+    output: `appx/Wide310x150Logo.scale-${scale}.png`,
+    svg: wideTileSvg(source),
+    size: Math.round(310 * scale / 100),
+  }));
+  const appList = STORE_TARGET_SIZES.map(size => ({
+    output: `appx/Square44x44Logo.targetsize-${size}.png`,
+    svg: source,
+    size,
+  }));
+  return [...square, ...wide, ...appList];
+}
+
 /**
  * Every PNG written to `build/`, with the SVG it comes from and its width in pixels.
  *
@@ -52,5 +96,6 @@ export function iconRenders(source) {
     { output: 'trayTemplate.png', svg: templateIconSvg(source), size: 16 },
     { output: 'trayTemplate@2x.png', svg: templateIconSvg(source), size: 32 },
     { output: 'tray.png', svg: source, size: 32 },
+    ...storeIconRenders(source),
   ];
 }

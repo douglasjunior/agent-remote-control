@@ -55,11 +55,11 @@ ARC runs on macOS (Apple Silicon or Intel), Windows and Linux (x64). **[Download
 | System | File |
 |---|---|
 | macOS (Apple Silicon or Intel) | `.dmg` |
-| Windows | `.exe` installer |
+| Windows | [Microsoft Store](https://apps.microsoft.com/detail/9NQPBTZB29N2), or the `.exe` installer |
 | Linux | `.AppImage` |
 
 - **macOS:** open the `.dmg` and drag **ARC** into **Applications**. The app is signed and notarized by Apple, so it opens like any other app.
-- **Windows:** run the installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
+- **Windows:** install it from the Microsoft Store, which also updates it, or run the `.exe` installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable (`chmod +x ARC-*.AppImage`) and run it.
 
 ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu.

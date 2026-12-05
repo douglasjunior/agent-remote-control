@@ -2,7 +2,7 @@
 // Resvg comes from the web package, which renders its own icons with it.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { iconRenders } from './lib/icons.mjs';
 
@@ -13,5 +13,7 @@ const { Resvg } = createRequire(resolve(root, '../web/package.json'))('@resvg/re
 const source = readFileSync(resolve(root, 'branding/arc.svg'), 'utf8');
 mkdirSync(resolve(root, 'build'), { recursive: true });
 for (const { output, svg, size } of iconRenders(source)) {
-  writeFileSync(resolve(root, 'build', output), new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
+  const file = resolve(root, 'build', output);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
 }

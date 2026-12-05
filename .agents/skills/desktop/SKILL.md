@@ -157,7 +157,8 @@ a WebSocket at the address the main process gives it through the preload script.
 - The tray offers Open ARC, Open on another device (opens `/?share=1`), Projects folder (Open, Change…), Start at login
   (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
-  registers itself. macOS and Windows use `app.setLoginItemSettings({ openAtLogin })`; Linux writes or removes
+  registers itself, and not one from the Microsoft Store (`process.windowsStore`: `app.setLoginItemSettings` has no effect in
+  MSIX), whose switch is unavailable. macOS and Windows use `app.setLoginItemSettings({ openAtLogin })`; Linux writes or removes
   `$XDG_CONFIG_HOME/autostart/arc.desktop` (default `~/.config/autostart`) that starts `$APPIMAGE` or the executable.
 - Linux: the first time the window closes (not while quitting) `TrayNotice` shows a notification that ARC keeps running in
   the tray, once (`trayNoticeShown`).
@@ -185,8 +186,8 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - `smoke-server.mjs` (logic in `scripts/lib/smoke.mjs`) starts the staged server with the toolchain's Node.js on a free
   port and a temporary `DATA_DIR`, waits for `GET /health` and stops it; `desktop.yml` runs it before `electron-builder`.
 - Icons: `branding/arc.svg` is the source; `scripts/build-icons.mjs` (Resvg from the web package) writes `icon-mac.png`
-  (824 px square centered in 1024), `icon.png`, `trayTemplate.png`, `trayTemplate@2x.png` and `tray.png` into
-  `packages/desktop/build/`, committed (`.gitignore` excepts these PNGs; `build/resources` stays ignored).
+  (824 px square centered in 1024), `icon.png`, `trayTemplate.png`, `trayTemplate@2x.png`, `tray.png` and the Store tiles
+  (`build/appx/`) into `packages/desktop/build/`, committed (`.gitignore` excepts these PNGs and `build/appx`; `build/resources` stays ignored).
 - `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
@@ -194,14 +195,19 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
   executable memory, no library validation), for the bundled Node.js and the server's native modules.
-- `.github/workflows/desktop.yml` and `docs/build-and-release.md` describe the release builds.
+- Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
+  `runFullTrust` always added) is built only by `electron-builder --win appx --x64` on Windows, never through `win.target`, and
+  unsigned (the Store signs it). The tiles in `build/appx/` come from `build-icons.mjs` (`storeIconRenders`), committed. The
+  `store` job of `desktop.yml` uploads `arc-microsoft-store`; `docs/build-and-release.md` covers the identity, local tests and Partner Center.
+- `.github/workflows/desktop.yml` (also on pull requests, which sign only when they come from this repository) and `docs/build-and-release.md` describe the release builds.
 
 ## Updates
 
 `src/update/` keeps electron-updater behind `IAppUpdatePort` (`check`, `download`, `install`, events).
 
 - `createAppUpdate` returns the electron-updater adapter only for a packaged app that can replace itself: macOS, Windows
-  and a Linux AppImage (`APPIMAGE` set). The app run from source and a Linux run outside an AppImage get `UnsupportedAppUpdateAdapter`.
+  and a Linux AppImage (`APPIMAGE` set). The app run from source, a Linux run outside an AppImage and a Microsoft Store
+  package (`process.windowsStore`, updated by the Store) get `UnsupportedAppUpdateAdapter`.
 - The adapter turns `autoDownload`, `autoInstallOnAppQuit` and `allowDowngrade` off and `allowPrerelease` from the
   `prereleases` preference.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and

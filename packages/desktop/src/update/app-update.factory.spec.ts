@@ -44,4 +44,13 @@ describe('createAppUpdate', () => {
 
     expect(port.supported).toBe(false);
   });
+
+  it('should leave the updates of a Microsoft Store package to the Store', () => {
+    const createUpdaterSpy = rs.fn(createUpdater);
+
+    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, allowPrerelease: false, createUpdater: createUpdaterSpy });
+
+    expect(port.supported).toBe(false);
+    expect(createUpdaterSpy).not.toHaveBeenCalled();
+  });
 });
