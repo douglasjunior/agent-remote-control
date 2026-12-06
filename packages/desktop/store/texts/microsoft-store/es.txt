@@ -1,7 +1,6 @@
 # Microsoft Partner Center (Microsoft Store) - textos de la ficha
-# Idioma: Español (España) (es-ES)
+# Idioma: Español (es), la ficha en español neutro que cubre todos los países
 # Pega cada bloque tal cual, sin la línea de encabezado "====" y sin las líneas que empiezan por "#".
-# Estos textos llenan dos listados de Partner Center: "Spanish (Spain)", el idioma es-ES del paquete, y "Spanish", el listado adicional que cubre el español de los demás países. Ambos llevan los mismos textos y capturas.
 
 ==== Descripción (límite: 10000 caracteres | usado: 3452) ====
 ARC (Agent Remote Control) es una aplicación de escritorio que reúne los agentes de programación con IA que ya usas en una interfaz sencilla y los organiza en un equipo de agentes especializados. Describe lo que quieres y el equipo define el alcance, planifica, escribe el código, lo revisa y abre la pull request, en tu ordenador, con tus repositorios y tus inicios de sesión.

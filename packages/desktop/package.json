@@ -1,6 +1,6 @@
 {
   "name": "@agent-remote-control/desktop",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Electron shell that runs the Agent Remote Control server as a child process and shows the web app in a window.",
   "license": "MIT",

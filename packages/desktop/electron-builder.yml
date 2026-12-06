@@ -72,10 +72,11 @@ appx:
   publisherDisplayName: Douglas Nassif
   displayName: Agent Remote Control
   applicationId: AgentRemoteControl
+  # Neutral languages, so each Store listing covers its language in every country.
   languages:
-    - en-US
-    - pt-BR
-    - es-ES
+    - en
+    - pt
+    - es
   backgroundColor: transparent
   artifactName: ARC-${version}-${arch}.${ext}
 nsis:

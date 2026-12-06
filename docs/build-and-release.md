@@ -166,8 +166,8 @@ workflow artifact `arc-microsoft-store`; for now the owner uploads that file to 
 under Product management › Product identity): `identityName` `DouglasNassif.AgentRemoteControl`, `publisher`
 `CN=9D5DF781-5AEA-4A83-82B8-8E478A742303`, `publisherDisplayName` `Douglas Nassif`, the reserved name `Agent Remote
 Control` as `displayName`, and Store ID `9NQPBTZB29N2` (https://apps.microsoft.com/detail/9NQPBTZB29N2). The Store
-refuses a package whose identity differs from these. `applicationId` is `AgentRemoteControl` and the only language is
-`en-US`.
+refuses a package whose identity differs from these. `applicationId` is `AgentRemoteControl` and the languages are the neutral `en`, `pt` and
+`es`, so each Store listing covers its language in every country.
 
 **What electron-builder 26 does.** The manifest `Version` is the version of the release as `<major>.<minor>.<patch>.0`:
 the Store reserves the last number, and `setBuildNumber` stays off, so `1.2.3` and `1.2.3-beta.1` both become `1.2.3.0`.
@@ -226,7 +226,7 @@ uploads every installer, blockmap and feed to the release.
 
 ## Store listing
 
-The Microsoft Store product is `9NQPBTZB29N2` (publisher "Douglas Nassif"). The listing texts live in `packages/desktop/store/texts/microsoft-store/`, one file per language (`en-US.txt`, `pt-BR.txt`, `es-ES.txt`) with one block per Partner Center field, headed by the field name, its limit and the characters used. Lines starting with `#` are notes and are not pasted. `en-US.txt` also holds the certification notes, the `runFullTrust` justification and the answers chosen in Pricing and availability, Properties and Age ratings. The privacy policy is [PRIVACY.md](../PRIVACY.md).
+The Microsoft Store product is `9NQPBTZB29N2` (publisher "Douglas Nassif"). The listing texts live in `packages/desktop/store/texts/microsoft-store/`, one file per language (`en.txt`, `pt.txt`, `es.txt`) with one block per Partner Center field, headed by the field name, its limit and the characters used. Lines starting with `#` are notes and are not pasted. `en.txt` also holds the certification notes, the `runFullTrust` justification and the answers chosen in Pricing and availability, Properties and Age ratings. The privacy policy is [PRIVACY.md](../PRIVACY.md).
 
 | Field | Limit and rule |
 |---|---|
@@ -250,7 +250,7 @@ Images are a separate step:
 
 ### Generating the images
 
-`pnpm --filter @agent-remote-control/desktop store:images [en pt es]` writes `packages/desktop/store/images/<en-US|pt-BR|es-ES>/`, which Git ignores. Only the generator in `packages/desktop/store/generator/` is committed. It needs Google Chrome installed and builds `packages/web` when `packages/web/dist` is missing.
+`pnpm --filter @agent-remote-control/desktop store:images [en pt es]` writes `packages/desktop/store/images/<en|pt|es>/`, which Git ignores. Only the generator in `packages/desktop/store/generator/` is committed. It needs Google Chrome installed and builds `packages/web` when `packages/web/dist` is missing.
 
 The generator serves the built web app against a fake server (`fake-server.mjs`) that answers the WebSocket with fictitious fixtures (`fixtures.mjs`: a small todo app project, no real data or tokens). Playwright drives the real interface into each scene with the browser language of the listing (`capture.mjs`), and `compose.mjs` frames each capture with a headline on the brand background. Edit the headlines and demo texts in `fixtures.mjs`.
 

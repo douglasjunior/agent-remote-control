@@ -1,5 +1,5 @@
 # Microsoft Partner Center (Microsoft Store) - listing texts
-# Language: English (US) (en-US)
+# Language: English (en), the neutral English listing that covers every country
 # Paste each block exactly as it is, without the "====" header line and without the lines starting with "#".
 
 ==== Description (limit: 10000 characters | used: 3089) ====

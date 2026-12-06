@@ -1,9 +1,9 @@
 // Fictitious demo content of the Store images: a small "todo app" project, in every language of the listing.
 
 export const LANGUAGES = {
-  en: { locale: 'en-US', dir: 'en-US' },
-  pt: { locale: 'pt-BR', dir: 'pt-BR' },
-  es: { locale: 'es-ES', dir: 'es-ES' },
+  en: { locale: 'en-US', dir: 'en' },
+  pt: { locale: 'pt-BR', dir: 'pt' },
+  es: { locale: 'es-ES', dir: 'es' },
 };
 
 export const PROJECT = 'todo-app';

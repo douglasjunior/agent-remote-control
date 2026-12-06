@@ -1,5 +1,5 @@
 # Microsoft Partner Center (Microsoft Store) - textos da listagem
-# Idioma: Português (Brasil) (pt-BR)
+# Idioma: Português (pt), a listagem em português neutro que cobre todos os países (o texto é em português do Brasil)
 # Cole cada bloco exatamente como está, sem a linha de cabeçalho "====" e sem as linhas iniciadas por "#".
 
 ==== Descrição (limite: 10000 caracteres | usado: 3401) ====
