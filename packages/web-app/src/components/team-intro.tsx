@@ -27,8 +27,8 @@ export function TeamIntro({ onPick }: { readonly onPick: (text: string) => void 
                 className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border bg-card/80 p-4 text-left outline-none backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-(--agent-color)/60 hover:shadow-[0_8px_30px_-12px_var(--agent-color)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <AgentMark role={role} size="md" />
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-heading text-sm font-medium">{label}</span>
+                <span className="flex min-w-0 max-w-full flex-col gap-0.5">
+                  <span className="font-heading text-sm font-medium wrap-anywhere">{label}</span>
                   <span className="text-xs text-muted-foreground">{tagline}</span>
                 </span>
                 <span className="text-xs text-(--agent-color)">{`“${example}”`}</span>

@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 
 import { initializeI18n } from '../i18n/i18n.js';
+import { emitStatus } from '../test/auth-fixtures.js';
 import { audioInput, FakeMediaDevices } from '../test/fake-media-devices.js';
 import { AT, openConversation, renderApp, roleProfiles, userEntry } from '../test/render-app.js';
 
@@ -81,6 +82,20 @@ describe('ConversationView', () => {
       ],
     });
     expect(screen.getByText('Tech Lead · Codex · gpt · Bajo')).toBeInTheDocument();
+  });
+
+  it('should name the agent of the footer as the login check lists it', () => {
+    const { connection } = openConversation({
+      entries: [
+        {
+          id: 'r1', at: AT, type: 'agent_response', status: 'completed', response: 'hi',
+          agentInfo: { roleName: 'CEO', agentName: 'claude', modelName: 'Sonnet' },
+        },
+      ],
+    });
+    expect(screen.getByText('CEO · claude · Sonnet')).toBeInTheDocument();
+    emitStatus(connection, ['claude', 'authenticated']);
+    expect(screen.getByText('CEO · Claude Code · Sonnet')).toBeInTheDocument();
   });
 
   it('should render agent responses with the footer, failures and cancellations', () => {

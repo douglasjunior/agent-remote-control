@@ -29,6 +29,13 @@ export function useAgentAuth(): AgentAuth {
   return useContext(AgentAuthContext)!;
 }
 
+/** The name an agent is shown by, once the login check answered; its id until then or outside the provider. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAgentDisplayName(agentId: string | undefined): string | undefined {
+  const agents = useContext(AgentAuthContext)?.agents;
+  return agents?.find(agent => agent.agentId === agentId)?.displayName ?? agentId;
+}
+
 /**
  * A toast action that keeps its toast: sonner removes a toast after any action click that does not prevent the
  * default, and here the login state, not the click, decides what the toast shows next.

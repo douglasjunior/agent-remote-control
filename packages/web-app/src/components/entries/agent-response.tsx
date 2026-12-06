@@ -5,6 +5,7 @@ import type { TeamRecap } from '../../conversations/group-entries.js';
 import { serverText } from '../../i18n/server-message.js';
 import { effortLabel } from '../../lib/effort-label.js';
 import { formatDuration } from '../../lib/format.js';
+import { useAgentDisplayName } from '../auth/agent-auth-provider.js';
 
 import { AgentMessage } from './agent-message.js';
 import { Markdown } from './markdown.js';
@@ -18,8 +19,9 @@ export function AgentResponse({ entry, recap, onFocus }: {
   readonly onFocus: (role: string) => void;
 }) {
   const { t } = useTranslation('feed');
+  const agentName = useAgentDisplayName(entry.agentInfo?.agentName);
   const footer = entry.agentInfo
-    ? [entry.agentInfo.roleName, entry.agentInfo.agentName, entry.agentInfo.modelName, effortLabel(entry.agentInfo.effortId, entry.agentInfo.effortName)]
+    ? [entry.agentInfo.roleName, agentName, entry.agentInfo.modelName, effortLabel(entry.agentInfo.effortId, entry.agentInfo.effortName)]
       .filter(Boolean)
       .join(' · ')
     : null;
