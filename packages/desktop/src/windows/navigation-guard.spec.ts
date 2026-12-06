@@ -70,24 +70,12 @@ describe('NavigationGuard', () => {
     expect(opened).toEqual(['https://example.com/docs', 'http://127.0.0.1:4400/']);
   });
 
-  it.each(events)('should let %s of a subframe reach a loopback HTTP address, where the preview proxy listens', (event) => {
+  it.each(events)('should leave %s of a subframe to the Content-Security-Policy', (event) => {
     const { contents, opened } = create();
 
-    expect(contents.navigate(event, 'http://127.0.0.1:4400/', false)).toBe(false);
-    expect(contents.navigate(event, 'http://localhost:4400/about', false)).toBe(false);
-    expect(contents.navigate(event, 'http://[::1]:4400/', false)).toBe(false);
-    expect(opened).toEqual([]);
-  });
-
-  it.each(events)('should stop %s of a subframe to anything else without opening it', (event) => {
-    const { contents, opened } = create();
-
-    expect(contents.navigate(event, 'https://example.com/', false)).toBe(true);
-    expect(contents.navigate(event, 'https://127.0.0.1:4400/', false)).toBe(true);
-    expect(contents.navigate(event, 'http://192.168.0.2:4400/', false)).toBe(true);
-    expect(contents.navigate(event, 'file:///etc/passwd', false)).toBe(true);
-    expect(contents.navigate(event, 'not a url', false)).toBe(true);
-
+    expect(contents.navigate(event, 'http://127.0.0.1:4400/about', false)).toBe(false);
+    expect(contents.navigate(event, 'https://www.youtube.com/embed/abc', false)).toBe(false);
+    expect(contents.navigate(event, 'https://example.com/', false)).toBe(false);
     expect(opened).toEqual([]);
   });
 

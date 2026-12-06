@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { serverHostname } from '../../lib/desktop-app.js';
-import { isCrossSite } from '../../lib/site.js';
 import { IconButton } from '../icon-button.js';
 import { buttonVariants } from '../ui/button.js';
 
@@ -56,7 +55,6 @@ export function ProxyPreview(props: ProxyPreviewProps) {
 function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
   const { t } = useTranslation('preview');
   const host = serverHostname();
-  const crossSite = isCrossSite(`${location.protocol}//${location.hostname}`, proxyOrigin(host, 0));
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
@@ -89,9 +87,9 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
         setTicket({ project: event.project, task: event.task, port: event.port, ticket: event.ticket, frame: frameKey });
       }
     });
-    connection.send({ type: 'preview.ticket', project: targetProject, ...(targetTask !== undefined && { task: targetTask }), host, crossSite });
+    connection.send({ type: 'preview.ticket', project: targetProject, ...(targetTask !== undefined && { task: targetTask }), host });
     return unsubscribe;
-  }, [active, activeTicket, connection, connectionStatus, host, crossSite, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
+  }, [active, activeTicket, connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
   const baseUrl = proxyPort !== undefined ? proxyOrigin(host, proxyPort) : undefined;
   const frameUrl = activeTicket !== null ? `${proxyOrigin(host, activeTicket.port)}/?__arc_ticket=${encodeURIComponent(activeTicket.ticket)}` : undefined;
 

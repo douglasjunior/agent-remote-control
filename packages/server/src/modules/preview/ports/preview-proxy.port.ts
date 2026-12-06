@@ -1,11 +1,10 @@
 export interface IPreviewProxy {
   readonly port: number;
   /**
-   * A single-use ticket that opens the proxy for requests addressed to `host` (a hostname, bracketed when IPv6). The session
-   * it opens is for a page that is `crossSite` to the proxy or for one of the same site; the caller guarantees that a
-   * cross-site page reaches the proxy on a loopback host, the only plain-HTTP origin a browser accepts a `Secure` cookie from.
+   * A single-use ticket that opens the proxy for requests addressed to `host` (a hostname, bracketed when IPv6). The proxy
+   * chooses the session cookie's attributes from the request that redeems the ticket, never from the caller.
    */
-  issueTicket(host: string, crossSite: boolean): string;
+  issueTicket(host: string): string;
   close(): Promise<void>;
 }
 

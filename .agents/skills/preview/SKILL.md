@@ -120,7 +120,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
 ## Web channel
 
 - Commands: `preview.open`, `preview.retry`, each `{ project, task?, mode? }`, `preview.rebuild { project, task? }`,
-  `preview.targets { conversationId }` and `preview.ticket { project, task?, host, crossSite }` (`host` is the hostname the page used to reach the server, with brackets for IPv6; `crossSite` is whether the page that frames the proxy is cross-site to it, which the web app computes with `isCrossSite`: another scheme or host, ports ignored, so the desktop page `app://arc` is cross-site to its loopback proxy and a browser page on the same host is not).
+  `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }`,
   `preview.targets { conversationId, taskIds }` or `preview.ticket { project, task?, port, ticket }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, revision, configured, status }` plus the fields of the status (a union on `status`: `stopped` has `reason`, `starting` has `phase`,
@@ -135,7 +135,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
   It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
   cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle
-  timeout (a day when the idle stop is off), is `SameSite=None; Secure` when the ticket said the framing page is cross-site (the desktop app's `app://arc` page, whose cookies `Lax` would withhold; Chromium accepts `Secure` on loopback over plain HTTP) and `SameSite=Lax` otherwise (a page of the same site sends it, and `Secure` over plain HTTP may be refused by a browser). The session keeps the choice of its ticket. `IssuePreviewTicketUseCase` refuses a cross-site page that reached a non-loopback host (`preview.crossSiteUnreachable`), since the `Secure` cookie would be dropped there. The cookie slides on every authenticated response, and a proxy keeps at most 32
+  timeout (a day when the idle stop is off), is chosen from the request that redeems the ticket, never from the client: the iframe's navigation carries `Sec-Fetch-Site`, and `cross-site` (the desktop app's `app://arc` page, whose cookies `Lax` would withhold) gives `SameSite=None; Secure; Partitioned` (Chromium accepts `Secure` on loopback over plain HTTP, and `Partitioned` keys the cookie to the top-level site `app://arc`, so it travels only inside that page), while any other value or no header gives `SameSite=Lax`. A cross-site request that reaches a non-loopback host (`isLoopbackHostname` of `@agent-remote-control/protocol/loopback`) gets a plain `403` text and no cookie, since the `Secure` cookie would be dropped there. The session keeps its attributes when the cookie is re-issued. The cookie slides on every authenticated response, and a proxy keeps at most 32
   sessions, dropping the oldest. A request or upgrade without a valid cookie receives `401`.
 
 ## Web app

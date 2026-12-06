@@ -89,11 +89,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**
    * Issues a short-lived ticket to open the authenticated preview proxy for a running dev preview. `host` is the
-   * hostname the page used to reach this server; the proxy answers only requests addressed to it. `crossSite` says whether
-   * the page that frames the proxy is cross-site to it (the desktop app's `app://arc` page is), which decides how the proxy
-   * sets its session cookie.
+   * hostname the page used to reach this server; the proxy answers only requests addressed to it.
    */
-  z.object({ type: z.literal('preview.ticket'), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema, crossSite: z.boolean() }),
+  z.object({ type: z.literal('preview.ticket'), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),

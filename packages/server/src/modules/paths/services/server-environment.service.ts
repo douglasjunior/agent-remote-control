@@ -1,11 +1,10 @@
+import { isLoopbackHostname } from '@agent-remote-control/protocol/loopback';
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { win32 } from 'node:path';
 
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 
-
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 /**
  * How the server is started: the `PORT` and `HOST` it listens on, `WEB_ENABLED` and `WEB_STATIC_DIR`, the built web
@@ -26,7 +25,7 @@ export class ServerEnvironmentService {
 
   /** Whether only this machine reaches the server, which leaves no LAN address to show. */
   loopbackOnly(): boolean {
-    return LOOPBACK_HOSTS.has(this.host());
+    return isLoopbackHostname(this.host());
   }
 
   webEnabled(): boolean {

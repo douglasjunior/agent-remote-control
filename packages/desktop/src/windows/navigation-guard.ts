@@ -23,14 +23,12 @@ export interface IGuardedContents {
   setWindowOpenHandler(handler: (details: WindowOpenDetails) => { action: 'deny' }): void;
 }
 
-const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
-
 /**
  * Keeps the window on the origin of the renderer (`app://arc`, or the development server's): the page is the web app and
  * nothing else. In the main frame, any other web address, such as an agent login page or a documentation link, opens in the
- * system browser. A subframe may load only a loopback HTTP address, which is where the live preview's proxy listens (its
- * iframe loads and redirects there); any other subframe address is stopped and not opened, since a frame the page did not
- * ask the person to leave is no link they clicked. A `<webview>` is never attached.
+ * system browser. Subframes are left alone: the renderer's own iframes are held to the live preview's loopback proxy by the
+ * `frame-src` of its Content-Security-Policy, and the frames nested in the user's preview app (a video or a map embed) belong
+ * to that app and must load. A `<webview>` is never attached.
  */
 export class NavigationGuard {
   constructor(
@@ -40,13 +38,11 @@ export class NavigationGuard {
 
   attach(contents: IGuardedContents): void {
     const block = (event: NavigationEvent) => {
-      if (event.isMainFrame ? this.isInternal(event.url) : this.isLoopbackHttp(event.url)) {
+      if (!event.isMainFrame || this.isInternal(event.url)) {
         return;
       }
       event.preventDefault();
-      if (event.isMainFrame) {
-        this.openInBrowser(event.url);
-      }
+      this.openInBrowser(event.url);
     };
     contents.on('will-frame-navigate', block);
     contents.on('will-redirect', block);
@@ -60,14 +56,6 @@ export class NavigationGuard {
   private isInternal(url: string): boolean {
     const origin = originOf(url);
     return origin !== undefined && this.origins.includes(origin);
-  }
-
-  private isLoopbackHttp(url: string): boolean {
-    if (!URL.canParse(url)) {
-      return false;
-    }
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'http:' && LOOPBACK_HOSTNAMES.has(hostname);
   }
 
   private openInBrowser(url: string): void {

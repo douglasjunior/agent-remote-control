@@ -146,7 +146,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - Notification clicks and "Open on another device" call `openWindow(path)`: a new window loads `<app url><path>` (also while the server is down: the startup screen covers it), an open one
   receives `desktop:navigate` and the renderer navigates with its router (`useDesktopNavigation`). No script is executed in
   the page.
-- `NavigationGuard` listens to `will-frame-navigate` (the main frame and every subframe) and `will-redirect`. In the main frame it stops any origin but `app://arc` (and the dev server's) and opens it in the browser; a subframe may load only a loopback `http` address (`127.0.0.1`, `localhost`, `[::1]`, where the preview proxy listens) and anything else is stopped and not opened. It also
+- `NavigationGuard` listens to `will-frame-navigate` and `will-redirect` and acts on the main frame only: it stops any origin but `app://arc` (and the dev server's) and opens it in the browser. Subframes are governed by the Content-Security-Policy: the renderer's `frame-src` holds its own iframes to the preview proxy's loopback address, and the frames nested in the user's preview app (a video or map embed) belong to that app and load freely. It also
   denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
   `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and

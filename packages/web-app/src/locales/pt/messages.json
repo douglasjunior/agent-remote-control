@@ -138,7 +138,6 @@
     "unknownTaskOfProject": "Tarefa \"{{taskId}}\" do projeto \"{{project}}\" desconhecida",
     "taskWithoutFolder": "A tarefa \"{{taskId}}\" ainda não tem pasta: um agente a cria quando começa a trabalhar na tarefa",
     "notRunning": "Esta prévia não está em execução",
-    "crossSiteUnreachable": "Esta prévia não pode ser exibida em uma página de outro site por HTTP simples",
     "startFailed": "Não foi possível iniciar a prévia: {{detail}}",
     "restartFailed": "Não foi possível reiniciar a prévia após a mudança nas dependências: {{detail}}",
     "proxyFailed": "Não foi possível iniciar o proxy da prévia: {{detail}}",

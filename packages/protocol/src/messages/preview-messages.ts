@@ -8,7 +8,6 @@ export const PREVIEW_MESSAGES = {
   'preview.unknownTaskOfProject': 'Unknown task "{{taskId}}" of project "{{project}}"',
   'preview.taskWithoutFolder': 'Task "{{taskId}}" has no folder yet: an agent creates it when it starts working on the task',
   'preview.notRunning': 'This preview is not running',
-  'preview.crossSiteUnreachable': 'This preview cannot be shown in a page of another site over plain HTTP',
   'preview.startFailed': 'The preview could not start: {{detail}}',
   'preview.restartFailed': 'The preview could not restart after dependency changes: {{detail}}',
   'preview.proxyFailed': 'The preview proxy could not start: {{detail}}',

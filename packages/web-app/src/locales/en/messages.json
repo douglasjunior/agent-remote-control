@@ -138,7 +138,6 @@
     "unknownTaskOfProject": "Unknown task \"{{taskId}}\" of project \"{{project}}\"",
     "taskWithoutFolder": "Task \"{{taskId}}\" has no folder yet: an agent creates it when it starts working on the task",
     "notRunning": "This preview is not running",
-    "crossSiteUnreachable": "This preview cannot be shown in a page of another site over plain HTTP",
     "startFailed": "The preview could not start: {{detail}}",
     "restartFailed": "The preview could not restart after dependency changes: {{detail}}",
     "proxyFailed": "The preview proxy could not start: {{detail}}",

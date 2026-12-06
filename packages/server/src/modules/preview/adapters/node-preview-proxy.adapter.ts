@@ -1,3 +1,4 @@
+import { isLoopbackHostname } from '@agent-remote-control/protocol/loopback';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -15,13 +16,16 @@ const SESSION_COOKIE_PREFIX = '__arc_preview_';
 const TICKET_TTL_MS = 60_000;
 const MAX_PENDING_TICKETS = 64;
 const MAX_SESSIONS = 32;
+const CROSS_SITE_UNREACHABLE_TEXT = 'This preview cannot be shown in a page of another site over plain HTTP';
+
+type SameSite = 'None' | 'Lax';
 
 type ProxyState = {
   readonly options: PreviewProxyStartOptions;
   /** Ticket -> the hostname it was issued for and when it expires. */
-  readonly tickets: Map<string, { readonly host: string; readonly crossSite: boolean; readonly expiresAt: number }>;
-  /** Cookie value -> the hostname and framing it was granted for, and when it lapses without a request. */
-  readonly sessions: Map<string, { readonly host: string; readonly crossSite: boolean; expiresAt: number }>;
+  readonly tickets: Map<string, { readonly host: string; readonly expiresAt: number }>;
+  /** Cookie value -> the hostname and `SameSite` it was granted with, and when it lapses without a request. */
+  readonly sessions: Map<string, { readonly host: string; readonly sameSite: SameSite; expiresAt: number }>;
   readonly sockets: Set<Duplex>;
   port: number;
   cookieName: string;
@@ -53,7 +57,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
 
     return {
       port: state.port,
-      issueTicket: (host, crossSite) => issueTicket(state, host, crossSite),
+      issueTicket: host => issueTicket(state, host),
       close: () => closeServer(server, state),
     };
   }
@@ -81,12 +85,17 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         sendPlain(response, 401, 'Unauthorized');
         return;
       }
-      const cookie = grantSession(state, issued.host, issued.crossSite);
+      const sameSite = sameSiteOf(request);
+      if (sameSite === 'None' && !isLoopbackHostname(issued.host)) {
+        sendPlain(response, 403, CROSS_SITE_UNREACHABLE_TEXT);
+        return;
+      }
+      const cookie = grantSession(state, issued.host, sameSite);
       options.onActivity();
       parsed.searchParams.delete(TICKET_QUERY_PARAM);
       response.writeHead(302, {
         Location: `${parsed.pathname}${parsed.search}`,
-        'Set-Cookie': sessionCookie(state, cookie, issued.crossSite),
+        'Set-Cookie': sessionCookie(state, cookie, sameSite),
         'Cache-Control': 'no-store',
       });
       response.end();
@@ -113,7 +122,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         if (typeof headers.location === 'string') {
           headers.location = rewriteLocation(headers.location, options.targetPort);
         }
-        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], sessionCookie(state, session.cookie, session.crossSite)];
+        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], sessionCookie(state, session.cookie, session.sameSite)];
         response.writeHead(upstreamResponse.statusCode ?? 502, headers);
         pipeline(upstreamResponse, response, ignoreError);
       },
@@ -182,7 +191,7 @@ function closeServer(server: Server, state: ProxyState): Promise<void> {
   });
 }
 
-function issueTicket(state: ProxyState, host: string, crossSite: boolean): string {
+function issueTicket(state: ProxyState, host: string): string {
   const now = Date.now();
   for (const [key, issued] of state.tickets) {
     if (now > issued.expiresAt) {
@@ -193,11 +202,11 @@ function issueTicket(state: ProxyState, host: string, crossSite: boolean): strin
     state.tickets.delete(state.tickets.keys().next().value!);
   }
   const ticket = randomBytes(24).toString('base64url');
-  state.tickets.set(ticket, { host: host.toLowerCase(), crossSite, expiresAt: now + TICKET_TTL_MS });
+  state.tickets.set(ticket, { host: host.toLowerCase(), expiresAt: now + TICKET_TTL_MS });
   return ticket;
 }
 
-function grantSession(state: ProxyState, host: string, crossSite: boolean): string {
+function grantSession(state: ProxyState, host: string, sameSite: SameSite): string {
   const now = Date.now();
   for (const [key, session] of state.sessions) {
     if (now > session.expiresAt) {
@@ -208,20 +217,29 @@ function grantSession(state: ProxyState, host: string, crossSite: boolean): stri
     state.sessions.delete(state.sessions.keys().next().value!);
   }
   const cookie = randomBytes(24).toString('base64url');
-  state.sessions.set(cookie, { host, crossSite, expiresAt: now + state.options.sessionTtlMs });
+  state.sessions.set(cookie, { host, sameSite, expiresAt: now + state.options.sessionTtlMs });
   return cookie;
 }
 
 /**
- * A page of another site than the proxy (the desktop app's `app://arc`) frames it with a cookie that is cross-site, which
- * `SameSite=Lax` withholds, so that session's cookie is `SameSite=None; Secure`; the ticket's issuer guarantees such a proxy is
- * on a loopback host, where Chromium accepts `Secure` over plain HTTP. A page of the same site keeps `Lax`, and `Secure` there
- * would make a browser that refuses it over plain HTTP drop the cookie.
+ * The browser tells the proxy how the page that frames it relates to it: the iframe's navigation to the ticket URL carries
+ * `Sec-Fetch-Site`. A cross-site framing page (the desktop app's `app://arc`) needs `SameSite=None`, which a cross-site
+ * request sends only for a `Secure` cookie; Chromium accepts `Secure` over plain HTTP on a loopback host only. Every other
+ * case, a same-site or same-origin page or a browser that sends no header (it omits it for an origin it does not treat as
+ * secure), takes `Lax`, which a same-site page sends and which plain HTTP does not put at risk.
  */
-function sessionCookie(state: ProxyState, cookie: string, crossSite: boolean): string {
+function sameSiteOf(request: IncomingMessage): SameSite {
+  return headerText(request.headers['sec-fetch-site']) === 'cross-site' ? 'None' : 'Lax';
+}
+
+/**
+ * A `SameSite=None` cookie is also `Partitioned`: it is keyed to the top-level site that frames the proxy, so it travels
+ * only inside that page and no other site's request to the loopback proxy carries it.
+ */
+function sessionCookie(state: ProxyState, cookie: string, sameSite: SameSite): string {
   const maxAge = Math.ceil(state.options.sessionTtlMs / 1000);
-  const sameSite = crossSite ? 'SameSite=None; Secure' : 'SameSite=Lax';
-  return `${state.cookieName}=${cookie}; Max-Age=${maxAge}; HttpOnly; Path=/; ${sameSite}`;
+  const attributes = sameSite === 'None' ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax';
+  return `${state.cookieName}=${cookie}; Max-Age=${maxAge}; HttpOnly; Path=/; ${attributes}`;
 }
 
 /** The proxy answers only a request addressed to the hostname its session was granted for, which keeps DNS rebinding out. */
@@ -230,14 +248,14 @@ function isAddressedTo(request: IncomingMessage, host: string, port: number): bo
 }
 
 /** The session of a request that holds a live cookie of this proxy for the hostname it addresses; the session slides on use. */
-function authenticate(request: IncomingMessage, state: ProxyState): { readonly cookie: string; readonly crossSite: boolean } | undefined {
+function authenticate(request: IncomingMessage, state: ProxyState): { readonly cookie: string; readonly sameSite: SameSite } | undefined {
   const cookie = readCookie(request.headers.cookie, state.cookieName);
   const session = cookie === undefined ? undefined : state.sessions.get(cookie);
   if (cookie === undefined || session === undefined || Date.now() > session.expiresAt || !isAddressedTo(request, session.host, state.port)) {
     return undefined;
   }
   session.expiresAt = Date.now() + state.options.sessionTtlMs;
-  return { cookie, crossSite: session.crossSite };
+  return { cookie, sameSite: session.sameSite };
 }
 
 /** `pipeline` destroys both ends of a failed pipe; the error itself has nowhere to go. */

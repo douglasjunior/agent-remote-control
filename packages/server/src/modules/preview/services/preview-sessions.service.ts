@@ -184,13 +184,13 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
   }
 
   /** Issues a single-use ticket for the running dev preview's authenticated proxy. */
-  issueProxyTicket(folder: string, host: string, crossSite: boolean): { readonly proxyPort: number; readonly ticket: string } | undefined {
+  issueProxyTicket(folder: string, host: string): { readonly proxyPort: number; readonly ticket: string } | undefined {
     const session = this.sessions.get(key(folder, 'dev'));
     if (session?.state.status !== 'running' || !session.proxy) {
       return undefined;
     }
     this.touch(folder, 'dev');
-    return { proxyPort: session.proxy.port, ticket: session.proxy.issueTicket(host, crossSite) };
+    return { proxyPort: session.proxy.port, ticket: session.proxy.issueTicket(host) };
   }
 
   /** A browser session of the proxy lives as long as the preview may stay idle; a disabled idle stop falls back to a day. */
