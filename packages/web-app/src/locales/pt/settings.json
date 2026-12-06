@@ -157,7 +157,7 @@
     },
     "REMOTE_URL": {
       "label": "Servidor de sinalização",
-      "description": "URL HTTPS de um servidor de sinalização de sua confiança: ele serve a página que lê o seu token de acesso. O servidor público do ARC é o padrão."
+      "description": "Endereço do servidor que conecta seus dispositivos. Ele serve a página que lê o seu token de acesso, então use um de sua confiança."
     },
     "SESSION_IDLE_TIMEOUT_MS": {
       "label": "Tempo ocioso da sessão",
@@ -324,8 +324,18 @@
     "connected": "Conectado como <strong>{{bot}}</strong>.",
     "connectedInGuild": "Conectado como <strong>{{bot}}</strong> em <strong>{{guild}}</strong>."
   },
+  "remoteAccess": {
+    "label": "Servidor de sinalização",
+    "trust": "O servidor que conecta seu celular a este computador. Ele serve a página que pede o seu token de acesso, então escolha um de sua confiança.",
+    "turnOn": "Ativar o acesso remoto",
+    "enterAddress": "Informe o endereço de um servidor de sinalização."
+  },
+  "signalingSuggestion": {
+    "hint": "O servidor de sinalização público do ARC está disponível, ou você pode usar o seu.",
+    "use": "Usar o servidor do ARC"
+  },
   "remotePairing": {
-    "unavailable": "Para abrir este servidor pelo celular, ligue o acesso remoto. O servidor de sinalização público do ARC já vem preenchido (REMOTE_URL), ou defina o seu. Um QR code aparece aqui quando o acesso remoto estiver ligado.",
+    "unavailable": "Para abrir este servidor pelo celular, ative o acesso remoto e escolha um servidor de sinalização acima. Um QR code aparece aqui quando os dois estiverem definidos.",
     "hint": "Pareie um celular: escaneie o código com a câmera e a página abre já autenticada. Quem escanear pode controlar seus agentes, então mostre-o só para você.",
     "hide": "Ocultar QR code",
     "show": "Mostrar QR code"

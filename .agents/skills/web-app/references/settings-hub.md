@@ -49,8 +49,9 @@ settings sheet and the squad editor, which are another thing.
 
 ## Server settings sections
 
-`ServerSettingsProvider` (in the layout) sends `settings.get` on every `open` and keeps the `settings` it receives,
-the drafts, the saving state and the Discord test above the sections, so a draft survives switching sections.
+`ServerSettingsProvider` (in the layout) reads the settings through `useSettingViews` (components/server-settings, which sends
+`settings.get` on every `open` and keeps the `settings` it receives; anything outside the hub reads them the same way, with
+`useSettingView(key)`), and keeps the drafts, the saving state and the Discord test above the sections, so a draft survives switching sections.
 `useServerSettings` reads it; `ServerSettingsSection` shows the groups of its section.
 
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
@@ -72,6 +73,9 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does
   not know shows by its name, so a newer server still renders. A closing line says a saved value takes the place of its
   environment variable. The loading status shows inside each section until the first `settings`.
+- `SignalingSuggestion` sits under the `REMOTE_URL` field while its value is empty: "Use ARC's server" only fills the field
+  with `SUGGESTED_SIGNALING_URL` (a draft), so the server is chosen when the user saves. The same suggestion is in
+  `RemoteAccessForm`. No text the user reads names an environment variable; the monospace key caption of a row is the exception.
 - Each `SettingField` is a `group` named by its label (`SETTING_TEXTS`): the label, a source badge (`Saved`,
   `Environment`, `Default`), `Unsaved` while changed, the variable name in mono (none for the language), the
   description, and for an `apply: 'restart'` setting "Applies when the server restarts.". The control sits beside the

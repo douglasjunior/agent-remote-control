@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStoredFlag } from '../../lib/use-stored-flag.js';
@@ -8,11 +8,11 @@ import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { AgentStep } from './agent-step.js';
-import { PhoneStep } from './phone-step.js';
+import { PHONE_FORM_ID, PhoneStep } from './phone-step.js';
 import { RequirementsStep } from './requirements-step.js';
 
 
-const STEP_CONTENTS = [RequirementsStep, AgentStep, PhoneStep, null] as const;
+const PHONE_STEP = 2;
 
 /**
  * The first run: a short wizard that opens when the first check of the logins finds no agent signed in, and stays
@@ -26,6 +26,8 @@ export function FirstRun() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [projectOpen, setProjectOpen] = useState(false);
+  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
+  const [advanceOnSaved, setAdvanceOnSaved] = useState(false);
   const [seenAgents, setSeenAgents] = useState(agents);
   // Only the first answer decides: an agent that signs in during the wizard must not close it.
   if (seenAgents === null && agents !== null) {
@@ -46,8 +48,18 @@ export function FirstRun() {
     { title: t('firstRun.project.title'), description: t('firstRun.project.description') },
   ];
   const { title, description } = steps[step]!;
-  const Content = STEP_CONTENTS[step]!;
   const last = step === steps.length - 1;
+  // Next saves an address typed and not saved, so moving on never drops it.
+  const unsavedAddress = step === PHONE_STEP && remoteUrl !== null && remoteUrl.trim() !== '';
+  const onPhoneSettled = useCallback((saved: boolean) => {
+    if (saved) {
+      setRemoteUrl(null);
+      if (advanceOnSaved) {
+        setStep(current => current + 1);
+      }
+    }
+    setAdvanceOnSaved(false);
+  }, [advanceOnSaved]);
 
   return (
     <>
@@ -58,24 +70,33 @@ export function FirstRun() {
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          {Content === null
-            ? (
-              <Button
-                type="button"
-                className="self-start"
-                onClick={() => {
-                  close();
-                  setProjectOpen(true);
-                }}
-              >
-                {t('firstRun.project.create')}
-              </Button>
-            )
-            : <Content />}
+          {step === 0 && <RequirementsStep />}
+          {step === 1 && <AgentStep />}
+          {step === PHONE_STEP && <PhoneStep typed={remoteUrl} onType={setRemoteUrl} onSettled={onPhoneSettled} />}
+          {last && (
+            <Button
+              type="button"
+              className="self-start"
+              onClick={() => {
+                close();
+                setProjectOpen(true);
+              }}
+            >
+              {t('firstRun.project.create')}
+            </Button>
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>{last ? t('actions.done', { ns: 'common' }) : t('firstRun.skip')}</Button>
             {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
-            {!last && <Button type="button" onClick={() => setStep(step + 1)}>{t('firstRun.next')}</Button>}
+            {!last && (
+              <Button
+                type={unsavedAddress ? 'submit' : 'button'}
+                form={unsavedAddress ? PHONE_FORM_ID : undefined}
+                onClick={unsavedAddress ? () => setAdvanceOnSaved(true) : () => setStep(step + 1)}
+              >
+                {t('firstRun.next')}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -54,7 +54,7 @@ agent signs in meanwhile. "Skip setup", "Done", the close button and "Create a p
 |---|---|
 | 1 Requirements | `useRequirements`: `requirements.get` when the step shows, git as OK or missing with the server's `hint`, "Install the Command Line Tools" when the report lists `xcode-clt` (`requirements.install`, then "Finish the installer window…"), "Check again" (`refresh`) |
 | 2 Agent | `AgentAvailability`, the same rows as Settings › Agents (install state, instructions, "Check again", sign-in) |
-| 3 Phone | `PhoneStep`: with no remote link, a field for `REMOTE_URL`, filled with the address the server uses (`settings.get`), that saves it with `REMOTE_ENABLED` through `settings.set`; with a link, `RemotePairing` |
+| 3 Phone | `PhoneStep`: with no remote link, `RemoteAccessForm` (the address field, the suggestion of ARC's server, "Turn on remote access", which saves `REMOTE_URL` with `REMOTE_ENABLED` through `settings.set`; the share dialog uses the same form); with a link, `RemotePairing`. The wizard keeps the typed address, and when it is not empty, Next submits the form (`form` attribute) and moves on once it is saved; a refusal keeps the step, the address and the error |
 | 4 First project | "Create a project" closes the wizard and opens `NewProjectDialog` |
 
 `renderApp(path, { firstRun: true })` leaves the wizard enabled; specs otherwise start with it dismissed.

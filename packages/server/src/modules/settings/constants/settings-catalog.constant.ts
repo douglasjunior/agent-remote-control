@@ -28,8 +28,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   WEB_MAX_ATTACHMENTS: define('WEB_MAX_ATTACHMENTS', { kind: 'integer', group: 'web', apply: 'live', defaultValue: 10 }),
   PUSH_ENABLED: define('PUSH_ENABLED', { kind: 'boolean', group: 'web', apply: 'live', defaultValue: true }),
   REMOTE_ENABLED: define('REMOTE_ENABLED', { kind: 'boolean', group: 'remote', apply: 'live', defaultValue: false }),
-  /** The project's hosted signaling server, which only introduces the devices. */
-  REMOTE_URL: define('REMOTE_URL', { kind: 'text', group: 'remote', apply: 'live', defaultValue: 'https://arc-p2p-server.arc.douglasjunior.work' }),
+  REMOTE_URL: define('REMOTE_URL', { kind: 'text', group: 'remote', apply: 'live', defaultValue: '' }),
   SESSION_IDLE_TIMEOUT_MS: define('SESSION_IDLE_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 1_800_000 }),
   QUESTION_TIMEOUT_MS: define('QUESTION_TIMEOUT_MS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 300_000 }),
   LOG_RETENTION_DAYS: define('LOG_RETENTION_DAYS', { kind: 'integer', group: 'general', apply: 'live', defaultValue: 14 }),

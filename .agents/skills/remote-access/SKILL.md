@@ -20,7 +20,7 @@ Anyone who reaches the web channel of a host runs agents on it with full autonom
 relay are not trusted with that: they introduce and relay, and every rule below keeps them unable to read the messages,
 to stand in for a host or to learn the access token. They do serve the web app, though, so whoever operates them could
 serve a page that reads the token: remote access is off unless `REMOTE_ENABLED=true`, a choice of trust in the operator
-of `REMOTE_URL` (the project's public server by default), documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
+of `REMOTE_URL` (the project's server is only suggested in the interface, never a default), documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
 
 ## Protocol (`packages/protocol`)
 
@@ -105,8 +105,9 @@ of `REMOTE_URL` (the project's public server by default), documented in `README.
 
 ## Host (`packages/server/src/modules/remote`)
 
-- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, which defaults to the project's public server
-  (an empty value sets none); null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
+- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, which only its
+  environment variable sets, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, with no default since choosing it is trusting its
+  operator; null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
   on every call,
   `signalingUrl(baseUrl)`, `identity()`, created once in `<DATA_DIR>/remote`
   (`0o700`): a self-signed ECDSA P-256 `certificate.pem` and `key.pem`, both `0o600`, whose fingerprint derives the
@@ -165,7 +166,7 @@ of `REMOTE_URL` (the project's public server by default), documented in `README.
   draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Advanced, group `remote`) shows
   them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
   connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
-  path so the phone opens the same conversation, or a pointer to Settings > Advanced while the link is null.
+  path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step; it offers `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link` as a button that only fills the field).
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),

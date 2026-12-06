@@ -62,7 +62,7 @@ packages/web-app/src/
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
 │   ├── settings-hub/        # the hub: layout, section nav, server settings provider and sections, squads and skills sections, the path helpers, the old-address redirect
-│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test
+│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test, `useSettingViews`/`useSettingView` (the one reader of `settings.get`/`settings`), `RemoteAccessForm` and `SignalingSuggestion`
 │   ├── prompt-input/        # PromptInput and its hooks: history, file mentions, attachments, voice
 │   └── entries/             # feed rows: handoff rows, activity groups, messages, questions, retries
 └── lib/                     # cn(), agent-identity (mark, color, stage, responsibility per role), tool-label, formatting, clocks, media query, useStoredFlag, randomId, copyText and useCopyText
@@ -133,7 +133,8 @@ packages/web-app/src/
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
   `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The query
-  `?share=1` opens the dialog and is removed from the address: the desktop app's tray loads `/?share=1`.
+  `?share=1` opens the dialog and is removed from the address: the desktop app's tray loads `/?share=1`. While the link is
+  null the dialog shows `RemoteAccessForm`, the form that turns remote access on (also the first-run Phone step).
 - `AccessTokenStore` (`connection/access-token-store.ts`) keeps the token in `localStorage` under its key (`arc.accessToken`,
   or `arc.accessToken.<instance id>` for a remote host) with `read`, `store`, `clear` and `load`. `load` first takes the
   `token` fragment parameter into storage; `takeFragmentParam` removes the parameter it reads with

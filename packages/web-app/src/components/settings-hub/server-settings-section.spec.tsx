@@ -116,6 +116,21 @@ describe('ServerSettingsSection', () => {
     expect(sectionLink('Discord')).toHaveAccessibleName('Discord');
   });
 
+  it('should suggest the project signaling server in Network as a draft, saved only with the other changes', async () => {
+    const user = userEvent.setup();
+    const url: SettingView = { key: 'REMOTE_URL', group: 'remote', apply: 'live', envOnly: false, source: 'default', kind: 'text', value: '', defaultValue: '' };
+    const { connection } = openSettings([...SETTINGS, url], 'network');
+    expect(connection.sent.filter(command => command.type === 'settings.set')).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Use ARC\'s server' }));
+
+    expect(within(field('Signaling server')).getByRole('textbox')).toHaveValue('https://arc-p2p-server.arc.douglasjunior.work');
+    expect(screen.queryByRole('button', { name: 'Use ARC\'s server' })).not.toBeInTheDocument();
+    expect(connection.sent.filter(command => command.type === 'settings.set')).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(lastSent(connection)).toEqual({ type: 'settings.set', requestId: expect.any(String), changes: { REMOTE_URL: 'https://arc-p2p-server.arc.douglasjunior.work' } });
+  });
+
   it('should show a setting only its variable sets read-only, with a tooltip that names the variable', async () => {
     const user = userEvent.setup();
     const { connection } = openSettings([

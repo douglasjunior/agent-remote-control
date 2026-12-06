@@ -65,7 +65,7 @@ server {
 
 ## Remote access
 
-Reach your server from any browser in the world, with no port to open on your router and no VPN. Remote access is **off by default**: set `REMOTE_ENABLED=true` in the environment (and `REMOTE_URL` to use a server other than the default), or turn `REMOTE_ENABLED` on from the settings page of the web interface, and the startup banner shows the link as a QR code and as text:
+Reach your server from any browser in the world, with no port to open on your router and no VPN. Remote access is **off by default**: set `REMOTE_URL` in the environment and `REMOTE_ENABLED=true`, or turn `REMOTE_ENABLED` on from the settings page of the web interface, and the startup banner shows the link as a QR code and as text:
 
 ```text
 <REMOTE_URL>/i/<instance id>#fp=<certificate fingerprint>&token=<access token>
@@ -81,9 +81,9 @@ Opening it loads the web app from the signaling server, which only introduces yo
 - **The link survives restarts.** The certificate and its key live in `DATA_DIR/remote`; delete that folder for a new link.
 
 > [!IMPORTANT]
-> **Remote access trusts the operator of the signaling server.** The page that opens the link comes from `REMOTE_URL`, and whoever operates that server could serve a page that reads the access token. `REMOTE_URL` defaults to the public server below, which stays unused until you turn remote access on: point it at a server you trust, or [host your own](remote-access.md).
+> **Remote access trusts the operator of the signaling server.** The page that opens the link comes from `REMOTE_URL`, and whoever operates that server could serve a page that reads the access token. That is why `REMOTE_URL` has no default: point it at a server you trust, or [host your own](remote-access.md).
 
-**Public signaling server.** The author of this project runs a public signaling server, with a TURN relay, that anyone may use **at their own risk**. It is the default of `REMOTE_URL`:
+**Public signaling server.** The author of this project runs a public signaling server, with a TURN relay, that anyone may use **at their own risk**. The first-run wizard, the share dialog and Settings › Network offer it with a "Use ARC's server" button that only fills in the address; nothing is saved until you turn remote access on or save the settings:
 
 ```env
 REMOTE_URL=https://arc-p2p-server.arc.douglasjunior.work
@@ -97,7 +97,7 @@ It stores nothing: it has no database, it keeps the servers online and the conne
 | Variable | Description | Default |
 |---|---|---|
 | `REMOTE_ENABLED` | Set to `true` to reach this server through the signaling server | `false` |
-| `REMOTE_URL` | HTTPS URL of the signaling server that introduces browsers to this server and serves the web app of the link; plain HTTP only for `localhost` | `https://arc-p2p-server.arc.douglasjunior.work` |
+| `REMOTE_URL` | HTTPS URL of the signaling server that introduces browsers to this server and serves the web app of the link; plain HTTP only for `localhost` | *(required with remote access)* |
 
 [Self-hosting the signaling server and the TURN relay](remote-access.md) covers `packages/p2p-server`, coturn and their deployment with CapRover.
 

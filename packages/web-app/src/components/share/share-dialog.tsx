@@ -1,10 +1,10 @@
 import { Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
-import { Link, useLocation, useMatch, useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useMatch, useSearchParams } from 'react-router';
 
 import { IconButton } from '../icon-button.js';
-import { settingsPath, settingsState } from '../settings-hub/settings-paths.js';
+import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { CopyLinkButton } from './copy-link-button.js';
@@ -48,33 +48,39 @@ export function ShareDialog() {
             <DialogTitle>{t('shareDialog.title')}</DialogTitle>
             <DialogDescription>{t('shareDialog.description')}</DialogDescription>
           </DialogHeader>
-          <ShareDialogBody onNavigate={() => setOpen(false)} />
+          <ShareDialogBody />
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function ShareDialogBody({ onNavigate }: { readonly onNavigate: () => void }) {
+function ShareDialogBody() {
   const { t } = useTranslation('access');
-  const location = useLocation();
   const conversationId = useMatch({ path: '/c/:conversationId', end: false })?.params.conversationId;
-  const remoteLink = useRemoteLink();
+  const [saves, setSaves] = useState(0);
+  const [typed, setTyped] = useState<string | null>(null);
+  const remoteLink = useRemoteLink(saves);
 
   if (remoteLink === undefined) {
     return <p role="status" className="text-sm text-muted-foreground">{t('shareDialog.loading')}</p>;
   }
   if (remoteLink === null) {
     return (
-      <p className="text-sm leading-snug text-muted-foreground">
-        <Trans
-          t={t}
-          i18nKey="shareDialog.remoteOff"
-          components={{
-            settings: <Link to={settingsPath('network')} state={settingsState(location)} onClick={onNavigate} className="font-medium text-foreground underline underline-offset-2" />,
+      <div className="flex flex-col gap-3">
+        <p className="text-sm leading-snug text-muted-foreground">{t('shareDialog.remoteOff')}</p>
+        <RemoteAccessForm
+          id="share-remote-access"
+          typed={typed}
+          onType={setTyped}
+          onSettled={(saved) => {
+            if (saved) {
+              setTyped(null);
+              setSaves(count => count + 1);
+            }
           }}
         />
-      </p>
+      </div>
     );
   }
 

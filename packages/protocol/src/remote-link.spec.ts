@@ -1,9 +1,13 @@
-import { buildRemoteLink, deriveInstanceId, instanceIdFromPath, isFingerprintOf, trustedSignalingBaseUrl } from './remote-link.js';
+import { buildRemoteLink, deriveInstanceId, instanceIdFromPath, isFingerprintOf, SUGGESTED_SIGNALING_URL, trustedSignalingBaseUrl } from './remote-link.js';
 
 
 const FINGERPRINT = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 
 describe('remote-link', () => {
+  it('should suggest a signaling server a host trusts with its link', () => {
+    expect(trustedSignalingBaseUrl(SUGGESTED_SIGNALING_URL)).toBe(SUGGESTED_SIGNALING_URL);
+  });
+
   it('should derive the instance id from the first 10 bytes of the fingerprint', () => {
     expect(deriveInstanceId(FINGERPRINT)).toBe('00010203040506070809');
   });

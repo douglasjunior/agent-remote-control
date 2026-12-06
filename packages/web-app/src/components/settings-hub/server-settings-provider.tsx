@@ -8,6 +8,7 @@ import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import type { DiscordTestState } from '../server-settings/discord-connection-test.js';
 import { checkDraft, isChanged, type SettingDraft } from '../server-settings/setting-drafts.js';
+import { useSettingViews } from '../server-settings/use-setting-views.js';
 
 import { type ServerSectionId, sectionOf } from './settings-sections.js';
 
@@ -61,10 +62,9 @@ function without(drafts: Drafts, keys: readonly string[]): Drafts {
 export function ServerSettingsProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation('settings');
   const { connection, status } = useConnection();
-  const [views, setViews] = useState<readonly SettingView[] | null>(null);
+  const { views, restart } = useSettingViews();
   const [drafts, setDrafts] = useState<Drafts>({});
   const [failure, setFailure] = useState<string | null>(null);
-  const [restart, setRestart] = useState<SettingsRestart>({ pending: [], available: false });
   const [restarting, setRestarting] = useState(false);
   const restartRequest = useRef<string | null>(null);
   const [discordTest, setDiscordTest] = useState<DiscordTestState>({ status: 'idle' });
@@ -74,10 +74,7 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
   const [saving, setSaving] = useState(false);
 
   useEffect(() => connection.onEvent((event) => {
-    if (event.type === 'settings') {
-      setViews(event.settings);
-      setRestart(event.restart ?? { pending: [], available: false });
-    } else if (event.type === 'settings.result' && event.requestId === restartRequest.current) {
+    if (event.type === 'settings.result' && event.requestId === restartRequest.current) {
       restartRequest.current = null;
       setRestarting(false);
       setFailure(event.ok ? null : serverText(event.error, event));
@@ -100,7 +97,6 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
 
   useEffect(() => {
     if (status === 'open') {
-      connection.send({ type: 'settings.get' });
       if (restartRequest.current) {
         restartRequest.current = null;
         setRestarting(false);

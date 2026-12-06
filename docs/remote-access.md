@@ -1,7 +1,7 @@
 # Remote access: signaling server and TURN relay
 
 A server with remote access on (`REMOTE_ENABLED=true`, off by default) keeps a WebSocket open to the signaling server
-at `REMOTE_URL`, which defaults to the project's public server and must be HTTPS (plain HTTP only for `localhost`), and shows a link, as a QR code and as text, in its
+at `REMOTE_URL`, which has no default and must be HTTPS (plain HTTP only for `localhost`), and shows a link, as a QR code and as text, in its
 startup banner. The browser that opens the link loads the web app from the signaling
 server, which introduces it to the server; from then on they talk over a WebRTC data channel, encrypted end to end.
 
@@ -29,7 +29,7 @@ Two pieces run on a machine with a public address:
 - **The page is the exception.** The browser runs the web app the signaling server serves, and that page reads the
   access token. Whoever operates the signaling server (or controls its deployment, domain or repository) could serve a
   page that sends the token elsewhere. That is why remote access is off by default: turning it on trusts the operator of
-  `REMOTE_URL` (the project's public server unless you change it), and self-hosting this server removes that trust.
+  `REMOTE_URL`, and self-hosting this server removes that trust.
 
 ## Push notifications
 

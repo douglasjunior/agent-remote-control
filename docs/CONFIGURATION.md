@@ -55,7 +55,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `WEB_ENABLED` / `WEB_ACCESS_TOKEN` / `WEB_ALLOWED_ORIGINS` | Web interface settings; see [Web interface](WEB.md) | Local machine configuration | `true` / *(generated)* / *(same origin only)* | `WEB_ENABLED` and `WEB_ACCESS_TOKEN`: Yes (on restart); `WEB_ALLOWED_ORIGINS`: Yes |
 | `WEB_UPLOAD_MAX_MB` / `WEB_MAX_ATTACHMENTS` | Largest attachment (MB, up to `1024`) and attachments per message (up to `100`) of the web interface | Local machine configuration | `10` / `10` | Yes |
 | `PUSH_ENABLED` | Push notifications sent to the subscribed devices; see [Push notifications](WEB.md#push-notifications) | Local machine configuration | `true` | Yes |
-| `REMOTE_ENABLED` / `REMOTE_URL` | Remote access settings; see [Remote access](WEB.md#remote-access) | Local machine configuration | `false` / `https://arc-p2p-server.arc.douglasjunior.work` | Yes |
+| `REMOTE_ENABLED` / `REMOTE_URL` | Remote access settings; see [Remote access](WEB.md#remote-access) | Local machine configuration | `false` / *(required with remote access)* | Yes |
 
 
 ## Agent CLIs

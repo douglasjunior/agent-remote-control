@@ -4,6 +4,11 @@ import { FINGERPRINT_PATTERN } from './fingerprint.js';
 
 /** The path of the hosted web app for one host: `/i/<instance id>`, the base of every route of the app. */
 export const REMOTE_INSTANCE_PATH_PREFIX = '/i/';
+/**
+ * The signaling server the project runs, offered to the user to pick. It is a suggestion only: no setting defaults to it,
+ * since a signaling server serves the page that reads the access token and choosing one is choosing whom to trust.
+ */
+export const SUGGESTED_SIGNALING_URL = 'https://arc-p2p-server.arc.douglasjunior.work';
 const INSTANCE_ID_BYTES = 10;
 /** Hosts a signaling server may be reached at over plain HTTP: the host's own machine only, for development. */
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);

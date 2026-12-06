@@ -105,10 +105,7 @@
     "skip": "Skip setup",
     "next": "Next",
     "phoneStep": {
-      "enterAddress": "Enter the address of a signaling server.",
-      "intro": "Remote access lets you open ARC from your phone, from anywhere. ARC's public signaling server is filled in below; replace it to use your own. Turn it on and a QR code appears to scan.",
-      "server": "Signaling server",
-      "turnOn": "Turn on remote access"
+      "intro": "Turn remote access on and a QR code appears to scan with your phone."
     },
     "requirementsStep": {
       "checking": "Checking this computer…",
@@ -139,7 +136,7 @@
     "title": "Open on another device",
     "description": "Scan the code with the camera of your phone to continue there.",
     "loading": "Loading the link…",
-    "remoteOff": "Remote access is off. Turn it on in <settings>Settings, Network</settings> to get a code here; ARC's public signaling server is filled in, or set your own (REMOTE_URL).",
+    "remoteOff": "Remote access is off. Turn it on to get a code that opens ARC on your phone.",
     "warning": "Anyone who scans this code can control your agents, so show it only to yourself."
   },
   "hostCard": {

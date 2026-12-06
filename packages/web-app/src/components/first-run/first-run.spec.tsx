@@ -173,28 +173,6 @@ describe('FirstRun', () => {
       return { ...app, step };
     }
 
-    const emitRemoteUrl = (connection: FakeServerConnection, value: string) => act(() => connection.emitEvent({
-      type: 'settings',
-      settings: [{ key: 'REMOTE_URL', group: 'remote', apply: 'live', source: 'default', envOnly: false, kind: 'text', value, defaultValue: value }],
-    }));
-
-    it('should fill in the address the server uses, keep what the user types, and turn remote access on with it', async () => {
-      const { connection, user, step } = await openPhone();
-      expect(sentOfType(connection, 'settings.get').length).toBeGreaterThan(0);
-      act(() => connection.emitEvent({ type: 'remote.link', link: null }));
-      emitRemoteUrl(connection, 'https://signal.example.com');
-      expect(step.getByLabelText('Signaling server')).toHaveValue('https://signal.example.com');
-
-      await user.clear(step.getByLabelText('Signaling server'));
-      emitRemoteUrl(connection, 'https://other.example.com');
-      expect(step.getByLabelText('Signaling server')).toHaveValue('');
-
-      await user.type(step.getByLabelText('Signaling server'), 'https://mine.example.com');
-      await user.click(step.getByRole('button', { name: 'Turn on remote access' }));
-      const [request] = sentOfType(connection, 'settings.set') as unknown as { changes: unknown }[];
-      expect(request!.changes).toEqual({ REMOTE_ENABLED: true, REMOTE_URL: 'https://mine.example.com' });
-    });
-
     it('should ask for a valid address before turning remote access on', async () => {
       const { connection, user, step } = await openPhone();
       act(() => connection.emitEvent({ type: 'remote.link', link: null }));
@@ -234,6 +212,92 @@ describe('FirstRun', () => {
       answer();
       await user.click(step.getByRole('button', { name: 'Show QR code' }));
       expect(await screen.findByRole('img', { name: /QR/ })).toBeInTheDocument();
+    });
+  });
+
+  describe('phone address and Next', () => {
+    const ARC = 'https://arc-p2p-server.arc.douglasjunior.work';
+    async function openPhoneStep() {
+      const app = openFirstRun();
+      emitStatus(app.connection, ['claude', 'unauthenticated']);
+      const step = await goToStep(app.user, 'Phone');
+      act(() => app.connection.emitEvent({ type: 'remote.link', link: null }));
+      return { ...app, step };
+    }
+    const setRequests = (connection: FakeServerConnection) => sentOfType(connection, 'settings.set') as unknown as { requestId: string; changes: unknown }[];
+
+    it('should suggest the project server without saving it', async () => {
+      const { connection, user, step } = await openPhoneStep();
+
+      await user.click(step.getByRole('button', { name: 'Use ARC\'s server' }));
+
+      expect(step.getByLabelText('Signaling server')).toHaveValue(ARC);
+      expect(setRequests(connection)).toEqual([]);
+    });
+
+    it('should show the address the server uses and not suggest over it', async () => {
+      const { connection, step } = await openPhoneStep();
+
+      act(() => connection.emitEvent({ type: 'settings', settings: [{ key: 'REMOTE_URL', group: 'remote', apply: 'live', envOnly: false, source: 'env', kind: 'text', value: 'https://mine.example.com', defaultValue: '' }] }));
+
+      expect(step.getByLabelText('Signaling server')).toHaveValue('https://mine.example.com');
+      expect(step.queryByRole('button', { name: 'Use ARC\'s server' })).not.toBeInTheDocument();
+    });
+
+    it('should save a typed address when Next is pressed, then move on once it is saved', async () => {
+      const { connection, user, step } = await openPhoneStep();
+      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+
+      await user.click(step.getByRole('button', { name: 'Next' }));
+
+      const [request] = setRequests(connection);
+      expect(request!.changes).toEqual({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' });
+      expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
+      act(() => connection.emitEvent({ type: 'settings.result', requestId: request!.requestId, ok: true }));
+      expect(await screen.findByRole('heading', { name: 'First project' })).toBeInTheDocument();
+    });
+
+    it('should stay on the step with the address and the error when Next cannot save it', async () => {
+      const { connection, user, step } = await openPhoneStep();
+      await user.type(step.getByLabelText('Signaling server'), 'http://arc.example.com');
+
+      await user.click(step.getByRole('button', { name: 'Next' }));
+      expect(step.getByRole('alert')).toHaveTextContent('Use the HTTPS URL of a signaling server');
+      expect(setRequests(connection)).toEqual([]);
+
+      await user.clear(step.getByLabelText('Signaling server'));
+      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+      await user.click(step.getByRole('button', { name: 'Next' }));
+      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[0]!.requestId, ok: false, error: 'Could not save' }));
+
+      expect(step.getByRole('alert')).toHaveTextContent('Could not save');
+      expect(step.getByLabelText('Signaling server')).toHaveValue('https://arc.example.com');
+      expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
+    });
+
+    it('should not move on after a refusal when the address is saved with the step button', async () => {
+      const { connection, user, step } = await openPhoneStep();
+      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+      await user.click(step.getByRole('button', { name: 'Next' }));
+      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[0]!.requestId, ok: false, error: 'Could not save' }));
+
+      await user.click(step.getByRole('button', { name: 'Turn on remote access' }));
+      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[1]!.requestId, ok: true }));
+
+      expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
+    });
+
+    it('should keep the typed address when going back and forth, and move on at once without one', async () => {
+      const { user, step } = await openPhoneStep();
+      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+      await user.click(step.getByRole('button', { name: 'Back' }));
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByLabelText('Signaling server')).toHaveValue('https://arc.example.com');
+
+      await user.clear(screen.getByLabelText('Signaling server'));
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+
+      expect(screen.getByRole('heading', { name: 'First project' })).toBeInTheDocument();
     });
   });
 

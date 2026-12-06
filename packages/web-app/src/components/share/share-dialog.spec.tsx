@@ -94,17 +94,43 @@ describe('ShareDialog', () => {
     expect(screen.getByText('https://arc.example.com/i/0123456789abcdef0123/c/c1#fp=AAAA&token=secret')).toBeInTheDocument();
   });
 
-  it('should explain how to turn remote access on and lead to the network settings', async () => {
+  it('should offer to turn remote access on from the dialog, suggesting the project server only on request', async () => {
     const user = userEvent.setup();
-    const { connection, router } = renderApp('/');
+    const { connection } = renderApp('/');
     await openDialog(user);
     act(() => connection.emitEvent({ type: 'remote.link', link: null }));
 
     expect(screen.getByText(/Remote access is off/)).toBeInTheDocument();
     expect(screen.queryByRole('img', QR)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Settings, Network' }));
+    const field = screen.getByLabelText('Signaling server');
+    expect(field).toHaveValue('');
 
-    expect(router.state.location.pathname).toBe('/settings/network');
-    expect(screen.queryByRole('dialog', { name: 'Open on another device' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use ARC\'s server' }));
+    expect(field).toHaveValue('https://arc-p2p-server.arc.douglasjunior.work');
+    expect(screen.queryByRole('button', { name: 'Use ARC\'s server' })).not.toBeInTheDocument();
+    expect(connection.sent).not.toContainEqual(expect.objectContaining({ type: 'settings.set' }));
+
+    await user.click(screen.getByRole('button', { name: 'Turn on remote access' }));
+    const [request] = connection.sent.filter(command => command.type === 'settings.set') as unknown as { requestId: string; changes: unknown }[];
+    expect(request!.changes).toEqual({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc-p2p-server.arc.douglasjunior.work' });
+
+    act(() => connection.emitEvent({ type: 'settings.result', requestId: request!.requestId, ok: true }));
+    act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
+    expect(await screen.findByRole('img', QR)).toBeInTheDocument();
+  });
+
+  it('should keep the address and show the refusal when the server does not save it', async () => {
+    const user = userEvent.setup();
+    const { connection } = renderApp('/');
+    await openDialog(user);
+    act(() => connection.emitEvent({ type: 'remote.link', link: null }));
+    await user.type(screen.getByLabelText('Signaling server'), 'https://arc.example.com');
+    await user.click(screen.getByRole('button', { name: 'Turn on remote access' }));
+    const [request] = connection.sent.filter(command => command.type === 'settings.set') as unknown as { requestId: string }[];
+
+    act(() => connection.emitEvent({ type: 'settings.result', requestId: request!.requestId, ok: false, error: 'Could not save' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save');
+    expect(screen.getByLabelText('Signaling server')).toHaveValue('https://arc.example.com');
   });
 });
