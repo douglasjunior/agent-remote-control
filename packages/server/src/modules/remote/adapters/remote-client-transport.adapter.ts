@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
-import { StartupBannerService } from '../../startup-banner/services/startup-banner.service.js';
+import { WayInService } from '../../way-in/services/way-in.service.js';
 import type { IClientConnection, IClientTransportPort } from '../../web/ports/client-transport.port.js';
 import { MIN_REMOTE_TOKEN_LENGTH } from '../constants/remote-token.constant.js';
 import type { RemoteIdentity } from '../models/remote-identity.model.js';
@@ -69,7 +69,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   constructor(
     private readonly remoteIdentity: RemoteIdentityService,
     private readonly accessToken: AccessTokenService,
-    private readonly banner: StartupBannerService,
+    private readonly wayIn: WayInService,
     @Inject(ISignalingClientPort) private readonly signaling: ISignalingClientPort,
     @Inject(IRemotePeerFactoryPort) private readonly peers: IRemotePeerFactoryPort,
     @Inject(ISettingsChangeNotifierPort) private readonly settingsChanges: ISettingsChangeNotifierPort,
@@ -107,16 +107,27 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
    * from the settings page drops the browsers it let in.
    */
   restart(): Promise<void> {
-    this.restarts = this.restarts.catch(() => undefined).then(async () => {
+    const run = async () => {
       this.stop();
       await this.start();
-    });
+    };
+    this.restarts = this.restarts.then(run, run);
     return this.restarts;
   }
 
-  /** Starts remote access when it is on and valid, then shows the banner with its link, or the local one when it is off. */
+  /**
+   * Starts remote access when it is on and valid, then announces its link, or null when it is off. A failure to open
+   * it (the identity on disk cannot be read, say) leaves it off and the server running.
+   */
   private async start(): Promise<void> {
-    await this.banner.show(await this.open());
+    let link: string | null = null;
+    try {
+      link = await this.open();
+    } catch (error) {
+      this.signaling.stop();
+      this.logger.error(`Remote access off: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    await this.wayIn.setRemoteLink(link);
   }
 
   /** The remote link, or null when remote access stays off. */

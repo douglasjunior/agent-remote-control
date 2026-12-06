@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn as crossSpawn } from 'cross-spawn';
+import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 
 import type {
   IProcessRunnerPort,
@@ -8,6 +9,10 @@ import type {
 } from '../ports/process-runner.port.js';
 
 
+/**
+ * On Windows, npm, pnpm and yarn install a CLI as a `.cmd` shim, and Node.js refuses to spawn one without a shell
+ * (CVE-2024-27980). `cross-spawn` runs it through `cmd.exe` with the arguments quoted for it.
+ */
 @Injectable()
 export class NodeProcessRunnerAdapter implements IProcessRunnerPort {
   spawn(
@@ -15,11 +20,13 @@ export class NodeProcessRunnerAdapter implements IProcessRunnerPort {
     args: readonly string[],
     options?: ProcessSpawnOptions,
   ): ChildProcess {
+    const spawn = process.platform === 'win32' ? crossSpawn : nodeSpawn;
     return spawn(command, [...args], {
       cwd: options?.cwd,
       stdio: options?.stdio,
       env: options?.env,
       signal: options?.signal,
+      ...(options?.detached && process.platform !== 'win32' ? { detached: true } : {}),
     });
   }
 
@@ -60,12 +67,5 @@ export class NodeProcessRunnerAdapter implements IProcessRunnerPort {
       child.on('error', () => resolve(1));
       child.on('close', code => resolve(code ?? 0));
     });
-  }
-
-  reexec(): void {
-    const child = this.spawn(process.argv[0], process.argv.slice(1), {
-      stdio: 'inherit',
-    });
-    child.on('exit', code => process.exit(code ?? 0));
   }
 }

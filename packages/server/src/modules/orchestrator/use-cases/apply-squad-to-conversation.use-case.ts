@@ -1,3 +1,4 @@
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import type { ApplySquadResult } from '../models/squad.model.js';
@@ -21,7 +22,7 @@ export class ApplySquadToConversationUseCase {
   async execute(conversationId: string, squadId: string): Promise<ApplySquadResult> {
     const squad = await this.squads.get(squadId);
     if (!squad) {
-      return { ok: false, error: 'Unknown squad' };
+      return { ok: false, ...failureOf('squad.unknown') };
     }
     await this.profiles.applySquad(conversationId, squad);
     this.logger.log(`[Squad Applied] ${squad.name}`);

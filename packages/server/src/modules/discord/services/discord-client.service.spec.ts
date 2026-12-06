@@ -47,6 +47,14 @@ function fakeClient(): FakeClient {
   };
 }
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
 describe('DiscordClientService', () => {
   const agentTurn = new StubAgentTurnPort();
   const agentAuth = new StubAgentAuthPort();
@@ -63,6 +71,10 @@ describe('DiscordClientService', () => {
   const withGuild = (guild: unknown, fetch = rs.fn().mockResolvedValue(guild)) => {
     settings.set('DISCORD_GUILD_ID', GUILD_ID);
     client().guilds = { cache: new Map(guild ? [[GUILD_ID, guild]] : []), fetch };
+  };
+  const bootstrap = async () => {
+    service.onApplicationBootstrap();
+    await service.idle();
   };
   const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
 
@@ -90,6 +102,19 @@ describe('DiscordClientService', () => {
     rs.restoreAllMocks();
   });
 
+  it('should return from the bootstrap before the login ends', async () => {
+    const login = deferred<string>();
+    client().login.mockReturnValue(login.promise);
+
+    service.onApplicationBootstrap();
+    await rs.waitFor(() => expect(client().login).toHaveBeenCalledWith('test-bot-token'));
+    expect(log).not.toHaveBeenCalledWith('Discord client logged in successfully');
+
+    login.resolve('ok');
+    await service.idle();
+    expect(log).toHaveBeenCalledWith('Discord client logged in successfully');
+  });
+
   it('should build a discord.js client when none is given', () => {
     expect(new DiscordClientService(agentTurn, agentAuth, settings, settingsChanges).getClient()).toBeInstanceOf(Client);
   });
@@ -105,7 +130,7 @@ describe('DiscordClientService', () => {
   it('should warn and not log in while DISCORD_BOT_TOKEN is empty', async () => {
     settings.set('DISCORD_BOT_TOKEN', '');
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(client().login).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith('DISCORD_BOT_TOKEN is not set. Discord bot client will not connect.');
@@ -114,7 +139,7 @@ describe('DiscordClientService', () => {
   it('should not log in while DISCORD_ENABLED is false, whatever the token', async () => {
     settings.set('DISCORD_ENABLED', false);
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(client().login).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith('The Discord bot is turned off (DISCORD_ENABLED); the client will not connect.');
@@ -124,7 +149,7 @@ describe('DiscordClientService', () => {
     const setGuildCommands = rs.fn().mockResolvedValue([]);
     withGuild({ commands: { set: setGuildCommands } });
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(client().login).toHaveBeenCalledWith('test-bot-token');
     expect(setGuildCommands).toHaveBeenCalledWith(COMMANDS);
@@ -135,7 +160,7 @@ describe('DiscordClientService', () => {
   it('should register the shell command only when shell commands are enabled', async () => {
     agentTurn.shellEnabled = true;
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(globalCommands()).toHaveBeenCalledWith([...COMMANDS, SHELL_COMMAND]);
   });
@@ -143,7 +168,7 @@ describe('DiscordClientService', () => {
   it('should leave the login command out when agent authentication is disabled', async () => {
     agentAuth.enabled = false;
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(globalCommands()).toHaveBeenCalledWith(COMMANDS.filter(command => command.name !== 'agent-auth'));
   });
@@ -153,13 +178,13 @@ describe('DiscordClientService', () => {
     withGuild({ commands: { set: setGuildCommands } });
     client().application = null;
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(setGuildCommands).toHaveBeenCalledWith(COMMANDS);
   });
 
   it('should register the commands globally when no guild is configured', async () => {
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(globalCommands()).toHaveBeenCalledTimes(1);
     expect(globalCommands()).toHaveBeenCalledWith(COMMANDS);
@@ -168,7 +193,7 @@ describe('DiscordClientService', () => {
   it('should register nothing without a guild nor an application', async () => {
     client().application = null;
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(log).not.toHaveBeenCalledWith('Global slash commands registered successfully');
   });
@@ -178,7 +203,7 @@ describe('DiscordClientService', () => {
     const fetch = rs.fn().mockResolvedValue({ commands: { set: setGuildCommands } });
     withGuild(undefined, fetch);
 
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     expect(fetch).toHaveBeenCalledWith(GUILD_ID);
     expect(setGuildCommands).toHaveBeenCalledWith(COMMANDS);
@@ -187,7 +212,7 @@ describe('DiscordClientService', () => {
   it('should fall back to global registration when the guild cannot be fetched', async () => {
     withGuild(undefined, rs.fn().mockRejectedValue(new Error('Unknown Guild')));
 
-    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(bootstrap()).resolves.toBeUndefined();
 
     expect(globalCommands()).toHaveBeenCalledWith(COMMANDS);
   });
@@ -195,7 +220,7 @@ describe('DiscordClientService', () => {
   it.each([new Error('Missing Access'), 'raw slash error'])('should log a failed registration (%s) without throwing', async (failure) => {
     globalCommands().mockRejectedValueOnce(failure);
 
-    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(bootstrap()).resolves.toBeUndefined();
 
     expect(warn).toHaveBeenCalledWith(`Failed to register slash commands: ${messageOf(failure)}`);
   });
@@ -203,14 +228,14 @@ describe('DiscordClientService', () => {
   it.each([new Error('Disallowed intents'), 'raw string error'])('should log a failed login (%s) without throwing', async (failure) => {
     client().login.mockRejectedValueOnce(failure);
 
-    await expect(service.onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(bootstrap()).resolves.toBeUndefined();
 
     expect(error).toHaveBeenCalledWith(`Failed to login Discord client: ${messageOf(failure)}`);
     expect(globalCommands()).not.toHaveBeenCalled();
   });
 
   it('should destroy the client on application shutdown and stop following the settings', async () => {
-    await service.onApplicationBootstrap();
+    await bootstrap();
 
     await service.onApplicationShutdown();
     settingsChanges.notify(['DISCORD_BOT_TOKEN']);
@@ -232,7 +257,7 @@ describe('DiscordClientService', () => {
     it('should log in with the new token on a new client that keeps the listeners', async () => {
       const listener = rs.fn();
       service.on('messageCreate', listener);
-      await service.onApplicationBootstrap();
+      await bootstrap();
       settings.set('DISCORD_BOT_TOKEN', 'new-token');
 
       settingsChanges.notify(['DISCORD_BOT_TOKEN']);
@@ -245,7 +270,7 @@ describe('DiscordClientService', () => {
 
     it('should start a bot that never logged in once it is given a token, keeping its client', async () => {
       settings.set('DISCORD_BOT_TOKEN', '');
-      await service.onApplicationBootstrap();
+      await bootstrap();
       settings.set('DISCORD_BOT_TOKEN', 'first-token');
 
       settingsChanges.notify(['DISCORD_BOT_TOKEN']);
@@ -257,7 +282,7 @@ describe('DiscordClientService', () => {
 
     it('should disconnect once turned off, and log in on a new client after a failed login', async () => {
       client().login.mockRejectedValueOnce(new Error('An invalid token was provided.'));
-      await service.onApplicationBootstrap();
+      await bootstrap();
       settings.set('DISCORD_ENABLED', false);
 
       await service.restart();
@@ -270,10 +295,11 @@ describe('DiscordClientService', () => {
     });
 
     it('should log a step that failed and still run the restart that follows', async () => {
-      await service.onApplicationBootstrap();
+      await bootstrap();
       clientCreationFailure = new Error('no client');
 
       await expect(service.restart()).rejects.toThrow('no client');
+      await expect(service.idle()).resolves.toBeUndefined();
 
       expect(error).toHaveBeenCalledWith('A step of the Discord client failed: no client');
       clientCreationFailure = undefined;
@@ -282,7 +308,7 @@ describe('DiscordClientService', () => {
     });
 
     it('should stop without logging in again', async () => {
-      await service.onApplicationBootstrap();
+      await bootstrap();
 
       await service.stop();
       await service.stop();
@@ -293,7 +319,7 @@ describe('DiscordClientService', () => {
     });
 
     it('should register the commands again when the agent login is switched off', async () => {
-      await service.onApplicationBootstrap();
+      await bootstrap();
       agentAuth.enabled = false;
 
       settingsChanges.notify(['AGENT_AUTH_ENABLED']);
@@ -304,7 +330,7 @@ describe('DiscordClientService', () => {
 
     it('should register no commands while disconnected, and ignore the other settings', async () => {
       settings.set('DISCORD_BOT_TOKEN', '');
-      await service.onApplicationBootstrap();
+      await bootstrap();
 
       settingsChanges.notify(['AGENT_AUTH_ENABLED']);
       settingsChanges.notify(['QUESTION_TIMEOUT_MS']);

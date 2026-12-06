@@ -81,7 +81,8 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
     attach(this.client);
   }
 
-  async onApplicationBootstrap(): Promise<void> {
+  /** Logs in without holding the server's start: the network login takes as long as Discord answers. */
+  onApplicationBootstrap(): void {
     this.unsubscribe = this.settingsChanges.onChange((keys) => {
       if (keys.some(key => CONNECTION_SETTINGS.has(key))) {
         return this.restart();
@@ -90,12 +91,17 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
         return this.enqueue(() => (this.connected ? this.registerSlashCommands() : Promise.resolve()));
       }
     });
-    await this.start();
+    void this.start();
   }
 
   async onApplicationShutdown(): Promise<void> {
     this.unsubscribe?.();
     await this.enqueue(() => this.destroyClient());
+  }
+
+  /** Resolves once the steps queued so far have ended, whether or not they failed. */
+  async idle(): Promise<void> {
+    await this.lifecycle.catch(() => undefined);
   }
 
   start(): Promise<void> {

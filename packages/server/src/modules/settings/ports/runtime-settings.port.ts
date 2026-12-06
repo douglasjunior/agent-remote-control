@@ -10,6 +10,11 @@ import type { ResolvedSetting } from '../models/resolved-setting.model.js';
 export interface IRuntimeSettingsPort {
   get<Key extends SettingKey>(key: Key): SettingValues[Key];
   resolve<Key extends SettingKey>(key: Key): ResolvedSetting<Key>;
+  /**
+   * The value the server started with. A setting that applies on restart keeps it until the next start, however
+   * often it is saved; any other setting reads as `get` does.
+   */
+  started<Key extends SettingKey>(key: Key): SettingValues[Key];
 }
 
 export const IRuntimeSettingsPort = Symbol('IRuntimeSettingsPort');

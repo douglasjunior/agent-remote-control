@@ -72,7 +72,7 @@ describe('ConfigureAgentProfilesUseCase', () => {
     ['an effort without a model', { agentId: 'stub', effortId: 'high' }, 'An effort needs a model'],
     ['an unknown effort', { agentId: 'stub', modelId: 'fast', effortId: 'ghost' }, 'Unknown effort'],
   ])('should refuse %s without saving anything', async (_label, input, error) => {
-    await expect(useCase.execute({ conversationId: 'conv', ...input })).resolves.toEqual({ ok: false, error });
+    await expect(useCase.execute({ conversationId: 'conv', ...input })).resolves.toMatchObject({ ok: false, error });
 
     expect(store.saved).toEqual([]);
   });

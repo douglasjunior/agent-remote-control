@@ -37,7 +37,7 @@ describe('TurnRetryService', () => {
 
     rs.advanceTimersByTime(60_000);
 
-    await expect(waiting).resolves.toEqual({ kind: 'retry' });
+    await expect(waiting).resolves.toMatchObject({ kind: 'retry' });
     expect(ended).toHaveBeenCalledWith('elapsed');
     expect(service.hasPendingRetry('conv-1')).toBe(false);
   });
@@ -48,7 +48,7 @@ describe('TurnRetryService', () => {
 
     expect(service.retryNow('conv-1', { text: '  I logged in again.  ' })).toBe(true);
 
-    await expect(waiting).resolves.toEqual({ kind: 'retry', message: { text: 'I logged in again.', attachments: [] } });
+    await expect(waiting).resolves.toMatchObject({ kind: 'retry', message: { text: 'I logged in again.', attachments: [] } });
     expect(ended).toHaveBeenCalledWith('requested');
     expect(service.hasPendingRetry('conv-1')).toBe(false);
   });
@@ -59,8 +59,8 @@ describe('TurnRetryService', () => {
     const second = service.wait('conv-1', FAILURE, 60_000, retryListener());
     service.retryNow('conv-1', { text: '   ' });
 
-    await expect(first).resolves.toEqual({ kind: 'retry' });
-    await expect(second).resolves.toEqual({ kind: 'retry' });
+    await expect(first).resolves.toMatchObject({ kind: 'retry' });
+    await expect(second).resolves.toMatchObject({ kind: 'retry' });
   });
 
   it('should hand over the files the user attached, even without text', async () => {
@@ -70,8 +70,8 @@ describe('TurnRetryService', () => {
     const second = service.wait('conv-1', FAILURE, 60_000, retryListener());
     service.retryNow('conv-1', { text: '  ', attachments: [file] });
 
-    await expect(first).resolves.toEqual({ kind: 'retry', message: { text: 'See this.', attachments: [file] } });
-    await expect(second).resolves.toEqual({ kind: 'retry', message: { text: '', attachments: [file] } });
+    await expect(first).resolves.toMatchObject({ kind: 'retry', message: { text: 'See this.', attachments: [file] } });
+    await expect(second).resolves.toMatchObject({ kind: 'retry', message: { text: '', attachments: [file] } });
   });
 
   it('should not run the timer again once the user asked for the retry', async () => {
@@ -113,8 +113,8 @@ describe('TurnRetryService', () => {
 
     service.retryNow('conv-1');
 
-    await expect(first).resolves.toEqual({ kind: 'retry' });
-    await expect(second).resolves.toEqual({ kind: 'retry' });
+    await expect(first).resolves.toMatchObject({ kind: 'retry' });
+    await expect(second).resolves.toMatchObject({ kind: 'retry' });
     expect(service.hasPendingRetry('conv-2')).toBe(true);
     service.stopRetrying('conv-2');
     await expect(other).resolves.toEqual({ kind: 'stop' });

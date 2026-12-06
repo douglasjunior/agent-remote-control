@@ -1,0 +1,55 @@
+{
+  "squadPanel": {
+    "title": "Seu squad",
+    "settings": "Configurações dos agentes",
+    "working_one": "{{count}} trabalhando",
+    "working_other": "{{count}} trabalhando",
+    "needsAnswer": "precisa da sua resposta",
+    "stopped_one": "{{count}} parado",
+    "stopped_other": "{{count}} parados",
+    "failed": "Algo falhou",
+    "delivered": "Resposta entregue",
+    "ready": "Pronto"
+  },
+  "station": {
+    "starting": "Iniciando",
+    "thinking": "Pensando",
+    "askingYou": "Perguntando a você",
+    "answerDelivered": "Resposta entregue",
+    "hitProblem": "Encontrou um problema",
+    "coordinating": "Coordenando o squad",
+    "waitingOnSquad": "Aguardando o squad",
+    "notInstalled": "não instalado",
+    "waitingForAnswer": "Aguardando sua resposta",
+    "failed": "Falhou",
+    "responsibility": "Responsabilidade",
+    "interrupted": "Interrompido inesperadamente",
+    "continueLabel": "Continuar {{name}}",
+    "continue": "Continuar"
+  },
+  "squadList": {
+    "empty": "Nenhum squad ainda. Crie um ou salve a configuração de uma conversa como squad nas configurações dela.",
+    "default": "Padrão",
+    "sets": "Define"
+  },
+  "squadEditor": {
+    "deleteTitle": "Excluir o squad {{name}}?",
+    "deleteDescription": "As conversas que o aplicaram mantêm seus agentes, modelos e esforços.",
+    "keepIt": "Manter",
+    "newSquad": "Novo squad",
+    "default": "Padrão",
+    "name": "Nome",
+    "description": "Descrição",
+    "descriptionPlaceholder": "Para que serve este squad",
+    "defaultTitle": "Padrão para novas conversas",
+    "defaultHint": "Aplicado a toda conversa que começa sem configurações. Apenas um squad é o padrão.",
+    "roles": "Papéis",
+    "notInSquad": "Fora deste squad: a conversa mantém a própria configuração para este papel.",
+    "leaveOutLabel": "Deixar {{name}} de fora",
+    "leaveOut": "Deixar de fora",
+    "addLabel": "Adicionar {{name}}",
+    "pickAll": "Escolha o agente, o modelo e o esforço de cada papel do squad.",
+    "save": "Salvar squad",
+    "create": "Criar squad"
+  }
+}

@@ -103,7 +103,6 @@ export function createProcessRunnerMock(): {
     run: rs.fn(),
     runInteractive: rs.fn(),
     spawn,
-    reexec: rs.fn(),
   } as unknown as IProcessRunnerPort;
   return { runner, spawn };
 }

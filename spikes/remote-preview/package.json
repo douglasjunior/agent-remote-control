@@ -1,2 +1,0 @@
-{"name":"remote-preview-spike","private":true,"type":"module","scripts":{"spike":"node run.mjs"},
-"dependencies":{"node-datachannel":"0.33.6","playwright":"latest","ws":"^8.18.0"}}

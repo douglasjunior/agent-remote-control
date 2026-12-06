@@ -1,0 +1,197 @@
+# Builds whisper-cli and the minimal ffmpeg that the server downloads for speech to text, and
+# publishes them as the GitHub release `speech-tools-<version>`.
+#
+# The pinned versions live in scripts/speech-tools/versions.env; docs/build-and-release.md explains
+# how to bump them. Each archive holds bin/whisper-cli, bin/ffmpeg and the ggml backend libraries.
+# macOS signing and notarization run only when the Apple secrets exist:
+# the same secrets as desktop.yml:
+#   CSC_LINK:                      base64 of the Developer ID Application .p12
+#   CSC_KEY_PASSWORD:              password of the .p12
+#   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID: notarytool credentials
+
+name: Speech tools
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/speech-tools/**
+      - .github/workflows/speech-tools.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech-tools
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, platform: darwin, arch: arm64 }
+          - { runner: macos-15-intel, platform: darwin, arch: x64 }
+          - { runner: windows-latest, platform: win32, arch: x64 }
+          - { runner: ubuntu-22.04, platform: linux, arch: x64 }
+    defaults:
+      run:
+        shell: bash
+    # The secrets reach only the signing steps, never the builds and the third-party actions.
+    env:
+      SIGN: ${{ secrets.CSC_LINK != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Vulkan SDK (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
+          sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list https://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+          sudo apt-get update
+          sudo apt-get install -y vulkan-sdk nasm
+
+      - name: Install the Vulkan SDK (Windows)
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $version = (Invoke-RestMethod https://vulkan.lunarg.com/sdk/latest/windows.json).windows
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe" -OutFile vulkan_sdk.exe
+          .\vulkan_sdk.exe --accept-licenses --default-answer --confirm-command install
+          "VULKAN_SDK=C:\VulkanSDK\$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "C:\VulkanSDK\$version\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Install ffmpeg build tools (macOS)
+        if: matrix.platform == 'darwin'
+        run: brew install nasm
+
+      - name: Set up MSYS2 (Windows)
+        if: matrix.platform == 'win32'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          install: >-
+            make diffutils curl xz
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
+
+      - name: Build whisper-cli
+        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" "${{ matrix.arch }}" default build/whisper
+
+      - name: Build ffmpeg
+        if: matrix.platform != 'win32'
+        run: scripts/speech-tools/build-ffmpeg.sh build/ffmpeg
+
+      - name: Build ffmpeg (Windows)
+        if: matrix.platform == 'win32'
+        shell: msys2 {0}
+        run: scripts/speech-tools/build-ffmpeg.sh build/ffmpeg --extra-ldflags=-static
+
+      - name: Check that whisper-cli starts from its own folder
+        run: build/whisper/whisper-cli${{ matrix.platform == 'win32' && '.exe' || '' }} --help > /dev/null
+
+      - name: Import the signing certificate
+        if: matrix.platform == 'darwin' && env.SIGN == 'true'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          echo "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CSC_KEY_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+
+      - name: Sign and notarize (macOS)
+        if: matrix.platform == 'darwin' && env.SIGN == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          scripts/speech-tools/sign-macos.sh build/whisper
+          scripts/speech-tools/sign-macos.sh build/ffmpeg
+
+      - name: Package
+        run: scripts/speech-tools/package.sh "speech-tools-${{ matrix.platform }}-${{ matrix.arch }}" "${{ matrix.platform }}" dist build/whisper build/ffmpeg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-tools-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  build-cuda:
+    name: Build CUDA ${{ matrix.platform }}-x64
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, platform: win32 }
+          - { runner: ubuntu-22.04, platform: linux }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the CUDA toolkit
+        uses: Jimver/cuda-toolkit@v0.2.24
+        with:
+          cuda: 12.6.3
+          method: network
+          sub-packages: ${{ matrix.platform == 'win32' && '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "thrust"]' || '["nvcc", "cudart", "cublas", "cublas-dev"]' }}
+
+      - name: Build the CUDA backend
+        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" x64 cuda build/cuda
+
+      - name: Package
+        run: scripts/speech-tools/package.sh "speech-tools-cuda-${{ matrix.platform }}-x64" "${{ matrix.platform }}" dist build/cuda
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-tools-cuda-${{ matrix.platform }}-x64
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [build, build-cuda]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: speech-tools-*
+          merge-multiple: true
+
+      - name: Write the manifest
+        run: scripts/speech-tools/write-manifest.sh dist "$GITHUB_REPOSITORY"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/speech-tools/versions.env
+          if gh release view "speech-tools-$SPEECH_TOOLS_VERSION" > /dev/null 2>&1; then
+            echo "::notice::speech-tools-$SPEECH_TOOLS_VERSION exists already; raise SPEECH_TOOLS_VERSION to publish a new build"
+            exit 0
+          fi
+          gh release create "speech-tools-$SPEECH_TOOLS_VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Speech tools $SPEECH_TOOLS_VERSION" \
+            --notes "whisper.cpp $WHISPER_CPP_TAG and FFmpeg $FFMPEG_VERSION (LGPL), built by speech-tools.yml."

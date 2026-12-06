@@ -1,3 +1,5 @@
+import { describeIssue } from '@agent-remote-control/protocol/schema-message';
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { SETTING_SCHEMAS } from '@agent-remote-control/protocol/settings';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -26,11 +28,12 @@ export class TestDiscordConnectionUseCase {
   async execute({ token, guildId }: TestDiscordConnectionInput): Promise<DiscordConnectionTest> {
     const testedToken = token?.trim() || this.settings.get('DISCORD_BOT_TOKEN');
     if (!testedToken) {
-      return { ok: false, error: 'There is no bot token to test: type one, or save one first.' };
+      return { ok: false, ...failureOf('discord.noToken') };
     }
     const guild = SETTING_SCHEMAS.DISCORD_GUILD_ID.safeParse(guildId ?? this.settings.get('DISCORD_GUILD_ID'));
     if (!guild.success) {
-      return { ok: false, error: guild.error.issues[0].message };
+      const { text, code, params } = describeIssue(guild.error.issues[0].message);
+      return { ok: false, error: text, ...(code && { code, ...(params && { params }) }) };
     }
     const result = await this.tester.test(testedToken, guild.data || undefined);
     this.logger.log(result.ok ? `[Discord Test] Bot=${result.botName}${result.guildName ? `, Server=${result.guildName}` : ''}` : `[Discord Test Failed] ${result.error}`);

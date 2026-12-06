@@ -35,6 +35,19 @@ export class StubFileSystem implements IFileSystemPort {
     return this.text;
   }
 
+  /** What `readTextSync` returns, by path. */
+  readonly texts = new Map<string, string>();
+  /** What `readFileStart` returns, by path; a path not listed reads as an empty file. */
+  readonly fileStarts = new Map<string, Uint8Array>();
+
+  readTextSync(filePath: string): string | null {
+    return this.texts.get(filePath) ?? null;
+  }
+
+  readFileStart(filePath: string, bytes: number): Uint8Array {
+    return (this.fileStarts.get(filePath) ?? new Uint8Array()).subarray(0, bytes);
+  }
+
   readonly executables = new Map<string, string>();
 
   async writeExecutable(filePath: string, content: string): Promise<void> {

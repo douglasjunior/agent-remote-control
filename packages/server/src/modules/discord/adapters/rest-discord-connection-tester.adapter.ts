@@ -1,3 +1,4 @@
+import { type Failure, failureOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 import { type APIGuild, type APIUser, DiscordAPIError, REST, Routes } from 'discord.js';
 
@@ -21,7 +22,7 @@ export class RestDiscordConnectionTesterAdapter implements IDiscordConnectionTes
       const user = await rest.get(Routes.user()) as APIUser;
       botName = user.global_name ?? user.username;
     } catch (error) {
-      return { ok: false, error: this.describe(error, 'Discord refused the token: it is not a bot token, or it was reset.') };
+      return { ok: false, ...this.describe(error, failureOf('discord.tokenRefused')) };
     }
     if (!guildId) {
       return { ok: true, botName };
@@ -30,15 +31,15 @@ export class RestDiscordConnectionTesterAdapter implements IDiscordConnectionTes
       const guild = await rest.get(Routes.guild(guildId)) as APIGuild;
       return { ok: true, botName, guildName: guild.name };
     } catch (error) {
-      return { ok: false, error: this.describe(error, `${botName} is not in the server ${guildId}, or the server ID is wrong.`) };
+      return { ok: false, ...this.describe(error, failureOf('discord.notInServer', { botName, guildId })) };
     }
   }
 
   /** `refused` explains an answer of Discord that denies the request; anything else is reported as it came. */
-  private describe(error: unknown, refused: string): string {
+  private describe(error: unknown, refused: Failure): Failure {
     if (error instanceof DiscordAPIError && [401, 403, 404].includes(error.status)) {
       return refused;
     }
-    return `Discord could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+    return failureOf('discord.unreachable', { detail: error instanceof Error ? error.message : String(error) });
   }
 }

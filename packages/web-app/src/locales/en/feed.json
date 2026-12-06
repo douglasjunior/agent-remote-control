@@ -1,0 +1,92 @@
+{
+  "activity": {
+    "completed": "completed",
+    "failed": "failed",
+    "running": "running",
+    "skillRead": "Read the skill",
+    "skillReadFailed": "Could not read the skill",
+    "skillWriteFailed": "Could not write the skill",
+    "skillCreated": "Created the skill",
+    "skillUpdated": "Updated the skill",
+    "stepCount_one": "{{count}} step",
+    "stepCount_other": "{{count}} steps",
+    "thinking": "Thinking",
+    "showDetails": "Show details"
+  },
+  "agentName": {
+    "showOnly": "Show only {{name}}"
+  },
+  "agentResponse": {
+    "agentCount_one": "{{count}} agent",
+    "agentCount_other": "{{count}} agents",
+    "failed": "The agent failed.",
+    "cancelled": "Cancelled"
+  },
+  "attachments": "Attachments",
+  "questionCard": {
+    "asks": "asks",
+    "position": "Question {{number}} of {{total}}",
+    "whyItMatters": "Why it matters:",
+    "assumed": "Assumed",
+    "yourAnswer": "Your answer",
+    "recommended": "Recommended",
+    "answerToQuestion": "Your answer to question {{number}}",
+    "placeholder": "Write your own answer…",
+    "submit": "Answer",
+    "noAnswer": "No answer in time, the agent decides how to proceed",
+    "assumedPrefix": "Assumed: ",
+    "answerPrefix": "Your answer: ",
+    "timeLeft": "Time left to answer",
+    "recommendedAssumed": "The recommended answer is assumed if you do not reply",
+    "carriesOn": "The agent carries on without an answer if you do not reply"
+  },
+  "retryCard": {
+    "timeLeft": "Time left until the next attempt",
+    "trying": "Trying again automatically (attempt {{attempt}})",
+    "retryNow": "Retry now",
+    "stop": "Stop retrying"
+  },
+  "waitingLine": {
+    "manyQuestions_other": "{{name}} is waiting for your answers to {{count}} questions",
+    "oneQuestion": "{{name}} is waiting for your answer",
+    "goToQuestions": "Go to questions",
+    "goToQuestion": "Go to question"
+  },
+  "working": {
+    "ceoThinking": "CEO is thinking…",
+    "thinking": "{{name}} is thinking…",
+    "working": "{{name}} is working…",
+    "manyWorking_other": "{{count}} agents are working…"
+  },
+  "handoff": {
+    "promptFrom": "Prompt from the {{name}}",
+    "updateFrom": "New instruction from the {{name}}",
+    "stopped": "Stopped",
+    "failed": "Failed",
+    "seeWhatWentWrong": "See what went wrong",
+    "seeResult": "See the result",
+    "seeSteps": "See the steps",
+    "seePrompt": "See the prompt",
+    "openArtifact": "Open {{id}}",
+    "delegation": "Delegation"
+  },
+  "delivery": {
+    "queued": "The CEO reads this message with its next prompt.",
+    "steered": "Sent into the CEO's prompt while it was working.",
+    "delivered": "The CEO read this message with the running turn.",
+    "cancelled": "Stopped before the CEO read it."
+  },
+  "list": {
+    "loadingEarlier": "Loading earlier messages…",
+    "loadEarlier": "Load earlier messages",
+    "scrollToBottom": "Scroll to bottom"
+  },
+  "presence": {
+    "needsAnswer": "Needs your answer",
+    "manyWorking_other": "{{count}} agents working…",
+    "thinking": "Thinking…",
+    "working": "{{name}} working…",
+    "notificationTitle": "Needs your answer"
+  },
+  "connectionLost": "Connection lost"
+}

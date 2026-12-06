@@ -16,6 +16,7 @@ import {
 import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
 import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
+import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
 
 
@@ -24,7 +25,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   /** Sent every few seconds by the web app once authenticated; a connection that stops answering `pong` is dropped. */
   z.object({ type: z.literal('ping') }),
   z.object({ type: z.literal('conversation.list') }),
-  z.object({ type: z.literal('conversation.create'), requestId: z.string() }),
+  /** `draft` makes a conversation that no list shows until its first message is stored, for the attachments of that message; only the connection that created it can discard it. */
+  z.object({ type: z.literal('conversation.create'), requestId: z.string(), draft: z.boolean().optional() }),
   z.object({ type: z.literal('conversation.history'), conversationId: z.string() }),
   /** Asks for the entries before `before`, the position of the oldest entry the client holds. */
   z.object({ type: z.literal('conversation.entries'), conversationId: z.string(), before: z.number().int().min(1) }),
@@ -35,6 +37,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   /** Archives the conversation, or brings it back with `archived: false`; the answer is a `conversation.updated` to every connection. */
   z.object({ type: z.literal('conversation.archive'), conversationId: z.string(), archived: z.boolean() }),
+  /** Deletes a draft that this connection created, with its uploads; any other conversation is left as it is and no event answers. */
+  z.object({ type: z.literal('conversation.discard'), conversationId: z.string() }),
   z.object({
     type: z.literal('message.send'),
     conversationId: z.string(),
@@ -112,6 +116,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   /** Removes the saved values, so the environment variable or the default applies again. */
   z.object({ type: z.literal('settings.reset'), requestId: z.string(), keys: z.array(z.string().max(64)).min(1) }),
+  /** Restarts the server so the settings saved for a restart apply; `settings.result` answers only a refusal. */
+  z.object({ type: z.literal('server.restart'), requestId: z.string() }),
   /** Tests a bot token typed in the form before it is saved (the saved one when absent), and the server id given. */
   z.object({ type: z.literal('settings.discord.test'), token: z.string().max(4096).optional(), guildId: z.string().max(64).optional() }),
   /** Asks for every question waiting for the user, in all conversations; `questions.pending` answers. */
@@ -128,6 +134,20 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.login'), agentId: z.string() }),
   z.object({ type: z.literal('auth.input'), agentId: z.string(), text: agentLoginInputSchema }),
   z.object({ type: z.literal('auth.cancel'), agentId: z.string() }),
+  /** Lists the agents and whether each is installed; `refresh` reads the user's `PATH` again first ("Check again"). */
+  z.object({ type: z.literal('agents.availability'), refresh: z.boolean().optional() }),
+  /** Checks what the server needs from the machine (`git`); `refresh` reads the user's `PATH` again first. */
+  z.object({ type: z.literal('requirements.get'), refresh: z.boolean().optional() }),
+  /** Starts the install of a missing requirement; only macOS has one (`xcode-clt`). */
+  z.object({ type: z.literal('requirements.install'), name: requirementInstallNameSchema }),
+  /**
+   * Downloads speech recognition, with `model` as the model to use from now on and, with `cuda`, the NVIDIA GPU backend
+   * too; every connection follows it with `speech.status`.
+   */
+  z.object({ type: z.literal('speech.install'), model: z.string().regex(/^[\w.-]+$/).optional(), cuda: z.boolean().optional() }),
+  z.object({ type: z.literal('speech.cancel') }),
+  /** Deletes what the setup downloaded. */
+  z.object({ type: z.literal('speech.remove') }),
   z.object({ type: z.literal('models.list'), agentId: z.string() }),
   z.object({ type: z.literal('efforts.list'), agentId: z.string(), modelId: z.string() }),
   z.object({ type: z.literal('profiles.get'), conversationId: z.string() }),

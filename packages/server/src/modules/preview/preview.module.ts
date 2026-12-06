@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -32,7 +33,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
 
 
 @Module({
-  imports: [ArtifactsModule, ProjectsModule, RemoteModule, SettingsModule, WorkspaceModule],
+  imports: [ArtifactsModule, ChildProcessesModule, ProjectsModule, RemoteModule, SettingsModule, WorkspaceModule],
   providers: [
     { provide: IPreviewProcessPort, useClass: ShellPreviewProcessAdapter },
     { provide: IPreviewNetworkPort, useClass: NodePreviewNetworkAdapter },

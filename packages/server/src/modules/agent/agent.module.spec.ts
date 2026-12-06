@@ -5,8 +5,8 @@ import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
 
 import { AcpAgentPortFactoryAdapter } from './adapters/acp-agent-port-factory.adapter.js';
+import { ManagedProcessRunnerAdapter } from './adapters/managed-process-runner.adapter.js';
 import { NodeFileSystemAdapter } from './adapters/node-file-system.adapter.js';
-import { NodeProcessRunnerAdapter } from './adapters/node-process-runner.adapter.js';
 import { AgentModule } from './agent.module.js';
 import { IAgentPortFactory } from './ports/agent-port-factory.port.js';
 import { IFileSystemPort } from './ports/file-system.port.js';
@@ -26,7 +26,7 @@ describe('AgentModule', () => {
     const fileSystem = module.get<IFileSystemPort>(IFileSystemPort);
 
     expect(agentFactory).toBeInstanceOf(AcpAgentPortFactoryAdapter);
-    expect(processRunner).toBeInstanceOf(NodeProcessRunnerAdapter);
+    expect(processRunner).toBeInstanceOf(ManagedProcessRunnerAdapter);
     expect(fileSystem).toBeInstanceOf(NodeFileSystemAdapter);
     await module.close();
   });

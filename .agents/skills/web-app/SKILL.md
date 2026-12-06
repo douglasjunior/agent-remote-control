@@ -1,10 +1,10 @@
 ---
 name: web-app
 description: >
-  React web app in packages/web: folder layout, the IServerConnection interface and its WebSocket and
+  React web app in packages/web-app (shared) and packages/web (browser entry): folder layout, the IServerConnection interface and its WebSocket and
   WebRTC implementations, the p2p build, the connection badge, access token handling, conversation state, the feed and composer, the mission
-  board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, Discord and advanced sections), the import convention,
-  testing with Testing Library and fake connections, and vendored shadcn/ui components. Use when
+  board, the squad panel, usage and agent login indicators, the home screen, the settings hub (general, agents, squads, skills, network, Discord, speech and advanced sections), the import convention,
+  testing with Testing Library and fake connections, vendored shadcn/ui components, and the translated interface (see the i18n skill). Use when
   working with the web package, React components, the browser connection to the server or the
   access token form.
 ---
@@ -17,15 +17,29 @@ description: >
 > *which* rule — it is the nature of the change: a layout, connection, import or testing rule
 > changed → update; a visual tweak that preserves the described behavior → leave it alone.
 
-`packages/web` (`@agent-remote-control/web`) is a React + Rsbuild + React Router + Tailwind v4 + shadcn/ui
-app. It talks to the server only through `@agent-remote-control/protocol`, over a WebSocket.
+The interface is a React + React Router + Tailwind v4 + shadcn/ui app in two packages. `packages/web-app`
+(`@agent-remote-control/web-app`) holds everything both entries render: components, connection, conversations, pages,
+router, theme, push, lib, ui, the styles (`index.css`) and the test helpers. It exports its files by subpath
+(`"./*": "./src/*"`, no barrel): an entry imports `@agent-remote-control/web-app/connection/connection-context.js`. It
+has no build of its own; each entry compiles it, so an entry's Rsbuild config lists the package in `source.include` and
+sets `resolve.conditionNames: ['source', '...']` for the protocol's sources. `packages/web`
+(`@agent-remote-control/web`) is the browser entry: `main.tsx`, `index.html`, `public/`, the Rsbuild config and the `p2p`
+build. The desktop renderer (`packages/desktop/src/renderer/`) is the second entry. The app talks to the server only
+through `@agent-remote-control/protocol`, over a WebSocket or WebRTC.
 
 ## Layout
 
 ```text
-packages/web/src/
-├── main.tsx                 # bootstrap: ConnectionProvider + RouterProvider
-├── router.tsx               # route table (`routes`) and the browser router
+packages/web/
+├── index.html, public/      # the page, the manifest, icons, the push worker and the preview origin scripts
+├── rsbuild.config.ts        # the `server` and `p2p` builds, the dev proxy
+└── src/main.tsx             # bootstrap: ConnectionProvider + RouterProvider over `createAppConnection`
+
+packages/web-app/src/
+├── index.css                # Tailwind and the theme variables, imported by each entry
+├── router.tsx               # route table (`routes`)
+├── i18n/                    # the i18next instance, language detection and choice, the bundled locale resources, the push worker's copy of the language
+├── locales/                 # `<language>/<namespace>.json`: en, pt and es, one namespace per area of the app
 ├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
@@ -66,10 +80,22 @@ packages/web/src/
 ## Connection
 
 - Components depend on `IServerConnection` (`transport`, `connect`, `disconnect`, `send`, `onEvent`, `onStatus`, `onTransport`,
-  `hasAccessToken`, `setAccessToken`), never on a transport. Status is `'connecting' | 'open' | 'unauthorized' | 'closed' |
+  `hasAccessToken`, `setAccessToken`), never on a transport. Status is `'starting' | 'connecting' | 'open' | 'unauthorized' | 'closed' |
   'incompatible' | 'untrusted'`; transport is `'websocket' | 'webrtc' | 'turn'`. The `on*` methods return an unsubscribe function.
   `hasAccessToken()` says whether a token is at hand (in storage or in a link the page was opened with)
   and `setAccessToken(token)` keeps the one the user typed.
+- `createAppConnection` picks the connection: `DesktopServerConnection` when `window.arcDesktop` exists (the desktop
+  renderer, `lib/desktop-app.ts`), which opens a WebSocket at `<address.url>/ws` with the token of the bridge, moves to
+  the new address on `onAddressChange` and attempts nothing while the address is `null`, where its status is `starting` (not `closed`) and `hasAccessToken()` is true since the token is still to come; it calls `reportConnected()` at every `open`; the hosted app's WebRTC
+  connection for the `p2p` target with a remote link; the relative `/ws` WebSocket otherwise.
+- In the desktop app `isDesktopApp()` hides "Notify me on this device", `useDesktopNavigation` turns the bridge's
+  `onNavigate` (a clicked notification) into router navigation, `DesktopUpdateNotice` offers the update that is ready and
+  `serverHostname()` gives previews the server's host. `DesktopStartupGate` (wrapping the router in the desktop entry)
+  covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start error, all strings
+  English, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in ("Connecting…");
+  the app stays mounted underneath, `inert`. In Settings › General the `WORKSPACE_DIR` field is read-only with a "Choose…"
+  button that calls `chooseFolder(current)` and puts the folder in the draft, saved from the bar; a browser keeps the text
+  field. `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
   reports through `ChannelHandlers` (`onOpen`, `onMessage` with one whole JSON text, `onClose` with a reason, `onTransport`).
@@ -100,13 +126,14 @@ packages/web/src/
   `import.meta.env.ARC_TARGET` from the env mode, because `--env-mode` leaves `import.meta.env.MODE` untouched.
 - `ConnectionProvider` owns the token state and the connection lifecycle: it asks the connection for the token
   (`hasAccessToken`, `setAccessToken`), connects when one exists and
-  exposes `status`, `transport`, `hasToken`, `uploadLimits` (the last `upload.limits`, `null` until the server sends it) and
+  exposes `status`, `transport`, `hasToken`, `uploadLimits` (the last `upload.limits`, `null` until the server sends it), `speech` (the last `speech.status`, `null` until it arrives; read the `speech-to-text` skill) and
   `submitToken` through `useConnection()`. Without a token (or after
   `unauthorized`) `AppLayout` renders `MissingTokenPage`.
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
-  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill).
+  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The query
+  `?share=1` opens the dialog and is removed from the address: the desktop app's tray loads `/?share=1`.
 - `AccessTokenStore` (`connection/access-token-store.ts`) keeps the token in `localStorage` under its key (`arc.accessToken`,
   or `arc.accessToken.<instance id>` for a remote host) with `read`, `store`, `clear` and `load`. `load` first takes the
   `token` fragment parameter into storage; `takeFragmentParam` removes the parameter it reads with
@@ -115,11 +142,11 @@ packages/web/src/
 
 ## Static files and push
 
-`packages/web/public/` is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
+`packages/web/public/` (specs of its scripts sit beside `src/main.tsx` in `packages/web`) is copied as it is into both builds: `manifest.webmanifest` and `icons/` (the web app manifest, linked from `index.html`) and `push-sw.js`, the push service worker, and `preview/`, the static pages and scripts served by the nginx image of `Dockerfile.preview` (`deploy/preview/`). Push is described in the [push-notifications](../push-notifications/SKILL.md) skill. The servers that serve the build (the server through `WEB_STATIC_DIR`, the p2p-server through `P2P_WEB_DIR`, and the Rsbuild dev and preview servers) answer `push-sw.js` with `Service-Worker-Allowed: /push/`.
 
 ## Imports and vendored UI
 
-- Relative imports with the `.js` suffix, which Rsbuild resolves to `.ts`/`.tsx`. The `@/` alias is not used.
+- Relative imports with the `.js` suffix, which Rsbuild resolves to `.ts`/`.tsx`. The `@/` alias is not used. An entry imports the app through the package subpath with the same `.js` suffix (`@agent-remote-control/web-app/router.js`).
 - `components/ui/**` is shadcn code kept as vendored source (style `base-nova`, Base UI); it is excluded from
   coverage. Look for a shadcn component before writing one, install it with the shadcn CLI and restore
   relative imports after each CLI run.
@@ -139,6 +166,8 @@ packages/web/src/
   timers cover only the clock the code reads, never with `shouldAdvanceTime`). Read
   [references/testing.md](references/testing.md) before writing or fixing a component or hook spec.
 - Specs that render the feed wrap it in `VirtuosoMockContext` (`renderApp` already does); the scrolling specs are described in [references/conversation-feed.md](references/conversation-feed.md).
+- Specs render in English: `src/test/setup.ts` runs `initializeI18n('en')` before the specs and after each one. A spec of a translated detail calls `initializeI18n('pt')` or `('es')`.
+- Every text the person reads comes from `useTranslation(<namespace>)`, never a literal in the component; the [i18n](../i18n/SKILL.md) skill holds the namespaces, key rules and the language choice.
 - Target 100% coverage outside `components/ui`.
 
 ## Conversation state
@@ -156,7 +185,7 @@ packages/web/src/
 - State that only one feature reads (the board, usage, agent logins) lives in its own provider or hook, outside
   the conversations reducer.
 - `ConversationsProvider` lives inside the router (`AppLayout`). It sends `conversation.list` on every `open`
-  status, and navigates to `/c/<id>` on the `conversation.created` whose `requestId` it generated. `startConversation(prompt)` seeds the composer of the new conversation; `sendInNewConversation({ text, squadId? })` sends the message for real (see [references/home.md](references/home.md)).
+  status, and navigates to `/c/<id>` on the `conversation.created` whose `requestId` it generated; the reducer does not add that conversation to the list, which only `conversation.list` and `conversation.updated` fill (the server sends them once the conversation is not a flagged draft). `startConversation(prompt)` seeds the composer of the new conversation; `sendInNewConversation({ text, attachments?, squadId?, conversationId? })` sends the message for real (into a draft conversation it creates when `conversationId` is absent) (see [references/home.md](references/home.md)).
   `ConversationView` sends `conversation.history` and `profiles.get` whenever the status is `open` or the
   conversation changes, `agents.list` while no agents are known, and `profiles.get` again on every `squads`, since a
   squad saved or deleted changes whether the conversation still matches the squad it applied. `useEarlierEntries` sends
@@ -186,5 +215,5 @@ Each area below has a reference with its components, states and exact texts. Rea
 - **Mission board**: the conversation routes and `ConversationNav`, `ArtifactsProvider` and `useBoard`, the list and kanban views, the filters sheet, the create dialog, the artifact detail and frozen tasks. Read [references/mission-board.md](references/mission-board.md) when touching `artifacts/` or `components/artifacts/`.
 - **Team presentation**: the feed is the history and the squad panel is the present moment; agent identity and `AgentMark`, `deriveTeam`, stations, focus, the panel layout, the squad route and presence. Read [references/team-presentation.md](references/team-presentation.md) when touching `components/squad/`, `components/agent/`, team state or agent colors.
 - **Agent usage**: the header meters, the usage popover and the `quota.get` refresh cadence. Read [references/agent-usage.md](references/agent-usage.md) when touching `components/usage/`.
-- **Agent logins**: `AgentAuthProvider`, the logins block of the Agents section, the login state machine and the persistent per-agent toasts. Read [references/agent-logins.md](references/agent-logins.md) when touching `components/auth/`.
-- **Settings hub**: `/settings` and its sections, the layout and navigation on a wide screen and on a phone, the old-address redirects, the server settings fields by kind, drafts, "Save changes", the restart notice, the Discord "Test connection", the Squads section (list, editor, "Save as squad", "Apply squad") and the Skills section (list, detail, "Ask the CEO", `startConversation(prompt)`). Read [references/settings-hub.md](references/settings-hub.md) when touching `components/settings-hub/`, `components/server-settings/`, `components/squads/`, `components/skills/`, `components/settings/` or the squad controls of `SettingsSheet`.
+- **Agent logins, availability and first run**: `AgentAuthProvider`, `AgentAvailability` (one row per agent in the Agents section, with the sign-in of `AgentLogins` in the row of an installed one), the login state machine and the persistent per-agent toasts, and the `FirstRun` wizard. Read [references/agent-logins.md](references/agent-logins.md) when touching `components/auth/` or `components/first-run/`.
+- **Settings hub**: `/settings` and its sections, the layout and navigation on a wide screen and on a phone, the old-address redirects, the server settings fields by kind, drafts, "Save changes", the restart notice and "Restart now", the Discord "Test connection", the Squads section (list, editor, "Save as squad", "Apply squad") and the Skills section (list, detail, "Ask the CEO", `startConversation(prompt)`). Read [references/settings-hub.md](references/settings-hub.md) when touching `components/settings-hub/`, `components/server-settings/`, `components/squads/`, `components/skills/`, `components/settings/` or the squad controls of `SettingsSheet`.

@@ -4,10 +4,12 @@
 `TestDiscordConnectionUseCase` (Discord module, which `WebModule` imports) and `IAgentConfigurationPort` for the user
 language.
 
-- `settings.get` answers the requester with `settings { settings }`: the user language first (`USER_LANGUAGE`, group
+- `settings.get` answers the requester with `settings { settings, restart }`: the user language first (`USER_LANGUAGE`, group
   `general`, kind `text`, source `saved` or `default`, default `English`; it lives with the preferences and has no
   environment variable, `envOnly: false`), then every catalog setting with `kind`, `group`, `apply`, `source`, `env`,
   `envOnly`, `value` and `defaultValue` (`options` for a `choice`). A secret carries only `value: { set }` and no default, never its value.
+  `restart { pending, available }` lists the restart settings changed since the server started
+  (`RuntimeSettingsService.pendingRestart()`) and whether `IServerRestartPort.canRestart()`.
 - `remote.link.get` answers the requester with `remote.link { link }` (`RemoteLinkService.current()` of the remote module):
   the remote link of this host, or `null` while remote access is off, `REMOTE_URL` is missing or untrusted, or the access
   token holds fewer than 32 characters. The settings page asks again whenever the `settings` change.
@@ -17,10 +19,14 @@ language.
   values (`resetLanguage` for `USER_LANGUAGE`).
 - A change or a reset of an `envOnly` setting is refused
   (`X can only be set with its environment variable`). Each change answers its requester alone with `settings.result { requestId }`:
-  `ok: false` with `error` when refused (`Unknown setting: X`, `X: <schema message>`), or `ok: true` once saved, after
+  `ok: false` with `error` when refused (`Unknown setting: X`, `X: <schema message>`, or a lock-out refusal of
+  `ChangeSettingsUseCase`, which gets the connection's `crossOrigin` and `fromNetwork` — a WebSocket peer that is not
+  loopback — and the port the server listens on), or `ok: true` once saved, after
   the `settings` broadcast to every connection, the requester included, so the requester holds the new values when it
   learns the save went through.
 - `settings.discord.test { token?, guildId? }` answers the requester with `settings.discord.test.result`
   (`ok: true` with `botName` and `guildName?`, or `ok: false` with `error`). A blank `token` tests the saved one; an
   absent `guildId` tests the saved server and an empty one tests none.
+- `server.restart { requestId }` calls `IServerRestartPort.restart()` (host-supervisor module) when it can and answers
+  nothing, since the connection drops; otherwise it answers `settings.result { ok: false, error }`.
 - The three changing commands are logged by type only: `settings.set` and the test carry the bot token.

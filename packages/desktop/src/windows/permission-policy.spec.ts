@@ -1,0 +1,48 @@
+import { PermissionPolicy } from './permission-policy.js';
+
+
+const ORIGIN = 'app://arc';
+const APP = `${ORIGIN}/c/c1`;
+
+describe('PermissionPolicy', () => {
+  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174']);
+
+  it('should grant the microphone and notifications to the web app', () => {
+    expect(policy.allows({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).toBe(true);
+    expect(policy.allows({ permission: 'notifications', requestingUrl: APP })).toBe(true);
+  });
+
+  it.each([
+    [undefined],
+    [[]],
+    [['video']],
+    [['audio', 'video']],
+  ])('should deny media that is not the microphone alone (%j)', (mediaTypes) => {
+    expect(policy.allows({ permission: 'media', requestingUrl: APP, mediaTypes })).toBe(false);
+  });
+
+  it.each([['audio'], ['unknown'], [undefined]])('should pass a media check for the microphone or an unspecified one (%s)', (mediaType) => {
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: ORIGIN, mediaType })).toBe(true);
+  });
+
+  it('should deny a media check for the camera or from another origin, and decide other checks like requests', () => {
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: ORIGIN, mediaType: 'video' })).toBe(false);
+    expect(policy.allowsCheck({ permission: 'media', requestingUrl: 'https://example.com', mediaType: 'audio' })).toBe(false);
+    expect(policy.allowsCheck({ permission: 'notifications', requestingUrl: ORIGIN })).toBe(true);
+    expect(policy.allowsCheck({ permission: 'geolocation', requestingUrl: ORIGIN })).toBe(false);
+  });
+
+  it.each(['geolocation', 'clipboard-read', 'midi', 'openExternal', 'fullscreen'])('should deny %s', (permission) => {
+    expect(policy.allows({ permission, requestingUrl: APP })).toBe(false);
+  });
+
+  it('should deny any other origin, such as the preview frame, and an address that does not parse', () => {
+    expect(policy.allows({ permission: 'notifications', requestingUrl: 'http://127.0.0.1:4317/' })).toBe(false);
+    expect(policy.allows({ permission: 'media', requestingUrl: 'https://example.com/', mediaTypes: ['audio'] })).toBe(false);
+    expect(policy.allows({ permission: 'notifications', requestingUrl: 'nope' })).toBe(false);
+  });
+
+  it('should grant the development server origin the same permissions', () => {
+    expect(policy.allows({ permission: 'notifications', requestingUrl: 'http://localhost:5174/c/1' })).toBe(true);
+  });
+});

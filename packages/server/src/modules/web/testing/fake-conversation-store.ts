@@ -8,20 +8,26 @@ export class FakeConversationStore implements IConversationStorePort {
   readonly conversations = new Map<string, ConversationSummary>();
   readonly histories = new Map<string, ConversationEntry[]>();
   readonly flushed: string[] = [];
+  readonly drafts = new Set<string>();
+  /** Conversations that settings, sessions or a board belong to. */
+  readonly owned = new Set<string>();
   private counter = 0;
 
   async list(): Promise<readonly ConversationSummary[]> {
-    return [...this.conversations.values()].reverse();
+    return [...this.conversations.values()].filter(({ id }) => !this.drafts.has(id)).reverse();
   }
 
-  async create(): Promise<ConversationSummary> {
+  async create(draft = false): Promise<ConversationSummary> {
     this.counter += 1;
     const summary = this.seed(`web-${this.counter}`);
+    if (draft) {
+      this.drafts.add(summary.id);
+    }
     return summary;
   }
 
   /** Registers a conversation without going through `create`. */
-  seed(id: string, title = 'New conversation'): ConversationSummary {
+  seed(id: string, title = 'New conversation', withMessage = false): ConversationSummary {
     const summary: ConversationSummary = {
       id,
       title,
@@ -29,7 +35,7 @@ export class FakeConversationStore implements IConversationStorePort {
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
     this.conversations.set(id, summary);
-    this.histories.set(id, []);
+    this.histories.set(id, withMessage ? [{ id: `${id}-message`, at: summary.createdAt, type: 'user_message', text: 'Hello' }] : []);
     return summary;
   }
 
@@ -47,6 +53,29 @@ export class FakeConversationStore implements IConversationStorePort {
 
   async exists(id: string): Promise<boolean> {
     return this.conversations.has(id);
+  }
+
+  async isDraft(id: string): Promise<boolean> {
+    return this.drafts.has(id);
+  }
+
+  async clearDraft(id: string): Promise<boolean> {
+    this.drafts.delete(id);
+    return this.conversations.has(id);
+  }
+
+  async deleteDraft(id: string): Promise<boolean> {
+    if (!this.isDeletable(id)) {
+      return false;
+    }
+    this.conversations.delete(id);
+    this.histories.delete(id);
+    this.drafts.delete(id);
+    return true;
+  }
+
+  async draftsCreatedBefore(cutoff: string): Promise<readonly string[]> {
+    return [...this.conversations.values()].filter(({ id, createdAt }) => createdAt < cutoff && this.isDeletable(id)).map(({ id }) => id);
   }
 
   async history(id: string): Promise<readonly ConversationEntry[]> {
@@ -67,6 +96,10 @@ export class FakeConversationStore implements IConversationStorePort {
 
   async flush(id: string): Promise<void> {
     this.flushed.push(id);
+  }
+
+  private isDeletable(id: string): boolean {
+    return this.conversations.has(id) && this.drafts.has(id) && !this.owned.has(id);
   }
 
   private update(id: string, change: (current: ConversationSummary) => ConversationSummary): ConversationSummary {

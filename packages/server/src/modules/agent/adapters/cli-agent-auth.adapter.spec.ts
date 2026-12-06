@@ -217,7 +217,7 @@ describe('CliAgentAuthAdapter', () => {
       expect(spawned?.options?.env?.PATH).toBe(`${openers}${delimiter}/usr/bin`);
       expect(spawned?.options?.env?.BROWSER).toBe(`${openers}/xdg-open`);
       expect(spawned?.options?.env?.NO_OPEN_BROWSER).toBe('1');
-      expect(spawned?.options?.env?.PWD).toBe(tmpdir());
+      expect(spawned?.options?.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
       expect([...fileSystem.executables.keys()]).toContain(`${openers}/wslview`);
       expect(fileSystem.executables.get(`${openers}/xdg-open`)).toBe('#!/bin/sh\nexit 0\n');
     });
@@ -360,7 +360,7 @@ describe('CliAgentAuthAdapter', () => {
       runner.processes[0]?.exit(0);
       await subscription.done;
 
-      expect(events).toEqual([{ kind: 'failed', reason: 'The login finished but the CLI still reports no login.' }]);
+      expect(events).toMatchObject([{ kind: 'failed', reason: 'The login finished but the CLI still reports no login.' }]);
     });
 
     it('should fail with the last message the CLI printed, cut to a safe length', async () => {
@@ -372,7 +372,7 @@ describe('CliAgentAuthAdapter', () => {
       runner.processes[0]?.exit(1);
       await subscription.done;
 
-      expect(events.at(-1)).toEqual({ kind: 'failed', reason: 'e'.repeat(200) });
+      expect(events.at(-1)).toMatchObject({ kind: 'failed', reason: 'e'.repeat(200) });
     });
 
     it('should fail with the exit code when the CLI printed nothing useful', async () => {
@@ -383,7 +383,7 @@ describe('CliAgentAuthAdapter', () => {
       runner.processes[0]?.exit(3);
       await subscription.done;
 
-      expect(events).toEqual([{ kind: 'failed', reason: 'The login exited with code 3.' }]);
+      expect(events).toMatchObject([{ kind: 'failed', reason: 'The login exited with code 3.' }]);
     });
 
     it('should fail when the CLI cannot be started', async () => {
@@ -393,7 +393,7 @@ describe('CliAgentAuthAdapter', () => {
 
       await subscription.done;
 
-      expect(events).toEqual([{ kind: 'failed', reason: 'Could not start the claude login.' }]);
+      expect(events).toMatchObject([{ kind: 'failed', reason: 'Could not start the claude login.' }]);
     });
 
     it('should fail when the process reports a spawn error', async () => {
@@ -404,7 +404,7 @@ describe('CliAgentAuthAdapter', () => {
       runner.processes[0]?.emit('error', new Error('ENOENT'));
       await subscription.done;
 
-      expect(events).toEqual([{ kind: 'failed', reason: 'Could not start the claude CLI.' }]);
+      expect(events).toMatchObject([{ kind: 'failed', reason: 'Could not start the claude CLI.' }]);
     });
 
     it('should free the agent for a new login once one ended', async () => {
@@ -577,7 +577,7 @@ describe('CliAgentAuthAdapter', () => {
         await subscription.done;
 
         expect(runner.processes[0]?.killSignals).toContain('SIGTERM');
-        expect(events).toEqual([{ kind: 'failed', reason: 'The login timed out.' }]);
+        expect(events).toMatchObject([{ kind: 'failed', reason: 'The login timed out.' }]);
       });
 
       it('should not time out a login that already ended', async () => {

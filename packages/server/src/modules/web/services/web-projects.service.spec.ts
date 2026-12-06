@@ -60,7 +60,7 @@ describe('WebProjectsService', () => {
   it('should answer only the requester when the project is refused', async () => {
     await service.create(requester, { type: 'project.create', requestId: 'r2', template: 'web-app', name: 'api' });
 
-    expect(requester.sent).toEqual([{ type: 'project.result', requestId: 'r2', ok: false, error: 'A project named "api" already exists' }]);
+    expect(requester.sent).toMatchObject([{ type: 'project.result', requestId: 'r2', ok: false, error: 'A project named "api" already exists' }]);
     expect(other.sent).toEqual([]);
   });
 

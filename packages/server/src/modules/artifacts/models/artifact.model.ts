@@ -1,3 +1,6 @@
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
+import type { Failure } from '@agent-remote-control/protocol/server-message';
+
 import type {
   ARTIFACT_SECTIONS,
   ARTIFACT_STATUSES,
@@ -56,6 +59,9 @@ export type ArtifactHistoryEvent = {
   readonly actor: ArtifactActor;
   readonly kind: ArtifactHistoryKind;
   readonly summary: string;
+  /** What the web app translates the summary from; absent for an event recorded before the summaries had codes. */
+  readonly code?: string;
+  readonly params?: MessageParams;
   readonly changes?: readonly ArtifactFieldChange[];
   readonly text?: string;
 };
@@ -150,11 +156,11 @@ export type ArtifactChanges = {
 
 export type ArtifactOutcome =
   | { readonly ok: true; readonly artifact: Artifact }
-  | { readonly ok: false; readonly error: string };
+  | ({ readonly ok: false } & Failure);
 
 export type ArtifactRemoval =
   | { readonly ok: true }
-  | { readonly ok: false; readonly error: string };
+  | ({ readonly ok: false } & Failure);
 
 /** What happened to the artifacts of a conversation, for whoever follows them (a channel keeping a board up to date). */
 export type ArtifactChangeEvent =

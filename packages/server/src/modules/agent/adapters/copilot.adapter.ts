@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
@@ -41,11 +42,12 @@ export class CopilotAdapter extends AbstractAcpAdapter {
   readonly agentName = 'copilot';
 
   constructor(
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   override async getQuota(): Promise<AgentQuota | undefined> {
@@ -133,10 +135,9 @@ export class CopilotAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn('copilot', ['--acp', '--stdio'], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET, ...this.buildAgentEnv(cwd), COPILOT_ALLOW_ALL: 'true' },
+    return this.processRunner.spawn(this.requireCli(), ['--acp', '--stdio'], {
+      ...this.agentSpawnOptions(cwd, { COPILOT_ALLOW_ALL: 'true' }),
+      defaults: { SKILL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET },
     });
   }
 

@@ -166,6 +166,7 @@ describe('ExecuteAgentTurnUseCase', () => {
   let artifactStore: InMemoryArtifactStoreFake;
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
+  let toolSettings: StubRuntimeSettings;
   let taskFolders: StubTaskFoldersPort;
   let projectGit: StubProjectGitPort;
   let parallelDevelopers: boolean;
@@ -199,7 +200,8 @@ describe('ExecuteAgentTurnUseCase', () => {
   });
 
   const wire = (factory: StubAgentPortFactory) => {
-    toolSessions = createServedToolSessions();
+    toolSettings = new StubRuntimeSettings();
+    toolSessions = createServedToolSessions(toolSettings);
     steeringSupport = new SteeringSupportService();
     runtime = new ConversationRuntimeService(factory, toolSessions, new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     questionQueue = new UserQuestionQueueService(new QuestionTimeoutConfigService(new StubRuntimeSettings(() => ({ QUESTION_TIMEOUT_MS: questionTimeoutMs }))));
@@ -1223,7 +1225,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     await useCase.execute(turnRequest({ prompt: 'Hello?' }));
 
     expect(failed.status).toBe('failed');
-    expect(stubAgentPort.promptCalls).toEqual([toCeo(`Mock system prompt.\n\n${buildPreviousTurnPrompt([`Your previous turn failed: ${failed.errorMessage}`])}\n${idleTeam}${emptyBoard}Hello?`)]);
+    expect(stubAgentPort.promptCalls).toMatchObject([toCeo(`Mock system prompt.\n\n${buildPreviousTurnPrompt([`Your previous turn failed: ${failed.errorMessage}`])}\n${idleTeam}${emptyBoard}Hello?`)]);
   });
 
   it('should isolate agent ports between different threads', async () => {
@@ -1576,7 +1578,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     });
 
     it('should attach nothing with AGENT_MCP_ENABLED=false', async () => {
-      rs.stubEnv('AGENT_MCP_ENABLED', 'false');
+      toolSettings.set('AGENT_MCP_ENABLED', false);
       stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.mockResponses = ['Hi.'];
 
@@ -1669,7 +1671,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       });
 
       it('should keep the tags interface with AGENT_MCP_ENABLED=false', async () => {
-        rs.stubEnv('AGENT_MCP_ENABLED', 'false');
+        toolSettings.set('AGENT_MCP_ENABLED', false);
         stubAgentPort.supportsHttpMcp = true;
         stubAgentPort.mockResponses = ['Hi.'];
 
@@ -1981,6 +1983,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         roleName: 'CEO',
         agentName: 'stub',
         modelName: 'Fast Model',
+        effortId: 'high',
         effortName: 'High',
       };
 
@@ -2310,6 +2313,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         roleName: 'DEVELOPER',
         agentName: 'dev-a',
         modelName: 'FLASH',
+        effortId: 'low',
         effortName: 'Low',
       });
       expect(await storedAgentSessions()).toEqual([

@@ -178,7 +178,7 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
   `read()` and `write` in a transaction, and assert through the store adapter.
 - A spec that compiles a module importing `DatabaseModule`, directly or through another module, points `DATA_DIR` at
   a temporary directory (`useTemporaryDataDir()` from `test/temporary-data-dir.ts`), since compiling opens the file,
-  and closes the module at the end.
+  and closes the module at the end. `test/setup.ts` points `DATA_DIR` at an empty temporary directory for every spec file, so a spec that builds `PathsModule` (the settings file is read as the module is built) never reads the repository's `data/arc.sqlite`.
 
 ## Checklist
 

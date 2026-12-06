@@ -22,7 +22,7 @@ function setup(initial = [buildArtifact({ id: 'T-1', status: 'done', projectName
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(
     new StubAgentPortFactory(),
-    new AgentToolSessionsService(new AgentToolsConfigService()),
+    new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())),
     new StubRuntimeSettings(),
   );
   const useCase = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
@@ -113,7 +113,7 @@ describe('UndoDirectChangeUseCase', () => {
     projectGit.revertResult = { ok: false, error: 'CONFLICT in src/App.tsx' };
 
     const conflict = await useCase.execute({ conversationId: 'c1', taskId: 'T-1' });
-    expect(conflict).toEqual({ ok: false, error: 'Could not revert T-1 cleanly: CONFLICT in src/App.tsx' });
+    expect(conflict).toMatchObject({ ok: false, error: 'Could not revert T-1 cleanly: CONFLICT in src/App.tsx' });
     expect(projectGit.poppedStashes).toEqual([{ projectName: 'shop', stashSha: 'stash1234567' }]);
     expect(projectGit.droppedStashes).toEqual([]);
     expect((await artifacts.get('c1', 'T-1'))?.directClaim).toEqual({ baseHead: 'base' });
@@ -166,7 +166,7 @@ describe('UndoDirectChangeUseCase', () => {
       return origGet(conv, id);
     });
     projectGit.revertResult = { ok: false, error: 'CONFLICT' };
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toEqual({ ok: false, error: 'Could not revert T-2 cleanly: CONFLICT' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toMatchObject({ ok: false, error: 'Could not revert T-2 cleanly: CONFLICT' });
 
     rs.restoreAllMocks();
     const warn2 = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -187,11 +187,11 @@ describe('UndoDirectChangeUseCase', () => {
       buildArtifact({ id: 'T-6', status: 'in_progress', projectName: 'shop', directClaim: { baseHead: 'base' } }),
     ]);
 
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-99' })).toEqual({ ok: false, error: 'Unknown artifact "T-99".' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'F-1' })).toEqual({ ok: false, error: 'F-1 is a feature, not a task.' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toEqual({ ok: false, error: 'T-2 has nothing to undo.' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-3' })).toEqual({ ok: false, error: 'T-3 is already cancelled.' });
-    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-4' })).toEqual({ ok: false, error: 'T-4 has nothing to undo.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-99' })).toMatchObject({ ok: false, error: 'Unknown artifact "T-99".' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'F-1' })).toMatchObject({ ok: false, error: 'F-1 is a feature, not a task.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-2' })).toMatchObject({ ok: false, error: 'T-2 has nothing to undo.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-3' })).toMatchObject({ ok: false, error: 'T-3 is already cancelled.' });
+    expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-4' })).toMatchObject({ ok: false, error: 'T-4 has nothing to undo.' });
 
     const port = new StubAgentPort();
     const active: ActiveDelegation = {
@@ -212,17 +212,17 @@ describe('UndoDirectChangeUseCase', () => {
     };
     runtime.registerDelegation('c2', active);
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
-      .toEqual({ ok: false, error: 'Cannot undo T-1 while T-9 is running in project "shop".' });
+      .toMatchObject({ ok: false, error: 'Cannot undo T-1 while T-9 is running in project "shop".' });
 
     const activeNoArtifact: ActiveDelegation = { ...active, artifactId: null };
     runtime.registerDelegation('c2', activeNoArtifact);
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
-      .toEqual({ ok: false, error: 'Cannot undo T-1 while DEVELOPER is running in project "shop".' });
+      .toMatchObject({ ok: false, error: 'Cannot undo T-1 while DEVELOPER is running in project "shop".' });
     runtime.unregisterDelegation('c2', activeNoArtifact);
 
     projectGit.state = { kind: 'not_a_repo' };
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
-      .toEqual({ ok: false, error: 'Project folder "shop" is not a git repository, so T-1 cannot be undone.' });
+      .toMatchObject({ ok: false, error: 'Project folder "shop" is not a git repository, so T-1 cannot be undone.' });
 
     projectGit.state = { kind: 'ready', head: 'h1', branch: 'feat/x', defaultBranch: 'main', isOnDefaultBranch: false, dirty: false };
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' })).toEqual({
@@ -244,7 +244,7 @@ describe('UndoDirectChangeUseCase', () => {
 
     projectGit.state = { kind: 'ready', head: 'abc', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: true };
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
-      .toEqual({ ok: false, error: 'Project folder "shop" has uncommitted changes. Commit or discard them before undoing T-1.' });
+      .toMatchObject({ ok: false, error: 'Project folder "shop" has uncommitted changes. Commit or discard them before undoing T-1.' });
 
     projectGit.state = { kind: 'ready', head: 'abc', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, dirty: false };
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' })).toEqual({
@@ -269,6 +269,6 @@ describe('UndoDirectChangeUseCase', () => {
     projectGit.mergeCommits.clear();
     rs.spyOn(artifacts, 'get').mockResolvedValueOnce({ ...buildArtifact({ id: 'T-1', status: 'done', directCommits: ['c1'] }), projectName: null });
     expect(await useCase.execute({ conversationId: 'c1', taskId: 'T-1' }))
-      .toEqual({ ok: false, error: 'T-1 has no project.' });
+      .toMatchObject({ ok: false, error: 'T-1 has no project.' });
   });
 });

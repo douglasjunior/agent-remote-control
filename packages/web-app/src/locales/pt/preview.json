@@ -1,0 +1,91 @@
+{
+  "panel": {
+    "title": "Prévia"
+  },
+  "notices": {
+    "direct": "A prévia precisa de uma conexão direta. Esta passa por um relay, o que deixaria a conversa lenta.",
+    "mixedContent": "A prévia por esta conexão exige que a página seja aberta por http ou por uma conexão remota direta.",
+    "notSetUp": "A prévia remota não está configurada neste servidor. O administrador define P2P_PREVIEW_ORIGIN.",
+    "hostFailed": "Não foi possível perguntar a este servidor se ele mostra prévias.",
+    "noApp": "Nenhum app ainda"
+  },
+  "targetSelect": {
+    "yourApp": "Seu app",
+    "changesInProgress": "Mudanças em andamento",
+    "label": "Projeto da prévia",
+    "placeholder": "Selecione o projeto"
+  },
+  "failure": {
+    "title": "O app não conseguiu iniciar.",
+    "setupFailed": "A instalação do que o app precisa falhou.",
+    "setupLog": "Log da instalação",
+    "startFailed": "A inicialização do app falhou.",
+    "startLog": "Log da inicialização",
+    "buildFailed": "A compilação do app falhou.",
+    "buildLog": "Log da compilação",
+    "showLog": "Mostrar o log",
+    "logCut": "O início do log foi cortado.",
+    "requestFix": "Pedir uma correção",
+    "copyLog": "Copiar o log",
+    "copyFailed": "Não foi possível copiar. Selecione o log e copie manualmente."
+  },
+  "refusal": {
+    "title": "A prévia não pode ser mostrada agora."
+  },
+  "body": {
+    "checking": "Verificando a prévia…",
+    "notConfigured": "Este app ainda não está pronto para a prévia. O botão abaixo pede no chat que a prévia seja configurada.",
+    "askSetUp": "Pedir para configurar a prévia",
+    "startingPreview": "Iniciando a prévia…",
+    "installingDependencies": "Instalando dependências…",
+    "buildingProject": "Compilando o projeto…",
+    "startingDevServer": "Iniciando o servidor de desenvolvimento…"
+  },
+  "frame": {
+    "previewOf": "Prévia de {{label}}"
+  },
+  "proxy": {
+    "reload": "Recarregar prévia",
+    "openInNewTab": "Abrir prévia em uma nova aba",
+    "loading": "Carregando prévia…"
+  },
+  "tunnel": {
+    "connecting": "Conectando ao host…",
+    "relay": "Relay da prévia",
+    "loading": "Carregando a prévia…",
+    "liveReload": "Recarga automática",
+    "refresh": "Atualizar prévia",
+    "checkingServer": "Verificando o servidor…",
+    "closed": "A conexão da prévia foi encerrada.",
+    "failed": "A prévia falhou."
+  },
+  "newProject": {
+    "button": "Novo projeto",
+    "title": "Novo projeto",
+    "description": "Comece a partir de um modelo. O projeto aparece no seu workspace como qualquer outro.",
+    "template": "Modelo",
+    "templates": {
+      "webApp": {
+        "label": "App web",
+        "description": "Um site React com páginas, rotas, Tailwind CSS e componentes prontos. Ele instala as próprias dependências, então leva cerca de um minuto."
+      }
+    },
+    "name": "Nome",
+    "namePlaceholder": "Minha loja",
+    "creating": "Criando…",
+    "create": "Criar projeto",
+    "ready": "O projeto \"{{project}}\" está pronto",
+    "setupFailed": "O projeto \"{{project}}\" foi criado, mas a instalação das dependências falhou"
+  },
+  "push": {
+    "unsupported": "Este navegador não consegue mostrar notificações push. No iPhone ou iPad, adicione o app à Tela de Início e abra-o por lá.",
+    "blocked": "O navegador bloqueia notificações para este site. Permita-as nas configurações do site e tente de novo.",
+    "hostOff": "Este host não envia notificações push. Ative \"Notificações push\" abaixo.",
+    "title": "Notificações neste dispositivo",
+    "description": "Receba uma notificação quando um agente fizer uma pergunta ou quando os agentes terminarem, mesmo com esta página fechada.",
+    "enable": "Notificar-me neste dispositivo",
+    "disable": "Parar de notificar este dispositivo",
+    "hostDidNotAnswer": "O host não respondeu",
+    "incompleteSubscription": "O navegador devolveu uma assinatura incompleta"
+  }
+}

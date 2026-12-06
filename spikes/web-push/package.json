@@ -1,1 +1,0 @@
-{"name":"spike-web-push","private":true,"type":"module","version":"0.0.0","dependencies":{"playwright":"^1.65.2","web-push":"^4.0.0"}}

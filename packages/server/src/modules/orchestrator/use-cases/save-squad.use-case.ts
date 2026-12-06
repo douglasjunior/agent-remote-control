@@ -1,3 +1,4 @@
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import type { AgentProfileSettings } from '../models/agent-settings.model.js';
@@ -24,15 +25,15 @@ export class SaveSquadUseCase {
   async execute(input: SaveSquadInput): Promise<SaveSquadResult> {
     const name = input.name.trim();
     if (name === '') {
-      return { ok: false, error: 'A squad needs a name' };
+      return { ok: false, ...failureOf('squad.nameMissing') };
     }
     const roles = Object.keys(input.profiles);
     if (roles.length === 0) {
-      return { ok: false, error: 'A squad needs a profile for at least one role' };
+      return { ok: false, ...failureOf('squad.profileMissing') };
     }
     const team = this.profiles.listRoles();
     if (roles.some(role => !team.some(known => known.role === role))) {
-      return { ok: false, error: 'Unknown role' };
+      return { ok: false, ...failureOf('squad.unknownRole') };
     }
 
     const resolved = await Promise.all(
@@ -47,7 +48,7 @@ export class SaveSquadUseCase {
     const profiles: Record<string, AgentProfileSettings> = {};
     for (const { role, roleName, resolution } of resolved) {
       if (!resolution.ok) {
-        return { ok: false, error: `${roleName}: ${resolution.error}` };
+        return { ok: false, ...failureOf('squad.roleProblem', { roleName, detail: resolution.error, ...(resolution.code && { detailCode: resolution.code, ...resolution.params }) }) };
       }
       profiles[role] = resolution.profile;
     }
@@ -61,7 +62,7 @@ export class SaveSquadUseCase {
       profiles,
     });
     if (!outcome.ok) {
-      return { ok: false, error: outcome.reason === 'name-taken' ? `Another squad is named "${name}"` : 'Unknown squad' };
+      return { ok: false, ...(outcome.reason === 'name-taken' ? failureOf('squad.nameTaken', { name }) : failureOf('squad.unknown')) };
     }
     this.logger.log(`[Squad Saved] ${outcome.squad.name}`);
     return outcome;

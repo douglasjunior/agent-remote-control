@@ -1,5 +1,7 @@
 import { parseClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import { failureOf, type MessageCode, messageOf, noteFrom, noteOf, reasonOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
@@ -9,16 +11,20 @@ import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
+import { WebAgentAvailabilityService } from '../services/web-agent-availability.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
+import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebPushService } from '../services/web-push.service.js';
+import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
+import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadLimitsService } from '../services/web-upload-limits.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
@@ -27,6 +33,7 @@ import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-s
 import { ArchiveConversationUseCase } from '../use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from '../use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from '../use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from '../use-cases/discard-draft-conversation.use-case.js';
 import { GetConversationHistoryUseCase } from '../use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-profiles.use-case.js';
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
@@ -51,6 +58,10 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'work.resume',
   'auth.login',
   'auth.cancel',
+  'requirements.install',
+  'speech.install',
+  'speech.cancel',
+  'speech.remove',
   'artifact.create',
   'artifact.update',
   'artifact.comment',
@@ -58,6 +69,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'settings.set',
   'settings.reset',
   'settings.discord.test',
+  'server.restart',
   'squads.save',
   'squads.delete',
   'squads.apply',
@@ -111,6 +123,11 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly push: WebPushService,
     private readonly projects: WebProjectsService,
     private readonly previews: WebPreviewService,
+    private readonly agentAvailability: WebAgentAvailabilityService,
+    private readonly requirements: WebRequirementsService,
+    private readonly speech: WebSpeechService,
+    private readonly discardDraft: DiscardDraftConversationUseCase,
+    private readonly draftOwners: WebDraftOwnersService,
   ) {}
 
   onModuleInit(): void {
@@ -136,6 +153,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       clearTimeout(timer);
       this.fileSearch.close(connection.id);
       void this.uploads.releaseConnection(connection.id);
+      this.draftOwners.release(connection.id);
     });
 
     connection.onMessage((data) => {
@@ -149,6 +167,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
           authenticated = true;
           connection.send({ type: 'auth.ok' });
           connection.send(this.uploadLimits.event());
+          connection.send(this.speech.status());
           this.registry.register(connection);
         } else {
           reject();
@@ -156,7 +175,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       }
       if (!parsed.ok) {
-        connection.send({ type: 'error', message: 'Invalid command' });
+        connection.send({ type: 'error', ...noteOf('command.invalid') });
         return;
       }
       const command = parsed.value;
@@ -164,7 +183,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       void this.logContext.run(conversationId, () => this.handle(connection, command)).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         this.logger.error(`command_failed: ${command.type}: ${message}`);
-        connection.send({ type: 'error', message: 'The command failed' });
+        connection.send({ type: 'error', ...noteOf('command.failed') });
       });
     });
   }
@@ -229,11 +248,18 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         connection.send(await this.settings.settings());
         return;
       case 'settings.set':
-        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.set(command.changes) });
+        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.set(command.changes, connection) });
         return;
       case 'settings.reset':
-        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.reset(command.keys) });
+        connection.send({ type: 'settings.result', requestId: command.requestId, ...await this.settings.reset(command.keys, connection) });
         return;
+      case 'server.restart': {
+        const result = await this.settings.restart();
+        if (!result.ok) {
+          connection.send({ type: 'settings.result', requestId: command.requestId, ...result });
+        }
+        return;
+      }
       case 'settings.discord.test':
         connection.send(await this.settings.testDiscord({ token: command.token, guildId: command.guildId }));
         return;
@@ -275,36 +301,51 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
           connection.send({
             type: 'auth.login',
             agentId: command.agentId,
-            event: { kind: 'failed', reason: 'No login is waiting for a code.' },
+            event: { kind: 'failed', ...reasonOf('agentAuth.noCodeWaiting') },
           });
         }
         return;
       case 'auth.cancel':
         this.agentAuth.cancel(command.agentId);
         return;
+      case 'agents.availability':
+        return this.agentAvailability.list(connection, command.refresh);
+      case 'requirements.get':
+        return this.requirements.get(connection, command.refresh);
+      case 'requirements.install':
+        return this.requirements.install(connection, command.name);
+      case 'speech.install':
+        return this.speech.install(connection, command.model, command.cuda);
+      case 'speech.cancel':
+        this.speech.cancel();
+        return;
+      case 'speech.remove':
+        return this.speech.remove();
       case 'models.list': {
         const models = await this.agentOptions.models(command.agentId);
         connection.send(models
           ? { type: 'models.list', agentId: command.agentId, models: [...models] }
-          : { type: 'error', message: 'Unknown agent' });
+          : { type: 'error', ...noteOf('profile.unknownAgent') });
         return;
       }
       case 'efforts.list': {
         const efforts = await this.agentOptions.efforts(command.agentId, command.modelId);
         connection.send(efforts
           ? { type: 'efforts.list', agentId: command.agentId, modelId: command.modelId, efforts: [...efforts] }
-          : { type: 'error', message: 'Unknown agent' });
+          : { type: 'error', ...noteOf('profile.unknownAgent') });
         return;
       }
       case 'conversation.create': {
-        const conversation = await this.createConversation.execute();
+        const conversation = await this.createConversation.execute(connection.id, command.draft);
         connection.send({ type: 'conversation.created', requestId: command.requestId, conversation });
-        this.events.publishConversation(conversation, connection.id);
         return;
       }
     }
+    if (command.type === 'conversation.discard') {
+      return this.discardDraft.execute(command.conversationId, connection.id);
+    }
     if (!await this.store.exists(command.conversationId)) {
-      connection.send({ type: 'error', message: 'Unknown conversation', conversationId: command.conversationId });
+      connection.send({ type: 'error', ...noteOf('conversation.unknown'), conversationId: command.conversationId });
       return;
     }
     switch (command.type) {
@@ -342,9 +383,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         void this.resumeWork.execute(command.conversationId, command.workId);
         return;
       case 'retry.now':
-        return this.reportUnless(connection, command.conversationId, 'There is no retry waiting', () => this.retryTurn.now(command.conversationId));
+        return this.reportUnless(connection, command.conversationId, messageOf('retry.none'), () => this.retryTurn.now(command.conversationId));
       case 'retry.stop':
-        return this.reportUnless(connection, command.conversationId, 'There is no retry waiting', () => this.retryTurn.stop(command.conversationId));
+        return this.reportUnless(connection, command.conversationId, messageOf('retry.none'), () => this.retryTurn.stop(command.conversationId));
       case 'profiles.get': {
         const { profiles, ...state } = await this.getProfiles.execute(command.conversationId);
         connection.send({ type: 'profiles', conversationId: command.conversationId, ...state, profiles: [...profiles] });
@@ -353,22 +394,22 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'squads.apply': {
         const result = await this.applySquad.execute(command.conversationId, command.squadId);
         if (!result.ok) {
-          connection.send({ type: 'error', message: result.error, conversationId: command.conversationId });
+          connection.send({ type: 'error', ...noteFrom(result), conversationId: command.conversationId });
         }
         return;
       }
       case 'profiles.set': {
         const result = await this.setProfiles.execute(command);
         if (!result.ok) {
-          connection.send({ type: 'error', message: result.error, conversationId: command.conversationId });
+          connection.send({ type: 'error', ...noteFrom(result), conversationId: command.conversationId });
         }
         return;
       }
       case 'question.answer': {
         if (!await this.answerQuestion.execute(command.conversationId, command.questionId, command.answer)) {
-          const message = 'This question was already answered';
-          this.logger.warn(`[Command Rejected] ${message}`);
-          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, message });
+          const rejected = noteOf('question.alreadyAnswered');
+          this.logger.warn(`[Command Rejected] ${rejected.message}`);
+          connection.send({ type: 'question.rejected', conversationId: command.conversationId, questionId: command.questionId, ...rejected });
         }
         return;
       }
@@ -379,7 +420,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         const artifact = await this.artifacts.detail(command.conversationId, command.id);
         connection.send(artifact
           ? { type: 'artifact.detail', conversationId: command.conversationId, artifact }
-          : { type: 'error', message: `Unknown artifact "${command.id}"`, conversationId: command.conversationId });
+          : { type: 'error', ...noteFrom(failureOf('artifact.unknown', { id: command.id })), conversationId: command.conversationId });
         return;
       }
       case 'artifact.create':
@@ -397,9 +438,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
   }
 
   /** A refused change answers its requester only; a saved one reaches everybody through the `settings` or `squads` broadcast. */
-  private reportFailure(connection: IClientConnection, outcome: { ok: true } | { ok: false; error: string }): void {
+  private reportFailure(connection: IClientConnection, outcome: { ok: true } | Refused): void {
     if (!outcome.ok) {
-      connection.send({ type: 'error', message: outcome.error });
+      connection.send({ type: 'error', ...noteFrom(outcome) });
     }
   }
 
@@ -428,12 +469,12 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
   private async reportUnless(
     connection: IClientConnection,
     conversationId: string,
-    message: string,
+    rejection: CodedText<MessageCode>,
     attempt: () => Promise<boolean>,
   ): Promise<void> {
     if (!await attempt()) {
-      this.logger.warn(`[Command Rejected] ${message}`);
-      connection.send({ type: 'error', message, conversationId });
+      this.logger.warn(`[Command Rejected] ${rejection.text}`);
+      connection.send({ type: 'error', message: rejection.text, code: rejection.code, ...(rejection.params && { params: rejection.params }), conversationId });
     }
   }
 }

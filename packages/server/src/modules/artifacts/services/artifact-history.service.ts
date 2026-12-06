@@ -1,3 +1,5 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -19,7 +21,7 @@ export class ArtifactHistoryService {
   event(
     actor: ArtifactActor,
     kind: ArtifactHistoryKind,
-    summary: string,
+    summary: CodedText<MessageCode>,
     details: { readonly changes?: readonly ArtifactFieldChange[]; readonly text?: string } = {},
   ): ArtifactHistoryEvent {
     return {
@@ -27,7 +29,9 @@ export class ArtifactHistoryService {
       at: this.now(),
       actor,
       kind,
-      summary,
+      summary: summary.text,
+      code: summary.code,
+      ...(summary.params && { params: summary.params }),
       ...(details.changes && details.changes.length > 0 ? { changes: details.changes } : {}),
       ...(details.text ? { text: details.text } : {}),
     };

@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 
 import { DataDirectoryService } from '../../paths/services/data-directory.service.js';
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { ILockedFilesPort } from '../../storage/ports/locked-files.port.js';
 
 
@@ -16,11 +17,16 @@ export class AccessTokenService implements OnModuleInit {
   constructor(
     private readonly dataDirectory: DataDirectoryService,
     @Inject(ILockedFilesPort) private readonly files: ILockedFilesPort,
+    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
   ) {}
 
-  /** Generates the token under the file's lock, so hosts that start together on one `DATA_DIR` share one token. */
+  /**
+   * Takes the `WEB_ACCESS_TOKEN` setting once, since a new token applies on restart, or generates the token under the
+   * file's lock, so hosts that start together on one `DATA_DIR` share one token.
+   */
   async onModuleInit(): Promise<void> {
-    if (this.fromEnvironment()) {
+    this.stored = this.settings.get('WEB_ACCESS_TOKEN').trim() || undefined;
+    if (this.stored) {
       return;
     }
     const file = this.files.text(join(this.dataDirectory.resolve(), 'web', 'access-token'), { mode: TOKEN_FILE_MODE });
@@ -30,7 +36,7 @@ export class AccessTokenService implements OnModuleInit {
 
   /** `WEB_ACCESS_TOKEN`, otherwise the one generated once into `<DATA_DIR>/web/access-token` when the module starts. */
   token(): string {
-    const token = this.fromEnvironment() || this.stored;
+    const token = this.stored ?? (this.settings.get('WEB_ACCESS_TOKEN').trim() || undefined);
     if (!token) {
       throw new Error('The access token is read when the module starts');
     }
@@ -41,9 +47,5 @@ export class AccessTokenService implements OnModuleInit {
     const expected = Buffer.from(this.token());
     const received = Buffer.from(candidate);
     return expected.length === received.length && timingSafeEqual(expected, received);
-  }
-
-  private fromEnvironment(): string | undefined {
-    return process.env.WEB_ACCESS_TOKEN?.trim() || undefined;
   }
 }

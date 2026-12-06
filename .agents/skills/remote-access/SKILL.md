@@ -20,7 +20,7 @@ Anyone who reaches the web channel of a host runs agents on it with full autonom
 relay are not trusted with that: they introduce and relay, and every rule below keeps them unable to read the messages,
 to stand in for a host or to learn the access token. They do serve the web app, though, so whoever operates them could
 serve a page that reads the token: remote access is off unless `REMOTE_ENABLED=true`, a choice of trust in the operator
-of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
+of `REMOTE_URL` (the project's public server by default), documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
 
 ## Protocol (`packages/protocol`)
 
@@ -105,9 +105,8 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 
 ## Host (`packages/server/src/modules/remote`)
 
-- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, which only its
-  environment variable sets, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, with no default since choosing it is trusting its
-  operator; null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
+- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, which defaults to the project's public server
+  (an empty value sets none); null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
   on every call,
   `signalingUrl(baseUrl)`, `identity()`, created once in `<DATA_DIR>/remote`
   (`0o700`): a self-signed ECDSA P-256 `certificate.pem` and `key.pem`, both `0o600`, whose fingerprint derives the
@@ -126,10 +125,24 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   objects, since a username holds a colon. A channel closes only after its buffered messages leave.
 - `RemoteClientTransportAdapter` implements `IClientTransportPort`. On bootstrap it stays off when remote access is off,
   the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors), and
-  otherwise hands its link to `StartupBannerService.show(link)`; when it stays off it shows the banner with the local web URL (`show(null)`). The banner (`startup-banner` module) writes straight to the terminal through `ITerminalPort`, never to the logger: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of `os.networkInterfaces()`, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a LAN address. The port is `ServerEnvironmentService.port()` (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the web app, and the web dev server's `5173` otherwise; `show` only records the value: `main.ts` calls `announce()` after `app.listen`, once Nest has flushed its buffered startup logs, and the banner prints then (a link that arrives later prints at once). An identical value is never printed twice, a new one is. A change of `REMOTE_ENABLED`
+  otherwise hands its link to `WayInService.setRemoteLink(link)`, or `null` when it stays off. The `way-in` module works out
+  the way in (`WayIn`: port, token, the local URL, the LAN URL and the remote link) and hands it to every
+  `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server, and
+  `SupervisorWayInPresenterAdapter` (`ready`, then `wayIn` over the supervisor channel, see the `host-supervisor` skill)
+  when one does. The banner writes straight to the terminal through `ITerminalPort`, never to the logger, so `docker logs`
+  shows it: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only
+  on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are the LAN URL
+  `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of
+  `os.networkInterfaces()`, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a
+  LAN URL. There is no LAN URL while the server listens on loopback only (`HOST=127.0.0.1`,
+  `ServerEnvironmentService.loopbackOnly()`) or without a LAN address. The port is `ServerEnvironmentService.port()`
+  (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the
+  web app, and the web dev server's `5173` otherwise. `setRemoteLink` only records the value until `main.ts` calls
+  `announce()` after `app.listen`, once Nest has flushed its buffered startup logs (a link that arrives later is
+  announced at once). Identical URLs are never announced twice in a row, new ones are. A change of `REMOTE_ENABLED`
   (`ISettingsChangeNotifierPort`) restarts it live: it stops the signaling client, ends every remote
   session and its peer, so turning remote access off drops the browsers it let in, and starts again with the settings
-  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. On `session.request` it
+  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. A failure to open remote access (an unreadable identity, say) is logged as `Remote access off: <reason>`, announces no remote link and leaves the server running; the next change of `REMOTE_ENABLED` tries again. On `session.request` it
   checks the proof with `timingSafeEqual` before spending anything: a valid one is `host.accept`, a wrong one
   `host.reject`, after which requests get `host.close` unchecked for 1 s, doubled per rejection in a row up to 30 s. The
   backoff counts per `source`, so whoever guesses never locks out other addresses; the host remembers the 1 024 sources

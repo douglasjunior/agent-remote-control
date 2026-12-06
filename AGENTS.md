@@ -6,7 +6,7 @@
 
 The project follows **Clean Architecture with Ports & Adapters**, decoupling the business core from external technologies (Discord, the ACP SDK, the file system and processes). Behavior and business rules are orchestrated directly by independent, cohesive **Use Cases**.
 
-Everything in the repository is written in **English**: source code, identifiers, tests, comments, documentation (`AGENTS.md`, README, skills) and commit messages.
+Everything in the repository is written in **English**: source code, identifiers, tests, comments, documentation (`AGENTS.md`, README, skills) and commit messages. The interface the person reads is translated into English (the default), Brazilian Portuguese and Spanish: every user-visible text of `packages/web-app` and of the desktop main process comes from the locale files, never from a literal (see the `i18n` skill).
 
 ## Repository Structure
 
@@ -17,28 +17,33 @@ agent-remote-control/
 ├── data/                           # Runtime data persisted in DATA_DIR (outside Git): the SQLite database (arc.sqlite: web conversations, prompt history, global preferences such as the user language, per-conversation agent settings, agent sessions, open work and board, and the settings saved from the web), the user's own agent skills (skills/) and the JSON files the database imported (legacy-json-backup/)
 ├── packages/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
-│   ├── web/                        # @agent-remote-control/web: React + Rsbuild web interface (connection, conversations, components); its `p2p` build is the hosted web app of remote access
+│   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (connection, conversations, components, pages, router, theme, push, i18n and locale files, styles), exported by file subpath
+│   ├── web/                        # @agent-remote-control/web: the browser entry of the web app (main.tsx, index.html, public/, Rsbuild config) served to browsers and phones; its `p2p` build is the hosted web app of remote access
+│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a renderer window built from `web-app` (supervisor, free port, projects folder, preload bridge, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
 │   ├── p2p-server/                 # @agent-remote-control/p2p-server: NestJS signaling server of remote access; serves the `p2p` build of the web app
 │   └── server/                     # @agent-remote-control/server: the NestJS application
 │       ├── src/                    # NestJS application source code
 │       │   ├── modules/                    # Vertical modules segregated by domain
 │       │   │   ├── access-token/           # The access token of the web channel, local and remote alike
-│       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux and the CLI login (IAgentAuthPort)
+│       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the resolution of the agent CLIs on the machine (IAgentCliResolverPort) and their availability list
 │       │   │   ├── agent-definitions/      # Agent catalog (CEO, GIT_OPS, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, DEVELOPER, CODE_REVIEWER, QA, IT_SUPPORT), their access to the board, prompts, skills and registry
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
+│       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the one-time import of legacy JSON files
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
+│       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, wayIn, portInUse, shutdown
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
-│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution shared by the modules that persist data or use the workspace, and the boot-only PORT and WEB_STATIC_DIR (ServerEnvironmentService)
+│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService), and the user's PATH merged into the process PATH (IUserPathPort)
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
-│       │   │   ├── startup-banner/         # Startup banner written straight to the terminal (ITerminalPort), never to the logs: QR code, link (remote link, or the LAN address when remote access is off) and access token
+│       │   │   ├── speech-to-text/         # Voice message transcription (ISpeechToTextPort, whisper.cpp adapter) and its setup: ISpeechSetupPort, the downloads and their checksums, binary resolution, install-speech.ts
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
+│       │   │   ├── way-in/                 # How to reach the web app (local, LAN and remote links with the access token), announced to the terminal banner (ITerminalPort, never the logs) or to the supervising app
 │       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │
 │       │   │   Internal folders of a module (each module uses only the ones it needs):
@@ -70,11 +75,10 @@ agent-remote-control/
 │       ├── rstest.config.e2e.ts    # Rstest configuration for e2e tests
 │       ├── templates/              # Project templates that users start new projects from (web-app); outside the lint, type check and tests of the repository
 │       └── package.json            # Server dependencies and scripts
-├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release
+├── .github/workflows/              # CI (type check, lint and tests) on pull requests; commit author check, shared from douglasjunior/workflows (no AI agent as author, committer or co-author; the owner's own pull requests have only the owner's identities as author and committer); publishes the multi-platform Docker image to Docker Hub and deploys the p2p-server and coturn on CapRover on every GitHub release; `desktop.yml` builds the desktop installers on every release and from `workflow_dispatch`
 ├── captain-definition-*            # CapRover definitions of the p2p-server and of the coturn TURN relay
 ├── deploy/coturn/                  # Image and configuration of the coturn TURN relay
-├── docs/                           # Roadmap, delivery plans, the remote access guide, the build and release guide and design notes
-├── spikes/                         # Throwaway prototypes that measured a design before it was planned, each with its own package.json and README; outside the pnpm workspaces, lint and tests
+├── docs/                           # Guides for the people who run and change the app (configuration, Docker, Discord, the web interface, remote access, architecture, development, build and release) and the roadmap
 ├── CONTRIBUTING.md                 # Checks a pull request must pass to be accepted (CI and commit authors)
 ├── Dockerfile                      # Production image (Debian-based) with the app and Codex
 ├── Dockerfile.p2p                  # Image of the p2p-server with the hosted web app
@@ -122,10 +126,12 @@ All commands run from the repository root and apply to every package in `package
 
 - Install dependencies: `pnpm install`
 - Development mode with watch, server and web together: `pnpm dev` (`pnpm dev:server` or `pnpm dev:web` for one of them)
+- Desktop app in development (builds protocol, server, web and the main process, starts the renderer's Rsbuild dev server, then starts Electron): `pnpm dev:desktop`
+- Desktop installer for this machine (downloads the pinned Node.js, stages the server and the web app, runs electron-builder): `pnpm package:desktop`
 - Remote access locally: `pnpm dev:p2p-server` and `pnpm dev:web:p2p` (the web app in `p2p` mode)
 - Preview the built web app: `pnpm preview:web`
 - Import the legacy JSON files of `DATA_DIR` into the database without starting the server (the server also does it on boot): `pnpm migrate:legacy`
-- Every package script runs from its own folder (`packages/server`, `packages/web`); the root scripts delegate to them. The server resolves `.env`, `data/` and `workspaces/` from the repository root through `repository-root.util.ts`, whatever the working directory.
+- Every package script runs from its own folder (`packages/server`, `packages/web`, `packages/web-app`, `packages/desktop`); the root scripts delegate to them. The server resolves `.env`, `data/` and `workspaces/` from the repository root through `repository-root.util.ts`, whatever the working directory.
 - Build: `pnpm build`
 - TypeScript static type checking: `pnpm ts`
 - Two TypeScript compilers are installed: `typescript-native` (TypeScript 7) type checks (`ts` and the check in the web `build`), and `typescript` (TypeScript 6) serves the tools that use the compiler API (typescript-eslint, the Nest CLI) and emits `protocol`. Both ship a `tsc` binary, so package scripts call each one by its path in `node_modules`.

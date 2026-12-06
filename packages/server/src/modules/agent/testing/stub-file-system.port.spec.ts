@@ -31,6 +31,17 @@ describe('StubFileSystem', () => {
     expect(fs.reads).toEqual(['/a']);
   });
 
+  it('should read the synchronous text and the start of a file it was given', () => {
+    const fs = new StubFileSystem();
+    fs.texts.set('/shim.cmd', 'text');
+    fs.fileStarts.set('/a.exe', Uint8Array.from([0x4d, 0x5a, 0x90]));
+
+    expect(fs.readTextSync('/shim.cmd')).toBe('text');
+    expect(fs.readTextSync('/other')).toBeNull();
+    expect([...fs.readFileStart('/a.exe', 2)]).toEqual([0x4d, 0x5a]);
+    expect(fs.readFileStart('/other', 2)).toHaveLength(0);
+  });
+
   it('should keep the executables and the deleted files it was asked to change', async () => {
     const fs = new StubFileSystem();
 

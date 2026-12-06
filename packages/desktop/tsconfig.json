@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "types": ["@rstest/core/globals", "node"],
+    "customConditions": ["source"],
+    "allowJs": true,
+    "emitDecoratorMetadata": false,
+    "experimentalDecorators": false
+  },
+  "exclude": ["node_modules", "dist", "build", "release", "src/renderer", "rsbuild.config.ts"]
+}

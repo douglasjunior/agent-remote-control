@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MAX_ARTIFACT_SECTION_LENGTH, MAX_ARTIFACT_TITLE_LENGTH, MAX_MESSAGE_LENGTH } from './limits.js';
+import { codedFieldsShape } from './message-text.js';
 
 
 /** A feature groups the tasks of one mission; a task is the unit an agent works on, inside a feature or on its own. */
@@ -109,6 +110,7 @@ export const artifactHistoryEventSchema = z.object({
   actor: artifactActorSchema,
   kind: z.enum(['created', 'updated', 'commented', 'assigned', 'released']),
   summary: z.string(),
+  ...codedFieldsShape,
   changes: z.array(artifactFieldChangeSchema).optional(),
   /** The comment of a `commented` event. */
   text: z.string().optional(),

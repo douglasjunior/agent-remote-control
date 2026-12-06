@@ -1,0 +1,156 @@
+import { ITimers } from '../server/server-supervisor.js';
+
+import { AppUpdateEvent, IAppUpdatePort } from './app-update.port.js';
+
+
+export type UpdateState =
+  | { kind: 'idle' }
+  | { kind: 'checking' }
+  | { kind: 'downloading'; version: string }
+  /** `move`: the app runs outside the Applications folder, where macOS cannot replace it, so the offer is to move it. */
+  | { kind: 'ready'; version: string; action: 'restart' | 'move' };
+
+export type AppUpdateWorkflowOptions = {
+  port: IAppUpdatePort;
+  timers: ITimers;
+  log: (text: string) => void;
+  /** Stops what must not outlive the app (the server) and lets a new instance start while this one quits. */
+  prepareInstall: () => Promise<void>;
+  /** The installation failed after `prepareInstall`: the app opens again. */
+  recoverFromFailedInstall: () => void;
+  /** Gives the person the installer to download by hand. */
+  openReleasePage: () => void;
+  /** True for the app run from outside the Applications folder on macOS. */
+  mustMoveToApplications: () => boolean;
+  moveToApplications: () => void;
+  checkIntervalMs?: number;
+};
+
+/** electron-builder writes app-update.yml next to dmg, zip, NSIS and AppImage builds only. */
+const NO_UPDATE_CONFIG = /ENOENT.*app-update\.yml/;
+
+const DEFAULT_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+type Listener = (state: UpdateState) => void;
+
+/**
+ * Looks for updates at launch, every few hours and when the computer wakes, and downloads a newer version by itself.
+ * Installing needs the person's choice, since restarting ends the turns in progress: the workflow only reports that
+ * a version is `ready`, and `install()` runs when the person asks for it.
+ */
+export class AppUpdateWorkflow {
+  private current: UpdateState = { kind: 'idle' };
+  private readonly listeners = new Set<Listener>();
+  /** The updater reports a failed check twice, as an event and as a rejection; one line is enough. */
+  private warnedInCheck = false;
+
+  constructor(private readonly options: AppUpdateWorkflowOptions) {}
+
+  get state(): UpdateState {
+    return this.current;
+  }
+
+  subscribe(listener: Listener): void {
+    this.listeners.add(listener);
+  }
+
+  /** Checks now and again every interval. An unsupported installation does nothing. */
+  start(): void {
+    if (!this.options.port.supported) {
+      return;
+    }
+    this.options.port.onEvent(event => this.handle(event));
+    void this.check().finally(() => this.schedule());
+  }
+
+  /** A check outside the schedule, such as the one when the computer resumes from sleep. */
+  async check(): Promise<void> {
+    if (!this.options.port.supported || this.current.kind !== 'idle') {
+      return;
+    }
+    this.set({ kind: 'checking' });
+    this.warnedInCheck = false;
+    try {
+      await this.options.port.check();
+    } catch (error) {
+      this.reportFailure('Update check failed', messageOf(error));
+    }
+    // No `available` event means there is nothing newer.
+    if (this.state.kind === 'checking') {
+      this.set({ kind: 'idle' });
+    }
+  }
+
+  /** The person chose the offer: restart into the new version, or move the app to Applications. */
+  async install(): Promise<void> {
+    const state = this.current;
+    if (state.kind !== 'ready') {
+      return;
+    }
+    if (state.action === 'move') {
+      this.options.moveToApplications();
+      return;
+    }
+    try {
+      await this.options.prepareInstall();
+      this.options.port.install();
+    } catch (error) {
+      this.options.log(`Update install failed: ${messageOf(error)}`);
+      this.options.recoverFromFailedInstall();
+      this.options.openReleasePage();
+    }
+  }
+
+  private handle(event: AppUpdateEvent): void {
+    if (event.kind === 'available') {
+      this.set({ kind: 'downloading', version: event.version });
+      void this.options.port.download().catch((error) => {
+        this.options.log(`Update download failed: ${messageOf(error)}`);
+        this.set({ kind: 'idle' });
+      });
+    } else if (event.kind === 'downloaded') {
+      this.set({ kind: 'ready', version: event.version, action: this.options.mustMoveToApplications() ? 'move' : 'restart' });
+    } else {
+      this.reportFailure('Update error', event.message);
+    }
+  }
+
+  private reportFailure(prefix: string, message: string): void {
+    this.warnOnce(NO_UPDATE_CONFIG.test(message)
+      ? 'Updates are off: this build has no app-update.yml (a development or unpacked build).'
+      : `${prefix}: ${shortMessage(message)}`);
+  }
+
+  private warnOnce(text: string): void {
+    if (!this.warnedInCheck) {
+      this.warnedInCheck = true;
+      this.options.log(text);
+    }
+  }
+
+  private schedule(): void {
+    this.options.timers.set(() => {
+      void this.check().finally(() => this.schedule());
+    }, this.options.checkIntervalMs ?? DEFAULT_CHECK_INTERVAL_MS);
+  }
+
+  private set(state: UpdateState): void {
+    this.current = state;
+    for (const listener of this.listeners) {
+      listener(state);
+    }
+  }
+}
+
+/** The first line of a message, and for a release feed that answered 404 (no release published yet) a plain sentence. */
+function shortMessage(message: string): string {
+  const feed = /(latest[\w-]*\.yml)/.exec(message)?.[1];
+  if (feed && message.includes('404')) {
+    return `no release feed yet (${feed} answered 404)`;
+  }
+  return message.split('\n')[0];
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

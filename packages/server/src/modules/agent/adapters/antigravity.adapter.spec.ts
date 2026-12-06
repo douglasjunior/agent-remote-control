@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -10,6 +11,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { AntigravityAdapter } from './antigravity.adapter.js';
 
@@ -20,7 +22,7 @@ rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 function buildAdapter(preferredConfig?: { modelId?: string }) {
   const { runner, spawn } = createProcessRunnerMock();
   return {
-    adapter: new AntigravityAdapter(runner, preferredConfig),
+    adapter: new AntigravityAdapter(new StubAgentCliResolver({ agy: '/usr/bin/agy' }), runner, preferredConfig),
     spawn,
     runner,
   };
@@ -30,7 +32,7 @@ function spawnOptions(
   spawn: ReturnType<typeof createProcessRunnerMock>['spawn'],
 ) {
   return spawn.mock.calls[0]?.[2] as
-    | { cwd?: string; env?: NodeJS.ProcessEnv }
+    | ProcessSpawnOptions
     | undefined;
 }
 
@@ -61,7 +63,7 @@ describe('AntigravityAdapter', () => {
 
       expect(acpHarness.spawnedProcs).toHaveLength(1);
       expect(spawn).toHaveBeenCalledWith(
-        'agy',
+        '/usr/bin/agy',
         ['acp', '--process-per-session', '--dangerously-skip-permissions'],
         expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] }),
       );
@@ -69,6 +71,15 @@ describe('AntigravityAdapter', () => {
         protocolVersion: 'mock-protocol-version',
         clientCapabilities: { session: { notices: {} } },
       });
+    });
+
+    it('should not start the CLI when Antigravity is not installed', async () => {
+      const { runner, spawn } = createProcessRunnerMock();
+
+      await expect(new AntigravityAdapter(new StubAgentCliResolver(), runner).connect()).rejects.toThrow(
+        'Antigravity is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
 
     it('should support preferredConfig when passed', async () => {
@@ -86,94 +97,15 @@ describe('AntigravityAdapter', () => {
     });
   });
 
-  describe('agent environment isolation', () => {
-    const hostVariables = {
-      DISCORD_BOT_TOKEN: 'bot-token',
-      DISCORD_GUILD_ID: 'guild-id',
-      WORKSPACE_DIR: '/home/user/workspaces',
-      DATA_DIR: '/home/user/data',
-      SESSION_IDLE_TIMEOUT_MS: '1800000',
-      PORT: '3000',
-      PWD: '/home/user/projects/host-app',
-      OLDPWD: '/home/user/projects/host-app',
-      INIT_CWD: '/home/user/projects/host-app',
-      PROJECT_CWD: '/home/user/projects/host-app',
-      npm_package_name: 'host-app',
-      npm_package_json: '/home/user/projects/host-app/package.json',
-    };
-    const originals = new Map<string, string | undefined>();
-
-    beforeEach(() => {
-      for (const [key, value] of Object.entries(hostVariables)) {
-        originals.set(key, process.env[key]);
-        process.env[key] = value;
-      }
-    });
-
-    afterEach(() => {
-      for (const [key, value] of originals) {
-        if (value === undefined) {
-          delete process.env[key];
-        } else {
-          process.env[key] = value;
-        }
-      }
-      originals.clear();
-    });
-
-    it('should withhold host credentials and configuration from the agent', async () => {
-      const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      const env = spawnOptions(spawn)?.env ?? {};
-      expect(env.DISCORD_BOT_TOKEN).toBeUndefined();
-      expect(env.DISCORD_GUILD_ID).toBeUndefined();
-      expect(env.WORKSPACE_DIR).toBeUndefined();
-      expect(env.DATA_DIR).toBeUndefined();
-      expect(env.SESSION_IDLE_TIMEOUT_MS).toBeUndefined();
-      expect(env.PORT).toBeUndefined();
-    });
-
-    it('should withhold every variable that reveals the host application directory', async () => {
-      const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      const env = spawnOptions(spawn)?.env ?? {};
-      expect(env.OLDPWD).toBeUndefined();
-      expect(env.INIT_CWD).toBeUndefined();
-      expect(env.PROJECT_CWD).toBeUndefined();
-      expect(
-        Object.keys(env).filter(key => key.startsWith('npm_')),
-      ).toEqual([]);
-      expect(
-        Object.values(env).filter(value =>
-          value?.includes('/home/user/projects/host-app')),
-      ).toEqual([]);
-    });
-
-    it('should point PWD at the directory the agent runs in', async () => {
+  describe('agent environment', () => {
+    it('should ask for the settings the agent CLIs read and add no variable of its own', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       const options = spawnOptions(spawn);
-      expect(options?.env?.PWD).toBe(tmpdir());
-      expect(options?.env?.PWD).toBe(options?.cwd);
-    });
-
-    it('should preserve unrelated variables the agent needs', async () => {
-      process.env.SSH_AUTH_SOCK = '/tmp/ssh-agent.socket';
-      const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      const env = spawnOptions(spawn)?.env ?? {};
-      expect(env.SSH_AUTH_SOCK).toBe('/tmp/ssh-agent.socket');
-      expect(env.PATH).toBe(process.env.PATH);
-
-      delete process.env.SSH_AUTH_SOCK;
+      expect(options?.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
+      expect(options?.env).toBeUndefined();
     });
   });
 

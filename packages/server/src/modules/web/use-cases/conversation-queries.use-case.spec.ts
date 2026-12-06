@@ -7,12 +7,16 @@ import { ListConversationsUseCase } from './list-conversations.use-case.js';
 
 
 describe('conversation query use cases', () => {
-  it('should create and list conversations through the store', async () => {
-    const { store } = createWebHarness();
+  it('should list a created conversation at once and a draft only after its first message takes it', async () => {
+    const { store, draftOwners } = createWebHarness();
+    const create = new CreateConversationUseCase(store, draftOwners);
 
-    const created = await new CreateConversationUseCase(store).execute();
-
+    const created = await create.execute('connection');
+    const draft = await create.execute('connection', true);
     expect(await new ListConversationsUseCase(store).execute()).toEqual([created]);
+
+    await store.clearDraft(draft.id);
+    expect(await new ListConversationsUseCase(store).execute()).toEqual([draft, created]);
   });
 
   it('should return the history with the current state', async () => {

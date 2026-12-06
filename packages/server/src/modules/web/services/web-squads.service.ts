@@ -1,3 +1,4 @@
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import type { Squad, SquadProfileInput } from '@agent-remote-control/protocol/squad';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -16,7 +17,7 @@ export type SquadInput = {
   readonly profiles: Readonly<Record<string, SquadProfileInput>>;
 };
 
-type Outcome = { readonly ok: true } | { readonly ok: false; readonly error: string };
+type Outcome = { readonly ok: true } | Refused;
 
 /** The squads page: a change is broadcast to every connection, so every open page and settings sheet shows it. */
 @Injectable()
@@ -41,7 +42,7 @@ export class WebSquadsService {
 
   async delete(squadId: string): Promise<Outcome> {
     if (!await this.configuration.deleteSquad(squadId)) {
-      return { ok: false, error: 'Unknown squad' };
+      return { ok: false, ...failureOf('squad.unknown') };
     }
     await this.publish();
     return { ok: true };

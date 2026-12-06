@@ -28,6 +28,24 @@ A role whose contract has `worktree: 'task'` runs in a task folder instead of th
 
 `ReleaseTaskFoldersUseCase` listens to the board and releases `<id>` once a task is `done` or `cancelled` with no agent holding it, or is removed. `GitTaskFoldersAdapter.release` checks `git status --porcelain` (which honours ignore and exclude rules): with no real changes it removes the worktree with `--force` (also covering ignored files such as `node_modules`) and deletes the branch if merged (`deleteIfMerged`: into the remote's default branch when the clone has an `origin`, else into the branch the clone has checked out, kept on a detached head); a folder with real uncommitted work stays (logged as `[Task Folder Kept]`) and the next change of the task tries again.
 
+#### What a project configures and how the folders behave
+
+- `.arc/project.json` in the project folder lists `copy` (git-ignored paths, relative to the project folder, copied into
+  a new task folder when they exist; a path that leaves the folder is ignored) and `setup` (a command run once in it).
+  Without `setup`, the command the lockfile implies runs (`pnpm install --frozen-lockfile`, `npm ci`, `yarn install`,
+  `bun install --frozen-lockfile`, `uv sync`, `poetry install`, `bundle install`, `composer install`), and none without a
+  lockfile; the server never assumes a package manager. A failing copy or set-up does not fail the folder.
+- Git operations on one clone run one at a time behind a lock per clone, and the storage file lock covers a second process.
+- Release removes inner worktrees first and stops at the first refusal, because removing an outer worktree deletes the
+  files of the clones it ignores with no check. A squash merge is told by `git cherry`, a merge by `git merge-base --is-ancestor`.
+- A `session/load` into a folder that no longer exists fails for Claude Code (`-32602`) and Copilot (`-32603`), loads
+  with failing tools for Antigravity and quietly runs in the home directory for Codex, so the existence check precedes
+  every load and a new session replaces the one of a removed folder. Claude Code, Codex and Copilot take a new `cwd` on
+  `session/load`; Antigravity keeps the directory it was created in.
+- No CLI asks to trust a new task folder. Hooks of the repository run shell commands with no prompt, and its project MCP
+  servers start, except for Copilot, which skips them unless `COPILOT_ALLOW_ALL=true`, which the server passes.
+- Submodules are not initialised in a task folder.
+
 ### Feature scope
 
 Every feature delegation includes `buildFeatureScopePrompt` (`prompts/feature-scope.prompt.ts`) after `You hold F-1 while you work on it.` in `[DELEGATED_ARTIFACT]`, and at the top of the artifact context of `[INSTRUCTION_UPDATE]` and `[FOLLOW_UP]` (read from the board when written, so the scope reflects the feature's current projects):

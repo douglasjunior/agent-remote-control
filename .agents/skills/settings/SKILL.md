@@ -26,35 +26,43 @@ Every module that reads a setting imports `SettingsModule`.
   fields with it, so both show the same messages.
 - `SETTINGS_CATALOG` (`constants/settings-catalog.constant.ts`) completes each key with `env`, `defaultValue`, `kind`
   (`boolean`, `integer`, `text`, `choice` with `options`, `secret`), `group` (the section of the settings page:
-  `general`, `discord`, `web`, `remote`, `agents`, `shell`, `turns`, `speech`), `apply` and, for some, `envOnly`. Its
+  `general`, `network`, `discord`, `web`, `remote`, `agents`, `shell`, `turns`, `speech`, `system`), `apply` and, for
+  some, `envOnly`. Its
   order is the page's within a tab; the web app picks the tab of each setting from its key or group.
-- `apply: 'restart'` marks a value the server reads only as it starts: `STT_PROVIDER`, because `SpeechToTextModule`
-  picks its adapter in a factory. Every other setting is `live`.
-- `envOnly: true` marks a setting only its environment variable sets, because it widens what the server exposes or
-  names a program to run: `SHELL_COMMAND_ENABLED`, `REMOTE_URL`, `WEB_ALLOWED_ORIGINS`, `STT_WHISPER_BIN` and
-  `STT_FFMPEG_BIN`. `REMOTE_ENABLED` stays editable. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off sending and registering push; `PushNotifierService` and the push use cases read it on every use.
-- Boot-only infrastructure stays out: `PORT`, `NODE_ENV`, `DATA_DIR` (it holds the database the settings live in),
-  `WORKSPACE_DIR`, `WEB_ENABLED`, `WEB_STATIC_DIR`, `WEB_ACCESS_TOKEN`, and the CLIs' own variables (`CURSOR_*`,
-  `CODEX_*`, `PATH`).
+- The catalog holds every variable the server reads. An ESLint rule (`no-restricted-properties` on `process.env` in
+  `eslint.config.js`) refuses a read anywhere else in `packages/server/src`, except specs, `testing/`, `env-config.ts`,
+  the settings and paths modules and the adapters that pass the environment on to a child process.
+- `apply: 'restart'` marks a value the server reads only as it starts: `WORKSPACE_DIR`, `PORT`, `HOST`, `WEB_ENABLED`,
+  `WEB_ACCESS_TOKEN`, `STT_PROVIDER`, `AGENT_CLI_CREDENTIAL_STORE`, `CODEX_PATH`, `CODEX_CONFIG`,
+  `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_MODEL_PATH`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
+- `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the
+  `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR` and
+  `WEB_STATIC_DIR`. The page shows them read-only. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off
+  sending and registering push; `PushNotifierService` and the push use cases read it on every use.
+- `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)
+  stay out of the catalog.
+- Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN`, `DISCORD_BOT_TOKEN` and `CURSOR_AUTH_TOKEN`. No child process receives a
+  catalog variable unless it asks for the setting (`child-processes` skill), and a secret is never passed.
 - A new setting is an entry in `SETTING_SCHEMAS` and in `SETTINGS_CATALOG`, a reader through `IRuntimeSettingsPort`,
   its label and description on the web settings page (it opens in the Advanced section unless `settings-sections.ts` places it
   elsewhere; an integer whose key ends in `_MS` is edited in minutes, or in seconds when its default is under a minute, and takes a
   `positiveDuration` or `nonNegativeDuration` schema, capped at 2^31 - 1 ms because Node's timers fire at once above it), and
-  a row in the README and `.env.example`.
+  a row in `docs/CONFIGURATION.md` and `.env.example`.
 
 ## Resolution
 
 `IRuntimeSettingsPort` (`RuntimeSettingsService`): `get(key)` and `resolve(key)` (`{ value, source }`, source `saved`,
-`env` or `default`).
+`env` or `default`), and `started(key)`, the value the server started with: a restart setting keeps it until the next
+start, any other reads as `get`.
 
 - A saved value wins, then the environment variable, then the default. A saved value the schema rejects is logged once
   (`setting_invalid`) and skipped. An `envOnly` setting skips the saved values, so one already saved has no effect:
-  the variable, then the default.
+  the variable, then the default. `fallback(key)` resolves without the saved value: what a reset would apply.
 - A variable set to an empty text is a value for a `text` or `secret` (an empty `DISCORD_BOT_TOKEN` keeps the bot off);
   for the other kinds it reads as unset. Booleans read `true`/`false` in any case, integers digits only, choices in
   lower case. A variable that does not parse is logged once with its value, a secret's never, and skipped.
-- `SettingsModule` loads the saved values in the factory of `RuntimeSettingsService`, so a provider built afterwards
-  reads them, and every change replaces them in memory. A change made by another process on the same `DATA_DIR`
+- `RuntimeSettingsModule` loads the saved values when it is built, so a provider built afterwards reads them, and every
+  change replaces them in memory. A change made by another process on the same `DATA_DIR`
   applies here on restart.
 - Read a setting where the value is used, never in a constructor or a field, so a saved change applies to the next
   use: the config services (`QuestionTimeoutConfigService`, `TurnRetryConfigService`, `DelegationLimitsConfigService`,
@@ -62,13 +70,39 @@ Every module that reads a setting imports `SettingsModule`.
   `ConversationRuntimeService` (each idle period), `PreviewSessionsService` (each idle timer), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
   (each new day's file), `RemoteIdentityService` and `DiscordClientService`. Never read `process.env` for a catalog key.
 
+## Restart settings at boot
+
+No saved setting is written into `process.env`. `RuntimeSettingsModule` (`runtime-settings.module.ts`, no imports)
+provides `RuntimeSettingsService` and `IRuntimeSettingsPort` from `loadBootSettings()`: it reads the saved settings straight
+from `DATA_DIR/arc.sqlite` (`readSavedSettings`, read-only better-sqlite3, `{}` while the file or the table is missing, and
+`{}` with `saved_settings_unreadable` logged when the file cannot be read) and calls `markStarted()`. `PathsModule`
+imports it, so `ServerEnvironmentService` (`PORT`, `HOST`, `WEB_ENABLED`, `WEB_STATIC_DIR`) and
+`WorkspaceDirectoryService` (`WORKSPACE_DIR`) read `started(key)` before the database module opens, and `SettingsModule`
+imports and re-exports it with the store, the checks and the changes. `app.module.ts` calls `loadBootSettings()` to decide
+whether `WebModule` loads. `main.ts` only loads the environment file, builds the application and reads the port and host
+from `ServerEnvironmentService`.
+
+- `started(key)` is what the server runs with: `markStarted()` remembers each restart setting's value, `pendingRestart()`
+  lists those whose resolved value differs since. Read a restart setting with `started`, never `get`, so the value in use
+  stays the one the server started with.
+- A child process receives a restart setting only through `IChildEnvironmentPort` (`settings: [...]`, `child-processes`
+  skill), which reads `started`; the agent CLIs' `AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT` travel that way and
+  `CodexAdapter` reads `CODEX_CONFIG` itself. A secret never does.
+- `fallback(key)` reads `process.env` as the environment gave it, since nothing replaces its variables.
+
 ## Changes
 
-- `ChangeSettingsUseCase.execute({ values?, reset? })` checks every key against the catalog and every value against its
+- `ChangeSettingsUseCase.execute({ values?, reset? }, { crossOrigin?, listeningPort? })` checks every key against the catalog and every value against its
   schema, and saves the parsed values (`reset` removes saved values, so the variable or the default applies again) whole
   or not at all; it answers `{ ok: true }` or `{ ok: false, error }` (`Unknown setting: X`, `X: <schema message>`,
   `X cannot be changed and reset at once`, `X can only be set with its environment variable` for an `envOnly` key,
-  whether changed or reset). It logs `[Settings Changed]` with the keys, never the values.
+  whether changed or reset). It then refuses a change that would lock the user out: a change of `WEB_ENABLED`,
+  `DISCORD_ENABLED` or `DISCORD_BOT_TOKEN` that leaves the web interface off and the Discord bot off or without a token,
+  `HOST=127.0.0.1` from a device of the network (`fromNetwork`), `WEB_ALLOWED_ORIGINS` sent from a page whose origin the
+  new list leaves out (`crossOrigin`, the origin of a connection that is not same-origin, compared as `new URL` writes
+  it), a `PORT` another process listens on at `HOST` (other than `listeningPort`), and a `WORKSPACE_DIR` that is
+  relative, a system folder, a folder of ARC itself, or whose nearest existing folder cannot be written; nothing is
+  created (`ISettingChecksPort`: `projectsFolderProblem(path)` and `isPortFree(port)`, `NodeSettingChecksAdapter`). It logs `[Settings Changed]` with the keys, never the values.
 - `ISettingsStorePort` (`SqliteSettingsStoreAdapter`, table `setting`: key, value as JSON, `updated_at`): `load()` and
   `save(values, removed)`, one transaction that resolves to every saved setting.
 - `ISettingsChangeNotifierPort`: `onChange(listener)` returns the unsubscribe function; `notify(keys)` calls each
@@ -85,7 +119,8 @@ Every module that reads a setting imports `SettingsModule`.
 
 ## Environment loading
 
-`loadEnvironment()` (`src/env-config.ts`, used by `AppModule` and `migrate-legacy.ts`) loads the root `.env` with
+`loadEnvironment()` (`src/env-config.ts`, called once by `main.ts` before `AppModule` loads, and by `migrate-legacy.ts`) loads the file `ARC_ENV_FILE`
+names (unset: the root `.env`; empty: none, as the desktop app runs the server) with
 `ConfigModule.forRoot`, expanding `${VAR}` against a copy of `process.env`: `dotenv-expand` writes into the object it
 expands against and treats an empty variable as unset, so expanding against `process.env` itself would let the file
 replace a variable set empty. A variable already in the environment, empty included, wins over the file.
@@ -94,6 +129,7 @@ replace a variable set empty. A variable already in the environment, empty inclu
 
 - `testing/stub-runtime-settings.ts`: `StubRuntimeSettings` gives each setting its default unless the spec passes a value
   (fixed, or a function read on every use), and `set(key, value)`; values read as `saved`.
+- `testing/fake-setting-checks.ts`: `FakeSettingChecks` with `busyPorts` and `folderProblems`.
 - `testing/fake-settings-store.ts`: `FakeSettingsStore` keeps the saved values in memory; `failNextSave` rejects once.
 - A spec that compiles a module importing `SettingsModule` points `DATA_DIR` at a temporary directory with
   `useTemporaryDataDir()` (`test/temporary-data-dir.ts`) and closes the module.
@@ -103,5 +139,6 @@ replace a variable set empty. A variable already in the environment, empty inclu
 - [ ] The key is in `SETTING_SCHEMAS` and `SETTINGS_CATALOG` with its default accepted by its schema.
 - [ ] It is read through `IRuntimeSettingsPort` where it is used; `apply` says `restart` only when it cannot apply live.
 - [ ] A module that holds state built from a setting listens to `ISettingsChangeNotifierPort` and unsubscribes on destroy.
-- [ ] A setting that widens what the server exposes or names a program to run is `envOnly`.
+- [ ] `envOnly` only for a setting that locates the database, the `.env` or a folder the desktop app ships.
+- [ ] A restart setting is read with `started`, and a child process that needs it lists it in `settings` of its environment.
 - [ ] Secrets have `kind: 'secret'` and never reach a log or an event.

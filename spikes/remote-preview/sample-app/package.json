@@ -1,3 +1,0 @@
-{"name":"sample-app","private":true,"type":"module","scripts":{"dev":"vite --port 4150 --host 127.0.0.1","build":"vite build"},
-"dependencies":{"react":"^18.3.1","react-dom":"^18.3.1","react-router-dom":"^6.26.0","@mui/material":"^5.16.0","@emotion/react":"^11.13.0","@emotion/styled":"^11.13.0","lucide-react":"^0.400.0","date-fns":"^3.6.0","zustand":"^4.5.0"},
-"devDependencies":{"vite":"^5.4.0","@vitejs/plugin-react":"^4.3.0"}}

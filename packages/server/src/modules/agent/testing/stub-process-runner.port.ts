@@ -46,8 +46,4 @@ export class StubProcessRunner implements IProcessRunnerPort {
     this.processes.push(process);
     return process.asChildProcess();
   }
-
-  reexec(): void {
-    return undefined;
-  }
 }

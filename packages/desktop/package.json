@@ -1,0 +1,40 @@
+{
+  "name": "@agent-remote-control/desktop",
+  "version": "0.0.3",
+  "private": true,
+  "description": "Electron shell that runs the Agent Remote Control server as a child process and shows the web app in a window.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "pnpm run build:main && rsbuild build",
+    "build:main": "node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "dev": "node scripts/dev.mjs",
+    "package": "node scripts/fetch-toolchain.mjs && node scripts/stage-resources.mjs && node scripts/smoke-server.mjs && pnpm build && electron-builder --publish never",
+    "postinstall": "node scripts/sign-dev-electron.mjs",
+    "store:images": "node store/generator/generate.mjs",
+    "ts": "node ../../node_modules/typescript-native/bin/tsc --noEmit && node ../../node_modules/typescript-native/bin/tsc --noEmit -p src/renderer"
+  },
+  "dependencies": {
+    "@agent-remote-control/protocol": "workspace:*",
+    "electron-updater": "^6.8.11",
+    "i18next": "^27.2.11",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@agent-remote-control/web-app": "workspace:*",
+    "@rsbuild/core": "^2.3.2",
+    "@rsbuild/plugin-react": "^2.1.1",
+    "@rsbuild/plugin-tailwindcss": "^2.0.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-grab": "^0.2.0",
+    "react-router": "^8.5.1",
+    "ws": "^8.23.1"
+  }
+}

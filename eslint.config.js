@@ -14,8 +14,11 @@ export default defineConfig([
     '**/node_modules/',
     'packages/*/dist/',
     'packages/*/dist-p2p/',
+    'packages/*/build/',
+    'packages/*/release/',
     'packages/*/coverage/',
     'packages/server/templates/',
+    'packages/desktop/store/generator/',
     '**/.eslintcache/',
     '**/.tsbuildinfo/',
     'scripts/',
@@ -25,7 +28,7 @@ export default defineConfig([
     settings: {
       'import/resolver': {
         typescript: {
-          project: 'packages/*/tsconfig.json',
+          project: ['packages/*/tsconfig.json', 'packages/desktop/src/renderer/tsconfig.json'],
           conditionNames: ['source', 'types', 'import', 'default'],
         },
       },
@@ -124,7 +127,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/web/**/*.{ts,tsx}'],
+    files: ['packages/{web,web-app}/**/*.{ts,tsx}', 'packages/desktop/src/renderer/**/*.{ts,tsx}'],
     extends: [react.configs.flat.recommended, react.configs.flat['jsx-runtime'], reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     settings: {
       react: { version: 'detect' },
@@ -150,7 +153,35 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/web/src/components/ui/**/*.tsx'],
+    files: ['packages/server/src/**/*.ts'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/testing/**',
+      'packages/server/src/env-config.ts',
+      'packages/server/src/modules/settings/**',
+      'packages/server/src/modules/paths/**',
+      // Read variables that are not settings: the folders of the system and the terminal's colors.
+      'packages/server/src/modules/agent/adapters/node-file-system.adapter.ts',
+      'packages/server/src/modules/way-in/adapters/process-terminal.adapter.ts',
+    ],
+    rules: {
+      'no-restricted-properties': [
+        'error', {
+          object: 'process',
+          property: 'env',
+          message: 'Read a setting through IRuntimeSettingsPort, whose catalog lists every variable the server reads, or a path through the paths module.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/desktop/src/windows/**/*.{js,cjs}'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
+    files: ['packages/web-app/src/components/ui/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

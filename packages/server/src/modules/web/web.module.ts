@@ -6,14 +6,17 @@ import { AgentDefinitionsModule } from '../agent-definitions/agent-definitions.m
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DiscordModule } from '../discord/discord.module.js';
+import { HostSupervisorModule } from '../host-supervisor/host-supervisor.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { OrchestratorModule } from '../orchestrator/orchestrator.module.js';
+import { PathsModule } from '../paths/paths.module.js';
 import { PreviewModule } from '../preview/preview.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { PushModule } from '../push/push.module.js';
 import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
 
 import { CombinedClientTransportAdapter } from './adapters/combined-client-transport.adapter.js';
@@ -26,18 +29,22 @@ import { IConversationStorePort } from './ports/conversation-store.port.js';
 import { IPromptHistoryPort } from './ports/prompt-history.port.js';
 import { ConversationEntryService } from './services/conversation-entry.service.js';
 import { WebAgentAuthService } from './services/web-agent-auth.service.js';
+import { WebAgentAvailabilityService } from './services/web-agent-availability.service.js';
 import { WebAgentQuotaService } from './services/web-agent-quota.service.js';
 import { WebArtifactsService } from './services/web-artifacts.service.js';
 import { WebConnectionRegistryService } from './services/web-connection-registry.service.js';
 import { WebConversationEventsService } from './services/web-conversation-events.service.js';
 import { WebConversationTurnsService } from './services/web-conversation-turns.service.js';
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
+import { WebDraftOwnersService } from './services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
 import { WebPreviewService } from './services/web-preview.service.js';
 import { WebProjectsService } from './services/web-projects.service.js';
 import { WebPushService } from './services/web-push.service.js';
+import { WebRequirementsService } from './services/web-requirements.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
+import { WebSpeechService } from './services/web-speech.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
 import { WebUploadLimitsService } from './services/web-upload-limits.service.js';
 import { WebUploadSessionsService } from './services/web-upload-sessions.service.js';
@@ -46,6 +53,7 @@ import { ApplyConversationSquadUseCase } from './use-cases/apply-conversation-sq
 import { ArchiveConversationUseCase } from './use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from './use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from './use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from './use-cases/discard-draft-conversation.use-case.js';
 import { FinishRestoredQuestionTimeoutUseCase } from './use-cases/finish-restored-question-timeout.use-case.js';
 import { GetConversationHistoryUseCase } from './use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from './use-cases/get-conversation-profiles.use-case.js';
@@ -59,6 +67,7 @@ import { ResumeConversationWorkUseCase } from './use-cases/resume-conversation-w
 import { RetryConversationTurnUseCase } from './use-cases/retry-conversation-turn.use-case.js';
 import { SendConversationMessageUseCase } from './use-cases/send-conversation-message.use-case.js';
 import { SetConversationProfilesUseCase } from './use-cases/set-conversation-profiles.use-case.js';
+import { SweepAbandonedDraftsUseCase } from './use-cases/sweep-abandoned-drafts.use-case.js';
 import { WebStaticModule } from './web-static.module.js';
 
 
@@ -70,13 +79,16 @@ import { WebStaticModule } from './web-static.module.js';
     ArtifactsModule,
     DatabaseModule,
     DiscordModule,
+    HostSupervisorModule,
     LoggingModule,
     OrchestratorModule,
+    PathsModule,
     PushModule,
     PreviewModule,
     ProjectsModule,
     RemoteModule,
     SettingsModule,
+    SpeechToTextModule,
     WebStaticModule,
     WorkspaceModule,
   ],
@@ -92,12 +104,16 @@ import { WebStaticModule } from './web-static.module.js';
     { provide: IPromptHistoryPort, useClass: SqlitePromptHistoryAdapter },
     WebAgentQuotaService,
     WebAgentAuthService,
+    WebAgentAvailabilityService,
+    WebRequirementsService,
     WebArtifactsService,
     WebPreviewService,
     WebProjectsService,
     WebSkillsService,
     WebSquadsService,
     WebSettingsService,
+    WebSpeechService,
+    WebDraftOwnersService,
     WebPushService,
     WebConnectionRegistryService,
     ConversationEntryService,
@@ -109,6 +125,8 @@ import { WebStaticModule } from './web-static.module.js';
     WebUploadSessionsService,
     CreateConversationUseCase,
     ListConversationsUseCase,
+    DiscardDraftConversationUseCase,
+    SweepAbandonedDraftsUseCase,
     ListPendingQuestionsUseCase,
     GetConversationHistoryUseCase,
     ListEarlierConversationEntriesUseCase,

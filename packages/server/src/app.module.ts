@@ -2,22 +2,21 @@ import { Module } from '@nestjs/common';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { loadEnvironment } from './env-config.js';
 import { AgentModule } from './modules/agent/agent.module.js';
 import { AgentDefinitionsModule } from './modules/agent-definitions/agent-definitions.module.js';
 import { DiscordModule } from './modules/discord/discord.module.js';
+import { HostSupervisorModule } from './modules/host-supervisor/host-supervisor.module.js';
 import { LoggingModule } from './modules/logging/logging.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { OrchestratorModule } from './modules/orchestrator/orchestrator.module.js';
-import { ServerEnvironmentService } from './modules/paths/services/server-environment.service.js';
-import { StartupBannerModule } from './modules/startup-banner/startup-banner.module.js';
+import { loadBootSettings } from './modules/settings/utils/boot-settings.util.js';
+import { WayInModule } from './modules/way-in/way-in.module.js';
 import { WebModule } from './modules/web/web.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 
 
 @Module({
   imports: [
-    loadEnvironment(),
     LoggingModule,
     AgentModule,
     OrchestratorModule,
@@ -25,8 +24,9 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
     WorkspaceModule,
     DiscordModule,
     McpModule,
-    StartupBannerModule,
-    ...(new ServerEnvironmentService().webEnabled() ? [WebModule] : []),
+    HostSupervisorModule,
+    WayInModule,
+    ...(loadBootSettings().get('WEB_ENABLED') ? [WebModule] : []),
   ],
   controllers: [AppController],
   providers: [AppService],

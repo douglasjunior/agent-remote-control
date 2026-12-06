@@ -110,11 +110,12 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   preview starts during shutdown whatever the module destroy order: `PreviewSessionsService.start` starts nothing and
   `StartPreviewUseCase` (so `preview.open` and `preview.retry`) refuses with "The server is shutting down."
 - `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
-  group (`detached`), so `SIGTERM` to the negative pid reaches the package manager and the bundler under it, then
-  `SIGKILL` after 5 s. Every signal also goes to the groups its descendants started, read from `ps`: pnpm 12 runs its
-  script in a group of its own, so the bundler would outlive a package manager killed with `SIGKILL`. A `process.once('exit')` handler sends `SIGKILL` to the group when the server dies without
-  running its shutdown hooks. Without process groups (Windows) it signals the child only. A build runs through it too,
-  with `port: 0`, which it ignores.
+  group (`detached`) and registers it with `IChildProcessRegistryPort` (`child-processes` skill), whose `terminate` ends it
+  on `stop`: `SIGTERM` to the negative pid and to every descendant read from `ps` (pnpm 12 runs its script in a group of
+  its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
+  (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,
+  and when the server exits without running its shutdown hooks. A build runs through it too, with `port: 0`, which it
+  ignores.
 
 ## Web channel
 
@@ -247,3 +248,14 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
 - Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),
   at most 16 per connection; at most 64 requests at once, request bodies up to 8 MiB.
 - Every request counts as someone looking (`PreviewSessionsService.touch`), so a preview in use never stops as idle.
+
+## Measured limits of the remote preview
+
+- Over a direct connection a cold load of the bundled mode takes 0.3 s on good Wi-Fi (20 ms, 50 Mbit/s) and 1.3 s on 4G
+  with gzip; the dev mode takes 0.5 s and 7 s with gzip, and 36 s without it on 4G, hence bundled as the default for
+  remote devices. Hot reload takes about 80 ms on good Wi-Fi and 255 ms on 4G.
+- Packet loss and reordering drive the slow cases, not bandwidth, since SCTP takes reordered packets for lost ones.
+- Through the TURN relay (`TURN_MAX_BPS` 256 KiB/s) a dev load takes about 10 s raw, saturates the link and delays every
+  message of the conversation by seconds, so the preview is off over the relay.
+- `RTCDataChannel` messages up to 262 144 bytes work in Chromium and WebKit; a transfer paced only by `bufferedAmount`
+  raises the ping of the shared connection from under 1 ms to about 25 ms, which the application window keeps small.

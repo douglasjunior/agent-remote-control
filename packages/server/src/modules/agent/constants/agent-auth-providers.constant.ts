@@ -1,5 +1,6 @@
-import { CURSOR_BINARIES } from '../adapters/cursor.adapter.js';
 import type { AgentAuthStatus } from '../models/agent-auth.model.js';
+
+import { CURSOR_BINARIES } from './agent-clis.constant.js';
 
 
 export type AgentStatusParse = {

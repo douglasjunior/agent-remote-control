@@ -101,13 +101,13 @@ describe('SqliteSquadStoreAdapter', () => {
   it('should refuse a name another squad has in any letter case, and keep its own name', async () => {
     const squad = await saved();
 
-    await expect(store.save(draft({ name: 'BACKEND TEAM' }))).resolves.toEqual({ ok: false, reason: 'name-taken' });
+    await expect(store.save(draft({ name: 'BACKEND TEAM' }))).resolves.toMatchObject({ ok: false, reason: 'name-taken' });
     await expect(store.save(draft({ id: squad.id, name: 'backend team' }))).resolves.toMatchObject({ ok: true });
     expect(await store.list()).toHaveLength(1);
   });
 
   it('should refuse to replace a squad that does not exist', async () => {
-    await expect(store.save(draft({ id: 'missing' }))).resolves.toEqual({ ok: false, reason: 'not-found' });
+    await expect(store.save(draft({ id: 'missing' }))).resolves.toMatchObject({ ok: false, reason: 'not-found' });
     await expect(store.list()).resolves.toEqual([]);
   });
 
@@ -165,7 +165,7 @@ describe('SqliteSquadStoreAdapter', () => {
       const otherStore = storeOver(other);
       await otherStore.save(draft({ isDefault: true }));
 
-      await expect(store.save(draft())).resolves.toEqual({ ok: false, reason: 'name-taken' });
+      await expect(store.save(draft())).resolves.toMatchObject({ ok: false, reason: 'name-taken' });
       const mine = await saved({ name: 'Mine', isDefault: true });
 
       await expect(otherStore.findDefault()).resolves.toEqual(mine);

@@ -3,8 +3,8 @@ import type { ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
 import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 import {
@@ -41,12 +41,12 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   readonly agentName = 'claude';
 
   constructor(
-    @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   override async getQuota(): Promise<AgentQuota | undefined> {
@@ -170,11 +170,7 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(process.execPath, [this.resolveAgentEntry()], {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildClaudeEnv(cwd),
-    });
+    return this.processRunner.spawn(process.execPath, [this.resolveAgentEntry()], this.agentSpawnOptions(cwd, this.claudeVariables()));
   }
 
   protected override sessionConfigPresets(): readonly SessionConfigPreset[] {
@@ -186,18 +182,16 @@ export class ClaudeCodeAdapter extends AbstractAcpAdapter {
   }
 
   /**
-   * `CLAUDE_CODE_EXECUTABLE` is how the Claude Agent SDK runs the user's `claude` from `PATH`
-   * instead of the binary bundled with the SDK.
+   * `CLAUDE_CODE_EXECUTABLE` makes the Claude Agent SDK run the user's `claude`. One inherited from the server's
+   * environment is replaced, since a Claude Code session that started the server exports its own. Without a CLI the
+   * agent does not start, because the SDK would run the binary of its own dependencies, which the desktop app does
+   * not ship.
    */
-  private buildClaudeEnv(cwd: string): NodeJS.ProcessEnv {
-    const env = this.buildAgentEnv(cwd);
-    env.SLASH_COMMAND_TOOL_CHAR_BUDGET = SKILL_LISTING_CHAR_BUDGET;
-    env.CLAUDE_CODE_ARTIFACT = ARTIFACT_ENABLED;
-    delete env.CLAUDE_CODE_EXECUTABLE;
-    const claudePath = this.fileSystem.resolveInPath('claude');
-    if (claudePath) {
-      env.CLAUDE_CODE_EXECUTABLE = claudePath;
-    }
-    return env;
+  private claudeVariables(): NodeJS.ProcessEnv {
+    return {
+      SLASH_COMMAND_TOOL_CHAR_BUDGET: SKILL_LISTING_CHAR_BUDGET,
+      CLAUDE_CODE_ARTIFACT: ARTIFACT_ENABLED,
+      CLAUDE_CODE_EXECUTABLE: this.requireCli(),
+    };
   }
 }

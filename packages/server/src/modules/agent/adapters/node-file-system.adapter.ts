@@ -1,9 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   accessSync,
+  closeSync,
   constants,
   existsSync,
+  openSync,
   readdirSync,
+  readFileSync,
+  readSync,
   statSync,
   watch,
 } from 'node:fs';
@@ -118,6 +122,34 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
         this.logger.debug(`read_text_failed: ${filePath}`);
       }
       return null;
+    }
+  }
+
+  readTextSync(filePath: string): string | null {
+    try {
+      return readFileSync(filePath, 'utf-8');
+    } catch (error) {
+      if (!this.isNotFoundError(error)) {
+        this.logger.debug(`read_text_sync_failed: ${filePath}`);
+      }
+      return null;
+    }
+  }
+
+  readFileStart(filePath: string, bytes: number): Uint8Array {
+    try {
+      const descriptor = openSync(filePath, 'r');
+      try {
+        const buffer = Buffer.alloc(bytes);
+        return buffer.subarray(0, readSync(descriptor, buffer, 0, bytes, 0));
+      } finally {
+        closeSync(descriptor);
+      }
+    } catch (error) {
+      if (!this.isNotFoundError(error)) {
+        this.logger.debug(`read_file_start_failed: ${filePath}`);
+      }
+      return new Uint8Array();
     }
   }
 

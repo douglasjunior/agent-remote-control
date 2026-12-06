@@ -1,4 +1,6 @@
 import { BYTES_PER_MB, UPLOAD_CHUNK_BYTES } from '@agent-remote-control/protocol/limits';
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { type MessageCode, reasonOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 import { basename } from 'node:path/posix';
 
@@ -11,6 +13,9 @@ import { WebUploadLimitsService } from './web-upload-limits.service.js';
 
 export const UPLOAD_IDLE_TIMEOUT_MS = 60_000;
 export const MAX_CONCURRENT_UPLOADS = 5;
+
+/** Why an upload failed: in English, with the code and parameters of the text when the server wrote it. */
+type UploadFailure = { readonly reason: string } & CodedFields<MessageCode>;
 
 type Upload = {
   readonly connection: IClientConnection;
@@ -43,16 +48,16 @@ export class WebUploadSessionsService {
   ): Promise<void> {
     const key = this.key(connection.id, command.uploadId);
     if (this.uploads.has(key)) {
-      this.fail(connection, command.uploadId, 'Upload id already in use');
+      this.fail(connection, command.uploadId, reasonOf('upload.idInUse'));
       return;
     }
     const maxMegabytes = this.limits.maxMegabytes;
     if (command.size > maxMegabytes * BYTES_PER_MB) {
-      this.fail(connection, command.uploadId, `File is larger than ${maxMegabytes} MB`);
+      this.fail(connection, command.uploadId, reasonOf('upload.tooLarge', { max: maxMegabytes }));
       return;
     }
     if (this.countOf(connection.id) >= MAX_CONCURRENT_UPLOADS) {
-      this.fail(connection, command.uploadId, 'Too many uploads in progress');
+      this.fail(connection, command.uploadId, reasonOf('upload.tooMany'));
       return;
     }
     const upload: Upload = {
@@ -72,10 +77,10 @@ export class WebUploadSessionsService {
     return this.enqueue(connection, command.uploadId, async (upload) => {
       const bytes = Buffer.from(command.dataBase64, 'base64');
       if (command.index !== upload.nextIndex) {
-        return this.discard(connection, command.uploadId, 'Chunk out of order');
+        return this.discard(connection, command.uploadId, reasonOf('upload.outOfOrder'));
       }
       if (bytes.length > UPLOAD_CHUNK_BYTES || upload.received + bytes.length > upload.size) {
-        return this.discard(connection, command.uploadId, 'Chunk exceeds the announced size');
+        return this.discard(connection, command.uploadId, reasonOf('upload.chunkTooLarge'));
       }
       upload.nextIndex += 1;
       upload.received += bytes.length;
@@ -88,7 +93,7 @@ export class WebUploadSessionsService {
   finish(connection: IClientConnection, uploadId: string): Promise<void> {
     return this.enqueue(connection, uploadId, async (upload) => {
       if (upload.received !== upload.size) {
-        return this.discard(connection, uploadId, 'File is incomplete');
+        return this.discard(connection, uploadId, reasonOf('upload.incomplete'));
       }
       clearTimeout(upload.idleTimer);
       this.uploads.delete(this.key(connection.id, uploadId));
@@ -110,16 +115,16 @@ export class WebUploadSessionsService {
   private async enqueue(connection: IClientConnection, uploadId: string, step: (upload: Upload) => Promise<void>): Promise<void> {
     const upload = this.uploads.get(this.key(connection.id, uploadId));
     if (!upload) {
-      this.fail(connection, uploadId, 'Unknown upload');
+      this.fail(connection, uploadId, reasonOf('upload.unknown'));
       return;
     }
     upload.queue = upload.queue.then(() => step(upload)).catch(async (error: unknown) => {
-      await this.discard(connection, uploadId, error instanceof Error ? error.message : 'Upload failed');
+      await this.discard(connection, uploadId, error instanceof Error ? { reason: error.message } : reasonOf('upload.failed'));
     });
     await upload.queue;
   }
 
-  private async discard(connection: IClientConnection, uploadId: string, reason: string): Promise<void> {
+  private async discard(connection: IClientConnection, uploadId: string, reason: UploadFailure): Promise<void> {
     await this.release(this.key(connection.id, uploadId));
     this.fail(connection, uploadId, reason);
   }
@@ -143,7 +148,7 @@ export class WebUploadSessionsService {
     const timer = setTimeout(() => {
       const upload = this.uploads.get(key);
       if (upload) {
-        void this.release(key).then(() => this.fail(upload.connection, uploadId, 'Upload timed out'));
+        void this.release(key).then(() => this.fail(upload.connection, uploadId, reasonOf('upload.timedOut')));
       }
     }, UPLOAD_IDLE_TIMEOUT_MS);
     timer.unref();
@@ -158,7 +163,7 @@ export class WebUploadSessionsService {
     return `${connectionId}:${uploadId}`;
   }
 
-  private fail(connection: IClientConnection, uploadId: string, reason: string): void {
-    connection.send({ type: 'upload.failed', uploadId, reason });
+  private fail(connection: IClientConnection, uploadId: string, failure: UploadFailure): void {
+    connection.send({ type: 'upload.failed', uploadId, ...failure });
   }
 }

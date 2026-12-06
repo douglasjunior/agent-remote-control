@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
 import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
@@ -57,7 +59,7 @@ class RecordingCommands implements IWorkspaceCommandPort {
   /** Git commands, by their first arguments, that fail instead of running. */
   failing: string[] = [];
   onRun?: (cwd: string, command: string, args: readonly string[]) => WorkspaceCommandResult | undefined;
-  private readonly real = new NodeWorkspaceCommandAdapter();
+  private readonly real = new NodeWorkspaceCommandAdapter(new StubChildEnvironment(process.env), new StubChildProcessRegistry());
 
   async run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
     const intercepted = this.onRun?.(cwd, command, args);

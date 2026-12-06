@@ -1,0 +1,91 @@
+{
+  "panel": {
+    "title": "Preview"
+  },
+  "notices": {
+    "direct": "Preview needs a direct connection. This one goes through a relay, which would slow the conversation down.",
+    "mixedContent": "Preview over this connection needs the page to be opened over http, or a direct remote connection.",
+    "notSetUp": "Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_ORIGIN.",
+    "hostFailed": "Could not ask this server whether it shows previews.",
+    "noApp": "No app yet"
+  },
+  "targetSelect": {
+    "yourApp": "Your app",
+    "changesInProgress": "Changes in progress",
+    "label": "Preview project",
+    "placeholder": "Select project"
+  },
+  "failure": {
+    "title": "The app couldn't start.",
+    "setupFailed": "Installing what the app needs failed.",
+    "setupLog": "Installation log",
+    "startFailed": "Starting the app failed.",
+    "startLog": "Start log",
+    "buildFailed": "Building the app failed.",
+    "buildLog": "Build log",
+    "showLog": "Show the log",
+    "logCut": "The beginning of the log was cut.",
+    "requestFix": "Request a fix",
+    "copyLog": "Copy the log",
+    "copyFailed": "Could not copy. Select the log and copy it by hand."
+  },
+  "refusal": {
+    "title": "The preview can't be shown right now."
+  },
+  "body": {
+    "checking": "Checking the preview…",
+    "notConfigured": "This app isn't ready to preview yet. The button below asks in the chat to set up the preview.",
+    "askSetUp": "Ask to set up the preview",
+    "startingPreview": "Starting the preview…",
+    "installingDependencies": "Installing dependencies…",
+    "buildingProject": "Building the project…",
+    "startingDevServer": "Starting the dev server…"
+  },
+  "frame": {
+    "previewOf": "Preview of {{label}}"
+  },
+  "proxy": {
+    "reload": "Reload preview",
+    "openInNewTab": "Open preview in a new tab",
+    "loading": "Loading preview…"
+  },
+  "tunnel": {
+    "connecting": "Connecting to the host…",
+    "relay": "Preview relay",
+    "loading": "Loading the preview…",
+    "liveReload": "Live reload",
+    "refresh": "Refresh preview",
+    "checkingServer": "Checking the server…",
+    "closed": "The preview connection closed.",
+    "failed": "The preview failed."
+  },
+  "newProject": {
+    "button": "New project",
+    "title": "New project",
+    "description": "Start from a template. The project appears in your workspace like any other.",
+    "template": "Template",
+    "templates": {
+      "webApp": {
+        "label": "Web app",
+        "description": "A React site with pages, routes, Tailwind CSS and ready-made components. It installs its dependencies, so it takes a minute."
+      }
+    },
+    "name": "Name",
+    "namePlaceholder": "My shop",
+    "creating": "Creating…",
+    "create": "Create project",
+    "ready": "Project \"{{project}}\" is ready",
+    "setupFailed": "Project \"{{project}}\" was created, but installing its dependencies failed"
+  },
+  "push": {
+    "unsupported": "This browser cannot show push notifications. On an iPhone or iPad, add the app to the Home Screen and open it from there.",
+    "blocked": "The browser blocks notifications for this site. Allow them in the site settings, then try again.",
+    "hostOff": "This host does not send push notifications. Turn on \"Push notifications\" below.",
+    "title": "Notifications on this device",
+    "description": "Get a notification when an agent asks you a question or the agents finish, even with this page closed.",
+    "enable": "Notify me on this device",
+    "disable": "Stop notifying this device",
+    "hostDidNotAnswer": "The host did not answer",
+    "incompleteSubscription": "The browser gave an incomplete subscription"
+  }
+}

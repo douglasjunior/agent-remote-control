@@ -22,10 +22,23 @@ const healthUrl = `http://localhost:${port}/health`;
 const children = new Set();
 let shuttingDown = false;
 
+/**
+ * The pnpm that runs this script, from `npm_execpath`. A bare `pnpm` fails on Windows, where the command on the PATH is
+ * a `.cmd` shim that `spawn` only runs through a shell.
+ */
+function pnpmCommand(args) {
+  const execPath = process.env.npm_execpath;
+  if (execPath && /\.[cm]?js$/.test(execPath)) return { command: process.execPath, args: [execPath, ...args] };
+  if (execPath && /\.exe$/i.test(execPath)) return { command: execPath, args };
+  return { command: 'pnpm', args, shell: process.platform === 'win32' };
+}
+
 function start(name, args, { longRunning = true } = {}) {
-  const child = spawn('pnpm', args, {
+  const pnpm = pnpmCommand(args);
+  const child = spawn(pnpm.command, pnpm.args, {
     stdio: ['inherit', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
+    shell: pnpm.shell ?? false,
   });
   children.add(child);
   for (const stream of [child.stdout, child.stderr]) {

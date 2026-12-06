@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "customConditions": ["source"],
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "paths": { "@/*": ["./src/*"] },
+    "emitDecoratorMetadata": false,
+    "experimentalDecorators": false,
+    "types": ["@rsbuild/core/types", "@rstest/core/globals", "@testing-library/jest-dom"]
+  },
+  "include": ["src", "rsbuild.config.ts", "rstest.config.ts"]
+}

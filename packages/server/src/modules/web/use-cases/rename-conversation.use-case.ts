@@ -13,6 +13,6 @@ export class RenameConversationUseCase {
   ) {}
 
   async execute(conversationId: string, title: string): Promise<void> {
-    this.events.publishConversation(await this.store.rename(conversationId, title));
+    await this.events.publishConversation(await this.store.rename(conversationId, title));
   }
 }

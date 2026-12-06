@@ -5,10 +5,11 @@
 `AgentAuthProvider` (`components/auth/`) wraps the app inside `AppLayout`: it owns the login state and the toasts and offers
 them through `useAgentAuth()` (the `useAgentAuthStatus` view plus `needsLogin`, true while an agent is `unauthenticated`).
 
-- The Agents section of the settings hub starts with `AgentLogins`, a "Logins" block: one row per agent with the name,
-  account detail, a "Logged in", "Not logged in" or "Unknown" badge and an "Authenticate" or "Re-authenticate" button, and
-  under it the `AgentLoginCard` of a login in progress (see [settings-hub.md](settings-hub.md)). It says "Checking the
-  agents…" until the first answer and "No agent supports login here." for an empty one.
+- `AgentLogins({ agentId })` is the sign-in of one installed agent: the account detail, a "Logged in", "Not logged in" or
+  "Unknown" badge and an "Authenticate" or "Re-authenticate" button, and under it the `AgentLoginCard` of a login in
+  progress. It says "Checking the login…" until the first `auth.status`, and shows nothing for an agent with no CLI
+  login. `AgentAvailability` puts it in the row of each installed agent (see Availability below and
+  [settings-hub.md](settings-hub.md)).
 - The header has no logins control. The settings gear (named "Settings, agent login needed" meanwhile) carries a red dot
   while `needsLogin`.
 
@@ -30,3 +31,30 @@ them through `useAgentAuth()` (the `useAgentAuthStatus` view plus `needsLogin`, 
 - A completed login shows an auto-dismissing success toast.
 - Every toast action goes through `keepToast`, which prevents the click's default: sonner removes a toast 200 ms after an action click otherwise, and the login state, not the click, decides what the toast shows next.
 - The code the browser shows is typed in the `AgentLoginCard` of the Agents section, not in the toast: an input inside a toast that cannot be dismissed loses focus on every toast update. For the same reason a toast carries a single action button (sonner ignores `cancel` on a toast that is not dismissible), so Cancel on the code toast is a button in its description.
+
+## Availability
+
+The app installs no agent CLI. `useAgentAvailability()` (`components/auth/`) returns `agents` (`null` until the first
+`agents.availability`) and `checkAgain()` (`agents.availability { refresh: true }`); it asks when its component mounts
+(the Agents section opens, or the wizard shows the step) and when the connection opens, and holds the answer in the
+component, not in a provider.
+
+`AgentAvailability` shows one row per agent: its name and an "Installed" or "Not installed" badge. A missing agent has
+"How to install", a link to `instructionsUrl` (`target="_blank"`, `rel="noopener noreferrer"`; the desktop app's
+navigation guard sends it to the browser), and "Check again". An installed agent has `<AgentLogins agentId />` in its
+row, with no instructions.
+
+## First run
+
+`FirstRun` (`components/first-run/`, rendered by `AppLayout`) is a wizard dialog that opens once, when the first
+`auth.status` has no `authenticated` agent and `localStorage` `arc.firstRunDismissed` is not `true`. It stays open when an
+agent signs in meanwhile. "Skip setup", "Done", the close button and "Create a project" set the flag.
+
+| Step | Content |
+|---|---|
+| 1 Requirements | `useRequirements`: `requirements.get` when the step shows, git as OK or missing with the server's `hint`, "Install the Command Line Tools" when the report lists `xcode-clt` (`requirements.install`, then "Finish the installer window…"), "Check again" (`refresh`) |
+| 2 Agent | `AgentAvailability`, the same rows as Settings › Agents (install state, instructions, "Check again", sign-in) |
+| 3 Phone | `PhoneStep`: with no remote link, a field for `REMOTE_URL`, filled with the address the server uses (`settings.get`), that saves it with `REMOTE_ENABLED` through `settings.set`; with a link, `RemotePairing` |
+| 4 First project | "Create a project" closes the wizard and opens `NewProjectDialog` |
+
+`renderApp(path, { firstRun: true })` leaves the wizard enabled; specs otherwise start with it dismissed.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
-import { PromptCancelledError } from '../../agent/ports/agent.port.js';
+import { AgentAuthRequiredError, AgentCliMissingError, PromptCancelledError } from '../../agent/ports/agent.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { RetryBudget } from '../models/retry-budget.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
@@ -72,6 +72,18 @@ describe('RetryCeoRoundUseCase', () => {
   const scheduledWaits = () => events.flatMap(event => (event.kind === 'scheduled' ? [[event.prompt.attempt, event.prompt.timeout.durationMs]] : []));
 
   describe('execute', () => {
+    it.each([
+      ['an agent CLI that is not installed', new AgentCliMissingError('Codex')],
+      ['an agent CLI that needs a login', new AgentAuthRequiredError('codex', 'Login required')],
+    ])('should throw %s at once, without showing a retry', async (_name, error) => {
+      const { run } = attemptsThat(error);
+
+      await expect(useCase.execute(request, run, prepareMessage)).rejects.toBe(error);
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([]);
+    });
+
     it('should return the result of the first attempt without telling the channel anything', async () => {
       const { run } = attemptsThat();
 
@@ -99,7 +111,7 @@ describe('RetryCeoRoundUseCase', () => {
       await rs.advanceTimersByTimeAsync(15 * SECOND);
 
       await expect(result).resolves.toBe('done');
-      expect(notes).toEqual([undefined, { errorMessage: 'Service unavailable' }]);
+      expect(notes).toMatchObject([undefined, { errorMessage: 'Service unavailable' }]);
       expect(events.at(-1)).toEqual({ kind: 'ended', reason: 'elapsed' });
     });
 
@@ -124,7 +136,7 @@ describe('RetryCeoRoundUseCase', () => {
 
       await expect(result).resolves.toBe('done');
       expect(prepared).toEqual([{ text: 'I logged in again.', attachments: [] }]);
-      expect(notes[1]).toEqual({ errorMessage: 'Token expired', userMessage: 'prepared: I logged in again.' });
+      expect(notes[1]).toMatchObject({ errorMessage: 'Token expired', userMessage: 'prepared: I logged in again.' });
       expect(events.at(-1)).toEqual({ kind: 'ended', reason: 'requested' });
     });
 
@@ -136,7 +148,7 @@ describe('RetryCeoRoundUseCase', () => {
       turnRetry.retryNow('conv-1', { text: '', attachments: [{ name: 'a.txt', path: '/a.txt', contentType: 'text/plain', size: 1 }] });
 
       await expect(result).resolves.toBe('done');
-      expect(notes[1]).toEqual({ errorMessage: 'Token expired' });
+      expect(notes[1]).toMatchObject({ errorMessage: 'Token expired' });
     });
 
     it('should throw the error as it came when the user ends the retries', async () => {
@@ -241,7 +253,7 @@ describe('RetryCeoRoundUseCase', () => {
       await rs.advanceTimersByTimeAsync(0);
       turnRetry.retryNow('conv-1', { text: 'Use another role.' });
 
-      await expect(result).resolves.toEqual({ errorMessage: 'Invalid CEO response: bad tag', userMessage: 'prepared: Use another role.' });
+      await expect(result).resolves.toMatchObject({ errorMessage: 'Invalid CEO response: bad tag', userMessage: 'prepared: Use another role.' });
       expect(drafts).toEqual(['']);
       expect(events[0]).toMatchObject({ kind: 'scheduled', prompt: { errorMessage: 'Invalid CEO response: bad tag', attempt: 1 } });
     });
@@ -250,7 +262,7 @@ describe('RetryCeoRoundUseCase', () => {
       const result = useCase.pause(request, 'bad', new RetryBudget(), prepareMessage);
       await rs.advanceTimersByTimeAsync(15 * SECOND);
 
-      await expect(result).resolves.toEqual({ errorMessage: 'bad' });
+      await expect(result).resolves.toMatchObject({ errorMessage: 'bad' });
       expect(prepared).toEqual([]);
     });
 

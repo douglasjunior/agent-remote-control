@@ -46,7 +46,7 @@ describe('StopArtifactWorkUseCase', () => {
       conversationId: CONVERSATION,
       initial: [buildArtifact({ id: 'T-1', status: 'in_progress' })],
     }));
-    runtime = new ConversationRuntimeService(new StubAgentPortFactory(() => new StubAgentPort()), new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
+    runtime = new ConversationRuntimeService(new StubAgentPortFactory(() => new StubAgentPort()), new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     stops = [];
     useCase = new StopArtifactWorkUseCase(artifacts, runtime);
     useCase.onModuleInit();

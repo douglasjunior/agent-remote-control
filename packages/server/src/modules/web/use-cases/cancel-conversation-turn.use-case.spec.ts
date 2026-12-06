@@ -22,6 +22,6 @@ describe('CancelConversationTurnUseCase', () => {
 
     await new CancelConversationTurnUseCase(agentTurn, events, new ConversationEntryService()).execute('web-1');
 
-    expect(store.histories.get('web-1')).toEqual([expect.objectContaining({ type: 'notice', text: 'There is no running task to cancel.' })]);
+    expect(store.histories.get('web-1')).toMatchObject([expect.objectContaining({ type: 'notice', text: 'There is no running task to cancel.' })]);
   });
 });

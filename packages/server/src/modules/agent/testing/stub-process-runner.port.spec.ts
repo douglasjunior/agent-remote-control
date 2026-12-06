@@ -16,8 +16,4 @@ describe('StubProcessRunner', () => {
   it('should exit an interactive command with code 0', async () => {
     await expect(new StubProcessRunner().runInteractive()).resolves.toBe(0);
   });
-
-  it('should do nothing when the process is re-executed', () => {
-    expect(() => new StubProcessRunner().reexec()).not.toThrow();
-  });
 });

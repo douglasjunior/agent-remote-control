@@ -85,6 +85,8 @@ function historyRows(conversationId: string, artifactId: string, event: Artifact
       actorChannel: actor.kind === 'user' ? actor.channel : null,
       kind: event.kind,
       summary: event.summary,
+      summaryCode: event.code ?? null,
+      summaryParams: event.params ? JSON.stringify(event.params) : null,
       text: event.text ?? null,
     },
     changes: (event.changes ?? []).map((change, index) => ({

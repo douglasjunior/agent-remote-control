@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -11,7 +12,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 
@@ -19,17 +20,9 @@ import { ClaudeCodeAdapter } from './claude-code.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binaryPath: string | null = null): StubFileSystem {
-  const fileSystem = new StubFileSystem();
-  if (binaryPath) {
-    fileSystem.addBinary('claude', binaryPath);
-  }
-  return fileSystem;
-}
-
-function buildAdapter(fileSystem: StubFileSystem = fileSystemStub()) {
+function buildAdapter(resolver: StubAgentCliResolver = new StubAgentCliResolver({ claude: '/usr/local/bin/claude' })) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new ClaudeCodeAdapter(fileSystem, runner), spawn, runner };
+  return { adapter: new ClaudeCodeAdapter(resolver, runner), spawn, runner };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -37,7 +30,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as { cwd?: string; env?: NodeJS.ProcessEnv },
+    options: options as ProcessSpawnOptions,
   };
 }
 
@@ -98,17 +91,6 @@ describe('ClaudeCodeAdapter', () => {
 
       const { options } = spawnCall(spawn);
       expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
-      expect(options.env?.PWD).toBe(tmpdir());
-    });
-
-    it('should withhold host credentials from the agent', async () => {
-      process.env.DISCORD_BOT_TOKEN = 'bot-token';
-      const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.DISCORD_BOT_TOKEN).toBeUndefined();
-      delete process.env.DISCORD_BOT_TOKEN;
     });
   });
 
@@ -143,30 +125,31 @@ describe('ClaudeCodeAdapter', () => {
   });
 
   describe('Claude Code executable', () => {
-    it('should point the agent at the claude CLI found in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/claude'));
+    it('should point the agent at the claude CLI the resolver found', async () => {
+      const { adapter, spawn } = buildAdapter(new StubAgentCliResolver({ claude: 'C:\\Users\\me\\.local\\bin\\claude.exe' }));
+
+      await adapter.connect();
+
+      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('C:\\Users\\me\\.local\\bin\\claude.exe');
+    });
+
+    it('should drop an executable inherited from the server environment, which a Claude Code session exports', async () => {
+      process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
+      const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/usr/local/bin/claude');
     });
 
-    it('should prefer the claude CLI in PATH over an executable inherited from the environment', async () => {
+    it('should not start the agent, whose SDK would run its bundled binary, when claude is not installed', async () => {
       process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/claude'));
+      const { adapter, spawn } = buildAdapter(new StubAgentCliResolver());
 
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBe('/usr/local/bin/claude');
-    });
-
-    it('should let the agent use its bundled binary when claude is not in PATH', async () => {
-      process.env.CLAUDE_CODE_EXECUTABLE = '/custom/bin/claude';
-      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CLAUDE_CODE_EXECUTABLE).toBeUndefined();
+      await expect(adapter.connect()).rejects.toThrow(
+        'Claude Code is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
   });
 

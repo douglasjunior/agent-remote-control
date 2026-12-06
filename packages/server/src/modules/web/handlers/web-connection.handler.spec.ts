@@ -5,33 +5,47 @@ import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
+import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
+import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
+import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-availability.use-case.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
+import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
 import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
+import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
+import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';
+import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
 import { WebAgentAuthService } from '../services/web-agent-auth.service.js';
+import { WebAgentAvailabilityService } from '../services/web-agent-availability.service.js';
 import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
+import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
+import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
 import { configuredSettings } from '../testing/configured-settings.js';
@@ -44,6 +58,7 @@ import { ApplyConversationSquadUseCase } from '../use-cases/apply-conversation-s
 import { ArchiveConversationUseCase } from '../use-cases/archive-conversation.use-case.js';
 import { CancelConversationTurnUseCase } from '../use-cases/cancel-conversation-turn.use-case.js';
 import { CreateConversationUseCase } from '../use-cases/create-conversation.use-case.js';
+import { DiscardDraftConversationUseCase } from '../use-cases/discard-draft-conversation.use-case.js';
 import { GetConversationHistoryUseCase } from '../use-cases/get-conversation-history.use-case.js';
 import { GetConversationProfilesUseCase } from '../use-cases/get-conversation-profiles.use-case.js';
 import { ListAgentOptionsUseCase } from '../use-cases/list-agent-options.use-case.js';
@@ -62,6 +77,16 @@ import { AUTH_FAILED_CLOSE_CODE, AUTH_TIMEOUT_MS, WebConnectionHandler } from '.
 
 const OBSERVER_ONLY = 1;
 const OBSERVER_AND_CLIENT = 2;
+const SPEECH_STATUS = {
+  type: 'speech.status',
+  setup: { state: 'ready' },
+  model: 'small',
+  models: expect.arrayContaining([{ name: 'small', bytes: expect.any(Number), recommended: expect.any(Boolean) }]),
+  device: null,
+  unusableGpu: null,
+  cuda: { state: 'unavailable', bytes: 0 },
+  platform: process.platform,
+};
 const UPLOAD_LIMITS = { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 };
 
 describe('WebConnectionHandler', () => {
@@ -75,6 +100,7 @@ describe('WebConnectionHandler', () => {
   let settings: ReturnType<typeof createWebSettings>;
   let remoteDir: string;
   let push: ReturnType<typeof createWebPush>;
+  let speechSetup: StubSpeechSetup;
 
   beforeEach(() => {
     rs.useFakeTimers();
@@ -87,11 +113,15 @@ describe('WebConnectionHandler', () => {
     const getProfiles = new GetConversationProfilesUseCase(configuration);
     const conversationUploads = new WebConversationUploadsService(workspace, uploads);
     agentAuth = new StubAgentAuthPort();
+    const webAgentAuth = new WebAgentAuthService(agentAuth, harness.registry);
+    const agentFactory = new StubAgentPortFactory();
+    agentFactory.agents = [{ agentId: 'claude', displayName: 'Claude Code' }];
+    agentFactory.unavailableAgentIds.add('claude');
     settings = createWebSettings(configuration, harness.registry);
     push = createWebPush();
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
-    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake());
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     const remoteIdentity = new RemoteIdentityService(
       dataDirectoryAt(remoteDir),
       createNodeLockedFiles(),
@@ -118,6 +148,8 @@ describe('WebConnectionHandler', () => {
       projectNotifier,
     );
     webProjects.onModuleInit();
+    speechSetup = new StubSpeechSetup();
+    const webSpeech = new WebSpeechService(speechSetup, new SpeechCatalogService(), speechDevicesOf().devices, settings.runtime, settings.service, harness.registry);
     handler = new WebConnectionHandler(
       transport,
       store,
@@ -125,7 +157,7 @@ describe('WebConnectionHandler', () => {
       harness.registry,
       events,
       new ListConversationsUseCase(store),
-      new CreateConversationUseCase(store),
+      new CreateConversationUseCase(store, harness.draftOwners),
       new GetConversationHistoryUseCase(store, events, questions, agentTurn, new ConversationEntryService()),
       new ListEarlierConversationEntriesUseCase(store, events),
       sendMessage,
@@ -141,7 +173,7 @@ describe('WebConnectionHandler', () => {
       new WebUploadSessionsService(uploads, settings.uploadLimits),
       settings.uploadLimits,
       new WebAgentQuotaService(agentTurn),
-      new WebAgentAuthService(agentAuth, harness.registry),
+      webAgentAuth,
       logContext,
       new WebArtifactsService(createArtifactsService({ conversationId: 'web-1' }).service, store, harness.registry, new TaskFlowService(new StubTaskFoldersPort())),
       workspace,
@@ -156,6 +188,14 @@ describe('WebConnectionHandler', () => {
       push.service,
       webProjects,
       previews,
+      new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
+      new WebRequirementsService(
+        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath()),
+        new InstallRequirementUseCase(new StubProcessRunner()),
+      ),
+      webSpeech,
+      new DiscardDraftConversationUseCase(store, uploads, harness.draftOwners),
+      harness.draftOwners,
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -171,7 +211,7 @@ describe('WebConnectionHandler', () => {
   it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
     connection.receive({ type: 'auth', token: 'secret' });
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS]);
     expect(harness.registry.size).toBe(OBSERVER_AND_CLIENT);
   });
 
@@ -180,7 +220,7 @@ describe('WebConnectionHandler', () => {
     connection.receive({ type: 'ping' });
     await rs.advanceTimersByTimeAsync(0);
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, { type: 'pong' }]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS, { type: 'pong' }]);
   });
 
   it('should not close an authenticated connection when the timeout elapses', () => {
@@ -231,7 +271,7 @@ describe('WebConnectionHandler', () => {
     connection.receive({ type: 'auth', token: 'secret' });
     connection.receive({ type: 'nope' });
 
-    expect(connection.sent[2]).toEqual({ type: 'error', message: 'Invalid command' });
+    expect(connection.sent[3]).toMatchObject({ type: 'error', message: 'Invalid command' });
     expect(connection.closedWith).toBeUndefined();
   });
 
@@ -241,19 +281,19 @@ describe('WebConnectionHandler', () => {
         await rs.advanceTimersByTimeAsync(0);
       }
     };
-    const sent = () => connection.sent.slice(2);
+    const sent = () => connection.sent.slice(3);
 
     beforeEach(() => {
       connection.receive({ type: 'auth', token: 'secret' });
     });
 
     it('should answer questions.pending with the questions waiting in every conversation', async () => {
-      harness.store.seed('web-1');
+      harness.store.seed('web-1', 'New conversation', true);
       await harness.events.publishEntry('web-1', {
         id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
         text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
       });
-      connection.sent.length = 2;
+      connection.sent.length = 3;
 
       connection.receive({ type: 'questions.pending' });
       await settle();
@@ -376,7 +416,48 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'auth.input', agentId: 'claude', text: 'abc#def' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'No login is waiting for a code.' } }]);
+      expect(sent()).toMatchObject([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'No login is waiting for a code.' } }]);
+    });
+
+    it('should answer agents.availability with whether each agent is installed', async () => {
+      connection.receive({ type: 'agents.availability', refresh: true });
+      await settle();
+
+      expect(sent()).toContainEqual({
+        type: 'agents.availability',
+        agents: [{ agentId: 'claude', displayName: 'Claude Code', installed: false, instructionsUrl: 'https://code.claude.com/docs/en/setup' }],
+      });
+    });
+
+    it('should answer requirements.get, and refuse requirements.install away from macOS, logging the install by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      connection.receive({ type: 'requirements.get' });
+      await settle();
+      connection.receive({ type: 'requirements.install', name: 'xcode-clt' });
+      await settle();
+
+      expect(sent()).toEqual(expect.arrayContaining([
+        { type: 'requirements', git: { ok: true }, installable: [] },
+        ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', code: 'requirement.macOnly', error: 'This install is only available on macOS.' }],
+      ]));
+      expect(log).toHaveBeenCalledWith('[Command] requirements.install');
+      log.mockRestore();
+    });
+
+    it('should route the speech commands to the setup, logging them by type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      connection.receive({ type: 'speech.install' });
+      connection.receive({ type: 'speech.install', cuda: true });
+      connection.receive({ type: 'speech.cancel' });
+      connection.receive({ type: 'speech.remove' });
+      await settle();
+
+      expect(speechSetup.calls).toEqual(['install', 'install', 'cancel', 'remove']);
+      expect(speechSetup.installs).toEqual([{ cuda: undefined }, { cuda: true }]);
+      expect(log).toHaveBeenCalledWith('[Command] speech.install');
+      log.mockRestore();
     });
 
     it('should cancel a login on auth.cancel', async () => {
@@ -387,7 +468,7 @@ describe('WebConnectionHandler', () => {
     });
 
     it('should rename and archive a conversation, telling every connection, the requester included', async () => {
-      harness.store.seed('web-1', 'Old title');
+      harness.store.seed('web-1', 'Old title', true);
       const other = new FakeClientConnection('other');
       transport.connect(other);
       other.receive({ type: 'auth', token: 'secret' });
@@ -437,10 +518,10 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'preview.retry', project: 'shop' });
       await settle();
 
-      expect(sent()).toEqual([
+      expect(sent()).toMatchObject([
         { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', reason: 'not-started', revision: 0, configured: false },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
-        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR },
+        { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
       ]);
     });
 
@@ -474,7 +555,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(skills.deleted).toEqual(['electron-testing']);
-      expect(sent()).toEqual([
+      expect(sent()).toMatchObject([
         { type: 'skill.deleted', name: 'electron-testing' },
         { type: 'skill.result', requestId: 'r1', ok: true },
         { type: 'skill.result', requestId: 'r2', ok: false, error: 'No custom skill is named "api-testing".' },
@@ -491,22 +572,33 @@ describe('WebConnectionHandler', () => {
       await settle();
       connection.receive({ type: 'settings.reset', requestId: 'r2', keys: ['DISCORD_BOT_TOKEN'] });
       await settle();
-      connection.receive({ type: 'settings.set', requestId: 'r3', changes: { PORT: 1 } });
+      connection.receive({ type: 'settings.set', requestId: 'r3', changes: { NODE_ENV: 'test' } });
       await settle();
-      connection.receive({ type: 'settings.reset', requestId: 'r4', keys: ['PORT'] });
+      connection.receive({ type: 'settings.reset', requestId: 'r4', keys: ['NODE_ENV'] });
       await settle();
 
       expect(initial).toMatchObject({ type: 'settings', settings: expect.arrayContaining([expect.objectContaining({ key: 'USER_LANGUAGE' })]) });
       expect(sent().slice(1).map(event => event.type)).toEqual(['settings', 'settings.result', 'settings', 'settings.result', 'settings.result', 'settings.result']);
-      expect(sent().filter(event => event.type === 'settings.result')).toEqual([
+      expect(sent().filter(event => event.type === 'settings.result')).toMatchObject([
         { type: 'settings.result', requestId: 'r1', ok: true },
         { type: 'settings.result', requestId: 'r2', ok: true },
-        { type: 'settings.result', requestId: 'r3', ok: false, error: 'Unknown setting: PORT' },
-        { type: 'settings.result', requestId: 'r4', ok: false, error: 'Unknown setting: PORT' },
+        { type: 'settings.result', requestId: 'r3', ok: false, error: 'Unknown setting: NODE_ENV' },
+        { type: 'settings.result', requestId: 'r4', ok: false, error: 'Unknown setting: NODE_ENV' },
       ]);
       expect(settings.store.saved).toEqual({});
       expect(log).toHaveBeenCalledWith('[Command] settings.set');
       expect(JSON.stringify([...log.mock.calls, ...sent()])).not.toContain('secret-token');
+    });
+
+    it('should restart the server, answering only a refusal', async () => {
+      connection.receive({ type: 'server.restart', requestId: 'r1' });
+      await settle();
+      settings.serverRestart.available = true;
+      connection.receive({ type: 'server.restart', requestId: 'r2' });
+      await settle();
+
+      expect(sent()).toMatchObject([{ type: 'settings.result', requestId: 'r1', ok: false, error: 'This server cannot restart itself. Stop it and start it again to apply the settings.' }]);
+      expect(settings.serverRestart.restarts).toBe(1);
     });
 
     it('should tell every connection the upload limits when a setting behind them changes', async () => {
@@ -573,7 +665,7 @@ describe('WebConnectionHandler', () => {
       expect(events).toContainEqual({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: true, id: 'T-1' });
       expect(events).toContainEqual({ type: 'artifacts.list', conversationId: 'web-1', artifacts: [expect.objectContaining({ id: 'T-1', status: 'backlog', refinement: { business: 'skipped', design: 'skipped', technical: 'pending' } })] });
       expect(events).toContainEqual({ type: 'artifact.detail', conversationId: 'web-1', artifact: expect.objectContaining({ title: 'Sign in', sections: { overview: 'Why' } }) });
-      expect(events.at(-1)).toEqual({ type: 'error', message: 'Unknown artifact "T-1"', conversationId: 'web-1' });
+      expect(events.at(-1)).toMatchObject({ type: 'error', message: 'Unknown artifact "T-1".', code: 'artifact.unknown', params: { id: 'T-1' }, conversationId: 'web-1' });
     });
 
     it('should answer a refused artifact change to the requester', async () => {
@@ -582,11 +674,13 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'artifact.update', conversationId: 'web-1', requestId: 'r', id: 'T-9', changes: { status: 'done' } });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
+      expect(sent()).toMatchObject([{ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'Unknown artifact "T-9".' }]);
     });
 
-    it('should answer conversation.list to the requester', async () => {
+    it('should answer conversation.list with the conversations that are not drafts', async () => {
       harness.store.seed('web-1');
+      harness.store.seed('web-2');
+      harness.store.drafts.add('web-2');
 
       connection.receive({ type: 'conversation.list' });
       await settle();
@@ -594,16 +688,57 @@ describe('WebConnectionHandler', () => {
       expect(sent()).toEqual([{ type: 'conversation.list', conversations: [expect.objectContaining({ id: 'web-1' })] }]);
     });
 
-    it('should answer conversation.create to the requester and tell the others', async () => {
+    it('should answer conversation.create to the requester only, since a draft is not listed', async () => {
       const other = new FakeClientConnection('other');
       transport.connect(other);
       other.receive({ type: 'auth', token: 'secret' });
 
-      connection.receive({ type: 'conversation.create', requestId: 'r1' });
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
       await settle();
 
       expect(sent()).toEqual([{ type: 'conversation.created', requestId: 'r1', conversation: expect.objectContaining({ id: 'web-1' }) }]);
-      expect(other.sent).toContainEqual({ type: 'conversation.updated', conversation: expect.objectContaining({ id: 'web-1' }) });
+      expect(other.sent.filter(event => event.type === 'conversation.updated')).toEqual([]);
+      expect(await harness.store.isDraft('web-1')).toBe(true);
+    });
+
+    it('should create a regular conversation without the draft flag', async () => {
+      connection.receive({ type: 'conversation.create', requestId: 'r1' });
+      await settle();
+
+      expect(await harness.store.isDraft('web-1')).toBe(false);
+    });
+
+    it('should discard a draft this connection created with its uploads on conversation.discard, and leave other conversations', async () => {
+      const other = new FakeClientConnection('other');
+      transport.connect(other);
+      other.receive({ type: 'auth', token: 'secret' });
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
+      connection.receive({ type: 'conversation.create', requestId: 'r2', draft: true });
+      harness.store.seed('web-3', 'Started', true);
+      await settle();
+
+      other.receive({ type: 'conversation.discard', conversationId: 'web-1' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-1' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-3' });
+      connection.receive({ type: 'conversation.discard', conversationId: 'web-unknown' });
+      await settle();
+
+      expect([...harness.store.conversations.keys()]).toEqual(['web-2', 'web-3']);
+      expect(harness.uploads.removedDirectories).toEqual(['.arc-uploads/web-1']);
+    });
+
+    it('should leave the drafts of a closed connection to the sweep', async () => {
+      connection.receive({ type: 'conversation.create', requestId: 'r1', draft: true });
+      await settle();
+
+      connection.close(1000, 'bye');
+      const other = new FakeClientConnection('other');
+      transport.connect(other);
+      other.receive({ type: 'auth', token: 'secret' });
+      other.receive({ type: 'conversation.discard', conversationId: 'web-1' });
+      await settle();
+
+      expect(await harness.store.exists('web-1')).toBe(true);
     });
 
     it('should answer prompts.history with the stored prompts, most recent first', async () => {
@@ -669,7 +804,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'upload.start', uploadId: 'u1', conversationId: 'ghost', name: 'a.txt', size: 2 });
       await settle();
 
-      expect(connection.sent).toEqual([{ type: 'error', message: 'Unknown conversation', conversationId: 'ghost' }]);
+      expect(connection.sent).toMatchObject([{ type: 'error', message: 'Unknown conversation', conversationId: 'ghost' }]);
       expect(harness.uploads.writers).toHaveLength(0);
     });
 
@@ -785,7 +920,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'efforts.list', agentId: 'ghost', modelId: 'gpt' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown agent' }, { type: 'error', message: 'Unknown agent' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown agent' }, { type: 'error', message: 'Unknown agent' }]);
     });
 
     it('should answer profiles.get to the requester with the conversation profiles', async () => {
@@ -814,7 +949,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'profiles.set', conversationId: 'web-1', agentId: 'ghost' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown agent', conversationId: 'web-1' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown agent', conversationId: 'web-1' }]);
     });
 
     describe('squads', () => {
@@ -854,7 +989,7 @@ describe('WebConnectionHandler', () => {
         connection.receive({ type: 'squads.save', name: 'Backend team', isDefault: false, profiles: {} });
         await settle();
 
-        expect(sent().at(-1)).toEqual({ type: 'error', message: 'Another squad is named "Backend team"' });
+        expect(sent().at(-1)).toMatchObject({ type: 'error', message: 'Another squad is named "Backend team"' });
         expect(harness.observer.sent).toHaveLength(1);
       });
 
@@ -867,7 +1002,7 @@ describe('WebConnectionHandler', () => {
         await settle();
 
         expect(harness.observer.sent).toEqual([{ type: 'squads', squads: [] }]);
-        expect(sent().at(-1)).toEqual({ type: 'error', message: 'Unknown squad' });
+        expect(sent().at(-1)).toMatchObject({ type: 'error', message: 'Unknown squad' });
       });
 
       it('should apply a squad to a conversation and let every connection see its profiles', async () => {
@@ -896,7 +1031,7 @@ describe('WebConnectionHandler', () => {
         connection.receive({ type: 'squads.apply', conversationId: 'web-1', squadId: 'ghost' });
         await settle();
 
-        expect(sent()).toEqual([{ type: 'error', message: 'Unknown squad', conversationId: 'web-1' }]);
+        expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown squad', conversationId: 'web-1' }]);
         expect(harness.observer.sent).toEqual([]);
       });
     });
@@ -949,7 +1084,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type, conversationId: 'web-1' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'There is no retry waiting', conversationId: 'web-1' }]);
     });
 
     it('should reject an answer with question.rejected when its question is not open', async () => {
@@ -958,7 +1093,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'question.answer', conversationId: 'web-1', questionId: 'q1', answer: { kind: 'option', optionIndex: 1 } });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
+      expect(sent()).toMatchObject([{ type: 'question.rejected', conversationId: 'web-1', questionId: 'q1', message: 'This question was already answered' }]);
     });
 
     it('should log the command and its rejection under the conversation, without what the user wrote', async () => {
@@ -985,7 +1120,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'message.send', conversationId: 'web-missing', text: 'hi' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' }]);
       expect(harness.agentTurn.turnRequests).toHaveLength(0);
     });
 
@@ -1002,7 +1137,7 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'conversation.list' });
       await settle();
 
-      expect(sent()).toEqual([{ type: 'error', message: 'The command failed' }]);
+      expect(sent()).toMatchObject([{ type: 'error', message: 'The command failed' }]);
       expect(connection.closedWith).toBeUndefined();
     });
 

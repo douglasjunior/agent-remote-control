@@ -11,6 +11,7 @@ COPY packages/protocol/package.json ./packages/protocol/package.json
 COPY packages/p2p-server/package.json ./packages/p2p-server/package.json
 COPY packages/server/package.json ./packages/server/package.json
 COPY packages/web/package.json ./packages/web/package.json
+COPY packages/web-app/package.json ./packages/web-app/package.json
 RUN pnpm install --frozen-lockfile --filter "@agent-remote-control/p2p-server..." --filter "@agent-remote-control/web..."
 
 # Compiles the protocol, the p2p-server and the p2p build of the web app
@@ -20,6 +21,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages/protocol/node_modules ./packages/protocol/node_modules
 COPY --from=deps /app/packages/p2p-server/node_modules ./packages/p2p-server/node_modules
 COPY --from=deps /app/packages/web/node_modules ./packages/web/node_modules
+COPY --from=deps /app/packages/web-app/node_modules ./packages/web-app/node_modules
 RUN pnpm --filter @agent-remote-control/protocol build \
   && pnpm --filter @agent-remote-control/p2p-server build \
   && pnpm --filter @agent-remote-control/web build:p2p

@@ -94,7 +94,7 @@ describe('GetAgentQuotaUseCase', () => {
       throw new Error('cannot build');
     });
 
-    await expect(new GetAgentQuotaUseCase(factory).execute()).resolves.toEqual([{ agent: { id: 'stub', name: 'Stub Agent' }, status: 'failed' }]);
+    await expect(new GetAgentQuotaUseCase(factory).execute()).resolves.toMatchObject([{ agent: { id: 'stub', name: 'Stub Agent' }, status: 'failed' }]);
   });
 
   it('should query the agents in parallel', async () => {

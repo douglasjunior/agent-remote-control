@@ -21,6 +21,10 @@ export class StubRuntimeSettings implements IRuntimeSettingsPort {
     return this.resolve(key).value;
   }
 
+  started<Key extends SettingKey>(key: Key): SettingValues[Key] {
+    return this.get(key);
+  }
+
   resolve<Key extends SettingKey>(key: Key): ResolvedSetting<Key> {
     const values = { ...this.given(), ...this.changed };
     return key in values

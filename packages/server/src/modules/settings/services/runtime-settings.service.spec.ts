@@ -23,6 +23,17 @@ describe('RuntimeSettingsService', () => {
     expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 300_000, source: 'default' });
   });
 
+  it('should default the signaling server to the hosted one, yield to an environment variable and keep remote access off', () => {
+    rs.stubEnv('REMOTE_URL', undefined);
+    rs.stubEnv('REMOTE_ENABLED', undefined);
+
+    expect(settings.resolve('REMOTE_URL')).toEqual({ value: 'https://arc-p2p-server.arc.douglasjunior.work', source: 'default' });
+    expect(settings.resolve('REMOTE_ENABLED')).toEqual({ value: false, source: 'default' });
+
+    rs.stubEnv('REMOTE_URL', 'https://arc.example.com');
+    expect(settings.resolve('REMOTE_URL')).toEqual({ value: 'https://arc.example.com', source: 'env' });
+  });
+
   it('should take the environment variable over the default, and the saved value over both', () => {
     rs.stubEnv('QUESTION_TIMEOUT_MS', ' 1500 ');
     expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 1500, source: 'env' });
@@ -33,14 +44,14 @@ describe('RuntimeSettingsService', () => {
     expect(settings.get('QUESTION_TIMEOUT_MS')).toBe(0);
   });
 
-  it.each(['SHELL_COMMAND_ENABLED', 'REMOTE_URL', 'WEB_ALLOWED_ORIGINS', 'STT_WHISPER_BIN', 'STT_FFMPEG_BIN'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
-    settings.replaceSaved({ SHELL_COMMAND_ENABLED: true, REMOTE_URL: 'https://arc.example.com', WEB_ALLOWED_ORIGINS: 'https://a.example.com', STT_WHISPER_BIN: '/bin/saved', STT_FFMPEG_BIN: '/bin/saved' });
+  it.each(['DATA_DIR', 'ARC_ENV_FILE', 'ARC_TOOLCHAIN_DIR', 'WEB_STATIC_DIR'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
+    settings.replaceSaved({ [key]: '/saved' });
     rs.stubEnv(key, undefined);
 
     expect(settings.resolve(key)).toMatchObject({ source: 'default' });
 
-    rs.stubEnv('SHELL_COMMAND_ENABLED', 'false');
-    expect(settings.resolve('SHELL_COMMAND_ENABLED')).toEqual({ value: false, source: 'env' });
+    rs.stubEnv(key, '/from/env');
+    expect(settings.resolve(key)).toEqual({ value: '/from/env', source: 'env' });
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -103,5 +114,34 @@ describe('RuntimeSettingsService', () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith('setting_invalid: the saved QUESTION_TIMEOUT_MS is not valid; ignored');
+  });
+
+  it('should resolve without the saved value as the fallback a reset would apply', () => {
+    rs.stubEnv('QUESTION_TIMEOUT_MS', '1500');
+    settings.replaceSaved({ QUESTION_TIMEOUT_MS: 0 });
+
+    expect(settings.fallback('QUESTION_TIMEOUT_MS')).toEqual({ value: 1500, source: 'env' });
+  });
+
+  it('should list the restart settings whose value changed since the server started', () => {
+    rs.stubEnv('PORT', '4317');
+    settings.markStarted();
+    expect(settings.pendingRestart()).toEqual([]);
+
+    settings.replaceSaved({ PORT: 4318, QUESTION_TIMEOUT_MS: 0 });
+    expect(settings.pendingRestart()).toEqual(['PORT']);
+
+    settings.replaceSaved({ PORT: 4317 });
+    expect(settings.pendingRestart()).toEqual([]);
+  });
+
+  it('should keep the value a restart setting started with, and read any other setting as it is now', () => {
+    rs.stubEnv('PORT', '4317');
+    settings.markStarted();
+    settings.replaceSaved({ PORT: 4318, QUESTION_TIMEOUT_MS: 0 });
+
+    expect(settings.started('PORT')).toBe(4317);
+    expect(settings.get('PORT')).toBe(4318);
+    expect(settings.started('QUESTION_TIMEOUT_MS')).toBe(0);
   });
 });

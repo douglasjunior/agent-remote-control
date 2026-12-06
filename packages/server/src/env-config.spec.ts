@@ -51,4 +51,29 @@ describe('loadEnvironment', () => {
 
     expect(process.env.ARC_TEST_IGNORED).toBeUndefined();
   });
+
+  it('should read the file ARC_ENV_FILE names', async () => {
+    writeFileSync(envFile, 'ARC_TEST_NAMED=from-file\n');
+    rs.stubEnv('ARC_ENV_FILE', envFile);
+    rs.stubEnv('ARC_TEST_NAMED', undefined);
+
+    await loadEnvironment();
+
+    expect(process.env.ARC_TEST_NAMED).toBe('from-file');
+  });
+
+  it('should read no file when ARC_ENV_FILE is empty', async () => {
+    rs.stubEnv('ARC_ENV_FILE', ' ');
+    rs.stubEnv('ARC_TEST_ROOT', undefined);
+
+    await loadEnvironment();
+
+    expect(process.env.ARC_TEST_ROOT).toBeUndefined();
+  });
+
+  it('should read the repository root\'s .env when ARC_ENV_FILE is unset', async () => {
+    rs.stubEnv('ARC_ENV_FILE', undefined);
+
+    await expect(loadEnvironment()).resolves.toBeDefined();
+  });
 });

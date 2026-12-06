@@ -1,3 +1,4 @@
+import { type Failure, failureOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { FROZEN_STATUS } from '../constants/artifact-catalog.constant.js';
@@ -10,7 +11,7 @@ import { ArtifactLimitsConfigService } from '../services/artifact-limits-config.
 
 type AssignOutcome =
   | { readonly ok: true; readonly artifact: Artifact; readonly changed?: boolean }
-  | { readonly ok: false; readonly error: string; readonly frozen?: Artifact };
+  | ({ readonly ok: false; readonly frozen?: Artifact } & Failure);
 
 /**
  * An artifact is with one agent at a time: a delegation takes it only when it is free or already its own. An artifact
@@ -29,16 +30,16 @@ export class AssignArtifactUseCase {
     const outcome = await this.store.transaction(conversationId, (transaction): AssignOutcome => {
       const current = transaction.find(id);
       if (!current) {
-        return { ok: false, error: `Unknown artifact "${id}".` };
+        return { ok: false, ...failureOf('artifact.unknown', { id }) };
       }
       if (current.assignee?.delegationId === assignee.delegationId) {
         return { ok: true, artifact: current };
       }
       if (current.assignee) {
-        return { ok: false, error: `${id} is with ${current.assignee.roleName} (${current.assignee.role}) right now; an artifact is with one agent at a time.` };
+        return { ok: false, ...failureOf('artifact.held', { id, roleName: current.assignee.roleName, role: current.assignee.role }) };
       }
       if (current.status === FROZEN_STATUS) {
-        return { ok: false, error: this.frozenError(id) };
+        return { ok: false, ...failureOf('artifact.frozen', { id }) };
       }
       const max = this.limits.getMaxDelegations();
       if (max > 0 && this.delegationsSinceUnfrozen(current) >= max) {
@@ -48,13 +49,13 @@ export class AssignArtifactUseCase {
           updatedAt: this.history.now(),
           history: [
             ...current.history,
-            this.history.event({ kind: 'system' }, 'updated', `Frozen after ${max} delegations`, {
+            this.history.event({ kind: 'system' }, 'updated', messageOf('artifact.history.frozen', { max }), {
               changes: [{ field: 'status', from: current.status, to: FROZEN_STATUS }],
             }),
           ],
         };
         transaction.save(frozen);
-        return { ok: false, error: this.frozenError(id), frozen };
+        return { ok: false, ...failureOf('artifact.frozen', { id }), frozen };
       }
       const now = this.history.now();
       const artifact = {
@@ -66,7 +67,7 @@ export class AssignArtifactUseCase {
           this.history.event(
             { kind: 'agent', role: assignee.role, roleName: assignee.roleName },
             'assigned',
-            `${assignee.roleName} took it`,
+            messageOf('artifact.history.assigned', { roleName: assignee.roleName }),
           ),
         ],
       };
@@ -77,7 +78,8 @@ export class AssignArtifactUseCase {
       if (outcome.frozen) {
         this.events.publish([{ kind: 'saved', conversationId, artifact: outcome.frozen }]);
       }
-      return { ok: false, error: outcome.error };
+      const { frozen: _frozen, ...failure } = outcome;
+      return failure;
     }
     if (outcome.changed) {
       this.events.publish([{ kind: 'saved', conversationId, artifact: outcome.artifact }]);
@@ -89,9 +91,5 @@ export class AssignArtifactUseCase {
   private delegationsSinceUnfrozen(artifact: Artifact): number {
     const unfrozen = artifact.history.findLastIndex(event => event.changes?.some(change => change.field === 'status' && change.from === FROZEN_STATUS));
     return artifact.history.slice(unfrozen + 1).filter(event => event.kind === 'assigned').length;
-  }
-
-  private frozenError(id: string): string {
-    return `${id} is frozen: it went through too many delegations without being finished. Only the user takes it out of frozen; tell the user what is going wrong with it.`;
   }
 }
