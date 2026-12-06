@@ -2,7 +2,7 @@
 # Idioma: Português (pt), a listagem em português neutro que cobre todos os países (o texto é em português do Brasil)
 # Cole cada bloco exatamente como está, sem a linha de cabeçalho "====" e sem as linhas iniciadas por "#".
 
-==== Descrição (limite: 10000 caracteres | usado: 3401) ====
+==== Descrição (limite: 10000 caracteres | usado: 3399) ====
 O ARC (Agent Remote Control) é um app de desktop que reúne os agentes de programação com IA que você já usa em uma interface amigável e os organiza em uma equipe de agentes especializados. Descreva o que você quer e a equipe define o escopo, planeja, escreve o código, revisa e abre o pull request, no seu computador, com os seus repositórios e os seus logins.
 
 O ARC não substitui o seu agente. Ele executa as ferramentas de linha de comando instaladas no seu PC (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity e OpenCode) e oferece a elas uma estrutura de equipe e um quadro de trabalho.
@@ -37,7 +37,7 @@ REQUISITOS
 • Pelo menos uma ferramenta de linha de comando de agente compatível instalada no seu PC, com a sua própria conta ou chave de API. O ARC lista as que encontra na primeira abertura e indica a página de instalação das que faltam; você pode entrar na conta pelo próprio ARC. O OpenCode funciona com os modelos gratuitos e locais sem login.
 • Git, que a primeira abertura verifica.
 
-Nomes de produtos de terceiros são marcas registradas de seus respectivos proprietários e são citados apenas para indicar compatibilidade.
+Nomes de produtos de terceiros são marcas comerciais de seus respectivos proprietários e são citados apenas para indicar compatibilidade.
 
 ==== Novidades desta versão (limite: 1500 caracteres | usado: 0) ====
 # Deixe em branco no primeiro envio (orientação do Partner Center). Texto sugerido para a primeira atualização:
@@ -64,7 +64,7 @@ Abra o ARC no celular com um QR code, por uma conexão com criptografia de ponta
 Anexe arquivos e imagens ou grave uma mensagem de voz no campo de mensagem.
 ---- Recurso 10 (limite: 200 caracteres | usado: 83) ----
 Crie suas próprias skills: guias curtos que os agentes leem quando uma tarefa pede.
----- Recurso 11 (limite: 200 caracteres | usado: 65) ----
+---- Recurso 11 (limite: 200 caracteres | usado: 64) ----
 Menu na bandeja e atualizações automáticas pela Microsoft Store.
 ---- Recurso 12 (limite: 200 caracteres | usado: 72) ----
 Código aberto (MIT). Seus repositórios e logins ficam no seu computador.
@@ -94,8 +94,8 @@ pull request
 ---- Termo de pesquisa 7 (limite: 40 caracteres | usado: 18) ----
 ferramentas de dev
 
-==== Informações de copyright e marca registrada (limite: 200 caracteres | usado: 111) ====
-© 2026 Douglas Nassif Roma Junior. Nomes de terceiros são marcas registradas de seus respectivos proprietários.
+==== Informações de copyright e marca registrada (limite: 200 caracteres | usado: 110) ====
+© 2026 Douglas Nassif Roma Junior. Nomes de terceiros são marcas comerciais de seus respectivos proprietários.
 
 ==== Termos de licença adicionais (limite: 10000 caracteres | usado: 164) ====
 O ARC é um software de código aberto distribuído sob a Licença MIT. O texto completo está em https://github.com/douglasjunior/agent-remote-control/blob/main/LICENSE
