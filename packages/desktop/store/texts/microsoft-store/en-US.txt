@@ -145,3 +145,21 @@ Nothing is sent to the author. Remote access is off by default and, when turned 
 
 ==== Restricted capability runFullTrust justification (Submission options > Restricted capabilities) (limit: 500 characters | used: 394) ====
 ARC starts the agent command-line tools the user installed (Claude Code, Codex and others) as child processes and talks to them over the Agent Client Protocol. It also runs git and developer tools (package managers, dev servers) and reads and writes the project folders the user picks. A Win32 desktop process with full trust is required for this; the AppContainer cannot launch these programs.
+
+==== Submission answers (Pricing and availability, Properties, Age ratings) ====
+# These are choices in Partner Center, not text to paste. They are the same in every language.
+# Pricing and availability: all markets (the Default market group); base price Free (currency irrelevant, retail price 0); no free trial or sale.
+# Properties > Category: Developer tools; secondary category: Productivity.
+# Properties > Privacy policy: "Yes, my product uses personal information" with the Privacy policy URL above. ARC itself collects no personal
+#   data (see PRIVACY.md), but Partner Center requires the URL for the capabilities the package declares (runFullTrust, network) and turns the
+#   section incomplete when "No" is chosen, so the "Yes" answer with the URL is the one that saves.
+# Properties > Support info: the Website and Support contact info above; no phone or address.
+# Properties > Product declarations: only "This product incorporates generative AI features" (the agents write text and code). Leave unchecked:
+#   purchases outside the Store, accessibility tested, install to alternate drives, OneDrive backups, record and broadcast clips, pen and ink.
+# Properties > System requirements: none specified.
+# Age ratings (IARC questionnaire): app type "All Other App Types"; ratings from a ratings board or physical media: No.
+#   Downloaded app has ratings-relevant content: No. Users interact or exchange content with other users: No (one owner per install).
+#   Online content: Yes (AI-generated content), then Violence: No, Sexuality: No, Language: No, Controlled substances: No.
+#   Promotes age-restricted products: No. Shares precise location: No. Digital purchases: No. Cash rewards, gift cards or NFTs: No.
+#   Web browser or search engine: No. Primarily news or educational: No.
+#   Result: IARC 3+, ESRB Everyone, PEGI 3, USK Everyone, ClassInd (DJCTQ) All ages. Saving needs the IARC Terms of Use box, ticked by the owner.

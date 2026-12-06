@@ -226,7 +226,7 @@ uploads every installer, blockmap and feed to the release.
 
 ## Store listing
 
-The Microsoft Store product is `9NQPBTZB29N2` (publisher "Douglas Nassif"). The listing texts live in `packages/desktop/store/texts/microsoft-store/`, one file per language (`en-US.txt`, `pt-BR.txt`, `es-ES.txt`) with one block per Partner Center field, headed by the field name, its limit and the characters used. Lines starting with `#` are notes and are not pasted. `en-US.txt` also holds the certification notes and the `runFullTrust` justification. The privacy policy is [PRIVACY.md](../PRIVACY.md).
+The Microsoft Store product is `9NQPBTZB29N2` (publisher "Douglas Nassif"). The listing texts live in `packages/desktop/store/texts/microsoft-store/`, one file per language (`en-US.txt`, `pt-BR.txt`, `es-ES.txt`) with one block per Partner Center field, headed by the field name, its limit and the characters used. Lines starting with `#` are notes and are not pasted. `en-US.txt` also holds the certification notes, the `runFullTrust` justification and the answers chosen in Pricing and availability, Properties and Age ratings. The privacy policy is [PRIVACY.md](../PRIVACY.md).
 
 | Field | Limit and rule |
 |---|---|
