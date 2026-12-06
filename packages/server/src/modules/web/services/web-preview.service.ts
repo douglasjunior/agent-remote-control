@@ -73,8 +73,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     if (command.type === 'preview.ticket') {
       const outcome = await this.issueTicket.execute(command);
       connection.send(outcome.ok
-        ? { type: 'preview.ticket', project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
-        : { type: 'preview.refused', project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', ...reasonFrom(outcome) });
+        ? { type: 'preview.ticket', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
+        : { type: 'preview.refused', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', ...reasonFrom(outcome) });
       return;
     }
     const outcome = await this.outcome(command);

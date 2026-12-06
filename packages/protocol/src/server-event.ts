@@ -140,16 +140,28 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   ]),
   /** The commands of a project changed: panels showing a preview of it (its folder or a task folder) open it again. */
   z.object({ type: z.literal('preview.commands'), project: z.string() }),
-  /** Answers `preview.ticket` with the proxy port and a single-use ticket for the requesting connection. */
+  /** Answers `preview.ticket` (same `requestId`) with the proxy port and a single-use ticket for the requesting connection. */
   z.object({
     type: z.literal('preview.ticket'),
+    requestId: z.string(),
     project: z.string(),
     task: previewTaskSchema.optional(),
     port: z.number().int().positive(),
     ticket: z.string().min(1),
   }),
-  /** Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run. */
-  z.object({ type: z.literal('preview.refused'), project: z.string(), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), reason: z.string(), ...codedFieldsShape }),
+  /**
+   * Answers a preview command that cannot run: an unknown project or task, a task without a folder, or no command to run.
+   * The refusal of a `preview.ticket` carries that command's `requestId`.
+   */
+  z.object({
+    type: z.literal('preview.refused'),
+    requestId: z.string().optional(),
+    project: z.string(),
+    task: previewTaskSchema.optional(),
+    mode: previewModeSchema.optional(),
+    reason: z.string(),
+    ...codedFieldsShape,
+  }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */

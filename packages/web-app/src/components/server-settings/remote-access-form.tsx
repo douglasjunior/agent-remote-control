@@ -45,15 +45,28 @@ export function RemoteAccessForm({ id, typed, onType, onSettled, onSavingChange 
     onSavingChange?.(false);
     onSettled(saved);
   });
-  useEffect(() => connection.onEvent((event) => {
-    if (event.type !== 'settings.result' || event.requestId !== pending.current) {
-      return;
+  const abandon = useEffectEvent(() => {
+    if (pending.current !== null) {
+      pending.current = null;
+      onSavingChange?.(false);
     }
-    pending.current = null;
-    setSaving(false);
-    setError(event.ok ? null : serverText(event.error, event));
-    settle(event.ok);
-  }), [connection]);
+  });
+  useEffect(() => {
+    const unsubscribe = connection.onEvent((event) => {
+      if (event.type !== 'settings.result' || event.requestId !== pending.current) {
+        return;
+      }
+      pending.current = null;
+      setSaving(false);
+      setError(event.ok ? null : serverText(event.error, event));
+      settle(event.ok);
+    });
+    // A save the form leaves behind (the dialog closed) must not keep the caller's button waiting.
+    return () => {
+      unsubscribe();
+      abandon();
+    };
+  }, [connection]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

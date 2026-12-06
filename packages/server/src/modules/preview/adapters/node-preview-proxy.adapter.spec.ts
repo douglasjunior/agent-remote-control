@@ -170,22 +170,6 @@ describe('NodePreviewProxyAdapter', () => {
     expect(proxied.headers['set-cookie']?.[0]).toContain('SameSite=Lax');
   });
 
-  it('should answer a cross-site request to a host that is not loopback without a cookie, and spend the ticket', async () => {
-    const upstream = await startUpstream();
-    const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
-    cleanups.push(() => proxy.close());
-    const ticketUrl = `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`;
-    const headers = { Host: `arc.local:${proxy.port}`, 'Sec-Fetch-Site': 'cross-site' };
-
-    const refused = await httpGet(proxy.port, ticketUrl, headers);
-    const retried = await httpGet(proxy.port, ticketUrl, headers);
-
-    expect(refused.status).toBe(403);
-    expect(refused.body).toBe('This preview cannot be shown in a page of another site over plain HTTP');
-    expect(refused.headers['set-cookie']).toBeUndefined();
-    expect(retried.status).toBe(401);
-  });
-
   it('should expire tickets after their TTL and cap pending tickets', async () => {
     rs.useFakeTimers({ toFake: ['Date'] });
     try {

@@ -91,7 +91,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
    * Issues a short-lived ticket to open the authenticated preview proxy for a running dev preview. `host` is the
    * hostname the page used to reach this server; the proxy answers only requests addressed to it.
    */
-  z.object({ type: z.literal('preview.ticket'), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema }),
+  z.object({ type: z.literal('preview.ticket'), requestId: z.string(), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),

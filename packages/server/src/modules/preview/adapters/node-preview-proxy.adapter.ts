@@ -1,4 +1,3 @@
-import { isLoopbackHostname } from '@agent-remote-control/protocol/loopback';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -16,7 +15,6 @@ const SESSION_COOKIE_PREFIX = '__arc_preview_';
 const TICKET_TTL_MS = 60_000;
 const MAX_PENDING_TICKETS = 64;
 const MAX_SESSIONS = 32;
-const CROSS_SITE_UNREACHABLE_TEXT = 'This preview cannot be shown in a page of another site over plain HTTP';
 
 type SameSite = 'None' | 'Lax';
 
@@ -86,10 +84,6 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         return;
       }
       const sameSite = sameSiteOf(request);
-      if (sameSite === 'None' && !isLoopbackHostname(issued.host)) {
-        sendPlain(response, 403, CROSS_SITE_UNREACHABLE_TEXT);
-        return;
-      }
       const cookie = grantSession(state, issued.host, sameSite);
       options.onActivity();
       parsed.searchParams.delete(TICKET_QUERY_PARAM);
@@ -224,9 +218,8 @@ function grantSession(state: ProxyState, host: string, sameSite: SameSite): stri
 /**
  * The browser tells the proxy how the page that frames it relates to it: the iframe's navigation to the ticket URL carries
  * `Sec-Fetch-Site`. A cross-site framing page (the desktop app's `app://arc`) needs `SameSite=None`, which a cross-site
- * request sends only for a `Secure` cookie; Chromium accepts `Secure` over plain HTTP on a loopback host only. Every other
- * case, a same-site or same-origin page or a browser that sends no header (it omits it for an origin it does not treat as
- * secure), takes `Lax`, which a same-site page sends and which plain HTTP does not put at risk.
+ * request sends only for a `Secure` cookie. Every other case, a same-site or same-origin page, a top-level navigation or a
+ * browser that sends no header, takes `Lax`.
  */
 function sameSiteOf(request: IncomingMessage): SameSite {
   return headerText(request.headers['sec-fetch-site']) === 'cross-site' ? 'None' : 'Lax';

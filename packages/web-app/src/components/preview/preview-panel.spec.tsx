@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { summary } from '../../test/artifact-fixtures.js';
 import { stubClipboard } from '../../test/clipboard.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
+import { ticketAnswer } from '../../test/preview-ticket.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { PREVIEW_POLL_MS } from './use-preview.js';
@@ -146,38 +147,117 @@ describe('PreviewPanel', () => {
       const { app } = await openPanel();
       act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
-      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '127.0.0.1' }]);
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', host: '127.0.0.1' }]);
     } finally {
       delete window.arcDesktop;
     }
   });
 
-  it('should show the running dev server in a sandboxed frame via a proxy ticket, reload it and open it in a new tab', async () => {
+  it('should show the running dev server in a sandboxed frame via a proxy ticket and reload it', async () => {
     const { user, app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
-    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: location.hostname }]);
+    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', host: location.hostname }]);
     expect(within(panel).getByRole('status')).toHaveTextContent('Loading preview…');
 
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't1' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
 
     const frame = within(panel).getByTitle('Preview of shop');
     expect(frame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t1`);
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
-    const link = within(panel).getByRole('link', { name: 'Open preview in a new tab' });
-    expect(link).toHaveAttribute('href', `http://${location.hostname}:${PROXY_PORT}/`);
-    expect(link).toHaveAttribute('target', '_blank');
-
     await user.click(within(panel).getByRole('button', { name: 'Reload preview' }));
     expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't2' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't2', PROXY_PORT)));
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
+  });
+
+  describe('open in a new tab', () => {
+    const NEW_TAB = 'Open preview in a new tab';
+
+    async function openRunning() {
+      const opened = await openPanel();
+      act(() => opened.app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+      return opened;
+    }
+    const requests = (app: AppHarness) => sentOf(app, 'preview.ticket') as Extract<ClientCommand, { type: 'preview.ticket' }>[];
+    const answer = (app: AppHarness, ticket: string, request = requests(app).at(-1)!) =>
+      act(async () => app.connection.emitEvent(ticketAnswer(app.connection, ticket, PROXY_PORT, request)));
+    const ticketedUrl = (ticket: string) => `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=${ticket}`;
+    const fakePopup = () => ({ opener: {} as unknown, location: { href: '' }, close: rs.fn() });
+
+    it('should open a blank window in the click and send it to the ticket answered to its own request, even while the frame still waits for its ticket', async () => {
+      const popup = fakePopup();
+      const open = rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const { user, app, panel } = await openRunning();
+      const [frameRequest] = requests(app);
+
+      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      expect(popup.opener).toBeNull();
+      const [, newTabRequest] = requests(app);
+      expect(newTabRequest!.requestId).not.toBe(frameRequest!.requestId);
+      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeDisabled();
+
+      await answer(app, 'fresh', newTabRequest);
+      await waitFor(() => expect(popup.location.href).toBe(ticketedUrl('fresh')));
+      expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
+      await answer(app, 't1', frameRequest);
+
+      expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', ticketedUrl('t1'));
+      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+      expect(popup.close).not.toHaveBeenCalled();
+    });
+
+    it('should open the ticket address on its own when no blank window is given, as in the desktop app', async () => {
+      const open = rs.spyOn(window, 'open').mockReturnValue(null);
+      const { user, app, panel } = await openRunning();
+      await answer(app, 't1');
+
+      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      await answer(app, 'fresh');
+
+      await waitFor(() => expect(open).toHaveBeenCalledWith(ticketedUrl('fresh'), '_blank', 'noopener'));
+    });
+
+    it('should close the blank window at once and tell the person when the server refuses the ticket', async () => {
+      const popup = fakePopup();
+      rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const { user, app, panel } = await openRunning();
+
+      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      const request = requests(app).at(-1)!;
+      await act(async () => app.connection.emitEvent({ type: 'preview.refused', requestId: request.requestId, project: 'shop', mode: 'dev', reason: 'This preview is not running' }));
+
+      expect(popup.close).toHaveBeenCalled();
+      expect(popup.location.href).toBe('');
+      expect(await screen.findByText('This preview is not running', { selector: '[data-sonner-toast] *' })).toBeInTheDocument();
+      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+    });
+
+    it('should close the blank window when no ticket arrives', async () => {
+      const popup = fakePopup();
+      rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const { app, panel } = await openRunning();
+      await answer(app, 't1');
+      rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        act(() => within(panel).getByRole('button', { name: NEW_TAB }).click());
+
+        await act(() => rs.advanceTimersByTimeAsync(10_000));
+      } finally {
+        rs.useRealTimers();
+      }
+
+      expect(popup.close).toHaveBeenCalled();
+      expect(popup.location.href).toBe('');
+      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+    });
   });
 
   it('should request a fresh proxy ticket when the preview leaves running and starts again on the same port', async () => {
     const { app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't1' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t1`);
 
     act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
@@ -185,7 +265,7 @@ describe('PreviewPanel', () => {
 
     expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
     expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't2' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't2', PROXY_PORT)));
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
   });
 
@@ -444,9 +524,9 @@ describe('PreviewPanel', () => {
     try {
       const { app, panel } = await openPanel();
       act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
-      act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'v6' }));
+      await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 'v6', PROXY_PORT)));
 
-      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '[::1]' }]);
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', host: '[::1]' }]);
       expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://[::1]:${PROXY_PORT}/?__arc_ticket=v6`);
     } finally {
       rs.stubGlobal('location', original);
@@ -592,7 +672,7 @@ describe('PreviewPanel', () => {
       expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', task: TASK, mode: 'dev' });
       expect(within(panel).queryByTitle(/Preview of/)).not.toBeInTheDocument();
       act(() => app.connection.emitEvent(state({ task: TASK, status: 'running', proxyPort: 5301 })));
-      act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', task: TASK, port: 5301, ticket: 'task-t1' }));
+      await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 'task-t1', 5301)));
       expect(within(panel).getByTitle('Preview of shop · T-3 Cart')).toHaveAttribute('src', `http://${location.hostname}:5301/?__arc_ticket=task-t1`);
       expect(localStorage.getItem('arc.previewTarget.c1')).toBe('shop#T-3');
     });
@@ -625,7 +705,7 @@ describe('PreviewPanel', () => {
   it('should reload the proxy iframe on preview.reload for the active target only', async () => {
     const { app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'ticket-1' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 'ticket-1', PROXY_PORT)));
     const initialFrame = within(panel).getByTitle('Preview of shop');
     expect(initialFrame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=ticket-1`);
     const ticketsBefore = sentOf(app, 'preview.ticket').length;
@@ -636,7 +716,7 @@ describe('PreviewPanel', () => {
 
     act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
     expect(sentOf(app, 'preview.ticket')).toHaveLength(ticketsBefore + 1);
-    act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'ticket-2' }));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 'ticket-2', PROXY_PORT)));
     const reloadedFrame = within(panel).getByTitle('Preview of shop');
     expect(reloadedFrame).not.toBe(initialFrame);
     expect(reloadedFrame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=ticket-2`);

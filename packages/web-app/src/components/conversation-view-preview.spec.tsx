@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { ticketAnswer } from '../test/preview-ticket.js';
 import { openConversation } from '../test/render-app.js';
 
 import { PREVIEW_POLL_MS } from './preview/use-preview.js';
@@ -72,7 +73,7 @@ describe('ConversationView preview', () => {
       });
       const panel = screen.getByRole('complementary', { name: 'Preview' });
       act(() => connection.emitEvent({ type: 'preview.state', project: 'shop', mode: 'dev', status: 'running', proxyPort: 5201, revision: 1, configured: true }));
-      act(() => connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: 5201, ticket: 't1' }));
+      await act(async () => connection.emitEvent(ticketAnswer(connection, 't1', 5201)));
       const frame = within(panel).getByTitle('Preview of shop');
       const opensBefore = connection.sent.filter(command => command.type === 'preview.open').length;
 
@@ -176,7 +177,7 @@ describe('ConversationView preview', () => {
       });
       const panel = screen.getByRole('complementary', { name: 'Preview' });
       act(() => connection.emitEvent({ type: 'preview.state', project: 'shop', mode: 'dev', status: 'running', proxyPort: 5201, revision: 1, configured: true }));
-      act(() => connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: 5201, ticket: 't1' }));
+      await act(async () => connection.emitEvent(ticketAnswer(connection, 't1', 5201)));
       const frame = within(panel).getByTitle('Preview of shop');
 
       setCompact(false);

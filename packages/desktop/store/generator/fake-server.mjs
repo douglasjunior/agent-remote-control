@@ -112,7 +112,7 @@ export async function startFakeServer({ lang, webRoot }) {
         case 'prompts.history': send({ type: 'prompts.list', requestId: command.requestId, prompts: [] }); return;
         case 'preview.open': case 'preview.retry': send(previewState(command.project, command.task)); return;
         case 'preview.targets': send({ type: 'preview.targets', conversationId: command.conversationId, taskIds: [] }); return;
-        case 'preview.ticket': send({ type: 'preview.ticket', project: command.project, ...(command.task && { task: command.task }), port: todoPort, ticket: 'demo-ticket' }); return;
+        case 'preview.ticket': send({ type: 'preview.ticket', requestId: command.requestId, project: command.project, ...(command.task && { task: command.task }), port: todoPort, ticket: 'demo-ticket' }); return;
         default:
           console.warn('fake server: unanswered command', command.type);
       }

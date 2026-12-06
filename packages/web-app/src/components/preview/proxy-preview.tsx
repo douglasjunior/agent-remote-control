@@ -2,13 +2,14 @@ import type { PreviewTask } from '@agent-remote-control/protocol/preview';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { serverHostname } from '../../lib/desktop-app.js';
 import { IconButton } from '../icon-button.js';
-import { buttonVariants } from '../ui/button.js';
 
 import { Loading, Notice, NoticePanel, PreviewBody, Shell, TargetSelect } from './preview-parts.js';
+import { PreviewTicketRefusedError, requestPreviewTicket } from './request-preview-ticket.js';
 import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
@@ -26,8 +27,9 @@ function proxyOrigin(host: string, port: number): string {
   return `http://${host}:${port}`;
 }
 
-function sameTask(left?: PreviewTask, right?: PreviewTask): boolean {
-  return left?.conversationId === right?.conversationId && left?.taskId === right?.taskId;
+/** The proxy redeems the ticket for a session cookie of whoever loads this address, then redirects without it. */
+function ticketUrl(host: string, port: number, ticket: string): string {
+  return `${proxyOrigin(host, port)}/?__arc_ticket=${encodeURIComponent(ticket)}`;
 }
 
 type ProxyPreviewProps = {
@@ -58,6 +60,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
   const { connection, status: connectionStatus } = useConnection();
   const [frame, setFrame] = useState(0);
   const [ticket, setTicket] = useState<IssuedTicket | null>(null);
+  const [opening, setOpening] = useState(false);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', active);
   const frameKey = `${frame}:${reloadCount}`;
@@ -82,16 +85,44 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
     const targetTask = targetConversationId !== undefined && targetTaskId !== undefined
       ? { conversationId: targetConversationId, taskId: targetTaskId }
       : undefined;
-    const unsubscribe = connection.onEvent((event) => {
-      if (event.type === 'preview.ticket' && event.project === targetProject && sameTask(event.task, targetTask) && event.port === proxyPort) {
-        setTicket({ project: event.project, task: event.task, port: event.port, ticket: event.ticket, frame: frameKey });
-      }
-    });
-    connection.send({ type: 'preview.ticket', project: targetProject, ...(targetTask !== undefined && { task: targetTask }), host });
-    return unsubscribe;
+    const controller = new AbortController();
+    requestPreviewTicket(connection, { project: targetProject, task: targetTask, host }, controller.signal).then(
+      issued => setTicket({ project: targetProject, task: targetTask, port: issued.port, ticket: issued.ticket, frame: frameKey }),
+      () => undefined,
+    );
+    return () => controller.abort();
   }, [active, activeTicket, connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
+  const openInNewTab = async () => {
+    // Only offered while the preview runs, so the target and its port exist. The blank window opens inside the click,
+    // which popup blockers allow; the ticket then sets its address. The desktop app denies the blank window and sends
+    // the final address to the system browser, so there the address opens on its own.
+    const popup = window.open('', '_blank');
+    if (popup !== null) {
+      popup.opener = null;
+    }
+    setOpening(true);
+    try {
+      const targetTask = targetConversationId !== undefined && targetTaskId !== undefined
+        ? { conversationId: targetConversationId, taskId: targetTaskId }
+        : undefined;
+      const fresh = await requestPreviewTicket(connection, { project: targetProject!, task: targetTask, host });
+      const url = ticketUrl(host, fresh.port, fresh.ticket);
+      if (popup !== null) {
+        popup.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
+    } catch (error) {
+      popup?.close();
+      if (error instanceof PreviewTicketRefusedError) {
+        toast.error(error.message);
+      }
+    } finally {
+      setOpening(false);
+    }
+  };
   const baseUrl = proxyPort !== undefined ? proxyOrigin(host, proxyPort) : undefined;
-  const frameUrl = activeTicket !== null ? `${proxyOrigin(host, activeTicket.port)}/?__arc_ticket=${encodeURIComponent(activeTicket.ticket)}` : undefined;
+  const frameUrl = activeTicket !== null ? ticketUrl(host, activeTicket.port, activeTicket.ticket) : undefined;
 
   return (
     <Shell id={id}>
@@ -104,16 +135,15 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
               <IconButton variant="ghost" size="icon" label={t('proxy.reload')} onClick={() => setFrame(current => current + 1)}>
                 <RotateCw />
               </IconButton>
-              <a
-                href={`${baseUrl}/`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('proxy.openInNewTab')}
-                title={t('proxy.openInNewTab')}
-                className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+              <IconButton
+                variant="ghost"
+                size="icon"
+                label={t('proxy.openInNewTab')}
+                disabled={opening}
+                onClick={() => void openInNewTab()}
               >
                 <ExternalLink aria-hidden />
-              </a>
+              </IconButton>
             </>
           )}
         </div>
