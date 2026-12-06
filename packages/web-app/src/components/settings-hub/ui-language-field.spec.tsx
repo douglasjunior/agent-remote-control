@@ -38,10 +38,10 @@ describe('UiLanguageField', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Interface language' }));
     await user.click(await screen.findByRole('option', { name: 'Español' }));
-    expect(screen.getByText('Ahora los agentes te escriben en English.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Que me escriban también en Español' }));
+    expect(screen.getByText('Ahora los agentes te escriben en inglés.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Que me escriban también en español' }));
 
-    expect(screen.queryByRole('button', { name: 'Que me escriban también en Español' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Que me escriban también en español' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /agente/i })).toHaveValue('Español');
   });
 

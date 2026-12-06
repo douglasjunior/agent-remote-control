@@ -16,6 +16,23 @@ export const LANGUAGE_NATIVE_NAMES: Readonly<Record<UiLanguage, string>> = {
   es: 'Español',
 };
 
+/**
+ * A language named in the language the person reads. `name` is whatever the agent language setting holds: a code or
+ * the name of a supported language in any of the interface languages; any other text is returned untouched.
+ */
+export function localizedLanguageName(name: string, uiLanguage: UiLanguage): string {
+  const wanted = name.trim().toLowerCase();
+  const code = (Object.keys(LANGUAGE_NATIVE_NAMES) as UiLanguage[]).find((language) => {
+    const names = [
+      language, LANGUAGE_NATIVE_NAMES[language], LANGUAGE_NATIVE_NAMES[language].split(' (')[0], ...Object.keys(LANGUAGE_NATIVE_NAMES).map(viewer => (
+        new Intl.DisplayNames(localeOfLanguage(viewer), { type: 'language' }).of(language) ?? language
+      )),
+    ];
+    return names.some(candidate => candidate.toLowerCase() === wanted);
+  });
+  return code ? new Intl.DisplayNames(localeOfLanguage(uiLanguage), { type: 'language' }).of(code) ?? name : name;
+}
+
 export const LANGUAGE_STORAGE_KEY = 'arc.language';
 
 /** The `Intl` locale of a language: dates, numbers and relative times follow the language the person reads. */

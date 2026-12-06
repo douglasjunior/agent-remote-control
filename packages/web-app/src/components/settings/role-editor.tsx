@@ -2,6 +2,8 @@ import type { AgentOption } from '@agent-remote-control/protocol/agent-option';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { effortLabel } from '../../lib/effort-label.js';
+
 import { OptionSelect } from './option-select.js';
 import { type ProfileDraft, profileDraftState } from './profile-choice.js';
 import type { AgentOptions } from './use-agent-options.js';
@@ -35,6 +37,9 @@ export function RoleEditor({ label, agents, value, options, onChange }: {
     }
   }, [agentId, modelId, requestEfforts]);
 
+  const localizedEfforts = Array.isArray(efforts)
+    ? (efforts as readonly AgentOption[]).map(effort => ({ ...effort, name: effortLabel(effort.id, effort.name) ?? effort.name }))
+    : efforts;
   const agentName = agents.find(agent => agent.id === agentId)?.name ?? t('roleEditor.thisAgent');
 
   return (
@@ -58,7 +63,7 @@ export function RoleEditor({ label, agents, value, options, onChange }: {
       <OptionSelect
         label={t('roleEditor.effort')}
         value={effortId}
-        options={modelList?.length === 0 ? [] : efforts}
+        options={modelList?.length === 0 ? [] : localizedEfforts}
         placeholder={modelId ? t('roleEditor.chooseEffort') : t('roleEditor.pickModelFirst')}
         emptyText={t('roleEditor.noEffort')}
         onChange={id => onChange({ agentId, modelId, effortId: id })}

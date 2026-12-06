@@ -9,6 +9,7 @@
     "add": "Add",
     "back": "Back",
     "cancel": "Cancel",
+    "clear": "Clear",
     "close": "Close",
     "confirm": "Confirm",
     "copy": "Copy",
@@ -233,5 +234,13 @@
   },
   "time": {
     "justNow": "just now"
+  },
+  "effort": {
+    "minimal": "Minimal",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Extra high",
+    "max": "Max"
   }
 }

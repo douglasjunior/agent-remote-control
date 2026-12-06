@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { initializeI18n } from '../i18n/i18n.js';
 import { audioInput, FakeMediaDevices } from '../test/fake-media-devices.js';
 import { AT, openConversation, renderApp, roleProfiles, userEntry } from '../test/render-app.js';
 
@@ -67,6 +68,19 @@ describe('ConversationView', () => {
   it('should use the singular for a single step', () => {
     openConversation({ entries: [{ id: 'x1', at: AT, type: 'tool', role: 'CEO', title: 'One', status: 'completed' }] });
     expect(screen.getByRole('button', { name: /Show details.*\(1 step\)/ })).toBeInTheDocument();
+  });
+
+  it('should write the effort of the footer in the language of the interface', () => {
+    initializeI18n('es');
+    openConversation({
+      entries: [
+        {
+          id: 'r1', at: AT, type: 'agent_response', status: 'completed', response: 'hi',
+          agentInfo: { roleName: 'Tech Lead', agentName: 'Codex', modelName: 'gpt', effortId: 'low', effortName: 'Low' },
+        },
+      ],
+    });
+    expect(screen.getByText('Tech Lead · Codex · gpt · Bajo')).toBeInTheDocument();
   });
 
   it('should render agent responses with the footer, failures and cancellations', () => {

@@ -62,6 +62,23 @@ describe('SettingsSheet', () => {
     expect(within(dialog()).getByText('One agent, model and effort for all 2 roles.')).toBeInTheDocument();
   });
 
+  it('should name the known efforts in the language of the interface and keep the names of the others', async () => {
+    const app = await openSettings();
+    const { user } = app;
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Change Developer' }));
+    const developer = editor('Developer');
+    await pick(user, developer, 'Agent', 'Codex');
+    emit(app, { type: 'models.list', agentId: 'codex', models: [{ id: 'gpt', name: 'GPT' }] });
+    await pick(user, developer, 'Model', 'GPT');
+    emit(app, { type: 'efforts.list', agentId: 'codex', modelId: 'gpt', efforts: [{ id: 'low', name: 'Lowest' }, { id: 'turbo', name: 'Turbo' }] });
+    await user.click(within(developer).getByRole('combobox', { name: 'Effort' }));
+
+    expect(await screen.findByRole('option', { name: 'Low' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Turbo' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Lowest' })).not.toBeInTheDocument();
+  });
+
   it('should change one role through agent, model and effort, loading each list', async () => {
     const app = await openSettings();
     const { user, connection } = app;

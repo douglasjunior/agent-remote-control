@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { TeamRecap } from '../../conversations/group-entries.js';
 import { serverText } from '../../i18n/server-message.js';
+import { effortLabel } from '../../lib/effort-label.js';
 import { formatDuration } from '../../lib/format.js';
 
 import { AgentMessage } from './agent-message.js';
@@ -18,7 +19,7 @@ export function AgentResponse({ entry, recap, onFocus }: {
 }) {
   const { t } = useTranslation('feed');
   const footer = entry.agentInfo
-    ? [entry.agentInfo.roleName, entry.agentInfo.agentName, entry.agentInfo.modelName, entry.agentInfo.effortName]
+    ? [entry.agentInfo.roleName, entry.agentInfo.agentName, entry.agentInfo.modelName, effortLabel(entry.agentInfo.effortId, entry.agentInfo.effortName)]
       .filter(Boolean)
       .join(' · ')
     : null;

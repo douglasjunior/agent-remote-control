@@ -16,6 +16,7 @@ const agentInfoSchema = z.object({
   roleName: z.string(),
   agentName: z.string(),
   modelName: z.string().optional(),
+  effortId: z.string().optional(),
   effortName: z.string().optional(),
 });
 

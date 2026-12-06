@@ -9,6 +9,7 @@
     "add": "Añadir",
     "back": "Volver",
     "cancel": "Cancelar",
+    "clear": "Borrar",
     "close": "Cerrar",
     "confirm": "Confirmar",
     "copy": "Copiar",
@@ -233,5 +234,13 @@
   },
   "time": {
     "justNow": "ahora mismo"
+  },
+  "effort": {
+    "minimal": "Mínimo",
+    "low": "Bajo",
+    "medium": "Medio",
+    "high": "Alto",
+    "xhigh": "Extra alto",
+    "max": "Máximo"
   }
 }

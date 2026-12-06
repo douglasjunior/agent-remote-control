@@ -1983,6 +1983,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         roleName: 'CEO',
         agentName: 'stub',
         modelName: 'Fast Model',
+        effortId: 'high',
         effortName: 'High',
       };
 
@@ -2312,6 +2313,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         roleName: 'DEVELOPER',
         agentName: 'dev-a',
         modelName: 'FLASH',
+        effortId: 'low',
         effortName: 'Low',
       });
       expect(await storedAgentSessions()).toEqual([

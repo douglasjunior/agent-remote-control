@@ -437,6 +437,7 @@ export class AgentRoundService {
       roleName: this.agentRegistry.getDisplayName(role),
       agentName: agentPort.agentName,
       modelName: profile?.modelName ?? this.currentModelName(agentPort),
+      effortId: profile?.effortId ?? undefined,
       effortName: profile?.effortName ?? undefined,
     };
   }

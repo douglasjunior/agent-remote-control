@@ -2,10 +2,22 @@ import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
 import { fakeDesktopApi } from '../test/fake-desktop-api.js';
 
-import { LANGUAGE_STORAGE_KEY, localeOf, readStoredLanguage, resolveActiveLanguage, storeLanguage } from './language.js';
+import { LANGUAGE_STORAGE_KEY, localeOf, localizedLanguageName, readStoredLanguage, resolveActiveLanguage, storeLanguage } from './language.js';
 
 
 describe('language', () => {
+  it('should name a supported language in the language of the interface', () => {
+    expect(localizedLanguageName('English', 'pt')).toBe('inglês');
+    expect(localizedLanguageName('english', 'es')).toBe('inglés');
+    expect(localizedLanguageName('Português (Brasil)', 'es')).toBe('portugués');
+    expect(localizedLanguageName('espanhol', 'en')).toBe('Spanish');
+    expect(localizedLanguageName(' pt ', 'pt')).toBe('português');
+  });
+
+  it('should leave the name of a language it does not know as written', () => {
+    expect(localizedLanguageName('Klingon', 'pt')).toBe('Klingon');
+  });
+
   afterEach(() => {
     localStorage.clear();
     delete window.arcDesktop;

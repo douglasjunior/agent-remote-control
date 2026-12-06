@@ -3,7 +3,7 @@ import { SUPPORTED_LANGUAGES, supportedLanguageOf, type UiLanguage } from '@agen
 import { useTranslation } from 'react-i18next';
 
 import { setUiLanguage } from '../../i18n/i18n.js';
-import { LANGUAGE_NATIVE_NAMES } from '../../i18n/language.js';
+import { LANGUAGE_NATIVE_NAMES, localizedLanguageName } from '../../i18n/language.js';
 import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js';
 
@@ -48,9 +48,9 @@ export function UiLanguageField() {
       </div>
       {offerAlign && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {current && <p className="text-xs text-muted-foreground">{t('language.alignAgentsHint', { current })}</p>}
+          {current && <p className="text-xs text-muted-foreground">{t('language.alignAgentsHint', { current: localizedLanguageName(current, language) })}</p>}
           <Button variant="outline" size="sm" onClick={() => draft(USER_LANGUAGE_KEY, wanted)}>
-            {t('language.alignAgents', { language: wanted })}
+            {t('language.alignAgents', { language: localizedLanguageName(wanted, language) })}
           </Button>
         </div>
       )}

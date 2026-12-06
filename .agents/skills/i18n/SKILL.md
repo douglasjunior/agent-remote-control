@@ -29,6 +29,13 @@ the language each code is written in and the `Intl` locale of each live in `pack
   dialogs and notifications, and the push notification texts.
 - Not translated: product names (ARC, the agent CLI names), what agents write (messages, task titles, prompts), the
   text addressed to agents, logs, thrown invariants, and the Discord bot, which stays in English.
+- Names that come from the agent CLIs are translated when the app knows them: an effort id (`minimal`, `low`, `medium`,
+  `high`, `xhigh`, `max`) is written through the `effort.*` keys of `common`, by the one helper `effortLabel(id, name)`
+  (`lib/effort-label.ts`), which keeps the agent's own name for an unknown id. Every place that renders an effort uses
+  it. A language named in the agent language setting is shown in the interface language through
+  `localizedLanguageName` (`Intl.DisplayNames`).
+- A vendored `components/ui` component with text of its own (the close buttons, the combobox clear button) reads it
+  from `common` with `useTranslation`; the shadcn CLI restores a literal there.
 - Text for a machine or a maintainer is written in English as a literal. Translating it would add keys that nobody
   reads.
 
