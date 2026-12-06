@@ -4,7 +4,7 @@
 name: Prepare the desktop build
 inputs:
   tag:
-    description: The release tag; empty outside a release, which packages <major>.<minor> of packages/desktop/package.json with the workflow run number as the patch
+    description: The release tag; empty outside a release, which takes the version of packages/desktop/package.json
     default: ''
   github-token:
     description: Token for the GitHub API calls of the toolchain download
@@ -35,9 +35,7 @@ runs:
           fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
         else
-          # The run number rises with every run, so each test build, the Store package included, has a version higher than the last.
-          base="$(node -p "require('./packages/desktop/package.json').version.split('.').slice(0, 2).join('.')")"
-          echo "version=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./packages/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
         fi
     - run: pnpm install --frozen-lockfile
       shell: bash

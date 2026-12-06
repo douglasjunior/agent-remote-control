@@ -46,7 +46,7 @@ Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (
 toolchain's Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
 the installer), the desktop build and `electron-builder`, so the native modules and the toolchain match the runner.
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
-`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`; a build outside a release takes `<major>.<minor>` of `packages/desktop/package.json` and the workflow run number as the patch (`0.0.<run>`), so each one is higher than the last. Linux ships
+`node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
 only the AppImage, which updates itself.
 
 A push to any branch other than `main` that changes `packages/desktop`, `web-app`, `web`, `server`, `protocol`,
@@ -171,7 +171,7 @@ refuses a package whose identity differs from these. `applicationId` is `AgentRe
 
 **What electron-builder 26 does.** The manifest `Version` is the version of the release as `<major>.<minor>.<patch>.0`:
 the Store reserves the last number, and `setBuildNumber` stays off, so `1.2.3` and `1.2.3-beta.1` both become `1.2.3.0`.
-Every submission needs a version higher than the last, since the Store takes a version once: a release tag above the last one, or the artifact of a newer run. The `runFullTrust` capability is
+The Store takes a version once, so every submission needs a higher one. Until the Store approves the first submission, its packages come from builds outside a release, which take the version of `packages/desktop/package.json`: raise it there before each upload. After that, the Store gets the package of each GitHub release, with the release's version. The `runFullTrust` capability is
 always added, which a desktop app that runs as a normal process needs (`EntryPoint="Windows.FullTrustApplication"`).
 The tiles come from `packages/desktop/build/appx/` (`StoreLogo`, `Square44x44Logo`, `Square150x150Logo` and
 `Wide310x150Logo` at five scales, and the app list icon at five target sizes), written by `build-icons.mjs` from
