@@ -13,20 +13,27 @@ import { Label } from '../ui/label.js';
 
 
 /**
- * Turns remote access on with the signaling server the user names, and pairs a phone with the QR code. Once the link
- * exists, the code is the same as in Settings › Network.
+ * Turns remote access on with the signaling server in the field, which starts with the address the server uses, and
+ * pairs a phone with the QR code. Once the link exists, the code is the same as in Settings › Network.
  */
 export function PhoneStep() {
   const { t } = useTranslation('access');
-  const { connection } = useConnection();
+  const { connection, status } = useConnection();
   const [saves, setSaves] = useState(0);
   const link = useRemoteLink(saves);
-  const [url, setUrl] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
+  const [current, setCurrent] = useState('');
+  const url = typed ?? current;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
 
   useEffect(() => connection.onEvent((event) => {
+    if (event.type === 'settings') {
+      const view = event.settings.find(setting => setting.key === 'REMOTE_URL');
+      setCurrent(view?.kind === 'text' ? view.value : '');
+      return;
+    }
     if (event.type !== 'settings.result' || event.requestId !== pending.current) {
       return;
     }
@@ -38,6 +45,12 @@ export function PhoneStep() {
       setError(serverText(event.error, event));
     }
   }), [connection]);
+
+  useEffect(() => {
+    if (status === 'open') {
+      connection.send({ type: 'settings.get' });
+    }
+  }, [connection, status]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -71,7 +84,7 @@ export function PhoneStep() {
         <Input
           id="first-run-remote-url"
           value={url}
-          onChange={event => setUrl(event.target.value)}
+          onChange={event => setTyped(event.target.value)}
           placeholder="https://arc.example.com"
           disabled={saving}
           aria-invalid={error !== null}

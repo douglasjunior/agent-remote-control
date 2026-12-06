@@ -157,7 +157,7 @@
     },
     "REMOTE_URL": {
       "label": "Signaling server",
-      "description": "HTTPS URL of a signaling server you trust: it serves the page that reads your access token."
+      "description": "HTTPS URL of a signaling server you trust: it serves the page that reads your access token. ARC's public server is the default."
     },
     "SESSION_IDLE_TIMEOUT_MS": {
       "label": "Idle session timeout",
@@ -325,7 +325,7 @@
     "connectedInGuild": "Connected as <strong>{{bot}}</strong> in <strong>{{guild}}</strong>."
   },
   "remotePairing": {
-    "unavailable": "To open this server from a phone, turn remote access on and set the address of a signaling server (REMOTE_URL). A QR code appears here once both are set.",
+    "unavailable": "To open this server from a phone, turn remote access on. ARC's public signaling server is filled in (REMOTE_URL), or set your own. A QR code appears here once remote access is on.",
     "hint": "Pair a phone: scan the code with its camera and the page opens already signed in. Anyone who scans it can control your agents, so show it only to yourself.",
     "hide": "Hide QR code",
     "show": "Show QR code"

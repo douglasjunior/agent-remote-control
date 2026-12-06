@@ -173,6 +173,28 @@ describe('FirstRun', () => {
       return { ...app, step };
     }
 
+    const emitRemoteUrl = (connection: FakeServerConnection, value: string) => act(() => connection.emitEvent({
+      type: 'settings',
+      settings: [{ key: 'REMOTE_URL', group: 'remote', apply: 'live', source: 'default', envOnly: false, kind: 'text', value, defaultValue: value }],
+    }));
+
+    it('should fill in the address the server uses, keep what the user types, and turn remote access on with it', async () => {
+      const { connection, user, step } = await openPhone();
+      expect(sentOfType(connection, 'settings.get').length).toBeGreaterThan(0);
+      act(() => connection.emitEvent({ type: 'remote.link', link: null }));
+      emitRemoteUrl(connection, 'https://signal.example.com');
+      expect(step.getByLabelText('Signaling server')).toHaveValue('https://signal.example.com');
+
+      await user.clear(step.getByLabelText('Signaling server'));
+      emitRemoteUrl(connection, 'https://other.example.com');
+      expect(step.getByLabelText('Signaling server')).toHaveValue('');
+
+      await user.type(step.getByLabelText('Signaling server'), 'https://mine.example.com');
+      await user.click(step.getByRole('button', { name: 'Turn on remote access' }));
+      const [request] = sentOfType(connection, 'settings.set') as unknown as { changes: unknown }[];
+      expect(request!.changes).toEqual({ REMOTE_ENABLED: true, REMOTE_URL: 'https://mine.example.com' });
+    });
+
     it('should ask for a valid address before turning remote access on', async () => {
       const { connection, user, step } = await openPhone();
       act(() => connection.emitEvent({ type: 'remote.link', link: null }));

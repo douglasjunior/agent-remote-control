@@ -23,6 +23,17 @@ describe('RuntimeSettingsService', () => {
     expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 300_000, source: 'default' });
   });
 
+  it('should default the signaling server to the hosted one, yield to an environment variable and keep remote access off', () => {
+    rs.stubEnv('REMOTE_URL', undefined);
+    rs.stubEnv('REMOTE_ENABLED', undefined);
+
+    expect(settings.resolve('REMOTE_URL')).toEqual({ value: 'https://arc-p2p-server.arc.douglasjunior.work', source: 'default' });
+    expect(settings.resolve('REMOTE_ENABLED')).toEqual({ value: false, source: 'default' });
+
+    rs.stubEnv('REMOTE_URL', 'https://arc.example.com');
+    expect(settings.resolve('REMOTE_URL')).toEqual({ value: 'https://arc.example.com', source: 'env' });
+  });
+
   it('should take the environment variable over the default, and the saved value over both', () => {
     rs.stubEnv('QUESTION_TIMEOUT_MS', ' 1500 ');
     expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 1500, source: 'env' });

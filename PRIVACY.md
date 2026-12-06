@@ -12,7 +12,7 @@ ARC starts the agent command-line tools you installed (Claude Code, Codex, GitHu
 
 ## Remote access
 
-Remote access is optional. When you turn it on, ARC connects to the signaling server you configured in Settings, which introduces your phone or browser to your computer. Messages then travel between the two devices over an end-to-end encrypted connection and do not go through that server. The server operator can see connection metadata such as IP addresses. You can host your own server; see [remote access](docs/remote-access.md).
+Remote access is optional. When you turn it on, ARC connects to the signaling server set in Settings, which is the public server run by the project unless you point it at another one, and which introduces your phone or browser to your computer. Messages then travel between the two devices over an end-to-end encrypted connection and do not go through that server. The server operator can see connection metadata such as IP addresses. You can host your own server; see [remote access](docs/remote-access.md).
 
 ## Push notifications
 

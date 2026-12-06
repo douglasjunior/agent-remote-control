@@ -106,7 +106,7 @@
     "next": "Próximo",
     "phoneStep": {
       "enterAddress": "Informe o endereço de um servidor de sinalização.",
-      "intro": "O acesso remoto permite abrir o ARC no seu celular, de qualquer lugar. Informe o endereço do seu servidor de sinalização, ative-o e um QR code aparece para escanear.",
+      "intro": "O acesso remoto permite abrir o ARC no seu celular, de qualquer lugar. O servidor de sinalização público do ARC já está preenchido abaixo; troque-o para usar o seu. Ative o acesso e um QR code aparece para escanear.",
       "server": "Servidor de sinalização",
       "turnOn": "Ativar o acesso remoto"
     },
@@ -139,7 +139,7 @@
     "title": "Abrir em outro dispositivo",
     "description": "Escaneie o código com a câmera do celular para continuar por lá.",
     "loading": "Carregando o link…",
-    "remoteOff": "O acesso remoto está desativado. Ative-o e defina o endereço de um servidor de sinalização (REMOTE_URL) em <settings>Configurações, Rede</settings> para obter um código aqui.",
+    "remoteOff": "O acesso remoto está desativado. Ative-o em <settings>Configurações, Rede</settings> para obter um código aqui; o servidor de sinalização público do ARC já vem preenchido, ou defina o seu (REMOTE_URL).",
     "warning": "Quem escanear este código pode controlar seus agentes, então mostre-o só para você."
   },
   "hostCard": {

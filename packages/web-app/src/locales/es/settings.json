@@ -157,7 +157,7 @@
     },
     "REMOTE_URL": {
       "label": "Servidor de señalización",
-      "description": "URL HTTPS de un servidor de señalización de tu confianza: sirve la página que lee tu token de acceso."
+      "description": "URL HTTPS de un servidor de señalización de tu confianza: sirve la página que lee tu token de acceso. El servidor público de ARC es el predeterminado."
     },
     "SESSION_IDLE_TIMEOUT_MS": {
       "label": "Tiempo de inactividad de la sesión",
@@ -325,7 +325,7 @@
     "connectedInGuild": "Conectado como <strong>{{bot}}</strong> en <strong>{{guild}}</strong>."
   },
   "remotePairing": {
-    "unavailable": "Para abrir este servidor desde un teléfono, activa el acceso remoto y define la dirección de un servidor de señalización (REMOTE_URL). Aquí aparecerá un código QR cuando ambos estén definidos.",
+    "unavailable": "Para abrir este servidor desde un teléfono, activa el acceso remoto. El servidor de señalización público de ARC ya viene rellenado (REMOTE_URL), o define el tuyo. Aquí aparecerá un código QR cuando el acceso remoto esté activado.",
     "hint": "Vincula un teléfono: escanea el código con su cámara y la página se abre con la sesión ya iniciada. Quien lo escanee puede controlar tus agentes, así que muéstralo solo a ti.",
     "hide": "Ocultar código QR",
     "show": "Mostrar código QR"

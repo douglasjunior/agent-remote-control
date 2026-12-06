@@ -20,7 +20,7 @@ Anyone who reaches the web channel of a host runs agents on it with full autonom
 relay are not trusted with that: they introduce and relay, and every rule below keeps them unable to read the messages,
 to stand in for a host or to learn the access token. They do serve the web app, though, so whoever operates them could
 serve a page that reads the token: remote access is off unless `REMOTE_ENABLED=true`, a choice of trust in the operator
-of `REMOTE_URL`, documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
+of `REMOTE_URL` (the project's public server by default), documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
 
 ## Protocol (`packages/protocol`)
 
@@ -105,9 +105,8 @@ of `REMOTE_URL`, documented in `README.md`, `docs/WEB.md` and `docs/remote-acces
 
 ## Host (`packages/server/src/modules/remote`)
 
-- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, which only its
-  environment variable sets, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, with no default since choosing it is trusting its
-  operator; null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
+- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, which defaults to the project's public server
+  (an empty value sets none); null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
   on every call,
   `signalingUrl(baseUrl)`, `identity()`, created once in `<DATA_DIR>/remote`
   (`0o700`): a self-signed ECDSA P-256 `certificate.pem` and `key.pem`, both `0o600`, whose fingerprint derives the

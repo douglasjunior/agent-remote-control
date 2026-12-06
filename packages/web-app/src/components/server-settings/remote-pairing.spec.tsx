@@ -38,7 +38,7 @@ describe('RemotePairing', () => {
     const { connection } = openNetwork();
     act(() => connection.emitEvent({ type: 'remote.link', link: null }));
 
-    expect(screen.getByText(/turn remote access on and set the address of a signaling server/)).toBeInTheDocument();
+    expect(screen.getByText(/turn remote access on\. ARC's public signaling server is filled in/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show QR code' })).not.toBeInTheDocument();
   });
 
