@@ -83,7 +83,7 @@ Opening it loads the web app from the signaling server, which only introduces yo
 > [!IMPORTANT]
 > **Remote access trusts the operator of the signaling server.** The page that opens the link comes from `REMOTE_URL`, and whoever operates that server could serve a page that reads the access token. That is why `REMOTE_URL` has no default: point it at a server you trust, or [host your own](remote-access.md).
 
-**Public signaling server.** The author of this project runs a public signaling server, with a TURN relay, that anyone may use **at their own risk**. The first-run wizard, the share dialog and Settings › Network offer it with a "Use ARC's server" button that only fills in the address; nothing is saved until you turn remote access on or save the settings:
+**Public signaling server.** The author of this project runs a public signaling server, with a TURN relay, that anyone may use **at their own risk**. The first-run wizard, the share dialog and Settings › Network offer it as "ARC's public server" (Settings › Network has a "Use ARC's server" button that only fills in the address); nothing is saved until you turn remote access on or save the settings:
 
 ```env
 REMOTE_URL=https://arc-p2p-server.arc.douglasjunior.work

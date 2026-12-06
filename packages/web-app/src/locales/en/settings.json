@@ -325,10 +325,16 @@
     "connectedInGuild": "Connected as <strong>{{bot}}</strong> in <strong>{{guild}}</strong>."
   },
   "remoteAccess": {
-    "label": "Signaling server",
-    "trust": "The server that connects your phone to this computer. It serves the page that asks for your access token, so choose one you trust.",
-    "turnOn": "Turn on remote access",
-    "enterAddress": "Enter the address of a signaling server."
+    "label": "Remote access",
+    "serverGroup": "Server",
+    "publicTitle": "ARC's public server",
+    "recommended": "Recommended",
+    "publicDescription": "Free. It only connects your phone to this computer; your messages stay end-to-end encrypted.",
+    "ownTitle": "My own server",
+    "address": "Server address",
+    "enterAddress": "Enter the address of your server.",
+    "trust": "The server you choose shows the page that asks for your access token.",
+    "learnMore": "Learn more"
   },
   "signalingSuggestion": {
     "hint": "ARC's public signaling server is available, or you can use your own.",

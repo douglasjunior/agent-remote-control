@@ -44,53 +44,36 @@ export function ShareDialog() {
       </IconButton>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('shareDialog.title')}</DialogTitle>
-            <DialogDescription>{t('shareDialog.description')}</DialogDescription>
-          </DialogHeader>
-          <ShareDialogBody />
+          <ShareDialogContent />
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function ShareDialogBody() {
+function ShareDialogContent() {
   const { t } = useTranslation('access');
   const conversationId = useMatch({ path: '/c/:conversationId', end: false })?.params.conversationId;
   const [saves, setSaves] = useState(0);
-  const [typed, setTyped] = useState<string | null>(null);
   const remoteLink = useRemoteLink(saves);
 
-  if (remoteLink === undefined) {
-    return <p role="status" className="text-sm text-muted-foreground">{t('shareDialog.loading')}</p>;
-  }
-  if (remoteLink === null) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm leading-snug text-muted-foreground">{t('shareDialog.remoteOff')}</p>
-        <RemoteAccessForm
-          id="share-remote-access"
-          typed={typed}
-          onType={setTyped}
-          onSettled={(saved) => {
-            if (saved) {
-              setTyped(null);
-              setSaves(count => count + 1);
-            }
-          }}
-        />
-      </div>
-    );
-  }
-
-  const link = conversationId ? remoteLinkForConversation(remoteLink, conversationId) : remoteLink;
+  const link = typeof remoteLink === 'string' && conversationId ? remoteLinkForConversation(remoteLink, conversationId) : remoteLink;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <RemoteQrCode link={link} />
-      <p className="max-h-16 overflow-y-auto text-xs break-all text-muted-foreground">{link}</p>
-      <CopyLinkButton link={link} />
-      <p className="text-[13px] leading-snug text-muted-foreground">{t('shareDialog.warning')}</p>
-    </div>
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('shareDialog.title')}</DialogTitle>
+        <DialogDescription>{link === null ? t('shareDialog.descriptionOff') : t('shareDialog.description')}</DialogDescription>
+      </DialogHeader>
+      {link === undefined && <p role="status" className="text-sm text-muted-foreground">{t('shareDialog.loading')}</p>}
+      {link === null && <RemoteAccessForm id="share-remote-access" onSaved={() => setSaves(count => count + 1)} />}
+      {typeof link === 'string' && (
+        <div className="flex min-w-0 flex-col gap-3">
+          <RemoteQrCode link={link} />
+          <p className="max-h-16 overflow-y-auto text-xs break-all text-muted-foreground">{link}</p>
+          <CopyLinkButton link={link} />
+          <p className="text-[13px] leading-snug text-muted-foreground">{t('shareDialog.warning')}</p>
+        </div>
+      )}
+    </>
   );
 }

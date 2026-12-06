@@ -167,7 +167,7 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Advanced, group `remote`) shows
   them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
   connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
-  path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step; it offers `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link` as a button that only fills the field).
+  path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step: a switch, then a radio choice between ARC's public server, `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link`, preselected while no other address is saved, and the user's own server, whose address field shows only when chosen; the switch saves `REMOTE_ENABLED` with the chosen `REMOTE_URL` at once).
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),

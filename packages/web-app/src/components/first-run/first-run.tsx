@@ -8,7 +8,7 @@ import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { AgentStep } from './agent-step.js';
-import { PHONE_FORM_ID, PhoneStep } from './phone-step.js';
+import { PhoneStep } from './phone-step.js';
 import { RequirementsStep } from './requirements-step.js';
 
 
@@ -26,8 +26,6 @@ export function FirstRun() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [projectOpen, setProjectOpen] = useState(false);
-  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
-  const [savingPhone, setSavingPhone] = useState(false);
   const [seenAgents, setSeenAgents] = useState(agents);
   // Only the first answer decides: an agent that signs in during the wizard must not close it.
   if (seenAgents === null && agents !== null) {
@@ -49,9 +47,6 @@ export function FirstRun() {
   ];
   const { title, description } = steps[step]!;
   const last = step === steps.length - 1;
-  // While an address is typed and not saved, Next is the submit button of the phone form: the address is saved
-  // first, and the step then shows the QR code to pair with.
-  const unsavedAddress = step === PHONE_STEP && remoteUrl !== null && remoteUrl.trim() !== '';
 
   return (
     <>
@@ -64,18 +59,7 @@ export function FirstRun() {
           </DialogHeader>
           {step === 0 && <RequirementsStep />}
           {step === 1 && <AgentStep />}
-          {step === PHONE_STEP && (
-            <PhoneStep
-              typed={remoteUrl}
-              onType={setRemoteUrl}
-              onSettled={(saved) => {
-                if (saved) {
-                  setRemoteUrl(null);
-                }
-              }}
-              onSavingChange={setSavingPhone}
-            />
-          )}
+          {step === PHONE_STEP && <PhoneStep />}
           {last && (
             <Button
               type="button"
@@ -90,17 +74,8 @@ export function FirstRun() {
           )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>{last ? t('actions.done', { ns: 'common' }) : t('firstRun.skip')}</Button>
-            {step > 0 && <Button type="button" variant="outline" disabled={savingPhone} onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
-            {!last && (
-              <Button
-                type={unsavedAddress ? 'submit' : 'button'}
-                form={unsavedAddress ? PHONE_FORM_ID : undefined}
-                disabled={savingPhone}
-                onClick={unsavedAddress ? undefined : () => setStep(step + 1)}
-              >
-                {t('firstRun.next')}
-              </Button>
-            )}
+            {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
+            {!last && <Button type="button" onClick={() => setStep(step + 1)}>{t('firstRun.next')}</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

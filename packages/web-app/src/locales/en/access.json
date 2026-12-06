@@ -104,9 +104,6 @@
     "step": "Step {{current}} of {{total}}",
     "skip": "Skip setup",
     "next": "Next",
-    "phoneStep": {
-      "intro": "Turn remote access on and a QR code appears to scan with your phone."
-    },
     "requirementsStep": {
       "checking": "Checking this computer…",
       "git": "Git",
@@ -135,8 +132,8 @@
     "qrLabel": "QR code with the link to this server",
     "title": "Open on another device",
     "description": "Scan the code with the camera of your phone to continue there.",
+    "descriptionOff": "Turn on remote access to open ARC on your phone, from anywhere.",
     "loading": "Loading the link…",
-    "remoteOff": "Remote access is off. Turn it on to get a code that opens ARC on your phone.",
     "warning": "Anyone who scans this code can control your agents, so show it only to yourself."
   },
   "hostCard": {

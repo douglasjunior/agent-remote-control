@@ -74,8 +74,8 @@ settings sheet and the squad editor, which are another thing.
   not know shows by its name, so a newer server still renders. A closing line says a saved value takes the place of its
   environment variable. The loading status shows inside each section until the first `settings`.
 - `SignalingSuggestion` sits under the `REMOTE_URL` field while its value is empty: "Use ARC's server" only fills the field
-  with `SUGGESTED_SIGNALING_URL` (a draft), so the server is chosen when the user saves. The same suggestion is in
-  `RemoteAccessForm`. No text the user reads names an environment variable; the monospace key caption of a row is the exception.
+  with `SUGGESTED_SIGNALING_URL` (a draft), so the server is chosen when the user saves. Settings keeps this button because
+  its rows are fields saved together; `RemoteAccessForm` (the dialog and the wizard) saves a switch and a radio choice at once. No text the user reads names an environment variable; the monospace key caption of a row is the exception.
 - Each `SettingField` is a `group` named by its label (`SETTING_TEXTS`): the label, a source badge (`Saved`,
   `Environment`, `Default`), `Unsaved` while changed, the variable name in mono (none for the language), the
   description, and for an `apply: 'restart'` setting "Applies when the server restarts.". The control sits beside the

@@ -104,9 +104,6 @@
     "step": "Etapa {{current}} de {{total}}",
     "skip": "Pular configuração",
     "next": "Próximo",
-    "phoneStep": {
-      "intro": "Ative o acesso remoto e um QR code aparece para escanear com o celular."
-    },
     "requirementsStep": {
       "checking": "Verificando este computador…",
       "git": "Git",
@@ -135,8 +132,8 @@
     "qrLabel": "QR code com o link deste servidor",
     "title": "Abrir em outro dispositivo",
     "description": "Escaneie o código com a câmera do celular para continuar por lá.",
+    "descriptionOff": "Ative o acesso remoto para abrir o ARC no seu celular, de qualquer lugar.",
     "loading": "Carregando o link…",
-    "remoteOff": "O acesso remoto está desativado. Ative-o para obter um código que abre o ARC no seu celular.",
     "warning": "Quem escanear este código pode controlar seus agentes, então mostre-o só para você."
   },
   "hostCard": {

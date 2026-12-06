@@ -325,10 +325,16 @@
     "connectedInGuild": "Conectado como <strong>{{bot}}</strong> em <strong>{{guild}}</strong>."
   },
   "remoteAccess": {
-    "label": "Servidor de sinalização",
-    "trust": "O servidor que conecta seu celular a este computador. Ele serve a página que pede o seu token de acesso, então escolha um de sua confiança.",
-    "turnOn": "Ativar o acesso remoto",
-    "enterAddress": "Informe o endereço de um servidor de sinalização."
+    "label": "Acesso remoto",
+    "serverGroup": "Servidor",
+    "publicTitle": "Servidor público do ARC",
+    "recommended": "Recomendado",
+    "publicDescription": "Grátis. Ele só conecta seu celular a este computador; suas mensagens continuam criptografadas de ponta a ponta.",
+    "ownTitle": "Meu próprio servidor",
+    "address": "Endereço do servidor",
+    "enterAddress": "Informe o endereço do seu servidor.",
+    "trust": "O servidor que você escolher mostra a página que pede o seu token de acesso.",
+    "learnMore": "Saiba mais"
   },
   "signalingSuggestion": {
     "hint": "O servidor de sinalização público do ARC está disponível, ou você pode usar o seu.",
