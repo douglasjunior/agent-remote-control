@@ -209,7 +209,7 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
   executable memory, no library validation), for the bundled Node.js and the server's native modules.
-- Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
+- Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`, where a build outside a release has the run number as patch,
   `runFullTrust` always added) is built only by `electron-builder --win appx --x64` on Windows, never through `win.target`, and
   unsigned (the Store signs it). The tiles in `build/appx/` come from `build-icons.mjs` (`storeIconRenders`), committed. The
   `store` job of `desktop.yml` uploads `arc-microsoft-store`; `docs/build-and-release.md` covers the identity, local tests and Partner Center.
