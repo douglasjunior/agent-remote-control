@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
-import { PromptCancelledError } from '../../agent/ports/agent.port.js';
+import { AgentAuthRequiredError, AgentCliMissingError, PromptCancelledError } from '../../agent/ports/agent.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { RetryBudget } from '../models/retry-budget.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
@@ -72,6 +72,18 @@ describe('RetryCeoRoundUseCase', () => {
   const scheduledWaits = () => events.flatMap(event => (event.kind === 'scheduled' ? [[event.prompt.attempt, event.prompt.timeout.durationMs]] : []));
 
   describe('execute', () => {
+    it.each([
+      ['an agent CLI that is not installed', new AgentCliMissingError('Codex')],
+      ['an agent CLI that needs a login', new AgentAuthRequiredError('codex', 'Login required')],
+    ])('should throw %s at once, without showing a retry', async (_name, error) => {
+      const { run } = attemptsThat(error);
+
+      await expect(useCase.execute(request, run, prepareMessage)).rejects.toBe(error);
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([]);
+    });
+
     it('should return the result of the first attempt without telling the channel anything', async () => {
       const { run } = attemptsThat();
 
