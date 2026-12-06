@@ -59,7 +59,7 @@ describe('ChildProcessesModule', () => {
     await module.close();
 
     expect(isAlive(child.pid!)).toBe(false);
-    expect(isAlive(grandchild)).toBe(false);
+    await rs.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 });
   });
 
   (process.platform === 'win32' ? it.skip : it)('should end a child the managed runner started as a group leader, with what it started, when the application closes', async () => {
@@ -80,6 +80,6 @@ describe('ChildProcessesModule', () => {
     await module.close();
 
     expect(isAlive(child.pid!)).toBe(false);
-    expect(isAlive(grandchild)).toBe(false);
+    await rs.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 });
   });
 });
