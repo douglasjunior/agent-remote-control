@@ -14,13 +14,14 @@ type PhoneStepProps = {
   readonly typed: string | null;
   readonly onType: (address: string) => void;
   readonly onSettled: (saved: boolean) => void;
+  readonly onSavingChange: (saving: boolean) => void;
 };
 
 /**
  * Turns remote access on and pairs a phone with the QR code. Once the link exists, the code is the same as in
  * Settings › Network.
  */
-export function PhoneStep({ typed, onType, onSettled }: PhoneStepProps) {
+export function PhoneStep({ typed, onType, onSettled, onSavingChange }: PhoneStepProps) {
   const { t } = useTranslation('access');
   const [saves, setSaves] = useState(0);
   const link = useRemoteLink(saves);
@@ -40,6 +41,7 @@ export function PhoneStep({ typed, onType, onSettled }: PhoneStepProps) {
         id={PHONE_FORM_ID}
         typed={typed}
         onType={onType}
+        onSavingChange={onSavingChange}
         onSettled={(saved) => {
           if (saved) {
             setSaves(count => count + 1);

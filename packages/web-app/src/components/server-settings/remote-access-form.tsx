@@ -1,5 +1,5 @@
 import { SETTING_SCHEMAS } from '@agent-remote-control/protocol/settings';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnection } from '../../connection/connection-context.js';
@@ -21,6 +21,8 @@ type RemoteAccessFormProps = {
   readonly onType: (address: string) => void;
   /** Called when a submit ends: saved, or refused by the check or by the server. */
   readonly onSettled: (saved: boolean) => void;
+  /** Called when a save starts and when it ends, so a button elsewhere in the page can wait for it. */
+  readonly onSavingChange?: (saving: boolean) => void;
 };
 
 /**
@@ -28,7 +30,7 @@ type RemoteAccessFormProps = {
  * empty. It is the one place outside Settings that saves the remote access, shared by the first-run wizard and the
  * share dialog.
  */
-export function RemoteAccessForm({ id, typed, onType, onSettled }: RemoteAccessFormProps) {
+export function RemoteAccessForm({ id, typed, onType, onSettled, onSavingChange }: RemoteAccessFormProps) {
   const { t } = useTranslation('settings');
   const { connection } = useConnection();
   const current = useSettingView('REMOTE_URL');
@@ -37,6 +39,12 @@ export function RemoteAccessForm({ id, typed, onType, onSettled }: RemoteAccessF
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
 
+  // The callbacks are the caller's inline closures: reading them through an effect event keeps the subscription
+  // bound to the connection alone.
+  const settle = useEffectEvent((saved: boolean) => {
+    onSavingChange?.(false);
+    onSettled(saved);
+  });
   useEffect(() => connection.onEvent((event) => {
     if (event.type !== 'settings.result' || event.requestId !== pending.current) {
       return;
@@ -44,8 +52,8 @@ export function RemoteAccessForm({ id, typed, onType, onSettled }: RemoteAccessF
     pending.current = null;
     setSaving(false);
     setError(event.ok ? null : serverText(event.error, event));
-    onSettled(event.ok);
-  }), [connection, onSettled]);
+    settle(event.ok);
+  }), [connection]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -58,6 +66,7 @@ export function RemoteAccessForm({ id, typed, onType, onSettled }: RemoteAccessF
     const requestId = randomId();
     pending.current = requestId;
     setSaving(true);
+    onSavingChange?.(true);
     setError(null);
     connection.send({ type: 'settings.set', requestId, changes: { REMOTE_ENABLED: true, REMOTE_URL: parsed.data } });
   };

@@ -244,7 +244,7 @@ describe('FirstRun', () => {
       expect(step.queryByRole('button', { name: 'Use ARC\'s server' })).not.toBeInTheDocument();
     });
 
-    it('should save a typed address when Next is pressed, then move on once it is saved', async () => {
+    it('should save a typed address when Next is pressed, then show the QR code and move on with the next press', async () => {
       const { connection, user, step } = await openPhoneStep();
       await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
 
@@ -254,7 +254,41 @@ describe('FirstRun', () => {
       expect(request!.changes).toEqual({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' });
       expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
       act(() => connection.emitEvent({ type: 'settings.result', requestId: request!.requestId, ok: true }));
-      expect(await screen.findByRole('heading', { name: 'First project' })).toBeInTheDocument();
+      act(() => connection.emitEvent({ type: 'remote.link', link: 'https://arc.example.com/i/0123456789abcdef0123#fp=AAAA&token=secret' }));
+      act(() => connection.emitEvent({ type: 'remote.link', link: 'https://arc.example.com/i/0123456789abcdef0123#fp=AAAA&token=secret' }));
+      expect(await screen.findByRole('button', { name: 'Show QR code' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+
+      expect(screen.getByRole('heading', { name: 'First project' })).toBeInTheDocument();
+      expect(setRequests(connection)).toHaveLength(1);
+    });
+
+    it('should disable Next and Back while the address is being saved', async () => {
+      const { connection, user, step } = await openPhoneStep();
+      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+
+      await user.click(step.getByRole('button', { name: 'Next' }));
+
+      expect(step.getByRole('button', { name: 'Next' })).toBeDisabled();
+      expect(step.getByRole('button', { name: 'Back' })).toBeDisabled();
+      expect(setRequests(connection)).toHaveLength(1);
+      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[0]!.requestId, ok: false, error: 'Could not save' }));
+      expect(step.getByRole('button', { name: 'Next' })).toBeEnabled();
+      expect(step.getByRole('button', { name: 'Back' })).toBeEnabled();
+    });
+
+    it('should subscribe to the connection once however often the step renders', async () => {
+      const app = openFirstRun();
+      emitStatus(app.connection, ['claude', 'unauthenticated']);
+      const step = await goToStep(app.user, 'Phone');
+      act(() => app.connection.emitEvent({ type: 'remote.link', link: null }));
+      const subscribe = rs.spyOn(app.connection, 'onEvent');
+
+      await app.user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
+
+      expect(subscribe).not.toHaveBeenCalled();
     });
 
     it('should stay on the step with the address and the error when Next cannot save it', async () => {
@@ -272,18 +306,6 @@ describe('FirstRun', () => {
 
       expect(step.getByRole('alert')).toHaveTextContent('Could not save');
       expect(step.getByLabelText('Signaling server')).toHaveValue('https://arc.example.com');
-      expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
-    });
-
-    it('should not move on after a refusal when the address is saved with the step button', async () => {
-      const { connection, user, step } = await openPhoneStep();
-      await user.type(step.getByLabelText('Signaling server'), 'https://arc.example.com');
-      await user.click(step.getByRole('button', { name: 'Next' }));
-      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[0]!.requestId, ok: false, error: 'Could not save' }));
-
-      await user.click(step.getByRole('button', { name: 'Turn on remote access' }));
-      act(() => connection.emitEvent({ type: 'settings.result', requestId: setRequests(connection)[1]!.requestId, ok: true }));
-
       expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
     });
 
