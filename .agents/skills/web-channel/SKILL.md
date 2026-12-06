@@ -71,7 +71,7 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   `conversation.entries` answer the requester only; `conversation.create` answers the requester with `conversation.created` and
   tells no one else.
 - A draft is a conversation flagged `draft` (the `conversation.draft` column): only `conversation.create { requestId, draft: true }`,
-  which the home screen sends for the attachments of a first message, sets it. `IConversationStorePort.list` leaves a
+  which the home screen sends for the attachments of a first message and for the conversation its first message creates (so a message held back and then abandoned leaves nothing listed), sets it. `IConversationStorePort.list` leaves a
   flagged draft out and `WebConversationEventsService.publishConversation` (async, awaited by its callers) broadcasts
   nothing for it, so every device shows the same list. A conversation made without the flag, as the "New conversation"
   button does, is listed at once, with or without a message. `SendConversationMessageUseCase` clears the flag

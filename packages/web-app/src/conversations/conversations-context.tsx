@@ -35,7 +35,7 @@ type ConversationsContextValue = {
   readonly createDraftConversation: () => Promise<string>;
   /** Deletes a draft made by `createDraftConversation` that no message was sent to, with its uploads. */
   readonly discardDraftConversation: (conversationId: string) => void;
-  /** Creates a conversation, or takes the one made by `createDraftConversation`, applies its squad, sends the message and opens it. */
+  /** Creates a draft conversation, which the server lists once the first message is sent (a message held back and then abandoned leaves it unlisted), or takes the one made by `createDraftConversation`, applies its squad, sends the message and opens it. */
   readonly sendInNewConversation: (message: FirstMessage) => void;
   /** The first messages not sent yet because their squad is not applied or their conversation is not configured, by conversation. */
   readonly heldMessages: ReadonlyMap<string, FirstMessage>;
@@ -194,7 +194,7 @@ export function ConversationsProvider({ children }: { readonly children: ReactNo
     }
     const requestId = randomId();
     pendingRequests.current.set(requestId, { message });
-    connection.send({ type: 'conversation.create', requestId });
+    connection.send({ type: 'conversation.create', requestId, draft: true });
   }, [connection, navigate, begin]);
 
   const createConversation = useCallback(() => startConversation(''), [startConversation]);

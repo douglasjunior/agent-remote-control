@@ -121,7 +121,7 @@ describe('HomePage', () => {
       const app = openHome();
       await app.user.type(field(), 'Build a login page{Enter}');
 
-      expect(sentOf(app, 'conversation.create')).toHaveLength(1);
+      expect(sentOf(app, 'conversation.create')).toEqual([expect.objectContaining({ draft: true })]);
       expect(sentOf(app, 'message.send')).toEqual([]);
 
       created(app);
