@@ -25,7 +25,7 @@ describe('UiLanguageField', () => {
     openGeneral();
 
     await user.click(screen.getByRole('combobox', { name: 'Interface language' }));
-    await user.click(screen.getByRole('option', { name: 'Português (Brasil)' }));
+    await user.click(await screen.findByRole('option', { name: 'Português (Brasil)' }));
 
     expect(screen.getByRole('combobox', { name: 'Idioma da interface' })).toHaveTextContent('Português (Brasil)');
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt');

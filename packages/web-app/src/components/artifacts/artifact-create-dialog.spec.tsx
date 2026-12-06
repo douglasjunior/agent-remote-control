@@ -189,7 +189,7 @@ describe('ArtifactCreateDialog', () => {
     expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
     await user.click(project);
     expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Choose a project', 'app', 'site']);
-    await user.click(screen.getByRole('option', { name: 'site' }));
+    await user.click(await screen.findByRole('option', { name: 'site' }));
     expect(project).toHaveTextContent('site');
     expect(screen.queryByRole('option', { name: 'Choose a project' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Create' }));

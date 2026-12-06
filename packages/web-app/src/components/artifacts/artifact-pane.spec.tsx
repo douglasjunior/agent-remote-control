@@ -197,7 +197,7 @@ describe('ArtifactPane', () => {
       const { user, app } = openArtifact(detail({ ...siteTask, sections: {} }), sharedBoard);
       await user.click(screen.getByRole('combobox', { name: 'Project' }));
       expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['site', 'app']);
-      await user.click(screen.getByRole('option', { name: 'app' }));
+      await user.click(await screen.findByRole('option', { name: 'app' }));
       expect(lastSent(app, 'artifact.update')).toMatchObject({ id: 'T-7', changes: { projectName: 'app' } });
     });
   });

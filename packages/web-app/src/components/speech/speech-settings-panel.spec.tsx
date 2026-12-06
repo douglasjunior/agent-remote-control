@@ -138,7 +138,7 @@ describe('the Speech section of the settings', () => {
     await user.click(screen.getByRole('combobox', { name: 'Model' }));
     expect(await screen.findByRole('option', { name: 'large-v3-turbo (about 1.6 GB), recommended' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'base (about 150 MB)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('option', { name: 'small (about 490 MB)' }));
+    await user.click(await screen.findByRole('option', { name: 'small (about 490 MB)' }));
     expect(app.connection.sent.filter(sent => sent.type === 'speech.install')).toEqual([]);
 
     await user.click(screen.getByRole('combobox', { name: 'Model' }));
