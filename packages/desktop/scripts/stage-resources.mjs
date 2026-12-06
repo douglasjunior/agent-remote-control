@@ -4,25 +4,32 @@ import { spawn } from 'node:child_process';
 import { access, cp, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
+import { pnpmInvocation } from '../../../scripts/lib/pnpm.mjs';
+
 import { stageResources } from './lib/staging.mjs';
 
 
 const desktopDir = resolve(import.meta.dirname, '..');
-const windows = process.platform === 'win32';
+
+function run(command, args, options) {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { ...options, stdio: 'inherit' });
+    child.once('error', fail);
+    child.once('exit', code => code === 0 ? done() : fail(new Error(`${command} ${args.join(' ')} exited with ${code}.`)));
+  });
+}
 
 await stageResources({
   repoRoot: resolve(desktopDir, '../..'),
   outDir: join(desktopDir, 'build', 'resources'),
   platform: process.platform,
-  pnpm: windows ? 'pnpm.cmd' : 'pnpm',
   env: process.env,
   deps: {
-    run: (command, args, options) => new Promise((done, fail) => {
-      // pnpm.cmd is a batch file, which Windows starts only through a shell.
-      const child = spawn(command, args, { ...options, stdio: 'inherit', shell: windows && command.endsWith('.cmd') });
-      child.once('error', fail);
-      child.once('exit', code => code === 0 ? done() : fail(new Error(`${command} ${args.join(' ')} exited with ${code}.`)));
-    }),
+    run,
+    runPnpm: (args, options) => {
+      const pnpm = pnpmInvocation(args);
+      return run(pnpm.command, pnpm.args, { ...options, shell: pnpm.shell });
+    },
     exists: path => access(path).then(() => true, () => false),
     listDirectories: path => readdir(path, { withFileTypes: true }).then(
       entries => entries.filter(entry => entry.isDirectory()).map(entry => entry.name),

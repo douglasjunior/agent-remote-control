@@ -1,7 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
+
+import { pnpmInvocation } from './lib/pnpm.mjs';
+import { killProcessTree } from './lib/process-tree.mjs';
 
 /**
  * The port of the server, from the environment or `.env`. The file is only read here: loaded into `process.env`, its
@@ -22,23 +25,12 @@ const healthUrl = `http://localhost:${port}/health`;
 const children = new Set();
 let shuttingDown = false;
 
-/**
- * The pnpm that runs this script, from `npm_execpath`. A bare `pnpm` fails on Windows, where the command on the PATH is
- * a `.cmd` shim that `spawn` only runs through a shell.
- */
-function pnpmCommand(args) {
-  const execPath = process.env.npm_execpath;
-  if (execPath && /\.[cm]?js$/.test(execPath)) return { command: process.execPath, args: [execPath, ...args] };
-  if (execPath && /\.exe$/i.test(execPath)) return { command: execPath, args };
-  return { command: 'pnpm', args, shell: process.platform === 'win32' };
-}
-
 function start(name, args, { longRunning = true } = {}) {
-  const pnpm = pnpmCommand(args);
+  const pnpm = pnpmInvocation(args);
   const child = spawn(pnpm.command, pnpm.args, {
     stdio: ['inherit', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
-    shell: pnpm.shell ?? false,
+    shell: pnpm.shell,
   });
   children.add(child);
   for (const stream of [child.stdout, child.stderr]) {
@@ -62,11 +54,11 @@ function start(name, args, { longRunning = true } = {}) {
 function shutdown(code = 0) {
   shuttingDown = true;
   for (const child of children) {
-    try {
-      process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM');
-    } catch {
-      // already gone
-    }
+    killProcessTree(child.pid, {
+      platform: process.platform,
+      kill: (pid, signal) => process.kill(pid, signal),
+      taskkill: args => spawnSync('taskkill', args, { stdio: 'ignore' }),
+    });
   }
   process.exit(code);
 }

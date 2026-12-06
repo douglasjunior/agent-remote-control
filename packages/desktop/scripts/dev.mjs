@@ -6,15 +6,17 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { pnpmInvocation } from '../../../scripts/lib/pnpm.mjs';
+
 
 const root = resolve(import.meta.dirname, '../../..');
 const desktopDir = resolve(import.meta.dirname, '..');
-const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const rendererPort = process.env.ARC_DEV_RENDERER_PORT ?? '5174';
 const rendererUrl = `http://127.0.0.1:${rendererPort}`;
 
 for (const [name, script] of [['protocol', 'build'], ['server', 'build'], ['web', 'build'], ['desktop', 'build:main']]) {
-  const build = spawnSync(pnpm, ['--filter', `@agent-remote-control/${name}`, script], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+  const pnpm = pnpmInvocation(['--filter', `@agent-remote-control/${name}`, script]);
+  const build = spawnSync(pnpm.command, pnpm.args, { cwd: root, stdio: 'inherit', shell: pnpm.shell });
   if (build.status !== 0) {
     process.exit(build.status ?? 1);
   }

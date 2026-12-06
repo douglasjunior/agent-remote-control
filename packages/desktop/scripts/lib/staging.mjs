@@ -68,6 +68,7 @@ export async function findAgentCliFolders(root, deps, scope = '') {
 /**
  * @typedef {object} StagingDependencies
  * @property {(command: string, args: string[], options: { cwd: string, env: Record<string, string | undefined> }) => Promise<void>} run
+ * @property {(args: string[], options: { cwd: string, env: Record<string, string | undefined> }) => Promise<void>} runPnpm
  * @property {(path: string) => Promise<boolean>} exists
  * @property {(path: string) => Promise<string[]>} listDirectories The folders inside a folder, none when it is missing.
  * @property {(path: string) => Promise<number>} sizeOf The bytes a folder holds.
@@ -88,11 +89,10 @@ export async function findAgentCliFolders(root, deps, scope = '') {
  * @param {string} options.repoRoot
  * @param {string} options.outDir
  * @param {string} options.platform The target's `process.platform`.
- * @param {string} options.pnpm The command that runs pnpm.
  * @param {Record<string, string | undefined>} options.env
  * @param {StagingDependencies} options.deps
  */
-export async function stageResources({ repoRoot, outDir, platform, pnpm, env, deps }) {
+export async function stageResources({ repoRoot, outDir, platform, env, deps }) {
   const toolchainDir = join(outDir, 'toolchain');
   const node = toolchainNode(toolchainDir, platform);
   if (!await deps.exists(node)) {
@@ -101,7 +101,7 @@ export async function stageResources({ repoRoot, outDir, platform, pnpm, env, de
 
   for (const name of ['protocol', 'server', 'web']) {
     deps.log(`Building ${name}`);
-    await deps.run(pnpm, ['--filter', `${WORKSPACE_SCOPE}/${name}`, 'build'], { cwd: repoRoot, env });
+    await deps.runPnpm(['--filter', `${WORKSPACE_SCOPE}/${name}`, 'build'], { cwd: repoRoot, env });
   }
 
   const serverDir = join(outDir, 'server');
@@ -110,8 +110,7 @@ export async function stageResources({ repoRoot, outDir, platform, pnpm, env, de
   await deps.remove(webDir);
 
   deps.log('Deploying the server');
-  await deps.run(
-    pnpm,
+  await deps.runPnpm(
     ['--filter', `${WORKSPACE_SCOPE}/server`, 'deploy', '--prod', '--config.node-linker=hoisted', serverDir],
     { cwd: repoRoot, env: withPathInFront(env, join(toolchainDir, 'bin')) },
   );

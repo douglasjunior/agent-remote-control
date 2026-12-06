@@ -14,6 +14,9 @@ function createDependencies(existing: string[], folders: Record<string, string[]
     run: async (command, args, options) => {
       runs.push({ command, args, ...options });
     },
+    runPnpm: async (args, options) => {
+      runs.push({ command: 'pnpm', args, ...options });
+    },
     exists: async path => existing.includes(path),
     listDirectories: async path => folders[path] ?? [],
     sizeOf: async () => size,
@@ -62,7 +65,7 @@ describe('stageResources', () => {
   it('should refuse to stage before the toolchain is fetched', async () => {
     const { deps, runs } = createDependencies([]);
 
-    await expect(stageResources({ repoRoot, outDir, platform: 'linux', pnpm: 'pnpm', env: {}, deps }))
+    await expect(stageResources({ repoRoot, outDir, platform: 'linux', env: {}, deps }))
       .rejects.toThrow(`${node} is missing: run fetch-toolchain.mjs first.`);
 
     expect(runs).toEqual([]);
@@ -71,7 +74,7 @@ describe('stageResources', () => {
   it('should build protocol, server and web in this order, then deploy the server with the toolchain first on the PATH', async () => {
     const { deps, runs } = createDependencies([node]);
 
-    await stageResources({ repoRoot, outDir, platform: 'linux', pnpm: 'pnpm', env: { PATH: '/usr/bin' }, deps });
+    await stageResources({ repoRoot, outDir, platform: 'linux', env: { PATH: '/usr/bin' }, deps });
 
     expect(runs.slice(0, 3).map(run => run.args)).toEqual([
       ['--filter', '@agent-remote-control/protocol', 'build'],
@@ -90,7 +93,7 @@ describe('stageResources', () => {
   it('should copy the server build, its templates and the web build beside the deploy', async () => {
     const { deps, calls } = createDependencies([node]);
 
-    await stageResources({ repoRoot, outDir, platform: 'linux', pnpm: 'pnpm', env: {}, deps });
+    await stageResources({ repoRoot, outDir, platform: 'linux', env: {}, deps });
 
     expect(calls).toEqual([
       `remove ${join(outDir, 'server')}`,
@@ -106,7 +109,7 @@ describe('stageResources', () => {
   it('should load better-sqlite3 with the toolchain Node.js from the staged server', async () => {
     const { deps, runs } = createDependencies([node]);
 
-    await stageResources({ repoRoot, outDir, platform: 'linux', pnpm: 'pnpm', env: { PATH: '/usr/bin' }, deps });
+    await stageResources({ repoRoot, outDir, platform: 'linux', env: { PATH: '/usr/bin' }, deps });
 
     expect(runs.at(-1)).toMatchObject({ command: node, cwd: join(outDir, 'server'), env: { PATH: '/usr/bin' } });
     expect(runs.at(-1)!.args.join(' ')).toContain('better-sqlite3');
@@ -116,10 +119,9 @@ describe('stageResources', () => {
     const windowsNode = join(outDir, 'toolchain', 'bin', 'node.exe');
     const { deps, runs } = createDependencies([windowsNode]);
 
-    await stageResources({ repoRoot, outDir, platform: 'win32', pnpm: 'pnpm.cmd', env: {}, deps });
+    await stageResources({ repoRoot, outDir, platform: 'win32', env: {}, deps });
 
     expect(runs.at(-1)!.command).toBe(windowsNode);
-    expect(runs[0].command).toBe('pnpm.cmd');
   });
 });
 
@@ -196,7 +198,7 @@ describe('stageResources and the agent CLIs', () => {
   it('should remove the platform packages after the deploy and print the size of the staged server', async () => {
     const { deps, calls, logs } = createDependencies([node], { [join(modules, '@openai')]: ['codex', 'codex-linux-x64'] }, 5 * 1024 * 1024);
 
-    await stageResources({ repoRoot, outDir: outDir2, platform: 'linux', pnpm: 'pnpm', env: {}, deps });
+    await stageResources({ repoRoot, outDir: outDir2, platform: 'linux', env: {}, deps });
 
     expect(calls).toContain(`remove ${join(modules, '@openai', 'codex-linux-x64')}`);
     expect(calls).not.toContain(`remove ${join(modules, '@openai', 'codex')}`);
@@ -213,7 +215,7 @@ describe('stageResources and the agent CLIs', () => {
       [nested]: ['codex-linux-x64'],
     });
 
-    await expect(stageResources({ repoRoot, outDir: outDir2, platform: 'linux', pnpm: 'pnpm', env: {}, deps }))
+    await expect(stageResources({ repoRoot, outDir: outDir2, platform: 'linux', env: {}, deps }))
       .rejects.toThrow(`The staged server still carries agent CLIs:\n${join(nested, 'codex-linux-x64')}`);
 
     expect(runs.every(run => run.command !== node)).toBe(true);

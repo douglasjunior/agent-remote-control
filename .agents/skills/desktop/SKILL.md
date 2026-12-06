@@ -183,6 +183,12 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 
 - The logic of both scripts is in `scripts/lib/*.mjs` and takes `fetch`, the file system and process runners as `deps`; the
   specs cover it with fakes. The `.mjs` entry files only wire the real ones and are outside the tests.
+- Every script that runs pnpm (`scripts/dev.mjs` at the root, `dev.mjs` and `stage-resources.mjs` here) takes the command from
+  `pnpmInvocation` in the root `scripts/lib/pnpm.mjs`: `pnpm` elsewhere, and on Windows `pnpm.cmd` through a shell, with the
+  arguments quoted for `cmd.exe`. It finds pnpm on the PATH, as Corepack and the installer put it, so the scripts work run
+  through pnpm or straight with `node`. The root `dev.mjs` ends each child's tree with `killProcessTree`
+  (`scripts/lib/process-tree.mjs`: the process group elsewhere, `taskkill /T /F` on Windows). Both are specified by
+  the `scripts` test project (`scripts/rstest.config.ts`).
 - `fetch-toolchain.mjs` takes the version from `.node-version`, verifies the archive against the release's
   `SHASUMS256.txt`, and on Windows verifies MinGit against the `digest` of its GitHub release asset and sets
   `core.longpaths`. No checksum is written in the repository. MinGit sits in `toolchain/git` (its `cmd` folder is not on

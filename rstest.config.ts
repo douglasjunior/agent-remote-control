@@ -2,7 +2,7 @@ import { defineConfig } from '@rstest/core';
 
 
 export default defineConfig({
-  projects: ['packages/*'],
+  projects: ['packages/*', 'scripts'],
   pool: { maxWorkers: process.env.CI === 'true' ? '100%' : '50%' },
   coverage: {
     provider: 'v8',
