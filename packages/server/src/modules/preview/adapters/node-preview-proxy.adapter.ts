@@ -15,6 +15,7 @@ const SESSION_COOKIE_PREFIX = '__arc_preview_';
 const TICKET_TTL_MS = 60_000;
 const MAX_PENDING_TICKETS = 64;
 const MAX_SESSIONS = 32;
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 type ProxyState = {
   readonly options: PreviewProxyStartOptions;
@@ -86,7 +87,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
       parsed.searchParams.delete(TICKET_QUERY_PARAM);
       response.writeHead(302, {
         Location: `${parsed.pathname}${parsed.search}`,
-        'Set-Cookie': sessionCookie(state, cookie),
+        'Set-Cookie': sessionCookie(state, cookie, issued.host),
         'Cache-Control': 'no-store',
       });
       response.end();
@@ -113,7 +114,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         if (typeof headers.location === 'string') {
           headers.location = rewriteLocation(headers.location, options.targetPort);
         }
-        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], sessionCookie(state, cookie)];
+        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], sessionCookie(state, cookie, cookieHost(request))];
         response.writeHead(upstreamResponse.statusCode ?? 502, headers);
         pipeline(upstreamResponse, response, ignoreError);
       },
@@ -212,9 +213,19 @@ function grantSession(state: ProxyState, host: string): string {
   return cookie;
 }
 
-function sessionCookie(state: ProxyState, cookie: string): string {
+/**
+ * A loopback proxy is framed by the desktop app, whose page (`app://arc`) is cross-site to it, so its cookie is `SameSite=None`;
+ * Chromium accepts `Secure` on a loopback address although it is plain HTTP. Any other host is framed by a page of the same site,
+ * and `Secure` there would make the browser drop the cookie.
+ */
+function sessionCookie(state: ProxyState, cookie: string, host: string): string {
   const maxAge = Math.ceil(state.options.sessionTtlMs / 1000);
-  return `${state.cookieName}=${cookie}; Max-Age=${maxAge}; HttpOnly; Path=/; SameSite=Lax`;
+  const sameSite = LOOPBACK_HOSTS.has(host) ? 'SameSite=None; Secure' : 'SameSite=Lax';
+  return `${state.cookieName}=${cookie}; Max-Age=${maxAge}; HttpOnly; Path=/; ${sameSite}`;
+}
+
+function cookieHost(request: IncomingMessage): string {
+  return (request.headers.host ?? '').toLowerCase().replace(/:\d+$/, '');
 }
 
 /** The proxy answers only a request addressed to the hostname its session was granted for, which keeps DNS rebinding out. */

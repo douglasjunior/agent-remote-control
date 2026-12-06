@@ -148,7 +148,7 @@ a WebSocket at the address the main process gives it through the preload script.
   the page.
 - `NavigationGuard` stops `will-navigate` and `will-redirect` to any origin but `app://arc` (and the dev server's), and
   denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
-  `will-navigate` covers the main frame only, so the preview's iframe on another origin keeps working; `PermissionPolicy`
+  Only main-frame navigations and redirects are guarded (`event.isMainFrame`; Electron reports those of subframes too), so the preview's iframe, which loads and redirects on the proxy's origin, keeps working; `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
   `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is
   `null` for `app://`.

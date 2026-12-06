@@ -1,5 +1,5 @@
 import { IAppWindow } from '../main-window.js';
-import { IGuardedContents, NavigationEvent, WindowOpenDetails } from '../navigation-guard.js';
+import { IGuardedContents, NavigationEvent, PreventableEvent, WindowOpenDetails } from '../navigation-guard.js';
 
 
 export class FakeAppWindow implements IAppWindow {
@@ -14,8 +14,8 @@ export class FakeAppWindow implements IAppWindow {
   private closedListener: () => void = () => undefined;
   titles: string[] = [];
   represented: string[] = [];
-  private navigationListener: (event: NavigationEvent, url: string) => void = () => undefined;
-  private titleListener: (event: NavigationEvent, title: string) => void = () => undefined;
+  private navigationListener: (event: NavigationEvent) => void = () => undefined;
+  private titleListener: (event: PreventableEvent, title: string) => void = () => undefined;
   private openHandler: (details: WindowOpenDetails) => { action: 'deny' } = () => ({ action: 'deny' });
 
   /** `loadGate` holds every load until it resolves. */
@@ -23,18 +23,18 @@ export class FakeAppWindow implements IAppWindow {
     const preventedNavigations: string[] = [];
     this.contents = {
       preventedNavigations,
-      on: (event: string, listener: (event: NavigationEvent, value: string) => void) => {
+      on: (event: string, listener: (event: never, value: never) => void) => {
         if (event === 'will-navigate') {
-          this.navigationListener = listener;
+          this.navigationListener = listener as (event: NavigationEvent) => void;
         } else if (event === 'page-title-updated') {
-          this.titleListener = listener;
+          this.titleListener = listener as (event: PreventableEvent, title: string) => void;
         }
       },
       setWindowOpenHandler: (handler) => {
         this.openHandler = handler;
       },
       navigate: (url) => {
-        this.navigationListener({ preventDefault: () => preventedNavigations.push(url) }, url);
+        this.navigationListener({ url, isMainFrame: true, preventDefault: () => preventedNavigations.push(url) });
       },
     };
   }

@@ -120,7 +120,7 @@ describe('NodePreviewProxyAdapter', () => {
     expect(exchange.headers['cache-control']).toBe('no-store');
     const setCookie = exchange.headers['set-cookie']?.[0] ?? '';
     expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('SameSite=None; Secure');
     expect(setCookie).toContain('Max-Age=120');
     const cookiePair = setCookie.split(';')[0]!;
 
@@ -134,6 +134,7 @@ describe('NodePreviewProxyAdapter', () => {
     expect(proxied.status).toBe(200);
     expect(proxied.body).toBe('ok:/hello?x=1:ping');
     expect(proxied.headers['set-cookie']?.[0]).toContain('Max-Age=120');
+    expect(proxied.headers['set-cookie']?.[0]).toContain('SameSite=None; Secure');
     expect(upstream.requests[0]!.headers.host).toBe(`127.0.0.1:${upstream.port}`);
     expect(upstream.requests[0]!.headers.cookie).toBe('other=val');
 
@@ -303,6 +304,8 @@ describe('NodePreviewProxyAdapter', () => {
 
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`, { Host: `arc.local:${proxy.port}` });
     expect(exchange.status).toBe(302);
+    expect(exchange.headers['set-cookie']![0]).toContain('SameSite=Lax');
+    expect(exchange.headers['set-cookie']![0]).not.toContain('Secure');
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
 
     const rebound = await httpGet(proxy.port, '/', { Cookie: cookiePair, Host: `evil.example:${proxy.port}` });

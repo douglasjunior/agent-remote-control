@@ -1,17 +1,17 @@
-import { IGuardedContents, NavigationEvent, NavigationGuard, WindowOpenDetails } from './navigation-guard.js';
+import { IGuardedContents, NavigationEvent, PreventableEvent, NavigationGuard, WindowOpenDetails } from './navigation-guard.js';
 
 
 class FakeContents implements IGuardedContents {
-  listeners = new Map<string, (event: NavigationEvent, url: string) => void>();
+  listeners = new Map<string, (event: never, extra: never) => void>();
   openHandler?: (details: WindowOpenDetails) => { action: 'deny' };
 
-  on(event: string, listener: (event: NavigationEvent, url: string) => void) {
+  on(event: string, listener: (event: never, extra: never) => void) {
     this.listeners.set(event, listener);
   }
 
   attachWebview() {
     let prevented = false;
-    this.listeners.get('will-attach-webview')!({ preventDefault: () => (prevented = true) }, '');
+    (this.listeners.get('will-attach-webview') as (event: PreventableEvent) => void)({ preventDefault: () => (prevented = true) });
     return prevented;
   }
 
@@ -19,13 +19,15 @@ class FakeContents implements IGuardedContents {
     this.openHandler = handler;
   }
 
-  navigate(event: 'will-navigate' | 'will-redirect', url: string) {
+  navigate(event: 'will-navigate' | 'will-redirect', url: string, isMainFrame = true) {
     let prevented = false;
-    this.listeners.get(event)!({
+    (this.listeners.get(event) as (event: NavigationEvent, extra?: never) => void)({
+      url,
+      isMainFrame,
       preventDefault: () => {
         prevented = true;
       },
-    }, url);
+    });
     return prevented;
   }
 }
@@ -62,6 +64,13 @@ describe('NavigationGuard', () => {
     expect(contents.navigate(event, 'app://other/')).toBe(true);
 
     expect(opened).toEqual(['https://example.com/docs', 'http://127.0.0.1:4400/']);
+  });
+
+  it.each(['will-navigate', 'will-redirect'] as const)('should leave %s of a subframe alone', (event) => {
+    const { contents, opened } = create();
+
+    expect(contents.navigate(event, 'http://127.0.0.1:4400/', false)).toBe(false);
+    expect(opened).toEqual([]);
   });
 
   it('should stop and not open what is not a web address', () => {

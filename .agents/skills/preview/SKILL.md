@@ -135,7 +135,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
   It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
   cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle
-  timeout (a day when the idle stop is off), slides on every authenticated response, and a proxy keeps at most 32
+  timeout (a day when the idle stop is off), is `SameSite=None; Secure` for a loopback host (`127.0.0.1`, `localhost`, `[::1]`: the desktop app's page `app://arc` is cross-site to the proxy, and Chromium accepts `Secure` on loopback) and `SameSite=Lax` for any other host (a page on the same host is same-site, and `Secure` over plain HTTP would be dropped), slides on every authenticated response, and a proxy keeps at most 32
   sessions, dropping the oldest. A request or upgrade without a valid cookie receives `401`.
 
 ## Web app
