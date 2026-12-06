@@ -18,7 +18,7 @@ description: >
 
 Voice messages are transcribed with whisper.cpp (`whisper-cli`) after ffmpeg converts the audio to 16 kHz mono WAV.
 Everything is installed by the server itself, from any device and over any connection, the first time someone uses the
-microphone. The design lives in the "Speech to text" section of `docs/ROADMAP.md`.
+microphone.
 
 ## Server (`packages/server/src/modules/speech-to-text/`)
 
