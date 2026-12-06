@@ -439,7 +439,7 @@ describe('WebConnectionHandler', () => {
 
       expect(sent()).toEqual(expect.arrayContaining([
         { type: 'requirements', git: { ok: true }, installable: [] },
-        ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: 'This install is only available on macOS.' }],
+        ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', code: 'requirement.macOnly', error: 'This install is only available on macOS.' }],
       ]));
       expect(log).toHaveBeenCalledWith('[Command] requirements.install');
       log.mockRestore();
