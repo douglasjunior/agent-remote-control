@@ -65,7 +65,7 @@ server {
 
 ## Remote access
 
-Reach your server from any browser in the world, with no port to open on your router and no VPN. Remote access is **off by default**: set `REMOTE_URL` in the environment and `REMOTE_ENABLED=true`, or turn `REMOTE_ENABLED` on from the settings page of the web interface, and the startup banner shows the link as a QR code and as text:
+Reach your server from any browser in the world, with no port to open on your router and no VPN. Remote access is **off by default**. Turn it on from the first-run wizard, the "Open on another device" dialog or Settings › Network, choosing the signaling server it goes through, or set `REMOTE_URL` and `REMOTE_ENABLED=true` in the environment. The startup banner then shows the link as a QR code and as text:
 
 ```text
 <REMOTE_URL>/i/<instance id>#fp=<certificate fingerprint>&token=<access token>
@@ -74,7 +74,7 @@ Reach your server from any browser in the world, with no port to open on your ro
 Opening it loads the web app from the signaling server, which only introduces your browser to your server. They then talk over a WebRTC data channel, directly when the networks allow it and through a TURN relay when they do not, encrypted end to end either way. The connection badge in the header shows which of the two carries it (or the WebSocket, for the local web interface).
 
 - **Keep the link private.** It carries the access token, like a `#token=` link.
-- **Pair a phone with a QR code.** The "Open on another device" button in the top bar (and Settings > Advanced > Remote access) shows the code once remote access is on, and from a conversation the phone opens that same conversation: scan it with the phone's camera and the page opens already signed in. The code is drawn by the web app itself, so the link goes to no other service.
+- **Pair a phone with a QR code.** The "Open on another device" button in the top bar (and Settings › Network) shows the code once remote access is on, and from a conversation the phone opens that same conversation: scan it with the phone's camera and the page opens already signed in. The code is drawn by the web app itself, so the link goes to no other service.
 - **The link pins your server.** The page refuses any server that does not present the certificate whose fingerprint the link carries, and the instance id derives from that certificate, so not even the signaling server can stand in for yours.
 - **The token stays between the browser and your server.** Before your server spends anything on a browser, the browser proves it holds the token with a code bound to its own certificate, which the signaling server relays without learning the token. Each wrong proof makes the next ones from the same address wait longer.
 - **A strong token is required.** Remote access stays off when `WEB_ACCESS_TOKEN` holds fewer than 32 characters; leave it empty to use the generated one.
