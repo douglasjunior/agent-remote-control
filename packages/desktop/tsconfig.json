@@ -1,8 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "../..",
     "types": ["@rstest/core/globals", "node"],
     "customConditions": ["source"],
     "allowJs": true,
