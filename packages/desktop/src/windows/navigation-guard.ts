@@ -7,20 +7,30 @@ export type NavigationEvent = PreventableEvent & { url: string; isMainFrame: boo
 
 export type WindowOpenDetails = { url: string };
 
+/** The listener each event the guard watches takes. */
+export type GuardedListeners = {
+  'will-frame-navigate': (event: NavigationEvent) => void;
+  'will-redirect': (event: NavigationEvent) => void;
+  'page-title-updated': (event: PreventableEvent, title: string) => void;
+  'will-attach-webview': (event: PreventableEvent) => void;
+};
+
 /** The part of a window's web contents the guard watches. */
 export interface IGuardedContents {
-  on(event: 'will-navigate' | 'will-redirect', listener: (event: NavigationEvent) => void): void;
-  on(event: 'page-title-updated', listener: (event: PreventableEvent, title: string) => void): void;
-  on(event: 'will-attach-webview', listener: (event: PreventableEvent) => void): void;
+  on(event: 'will-frame-navigate' | 'will-redirect', listener: GuardedListeners['will-frame-navigate']): void;
+  on(event: 'page-title-updated', listener: GuardedListeners['page-title-updated']): void;
+  on(event: 'will-attach-webview', listener: GuardedListeners['will-attach-webview']): void;
   setWindowOpenHandler(handler: (details: WindowOpenDetails) => { action: 'deny' }): void;
 }
 
+const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
 /**
  * Keeps the window on the origin of the renderer (`app://arc`, or the development server's): the page is the web app and
- * nothing else. Any other web address, such as the preview's "open in a new tab", an agent login page or a
- * documentation link, opens in the system browser. Only the main frame is guarded: Electron reports the navigations and
- * redirects of subframes too, and the live preview's iframe loads and redirects within the preview proxy's own origin.
- * A `<webview>` is never attached.
+ * nothing else. In the main frame, any other web address, such as an agent login page or a documentation link, opens in the
+ * system browser. A subframe may load only a loopback HTTP address, which is where the live preview's proxy listens (its
+ * iframe loads and redirects there); any other subframe address is stopped and not opened, since a frame the page did not
+ * ask the person to leave is no link they clicked. A `<webview>` is never attached.
  */
 export class NavigationGuard {
   constructor(
@@ -30,12 +40,15 @@ export class NavigationGuard {
 
   attach(contents: IGuardedContents): void {
     const block = (event: NavigationEvent) => {
-      if (event.isMainFrame && !this.isInternal(event.url)) {
-        event.preventDefault();
+      if (event.isMainFrame ? this.isInternal(event.url) : this.isLoopbackHttp(event.url)) {
+        return;
+      }
+      event.preventDefault();
+      if (event.isMainFrame) {
         this.openInBrowser(event.url);
       }
     };
-    contents.on('will-navigate', block);
+    contents.on('will-frame-navigate', block);
     contents.on('will-redirect', block);
     contents.on('will-attach-webview', event => event.preventDefault());
     contents.setWindowOpenHandler(({ url }) => {
@@ -47,6 +60,14 @@ export class NavigationGuard {
   private isInternal(url: string): boolean {
     const origin = originOf(url);
     return origin !== undefined && this.origins.includes(origin);
+  }
+
+  private isLoopbackHttp(url: string): boolean {
+    if (!URL.canParse(url)) {
+      return false;
+    }
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'http:' && LOOPBACK_HOSTNAMES.has(hostname);
   }
 
   private openInBrowser(url: string): void {

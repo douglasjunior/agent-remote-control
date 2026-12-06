@@ -146,7 +146,7 @@ describe('PreviewPanel', () => {
       const { app } = await openPanel();
       act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
-      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '127.0.0.1' }]);
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '127.0.0.1', crossSite: true }]);
     } finally {
       delete window.arcDesktop;
     }
@@ -156,7 +156,7 @@ describe('PreviewPanel', () => {
     const { user, app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
-    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: location.hostname }]);
+    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: location.hostname, crossSite: false }]);
     expect(within(panel).getByRole('status')).toHaveTextContent('Loading preview…');
 
     act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 't1' }));
@@ -446,7 +446,7 @@ describe('PreviewPanel', () => {
       act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
       act(() => app.connection.emitEvent({ type: 'preview.ticket', project: 'shop', port: PROXY_PORT, ticket: 'v6' }));
 
-      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '[::1]' }]);
+      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', project: 'shop', host: '[::1]', crossSite: false }]);
       expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://[::1]:${PROXY_PORT}/?__arc_ticket=v6`);
     } finally {
       rs.stubGlobal('location', original);

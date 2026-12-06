@@ -113,7 +113,7 @@ describe('NodePreviewProxyAdapter', () => {
     const unauthorized = await httpGet(proxy.port, '/');
     expect(unauthorized.status).toBe(401);
 
-    const ticket = proxy.issueTicket(LOOPBACK);
+    const ticket = proxy.issueTicket(LOOPBACK, true);
     const exchange = await httpGet(proxy.port, `/app?foo=bar&__arc_ticket=${encodeURIComponent(ticket)}`);
     expect(exchange.status).toBe(302);
     expect(exchange.headers.location).toBe('/app?foo=bar');
@@ -162,19 +162,19 @@ describe('NodePreviewProxyAdapter', () => {
       const proxy = await adapter.start({ targetPort: 9999, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
       cleanups.push(() => proxy.close());
 
-      const first = proxy.issueTicket(LOOPBACK);
+      const first = proxy.issueTicket(LOOPBACK, true);
       for (let i = 0; i < 64; i += 1) {
-        proxy.issueTicket(LOOPBACK);
+        proxy.issueTicket(LOOPBACK, true);
       }
       const evicted = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(first)}`);
       expect(evicted.status).toBe(401);
 
-      const fresh = proxy.issueTicket(LOOPBACK);
+      const fresh = proxy.issueTicket(LOOPBACK, true);
       rs.advanceTimersByTime(61_000);
       const expired = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(fresh)}`);
       expect(expired.status).toBe(401);
 
-      expect(proxy.issueTicket(LOOPBACK)).not.toBe(fresh);
+      expect(proxy.issueTicket(LOOPBACK, true)).not.toBe(fresh);
     } finally {
       rs.useRealTimers();
     }
@@ -189,7 +189,7 @@ describe('NodePreviewProxyAdapter', () => {
     const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
 
-    const ticket = proxy.issueTicket(LOOPBACK);
+    const ticket = proxy.issueTicket(LOOPBACK, true);
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(ticket)}`);
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
 
@@ -213,7 +213,7 @@ describe('NodePreviewProxyAdapter', () => {
 
     const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
-    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK, true))}`);
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
 
     const res = await httpGet(proxy.port, '/deep/link?x=1', { Cookie: cookiePair, ...extra });
@@ -228,7 +228,7 @@ describe('NodePreviewProxyAdapter', () => {
     const upstream = await startUpstream();
     const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
-    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK, true))}`);
     const setCookie = exchange.headers['set-cookie']![0]!;
     expect(setCookie).toContain(`__arc_preview_${proxy.port}=`);
 
@@ -251,7 +251,7 @@ describe('NodePreviewProxyAdapter', () => {
     await new Promise<void>(resolve => dead.close(() => resolve()));
     const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
-    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK, true))}`);
 
     const ws = new WebSocket(`ws://127.0.0.1:${proxy.port}/hmr`, { headers: { Cookie: exchange.headers['set-cookie']![0]!.split(';')[0]! } });
     const failed = await new Promise<boolean>((resolve) => {
@@ -275,7 +275,7 @@ describe('NodePreviewProxyAdapter', () => {
       });
     });
 
-    const ticket = proxy.issueTicket(LOOPBACK);
+    const ticket = proxy.issueTicket(LOOPBACK, true);
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(ticket)}`);
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
 
@@ -299,10 +299,10 @@ describe('NodePreviewProxyAdapter', () => {
     const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
 
-    const foreign = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`, { Host: `evil.example:${proxy.port}` });
+    const foreign = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local', false))}`, { Host: `evil.example:${proxy.port}` });
     expect(foreign.status).toBe(401);
 
-    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`, { Host: `arc.local:${proxy.port}` });
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local', false))}`, { Host: `arc.local:${proxy.port}` });
     expect(exchange.status).toBe(302);
     expect(exchange.headers['set-cookie']![0]).toContain('SameSite=Lax');
     expect(exchange.headers['set-cookie']![0]).not.toContain('Secure');
@@ -329,7 +329,7 @@ describe('NodePreviewProxyAdapter', () => {
       const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
       cleanups.push(() => proxy.close());
       const open = async () => {
-        const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+        const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK, true))}`);
         return exchange.headers['set-cookie']![0]!.split(';')[0]!;
       };
 

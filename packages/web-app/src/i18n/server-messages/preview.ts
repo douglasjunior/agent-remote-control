@@ -14,6 +14,7 @@ export const PREVIEW_TEXTS: Readonly<Record<keyof typeof PREVIEW_MESSAGES, (para
   'preview.unknownTaskOfProject': params => i18n.t('preview.unknownTaskOfProject', { ...params, ns: 'messages' }),
   'preview.taskWithoutFolder': params => i18n.t('preview.taskWithoutFolder', { ...params, ns: 'messages' }),
   'preview.notRunning': params => i18n.t('preview.notRunning', { ...params, ns: 'messages' }),
+  'preview.crossSiteUnreachable': params => i18n.t('preview.crossSiteUnreachable', { ...params, ns: 'messages' }),
   'preview.startFailed': params => i18n.t('preview.startFailed', { ...params, ns: 'messages' }),
   'preview.restartFailed': params => i18n.t('preview.restartFailed', { ...params, ns: 'messages' }),
   'preview.proxyFailed': params => i18n.t('preview.proxyFailed', { ...params, ns: 'messages' }),

@@ -886,12 +886,13 @@ describe('PreviewSessionsService', () => {
   });
 
   it('should issue proxy tickets while running, reset idle on proxy activity, and close the proxy on stop or failure', async () => {
-    expect(service.issueProxyTicket(FOLDER, '192.168.0.2')).toBeUndefined();
+    expect(service.issueProxyTicket(FOLDER, '192.168.0.2', false)).toBeUndefined();
 
     await startRunning();
-    const ticket = service.issueProxyTicket(FOLDER, '192.168.0.2');
+    const ticket = service.issueProxyTicket(FOLDER, '192.168.0.2', false);
     expect(ticket).toEqual({ proxyPort: 5201, ticket: 'ticket-5201-1' });
     expect(proxies.started[0]!.hosts).toEqual(['192.168.0.2']);
+    expect(proxies.started[0]!.crossSites).toEqual([false]);
     expect(proxies.started[0]!.options.sessionTtlMs).toBe(10_000);
 
     await rs.advanceTimersByTimeAsync(9_000);
@@ -901,7 +902,7 @@ describe('PreviewSessionsService', () => {
 
     await service.stop(FOLDER, 'shop', 'dev', undefined, 'idle');
     expect(proxies.started[0]!.closed).toBe(true);
-    expect(service.issueProxyTicket(FOLDER, '192.168.0.2')).toBeUndefined();
+    expect(service.issueProxyTicket(FOLDER, '192.168.0.2', false)).toBeUndefined();
 
     proxies.nextError = new Error('bind failed');
     const restarted = await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });

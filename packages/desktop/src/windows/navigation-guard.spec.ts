@@ -1,17 +1,19 @@
-import { IGuardedContents, NavigationEvent, PreventableEvent, NavigationGuard, WindowOpenDetails } from './navigation-guard.js';
+import { GuardedListeners, IGuardedContents, NavigationGuard, WindowOpenDetails } from './navigation-guard.js';
 
+
+type NavigationEventName = 'will-frame-navigate' | 'will-redirect';
 
 class FakeContents implements IGuardedContents {
-  listeners = new Map<string, (event: never, extra: never) => void>();
+  listeners: Partial<GuardedListeners> = {};
   openHandler?: (details: WindowOpenDetails) => { action: 'deny' };
 
-  on(event: string, listener: (event: never, extra: never) => void) {
-    this.listeners.set(event, listener);
+  on<E extends keyof GuardedListeners>(event: E, listener: GuardedListeners[E]) {
+    this.listeners[event] = listener;
   }
 
   attachWebview() {
     let prevented = false;
-    (this.listeners.get('will-attach-webview') as (event: PreventableEvent) => void)({ preventDefault: () => (prevented = true) });
+    this.listeners['will-attach-webview']!({ preventDefault: () => (prevented = true) });
     return prevented;
   }
 
@@ -19,9 +21,9 @@ class FakeContents implements IGuardedContents {
     this.openHandler = handler;
   }
 
-  navigate(event: 'will-navigate' | 'will-redirect', url: string, isMainFrame = true) {
+  navigate(event: NavigationEventName, url: string, isMainFrame = true) {
     let prevented = false;
-    (this.listeners.get(event) as (event: NavigationEvent, extra?: never) => void)({
+    this.listeners[event]!({
       url,
       isMainFrame,
       preventDefault: () => {
@@ -40,7 +42,9 @@ function create(origins: string[] = ['app://arc']) {
 }
 
 describe('NavigationGuard', () => {
-  it.each(['will-navigate', 'will-redirect'] as const)('should let %s stay on the renderer origin', (event) => {
+  const events: NavigationEventName[] = ['will-frame-navigate', 'will-redirect'];
+
+  it.each(events)('should let %s stay on the renderer origin', (event) => {
     const { contents, opened } = create();
 
     expect(contents.navigate(event, 'app://arc/c/1')).toBe(false);
@@ -51,12 +55,12 @@ describe('NavigationGuard', () => {
   it('should let the window stay on the development server origin when there is one', () => {
     const { contents, opened } = create(['app://arc', 'http://localhost:5174']);
 
-    expect(contents.navigate('will-navigate', 'http://localhost:5174/c/1')).toBe(false);
-    expect(contents.navigate('will-navigate', 'http://localhost:5175/')).toBe(true);
+    expect(contents.navigate('will-frame-navigate', 'http://localhost:5174/c/1')).toBe(false);
+    expect(contents.navigate('will-frame-navigate', 'http://localhost:5175/')).toBe(true);
     expect(opened).toEqual(['http://localhost:5175/']);
   });
 
-  it.each(['will-navigate', 'will-redirect'] as const)('should stop %s to another origin and open it in the browser', (event) => {
+  it.each(events)('should stop %s of the main frame to another origin and open it in the browser', (event) => {
     const { contents, opened } = create();
 
     expect(contents.navigate(event, 'https://example.com/docs')).toBe(true);
@@ -66,19 +70,33 @@ describe('NavigationGuard', () => {
     expect(opened).toEqual(['https://example.com/docs', 'http://127.0.0.1:4400/']);
   });
 
-  it.each(['will-navigate', 'will-redirect'] as const)('should leave %s of a subframe alone', (event) => {
+  it.each(events)('should let %s of a subframe reach a loopback HTTP address, where the preview proxy listens', (event) => {
     const { contents, opened } = create();
 
     expect(contents.navigate(event, 'http://127.0.0.1:4400/', false)).toBe(false);
+    expect(contents.navigate(event, 'http://localhost:4400/about', false)).toBe(false);
+    expect(contents.navigate(event, 'http://[::1]:4400/', false)).toBe(false);
+    expect(opened).toEqual([]);
+  });
+
+  it.each(events)('should stop %s of a subframe to anything else without opening it', (event) => {
+    const { contents, opened } = create();
+
+    expect(contents.navigate(event, 'https://example.com/', false)).toBe(true);
+    expect(contents.navigate(event, 'https://127.0.0.1:4400/', false)).toBe(true);
+    expect(contents.navigate(event, 'http://192.168.0.2:4400/', false)).toBe(true);
+    expect(contents.navigate(event, 'file:///etc/passwd', false)).toBe(true);
+    expect(contents.navigate(event, 'not a url', false)).toBe(true);
+
     expect(opened).toEqual([]);
   });
 
   it('should stop and not open what is not a web address', () => {
     const { contents, opened } = create();
 
-    expect(contents.navigate('will-navigate', 'file:///etc/passwd')).toBe(true);
-    expect(contents.navigate('will-navigate', 'not a url')).toBe(true);
-    expect(contents.navigate('will-navigate', 'javascript:alert(1)')).toBe(true);
+    expect(contents.navigate('will-frame-navigate', 'file:///etc/passwd')).toBe(true);
+    expect(contents.navigate('will-frame-navigate', 'not a url')).toBe(true);
+    expect(contents.navigate('will-frame-navigate', 'javascript:alert(1)')).toBe(true);
 
     expect(opened).toEqual([]);
   });

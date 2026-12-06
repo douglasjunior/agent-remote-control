@@ -1,5 +1,5 @@
 import { IAppWindow } from '../main-window.js';
-import { IGuardedContents, NavigationEvent, PreventableEvent, WindowOpenDetails } from '../navigation-guard.js';
+import { GuardedListeners, IGuardedContents, WindowOpenDetails } from '../navigation-guard.js';
 
 
 export class FakeAppWindow implements IAppWindow {
@@ -14,8 +14,7 @@ export class FakeAppWindow implements IAppWindow {
   private closedListener: () => void = () => undefined;
   titles: string[] = [];
   represented: string[] = [];
-  private navigationListener: (event: NavigationEvent) => void = () => undefined;
-  private titleListener: (event: PreventableEvent, title: string) => void = () => undefined;
+  private readonly listeners: Partial<GuardedListeners> = {};
   private openHandler: (details: WindowOpenDetails) => { action: 'deny' } = () => ({ action: 'deny' });
 
   /** `loadGate` holds every load until it resolves. */
@@ -23,18 +22,14 @@ export class FakeAppWindow implements IAppWindow {
     const preventedNavigations: string[] = [];
     this.contents = {
       preventedNavigations,
-      on: (event: string, listener: (event: never, value: never) => void) => {
-        if (event === 'will-navigate') {
-          this.navigationListener = listener as (event: NavigationEvent) => void;
-        } else if (event === 'page-title-updated') {
-          this.titleListener = listener as (event: PreventableEvent, title: string) => void;
-        }
+      on: <E extends keyof GuardedListeners>(event: E, listener: GuardedListeners[E]) => {
+        this.listeners[event] = listener;
       },
       setWindowOpenHandler: (handler) => {
         this.openHandler = handler;
       },
       navigate: (url) => {
-        this.navigationListener({ url, isMainFrame: true, preventDefault: () => preventedNavigations.push(url) });
+        this.listeners['will-frame-navigate']?.({ url, isMainFrame: true, preventDefault: () => preventedNavigations.push(url) });
       },
     };
   }
@@ -50,7 +45,7 @@ export class FakeAppWindow implements IAppWindow {
   /** The page reports its title; returns whether the default title change was stopped. */
   retitle(title: string) {
     let prevented = false;
-    this.titleListener({ preventDefault: () => (prevented = true) }, title);
+    this.listeners['page-title-updated']?.({ preventDefault: () => (prevented = true) }, title);
     return prevented;
   }
 

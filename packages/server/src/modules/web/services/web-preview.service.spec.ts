@@ -174,14 +174,14 @@ describe('WebPreviewService', () => {
   });
 
   it('should issue a preview ticket to the requester only and refuse when not running', async () => {
-    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
+    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local', crossSite: false });
     expect(requester.sent[0]).toMatchObject({ type: 'preview.refused', project: 'shop', mode: 'dev', reason: 'This preview is not running' });
 
     kit.network.listening.add(5200);
     await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
-    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
+    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local', crossSite: false });
     expect(requester.sent.at(-1)).toEqual({ type: 'preview.ticket', project: 'shop', port: 5201, ticket: 'ticket-5201-1' });
     expect(other.sent.some(event => event.type === 'preview.ticket')).toBe(false);
   });

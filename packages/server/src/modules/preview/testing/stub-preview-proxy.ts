@@ -4,13 +4,15 @@ import type { IPreviewProxy, IPreviewProxyPort, PreviewProxyStartOptions } from 
 export class StubPreviewProxy implements IPreviewProxy {
   tickets: string[] = [];
   hosts: string[] = [];
+  crossSites: boolean[] = [];
   closed = false;
   private counter = 0;
 
   constructor(readonly port: number, readonly options: PreviewProxyStartOptions) {}
 
-  issueTicket(host: string): string {
+  issueTicket(host: string, crossSite: boolean): string {
     this.hosts.push(host);
+    this.crossSites.push(crossSite);
     this.counter += 1;
     const ticket = `ticket-${this.port}-${this.counter}`;
     this.tickets.push(ticket);

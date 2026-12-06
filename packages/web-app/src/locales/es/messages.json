@@ -138,6 +138,7 @@
     "unknownTaskOfProject": "Tarea \"{{taskId}}\" del proyecto \"{{project}}\" desconocida",
     "taskWithoutFolder": "La tarea \"{{taskId}}\" todavía no tiene carpeta: un agente la crea cuando empieza a trabajar en la tarea",
     "notRunning": "Esta vista previa no se está ejecutando",
+    "crossSiteUnreachable": "Esta vista previa no se puede mostrar en una página de otro sitio por HTTP simple",
     "startFailed": "No se pudo iniciar la vista previa: {{detail}}",
     "restartFailed": "No se pudo reiniciar la vista previa tras el cambio en las dependencias: {{detail}}",
     "proxyFailed": "No se pudo iniciar el proxy de la vista previa: {{detail}}",
