@@ -34,4 +34,5 @@ A commit that breaks the rule has to be recreated with the right identity (`git 
 - **Language**: source code, tests, comments and documentation are in English.
 - **No agent attribution**: commits, pull request descriptions, comments and documentation carry no "Generated with" line or similar signature.
 - **Skills in sync**: a change to a port contract, public signature, lifecycle or rule updates the matching `SKILL.md` in `.agents/skills/` in the same commit.
+- **Delivery review**: every fix, feature or review change passes the `delivery-review` skill of `.agents/skills/` on its diff before the commit.
 - **Rules of the codebase**: `AGENTS.md` lists the architecture, testing and comment rules that apply to every change.
