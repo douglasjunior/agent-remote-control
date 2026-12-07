@@ -6,8 +6,10 @@ import { ILegacyJsonImporterPort } from '../database/ports/legacy-json-importer.
 import { ORCHESTRATOR_LEGACY_IMPORTERS, OrchestratorLegacyImportModule } from '../orchestrator/orchestrator-legacy-import.module.js';
 import { WEB_LEGACY_IMPORTERS, WebLegacyImportModule } from '../web/web-legacy-import.module.js';
 
-import { LEGACY_IMPORT_DONE, LegacyJsonImportService } from './services/legacy-json-import.service.js';
+import { LegacyJsonImportService } from './services/legacy-json-import.service.js';
 
+
+const LEGACY_IMPORT_DONE = Symbol('LEGACY_IMPORT_DONE');
 
 /**
  * Imports the legacy JSON files of `DATA_DIR` while the providers are created. Nest creates every provider, the
@@ -29,6 +31,5 @@ import { LEGACY_IMPORT_DONE, LegacyJsonImportService } from './services/legacy-j
       inject: [LegacyJsonImportService],
     },
   ],
-  exports: [LEGACY_IMPORT_DONE],
 })
 export class LegacyImportModule {}

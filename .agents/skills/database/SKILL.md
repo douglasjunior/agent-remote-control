@@ -121,8 +121,7 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 - The `legacy-import` module owns `LegacyJsonImportService`, which `LegacyImportModule` runs in the async factory of the
   `LEGACY_IMPORT_DONE` provider. Nest creates every provider, asynchronous factories awaited, before it calls any
   `onModuleInit` or `onApplicationBootstrap`, so the import finishes before the init hooks of every module and before
-  the server listens, whatever the order of the modules; no store reads the database in a constructor. `AppModule`
-  imports `LegacyImportModule` first; a provider that must see imported rows injects `LEGACY_IMPORT_DONE`.
+  the server listens, whatever the order of the modules; no store reads the database in a constructor.
 - An importer implements `ILegacyJsonImporterPort` (`name`, `read()` and, when it reads the rows of other importers,
   `requires` with their names), lives in `adapters/json-<name>-importer.adapter.ts` of the module that owns the data,
   and is bound by that owner in its `<owner>-legacy-import.module.ts` (`WebLegacyImportModule`,

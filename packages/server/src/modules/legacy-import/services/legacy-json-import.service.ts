@@ -8,9 +8,6 @@ import { LegacyJsonFilesService } from '../../database/services/legacy-json-file
 
 const BACKUP_DIRECTORY = 'legacy-json-backup';
 
-/** Resolves once the legacy import finished, for the providers that must see its rows. */
-export const LEGACY_IMPORT_DONE = Symbol('LEGACY_IMPORT_DONE');
-
 /** Imports the JSON files of earlier versions into the database, once. */
 @Injectable()
 export class LegacyJsonImportService {
@@ -24,8 +21,8 @@ export class LegacyJsonImportService {
 
   /**
    * Runs every importer not recorded yet, each after the importers it requires and in its own transaction, then moves
-   * the files it read to `DATA_DIR/legacy-json-backup/<timestamp>/`. An importer that fails is logged and runs again on the next boot, and so
-   * do the importers that require it.
+   * the files it read to `DATA_DIR/legacy-json-backup/<timestamp>/`. An importer that fails is logged and runs again
+   * on the next boot, and so do the importers that require it.
    */
   async importAll(): Promise<void> {
     const backupDirectory = `${BACKUP_DIRECTORY}/${new Date().toISOString().replaceAll(':', '-')}`;

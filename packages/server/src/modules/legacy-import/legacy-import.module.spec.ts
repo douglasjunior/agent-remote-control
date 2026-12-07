@@ -1,4 +1,4 @@
-import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +8,6 @@ import { createTestingModule } from '../../../test/testing-module.js';
 import { DatabaseModule } from '../database/database.module.js';
 
 import { LegacyImportModule } from './legacy-import.module.js';
-import { LEGACY_IMPORT_DONE } from './services/legacy-json-import.service.js';
 
 
 @Injectable()
@@ -20,11 +19,6 @@ class PromptsSeenOnInit implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     this.prompts = await this.dataSource.query('SELECT "prompt" FROM "prompt_history"');
   }
-}
-
-@Injectable()
-class PromptsSeenOnCreation {
-  constructor(@Inject(LEGACY_IMPORT_DONE) readonly done: void) {}
 }
 
 /** Lists the database module first and the legacy import last, so the order of the imports does not matter. */
@@ -56,12 +50,11 @@ describe('LegacyImportModule', () => {
     await module.close();
   });
 
-  it('should have imported when a provider that waits for the import is created', async () => {
+  it('should have imported once the module is compiled, before any init hook runs', async () => {
     mkdirSync(join(dataDir, 'web'));
     writeFileSync(join(dataDir, 'web', 'prompt-history.json'), '["imported"]');
-    const module = await createTestingModule({ imports: [LegacyImportModule], providers: [PromptsSeenOnCreation] }).compile();
+    const module = await createTestingModule({ imports: [LegacyImportModule] }).compile();
 
-    expect(module.get(PromptsSeenOnCreation)).toBeDefined();
     expect(await module.get(DataSource).query('SELECT "prompt" FROM "prompt_history"')).toEqual([{ prompt: 'imported' }]);
     await module.close();
   });
