@@ -36,7 +36,7 @@ gh workflow run deploy-remote-access.yml -f app=preview   # all, p2p-server, cot
 
 ## Desktop app
 
-`desktop.yml` runs on every published release (a pre-release too, which only installations that opt in receive) and from
+`desktop.yml` runs on every published release (a pre-release too, which installed apps never offer as an update) and from
 the Actions tab:
 
 | Runner | Output |

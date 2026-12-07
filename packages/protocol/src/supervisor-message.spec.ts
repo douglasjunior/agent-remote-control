@@ -3,9 +3,8 @@ import { appToServerMessageSchema, serverToAppMessageSchema } from './supervisor
 
 describe('serverToAppMessageSchema', () => {
   it.each([
-    { type: 'ready', port: 4317, token: 'secret', workspaceDir: '/projects', wayIn: { remoteLink: 'https://arc.example.com/i/abc' } },
+    { type: 'ready', port: 4317, token: 'secret' },
     { type: 'restart' },
-    { type: 'wayIn', lanUrl: 'http://192.168.1.20:4317/' },
     { type: 'notify', kind: 'question', title: 'ARC', body: 'A question waits', conversationId: 'c1' },
   ])('should accept $type', (message) => {
     expect(serverToAppMessageSchema.parse(message)).toEqual(message);
@@ -19,8 +18,9 @@ describe('serverToAppMessageSchema', () => {
   });
 
   it('should refuse a port out of range and an unknown type', () => {
-    expect(serverToAppMessageSchema.safeParse({ type: 'ready', port: 70_000, token: 'secret', workspaceDir: '/projects', wayIn: {} }).success).toBe(false);
+    expect(serverToAppMessageSchema.safeParse({ type: 'ready', port: 70_000, token: 'secret' }).success).toBe(false);
     expect(serverToAppMessageSchema.safeParse({ type: 'exit' }).success).toBe(false);
+    expect(serverToAppMessageSchema.safeParse({ type: 'wayIn', lanUrl: 'http://192.168.1.20:4317/' }).success).toBe(false);
   });
 });
 

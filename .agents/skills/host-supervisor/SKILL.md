@@ -3,8 +3,8 @@ name: host-supervisor
 description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
   the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
-  wayIn, notify, shutdown), shutdown with app.close(), the way-in module that announces the token and links to
-  the app or the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
+  notify, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
+  token and links on the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
 
@@ -33,8 +33,7 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 
 | Direction | Message | Sent by |
 |---|---|---|
-| Server → app | `ready { port, token, workspaceDir, wayIn }` | `SupervisorWayInPresenterAdapter`, as soon as the server listens, with the local link, the token and the projects folder the server runs with (`WorkspaceDirectoryService.resolve`, the saved `WORKSPACE_DIR` over the app's variable); the LAN URL and the remote link it knows by then are in `wayIn` |
-| Server → app | `wayIn { lanUrl?, remoteLink? }` | The same presenter, when the LAN URL or the remote link becomes known or changes after `ready` |
+| Server → app | `ready { port, token }` | `HostSupervisorService.reportListening()`, which `main.ts` calls right after `app.listen`, whatever the settings leave on (the web channel included) |
 | Server → app | `restart` | `HostSupervisorService`, for "Restart now" |
 | Server → app | `notify { kind, title, body, conversationId }` | Native notifications; the app writes the text of `kind` in its own language |
 | App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
@@ -60,6 +59,10 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
   `ServerEnvironmentService.runsInContainer()`); `restart()` sends `restart` to the app, or in a container closes the
   application and exits with `CONTAINER_RESTART_EXIT_CODE` (75), not 0, so an `on-failure` policy restarts it too.
 - A restart setting saved from the settings page sends nothing: the page lists it as pending until "Restart now".
+- The app names the settings it sets in `ARC_APP_MANAGED_SETTINGS` (the `settings` skill): the desktop app's
+  `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED` and `WEB_ALLOWED_ORIGINS`. The server uses the app's values whatever was saved,
+  the page shows them read-only with source `app` and `ChangeSettingsUseCase` refuses them, so no saved value can lock
+  the app's window out or give the projects folder a second owner.
 
 ## The way in
 
@@ -67,12 +70,12 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
 `setRemoteLink(link | null)`; `main.ts` calls `announce()` after `app.listen`. It announces `WayIn` (port, token, local
 URL, LAN URL, remote link) to every `IWayInPresenterPort` as soon as the server listens, without waiting for remote
 access, and again on each change, never the same URLs twice in a row, and nothing while the web channel is off. The
-remote link is null until remote access reports one, so a failed or slow remote start never delays `ready`; the
-terminal banner is written again when the link arrives after it.
+remote link is null until remote access reports one, so a failed or slow remote start never delays the banner, which
+is written again when the link arrives after it.
 
 - Unsupervised, the presenter is `TerminalWayInPresenterAdapter`, the banner written through `ITerminalPort`.
-- Supervised, it is `SupervisorWayInPresenterAdapter` only: the app captures the server's output into a log file that
-  must not hold the token.
+- Supervised, there is none: the app captures the server's output into a log file that must not hold the token, and
+  its window signs in by itself and shows the remote link (the share dialog over `remote.link`).
 
 ## Start
 

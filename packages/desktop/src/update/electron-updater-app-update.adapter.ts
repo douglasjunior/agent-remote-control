@@ -19,12 +19,15 @@ export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
   readonly supported = true;
   private readonly listeners: ((event: AppUpdateEvent) => void)[] = [];
 
-  /** Nothing downloads or installs unless the app asks: the person decides when the app restarts. */
-  constructor(private readonly updater: IAutoUpdater, allowPrerelease: boolean) {
+  /**
+   * Nothing downloads or installs unless the app asks: the person decides when the app restarts. Only releases are
+   * offered, also to an app installed from a pre-release, which electron-updater would otherwise keep on pre-releases.
+   */
+  constructor(private readonly updater: IAutoUpdater) {
     updater.autoDownload = false;
     updater.autoInstallOnAppQuit = false;
     updater.allowDowngrade = false;
-    updater.allowPrerelease = allowPrerelease;
+    updater.allowPrerelease = false;
     updater.on('update-available', info => this.emit({ kind: 'available', version: info.version }));
     updater.on('update-downloaded', info => this.emit({ kind: 'downloaded', version: info.version }));
     updater.on('error', error => this.emit({ kind: 'error', message: error.message }));

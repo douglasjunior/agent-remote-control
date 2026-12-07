@@ -63,7 +63,7 @@ so a draft survives switching sections.
     [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
   - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
-    access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
+    access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them, and on a page whose `transport` is `webrtc` or `turn`, with a note that remote access cannot be turned off or moved to another server through itself), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
   - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
     Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
     field), then the other `speech` settings, `STT_DEVICE` among them.
@@ -76,13 +76,17 @@ so a draft survives switching sections.
   environment variable. The loading status shows inside each section until the first `settings`.
 - The rows of Settings are fields saved together, except remote access: `RemoteAccessForm` saves a switch and a radio choice at once, the same in Settings, the share dialog and the wizard. No text the user reads names an environment variable; the monospace key caption of a row, and the note of a form the environment locks, are the exceptions.
 - Each `SettingField` is a `group` named by its label (`SETTING_TEXTS`): the label, a source badge (`Saved`,
-  `Environment`, `Default`), `Unsaved` while changed, the variable name in mono (none for the language), the
+  `Environment`, `Default`, `App`), `Unsaved` while changed, the variable name in mono (none for the language), the
   description, and for an `apply: 'restart'` setting "Applies when the server restarts.". The control sits beside the
   text from `sm` and below it on a phone.
-- A setting with `envOnly` shows its value read-only (`Enabled`/`Disabled`, the text or `Not set`) in an `output`,
-  with its source badge, no input and no reset. A `CircleHelp` button ("Where this value is set", reachable by keyboard)
-  beside the label opens the tooltip "This value can only be set with the environment variable <NAME>." (`view.env`,
-  the key when absent).
+- A setting with `envOnly`, or whose source is `app` (the app that runs the server manages it), shows its value read-only
+  (`Enabled`/`Disabled`, the text or `Not set`) in an `output`, with its source badge, no input and no reset. A
+  `CircleHelp` button ("Where this value is set", reachable by keyboard) beside the label opens the tooltip "This value
+  can only be set with the environment variable <NAME>." (`view.env`, the key when absent), or for source `app` "The ARC
+  app that runs this server sets this value…". In the desktop app a setting of source `app` that the app changes itself
+  (`DESKTOP_CHANGEABLE_SETTINGS`, `desktopSettingChange` in `lib/desktop-app.ts`: the projects folder) has a "Change…"
+  button beside the value that calls the bridge's `changeSetting(key)`; the app runs its own flow (folder dialog, check,
+  restart) and nothing is drafted or sent from the page.
 - Controls by kind: `Switch` (boolean), `Input` with `inputMode="numeric"` and a unit hint (days, characters) for an
   integer, `Input` for text, `ChoiceSelect` for a choice.
 - A duration (an integer whose key ends in `_MS`) is edited in `minutes`, or in `seconds` when its default is under a

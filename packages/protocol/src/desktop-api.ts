@@ -1,3 +1,6 @@
+import type { SettingKey } from './settings.js';
+
+
 /**
  * What the desktop app's preload script exposes to the renderer as `window.arcDesktop`, and the IPC channels behind it.
  * The preload script cannot import this file (a sandboxed preload loads no module of the app), so it repeats the channel names.
@@ -15,13 +18,24 @@ export const DESKTOP_OPEN_EXTERNAL_CHANNEL = 'desktop:open-external';
 /** Sent by the renderer when its connection to the server is authenticated. */
 export const DESKTOP_STARTUP_CHANNEL = 'desktop:startup';
 export const DESKTOP_STARTUP_ACTION_CHANNEL = 'desktop:startup-action';
-/** Invoked by the renderer: opens the folder dialog and answers with the folder chosen, or `null`. */
-export const DESKTOP_CHOOSE_FOLDER_CHANNEL = 'desktop:choose-folder';
+/** Sent by the renderer: the person asks to change a setting the app manages (`DESKTOP_CHANGEABLE_SETTINGS`). */
+export const DESKTOP_CHANGE_SETTING_CHANNEL = 'desktop:change-setting';
 export const DESKTOP_CONNECTED_CHANNEL = 'desktop:connected';
 /** Sent by the renderer when the person chooses the language of the interface. */
 export const DESKTOP_LANGUAGE_CHANNEL = 'desktop:language';
 /** Sent by the development menu: the renderer flips `arc:react-grab-disabled` and reloads. */
 export const DESKTOP_TOGGLE_REACT_GRAB_CHANNEL = 'desktop:toggle-react-grab';
+
+/**
+ * The settings the app manages for its server (source `app`) that the person changes through the app, which runs its own
+ * flow: the projects folder opens the folder dialog, checks the folder and restarts the server on it.
+ */
+export const DESKTOP_CHANGEABLE_SETTINGS = ['WORKSPACE_DIR'] as const satisfies readonly SettingKey[];
+export type DesktopChangeableSetting = (typeof DESKTOP_CHANGEABLE_SETTINGS)[number];
+
+export function isDesktopChangeableSetting(key: unknown): key is DesktopChangeableSetting {
+  return DESKTOP_CHANGEABLE_SETTINGS.some(setting => setting === key);
+}
 
 /** Where the server the app runs listens, and the token that signs in. */
 export type DesktopAddress = {
@@ -85,8 +99,8 @@ export interface IArcDesktopApi {
   onStartupState(listener: (state: DesktopStartupState) => void): () => void;
   /** Answers the question of a startup screen. */
   startupAction(action: DesktopStartupAction): void;
-  /** Opens the system's folder dialog at `startAt` and checks the folder the person picks; `null` when none is chosen. */
-  chooseFolder(startAt: string): Promise<string | null>;
+  /** Runs the app's own flow to change a setting it manages for the server. */
+  changeSetting(key: DesktopChangeableSetting): void;
   /** Tells the app the connection to the server is authenticated, which its log records. */
   reportConnected(): void;
   /** The language the main process resolved: the person's choice, else the system's. */

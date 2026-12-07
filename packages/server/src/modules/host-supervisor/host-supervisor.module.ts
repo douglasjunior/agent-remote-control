@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AccessTokenModule } from '../access-token/access-token.module.js';
 import { PathsModule } from '../paths/paths.module.js';
 
 import { DetachedSupervisorAdapter } from './adapters/detached-supervisor.adapter.js';
@@ -11,7 +12,7 @@ import { HostSupervisorService } from './services/host-supervisor.service.js';
 
 /** The only module that touches `process.send`: an IPC channel exists when an app started the server with `fork`. */
 @Module({
-  imports: [PathsModule],
+  imports: [AccessTokenModule, PathsModule],
   providers: [
     {
       provide: ISupervisorPort,

@@ -135,9 +135,8 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   from `RemoteLinkService.resolve()`), and otherwise publishes its link through `RemoteLinkService.publish(link)`, or
   `null` when it stays off, which reaches `WayInService.setRemoteLink`. The `way-in` module works out
   the way in (`WayIn`: port, token, the local URL, the LAN URL and the remote link) and hands it to every
-  `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server, and
-  `SupervisorWayInPresenterAdapter` (`ready`, then `wayIn` over the supervisor channel, see the `host-supervisor` skill)
-  when one does. The banner writes straight to the terminal through `ITerminalPort`, never to the logger, so `docker logs`
+  `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server (its window
+  shows the remote link through `remote.link`, see the `host-supervisor` skill). The banner writes straight to the terminal through `ITerminalPort`, never to the logger, so `docker logs`
   shows it: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only
   on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are the LAN URL
   `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of
@@ -158,8 +157,10 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   backoff counts per `source`, so whoever guesses never locks out other addresses; the host remembers the 1 024 sources
   rejected last. It refuses more than 16 negotiating sessions, answers only the offer announcing the proof's
   fingerprint, adds at most 32 candidates, gives up a session without a channel 30 s after accepting it, keeps only one
-  channel labeled `arc` and hands it to the web channel as a `DataChannelClientConnection`, which frames events and
-  refuses commands over 256 KiB. libdatachannel queues what it cannot send yet, so the connection sends every frame
+  channel labeled `arc` and hands it to the web channel as a `DataChannelClientConnection` (`viaRemote: true`), which frames
+  events and refuses commands over 256 KiB. A change of the settings from it may not turn remote access off or move it
+  to another `REMOTE_URL` (`settings.keepRemote`), since the restart would drop it at once; the remote access form
+  (`RemoteAccessForm`) is locked and says why on a page whose transport is `webrtc` or `turn`. libdatachannel queues what it cannot send yet, so the connection sends every frame
   at once; the web channel keeps each event small by paging conversation histories. A signal that throws (a candidate or ICE server libdatachannel refuses) gives up its
   session only. The web channel authenticates the channel with the access token like any other connection.
 

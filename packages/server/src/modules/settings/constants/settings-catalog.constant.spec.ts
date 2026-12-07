@@ -41,8 +41,9 @@ describe('SETTINGS_CATALOG', () => {
       'ARC_ENV_FILE',
       'ARC_TOOLCHAIN_DIR',
       'WEB_STATIC_DIR',
+      'ARC_APP_MANAGED_SETTINGS',
     ]);
-    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].group === 'system')).toHaveLength(4);
+    expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].group === 'system')).toHaveLength(5);
   });
 
   it('should keep secrets for the tokens', () => {

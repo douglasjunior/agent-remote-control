@@ -148,7 +148,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
   };
 }
 
-const READY = { type: 'ready', port: 4317, token: 'tok', workspaceDir: '/projects', wayIn: {} } as const;
+const READY = { type: 'ready', port: 4317, token: 'tok' } as const;
 
 describe('Bootstrap startup', () => {
   it('should show the window, pick a port and start the server on the saved folder without asking anything', async () => {
@@ -185,7 +185,7 @@ describe('Bootstrap startup', () => {
     await bootstrap.run();
 
     expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', problem: undefined });
-    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', lanAccess: false, prereleases: false, startAtLogin: false, trayNoticeShown: false });
+    expect(prefs.get()).toEqual({ projectsFolder: '/home/ana/ARC Projects', startAtLogin: false, trayNoticeShown: false });
     expect(calls).toEqual(['start']);
   });
 
@@ -285,24 +285,6 @@ describe('Bootstrap server events', () => {
     expect(shown).toEqual([]);
   });
 
-  it('should follow the projects folder the server runs with, in the preference and the title', async () => {
-    const { emit, prefs, titleFolders } = create({ projectsFolder: '/from-app' });
-
-    await emit(READY);
-
-    expect(prefs.get().projectsFolder).toBe('/projects');
-    expect(titleFolders).toEqual(['/projects']);
-  });
-
-  it('should leave the title alone when the server runs with the folder the app keeps', async () => {
-    const { emit, prefs, titleFolders } = create({ projectsFolder: '/projects' });
-
-    await emit(READY);
-
-    expect(prefs.get().projectsFolder).toBe('/projects');
-    expect(titleFolders).toEqual([]);
-  });
-
   it('should hand a notify message to the notifications', async () => {
     const { emit, notified } = create();
     const message = { type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c1' } as const;
@@ -385,15 +367,6 @@ describe('Bootstrap server events', () => {
     await bootstrap.run();
 
     expect(opened).toEqual(['/data/logs']);
-  });
-
-  it('should ignore the messages the app does not act on yet', async () => {
-    const { emit, calls, states } = create();
-
-    await emit({ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' });
-
-    expect(calls).toEqual([]);
-    expect(states).toEqual([]);
   });
 
   it('should report a failure while handling an event as fatal', async () => {
@@ -493,14 +466,13 @@ describe('Bootstrap window and tray actions', () => {
       expect(titleFolders).toEqual(['/home/ana/New']);
     });
 
-    it('should keep the folder chosen in the settings and show it in the title, without restarting', () => {
-      const { bootstrap, prefs, titleFolders, calls } = create({ projectsFolder: '/projects' });
+    it('should run the same change when the settings of the renderer ask for the projects folder', async () => {
+      const { bootstrap, prefs, calls } = change('/home/ana/New');
 
-      bootstrap.useProjectsFolder('/home/ana/Work');
+      await bootstrap.changeSetting('WORKSPACE_DIR');
 
-      expect(prefs.get().projectsFolder).toBe('/home/ana/Work');
-      expect(titleFolders).toEqual(['/home/ana/Work']);
-      expect(calls).toEqual([]);
+      expect(prefs.get().projectsFolder).toBe('/home/ana/New');
+      expect(calls).toEqual(['restart']);
     });
 
     it('should not open the old folder unless asked', async () => {

@@ -1,6 +1,8 @@
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 
+import { SERVER_LOOPBACK } from './server-launch.js';
+
 
 /** Finds a port nothing holds on `host`, the address the server will listen on. */
 export type FreePortFinder = (host: string) => Promise<number>;
@@ -16,16 +18,14 @@ export const findFreePort: FreePortFinder = host => new Promise((resolve, reject
 
 /**
  * The port the server listens on. The window's address reaches the renderer through the preload script, so the port
- * may differ at every start: it is picked again before each one.
+ * may differ at every start: it is picked again before each one, on the loopback address the renderer reaches. A port
+ * free there and taken on another address the server listens on (Settings › Network opens it to the network) makes the
+ * server exit, which is a crash that picks again.
  */
 export class PortPicker {
   private port?: number;
 
-  /** `host` is read at every pick, since the person can turn LAN access on or off. */
-  constructor(
-    private readonly find: FreePortFinder,
-    private readonly host: () => string,
-  ) {}
+  constructor(private readonly find: FreePortFinder) {}
 
   /** The port picked last, which the next start of the server uses. */
   get current(): number {
@@ -36,7 +36,7 @@ export class PortPicker {
   }
 
   async pick(): Promise<number> {
-    this.port = await this.find(this.host());
+    this.port = await this.find(SERVER_LOOPBACK);
     return this.port;
   }
 }

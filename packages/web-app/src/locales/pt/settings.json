@@ -302,6 +302,10 @@
     "WEB_STATIC_DIR": {
       "label": "Pasta do app web",
       "description": "O app web compilado que o servidor serve."
+    },
+    "ARC_APP_MANAGED_SETTINGS": {
+      "label": "Configurações que o app gerencia",
+      "description": "As configurações que o app desktop define para o servidor que ele executa, fora do alcance desta página."
     }
   },
   "timeUnits": {
@@ -336,7 +340,8 @@
     "trust": "O servidor que você escolher mostra a página que pede o seu token de acesso.",
     "learnMore": "Saiba mais",
     "unsaved": "Ainda não salvo. Pressione Enter ou saia do campo para salvar.",
-    "envLocked": "O acesso remoto é definido pelas variáveis de ambiente REMOTE_ENABLED e REMOTE_URL; altere-as onde o servidor é iniciado."
+    "envLocked": "O acesso remoto é definido pelas variáveis de ambiente REMOTE_ENABLED e REMOTE_URL; altere-as onde o servidor é iniciado.",
+    "remoteLocked": "Você acessa este computador pelo acesso remoto, então ele não pode ser desligado nem movido para outro servidor daqui. Altere-o no computador que executa o ARC."
   },
   "remotePairing": {
     "unavailable": "Para abrir este servidor pelo celular, ative o acesso remoto e escolha um servidor de sinalização acima. Um QR code aparece aqui quando os dois estiverem definidos.",
@@ -348,18 +353,20 @@
     "sourceSaved": "Salvo",
     "sourceEnv": "Ambiente",
     "sourceDefault": "Padrão",
+    "sourceApp": "App",
     "unsaved": "Não salvo",
     "appliesOnRestart": "Vale quando o servidor reiniciar.",
     "reset": "Restaurar o padrão",
     "whereSet": "Onde este valor é definido",
     "envOnly": "Este valor só pode ser definido pela variável de ambiente <code>{{name}}</code>.",
+    "appManaged": "O app ARC que executa este servidor define este valor, porque a janela dele depende dele ou porque o próprio app o altera.",
     "enabled": "Ativado",
     "disabled": "Desativado",
     "set": "Definido",
     "notSet": "Não definido",
     "offSuffix": " · desligado",
     "off": "desligado",
-    "chooseFolder": "Escolher…",
+    "changeInApp": "Alterar…",
     "clearedOnSave": "Removido ao salvar",
     "undo": "Desfazer",
     "pasteValue": "Cole o novo valor",

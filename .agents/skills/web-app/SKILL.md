@@ -92,9 +92,9 @@ packages/web-app/src/
   `serverHostname()` gives previews the server's host. `DesktopStartupGate` (wrapping the router in the desktop entry)
   covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start error, all strings
   English, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in ("Connecting…");
-  the app stays mounted underneath, `inert`. In Settings › General the `WORKSPACE_DIR` field is read-only with a "Choose…"
-  button that calls `chooseFolder(current)` and puts the folder in the draft, saved from the bar; a browser keeps the text
-  field. `test/fake-desktop-api.ts` is the bridge for specs.
+  the app stays mounted underneath, `inert`. A setting the desktop app manages (source `app`) is read-only, and the projects
+  folder offers "Change…", which asks the app to run its own folder flow (`desktopSettingChange`, the bridge's
+  `changeSetting`). `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
   reports through `ChannelHandlers` (`onOpen`, `onMessage` with one whole JSON text, `onClose` with a reason, `onTransport`).

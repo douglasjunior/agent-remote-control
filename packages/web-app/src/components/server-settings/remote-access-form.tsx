@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useConnection } from '../../connection/connection-context.js';
 import { issueText } from '../../i18n/server-message.js';
 import { cn } from '../../lib/utils.js';
 import { Badge } from '../ui/badge.js';
@@ -23,13 +24,15 @@ type ServerChoice = 'public' | 'own';
  * public one or the user's own. Every change saves at once; while it is on, a changed server saves too (a typed
  * address when the field loses focus or Enter is pressed). It is the one place that saves remote access, shared by
  * Settings, the first-run wizard and the share dialog. What it shows is what the server has saved, except for a choice
- * or an address the user is still editing, which it marks as not saved.
+ * or an address the user is still editing, which it marks as not saved. A page that reaches the server over remote
+ * access cannot change it, since turning it off or moving it to another server would cut that page off at once.
  */
 export function RemoteAccessForm({ id }: {
   /** Used to build the ids of the fields. */
   readonly id: string;
 }) {
   const { t } = useTranslation('settings');
+  const { transport } = useConnection();
   const { saving, failure, save, fail } = useSaveSettings();
   const enabledView = useSettingView('REMOTE_ENABLED');
   const urlView = useSettingView('REMOTE_URL');
@@ -50,8 +53,9 @@ export function RemoteAccessForm({ id }: {
   const unsaved = enabled && choice === 'own' && address.trim() !== savedUrl;
   const error = invalid ?? failure;
   const envLocked = enabledView?.envOnly === true || urlView?.envOnly === true;
+  const remoteLocked = transport !== 'websocket';
   // None can change before the server reports the settings.
-  const locked = enabledView === undefined || urlView === undefined || envLocked;
+  const locked = enabledView === undefined || urlView === undefined || envLocked || remoteLocked;
 
   /** An edit makes the last error stale: the one of the address and the one of the last save alike. */
   const clearError = () => {
@@ -154,6 +158,7 @@ export function RemoteAccessForm({ id }: {
       </RadioGroup>
       {error !== null && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {envLocked && <p className="text-xs leading-snug text-muted-foreground">{t('remoteAccess.envLocked')}</p>}
+      {remoteLocked && !envLocked && <p className="text-xs leading-snug text-muted-foreground">{t('remoteAccess.remoteLocked')}</p>}
       <p className="text-xs leading-snug text-muted-foreground">
         {t('remoteAccess.trust')}
         {' '}

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 
+import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
 import type { IServerRestartPort } from '../ports/server-restart.port.js';
 import { ISupervisorPort } from '../ports/supervisor.port.js';
@@ -24,7 +25,16 @@ export class HostSupervisorService implements IServerRestartPort, OnModuleDestro
   constructor(
     @Inject(ISupervisorPort) private readonly supervisor: ISupervisorPort,
     private readonly environment: ServerEnvironmentService,
+    private readonly accessToken: AccessTokenService,
   ) {}
+
+  /**
+   * Tells the app that the server listens, with the port and the token its window signs in with. Sent once the server
+   * listens, whatever else is on or off, so the app never waits on a channel the settings may leave off.
+   */
+  reportListening(): void {
+    this.supervisor.send({ type: 'ready', port: this.environment.port(), token: this.accessToken.token() });
+  }
 
   /**
    * Listens to the app: `shutdown` closes the application, so the Nest shutdown hooks stop previews and agent

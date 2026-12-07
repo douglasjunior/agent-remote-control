@@ -13,10 +13,7 @@ function create(language: UiLanguage = 'en') {
     origins: ['app://arc'],
     isWindowContents: contentsId => contentsId === 7,
     connected: () => calls.push('connected'),
-    chooseFolder: async (startAt) => {
-      calls.push(`choose ${startAt}`);
-      return startAt === 'cancel' ? undefined : '/home/ana/New';
-    },
+    changeSetting: key => calls.push(`change ${key}`),
     startupAction: action => calls.push(`action ${String(action)}`),
     send: (channel, payload) => sent.push({ channel, payload }),
     restartToUpdate: () => calls.push('restart'),
@@ -102,21 +99,21 @@ describe('DesktopBridge', () => {
     expect(calls).toEqual([]);
   });
 
-  it('should open the folder dialog for the renderer and answer with the folder, or null', async () => {
+  it('should change only a setting the app changes through its own flow, for the renderer', () => {
     const { bridge, calls } = create();
 
-    await expect(bridge.chooseFolder(PAGE, '/home/ana/Old')).resolves.toBe('/home/ana/New');
-    await expect(bridge.chooseFolder(PAGE, 'cancel')).resolves.toBeNull();
-    await expect(bridge.chooseFolder(PAGE, 42)).resolves.toBe('/home/ana/New');
+    bridge.changeSetting(PAGE, 'WORKSPACE_DIR');
+    bridge.changeSetting(PAGE, 'PORT');
+    bridge.changeSetting(PAGE, 42);
 
-    expect(calls).toEqual(['choose /home/ana/Old', 'choose cancel', 'choose ']);
+    expect(calls).toEqual(['change WORKSPACE_DIR']);
   });
 
-  it('should open no folder dialog for another page or web contents', async () => {
+  it('should change no setting for another page or web contents', () => {
     const { bridge, calls } = create();
 
-    await expect(bridge.chooseFolder({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 }, '/p')).resolves.toBeNull();
-    await expect(bridge.chooseFolder({ pageUrl: PAGE.pageUrl, contentsId: 8 }, '/p')).resolves.toBeNull();
+    bridge.changeSetting({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 }, 'WORKSPACE_DIR');
+    bridge.changeSetting({ pageUrl: PAGE.pageUrl, contentsId: 8 }, 'WORKSPACE_DIR');
 
     expect(calls).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import type { DesktopFolderProblem, DesktopFolderWarning } from '@agent-remote-control/protocol/desktop-api';
+import type { DesktopChangeableSetting, DesktopFolderProblem, DesktopFolderWarning } from '@agent-remote-control/protocol/desktop-api';
 
 import type { DesktopBridge } from './desktop-bridge.js';
 import { Notifications } from './notifications.js';
@@ -73,12 +73,6 @@ export class Bootstrap {
     this.deps.log('Renderer connected to the server');
   }
 
-  /** Keeps the folder the projects live in as the one the next start passes to the server, and shows it in the title of the window. */
-  useProjectsFolder(folder: string): void {
-    this.deps.preferences.update({ projectsFolder: folder });
-    this.deps.mainWindow.setFolder(folder);
-  }
-
   openProjectsFolder(): void {
     const folder = this.deps.preferences.get().projectsFolder;
     if (folder) {
@@ -86,7 +80,18 @@ export class Bootstrap {
     }
   }
 
-  /** The tray's "Change…": checks the new folder, restarts the server on it and leaves the old projects where they are. */
+  /** A setting the app manages for the server, changed from the renderer's settings through the app's own flow. */
+  async changeSetting(key: DesktopChangeableSetting): Promise<void> {
+    switch (key) {
+      case 'WORKSPACE_DIR':
+        return this.changeProjectsFolder();
+    }
+  }
+
+  /**
+   * The tray's "Change…" and Settings › General: checks the new folder, restarts the server on it and leaves the old
+   * projects where they are.
+   */
   async changeProjectsFolder(): Promise<void> {
     await this.guard(async () => {
       const { dialogs, folders, preferences, supervisor } = this.deps;
@@ -122,6 +127,12 @@ export class Bootstrap {
     if (changed) {
       await this.deps.mainWindow.reload();
     }
+  }
+
+  /** Keeps the folder the projects live in as the one the next start passes to the server, and shows it in the title of the window. */
+  private useProjectsFolder(folder: string): void {
+    this.deps.preferences.update({ projectsFolder: folder });
+    this.deps.mainWindow.setFolder(folder);
   }
 
   private async resolveProjectsFolder(): Promise<void> {
@@ -167,7 +178,7 @@ export class Bootstrap {
   private async handle(event: SupervisorEvent): Promise<void> {
     switch (event.type) {
       case 'ready':
-        return this.handleReady(event.port, event.token, event.workspaceDir);
+        return this.handleReady(event.port, event.token);
       case 'notify':
         this.deps.notifications.notify(event);
         return;
@@ -182,20 +193,12 @@ export class Bootstrap {
         this.deps.log('Server failed to start after repeated restarts');
         this.deps.bridge.setAddress(null);
         return this.handleFailed();
-      default:
-        return;
     }
   }
 
-  /**
-   * The renderer follows each new address the bridge gives it, after a restart too. The preference, the title and the tray
-   * follow the projects folder the server runs with, which a folder saved in the settings may set apart from the app's own.
-   */
-  private handleReady(port: number, token: string, workspaceDir: string): void {
+  /** The renderer follows each new address the bridge gives it, after a restart too. */
+  private handleReady(port: number, token: string): void {
     this.deps.log(`Server ready on port ${port}`);
-    if (workspaceDir !== this.deps.preferences.get().projectsFolder) {
-      this.useProjectsFolder(workspaceDir);
-    }
     this.deps.bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
     this.deps.startup.hide();
   }

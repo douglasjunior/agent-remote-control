@@ -3,7 +3,7 @@ import { CircleHelp, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { desktopApi } from '../../lib/desktop-app.js';
+import { desktopSettingChange } from '../../lib/desktop-app.js';
 import { formatDuration } from '../../lib/format.js';
 import { ChoiceSelect } from '../artifacts/choice-select.js';
 import { Badge } from '../ui/badge.js';
@@ -21,6 +21,7 @@ const SOURCE_VARIANTS: Readonly<Record<SettingSource, 'default' | 'secondary' | 
   saved: 'default',
   env: 'secondary',
   default: 'outline',
+  app: 'secondary',
 };
 
 type FieldProps = {
@@ -35,12 +36,19 @@ type FieldProps = {
 
 /**
  * One setting: its value, where the value comes from, how it applies and the message of a value that does not check. A
- * setting only its environment variable sets shows its value read-only, without a change or a reset.
+ * setting only its environment variable sets, or that the app running the server manages, shows its value read-only,
+ * without a change or a reset; the desktop app offers its own change for some of those it manages.
  */
 export function SettingField({ view, draft, error, disabled, onDraft, onReset }: FieldProps) {
   const { t } = useTranslation('settings');
   const text = settingText(view.key);
-  const sourceLabels: Readonly<Record<SettingSource, string>> = { saved: t('field.sourceSaved'), env: t('field.sourceEnv'), default: t('field.sourceDefault') };
+  const sourceLabels: Readonly<Record<SettingSource, string>> = {
+    saved: t('field.sourceSaved'),
+    env: t('field.sourceEnv'),
+    default: t('field.sourceDefault'),
+    app: t('field.sourceApp'),
+  };
+  const readOnly = isReadOnly(view);
   const id = `setting-${view.key}`;
   const labelId = `${id}-label`;
   const describedBy = [`${id}-description`, error && `${id}-error`].filter(Boolean).join(' ');
@@ -50,7 +58,7 @@ export function SettingField({ view, draft, error, disabled, onDraft, onReset }:
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <label id={labelId} htmlFor={id} className="text-sm font-medium">{text.label}</label>
-          {view.envOnly && <EnvOnlyHint name={view.env ?? view.key} />}
+          {readOnly && <ReadOnlyHint view={view} />}
           <Badge variant={SOURCE_VARIANTS[view.source]}>{sourceLabels[view.source]}</Badge>
           {isChanged(view, draft) && <Badge variant="outline" className="border-attention text-foreground">{t('field.unsaved')}</Badge>}
         </div>
@@ -64,11 +72,11 @@ export function SettingField({ view, draft, error, disabled, onDraft, onReset }:
         )}
       </div>
       <div className="flex w-full flex-col items-stretch gap-1.5 sm:w-72 sm:shrink-0">
-        {view.envOnly
-          ? <ReadOnlyValue id={id} describedBy={describedBy} view={view} />
+        {readOnly
+          ? <ReadOnlyValue id={id} describedBy={describedBy} view={view} disabled={disabled} />
           : <FieldControl id={id} labelId={labelId} describedBy={describedBy} view={view} text={text} draft={draft} invalid={Boolean(error)} disabled={disabled} onDraft={onDraft} />}
         {error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>}
-        {view.source === 'saved' && !view.envOnly && (
+        {view.source === 'saved' && !readOnly && (
           <Button variant="link" size="sm" className="h-auto self-end p-0 text-xs" disabled={disabled} onClick={onReset}>
             {t('field.reset')}
           </Button>
@@ -78,8 +86,11 @@ export function SettingField({ view, draft, error, disabled, onDraft, onReset }:
   );
 }
 
-/** The question mark beside the label of a setting that only its environment variable sets; the tooltip names the variable. */
-function EnvOnlyHint({ name }: { readonly name: string }) {
+/**
+ * The question mark beside the label of a read-only setting; the tooltip says who sets it: the app that runs the server,
+ * or the environment variable it names.
+ */
+function ReadOnlyHint({ view }: { readonly view: SettingView }) {
   const { t } = useTranslation('settings');
   return (
     <Tooltip>
@@ -89,14 +100,17 @@ function EnvOnlyHint({ name }: { readonly name: string }) {
         <CircleHelp aria-hidden className="size-3.5" />
       </TooltipTrigger>
       <TooltipContent>
-        <Trans t={t} i18nKey="field.envOnly" values={{ name }} components={{ code: <code className="font-mono" /> }} />
+        {view.source === 'app'
+          ? t('field.appManaged')
+          : <Trans t={t} i18nKey="field.envOnly" values={{ name: view.env ?? view.key }} components={{ code: <code className="font-mono" /> }} />}
       </TooltipContent>
     </Tooltip>
   );
 }
 
-function ReadOnlyValue({ id, describedBy, view }: { readonly id: string; readonly describedBy: string; readonly view: SettingView }) {
+function ReadOnlyValue({ id, describedBy, view, disabled }: { readonly id: string; readonly describedBy: string; readonly view: SettingView; readonly disabled?: boolean }) {
   const { t } = useTranslation('settings');
+  const change = view.source === 'app' ? desktopSettingChange(view.key) : undefined;
   const readOnlyText = (): string => {
     switch (view.kind) {
       case 'boolean':
@@ -111,11 +125,24 @@ function ReadOnlyValue({ id, describedBy, view }: { readonly id: string; readonl
         return view.value === '' ? t('field.notSet') : view.value;
     }
   };
-  return (
-    <output id={id} aria-describedby={describedBy} className="rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm break-all">
+  const value = (
+    <output id={id} aria-describedby={describedBy} className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm break-all">
       {readOnlyText()}
     </output>
   );
+  return change
+    ? (
+      <div className="flex items-center gap-2">
+        {value}
+        <Button variant="outline" size="sm" disabled={disabled} onClick={change}>{t('field.changeInApp')}</Button>
+      </div>
+    )
+    : value;
+}
+
+/** Only the environment sets it, or the app that runs the server manages it. */
+function isReadOnly(view: SettingView): boolean {
+  return view.envOnly || view.source === 'app';
 }
 
 function FieldControl({ id, labelId, describedBy, view, text, draft, invalid, disabled, onDraft }: {
@@ -131,10 +158,6 @@ function FieldControl({ id, labelId, describedBy, view, text, draft, invalid, di
 }) {
   const shown = draft ?? initialDraft(view);
   const timeUnit = timeUnitOf(view);
-  const desktop = desktopApi();
-  if (view.key === PROJECTS_FOLDER_KEY && view.kind === 'text' && desktop) {
-    return <FolderControl id={id} describedBy={describedBy} folder={shown as string} disabled={disabled} choose={startAt => desktop.chooseFolder(startAt)} onDraft={onDraft} />;
-  }
   switch (view.kind) {
     case 'boolean':
       return (
@@ -172,35 +195,6 @@ function FieldControl({ id, labelId, describedBy, view, text, draft, invalid, di
         </div>
       );
   }
-}
-
-const PROJECTS_FOLDER_KEY = 'WORKSPACE_DIR';
-
-/** The projects folder in the desktop app: shown, not typed, and changed through the system's folder dialog. */
-function FolderControl({ id, describedBy, folder, disabled, choose, onDraft }: {
-  readonly id: string;
-  readonly describedBy: string;
-  readonly folder: string;
-  readonly disabled?: boolean;
-  readonly choose: (startAt: string) => Promise<string | null>;
-  readonly onDraft: (draft: SettingDraft | undefined) => void;
-}) {
-  const { t } = useTranslation('settings');
-  return (
-    <div className="flex items-center gap-2">
-      <output id={id} aria-describedby={describedBy} className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm break-all">
-        {folder === '' ? t('field.notSet') : folder}
-      </output>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={() => void choose(folder).then(chosen => chosen && onDraft(chosen))}
-      >
-        {t('field.chooseFolder')}
-      </Button>
-    </div>
-  );
 }
 
 /** What a typed duration comes to where the unit alone does not say it: `off` for 0, or the minutes and seconds. */

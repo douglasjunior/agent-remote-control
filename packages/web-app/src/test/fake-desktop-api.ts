@@ -1,4 +1,11 @@
-import type { DesktopAddress, DesktopStartupAction, DesktopStartupState, DesktopUpdateState, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
+import type {
+  DesktopAddress,
+  DesktopChangeableSetting,
+  DesktopStartupAction,
+  DesktopStartupState,
+  DesktopUpdateState,
+  IArcDesktopApi,
+} from '@agent-remote-control/protocol/desktop-api';
 
 
 export type FakeDesktopApi = IArcDesktopApi & {
@@ -8,9 +15,8 @@ export type FakeDesktopApi = IArcDesktopApi & {
   readonly actions: DesktopStartupAction[];
   /** The languages saved through `setLanguage`. */
   readonly languages: string[];
-  /** The folders the dialog is opened at, and the answer of the next one. */
-  readonly folderRequests: string[];
-  nextFolder: string | null;
+  /** The settings the renderer asked the app to change. */
+  readonly settingChanges: DesktopChangeableSetting[];
   changeStartup(state: DesktopStartupState): void;
   changeAddress(address: DesktopAddress | null): void;
   navigate(path: string): void;
@@ -43,11 +49,9 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
       language = next;
       api.languages.push(next);
     },
-    folderRequests: [] as string[],
-    nextFolder: null as string | null,
-    chooseFolder: async (startAt: string) => {
-      api.folderRequests.push(startAt);
-      return api.nextFolder;
+    settingChanges: [] as DesktopChangeableSetting[],
+    changeSetting: (key: DesktopChangeableSetting) => {
+      api.settingChanges.push(key);
     },
     startupState: () => startup,
     onStartupState: (listener: (state: DesktopStartupState) => void) => subscribe(startupListeners, listener),

@@ -48,7 +48,7 @@ if (init) {
     startupAction: action => ipcRenderer.send('desktop:startup-action', action),
     restartToUpdate: () => ipcRenderer.send('desktop:restart-to-update'),
     openExternal: url => ipcRenderer.send('desktop:open-external', url),
-    chooseFolder: startAt => ipcRenderer.invoke('desktop:choose-folder', startAt),
+    changeSetting: key => ipcRenderer.send('desktop:change-setting', key),
     reportConnected: () => ipcRenderer.send('desktop:connected'),
     language: () => language,
     setLanguage: (next) => {

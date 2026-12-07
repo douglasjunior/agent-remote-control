@@ -110,7 +110,7 @@ You can skip the wizard; the choice is remembered, and Settings has the same opt
 2. Click **Open on another device** in the top bar and scan the QR code with your phone's camera. The page opens already signed in, and from a conversation it opens that same conversation.
 3. Turn on **Notify me on this device** in Settings > General to get a notification when an agent asks a question, a turn ends or an agent stops.
 
-On the same Wi-Fi the QR code also works without remote access, through your LAN address.
+A server run from a terminal or Docker also prints a QR code of its LAN address at startup, which a phone on the same Wi-Fi opens without remote access.
 
 > [!IMPORTANT]
 > Remote access loads the page from a **signaling server** that only introduces your phone to your computer; your messages travel end to end encrypted and never go through it. Whoever operates that server could still serve a page that reads your access token, so use one you trust, or [host your own](docs/remote-access.md). [Web interface and remote access](docs/WEB.md) explains the details and the public server the author offers, at your own risk.

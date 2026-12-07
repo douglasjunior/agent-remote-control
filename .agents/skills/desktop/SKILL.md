@@ -61,17 +61,22 @@ a WebSocket at the address the main process gives it through the preload script.
 - `resolveAppLayout` decides the files: in development the builds of the sibling packages and `ARC_DEV_NODE` (or `node`),
   installed `<resources>/server/dist/main.js`, `<resources>/web` and `<resources>/toolchain/bin/node`.
 - `buildServerLaunch` is the whole configuration of the server, passed as environment variables: `ARC_ENV_FILE` empty (no
-  `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `HOST` (`127.0.0.1`, or `0.0.0.0` with `lanAccess`),
-  `WEB_STATIC_DIR`, `WEB_ALLOWED_ORIGINS` (the renderer's origins, so the server accepts their WebSocket) and, when
+  `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED=true`, `WEB_ALLOWED_ORIGINS` (the
+  renderer's origins, so the server accepts their WebSocket), `ARC_APP_MANAGED_SETTINGS`, `HOST` (`127.0.0.1`, the
+  app's default: Settings › Network opens the server to the network, and is the only LAN switch), `WEB_STATIC_DIR` and, when
   installed, `ARC_TOOLCHAIN_DIR` with `COREPACK_HOME` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. `prepareCorepackHome` copies the
   shipped `<toolchain>/corepack` cache to `<userData>/corepack` on the first launch (the install folder can be read-only)
   and returns that folder. The access token is never an argument or a variable.
+- `APP_MANAGED_SETTINGS` (`server-launch.ts`: `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED`, `WEB_ALLOWED_ORIGINS`) travels as
+  `ARC_APP_MANAGED_SETTINGS`: the server uses the app's values whatever was saved, the settings page shows them read-only
+  (source `app`) and refuses a change, so a value saved there cannot leave the window outside the renderer's policy or
+  the server's origins, nor give the projects folder a second owner. `buildServerLaunch` passes a value for each.
 - `ForkServerLauncher` calls `child_process.spawn` on the bundled Node.js with the server entry and `stdio: ['ignore',
   'pipe', 'pipe', 'ipc']` (`fork` throws once the `runAsNode` fuse is off), `windowsHide` and `detached` off Windows, which makes the server the leader of a process group.
 - `ServerSupervisor` parses every message with `serverToAppMessageSchema` and drops what does not parse:
   - `ready` tells `ServerOutput` to hide the token and starts a 60 s timer; the failure count resets only when the
-    timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `wayIn` and
-    `notify` reach the subscribers. `restart` stops the server and starts it again with the configuration as
+    timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `notify` reaches
+    the subscribers. `restart` stops the server and starts it again with the configuration as
     it is then.
   - A crash emits `down` and restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
   - `close()` sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
@@ -90,16 +95,18 @@ a WebSocket at the address the main process gives it through the preload script.
 - Projects folder: asked on a startup screen of the renderer (suggested `~/ARC Projects`, "Choose another folder…" opens the directory
   dialog) until `ProjectsFolder.check` returns no `problem`; a `warning` (cloud-synced folder, long Windows path) needs the
   person's confirmation. A saved folder that no longer exists is reported on the "missing folder" screen before the server starts.
-  The tray's "Change…" runs the same check, restarts the server and says the old projects stay.
-- Port: nothing saves it. `PortPicker.pick()` asks `findFreePort` for a free port on the address the server will bind
-  (`serverHost`: `127.0.0.1`, or `0.0.0.0` with `lanAccess`) before the first start, after a crash (`down`) and before
+  `Bootstrap.changeProjectsFolder()`, the tray's "Change…" and Settings › General's "Change…" (`changeSetting('WORKSPACE_DIR')`
+  of the bridge, through `Bootstrap.changeSetting`), runs the same check, restarts the server and says the old projects stay.
+  The preference is the one owner of the folder: the server takes it as `WORKSPACE_DIR`, which the app manages.
+- Port: nothing saves it. `PortPicker.pick()` asks `findFreePort` for a free port on `127.0.0.1` (`SERVER_LOOPBACK`, the
+  address the renderer reaches) before the first start, after a crash (`down`) and before
   "Try again"; `launch` passes `PortPicker.current` as `PORT`. The renderer's origin is `app://arc`, which does not depend on
   the port, and each `ready` sends the renderer the new address, so the port may differ at every start. A port taken
-  between the pick and the listen makes the server exit, which is a crash that picks again. The renderer's policy names
+  between the pick and the listen, or taken on another address the server listens on, makes the server exit, which is a
+  crash that picks again. The renderer's policy names
   the port (below), so the first pick comes before the window loads, and a later pick that differs from the previous one
   loads the page again (`MainWindow.reload`).
-- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `lanAccess`,
-  `prereleases`, `startAtLogin`, `trayNoticeShown`, `language` (`en`, `pt` or `es`; absent until the person chooses one). An unreadable file means the defaults; unknown keys and an unsupported language are dropped.
+- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `startAtLogin`, `trayNoticeShown`, `language` (`en`, `pt` or `es`; absent until the person chooses one). An unreadable file means the defaults; unknown keys and an unsupported language are dropped.
 
 ## Window and renderer
 
@@ -112,16 +119,11 @@ a WebSocket at the address the main process gives it through the preload script.
   output lines, `ready`), publishes it through `DesktopBridge.setStartup` and `ask` resolves with the action the person
   presses (`use-suggested`, `choose-folder`, `try-again`, `open-logs`; `quit` calls `app.quit` itself; anything else is
   dropped). A question or an error brings the window forward; `hide()` publishes `ready`. The screens are in `web-app`
-  (`DesktopStartupScreen`). `FolderChoice` runs the folder dialog (`openDirectory`, `createDirectory`, starting at a given
-  folder) and the checks of `ProjectsFolder` (a problem is shown and the dialog opens again; a warning needs the person's
-  consent); Settings › General uses it through `chooseFolder(startAt)`.
+  (`DesktopStartupScreen`).
 - The title bar reads `<page title> — <projects folder>` (`windowTitle`: the home folder as `~`, the full path on Windows).
   `MainWindow` stops the default `page-title-updated`, keeps the page's title and sets the combined one; on macOS it also
-  sets `setRepresentedFilename(folder)`. `Bootstrap.useProjectsFolder(folder)` saves the folder and updates the title: the
-  first-launch choice and the tray's "Change…" call it, and so does every `ready`, whose `workspaceDir` is the folder the
-  server runs with: a folder saved in Settings › General wins over the app's `WORKSPACE_DIR`, and the preference, the title
-  and the tray follow it after the restart. The Settings picker (`chooseFolder`) only returns the path; the folder takes
-  effect when the setting is saved and the server restarts.
+  sets `setRepresentedFilename(folder)`. Saving the folder (the first-launch choice and
+  `changeProjectsFolder`) updates the title too.
 - The renderer page has a `Content-Security-Policy` (`rendererContentSecurityPolicy`): sent as a header by the `app://`
   handler and by the Rsbuild dev server (`server.headers`); `script-src 'self'`, so the theme script is the file
   `public/theme-init.js`; connections and images only to the server's port on the loopback address (`rendererContentSecurityPolicy(development, port)`,
@@ -137,7 +139,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `version`, `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `updateState()`,
   `onUpdateState`, `restartToUpdate()`, `openExternal(url)`, `startupState()`, `onStartupState`, `startupAction(action)`,
-  `chooseFolder(startAt)`, `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
+  `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
   (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only
   `http` and `https` addresses.
@@ -244,8 +246,8 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - `createAppUpdate` returns the electron-updater adapter only for a packaged app that can replace itself: macOS, Windows
   and a Linux AppImage (`APPIMAGE` set). The app run from source, a Linux run outside an AppImage and a Microsoft Store
   package (`process.windowsStore`, updated by the Store) get `UnsupportedAppUpdateAdapter`.
-- The adapter turns `autoDownload`, `autoInstallOnAppQuit` and `allowDowngrade` off and `allowPrerelease` from the
-  `prereleases` preference.
+- The adapter turns `autoDownload`, `autoInstallOnAppQuit`, `allowDowngrade` and `allowPrerelease` off: only releases
+  are offered, also to an app installed from a pre-release.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
   then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`: a restart ends
   the turns in progress, so it is the person's choice. `prepareInstall` releases the single-instance lock and closes the

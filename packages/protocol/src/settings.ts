@@ -109,6 +109,7 @@ export const SETTING_SCHEMAS = {
   ARC_ENV_FILE: z.string(),
   ARC_TOOLCHAIN_DIR: z.string(),
   WEB_STATIC_DIR: z.string(),
+  ARC_APP_MANAGED_SETTINGS: z.string(),
 };
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -124,8 +125,11 @@ export const userLanguageSchema = z.string()
 export const settingApplySchema = z.enum(['live', 'restart']);
 export type SettingApply = z.infer<typeof settingApplySchema>;
 
-/** Where the value in use comes from: saved from the web, an environment variable, or the default. */
-export const settingSourceSchema = z.enum(['saved', 'env', 'default']);
+/**
+ * Where the value in use comes from: saved from the web, an environment variable, the default, or the app that runs the
+ * server, which names it in `ARC_APP_MANAGED_SETTINGS` and sets it through its environment variable, out of the page's reach.
+ */
+export const settingSourceSchema = z.enum(['saved', 'env', 'default', 'app']);
 export type SettingSource = z.infer<typeof settingSourceSchema>;
 
 /** A key or a group this web app does not know still parses, so a newer server does not break the page. */

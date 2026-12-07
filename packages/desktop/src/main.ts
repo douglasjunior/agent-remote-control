@@ -1,6 +1,6 @@
 import {
   DESKTOP_APP_ORIGIN,
-  DESKTOP_CHOOSE_FOLDER_CHANNEL,
+  DESKTOP_CHANGE_SETTING_CHANNEL,
   DESKTOP_CONNECTED_CHANNEL,
   DESKTOP_STARTUP_ACTION_CHANNEL,
   DESKTOP_INIT_CHANNEL,
@@ -28,7 +28,6 @@ import { prepareCorepackHome } from './corepack-home.js';
 import { DesktopBridge } from './desktop-bridge.js';
 import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
-import { FolderChoice } from './folder-choice.js';
 import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
 import { Translator } from './i18n/translator.js';
 import { LoginItem } from './login-item.js';
@@ -43,7 +42,7 @@ import { ForkServerLauncher } from './server/fork-server-launcher.js';
 import { findFreePort, PortPicker } from './server/port-picker.js';
 import { killProcessTree } from './server/process-tree.js';
 import { RotatingLogFile } from './server/rotating-log-file.js';
-import { buildServerLaunch, serverHost } from './server/server-launch.js';
+import { buildServerLaunch } from './server/server-launch.js';
 import { ServerOutput } from './server/server-output.js';
 import { ITimers, ServerSupervisor } from './server/server-supervisor.js';
 import { Shutdown } from './shutdown.js';
@@ -127,18 +126,16 @@ if (claimSingleInstance({
 function start() {
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
-  const ports = new PortPicker(findFreePort, () => serverHost(preferences.get().lanAccess));
+  const ports = new PortPicker(findFreePort);
   const supervisor = new ServerSupervisor({
     launcher: new ForkServerLauncher(spawn, process.env, platform),
     launch: () => {
-      const { projectsFolder, lanAccess } = preferences.get();
       return buildServerLaunch({
         entry: layout.serverEntry,
         nodePath: layout.nodePath,
         dataDir,
-        workspaceDir: projectsFolder!,
+        workspaceDir: preferences.get().projectsFolder!,
         port: ports.current,
-        lanAccess,
         webStaticDir: layout.webDir,
         allowedOrigins: rendererOrigins,
         toolchainDir: layout.toolchainDir,
@@ -177,7 +174,7 @@ function start() {
   const bridge = new DesktopBridge({
     version: app.getVersion(),
     origins: rendererOrigins,
-    chooseFolder: startAt => folderChoice.choose(startAt),
+    changeSetting: key => void bootstrap?.changeSetting(key),
     startupAction: action => startup.handleAction(action),
     isWindowContents: contentsId => mainWindow.owns(contentsId),
     connected: () => bootstrap?.rendererConnected(),
@@ -213,9 +210,6 @@ function start() {
     fileSystem: new NodeFolderFileSystem(),
   });
 
-  const dialogs = createDialogs();
-  const folderChoice = new FolderChoice({ folders, dialogs });
-
   bootstrap = new Bootstrap({
     preferences,
     folders,
@@ -224,7 +218,7 @@ function start() {
     startup,
     mainWindow,
     bridge,
-    dialogs,
+    dialogs: createDialogs(),
     notifications: new Notifications({
       isSupported: () => Notification.isSupported(),
       create: (title, body) => {
@@ -254,7 +248,7 @@ function start() {
   ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(senderOf(event)));
   ipcMain.on(DESKTOP_OPEN_EXTERNAL_CHANNEL, (event, url) => bridge.openExternal(senderOf(event), url));
   ipcMain.on(DESKTOP_STARTUP_ACTION_CHANNEL, (event, action) => bridge.startupAction(senderOf(event), action));
-  ipcMain.handle(DESKTOP_CHOOSE_FOLDER_CHANNEL, (event, startAt) => bridge.chooseFolder(senderOf(event), startAt));
+  ipcMain.on(DESKTOP_CHANGE_SETTING_CHANNEL, (event, key) => bridge.changeSetting(senderOf(event), key));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
   ipcMain.on(DESKTOP_LANGUAGE_CHANNEL, (event, language) => bridge.setLanguage(senderOf(event), language));
   // Closing the last window keeps the server and the tray running.
@@ -274,7 +268,6 @@ function start() {
       platform,
       appImage: process.env.APPIMAGE,
       windowsStore: process.windowsStore,
-      allowPrerelease: preferences.get().prereleases,
       createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
     }),
     timers,

@@ -1,3 +1,4 @@
+import type { SettingKey } from '@agent-remote-control/protocol/settings';
 import { AppToServerMessage } from '@agent-remote-control/protocol/supervisor-message';
 
 
@@ -14,7 +15,6 @@ export type ServerLaunchInputs = {
   dataDir: string;
   workspaceDir: string;
   port: number;
-  lanAccess: boolean;
   /** The built web app the server serves on its own port, for the devices that open it in a browser. */
   webStaticDir: string;
   /** The origins of the renderer, which the server accepts on its WebSocket besides its own. */
@@ -25,10 +25,14 @@ export type ServerLaunchInputs = {
   corepackHome?: string;
 };
 
-/** The address the server binds: loopback, or every interface when other devices may connect. */
-export function serverHost(lanAccess: boolean): string {
-  return lanAccess ? '0.0.0.0' : '127.0.0.1';
-}
+/**
+ * The settings the app sets and the server keeps out of the page's reach: the window reaches the server through the web
+ * channel, on the port the app picked and from the renderer's origins, and the app changes the projects folder itself.
+ */
+export const APP_MANAGED_SETTINGS = ['WORKSPACE_DIR', 'PORT', 'WEB_ENABLED', 'WEB_ALLOWED_ORIGINS'] as const satisfies readonly SettingKey[];
+
+/** The address the renderer reaches the server on, where the port is picked. */
+export const SERVER_LOOPBACK = '127.0.0.1';
 
 export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
   const env: Record<string, string> = {
@@ -37,9 +41,12 @@ export function buildServerLaunch(inputs: ServerLaunchInputs): ServerLaunch {
     DATA_DIR: inputs.dataDir,
     WORKSPACE_DIR: inputs.workspaceDir,
     PORT: String(inputs.port),
-    HOST: serverHost(inputs.lanAccess),
-    WEB_STATIC_DIR: inputs.webStaticDir,
+    WEB_ENABLED: 'true',
     WEB_ALLOWED_ORIGINS: inputs.allowedOrigins.join(','),
+    ARC_APP_MANAGED_SETTINGS: APP_MANAGED_SETTINGS.join(','),
+    // The default of the app; Settings › Network opens the server to the network.
+    HOST: SERVER_LOOPBACK,
+    WEB_STATIC_DIR: inputs.webStaticDir,
   };
   if (inputs.toolchainDir) {
     env.ARC_TOOLCHAIN_DIR = inputs.toolchainDir;

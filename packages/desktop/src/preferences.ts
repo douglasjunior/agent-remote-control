@@ -4,9 +4,6 @@ import { z } from 'zod';
 
 const preferencesSchema = z.object({
   projectsFolder: z.string().min(1).optional(),
-  lanAccess: z.boolean().default(false),
-  /** Whether updates include pre-releases. */
-  prereleases: z.boolean().default(false),
   /** Whether the app opens when the person signs in to the computer. */
   startAtLogin: z.boolean().default(false),
   /** Whether the notice that closing the window leaves ARC in the tray was shown (Linux). */

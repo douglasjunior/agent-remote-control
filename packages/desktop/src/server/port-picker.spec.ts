@@ -7,31 +7,29 @@ const HOST = '127.0.0.1';
 
 describe('PortPicker', () => {
   it('should hold the port it picked for the next start', async () => {
-    const picker = new PortPicker(async () => 5001, () => HOST);
+    const picker = new PortPicker(async () => 5001);
 
     expect(await picker.pick()).toBe(5001);
     expect(picker.current).toBe(5001);
   });
 
-  it('should pick again at every call, on the address the server will bind', async () => {
+  it('should pick again at every call, on the loopback address the renderer reaches', async () => {
     const probed: string[] = [];
-    let host = '127.0.0.1';
     let next = 6000;
     const picker = new PortPicker(async (address) => {
       probed.push(address);
       return next++;
-    }, () => host);
+    });
 
     await picker.pick();
-    host = '0.0.0.0';
     await picker.pick();
 
-    expect(probed).toEqual(['127.0.0.1', '0.0.0.0']);
+    expect(probed).toEqual(['127.0.0.1', '127.0.0.1']);
     expect(picker.current).toBe(6001);
   });
 
   it('should refuse to tell a port before one was picked', () => {
-    expect(() => new PortPicker(async () => 1, () => HOST).current).toThrow('No port was picked.');
+    expect(() => new PortPicker(async () => 1).current).toThrow('No port was picked.');
   });
 });
 

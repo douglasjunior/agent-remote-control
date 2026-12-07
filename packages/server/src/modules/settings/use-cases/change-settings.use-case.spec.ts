@@ -76,6 +76,35 @@ describe('ChangeSettingsUseCase', () => {
     expect(store.saved).toEqual({});
   });
 
+  it.each([
+    [{ values: { PORT: 4318 } }, 'PORT'],
+    [{ reset: ['WORKSPACE_DIR'] }, 'WORKSPACE_DIR'],
+  ])('should refuse %j while the app that runs the server manages it', async (change: SettingsChange, key) => {
+    rs.stubEnv('ARC_APP_MANAGED_SETTINGS', 'WORKSPACE_DIR,PORT');
+
+    await expect(useCase.execute(change)).resolves.toMatchObject({ ok: false, error: `${key} is set by the app that runs the server`, code: 'settings.appManaged' });
+    expect(store.saved).toEqual({});
+  });
+
+  it.each([
+    [{ values: { REMOTE_ENABLED: false } }],
+    [{ reset: ['REMOTE_ENABLED'] }],
+    [{ values: { REMOTE_URL: 'https://other.example.com' } }],
+    [{ values: { WEB_ENABLED: false, DISCORD_ENABLED: true, DISCORD_BOT_TOKEN: 'token' } }],
+  ])('should refuse %j from a device that reaches the server over remote access', async (change: SettingsChange) => {
+    await useCase.execute({ values: { REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' } });
+
+    await expect(useCase.execute(change, { viaRemote: true })).resolves.toMatchObject({ ok: false, code: 'settings.keepRemote' });
+    await expect(useCase.execute(change)).resolves.toEqual({ ok: true });
+  });
+
+  it('should let a device on remote access keep remote access as it is and change anything else', async () => {
+    await useCase.execute({ values: { REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' } });
+
+    await expect(useCase.execute({ values: { REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com', WEB_ENABLED: true, LOG_RETENTION_DAYS: 3 } }, { viaRemote: true }))
+      .resolves.toEqual({ ok: true });
+  });
+
   it('should reject when the store fails, applying nothing', async () => {
     store.failNextSave = true;
 

@@ -10,7 +10,7 @@ function createUpdater() {
     autoDownload: true,
     autoInstallOnAppQuit: true,
     allowDowngrade: true,
-    allowPrerelease: false,
+    allowPrerelease: true,
     on: ((event: string, listener: (payload: never) => void) => {
       handlers.set(event, listener);
       return updater;
@@ -32,14 +32,14 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
   it('should leave every download and install to the app', () => {
     const { updater } = createUpdater();
 
-    new ElectronUpdaterAppUpdateAdapter(updater, true);
+    new ElectronUpdaterAppUpdateAdapter(updater);
 
-    expect(updater).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: false, allowDowngrade: false, allowPrerelease: true });
+    expect(updater).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: false, allowDowngrade: false, allowPrerelease: false });
   });
 
   it('should turn the updater events into update events', () => {
     const { updater, handlers } = createUpdater();
-    const adapter = new ElectronUpdaterAppUpdateAdapter(updater, false);
+    const adapter = new ElectronUpdaterAppUpdateAdapter(updater);
     const events: AppUpdateEvent[] = [];
     adapter.onEvent(event => events.push(event));
 
@@ -56,7 +56,7 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
 
   it('should check, download and install through the updater, opening the app again afterwards', async () => {
     const { updater, calls } = createUpdater();
-    const adapter = new ElectronUpdaterAppUpdateAdapter(updater, false);
+    const adapter = new ElectronUpdaterAppUpdateAdapter(updater);
 
     await adapter.check();
     await adapter.download();

@@ -168,10 +168,12 @@
   "settings": {
     "unknown": "Configuração desconhecida: {{key}}",
     "envOnly": "{{key}} só pode ser definida pela sua variável de ambiente",
+    "appManaged": "{{key}} é definida pelo app que executa o servidor",
     "changeAndReset": "{{key}} não pode ser alterada e restaurada ao mesmo tempo",
     "invalid": "{{key}}: {{detail}}",
     "noWayIn": "WEB_ENABLED: desligar a interface web e o bot do Discord não deixaria nenhuma forma de entrar. Mantenha um dos dois",
     "hostLoopback": "HOST: escutar apenas nesta máquina desconectaria este dispositivo. Altere pela máquina que executa o servidor",
+    "keepRemote": "O acesso remoto não pode ser desligado nem movido para outro servidor por um dispositivo que acessa o ARC por ele. Altere-o no computador que executa o ARC",
     "keepOrigin": "WEB_ALLOWED_ORIGINS: mantenha {{origin}}, a origem desta página, ou ela não conseguiria acessar o servidor de novo",
     "portInUse": "PORT: outro programa usa a porta {{port}}. Escolha outra",
     "workspaceFolder": "WORKSPACE_DIR: {{detail}}",

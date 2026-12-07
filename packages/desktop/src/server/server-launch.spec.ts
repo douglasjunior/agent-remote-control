@@ -1,4 +1,6 @@
-import { buildServerLaunch, ServerLaunchInputs } from './server-launch.js';
+import { DESKTOP_CHANGEABLE_SETTINGS } from '@agent-remote-control/protocol/desktop-api';
+
+import { APP_MANAGED_SETTINGS, buildServerLaunch, ServerLaunchInputs } from './server-launch.js';
 
 
 const inputs: ServerLaunchInputs = {
@@ -7,7 +9,6 @@ const inputs: ServerLaunchInputs = {
   dataDir: '/data',
   workspaceDir: '/projects',
   port: 4317,
-  lanAccess: false,
   webStaticDir: '/app/web',
   allowedOrigins: ['app://arc'],
 };
@@ -22,19 +23,24 @@ describe('buildServerLaunch', () => {
         DATA_DIR: '/data',
         WORKSPACE_DIR: '/projects',
         PORT: '4317',
+        WEB_ENABLED: 'true',
+        WEB_ALLOWED_ORIGINS: 'app://arc',
+        ARC_APP_MANAGED_SETTINGS: 'WORKSPACE_DIR,PORT,WEB_ENABLED,WEB_ALLOWED_ORIGINS',
         HOST: '127.0.0.1',
         WEB_STATIC_DIR: '/app/web',
-        WEB_ALLOWED_ORIGINS: 'app://arc',
       },
     });
   });
 
-  it('should accept several renderer origins, as the development window adds its own', () => {
-    expect(buildServerLaunch({ ...inputs, allowedOrigins: ['app://arc', 'http://localhost:5174'] }).env.WEB_ALLOWED_ORIGINS).toBe('app://arc,http://localhost:5174');
+  it('should pass a value for every setting it manages, among them those the renderer changes through the app', () => {
+    const { env } = buildServerLaunch(inputs);
+
+    expect(APP_MANAGED_SETTINGS.filter(key => env[key] === undefined)).toEqual([]);
+    expect(DESKTOP_CHANGEABLE_SETTINGS.filter(key => !(APP_MANAGED_SETTINGS as readonly string[]).includes(key))).toEqual([]);
   });
 
-  it('should listen on every address when LAN access is on', () => {
-    expect(buildServerLaunch({ ...inputs, lanAccess: true }).env.HOST).toBe('0.0.0.0');
+  it('should accept several renderer origins, as the development window adds its own', () => {
+    expect(buildServerLaunch({ ...inputs, allowedOrigins: ['app://arc', 'http://localhost:5174'] }).env.WEB_ALLOWED_ORIGINS).toBe('app://arc,http://localhost:5174');
   });
 
   it('should pass the toolchain folder when there is one', () => {

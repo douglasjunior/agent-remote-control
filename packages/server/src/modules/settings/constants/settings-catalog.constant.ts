@@ -13,6 +13,7 @@ function define<Key extends SettingKey>(key: Key, details: Details<Key>): Settin
  * Every environment variable the server reads, in the order the settings page shows them. Each one overrides the
  * variable named by `env`, except those marked `envOnly`: they are read before the database opens (`DATA_DIR` holds
  * it) or set by the desktop app for its own layout, so only the environment sets them and the page shows their value.
+ * So do the settings `ARC_APP_MANAGED_SETTINGS` names, which the app that runs the server sets.
  */
 export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition<Key> } = {
   WORKSPACE_DIR: define('WORKSPACE_DIR', { kind: 'text', group: 'general', apply: 'restart', defaultValue: '' }),
@@ -79,6 +80,8 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   ARC_ENV_FILE: define('ARC_ENV_FILE', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   ARC_TOOLCHAIN_DIR: define('ARC_TOOLCHAIN_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   WEB_STATIC_DIR: define('WEB_STATIC_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
+  /** The settings the app that runs the server sets through their variables, comma-separated (`RuntimeSettingsService`). */
+  ARC_APP_MANAGED_SETTINGS: define('ARC_APP_MANAGED_SETTINGS', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
 };
 
 export const SETTING_KEYS = Object.keys(SETTINGS_CATALOG) as SettingKey[];

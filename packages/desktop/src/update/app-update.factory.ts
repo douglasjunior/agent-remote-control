@@ -10,7 +10,6 @@ export type AppUpdateInputs = {
   appImage?: string;
   /** `process.windowsStore`: the app runs from a Microsoft Store (MSIX) package, which the Store updates. */
   windowsStore?: boolean;
-  allowPrerelease: boolean;
   /** Called only for an installation that updates: electron-updater reads the install's metadata when it loads. */
   createUpdater: () => IAutoUpdater;
 };
@@ -22,6 +21,6 @@ export type AppUpdateInputs = {
 export function createAppUpdate(inputs: AppUpdateInputs): IAppUpdatePort {
   const replaceable = inputs.isPackaged && !inputs.windowsStore && (inputs.platform !== 'linux' || Boolean(inputs.appImage));
   return replaceable
-    ? new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater(), inputs.allowPrerelease)
+    ? new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater())
     : new UnsupportedAppUpdateAdapter();
 }

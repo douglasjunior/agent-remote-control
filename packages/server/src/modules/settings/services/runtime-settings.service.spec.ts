@@ -44,6 +44,19 @@ describe('RuntimeSettingsService', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('should take the variable of a setting the app that runs the server manages, whatever was saved, and say the app sets it', () => {
+    settings.replaceSaved({ PORT: 4318, WORKSPACE_DIR: '/saved', QUESTION_TIMEOUT_MS: 0, DATA_DIR: '/saved' });
+    rs.stubEnv('ARC_APP_MANAGED_SETTINGS', 'PORT, WORKSPACE_DIR,DATA_DIR,UNKNOWN');
+    rs.stubEnv('PORT', '51234');
+    rs.stubEnv('WORKSPACE_DIR', undefined);
+    rs.stubEnv('DATA_DIR', '/data');
+
+    expect(settings.resolve('PORT')).toEqual({ value: 51234, source: 'app' });
+    expect(settings.resolve('WORKSPACE_DIR')).toEqual({ value: '', source: 'app' });
+    expect(settings.resolve('DATA_DIR')).toEqual({ value: '/data', source: 'env' });
+    expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 0, source: 'saved' });
+  });
+
   it('should read an empty variable as a value for a text or a secret, and as unset for any other kind', () => {
     rs.stubEnv('DISCORD_BOT_TOKEN', '');
     rs.stubEnv('REMOTE_URL', '');

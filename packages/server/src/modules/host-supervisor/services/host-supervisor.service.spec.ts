@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 
-import { serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
+import { AccessTokenService } from '../../access-token/services/access-token.service.js';
+import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { FakeSupervisor } from '../testing/fake-supervisor.js';
 
 import { CONTAINER_RESTART_EXIT_CODE, HostSupervisorService } from './host-supervisor.service.js';
@@ -14,7 +17,8 @@ describe('HostSupervisorService', () => {
   const create = (attached = true, inContainer = false) => {
     supervisor = new FakeSupervisor(attached);
     const environment = Object.assign(serverEnvironmentOf(4317), { runsInContainer: () => inContainer });
-    return new HostSupervisorService(supervisor, environment);
+    const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new StubRuntimeSettings({ WEB_ACCESS_TOKEN: 'secret' }));
+    return new HostSupervisorService(supervisor, environment, accessToken);
   };
 
   beforeEach(() => {
@@ -25,6 +29,14 @@ describe('HostSupervisorService', () => {
 
   afterEach(() => {
     rs.restoreAllMocks();
+  });
+
+  describe('ready', () => {
+    it('should tell the app the port and the token once the server listens', () => {
+      create().reportListening();
+
+      expect(supervisor.sent).toEqual([{ type: 'ready', port: 4317, token: 'secret' }]);
+    });
   });
 
   describe('shutdown', () => {

@@ -97,4 +97,11 @@ describe('WebSettingsService', () => {
     await expect(settings.service.set({ WEB_ALLOWED_ORIGINS: 'https://other.example.com' }, connection)).resolves.toMatchObject({ ok: false });
     await expect(settings.service.reset(['WEB_ALLOWED_ORIGINS'], connection)).resolves.toMatchObject({ ok: false });
   });
+
+  it('should refuse to turn remote access off from a connection that comes through it', async () => {
+    await settings.service.set({ REMOTE_ENABLED: true });
+    const connection = Object.assign(new FakeClientConnection('remote'), { viaRemote: true });
+
+    await expect(settings.service.set({ REMOTE_ENABLED: false }, connection)).resolves.toMatchObject({ ok: false, code: 'settings.keepRemote' });
+  });
 });

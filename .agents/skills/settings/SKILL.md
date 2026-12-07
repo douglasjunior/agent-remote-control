@@ -2,8 +2,8 @@
 name: settings
 description: >
   Runtime settings of the server: the settings module, SETTINGS_CATALOG (key, environment variable, zod schema,
-  default, kind, group, live or restart), the precedence saved value > environment variable > default, the SQLite
-  setting store, IRuntimeSettingsPort, ISettingsChangeNotifierPort, the config services that read through them, and how
+  default, kind, group, live or restart), the precedence saved value > environment variable > default, the settings
+  the app that runs the server manages (ARC_APP_MANAGED_SETTINGS, source app), the SQLite setting store, IRuntimeSettingsPort, ISettingsChangeNotifierPort, the config services that read through them, and how
   .env loads. Use when adding or reading a setting or environment variable, making a module react to a changed setting,
   or touching the settings commands.
 ---
@@ -37,7 +37,13 @@ Every module that reads a setting imports `SettingsModule`.
   `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_MODEL_PATH`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
 - `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the
   `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_TOOLCHAIN_DIR` and
-  `WEB_STATIC_DIR`. The page shows them read-only. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off
+  `WEB_STATIC_DIR`, plus `ARC_APP_MANAGED_SETTINGS` (below). The page shows them read-only.
+- `ARC_APP_MANAGED_SETTINGS` (comma-separated keys) names the settings the app that runs the server sets through their
+  variables. The desktop app passes `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED` and `WEB_ALLOWED_ORIGINS`
+  (`APP_MANAGED_SETTINGS` in `packages/desktop/src/server/server-launch.ts`): its window reaches the server through the
+  web channel, on the port it picked and from the renderer's origins, and it changes the projects folder through its own
+  flow. A named setting resolves like an `envOnly` one with source `app`; an `envOnly` or unknown key in the list is
+  ignored. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off
   sending and registering push; `PushNotifierService` and the push use cases read it on every use.
 - `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)
   stay out of the catalog.
@@ -52,12 +58,12 @@ Every module that reads a setting imports `SettingsModule`.
 ## Resolution
 
 `IRuntimeSettingsPort` (`RuntimeSettingsService`): `get(key)` and `resolve(key)` (`{ value, source }`, source `saved`,
-`env` or `default`), and `started(key)`, the value the server started with: a restart setting keeps it until the next
+`env`, `default` or `app`), and `started(key)`, the value the server started with: a restart setting keeps it until the next
 start, any other reads as `get`.
 
 - A saved value wins, then the environment variable, then the default. A saved value the schema rejects is logged once
   (`setting_invalid`) and skipped. An `envOnly` setting skips the saved values, so one already saved has no effect:
-  the variable, then the default. `fallback(key)` resolves without the saved value: what a reset would apply.
+  the variable, then the default. A setting `ARC_APP_MANAGED_SETTINGS` names does the same, with source `app`. `fallback(key)` resolves without the saved value: what a reset would apply.
 - A variable set to an empty text is a value for a `text` or `secret` (an empty `DISCORD_BOT_TOKEN` keeps the bot off);
   for the other kinds it reads as unset. Booleans read `true`/`false` in any case, integers digits only, choices in
   lower case. A variable that does not parse is logged once with its value, a secret's never, and skipped.
@@ -96,9 +102,12 @@ from `ServerEnvironmentService`.
   schema, and saves the parsed values (`reset` removes saved values, so the variable or the default applies again) whole
   or not at all; it answers `{ ok: true }` or `{ ok: false, error }` (`Unknown setting: X`, `X: <schema message>`,
   `X cannot be changed and reset at once`, `X can only be set with its environment variable` for an `envOnly` key,
-  whether changed or reset). It then refuses a change that would lock the user out: a change of `WEB_ENABLED`,
+  whether changed or reset, `X is set by the app that runs the server` (`settings.appManaged`) for a key whose source is
+  `app`). It then refuses a change that would lock the user out: a change of `WEB_ENABLED`,
   `DISCORD_ENABLED` or `DISCORD_BOT_TOKEN` that leaves the web interface off and the Discord bot off or without a token,
-  `HOST=127.0.0.1` from a device of the network (`fromNetwork`), `WEB_ALLOWED_ORIGINS` sent from a page whose origin the
+  `HOST=127.0.0.1` from a device of the network (`fromNetwork`), turning remote access off (`REMOTE_ENABLED` or
+  `WEB_ENABLED` off) or changing `REMOTE_URL` from a browser that reaches the server over remote access (`viaRemote`,
+  `settings.keepRemote`), `WEB_ALLOWED_ORIGINS` sent from a page whose origin the
   new list leaves out (`crossOrigin`, the origin of a connection that is not same-origin, compared as `new URL` writes
   it), a `PORT` another process listens on at `HOST` (other than `listeningPort`), and a `WORKSPACE_DIR` that is
   relative, a system folder, a folder of ARC itself, or whose nearest existing folder cannot be written; nothing is
@@ -113,7 +122,8 @@ from `ServerEnvironmentService`.
   `upload.limits` on `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`. An `envOnly` setting never changes while
   the server runs, so no module listens to it.
 - `GetSettingsUseCase` lists every setting with its value, source, default, kind, group, `apply`, `env` and `envOnly`; a secret shows
-  only `{ set: boolean }`, so no channel can leak it.
+  only `{ set: boolean }`, so no channel can leak it. The page shows a setting read-only when it is `envOnly` or its source
+  is `app`.
 - The web channel serves both through its `settings.*` commands and adds the user language, which lives with the
   preferences and has no environment variable.
 
@@ -139,6 +149,7 @@ replace a variable set empty. A variable already in the environment, empty inclu
 - [ ] The key is in `SETTING_SCHEMAS` and `SETTINGS_CATALOG` with its default accepted by its schema.
 - [ ] It is read through `IRuntimeSettingsPort` where it is used; `apply` says `restart` only when it cannot apply live.
 - [ ] A module that holds state built from a setting listens to `ISettingsChangeNotifierPort` and unsubscribes on destroy.
-- [ ] `envOnly` only for a setting that locates the database, the `.env` or a folder the desktop app ships.
+- [ ] `envOnly` only for a setting that locates the database, the `.env` or a folder the desktop app ships (and
+  `ARC_APP_MANAGED_SETTINGS`); a setting the desktop app depends on goes in its `APP_MANAGED_SETTINGS` instead.
 - [ ] A restart setting is read with `started`, and a child process that needs it lists it in `settings` of its environment.
 - [ ] Secrets have `kind: 'secret'` and never reach a log or an event.

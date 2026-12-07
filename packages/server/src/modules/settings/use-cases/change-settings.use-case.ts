@@ -35,6 +35,8 @@ export type SettingsChangeContext = {
   readonly fromNetwork?: boolean;
   /** The port the server listens on now, which is not free because this server holds it. */
   readonly listeningPort?: number;
+  /** The person reaches the server over remote access, which a change of it would cut off at once. */
+  readonly viaRemote?: boolean;
 };
 
 /**
@@ -60,6 +62,10 @@ export class ChangeSettingsUseCase {
     const envOnly = [...Object.keys(values), ...reset].find(key => SETTINGS_CATALOG[key as SettingKey].envOnly);
     if (envOnly !== undefined) {
       return { ok: false, ...failureOf('settings.envOnly', { key: envOnly }) };
+    }
+    const appManaged = [...Object.keys(values), ...reset].find(key => this.runtime.resolve(key as SettingKey).source === 'app');
+    if (appManaged !== undefined) {
+      return { ok: false, ...failureOf('settings.appManaged', { key: appManaged }) };
     }
     const both = reset.find(key => key in values);
     if (both !== undefined) {
@@ -103,6 +109,11 @@ export class ChangeSettingsUseCase {
     }
     if (touched('HOST') && next('HOST') === '127.0.0.1' && context.fromNetwork) {
       return failureOf('settings.hostLoopback');
+    }
+    const remoteOff = (touched('WEB_ENABLED') && !next('WEB_ENABLED')) || (touched('REMOTE_ENABLED') && !next('REMOTE_ENABLED'));
+    const remoteMoved = touched('REMOTE_URL') && next('REMOTE_URL') !== this.runtime.get('REMOTE_URL');
+    if (context.viaRemote && (remoteOff || remoteMoved)) {
+      return failureOf('settings.keepRemote');
     }
     if (touched('WEB_ALLOWED_ORIGINS') && context.crossOrigin) {
       const origins = next('WEB_ALLOWED_ORIGINS').split(',').map(origin => this.origin(origin));

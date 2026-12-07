@@ -3,9 +3,11 @@ import {
   DESKTOP_STARTUP_CHANNEL,
   DESKTOP_UPDATE_CHANNEL,
   type DesktopAddress,
+  type DesktopChangeableSetting,
   type DesktopInit,
   type DesktopStartupState,
   type DesktopUpdateState,
+  isDesktopChangeableSetting,
 } from '@agent-remote-control/protocol/desktop-api';
 import { isSupportedLanguage, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 
@@ -24,8 +26,8 @@ export type DesktopBridgeDependencies = {
   origins: readonly string[];
   /** Whether the web contents with that id is the main window's. */
   isWindowContents(contentsId: number): boolean;
-  /** Lets the person choose a projects folder, starting at `startAt`; undefined when none is chosen. */
-  chooseFolder(startAt: string): Promise<string | undefined>;
+  /** Runs the app's own flow to change a setting it manages for the server. */
+  changeSetting(key: DesktopChangeableSetting): void;
   /** Passes what a startup screen asked to the app, which validates it. */
   startupAction(action: unknown): void;
   /** Called when the renderer reports an authenticated connection to the server. */
@@ -96,12 +98,11 @@ export class DesktopBridge {
     }
   }
 
-  /** The folder the person chooses in the system's dialog, checked; `null` for none, and for a page that is not the renderer. */
-  async chooseFolder(sender: DesktopSender, startAt: unknown): Promise<string | null> {
-    if (!this.trusts(sender)) {
-      return null;
+  /** Anything but a setting the app changes through its own flow is dropped. */
+  changeSetting(sender: DesktopSender, key: unknown): void {
+    if (this.trusts(sender) && isDesktopChangeableSetting(key)) {
+      this.deps.changeSetting(key);
     }
-    return await this.deps.chooseFolder(typeof startAt === 'string' ? startAt : '') ?? null;
   }
 
   /** Keeps the language the person chose in the interface; anything but a supported language is dropped. */

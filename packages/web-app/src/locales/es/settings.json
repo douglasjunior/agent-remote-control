@@ -302,6 +302,10 @@
     "WEB_STATIC_DIR": {
       "label": "Carpeta de la app web",
       "description": "La app web compilada que sirve el servidor."
+    },
+    "ARC_APP_MANAGED_SETTINGS": {
+      "label": "Ajustes que gestiona la app",
+      "description": "Los ajustes que la app de escritorio define para el servidor que ejecuta, fuera del alcance de esta página."
     }
   },
   "timeUnits": {
@@ -336,7 +340,8 @@
     "trust": "El servidor que elijas muestra la página que pide tu token de acceso.",
     "learnMore": "Más información",
     "unsaved": "Aún sin guardar. Pulsa Enter o sal del campo para guardar.",
-    "envLocked": "El acceso remoto lo definen las variables de entorno REMOTE_ENABLED y REMOTE_URL; cámbialas donde se inicia el servidor."
+    "envLocked": "El acceso remoto lo definen las variables de entorno REMOTE_ENABLED y REMOTE_URL; cámbialas donde se inicia el servidor.",
+    "remoteLocked": "Accedes a este ordenador por el acceso remoto, así que no se puede desactivar ni mover a otro servidor desde aquí. Cámbialo en el ordenador que ejecuta ARC."
   },
   "remotePairing": {
     "unavailable": "Para abrir este servidor desde un teléfono, activa el acceso remoto y elige un servidor de señalización arriba. Aquí aparecerá un código QR cuando ambos estén definidos.",
@@ -348,18 +353,20 @@
     "sourceSaved": "Guardado",
     "sourceEnv": "Entorno",
     "sourceDefault": "Predeterminado",
+    "sourceApp": "App",
     "unsaved": "Sin guardar",
     "appliesOnRestart": "Se aplica cuando el servidor se reinicie.",
     "reset": "Restaurar el valor predeterminado",
     "whereSet": "Dónde se define este valor",
     "envOnly": "Este valor solo se puede definir con la variable de entorno <code>{{name}}</code>.",
+    "appManaged": "La app ARC que ejecuta este servidor define este valor, porque su ventana depende de él o porque la propia app lo cambia.",
     "enabled": "Activado",
     "disabled": "Desactivado",
     "set": "Definido",
     "notSet": "Sin definir",
     "offSuffix": " · desactivado",
     "off": "desactivado",
-    "chooseFolder": "Elegir…",
+    "changeInApp": "Cambiar…",
     "clearedOnSave": "Se borrará al guardar",
     "undo": "Deshacer",
     "pasteValue": "Pega el nuevo valor",

@@ -2,7 +2,7 @@ import { ServerSupervisor, SupervisorEvent } from './server-supervisor.js';
 import { FakeServerLauncher, ManualTimers } from './testing/fake-server-process.js';
 
 
-const READY = { type: 'ready', port: 4317, token: 'tok', workspaceDir: '/projects', wayIn: {} };
+const READY = { type: 'ready', port: 4317, token: 'tok' };
 
 function create(options: { exitsOnShutdown?: boolean; killsAfterExit?: boolean; killGate?: Promise<void> } = {}) {
   const launcher = new FakeServerLauncher();
@@ -54,10 +54,8 @@ describe('ServerSupervisor', () => {
     expect(events).toEqual([READY]);
   });
 
-  it.each([
-    [{ type: 'wayIn', lanUrl: 'http://192.168.0.2:4317' }],
-    [{ type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c1' }],
-  ])('should pass %j on to the app', (message) => {
+  it('should pass a notification on to the app', () => {
+    const message = { type: 'notify', kind: 'question', title: 'Question', body: 'Pick one', conversationId: 'c1' };
     const { launcher, supervisor, events } = create();
     supervisor.start();
 

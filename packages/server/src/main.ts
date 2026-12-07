@@ -29,6 +29,7 @@ async function bootstrap() {
   const supervisor = app.get(HostSupervisorService, { strict: false });
   supervisor.bindLifecycle(() => app.close(), code => process.exit(code));
   await app.listen(environment.port(), environment.host());
+  supervisor.reportListening();
   await app.get(WayInService, { strict: false }).announce();
 }
 await bootstrap();

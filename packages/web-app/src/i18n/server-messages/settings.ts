@@ -8,11 +8,13 @@ import { i18n } from '../i18n.js';
 export const SETTINGS_TEXTS: Readonly<Record<keyof typeof SETTINGS_MESSAGES, (params: MessageParams) => string>> = {
   'settings.unknown': params => i18n.t('settings.unknown', { ...params, ns: 'messages' }),
   'settings.envOnly': params => i18n.t('settings.envOnly', { ...params, ns: 'messages' }),
+  'settings.appManaged': params => i18n.t('settings.appManaged', { ...params, ns: 'messages' }),
   'settings.changeAndReset': params => i18n.t('settings.changeAndReset', { ...params, ns: 'messages' }),
   'settings.invalid': params => i18n.t('settings.invalid', { ...params, ns: 'messages' }),
   'settings.noWayIn': params => i18n.t('settings.noWayIn', { ...params, ns: 'messages' }),
   'settings.hostLoopback': params => i18n.t('settings.hostLoopback', { ...params, ns: 'messages' }),
   'settings.keepOrigin': params => i18n.t('settings.keepOrigin', { ...params, ns: 'messages' }),
+  'settings.keepRemote': params => i18n.t('settings.keepRemote', { ...params, ns: 'messages' }),
   'settings.portInUse': params => i18n.t('settings.portInUse', { ...params, ns: 'messages' }),
   'settings.workspaceFolder': params => i18n.t('settings.workspaceFolder', { ...params, ns: 'messages' }),
   'settings.cannotRestart': params => i18n.t('settings.cannotRestart', { ...params, ns: 'messages' }),

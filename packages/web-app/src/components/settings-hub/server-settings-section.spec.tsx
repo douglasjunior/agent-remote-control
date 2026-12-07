@@ -215,6 +215,7 @@ describe('ServerSettingsSection', () => {
 
   describe('projects folder', () => {
     const FOLDER: SettingView = { key: 'WORKSPACE_DIR', group: 'general', apply: 'restart', envOnly: false, source: 'env', kind: 'text', value: '/home/ana/ARC Projects', defaultValue: '' };
+    const APP_FOLDER: SettingView = { ...FOLDER, source: 'app' };
 
     afterEach(() => {
       delete window.arcDesktop;
@@ -226,40 +227,44 @@ describe('ServerSettingsSection', () => {
 
       await user.type(within(field('Projects folder')).getByRole('textbox'), '2');
 
-      expect(within(field('Projects folder')).queryByRole('button', { name: 'Choose…' })).not.toBeInTheDocument();
+      expect(within(field('Projects folder')).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
       expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
     });
 
-    it('should be chosen in the desktop app with the folder dialog, starting at the current folder, and saved from the bar', async () => {
+    it('should be read-only where the app that runs the server manages it, with no way to change it from a browser', async () => {
       const user = userEvent.setup();
-      const api = fakeDesktopApi();
-      api.nextFolder = '/home/ana/Work';
-      window.arcDesktop = api;
-      const { connection } = openSettings([...SETTINGS, FOLDER]);
+      openSettings([...SETTINGS, APP_FOLDER]);
 
-      expect(within(field('Projects folder')).queryByRole('textbox')).not.toBeInTheDocument();
-      expect(within(field('Projects folder')).getByText('/home/ana/ARC Projects')).toBeInTheDocument();
-      await user.click(within(field('Projects folder')).getByRole('button', { name: 'Choose…' }));
-
-      expect(api.folderRequests).toEqual(['/home/ana/ARC Projects']);
-      expect(await within(field('Projects folder')).findByText('/home/ana/Work')).toBeInTheDocument();
-      expect(within(field('Projects folder')).getByText('Applies when the server restarts.')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-      expect(lastSent(connection)).toEqual({ type: 'settings.set', requestId: expect.any(String), changes: { WORKSPACE_DIR: '/home/ana/Work' } });
+      const folder = field('Projects folder');
+      expect(within(folder).queryByRole('textbox')).not.toBeInTheDocument();
+      expect(within(folder).getByText('/home/ana/ARC Projects')).toBeInTheDocument();
+      expect(within(folder).getByText('App')).toBeInTheDocument();
+      expect(within(folder).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
+      expect(within(folder).queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
+      await user.hover(within(folder).getByRole('button', { name: 'Where this value is set' }));
+      expect(await screen.findByText(/The ARC app that runs this server sets this value/)).toBeInTheDocument();
     });
 
-    it('should keep the folder when the dialog is closed without a choice', async () => {
+    it('should be changed through the desktop app, which runs its own folder flow', async () => {
       const user = userEvent.setup();
       const api = fakeDesktopApi();
       window.arcDesktop = api;
-      openSettings([...SETTINGS, { ...FOLDER, value: '' }]);
+      const { connection } = openSettings([...SETTINGS, APP_FOLDER]);
+      const sent = connection.sent.length;
 
-      expect(within(field('Projects folder')).getByText('Not set')).toBeInTheDocument();
-      await user.click(within(field('Projects folder')).getByRole('button', { name: 'Choose…' }));
+      await user.click(within(field('Projects folder')).getByRole('button', { name: 'Change…' }));
 
-      await rs.waitFor(() => expect(api.folderRequests).toEqual(['']));
+      expect(api.settingChanges).toEqual(['WORKSPACE_DIR']);
+      expect(connection.sent).toHaveLength(sent);
       expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
+    });
+
+    it('should offer no change in the desktop app for a setting the app does not change itself', () => {
+      window.arcDesktop = fakeDesktopApi();
+      openSettings([...SETTINGS, { key: 'PORT', group: 'network', apply: 'restart', envOnly: false, source: 'app', kind: 'integer', value: 51234, defaultValue: 3000 }], 'network');
+
+      expect(within(field('Port')).getByText('51234')).toBeInTheDocument();
+      expect(within(field('Port')).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
     });
   });
 

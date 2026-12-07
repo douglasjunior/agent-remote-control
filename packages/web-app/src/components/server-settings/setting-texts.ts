@@ -85,6 +85,7 @@ function settingTexts(): Readonly<Record<string, SettingText>> {
     ARC_ENV_FILE: { label: i18n.t('settingTexts.ARC_ENV_FILE.label', ns), description: i18n.t('settingTexts.ARC_ENV_FILE.description', ns) },
     ARC_TOOLCHAIN_DIR: { label: i18n.t('settingTexts.ARC_TOOLCHAIN_DIR.label', ns), description: i18n.t('settingTexts.ARC_TOOLCHAIN_DIR.description', ns) },
     WEB_STATIC_DIR: { label: i18n.t('settingTexts.WEB_STATIC_DIR.label', ns), description: i18n.t('settingTexts.WEB_STATIC_DIR.description', ns) },
+    ARC_APP_MANAGED_SETTINGS: { label: i18n.t('settingTexts.ARC_APP_MANAGED_SETTINGS.label', ns), description: i18n.t('settingTexts.ARC_APP_MANAGED_SETTINGS.description', ns) },
   };
 }
 

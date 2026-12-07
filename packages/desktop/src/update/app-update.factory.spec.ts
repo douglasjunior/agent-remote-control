@@ -24,23 +24,23 @@ describe('createAppUpdate', () => {
   ] as const)('should update an installed app on %s', (_name, platform, appImage) => {
     const updater = createUpdater();
 
-    const port = createAppUpdate({ isPackaged: true, platform, appImage, allowPrerelease: true, createUpdater: () => updater });
+    const port = createAppUpdate({ isPackaged: true, platform, appImage, createUpdater: () => updater });
 
     expect(port.supported).toBe(true);
-    expect(updater.allowPrerelease).toBe(true);
+    expect(updater.autoDownload).toBe(false);
   });
 
   it('should not update the app run from source', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', allowPrerelease: false, createUpdater: createUpdaterSpy });
+    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy });
 
     expect(port.supported).toBe(false);
     expect(createUpdaterSpy).not.toHaveBeenCalled();
   });
 
   it('should not update a Linux install outside an AppImage', () => {
-    const port = createAppUpdate({ isPackaged: true, platform: 'linux', allowPrerelease: false, createUpdater });
+    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater });
 
     expect(port.supported).toBe(false);
   });
@@ -48,7 +48,7 @@ describe('createAppUpdate', () => {
   it('should leave the updates of a Microsoft Store package to the Store', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, allowPrerelease: false, createUpdater: createUpdaterSpy });
+    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, createUpdater: createUpdaterSpy });
 
     expect(port.supported).toBe(false);
     expect(createUpdaterSpy).not.toHaveBeenCalled();

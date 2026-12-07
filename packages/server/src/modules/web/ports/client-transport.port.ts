@@ -7,6 +7,8 @@ export interface IClientConnection {
   readonly crossOrigin?: string;
   /** The WebSocket peer is another device of the network, which a server listening on loopback only would cut off. */
   readonly fromNetwork?: boolean;
+  /** The browser reaches the server over remote access, which a change of its settings would cut off at once. */
+  readonly viaRemote?: boolean;
   send(event: ServerEvent): void;
   /** Delivers each message as parsed JSON, or as the raw value when it is not JSON. */
   onMessage(listener: (data: unknown) => void): () => void;

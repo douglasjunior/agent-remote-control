@@ -77,6 +77,7 @@ Opening it loads the web app from the signaling server, which only introduces yo
 - **Pair a phone with a QR code.** The "Open on another device" button in the top bar (and Settings › Network) shows the code once remote access is on, and from a conversation the phone opens that same conversation: scan it with the phone's camera and the page opens already signed in. The code is drawn by the web app itself, so the link goes to no other service.
 - **The link pins your server.** The page refuses any server that does not present the certificate whose fingerprint the link carries, and the instance id derives from that certificate, so not even the signaling server can stand in for yours.
 - **The token stays between the browser and your server.** Before your server spends anything on a browser, the browser proves it holds the token with a code bound to its own certificate, which the signaling server relays without learning the token. Each wrong proof makes the next ones from the same address wait longer.
+- **Kept on from afar.** A device that reaches ARC through remote access cannot turn it off or move it to another signaling server, since that would cut it off at once: the form is locked there and says so. Change it from the computer that runs ARC or a device on its network.
 - **A strong token is required.** Remote access stays off when `WEB_ACCESS_TOKEN` holds fewer than 32 characters; leave it empty to use the generated one.
 - **The link survives restarts.** The certificate and its key live in `DATA_DIR/remote`; delete that folder for a new link.
 

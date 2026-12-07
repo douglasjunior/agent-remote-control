@@ -302,6 +302,10 @@
     "WEB_STATIC_DIR": {
       "label": "Web app folder",
       "description": "The built web app the server serves."
+    },
+    "ARC_APP_MANAGED_SETTINGS": {
+      "label": "Settings the app manages",
+      "description": "The settings the desktop app sets for the server it runs, out of this page's reach."
     }
   },
   "timeUnits": {
@@ -336,7 +340,8 @@
     "trust": "The server you choose shows the page that asks for your access token.",
     "learnMore": "Learn more",
     "unsaved": "Not saved yet. Press Enter or leave the field to save it.",
-    "envLocked": "Remote access is set by the environment variables REMOTE_ENABLED and REMOTE_URL; change them where the server starts."
+    "envLocked": "Remote access is set by the environment variables REMOTE_ENABLED and REMOTE_URL; change them where the server starts.",
+    "remoteLocked": "You reach this computer through remote access, so it cannot be turned off or moved to another server from here. Change it on the computer that runs ARC."
   },
   "remotePairing": {
     "unavailable": "To open this server from a phone, turn remote access on and choose a signaling server above. A QR code appears here once both are set.",
@@ -348,18 +353,20 @@
     "sourceSaved": "Saved",
     "sourceEnv": "Environment",
     "sourceDefault": "Default",
+    "sourceApp": "App",
     "unsaved": "Unsaved",
     "appliesOnRestart": "Applies when the server restarts.",
     "reset": "Reset to default",
     "whereSet": "Where this value is set",
     "envOnly": "This value can only be set with the environment variable <code>{{name}}</code>.",
+    "appManaged": "The ARC app that runs this server sets this value, because its window depends on it or it changes it itself.",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "set": "Set",
     "notSet": "Not set",
     "offSuffix": " · off",
     "off": "off",
-    "chooseFolder": "Choose…",
+    "changeInApp": "Change…",
     "clearedOnSave": "Cleared when you save",
     "undo": "Undo",
     "pasteValue": "Paste the new value",

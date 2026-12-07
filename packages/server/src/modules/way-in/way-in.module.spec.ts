@@ -5,7 +5,6 @@ import { FakeSupervisor } from '../host-supervisor/testing/fake-supervisor.js';
 
 import { OsLanAddressAdapter } from './adapters/os-lan-address.adapter.js';
 import { ProcessTerminalAdapter } from './adapters/process-terminal.adapter.js';
-import { SupervisorWayInPresenterAdapter } from './adapters/supervisor-way-in-presenter.adapter.js';
 import { TerminalWayInPresenterAdapter } from './adapters/terminal-way-in-presenter.adapter.js';
 import { ILanAddressPort } from './ports/lan-address.port.js';
 import { ITerminalPort } from './ports/terminal.port.js';
@@ -29,10 +28,10 @@ describe('WayInModule', () => {
     await module.close();
   });
 
-  it('should present only to the app that supervises the server', async () => {
+  it('should present nothing under an app that supervises the server, whose output must not hold the token', async () => {
     const module = await compile(true);
 
-    expect(module.get(IWayInPresenterPort)).toEqual([expect.any(SupervisorWayInPresenterAdapter)]);
+    expect(module.get(IWayInPresenterPort)).toEqual([]);
     await module.close();
   });
 });

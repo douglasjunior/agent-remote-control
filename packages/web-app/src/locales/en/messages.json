@@ -168,10 +168,12 @@
   "settings": {
     "unknown": "Unknown setting: {{key}}",
     "envOnly": "{{key}} can only be set with its environment variable",
+    "appManaged": "{{key}} is set by the app that runs the server",
     "changeAndReset": "{{key}} cannot be changed and reset at once",
     "invalid": "{{key}}: {{detail}}",
     "noWayIn": "WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them",
     "hostLoopback": "HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server",
+    "keepRemote": "Remote access cannot be turned off or moved to another server from a device that reaches ARC through it. Change it from the computer that runs ARC",
     "keepOrigin": "WEB_ALLOWED_ORIGINS: keep {{origin}}, the origin of this page, or it could not reach the server again",
     "portInUse": "PORT: another program uses port {{port}}. Choose another one",
     "workspaceFolder": "WORKSPACE_DIR: {{detail}}",

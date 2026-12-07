@@ -308,6 +308,16 @@ describe('RemoteAccessForm', () => {
     expect(screen.queryByText(/Not saved yet/)).not.toBeInTheDocument();
   });
 
+  it.each(['webrtc', 'turn'] as const)('should lock the form and say why on a page that reaches the server over remote access (%s)', (transport) => {
+    const { connection } = renderForm([enabledView(true), urlView(ARC)]);
+
+    act(() => connection.emitTransport(transport));
+
+    expect(remoteSwitch()).toHaveAttribute('aria-disabled', 'true');
+    expect(publicServer()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/You reach this computer through remote access/)).toBeInTheDocument();
+  });
+
   it('should say the environment sets remote access when it does', () => {
     renderForm([enabledView(false, true), urlView('', true)]);
 

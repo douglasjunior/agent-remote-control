@@ -14,6 +14,7 @@ const MAX_COMMAND_LENGTH = 256 * 1024;
 /** A browser connected over a data channel, its messages split in frames both ways. */
 export class DataChannelClientConnection implements IClientConnection {
   readonly id = randomUUID();
+  readonly viaRemote = true;
   private readonly logger = new Logger(DataChannelClientConnection.name);
   private readonly assembler = new FrameAssembler(MAX_COMMAND_LENGTH);
 

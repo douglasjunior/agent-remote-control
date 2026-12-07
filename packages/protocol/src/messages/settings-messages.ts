@@ -5,11 +5,13 @@
 export const SETTINGS_MESSAGES = {
   'settings.unknown': 'Unknown setting: {{key}}',
   'settings.envOnly': '{{key}} can only be set with its environment variable',
+  'settings.appManaged': '{{key}} is set by the app that runs the server',
   'settings.changeAndReset': '{{key}} cannot be changed and reset at once',
   'settings.invalid': '{{key}}: {{detail}}',
   'settings.noWayIn': 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them',
   'settings.hostLoopback': 'HOST: listening on this machine only would cut off this device. Change it from the machine that runs the server',
   'settings.keepOrigin': 'WEB_ALLOWED_ORIGINS: keep {{origin}}, the origin of this page, or it could not reach the server again',
+  'settings.keepRemote': 'Remote access cannot be turned off or moved to another server from a device that reaches ARC through it. Change it from the computer that runs ARC',
   'settings.portInUse': 'PORT: another program uses port {{port}}. Choose another one',
   'settings.workspaceFolder': 'WORKSPACE_DIR: {{detail}}',
   'settings.cannotRestart': 'This server cannot restart itself. Stop it and start it again to apply the settings.',
