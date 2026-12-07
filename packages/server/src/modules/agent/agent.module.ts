@@ -16,6 +16,7 @@ import { IFileSystemPort } from './ports/file-system.port.js';
 import { IProcessRunnerPort } from './ports/process-runner.port.js';
 import { AgentAuthConfigService } from './services/agent-auth-config.service.js';
 import { RequirementCatalogService } from './services/requirement-catalog.service.js';
+import { WindowsShimService } from './services/windows-shim.service.js';
 import { CheckRequirementsUseCase } from './use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from './use-cases/install-requirement.use-case.js';
 import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availability.use-case.js';
@@ -26,6 +27,7 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
   providers: [
     AgentAuthConfigService,
     RequirementCatalogService,
+    WindowsShimService,
     CheckRequirementsUseCase,
     InstallRequirementUseCase,
     ListAgentAvailabilityUseCase,
