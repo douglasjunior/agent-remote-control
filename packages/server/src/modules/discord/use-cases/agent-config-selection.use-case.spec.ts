@@ -13,11 +13,11 @@ import { buildStubProfile, StubAgentSettingsStore } from '../../orchestrator/tes
 import { StubTurnRetryPort } from '../../orchestrator/testing/stub-turn-retry.port.js';
 import { StubUserQuestionPort } from '../../orchestrator/testing/stub-user-question.port.js';
 import { profileForAllRoles } from '../../orchestrator/utils/agent-profile.util.js';
-import { InMemoryAgentConfigSelectionStoreAdapter } from '../adapters/in-memory-agent-config-selection-store.adapter.js';
 import type { AgentConfigSelection } from '../models/agent-config-selection.model.js';
 import { AgentAuthRequestService } from '../services/agent-auth-request.service.js';
 import { AgentProfileListService } from '../services/agent-profile-list.service.js';
 import { LanguageChangeRequestService } from '../services/language-change-request.service.js';
+import { InMemoryAgentConfigSelectionStoreFake } from '../testing/in-memory-agent-config-selection-store.fake.js';
 
 import { CancelAgentConfigSelectionUseCase } from './cancel-agent-config-selection.use-case.js';
 import { ResolveConversationInputUseCase } from './resolve-conversation-input.use-case.js';
@@ -78,7 +78,7 @@ const settingsOf = (overrides: Partial<AgentProfileSettings> = {}): AgentSetting
 });
 
 describe('agent configuration selection', () => {
-  let selectionStore: InMemoryAgentConfigSelectionStoreAdapter;
+  let selectionStore: InMemoryAgentConfigSelectionStoreFake;
   let settingsStore: StubAgentSettingsStore;
   let config: StubAgentConfigurationPort;
   let userQuestions: StubUserQuestionPort;
@@ -135,7 +135,7 @@ describe('agent configuration selection', () => {
   };
 
   beforeEach(() => {
-    selectionStore = new InMemoryAgentConfigSelectionStoreAdapter();
+    selectionStore = new InMemoryAgentConfigSelectionStoreFake();
     settingsStore = new StubAgentSettingsStore();
     build({ stub: MODELS, other: OTHER_MODELS }, { deep: DEEP_EFFORTS, fast: null });
   });

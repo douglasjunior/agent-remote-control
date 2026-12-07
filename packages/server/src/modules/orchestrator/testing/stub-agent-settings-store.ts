@@ -31,21 +31,17 @@ export class StubAgentSettingsStore implements IAgentSettingsStorePort {
   readonly saved: AgentSettings[] = [];
 
   async load(conversationId: string): Promise<AgentSettings | null> {
-    return this.byConversation.get(conversationId) ?? this.settings;
+    return this.own(conversationId);
   }
 
   async loadMostRecent(): Promise<AgentSettings | null> {
-    if (this.byConversation.size === 0) {
-      return this.settings;
-    }
-    const all = Array.from(this.byConversation.values());
-    return all.reduce((latest, current) =>
-      current.updatedAt > latest.updatedAt ? current : latest);
+    return this.mostRecent();
   }
 
+  /** Reads, changes and writes without yielding, as the real store does in one transaction. */
   async update(conversationId: string, change: AgentSettingsChange): Promise<AgentSettings | null> {
-    const own = await this.load(conversationId);
-    const updated = change(own, await this.loadMostRecent());
+    const own = this.own(conversationId);
+    const updated = change(own, this.mostRecent());
     if (!updated) {
       return own;
     }
@@ -53,5 +49,17 @@ export class StubAgentSettingsStore implements IAgentSettingsStorePort {
     this.settings = updated;
     this.byConversation.set(conversationId, updated);
     return updated;
+  }
+
+  private own(conversationId: string): AgentSettings | null {
+    return this.byConversation.get(conversationId) ?? this.settings;
+  }
+
+  private mostRecent(): AgentSettings | null {
+    if (this.byConversation.size === 0) {
+      return this.settings;
+    }
+    return Array.from(this.byConversation.values()).reduce((latest, current) =>
+      current.updatedAt > latest.updatedAt ? current : latest);
   }
 }

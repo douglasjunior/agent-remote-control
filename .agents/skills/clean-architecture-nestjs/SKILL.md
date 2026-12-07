@@ -225,7 +225,7 @@ export class AgentModule {}
    only the owning `*.module.ts` binds the adapter; a module that must share an adapter's instance exports a port
    symbol bound with `useExisting`, as `RemoteModule` does with `IRemoteClientTransportPort`), `ports/` and `models/`
    never import `adapters/`, `use-cases/`, `handlers/` or `services/`, and production code never imports `testing/`
-   folders, `test/` folders or specs. Specs of a use case may drive a real adapter of their own module. A package
+   folders, `test/` folders or specs. A package
    never imports across the client/server line (`web-app`, `web` and `desktop` never import `server`; `server` never
    imports them; `protocol` imports no other package), and `index.ts` files fail the lint.
 4. **One use case per file**: Each Use Case class lives in its own `*.use-case.ts` file,

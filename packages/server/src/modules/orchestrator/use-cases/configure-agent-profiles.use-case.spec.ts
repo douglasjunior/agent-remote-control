@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it } from '@rstest/core';
 
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
-import { SqliteTransactionService } from '../../database/services/sqlite-transaction.service.js';
-import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
-import { SqliteAgentSettingsStoreAdapter } from '../adapters/sqlite-agent-settings-store.adapter.js';
 import { AgentCapabilitiesService } from '../services/agent-capabilities.service.js';
 import { AgentProfileResolverService } from '../services/agent-profile-resolver.service.js';
 import { AgentProfilesService } from '../services/agent-profiles.service.js';
@@ -78,30 +75,18 @@ describe('ConfigureAgentProfilesUseCase', () => {
   });
 
   it('should keep every role of profile changes sent together, while each waits on its agent', async () => {
-    const dataSource = await createInMemoryDataSource();
-    try {
-      const sqliteStore = new SqliteAgentSettingsStoreAdapter(new SqliteTransactionService(dataSource));
-      const capabilities = new AgentCapabilitiesService(factory, new StubAgentAuthPort());
-      const stored = new ConfigureAgentProfilesUseCase(
-        capabilities,
-        new AgentProfileResolverService(capabilities),
-        new AgentProfilesService(capabilities, sqliteStore, new AgentRegistryService(), new InMemorySquadStoreFake()),
-      );
-      const roles = ['CEO', 'DEVELOPER', 'QA', 'TECH_LEAD'];
+    const roles = ['CEO', 'DEVELOPER', 'QA', 'TECH_LEAD'];
 
-      await Promise.all(roles.map((role, index) => stored.execute({
-        conversationId: 'conv',
-        roles: [role],
-        agentId: 'stub',
-        ...(index % 2 === 0 && { modelId: 'fast', effortId: 'high' }),
-      })));
+    await Promise.all(roles.map((role, index) => useCase.execute({
+      conversationId: 'conv',
+      roles: [role],
+      agentId: 'stub',
+      ...(index % 2 === 0 && { modelId: 'fast', effortId: 'high' }),
+    })));
 
-      const settings = await sqliteStore.load('conv');
-      expect(Object.keys(settings!.profiles).sort()).toEqual([...roles].sort());
-      expect(settings!.profiles.CEO).toMatchObject({ modelId: 'fast', effortId: 'high' });
-      expect(settings!.profiles.DEVELOPER).toMatchObject({ modelId: null });
-    } finally {
-      await dataSource.destroy();
-    }
+    const settings = await store.load('conv');
+    expect(Object.keys(settings!.profiles).sort()).toEqual([...roles].sort());
+    expect(settings!.profiles.CEO).toMatchObject({ modelId: 'fast', effortId: 'high' });
+    expect(settings!.profiles.DEVELOPER).toMatchObject({ modelId: null });
   });
 });
