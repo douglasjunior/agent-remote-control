@@ -1,109 +1,110 @@
-import { EventEmitter } from 'node:events';
+import type { StdioOptions } from 'node:child_process';
 
-import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
-import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
+import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawner.js';
 
 import { ManagedProcessRunnerAdapter } from './managed-process-runner.adapter.js';
 
 
-type ChildProcessLike = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter };
-
-rs.mock('node:child_process', () => ({
-  spawn: rs.fn(() => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() }) as ChildProcessLike),
-}));
-
-rs.mock('cross-spawn', () => ({
-  spawn: rs.fn(() => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() }) as ChildProcessLike),
-}));
-
-const { spawn } = await import('node:child_process');
-const spawnMock = rs.mocked(spawn);
-
 describe('ManagedProcessRunnerAdapter', () => {
-  const registry = new StubChildProcessRegistry();
+  let spawner: StubChildSpawner;
+  let runner: ManagedProcessRunnerAdapter;
 
   beforeEach(() => {
-    registry.registered.length = 0;
+    spawner = new StubChildSpawner();
+    runner = new ManagedProcessRunnerAdapter(spawner);
   });
 
-  afterEach(() => {
-    spawnMock.mockClear();
+  it('should start the child through the spawner with the options it was given', () => {
+    const signal = AbortSignal.timeout(1000);
+    const options = { cwd: '/work', stdio: ['pipe', 'pipe', 'pipe'] satisfies StdioOptions, env: { CUSTOM: '1' }, settings: ['CODEX_CONFIG' as const], defaults: { DEFAULT: '2' }, signal, detached: true };
+
+    const child = runner.spawn('agy', ['--version'], options);
+
+    expect(spawner.spawned).toEqual([{ command: 'agy', args: ['--version'], options, child: spawner.last }]);
+    expect(child).toBe(spawner.last);
   });
 
-  it('should start the child with the environment built for it, the given variables over the base', () => {
-    const environment = new StubChildEnvironment({ BASE: '1' });
+  describe('run', () => {
+    it('should resolve with exitCode 0 and the combined output on success', async () => {
+      const promise = runner.run('npm', ['i']);
 
-    new ManagedProcessRunnerAdapter(environment, registry).spawn('claude', ['-p'], {
-      cwd: '/work',
-      env: { CUSTOM: '2' },
-      settings: ['CODEX_CONFIG'],
-      defaults: { DEFAULT: '3' },
+      spawner.last.stdout.emit('data', Buffer.from('installed '));
+      spawner.last.stderr.emit('data', Buffer.from('warn: deprecated'));
+      spawner.last.emit('close', 0);
+
+      await expect(promise).resolves.toEqual({ exitCode: 0, output: 'installed warn: deprecated' });
+      expect(spawner.spawned[0]!.options).toEqual({ cwd: undefined, stdio: ['ignore', 'pipe', 'pipe'], signal: undefined });
     });
 
-    expect(environment.requests).toEqual([{ cwd: '/work', settings: ['CODEX_CONFIG'], defaults: { DEFAULT: '3' }, variables: { CUSTOM: '2' } }]);
-    expect(spawnMock).toHaveBeenCalledWith('claude', ['-p'], expect.objectContaining({ cwd: '/work', env: { DEFAULT: '3', BASE: '1', PWD: '/work', CUSTOM: '2' } }));
+    it('should run the process in the given working directory and forward the abort signal', async () => {
+      const signal = new AbortController().signal;
+      const promise = runner.run('ls', [], { cwd: '/work', signal });
+
+      spawner.last.emit('close', 0);
+      await promise;
+
+      expect(spawner.spawned[0]!.options).toMatchObject({ cwd: '/work', signal });
+    });
+
+    it('should resolve with a non-zero exitCode when the process fails', async () => {
+      const promise = runner.run('npm', ['i']);
+
+      spawner.last.stderr.emit('data', Buffer.from('EACCES'));
+      spawner.last.emit('close', 1);
+
+      await expect(promise).resolves.toEqual({ exitCode: 1, output: 'EACCES' });
+    });
+
+    it('should resolve with exitCode 1 when spawn emits an error', async () => {
+      const promise = runner.run('npm', ['i']);
+
+      spawner.last.emit('error', new Error('spawn npm ENOENT'));
+
+      await expect(promise).resolves.toEqual({ exitCode: 1, output: 'spawn npm ENOENT' });
+    });
+
+    it('should report a process killed by a signal as a failure', async () => {
+      const promise = runner.run('npm', []);
+
+      spawner.last.emit('close', null);
+
+      await expect(promise).resolves.toEqual({ exitCode: 1, output: '' });
+    });
+
+    it('should fall back to String(error) when the error has no message', async () => {
+      const promise = runner.run('npm', ['i']);
+
+      spawner.last.stdout.emit('data', Buffer.from('prefix:'));
+      spawner.last.emit('error', new Error(''));
+
+      await expect(promise).resolves.toEqual({ exitCode: 1, output: 'prefix:Error' });
+    });
   });
 
-  it('should register every child, the ones run and runInteractive start included, so a shutdown ends them', async () => {
-    const runner = new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry);
+  describe('runInteractive', () => {
+    it('should spawn with inherited stdio and resolve the exit code', async () => {
+      const promise = runner.runInteractive('node', ['script.js']);
 
-    const spawned = runner.spawn('claude', []);
-    const run = runner.run('claude', ['--version']);
-    const interactive = runner.runInteractive('claude', ['login']);
-    for (const result of spawnMock.mock.results.slice(1)) {
-      (result.value as ChildProcessLike).emit('close', 0);
-    }
-    await Promise.all([run, interactive]);
+      spawner.last.emit('close', 7);
 
-    expect(registry.registered.map(({ child }) => child)).toEqual(spawnMock.mock.results.map(result => result.value));
-    expect(registry.registered[0]?.child).toBe(spawned);
-  });
+      await expect(promise).resolves.toBe(7);
+      expect(spawner.spawned[0]!.options).toEqual({ stdio: 'inherit' });
+    });
 
-  it('should start each child as the leader of its process group and register it as such', () => {
-    const runner = new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry);
+    it('should resolve 1 when spawn emits an error', async () => {
+      const promise = runner.runInteractive('node', ['script.js']);
 
-    runner.spawn('claude', []);
-    runner.spawn('claude', [], { stdio: ['pipe', 'pipe', 'pipe'] });
+      spawner.last.emit('error', new Error('spawn ENOENT'));
 
-    expect(spawnMock).toHaveBeenCalledWith('claude', [], expect.objectContaining({ detached: true }));
-    expect(registry.registered.map(({ registration }) => registration)).toEqual([{ leadsGroup: true }, { leadsGroup: true }]);
-  });
+      await expect(promise).resolves.toBe(1);
+    });
 
-  it('should keep a child that reads the terminal in the foreground process group', () => {
-    const runner = new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry);
+    it('should default a null close code to 0', async () => {
+      const promise = runner.runInteractive('node', ['script.js']);
 
-    runner.spawn('claude', ['login'], { stdio: 'inherit' });
-    runner.spawn('claude', ['login'], { stdio: ['inherit', 'pipe', 'pipe'] });
+      spawner.last.emit('close', null);
 
-    expect(spawnMock.mock.calls.map(call => (call[2] as { detached?: boolean }).detached)).toEqual([undefined, undefined]);
-    expect(registry.registered.map(({ registration }) => registration)).toEqual([{ leadsGroup: false }, { leadsGroup: false }]);
-  });
-
-  it('should honor the detached option over the stdio rule', () => {
-    new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry).spawn('claude', [], { stdio: 'inherit', detached: true });
-
-    expect(spawnMock).toHaveBeenCalledWith('claude', [], expect.objectContaining({ detached: true }));
-  });
-
-  it('should not lead a group on Windows', () => {
-    const original = process.platform;
-    Object.defineProperty(process, 'platform', { value: 'win32' });
-    try {
-      new ManagedProcessRunnerAdapter(new StubChildEnvironment(), registry).spawn('claude', []);
-    } finally {
-      Object.defineProperty(process, 'platform', { value: original });
-    }
-
-    expect(registry.registered.map(({ registration }) => registration)).toEqual([{ leadsGroup: false }]);
-  });
-
-  it('should give a probe started with run the same managed environment', async () => {
-    const environment = new StubChildEnvironment({ BASE: '1' });
-    const run = new ManagedProcessRunnerAdapter(environment, registry).run('claude', ['--version']);
-    const child = spawnMock.mock.results[0]!.value as ChildProcessLike;
-    child.emit('close', 0);
-
-    await expect(run).resolves.toEqual({ exitCode: 0, output: '' });
-    expect(spawnMock).toHaveBeenCalledWith('claude', ['--version'], expect.objectContaining({ env: { BASE: '1' } }));
+      await expect(promise).resolves.toBe(0);
+    });
   });
 });

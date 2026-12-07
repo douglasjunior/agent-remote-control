@@ -44,7 +44,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
    removes the folder.
 4. The project settings are saved with the template's commands (`workingDir: null`).
 5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.
-6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder as a process group leader registered with `IChildProcessRegistryPort` (a shutdown ends it), with `CI=true`
+6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder through `IChildSpawnerPort` (a shutdown ends it with everything it started), with `CI=true`
    and a 10 minute limit. A failure does not remove the project: the result is `{ ok: true, project, setupError }` with the
    end of the output, and the command stays in the settings to run again.
 

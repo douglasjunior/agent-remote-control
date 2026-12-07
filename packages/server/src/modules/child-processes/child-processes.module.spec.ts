@@ -3,13 +3,14 @@ import { spawn } from 'node:child_process';
 
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
-import { ManagedProcessRunnerAdapter } from '../agent/adapters/managed-process-runner.adapter.js';
 
 import { ChildProcessesModule } from './child-processes.module.js';
 import { IChildEnvironmentPort } from './ports/child-environment.port.js';
 import { IChildProcessRegistryPort } from './ports/child-process-registry.port.js';
+import { IChildSpawnerPort } from './ports/child-spawner.port.js';
 import { ChildEnvironmentService } from './services/child-environment.service.js';
 import { ChildProcessRegistryService } from './services/child-process-registry.service.js';
+import { ChildSpawnerService } from './services/child-spawner.service.js';
 
 
 const isAlive = (pid: number): boolean => {
@@ -38,11 +39,12 @@ const PARENT_WITH_STUBBORN_GRANDCHILD = PARENT.replace(
 describe('ChildProcessesModule', () => {
   useTemporaryDataDir();
 
-  it('should provide the environment builder and the registry', async () => {
+  it('should provide the environment builder, the registry and the spawner', async () => {
     const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
 
     expect(module.get(IChildEnvironmentPort)).toBeInstanceOf(ChildEnvironmentService);
     expect(module.get(IChildProcessRegistryPort)).toBeInstanceOf(ChildProcessRegistryService);
+    expect(module.get(IChildSpawnerPort)).toBeInstanceOf(ChildSpawnerService);
     await module.close();
   });
 
@@ -68,11 +70,11 @@ describe('ChildProcessesModule', () => {
     await rs.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 });
   });
 
-  (process.platform === 'win32' ? it.skip : it)('should end a child the managed runner started as a group leader, with what it started, when the application closes', async () => {
+  (process.platform === 'win32' ? it.skip : it)('should end a child the spawner started as a group leader, with what it started, when the application closes', async () => {
     const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
     await module.init();
-    const runner = new ManagedProcessRunnerAdapter(module.get(IChildEnvironmentPort), module.get(IChildProcessRegistryPort));
-    const child = runner.spawn(process.execPath, ['-e', PARENT], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const spawner = module.get<IChildSpawnerPort>(IChildSpawnerPort);
+    const child = spawner.spawn(process.execPath, ['-e', PARENT], { stdio: ['ignore', 'pipe', 'ignore'] });
     const grandchild = await new Promise<number>((resolve) => {
       child.stdout!.on('data', (chunk: Buffer) => {
         const match = /grandchild=(\d+)/.exec(chunk.toString('utf8'));

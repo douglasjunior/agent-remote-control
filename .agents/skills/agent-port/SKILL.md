@@ -156,11 +156,11 @@ with the demux. It also provides `agentSpawnOptions(cwd, env?)`, the spawn optio
 `cwd`, piped stdio, `settings: AGENT_CLI_SETTINGS` (`AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT`, the settings
 the CLIs read from their environment) and the adapter's own variables in `env`.
 
-`ManagedProcessRunnerAdapter` is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, gives
-the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
+`ManagedProcessRunnerAdapter` is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, goes
+through `IChildSpawnerPort` (the `child-processes` skill), which gives the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
 variables of the settings catalog and the ones its shell and package manager exported, `PWD` set to the `cwd`), then the
 options' `settings`, `defaults` (variables the server's environment may override) and `env` (variables that win). An
-agent depends on the rest to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials). The runner also
+agent depends on the rest to operate (`PATH`, `HOME`, `SSH_AUTH_SOCK`, the agent's own credentials). The spawner also
 registers each child with `IChildProcessRegistryPort`, so closing the application ends the ACP subprocesses and login
 processes with everything they started, whether or not an adapter disconnected first.
 
@@ -223,7 +223,7 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 - `ClaudeCodeAdapter` sets `CLAUDE_CODE_EXECUTABLE` to the resolved path, replacing one inherited from the server's
   environment (a Claude Code session that started the server exports its own); `CodexAdapter` sets `CODEX_PATH`. The
   quota probes run the resolved Codex path, and `claude -p /usage` by name.
-- `NodeProcessRunnerAdapter` spawns through `cross-spawn` on Windows, so an npm `.cmd` shim runs with its arguments
+- `ChildSpawnerService` spawns through `cross-spawn` on Windows, so an npm `.cmd` shim runs with its arguments
   quoted for `cmd.exe` (Node.js refuses a `.cmd` without a shell). This covers every CLI spawn, the login and probe
   spawns of `cli-agent-auth.adapter.ts` included. Quoting for `cmd.exe` cannot make arbitrary text safe, so **the
   arguments of a CLI spawn never carry user data**: prompts, attachments and file contents travel over stdin or ACP, and

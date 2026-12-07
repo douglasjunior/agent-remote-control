@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
@@ -40,6 +41,8 @@ function commitFile(cwd: string, name: string, content = name): string {
   return git(cwd, 'rev-parse', 'HEAD').trim();
 }
 
+const registry = new StubChildProcessRegistry();
+
 describe('GitProjectAdapter', () => {
   let root: string;
   let adapter: GitProjectAdapter;
@@ -48,7 +51,7 @@ describe('GitProjectAdapter', () => {
     root = mkdtempSync(join(tmpdir(), 'arc-project-git-'));
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
-      new NodeWorkspaceCommandAdapter(new StubChildEnvironment(process.env), new StubChildProcessRegistry()),
+      new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry),
       new NodeFileLockAdapter(),
     );
   });

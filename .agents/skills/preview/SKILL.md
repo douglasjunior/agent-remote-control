@@ -109,8 +109,8 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   after a restart, or that hears `stopped`, opens the preview again. `onModuleDestroy` sets `isClosing` first, so no
   preview starts during shutdown whatever the module destroy order: `PreviewSessionsService.start` starts nothing and
   `StartPreviewUseCase` (so `preview.open` and `preview.retry`) refuses with "The server is shutting down."
-- `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
-  group (`detached`) and registers it with `IChildProcessRegistryPort` (`child-processes` skill), whose `terminate` ends it
+- `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell with `IChildSpawnerPort` (the leader of
+  its own process group, registered with `IChildProcessRegistryPort`; `child-processes` skill), whose `terminate` ends it
   on `stop`: `SIGTERM` to the negative pid and to every descendant read from `ps` (pnpm 12 runs its script in a group of
   its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
   (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,

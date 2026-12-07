@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } fro
 import { execFile, execFileSync, type ChildProcess } from 'node:child_process';
 
 import type { ChildProcessRegistration, IChildProcessRegistryPort } from '../ports/child-process-registry.port.js';
+import { isWindows } from '../utils/platform.util.js';
 import { parseProcessTable, PROCESS_TABLE_ARGS } from '../utils/process-table.util.js';
 
 
@@ -63,7 +64,7 @@ export class ChildProcessRegistryService implements IChildProcessRegistryPort, O
     if (leadsGroup === undefined || child.pid === undefined) {
       return;
     }
-    if (process.platform === 'win32') {
+    if (isWindows()) {
       this.taskkill(child);
       await this.waitUntil(() => !this.children.has(child), GRACE_MS * 2);
       return;
@@ -105,7 +106,7 @@ export class ChildProcessRegistryService implements IChildProcessRegistryPort, O
     if (pid === undefined) {
       return;
     }
-    if (process.platform === 'win32') {
+    if (isWindows()) {
       this.taskkill(child);
       return;
     }

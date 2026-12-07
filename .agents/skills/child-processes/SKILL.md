@@ -3,8 +3,9 @@ name: child-processes
 description: >
   Every child process the server starts: the child-processes module, the environment each child gets
   (IChildEnvironmentPort, ChildEnvironmentService: the server's environment without the settings catalog and the
-  variables of the shell that launched it, plus what the child asks for), and ManagedProcessRunnerAdapter, the
-  IProcessRunnerPort that applies it, and the registry that ends every child with its process tree when the server shuts
+  variables of the shell that launched it, plus what the child asks for), IChildSpawnerPort, the one way to start a
+  child (environment, process group and Windows policy, registration), ManagedProcessRunnerAdapter, the
+  IProcessRunnerPort built on it, and the registry that ends every child with its process tree when the server shuts
   down (IChildProcessRegistryPort). Use when starting a process (spawn, execFile, a shell command), when a child needs
   a variable or a setting, or when a new secret or setting is added to the catalog.
 ---
@@ -38,21 +39,33 @@ environment of one child:
 This is the only place that copies `process.env` for a child. Read `process.env` nowhere else in the server for a
 catalog key, and never hand `process.env` to `spawn` or `execFile`.
 
-## Where it applies
+## Starting a child
 
-- `ManagedProcessRunnerAdapter` (`agent` module, the `IProcessRunnerPort`) extends `NodeProcessRunnerAdapter` and builds
-  the environment in `spawn` from `ProcessSpawnOptions` (`cwd`, `settings`, `defaults`, and `env` as `variables`).
-  `run` and `runInteractive` start their process through `spawn`, so the agent CLIs, the login processes, the version
-  and login-state probes, the speech tools and the `/shell` command all get it.
-- `ShellPreviewProcessAdapter` (dev server), `ShellProjectSetupAdapter` (set-up command), `NodeWorkspaceCommandAdapter`
-  (git and shell commands of the workspace) and `GitProjectRepositoryAdapter` (`git init`) inject the port and pass
-  `build({ cwd, variables })` as the `env` of the process they start.
+`IChildSpawnerPort.spawn(command, args, options?)` (`ChildSpawnerService`) is the one way the server starts a process
+it keeps. It owns every platform decision (`utils/platform.util.ts`, `isWindows()`, is also what the registry asks):
+
+1. The environment comes from `IChildEnvironmentPort` (`cwd`, `settings`, `defaults`, and `env` as `variables`).
+2. A child leads a process group of its own (`detached`) on POSIX, except one that inherits the terminal (a detached
+   child leaves the foreground group of the terminal and is stopped when it reads it); `options.detached` overrides.
+   Windows has no group.
+3. Windows spawns through `cross-spawn`, so an npm `.cmd` shim runs with its arguments quoted for `cmd.exe`.
+4. The child is registered with `IChildProcessRegistryPort` with `leadsGroup` as decided. No caller passes it.
+
+`shell: true` runs `command` as a command line of the shell (the dev, set-up and workspace commands, which are written
+by the user or discovered in the project and are not always pnpm); `timeout` and `signal` pass through.
+
+Sites: `ManagedProcessRunnerAdapter` (`agent` module, the `IProcessRunnerPort`; `run` and `runInteractive` start their
+process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and
+the `/shell` command all get it), `ShellPreviewProcessAdapter` (dev server, `stop` calls `terminate`),
+`ShellProjectSetupAdapter` (set-up command) and `NodeWorkspaceCommandAdapter` (git and shell commands of the workspace;
+its timeout and output limit call `terminate`, so a command that outlives them ends with its tree).
+`GitProjectRepositoryAdapter` (`git init`) uses `execFile` with `IChildEnvironmentPort` and registers the child itself.
 
 ## The server owns its children
 
 `IChildProcessRegistryPort` (`ChildProcessRegistryService`) tracks every child until it emits `close`:
 
-- `register(child, { leadsGroup? })`: a child spawned `detached` on POSIX leads its process group (`leadsGroup: true`). `ManagedProcessRunnerAdapter.spawn` starts every child detached on POSIX and registers it as a group leader, except one that inherits the terminal (`runInteractive`: a detached child leaves the terminal's foreground group and is stopped when it reads it); `options.detached` overrides. `NodeProcessRunnerAdapter` forwards `detached` off Windows only.
+- `register(child, { leadsGroup? })`: called by the spawner, and by an `execFile` caller for a child without a group.
 - `terminate(child)` ends the child and its whole tree and resolves once the child closed and every descendant is gone.
   The descendants are read from `ps -A -o pid=,ppid=,stat=,lstart=` before the first signal, each with its start time.
   `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each descendant; the registry polls every 100 ms. After
@@ -66,20 +79,17 @@ catalog key, and never hand `process.env` to `spawn` or `execFile`.
   every registered child, and keeps the `process.once('exit')` backstop (hooked by `onModuleInit`, `SIGKILL` sent
   synchronously) until every termination is done, for a server that dies without its shutdown hooks. The desktop app's own process tree kill stays as a fallback.
 
-Sites: `ManagedProcessRunnerAdapter` (every `spawn`, so the ACP subprocesses, the `codex app-server` probe, the logins, the
-probes, the speech tools and `/shell`), `ShellPreviewProcessAdapter` (group leader, `stop` calls `terminate`),
-`ShellProjectSetupAdapter` (group leader), `NodeWorkspaceCommandAdapter` (group leader; its timeout and output limit call
-`terminate`, so a command that outlives them ends with its tree) and `GitProjectRepositoryAdapter`.
-
 ## Testing
 
 - `testing/stub-child-process-registry.ts`: `StubChildProcessRegistry` records `registered` and `terminated`;
   `terminate` resolves when the spec emits `close` on the child.
+- `testing/stub-child-spawner.ts`: `StubChildSpawner` records `spawned` (command, args, options) and hands back a fake
+  child (`last`) the spec drives by emitting `stdout`, `stderr`, `error` and `close`.
 - `testing/stub-child-environment.ts`: `StubChildEnvironment` returns a fixed base, `defaults`, `PWD` and `variables`,
   and records the `requests`, so a spec never depends on the machine's environment.
 
 ## Checklist
 
-- [ ] A new process is started through `IProcessRunnerPort`, or with an `env` built by `IChildEnvironmentPort` and its child
-  registered with `IChildProcessRegistryPort` (`detached` on POSIX when it runs a shell, so `leadsGroup` holds).
+- [ ] A new process is started through `IProcessRunnerPort` or `IChildSpawnerPort`. Only `execFile` of a short command
+  builds its `env` with `IChildEnvironmentPort` and registers the child itself. No `process.platform` check for groups.
 - [ ] A variable a child reads from a setting is listed in `settings`, never copied from `process.env`.
