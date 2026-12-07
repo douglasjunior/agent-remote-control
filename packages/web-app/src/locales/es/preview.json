@@ -47,7 +47,8 @@
   "proxy": {
     "reload": "Recargar vista previa",
     "openInNewTab": "Abrir vista previa en una pestaña nueva",
-    "loading": "Cargando vista previa…"
+    "loading": "Cargando vista previa…",
+    "ticketTimeout": "La vista previa no respondió. Inténtalo de nuevo."
   },
   "tunnel": {
     "connecting": "Conectando con el host…",

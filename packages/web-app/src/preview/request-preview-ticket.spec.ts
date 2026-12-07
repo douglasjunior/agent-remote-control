@@ -1,7 +1,7 @@
-import { FakeServerConnection } from '../../test/fake-server-connection.js';
-import { ticketAnswer, ticketRequests } from '../../test/preview-ticket.js';
+import { FakeServerConnection } from '../test/fake-server-connection.js';
+import { ticketAnswer, ticketRequests } from '../test/preview-ticket.js';
 
-import { PreviewTicketRefusedError, requestPreviewTicket } from './request-preview-ticket.js';
+import { previewProxyOrigin, previewTicketAddress, PreviewTicketRefusedError, PreviewTicketTimeoutError, requestPreviewTicket } from './request-preview-ticket.js';
 
 
 describe('requestPreviewTicket', () => {
@@ -38,5 +38,28 @@ describe('requestPreviewTicket', () => {
     controller.abort();
 
     await expect(pending).rejects.toThrow('cancelled');
+  });
+
+  it('should reject with a translated timeout when no answer arrives', async () => {
+    const connection = new FakeServerConnection();
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pending = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' });
+      const rejection = expect(pending).rejects.toBeInstanceOf(PreviewTicketTimeoutError);
+
+      await rs.advanceTimersByTimeAsync(10_000);
+
+      await rejection;
+      await expect(pending).rejects.toThrow('The preview did not answer. Try again.');
+    } finally {
+      rs.useRealTimers();
+    }
+  });
+});
+
+describe('preview proxy addresses', () => {
+  it('should address the proxy over plain HTTP on the host of the page', () => {
+    expect(previewProxyOrigin('arc.local', 5201)).toBe('http://arc.local:5201');
+    expect(previewTicketAddress('[::1]', { port: 5201, ticket: 'a b' })).toBe('http://[::1]:5201/?__arc_ticket=a%20b');
   });
 });

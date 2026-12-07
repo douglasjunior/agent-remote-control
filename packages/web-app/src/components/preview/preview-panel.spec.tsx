@@ -269,6 +269,36 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
   });
 
+  it('should show why the ticket was refused and ask for another when the person tries again', async () => {
+    const { user, app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+    const [request] = sentOf(app, 'preview.ticket') as Extract<ClientCommand, { type: 'preview.ticket' }>[];
+
+    await act(async () => app.connection.emitEvent({ type: 'preview.refused', requestId: request!.requestId, project: 'shop', mode: 'dev', reason: 'This preview is not running' }));
+
+    expect(within(panel).getByRole('alert')).toHaveTextContent('This preview is not running');
+    expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Try again' }));
+    expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading preview…');
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't2', PROXY_PORT)));
+    expect(within(panel).getByTitle('Preview of shop')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
+  });
+
+  it('should say when no ticket arrives', async () => {
+    const { app, panel } = await openPanel();
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+
+      await act(() => rs.advanceTimersByTimeAsync(10_000));
+    } finally {
+      rs.useRealTimers();
+    }
+
+    expect(within(panel).getByRole('alert')).toHaveTextContent('The preview did not answer. Try again.');
+  });
+
   it('should explain a failure in plain words, keep the whole log to read and copy, and let the user try again', async () => {
     const { user, app, panel } = await openPanel();
     const writeText = rs.fn(async () => undefined);

@@ -1,13 +1,14 @@
-import type { PreviewTask } from '@agent-remote-control/protocol/preview';
+import { previewTicketUrl, type PreviewTask } from '@agent-remote-control/protocol/preview';
 
-import type { IServerConnection } from '../../connection/server-connection.js';
-import { serverText } from '../../i18n/server-message.js';
-import { randomId } from '../../lib/random-id.js';
+import type { IServerConnection } from '../connection/server-connection.js';
+import { i18n } from '../i18n/i18n.js';
+import { serverText } from '../i18n/server-message.js';
+import { randomId } from '../lib/random-id.js';
 
 /** Shorter than the server's ticket lifetime, so a ticket that arrives is still valid when the page redeems it. */
 const TICKET_TIMEOUT_MS = 10_000;
 
-type TicketRequest = {
+export type TicketRequest = {
   readonly project: string;
   readonly task?: PreviewTask;
   readonly host: string;
@@ -18,13 +19,16 @@ export type IssuedPreviewTicket = {
   readonly ticket: string;
 };
 
+/** No answer arrived in time; the message is the text for the person, already translated. */
+export class PreviewTicketTimeoutError extends Error {}
+
 /** The server refused the ticket request; the message is the text for the person, already translated. */
 export class PreviewTicketRefusedError extends Error {}
 
 /**
  * Asks the server for a single-use ticket of the preview proxy and resolves with the one answered to this request.
- * Rejects with a `PreviewTicketRefusedError` when the server refuses the request, and with another error when no answer
- * arrives in time or when `signal` aborts.
+ * Rejects with a `PreviewTicketRefusedError` when the server refuses the request, with a `PreviewTicketTimeoutError`
+ * when no answer arrives in time, and with a plain error when `signal` aborts.
  */
 export function requestPreviewTicket(
   connection: IServerConnection,
@@ -47,8 +51,18 @@ export function requestPreviewTicket(
         finish(() => reject(new PreviewTicketRefusedError(serverText(event.reason, event))));
       }
     });
-    const timer = setTimeout(() => finish(() => reject(new Error('The preview did not answer with a ticket'))), TICKET_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(() => reject(new PreviewTicketTimeoutError(i18n.t('proxy.ticketTimeout', { ns: 'preview' })))), TICKET_TIMEOUT_MS);
     signal?.addEventListener('abort', abort);
     connection.send({ type: 'preview.ticket', requestId, project, ...(task !== undefined && { task }), host });
   });
+}
+
+/** The proxy is plain HTTP on a port of the host the page was opened from, which a page served over https cannot frame. */
+export function previewProxyOrigin(host: string, port: number): string {
+  return `http://${host}:${port}`;
+}
+
+/** The address that makes the proxy redeem `ticket`, which was issued for `host`. */
+export function previewTicketAddress(host: string, { port, ticket }: IssuedPreviewTicket): string {
+  return previewTicketUrl(previewProxyOrigin(host, port), ticket);
 }

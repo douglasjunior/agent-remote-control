@@ -47,7 +47,8 @@
   "proxy": {
     "reload": "Reload preview",
     "openInNewTab": "Open preview in a new tab",
-    "loading": "Loading preview…"
+    "loading": "Loading preview…",
+    "ticketTimeout": "The preview did not answer. Try again."
   },
   "tunnel": {
     "connecting": "Connecting to the host…",

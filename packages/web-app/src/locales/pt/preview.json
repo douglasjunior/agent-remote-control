@@ -47,7 +47,8 @@
   "proxy": {
     "reload": "Recarregar prévia",
     "openInNewTab": "Abrir prévia em uma nova aba",
-    "loading": "Carregando prévia…"
+    "loading": "Carregando prévia…",
+    "ticketTimeout": "A prévia não respondeu. Tente novamente."
   },
   "tunnel": {
     "connecting": "Conectando ao host…",

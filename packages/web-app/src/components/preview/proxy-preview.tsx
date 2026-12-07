@@ -1,35 +1,19 @@
-import { previewTicketUrl, type PreviewTask } from '@agent-remote-control/protocol/preview';
 import { ExternalLink, RotateCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { serverHostname } from '../../lib/desktop-app.js';
+import { openPreviewInNewTab } from '../../preview/open-preview-in-new-tab.js';
+import { previewTicketAddress } from '../../preview/request-preview-ticket.js';
 import { IconButton } from '../icon-button.js';
 
-import { Loading, Notice, NoticePanel, PreviewBody, Shell, TargetSelect } from './preview-parts.js';
-import { PreviewTicketRefusedError, requestPreviewTicket } from './request-preview-ticket.js';
-import { usePreview } from './use-preview.js';
+import { Loading, Notice, NoticePanel, PreviewBody, RefusalAlert, Shell, TargetSelect } from './preview-parts.js';
+import { usePreviewTicket } from './use-preview-ticket.js';
+import { usePreview, type PreviewTarget } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
-
-type IssuedTicket = {
-  readonly project: string;
-  readonly task?: PreviewTask;
-  readonly port: number;
-  readonly ticket: string;
-  readonly frame: string;
-};
-
-/** The proxy is plain HTTP on a port of the host the page was opened from, which a page served over https cannot frame. */
-function proxyOrigin(host: string, port: number): string {
-  return `http://${host}:${port}`;
-}
-
-function ticketUrl(host: string, port: number, ticket: string): string {
-  return previewTicketUrl(proxyOrigin(host, port), ticket);
-}
 
 type ProxyPreviewProps = {
   readonly id: string;
@@ -56,72 +40,29 @@ export function ProxyPreview(props: ProxyPreviewProps) {
 function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
   const { t } = useTranslation('preview');
   const host = serverHostname();
-  const { connection, status: connectionStatus } = useConnection();
+  const { connection } = useConnection();
   const [frame, setFrame] = useState(0);
-  const [ticket, setTicket] = useState<IssuedTicket | null>(null);
   const [opening, setOpening] = useState(false);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const { view, refusal, reloadCount, retry } = usePreview(choice?.target ?? null, 'dev', active);
-  const frameKey = `${frame}:${reloadCount}`;
   const proxyPort = view?.status === 'running' ? view.proxyPort : undefined;
-  const targetProject = choice?.target.project;
-  const targetConversationId = choice?.target.task?.conversationId;
-  const targetTaskId = choice?.target.task?.taskId;
-  const activeTicket = targetProject !== undefined && proxyPort !== undefined && ticket !== null
-    && ticket.port === proxyPort && ticket.frame === frameKey && ticket.project === targetProject
-    && ticket.task?.conversationId === targetConversationId && ticket.task?.taskId === targetTaskId
-    ? ticket
-    : null;
-
-  if (proxyPort === undefined && ticket !== null) {
-    setTicket(null);
-  }
-
-  useEffect(() => {
-    if (!active || connectionStatus !== 'open' || targetProject === undefined || proxyPort === undefined || activeTicket !== null) {
-      return undefined;
-    }
-    const targetTask = targetConversationId !== undefined && targetTaskId !== undefined
-      ? { conversationId: targetConversationId, taskId: targetTaskId }
-      : undefined;
-    const controller = new AbortController();
-    requestPreviewTicket(connection, { project: targetProject, task: targetTask, host }, controller.signal).then(
-      issued => setTicket({ project: targetProject, task: targetTask, port: issued.port, ticket: issued.ticket, frame: frameKey }),
-      () => undefined,
-    );
-    return () => controller.abort();
-  }, [active, activeTicket, connection, connectionStatus, host, targetProject, targetConversationId, targetTaskId, proxyPort, frameKey]);
-  const openInNewTab = async () => {
-    // Only offered while the preview runs, so the target and its port exist. The blank window opens inside the click,
-    // which popup blockers allow; the ticket then sets its address. The desktop app denies the blank window and sends
-    // the final address to the system browser, so there the address opens on its own.
-    const popup = window.open('', '_blank');
-    if (popup !== null) {
-      popup.opener = null;
-    }
+  const { ticket, error: ticketError, retry: retryTicket } = usePreviewTicket({
+    target: choice?.target ?? null,
+    host,
+    port: proxyPort,
+    refresh: `${frame}:${reloadCount}`,
+    active,
+  });
+  const openInNewTab = async (target: PreviewTarget) => {
     setOpening(true);
     try {
-      const targetTask = targetConversationId !== undefined && targetTaskId !== undefined
-        ? { conversationId: targetConversationId, taskId: targetTaskId }
-        : undefined;
-      const fresh = await requestPreviewTicket(connection, { project: targetProject!, task: targetTask, host });
-      const url = ticketUrl(host, fresh.port, fresh.ticket);
-      if (popup !== null) {
-        popup.location.href = url;
-      } else {
-        window.open(url, '_blank', 'noopener');
-      }
+      await openPreviewInNewTab(connection, { ...target, host });
     } catch (error) {
-      popup?.close();
-      if (error instanceof PreviewTicketRefusedError) {
-        toast.error(error.message);
-      }
+      toast.error(error instanceof Error ? error.message : String(error));
     } finally {
       setOpening(false);
     }
   };
-  const baseUrl = proxyPort !== undefined ? proxyOrigin(host, proxyPort) : undefined;
-  const frameUrl = activeTicket !== null ? ticketUrl(host, activeTicket.port, activeTicket.ticket) : undefined;
 
   return (
     <Shell id={id}>
@@ -129,7 +70,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
         <h2 className="shrink-0 font-heading text-sm font-semibold">{t('panel.title')}</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {baseUrl !== undefined && (
+          {choice !== null && proxyPort !== undefined && (
             <>
               <IconButton variant="ghost" size="icon" label={t('proxy.reload')} onClick={() => setFrame(current => current + 1)}>
                 <RotateCw />
@@ -139,7 +80,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
                 size="icon"
                 label={t('proxy.openInNewTab')}
                 disabled={opening}
-                onClick={() => void openInNewTab()}
+                onClick={() => void openInNewTab(choice.target)}
               >
                 <ExternalLink aria-hidden />
               </IconButton>
@@ -150,17 +91,19 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
       {choice === null && <Notice>{t('notices.noApp')}</Notice>}
       {choice !== null && (
         <PreviewBody view={view} refusal={refusal} project={choice.target.project} task={choice.target.task} mode="dev" onRetry={retry} onDraft={onDraft}>
-          {frameUrl !== undefined
+          {ticket !== null
             ? (
               <iframe
-                key={`${activeTicket!.port}:${activeTicket!.ticket}:${frameKey}`}
-                src={frameUrl}
+                key={`${ticket.port}:${ticket.ticket}`}
+                src={previewTicketAddress(host, ticket)}
                 title={t('frame.previewOf', { label: choice.label })}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
                 className="min-h-0 flex-1 bg-white"
               />
             )
-            : <Loading text={t('proxy.loading')} />}
+            : ticketError !== null
+              ? <div className="p-4"><RefusalAlert reason={ticketError} onRetry={retryTicket} /></div>
+              : <Loading text={t('proxy.loading')} />}
         </PreviewBody>
       )}
     </Shell>

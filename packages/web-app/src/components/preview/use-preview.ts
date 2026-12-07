@@ -19,6 +19,17 @@ const NO_TASKS: readonly string[] = [];
 /** How often the panel asks about the preview, which keeps the server from stopping it as idle. */
 export const PREVIEW_POLL_MS = 60_000;
 
+/** `target` with an identity that changes only when the target does, whatever the identity of the object the caller passed. */
+export function useStablePreviewTarget(target: PreviewTarget | null): PreviewTarget | null {
+  const project = target?.project;
+  const conversationId = target?.task?.conversationId;
+  const taskId = target?.task?.taskId;
+  return useMemo<PreviewTarget | null>(
+    () => project === undefined ? null : { project, ...(conversationId !== undefined && taskId !== undefined && { task: { conversationId, taskId } }) },
+    [project, conversationId, taskId],
+  );
+}
+
 export function previewKey(target: PreviewTarget, mode: PreviewMode): string {
   return `${mode}|${target.project}|${target.task?.conversationId ?? ''}|${target.task?.taskId ?? ''}`;
 }
@@ -39,13 +50,7 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
   const [views, setViews] = useState<Readonly<Record<string, PreviewView>>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
-  const project = target?.project;
-  const conversationId = target?.task?.conversationId;
-  const taskId = target?.task?.taskId;
-  const current = useMemo<PreviewTarget | null>(
-    () => project === undefined ? null : { project, ...(conversationId !== undefined && taskId !== undefined && { task: { conversationId, taskId } }) },
-    [project, conversationId, taskId],
-  );
+  const current = useStablePreviewTarget(target);
   const currentKey = current === null ? null : previewKey(current, mode);
   const view = currentKey === null ? null : views[currentKey] ?? null;
   const watching = active && current !== null && status === 'open';

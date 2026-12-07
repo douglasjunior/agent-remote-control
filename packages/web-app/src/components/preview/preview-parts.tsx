@@ -147,13 +147,8 @@ export function Loading({ text }: { readonly text: string }) {
   );
 }
 
-/**
- * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. A running preview
- * is the `children`, which each panel draws its own way. The server keeps a set-up preview open, so there is no start
- * button: the only action on a preview is to try again after a failure or a refusal.
- */
 /** Why the server would not answer about a preview, with a way to ask again when nothing else on the panel does. */
-function RefusalAlert({ reason, onRetry }: { readonly reason: string; readonly onRetry?: () => void }) {
+export function RefusalAlert({ reason, onRetry }: { readonly reason: string; readonly onRetry?: () => void }) {
   const { t } = useTranslation('preview');
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
@@ -164,6 +159,11 @@ function RefusalAlert({ reason, onRetry }: { readonly reason: string; readonly o
   );
 }
 
+/**
+ * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. A running preview
+ * is the `children`, which each panel draws its own way. The server keeps a set-up preview open, so there is no start
+ * button: the only action on a preview is to try again after a failure or a refusal.
+ */
 export function PreviewBody({ view, refusal, project, task, mode, onRetry, onDraft, children }: {
   readonly view: PreviewView | null;
   readonly refusal: string | null;
