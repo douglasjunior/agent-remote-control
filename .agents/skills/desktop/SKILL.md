@@ -45,6 +45,8 @@ a WebSocket at the address the main process gives it through the preload script.
   dev origin joins `app://arc` in the server's allowed origins, the navigation guard and the permission policy.
   `import.meta.env.DEV` loads `react-grab` in the renderer (never in a production build); the View menu's "Toggle React
   Grab" (development only) flips `localStorage` `arc:react-grab-disabled` through the preload and reloads.
+  The dev server compiles everything up front (`dev.lazyCompilation: false`): an import compiled on demand rebuilds
+  during the window's first load, and its hot update can reload the page and abort that load.
   `scripts/sign-dev-electron.mjs` (postinstall) signs the development `Electron.app` ad hoc on macOS. A run from source
   on macOS passes `use-mock-keychain` to Chromium (`chromiumSwitches`, before ready), so development never touches the
   keychain. A packaged app cannot: the `enableCookieEncryption` fuse makes Chromium keep its key in the keychain item

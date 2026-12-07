@@ -19,6 +19,9 @@ export default defineConfig({
   resolve: {
     conditionNames: ['source', '...'],
   },
+  // Compiled on demand, a dynamic import (React Grab) rebuilds while the window loads the page, and the hot update it
+  // sends can reload the page, which aborts the window's first load.
+  dev: { lazyCompilation: false },
   html: { template: './src/renderer/index.html' },
   server: {
     host: '127.0.0.1',
