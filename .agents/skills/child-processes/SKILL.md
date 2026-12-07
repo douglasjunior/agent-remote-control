@@ -53,14 +53,18 @@ catalog key, and never hand `process.env` to `spawn` or `execFile`.
 `IChildProcessRegistryPort` (`ChildProcessRegistryService`) tracks every child until it emits `close`:
 
 - `register(child, { leadsGroup? })`: a child spawned `detached` on POSIX leads its process group (`leadsGroup: true`). `ManagedProcessRunnerAdapter.spawn` starts every child detached on POSIX and registers it as a group leader, except one that inherits the terminal (`runInteractive`: a detached child leaves the terminal's foreground group and is stopped when it reads it); `options.detached` overrides. `NodeProcessRunnerAdapter` forwards `detached` off Windows only.
-- `terminate(child)` ends the child and its whole tree and resolves once it closed: the descendants are read from
-  `ps -A -o pid=,ppid=` before the first signal, `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each
-  descendant, and after the 3 s grace period `SIGKILL` goes to the same set plus the descendants that appeared since.
-  On Windows it runs `taskkill /T /F /PID` while the child is alive. A child that is not registered or already closed
-  resolves at once. It gives up waiting a second grace period after the kill.
+- `terminate(child)` ends the child and its whole tree and resolves once the child closed and every descendant is gone.
+  The descendants are read from `ps -A -o pid=,ppid=,stat=,lstart=` before the first signal, each with its start time.
+  `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each descendant; the registry polls every 100 ms. After
+  the 3 s grace period `SIGKILL` goes to what is left, the descendants that appeared since included, so a dev server or a
+  bundler that traps `SIGTERM` does not outlive the server. A pid whose start time changed (reused by another process)
+  and a zombie count as gone and are never signalled. A table `ps` cannot print is logged (`child_process_table_unreadable`)
+  and the child alone is ended. After the kill it waits one more grace period, then logs `child_process_survived_kill`.
+  On Windows it runs `taskkill /T /F /PID` while the child is alive and waits for its close. A child that is not
+  registered, already closed or never started resolves at once.
 - `onApplicationShutdown` (after every `onModuleDestroy`, so the owners of the children stopped theirs first) terminates
-  every registered child; `onModuleInit` also hooks `process.once('exit')`, which sends `SIGKILL` synchronously, for a
-  server that dies without its shutdown hooks. The desktop app's own process tree kill stays as a fallback.
+  every registered child, and keeps the `process.once('exit')` backstop (hooked by `onModuleInit`, `SIGKILL` sent
+  synchronously) until every termination is done, for a server that dies without its shutdown hooks. The desktop app's own process tree kill stays as a fallback.
 
 Sites: `ManagedProcessRunnerAdapter` (every `spawn`, so the ACP subprocesses, the `codex app-server` probe, the logins, the
 probes, the speech tools and `/shell`), `ShellPreviewProcessAdapter` (group leader, `stop` calls `terminate`),

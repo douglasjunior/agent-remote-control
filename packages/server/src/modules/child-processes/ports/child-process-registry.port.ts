@@ -14,8 +14,9 @@ export interface IChildProcessRegistryPort {
   /** Tracks the child until it closes. */
   register(child: ChildProcess, registration?: ChildProcessRegistration): void;
   /**
-   * Ends a registered child and the whole tree under it: `SIGTERM`, then `SIGKILL` once the grace period passes
-   * (`taskkill /T /F` on Windows). Resolves once the child closed. A child that is not registered, or already closed, resolves at once.
+   * Ends a registered child and the whole tree under it: `SIGTERM`, then `SIGKILL` to whatever is still running once
+   * the grace period passes (`taskkill /T /F` on Windows). Resolves once the child closed and every descendant is gone,
+   * or a second grace period after the kill. A child that is not registered, already closed or never started resolves at once.
    */
   terminate(child: ChildProcess): Promise<void>;
 }

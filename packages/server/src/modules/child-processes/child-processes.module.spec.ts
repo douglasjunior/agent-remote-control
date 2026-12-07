@@ -29,6 +29,12 @@ process.stdout.write('grandchild=' + grandchild.pid + '\\n');
 setInterval(() => {}, 1000);
 `;
 
+/** The same parent, whose grandchild ignores `SIGTERM` the way a dev server or a bundler can. */
+const PARENT_WITH_STUBBORN_GRANDCHILD = PARENT.replace(
+  `'setInterval(() => {}, 1000)'`,
+  `'process.on(\\'SIGTERM\\', () => {}); setInterval(() => {}, 1000)'`,
+);
+
 describe('ChildProcessesModule', () => {
   useTemporaryDataDir();
 
@@ -81,5 +87,26 @@ describe('ChildProcessesModule', () => {
 
     expect(isAlive(child.pid!)).toBe(false);
     await rs.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 });
+  });
+
+  (process.platform === 'win32' ? it.skip : it)('should kill a descendant that ignores SIGTERM before the application closes', { timeout: 20_000 }, async () => {
+    const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
+    await module.init();
+    const child = spawn(process.execPath, ['-e', PARENT_WITH_STUBBORN_GRANDCHILD], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+    module.get<IChildProcessRegistryPort>(IChildProcessRegistryPort).register(child, { leadsGroup: true });
+    const grandchild = await new Promise<number>((resolve) => {
+      child.stdout.on('data', (chunk: Buffer) => {
+        const match = /grandchild=(\d+)/.exec(chunk.toString('utf8'));
+        if (match) {
+          resolve(Number(match[1]));
+        }
+      });
+    });
+    await rs.waitFor(() => expect(isAlive(grandchild)).toBe(true));
+
+    await module.close();
+
+    expect(isAlive(child.pid!)).toBe(false);
+    expect(isAlive(grandchild)).toBe(false);
   });
 });
