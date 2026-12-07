@@ -6,6 +6,7 @@ import type { Artifact } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { TaskFlowService, type TaskFlow } from '../../artifacts/services/task-flow.service.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import type { DelegationResult } from '../models/ceo-decision.model.js';
 import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
 import type { TurnRequest } from '../models/turn-request.model.js';
 import type { ValidatedDecision, ValidatedDelegation } from '../models/validated-delegation.model.js';
@@ -14,7 +15,7 @@ import { buildBusyRoleRepair, type BusyRoleReason } from '../prompts/busy-role.p
 import { startsNewTaskSession } from '../utils/delegation-session.util.js';
 
 import { ConversationRuntimeService } from './conversation-runtime.service.js';
-import { type DelegationResult, DelegationDetectorService } from './delegation-detector.service.js';
+import { DelegationDetectorService } from './delegation-detector.service.js';
 import { DelegationLimitsConfigService } from './delegation-limits-config.service.js';
 import { DelegationSlotService } from './delegation-slot.service.js';
 import { DelegationStatusService } from './delegation-status.service.js';

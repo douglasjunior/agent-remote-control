@@ -1,5 +1,4 @@
-import type { CeoDecision, DelegationResult } from '../services/delegation-detector.service.js';
-
+import type { CeoDecision, DelegationResult } from './ceo-decision.model.js';
 import type { OpenWorkQuestions } from './open-work.model.js';
 import type { TaskFolderPlan } from './task-folder-plan.model.js';
 
