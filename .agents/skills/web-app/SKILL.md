@@ -152,6 +152,7 @@ packages/web-app/src/
 - `components/ui/**` is shadcn code kept as vendored source (style `base-nova`, Base UI); it is excluded from
   coverage. Look for a shadcn component before writing one, install it with the shadcn CLI and restore
   relative imports after each CLI run.
+- `pnpm lint` fails when `web-app` or `web` imports `packages/server` or `@agent-remote-control/server`; the contract with the server is `@agent-remote-control/protocol`.
 - Never disable lint rules globally to make generated code pass.
 
 ## Tests

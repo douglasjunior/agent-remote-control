@@ -30,6 +30,8 @@ a WebSocket at the address the main process gives it through the preload script.
   holds wiring and no logic, and is outside the tests. Every other file receives Electron, `child_process` and file
   system access through its constructor or a small interface (`IFolderFileSystem`, `IServerLauncher`, `ITray`,
   `IAppWindow`, `IDesktopDialogs`), so Rstest covers it with fakes and no `rs.mock`.
+- `pnpm lint` keeps the main process and the renderer apart: neither imports the other's files, and the preload bridge
+  contract they share lives in `@agent-remote-control/protocol/desktop-api`. The package never imports `server`.
 - Fakes shared by specs live in `testing/` folders (`FakeServerLauncher`, `ManualTimers`, `FakeAppWindow`).
 - Specs wait on `rs.waitFor`, never on real timers; the supervisor takes its timers as `ITimers`.
 - `src/windows/main/` holds the CommonJS preload, a plain file. `scripts/copy-assets.mjs` copies it and the tray icons (from `build/`) into `dist` after `tsc` (TypeScript 6, like

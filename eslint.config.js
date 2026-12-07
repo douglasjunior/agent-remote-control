@@ -1,5 +1,6 @@
 import eslint from '@eslint/js';
 import stylistic from '@stylistic/eslint-plugin';
+import { readdirSync } from 'node:fs';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import importPlugin from 'eslint-plugin-import';
 import react from 'eslint-plugin-react';
@@ -8,6 +9,43 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+
+const modulesDir = 'packages/server/src/modules';
+const moduleNames = readdirSync(modulesDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+
+const foreignAdapterZones = moduleNames.flatMap(owner => moduleNames
+  .filter(other => other !== owner)
+  .map(other => ({
+    target: `${modulesDir}/${owner}`,
+    from: `${modulesDir}/${other}/adapters`,
+    message: `A module never reaches into another module's adapters: depend on its port (the owning module's *.module.ts binds the adapter) and import ${other}'s port from ports/.`,
+  })));
+
+const useCaseZones = moduleNames.map(name => ({
+  target: `${modulesDir}/${name}/use-cases`,
+  from: `${modulesDir}/${name}/adapters`,
+  message: 'A use case depends on ports, never on adapters: inject the port with @Inject(IMyPort); the module binds the adapter.',
+}));
+
+const layerZones = moduleNames.flatMap(name => [
+  ...['ports', 'models'].flatMap(folder => ['adapters', 'use-cases', 'handlers', 'services'].map(layer => ({
+    target: `${modulesDir}/${name}/${folder}`,
+    from: `${modulesDir}/${name}/${layer}`,
+    message: `${folder}/ describes contracts and data and never depends on ${layer}/: move what it needs into ports/ or models/, or invert the dependency through a port.`,
+  }))),
+]);
+
+const testFiles = ['**/*.spec.{ts,tsx}', '**/*.e2e-spec.ts', '**/testing/**', 'packages/web-app/src/test/**', 'packages/server/test/**'];
+
+const testImportPatterns = [{
+  group: ['**/*.spec', '**/*.spec.*', '**/*.e2e-spec*', '**/testing/**', '**/test/**'],
+  message: 'Production code never imports specs, stubs or fixtures: keep them in the spec that needs them, or move the code out of testing/ when production needs it.',
+}];
+
+const packageImportBan = (names, message) => ({
+  group: names.flatMap(name => [name, `${name}/*`]),
+  message,
+});
 
 export default defineConfig([
   globalIgnores([
@@ -172,6 +210,118 @@ export default defineConfig([
           message: 'Read a setting through IRuntimeSettingsPort, whose catalog lists every variable the server reads, or a path through the paths module.',
         },
       ],
+    },
+  },
+  {
+    files: ['packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.spec.{ts,tsx}'],
+    rules: {
+      'import/no-restricted-paths': ['error', {
+        zones: [
+          ...layerZones,
+          ...useCaseZones,
+          ...foreignAdapterZones,
+          ...['web-app', 'web', 'desktop'].map(client => ({
+            target: `packages/${client}/src`,
+            from: 'packages/server',
+            message: 'A client talks to the server only through the contract in @agent-remote-control/protocol.',
+          })),
+          {
+            target: 'packages/protocol/src',
+            from: ['packages/server', 'packages/web-app', 'packages/web', 'packages/desktop', 'packages/p2p-server'],
+            message: 'protocol is the shared contract and depends on no other package of the repository.',
+          },
+          {
+            target: 'packages/server/src',
+            from: ['packages/web-app', 'packages/web', 'packages/desktop'],
+            message: 'The server never depends on a client: share the contract through @agent-remote-control/protocol.',
+          },
+          {
+            target: ['packages/desktop/src/*.ts', 'packages/desktop/src/!(renderer)/**'],
+            from: 'packages/desktop/src/renderer',
+            message: 'The main process never imports the renderer: the two sides talk through the bridge contract in @agent-remote-control/protocol/desktop-api.',
+          },
+          {
+            target: 'packages/desktop/src/renderer',
+            from: ['packages/desktop/src/*.ts', 'packages/desktop/src/!(renderer)/**'],
+            message: 'The renderer never imports main-process files: share the contract through @agent-remote-control/protocol/desktop-api.',
+          },
+        ],
+      }],
+    },
+  },
+  {
+    // Specs of a use case may drive a real adapter of its module (an in-memory store, an in-memory SQLite database).
+    files: ['packages/*/src/**/*.spec.{ts,tsx}'],
+    rules: {
+      'import/no-restricted-paths': ['error', {
+        zones: [
+          ...layerZones,
+          ...foreignAdapterZones,
+          ...['web-app', 'web', 'desktop'].map(client => ({
+            target: `packages/${client}/src`,
+            from: 'packages/server',
+            message: 'A client talks to the server only through the contract in @agent-remote-control/protocol.',
+          })),
+          {
+            target: 'packages/protocol/src',
+            from: ['packages/server', 'packages/web-app', 'packages/web', 'packages/desktop', 'packages/p2p-server'],
+            message: 'protocol is the shared contract and depends on no other package of the repository.',
+          },
+          {
+            target: 'packages/server/src',
+            from: ['packages/web-app', 'packages/web', 'packages/desktop'],
+            message: 'The server never depends on a client: share the contract through @agent-remote-control/protocol.',
+          },
+          {
+            target: ['packages/desktop/src/*.ts', 'packages/desktop/src/!(renderer)/**'],
+            from: 'packages/desktop/src/renderer',
+            message: 'The main process never imports the renderer: the two sides talk through the bridge contract in @agent-remote-control/protocol/desktop-api.',
+          },
+          {
+            target: 'packages/desktop/src/renderer',
+            from: ['packages/desktop/src/*.ts', 'packages/desktop/src/!(renderer)/**'],
+            message: 'The renderer never imports main-process files: share the contract through @agent-remote-control/protocol/desktop-api.',
+          },
+        ],
+      }],
+    },
+  },
+  ...[
+    {
+      files: ['packages/web-app/src/**/*.{ts,tsx}', 'packages/web/src/**/*.{ts,tsx}', 'packages/desktop/src/**/*.{ts,tsx}'],
+      packages: ['@agent-remote-control/server'],
+      message: 'A client talks to the server only through the contract in @agent-remote-control/protocol.',
+    },
+    {
+      files: ['packages/protocol/src/**/*.ts'],
+      packages: ['server', 'web-app', 'web', 'desktop', 'p2p-server'].map(name => `@agent-remote-control/${name}`),
+      message: 'protocol depends on no other package of the repository.',
+    },
+    {
+      files: ['packages/server/src/**/*.ts'],
+      packages: ['web-app', 'web', 'desktop'].map(name => `@agent-remote-control/${name}`),
+      message: 'The server never depends on a client: share the contract through @agent-remote-control/protocol.',
+    },
+    {
+      files: ['packages/p2p-server/src/**/*.ts'],
+      packages: [],
+      message: '',
+    },
+  ].flatMap(({ files, packages, message }) => {
+    const patterns = packages.length ? [packageImportBan(packages, message)] : [];
+    return [
+      { files, rules: { 'no-restricted-imports': ['error', { patterns }] } },
+      { files, ignores: testFiles, rules: { 'no-restricted-imports': ['error', { patterns: [...patterns, ...testImportPatterns] }] } },
+    ];
+  }),
+  {
+    files: ['packages/*/src/**/index.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'Program',
+        message: 'Barrel files (index.ts) are banned: delete this file and import each symbol from the file that defines it.',
+      }],
     },
   },
   {

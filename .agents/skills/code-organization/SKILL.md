@@ -204,7 +204,7 @@ async execute(input: ConnectAgentInput): Promise<ConnectAgentOutput> {
 
 ## Checklist
 
-- [ ] No `index.ts` file created or used for bulk re-exports.
+- [ ] No `index.ts` file created or used for bulk re-exports (`pnpm lint` fails on any `index.ts` or `index.tsx` in `packages/*/src`).
 - [ ] Every `import` points directly to the file that declares the symbol.
 - [ ] Only externally consumed classes, interfaces and functions have `export`.
 - [ ] Helper functions supporting classes are declared as `private` methods.
