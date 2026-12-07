@@ -11,6 +11,7 @@ import { NodeDataChannelPeerAdapter } from './adapters/node-datachannel-peer.ada
 import { RemoteClientTransportAdapter } from './adapters/remote-client-transport.adapter.js';
 import { RemotePreviewTransportAdapter } from './adapters/remote-preview-transport.adapter.js';
 import { WsSignalingClientAdapter } from './adapters/ws-signaling-client.adapter.js';
+import { IRemoteClientTransportPort } from './ports/remote-client-transport.port.js';
 import { IRemotePeerFactoryPort } from './ports/remote-peer.port.js';
 import { ISignalingClientPort } from './ports/signaling-client.port.js';
 import { RemoteIdentityService } from './services/remote-identity.service.js';
@@ -25,8 +26,9 @@ import { RemoteLinkService } from './services/remote-link.service.js';
     RemoteIdentityService,
     RemoteLinkService,
     RemoteClientTransportAdapter,
+    { provide: IRemoteClientTransportPort, useExisting: RemoteClientTransportAdapter },
     { provide: IPreviewTransportPort, useClass: RemotePreviewTransportAdapter },
   ],
-  exports: [RemoteClientTransportAdapter, IPreviewTransportPort, RemoteIdentityService, RemoteLinkService],
+  exports: [IRemoteClientTransportPort, IPreviewTransportPort, RemoteIdentityService, RemoteLinkService],
 })
 export class RemoteModule {}

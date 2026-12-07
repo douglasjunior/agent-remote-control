@@ -13,7 +13,7 @@ import { PathsModule } from '../paths/paths.module.js';
 import { PreviewModule } from '../preview/preview.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { PushModule } from '../push/push.module.js';
-import { RemoteClientTransportAdapter } from '../remote/adapters/remote-client-transport.adapter.js';
+import { IRemoteClientTransportPort } from '../remote/ports/remote-client-transport.port.js';
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
@@ -97,9 +97,9 @@ import { WebStaticModule } from './web-static.module.js';
     WsClientTransportAdapter,
     {
       provide: IClientTransportPort,
-      useFactory: (local: WsClientTransportAdapter, remote: RemoteClientTransportAdapter) =>
+      useFactory: (local: WsClientTransportAdapter, remote: IClientTransportPort) =>
         new CombinedClientTransportAdapter([local, remote]),
-      inject: [WsClientTransportAdapter, RemoteClientTransportAdapter],
+      inject: [WsClientTransportAdapter, IRemoteClientTransportPort],
     },
     { provide: IConversationStorePort, useClass: SqliteConversationStoreAdapter },
     { provide: IPromptHistoryPort, useClass: SqlitePromptHistoryAdapter },

@@ -130,7 +130,7 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 - `IRemotePeerFactoryPort` → `NodeDataChannelPeerAdapter` (`node-datachannel`, an external SDK): every peer uses the
   identity's certificate files, so the answer carries the pinned fingerprint. TURN URLs become libdatachannel server
   objects, since a username holds a colon. A channel closes only after its buffered messages leave.
-- `RemoteClientTransportAdapter` implements `IClientTransportPort`. On bootstrap it stays off when remote access is off,
+- `RemoteClientTransportAdapter` implements `IClientTransportPort` and is exported to the web module as `IRemoteClientTransportPort` (`useExisting`). On bootstrap it stays off when remote access is off,
   the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors,
   from `RemoteLinkService.resolve()`), and otherwise publishes its link through `RemoteLinkService.publish(link)`, or
   `null` when it stays off, which reaches `WayInService.setRemoteLink`. The `way-in` module works out
