@@ -21,4 +21,4 @@ Sending needs a conversation id and the protocol has no command that sends to a 
 
 ## Header
 
-"New conversation" on `/` navigates to `/` with `homeFocusState()` (`focusComposer` in the router state); `HomePage` focuses the field when `homeFocusRequest` changes.
+"New conversation" on `/` navigates to `/` with `homeFocusState()` (`focusComposer` in the router state); `HomePage` focuses the field when `homeFocusRequest` changes. `homeFocusState(text)` also carries a text (`homeFocusText`) that `HomePage` writes in the composer before focusing it, then replaces the history entry with the state without the text, so a reload keeps what the person wrote since; the first-run wizard uses it for its suggested messages.

@@ -96,10 +96,14 @@
       "title": "Teléfono",
       "description": "Abre ARC desde tu teléfono, desde cualquier lugar."
     },
-    "project": {
-      "title": "Primer proyecto",
-      "description": "Empieza con una plantilla, u omite este paso y habla directamente con el CEO.",
-      "create": "Crear un proyecto"
+    "start": {
+      "title": "Empieza una conversación",
+      "description": "El CEO arma el trabajo del equipo a partir de una petición simple, incluso crear una nueva app. Elige un primer mensaje para empezar, luego edítalo o envíalo tal cual.",
+      "suggestions": {
+        "shoppingList": "Crea una app web de lista de compras",
+        "capabilities": "¿Qué pueden hacer tú y tu equipo?",
+        "landingPage": "Crea una landing page para mi panadería"
+      }
     },
     "step": "Paso {{current}} de {{total}}",
     "skip": "Omitir configuración",

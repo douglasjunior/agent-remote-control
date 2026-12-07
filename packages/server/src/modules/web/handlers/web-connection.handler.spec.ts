@@ -19,8 +19,6 @@ import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
-import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
 import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';
@@ -36,7 +34,6 @@ import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
-import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSpeechService } from '../services/web-speech.service.js';
@@ -131,14 +128,6 @@ describe('WebConnectionHandler', () => {
       previewKit.reloadNotifier,
       new TaskFoldersChangeNotifierService(),
     );
-    const projectNotifier = new StubProjectsChangeNotifierPort();
-    const webProjects = new WebProjectsService(
-      new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), new StubProjectSettingsPort(), new StubProjectSetupPort(), projectNotifier),
-      workspace,
-      harness.registry,
-      projectNotifier,
-    );
-    webProjects.onModuleInit();
     speechSetup = new StubSpeechSetup();
     const webSpeech = new WebSpeechService(speechSetup, new SpeechCatalogService(), speechDevicesOf().devices, settings.runtime, settings.service, harness.registry);
     handler = new WebConnectionHandler(
@@ -177,7 +166,6 @@ describe('WebConnectionHandler', () => {
       remoteLink.web,
       new ListPendingQuestionsUseCase(events, store),
       push.service,
-      webProjects,
       previews,
       new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
       new WebRequirementsService(
@@ -485,16 +473,6 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual([{ type: 'projects.list', projects: ['shop', 'web'] }]);
-    });
-
-    it('should create a project from a template and answer the requester', async () => {
-      connection.receive({ type: 'project.create', requestId: 'r', template: 'web-app', name: 'Shop' });
-      await settle();
-
-      expect(sent()).toEqual([
-        { type: 'projects.list', projects: [] },
-        { type: 'project.result', requestId: 'r', ok: true, project: 'shop' },
-      ]);
     });
 
     it('should answer preview commands, refusing an unknown project', async () => {

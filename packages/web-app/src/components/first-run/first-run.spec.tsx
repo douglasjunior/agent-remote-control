@@ -18,7 +18,7 @@ const emitRequirements = (connection: FakeServerConnection, report: typeof MISSI
   act(() => connection.emitEvent({ type: 'requirements', ...report }));
 
 async function goToStep(user: ReturnType<typeof userEvent.setup>, title: string, from = 'Requirements') {
-  const steps = ['Requirements', 'Agent', 'Phone', 'First project'];
+  const steps = ['Requirements', 'Agent', 'Phone', 'Start a conversation'];
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByRole('heading', { name: from })).toBeInTheDocument();
   for (let index = steps.indexOf(from); index < steps.indexOf(title); index += 1) {
@@ -223,7 +223,7 @@ describe('FirstRun', () => {
 
       await user.click(screen.getByRole('button', { name: 'Next' }));
 
-      expect(screen.getByRole('heading', { name: 'First project' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Start a conversation' })).toBeInTheDocument();
       expect(setRequests(connection)).toHaveLength(1);
     });
 
@@ -231,7 +231,7 @@ describe('FirstRun', () => {
       const { connection, user } = await openPhone();
 
       await user.click(screen.getByRole('button', { name: 'Next' }));
-      expect(screen.getByRole('heading', { name: 'First project' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Start a conversation' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Back' }));
 
       expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
@@ -239,26 +239,45 @@ describe('FirstRun', () => {
     });
   });
 
-  describe('first project', () => {
-    it('should go back a step, and open the New project dialog from the last one', async () => {
+  describe('start a conversation', () => {
+    it('should go back a step and suggest first messages on the last one', async () => {
       const { connection, user } = openFirstRun();
       emitStatus(connection, ['claude', 'unauthenticated']);
-      const last = await goToStep(user, 'First project');
+      const last = await goToStep(user, 'Start a conversation');
+      expect(last.getAllByRole('button', { name: /./ }).map(button => button.textContent)).toEqual(expect.arrayContaining([
+        'Create a shopping list web app',
+        'Create a landing page for my bakery',
+        'What can you and your team do?',
+      ]));
+
       await user.click(last.getByRole('button', { name: 'Back' }));
+
       expect(screen.getByRole('heading', { name: 'Phone' })).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+    });
 
-      await user.click(screen.getByRole('button', { name: 'Create a project' }));
+    it('should dismiss the wizard and write the chosen message in the focused home composer without sending it', async () => {
+      const { connection, user } = openFirstRun();
+      emitStatus(connection, ['claude', 'unauthenticated']);
+      const last = await goToStep(user, 'Start a conversation');
 
-      expect(await screen.findByRole('heading', { name: 'New project' })).toBeInTheDocument();
-      expect(screen.queryByText('Step 4 of 4')).not.toBeInTheDocument();
+      await user.click(last.getByRole('button', { name: 'Create a shopping list web app' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(localStorage.getItem('arc.firstRunDismissed')).toBe('true');
+      const composer = screen.getByLabelText('Message');
+      expect(composer).toHaveValue('Create a shopping list web app');
+      expect(composer).toHaveFocus();
+      expect(sentOfType(connection, 'message.send')).toEqual([]);
+
+      await user.type(composer, ' with prices');
+
+      expect(composer).toHaveValue('Create a shopping list web app with prices');
     });
 
     it('should finish with Done', async () => {
       const { connection, user } = openFirstRun();
       emitStatus(connection, ['claude', 'unauthenticated']);
-      await goToStep(user, 'First project');
+      await goToStep(user, 'Start a conversation');
 
       await user.click(screen.getByRole('button', { name: 'Done' }));
 

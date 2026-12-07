@@ -119,11 +119,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agents.list'), agents: z.array(agentOptionSchema) }),
   /** The project folders of the workspace, the values an artifact's project takes. */
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
-  /** Answers the requester of `project.create`; `setupError` is the end of the output of the setup command when it failed and the project exists anyway. */
-  z.discriminatedUnion('ok', [
-    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(true), project: z.string(), setupError: z.string().optional() }),
-    z.object({ type: z.literal('project.result'), requestId: z.string(), ok: z.literal(false), error: z.string(), ...codedFieldsShape }),
-  ]),
   /**
    * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
    * change. `task` is set for the folder of a task. `configured` tells whether the project has recorded the command this

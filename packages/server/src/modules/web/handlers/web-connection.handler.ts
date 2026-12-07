@@ -18,7 +18,6 @@ import { WebConversationEventsService } from '../services/web-conversation-event
 import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
-import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebPushService } from '../services/web-push.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
@@ -75,7 +74,6 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'squads.apply',
   'push.subscribe',
   'push.unsubscribe',
-  'project.create',
   'preview.retry',
   'preview.rebuild',
 ]);
@@ -121,7 +119,6 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly remoteLinks: WebRemoteLinkService,
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
     private readonly push: WebPushService,
-    private readonly projects: WebProjectsService,
     private readonly previews: WebPreviewService,
     private readonly agentAvailability: WebAgentAvailabilityService,
     private readonly requirements: WebRequirementsService,
@@ -227,8 +224,6 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'projects.list':
         connection.send({ type: 'projects.list', projects: [...await this.workspace.listProjectFolders()] });
         return;
-      case 'project.create':
-        return this.projects.create(connection, command);
       case 'preview.open':
       case 'preview.retry':
       case 'preview.rebuild':

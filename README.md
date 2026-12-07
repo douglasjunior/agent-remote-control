@@ -88,7 +88,7 @@ The first launch asks **where to keep your projects** (the folder ARC creates re
 1. **Git check.** ARC verifies that `git` is installed.
 2. **Agents.** It lists the agent CLIs it found, links to the install page of the missing ones and signs you in to one.
 3. **Remote access** (optional). Turn it on to get the QR code that pairs your phone.
-4. **New project.** Create your first project, or skip it and ask the CEO to clone an existing one.
+4. **Start a conversation.** Pick a suggested first message for the CEO, such as creating a new app, or skip it and write your own.
 
 You can skip the wizard; the choice is remembered, and Settings has the same options whenever you need them.
 
@@ -98,7 +98,7 @@ You can skip the wizard; the choice is remembered, and Settings has the same opt
 - **The team.** The **CEO** is the one you talk to: it turns your request into tasks and delegates each to the right agent, in parallel when it can. The **Product Owner** writes the requirements, the **UX/UI Designer** the design (with a working prototype), the **Tech Lead** the technical solution, the **Developer** the code and tests, **Git Ops** the pull request, the **Code Reviewer** reviews it and **QA** tests it like a real user. An **IT Support** agent, only if you agree, sets up your machine. [Meet the team](docs/ARCHITECTURE.md#meet-the-team) has the details.
 - **The board.** Every conversation keeps features and tasks as a tree or a kanban. Agents read and write their own tasks; you can create tasks yourself and send a simple one straight to development.
 - **Questions.** An agent that needs a decision asks you in the chat. An unanswered question expires after five minutes and the recommended answer is assumed.
-- **Projects and preview.** **New project** creates a repository from a template (a React web app today). The monitor icon in the header opens a live preview beside the chat, with reload and open in a new tab.
+- **Projects and preview.** Ask the CEO to create a project and it makes a repository from a template (a React web app today). The monitor icon in the header opens a live preview beside the chat, with reload and open in a new tab.
 - **Squads.** In a conversation's **Settings**, pick the agent, model and effort of each role. **Save as squad** keeps the choices, **Apply squad** reuses them, and one squad can be the default for new conversations.
 - **Steer or stop.** Send a follow-up while an agent works, or cancel the turn.
 - **Skills.** Agents read short guides called skills when a task calls for them. The book icon in the header lists them. Ask the CEO to create one, for example "a skill that teaches QA how to test our Electron app".

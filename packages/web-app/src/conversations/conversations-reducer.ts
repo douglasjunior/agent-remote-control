@@ -196,7 +196,6 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'requirements.install':
     case 'speech.status':
     case 'projects.list':
-    case 'project.result':
     case 'preview.state':
     case 'preview.commands':
     case 'preview.refused':

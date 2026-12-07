@@ -60,24 +60,6 @@
     "closed": "A conexão da prévia foi encerrada.",
     "failed": "A prévia falhou."
   },
-  "newProject": {
-    "button": "Novo projeto",
-    "title": "Novo projeto",
-    "description": "Comece a partir de um modelo. O projeto aparece no seu workspace como qualquer outro.",
-    "template": "Modelo",
-    "templates": {
-      "webApp": {
-        "label": "App web",
-        "description": "Um site React com páginas, rotas, Tailwind CSS e componentes prontos. Ele instala as próprias dependências, então leva cerca de um minuto."
-      }
-    },
-    "name": "Nome",
-    "namePlaceholder": "Minha loja",
-    "creating": "Criando…",
-    "create": "Criar projeto",
-    "ready": "O projeto \"{{project}}\" está pronto",
-    "setupFailed": "O projeto \"{{project}}\" foi criado, mas a instalação das dependências falhou"
-  },
   "push": {
     "unsupported": "Este navegador não consegue mostrar notificações push. No iPhone ou iPad, adicione o app à Tela de Início e abra-o por lá.",
     "blocked": "O navegador bloqueia notificações para este site. Permita-as nas configurações do site e tente de novo.",

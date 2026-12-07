@@ -60,24 +60,6 @@
     "closed": "The preview connection closed.",
     "failed": "The preview failed."
   },
-  "newProject": {
-    "button": "New project",
-    "title": "New project",
-    "description": "Start from a template. The project appears in your workspace like any other.",
-    "template": "Template",
-    "templates": {
-      "webApp": {
-        "label": "Web app",
-        "description": "A React site with pages, routes, Tailwind CSS and ready-made components. It installs its dependencies, so it takes a minute."
-      }
-    },
-    "name": "Name",
-    "namePlaceholder": "My shop",
-    "creating": "Creating…",
-    "create": "Create project",
-    "ready": "Project \"{{project}}\" is ready",
-    "setupFailed": "Project \"{{project}}\" was created, but installing its dependencies failed"
-  },
   "push": {
     "unsupported": "This browser cannot show push notifications. On an iPhone or iPad, add the app to the Home Screen and open it from there.",
     "blocked": "The browser blocks notifications for this site. Allow them in the site settings, then try again.",

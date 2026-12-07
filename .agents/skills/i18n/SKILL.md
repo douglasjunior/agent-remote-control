@@ -140,7 +140,7 @@ the `pt` and `es` files are typed as the English shape, so a missing key fails t
   `turn`, `setup`, `login`, `quota`, `failed`), which the desktop main process turns into its own text. The `title` and
   `body` it also carries are the English text for a kind the app does not know.
 - Prose the server writes for the person to read carries a `code` and `params` next to its English text: the `error`
-  of `artifact.result`, `project.result`, `skill.result`, `settings.result`, `settings.discord.test.result` and
+  of `artifact.result`, `skill.result`, `settings.result`, `settings.discord.test.result` and
   `push.result`, the `reason` of `upload.failed`, `preview.refused`, the failed `agent-auth` login and a failed speech
   setup, the `error` of a failed `preview.state` and of `requirements.install`, the `hint` of `requirements`, the `message` of `error` and
   `question.rejected` events, the `errorMessage` of entries (`errorCode`, `errorParams`), the `text` of notices and the

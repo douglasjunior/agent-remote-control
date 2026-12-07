@@ -3,7 +3,7 @@ name: projects
 description: >
   Projects created from a template: the projects module (CreateProjectFromTemplateUseCase, the templates under
   packages/server/templates, git init with a first commit, the project settings store with the setup and dev commands that
-  the preview and the task folders read) and the project.create command with its web dialog. Use when adding a template,
+  the preview and the task folders read), created when the CEO asks for it with its `project_create` tool. Use when adding a template,
   changing how a project is created, or reading the setup or dev command of a project.
 ---
 
@@ -12,7 +12,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever a rule described here changes: the templates, the creation steps, the project settings or the
-> `project.create` contract. A refactor that keeps the described behaviour leaves it alone.
+> `projects.list` broadcast. A refactor that keeps the described behaviour leaves it alone.
 
 `packages/server/src/modules/projects/` makes project folders in `WORKSPACE_DIR` from the templates in
 `packages/server/templates/<folder>`. A project is a direct subfolder of the workspace, the name every other module
@@ -66,8 +66,5 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 
 ## Web channel and web app
 
-- `project.create { requestId, template, name }` (`WebProjectsService`) answers the requester with
-  `project.result { requestId, ok, project | error, setupError? }`. `WebProjectsService` broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification. The command is logged by type.
-- `NewProjectDialog` (`components/projects/`), opened by the "New project" button of the home screen, picks the template
-  (radio buttons) and takes the name, shows "Creating…" until the result, keeps the reason under the name when refused,
-  and toasts the outcome (a warning with the setup output when `setupError` is set).
+- The person asks the CEO for a project (for example "create a web app") and the CEO creates it from a template with its `project_create` tool; the first-run wizard suggests that request.
+- `WebProjectsService` broadcasts `projects.list` to every connection on every `IProjectsChangeNotifierPort` notification.

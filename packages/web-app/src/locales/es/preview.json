@@ -60,24 +60,6 @@
     "closed": "Se cerró la conexión de la vista previa.",
     "failed": "La vista previa falló."
   },
-  "newProject": {
-    "button": "Nuevo proyecto",
-    "title": "Nuevo proyecto",
-    "description": "Empieza desde una plantilla. El proyecto aparece en tu espacio de trabajo como cualquier otro.",
-    "template": "Plantilla",
-    "templates": {
-      "webApp": {
-        "label": "App web",
-        "description": "Un sitio React con páginas, rutas, Tailwind CSS y componentes listos. Instala sus dependencias, así que tarda un minuto."
-      }
-    },
-    "name": "Nombre",
-    "namePlaceholder": "Mi tienda",
-    "creating": "Creando…",
-    "create": "Crear proyecto",
-    "ready": "El proyecto \"{{project}}\" está listo",
-    "setupFailed": "El proyecto \"{{project}}\" se creó, pero falló la instalación de sus dependencias"
-  },
   "push": {
     "unsupported": "Este navegador no puede mostrar notificaciones push. En un iPhone o iPad, añade la app a la pantalla de inicio y ábrela desde allí.",
     "blocked": "El navegador bloquea las notificaciones de este sitio. Permítelas en los ajustes del sitio y vuelve a intentarlo.",

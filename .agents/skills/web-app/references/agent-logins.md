@@ -48,13 +48,13 @@ row, with no instructions.
 
 `FirstRun` (`components/first-run/`, rendered by `AppLayout`) is a wizard dialog that opens once, when the first
 `auth.status` has no `authenticated` agent and `localStorage` `arc.firstRunDismissed` is not `true`. It stays open when an
-agent signs in meanwhile. "Skip setup", "Done", the close button and "Create a project" set the flag.
+agent signs in meanwhile. "Skip setup", "Done", the close button and a suggestion of the last step set the flag.
 
 | Step | Content |
 |---|---|
 | 1 Requirements | `useRequirements`: `requirements.get` when the step shows, git as OK or missing with the server's `hint`, "Install the Command Line Tools" when the report lists `xcode-clt` (`requirements.install`, then "Finish the installer window…"), "Check again" (`refresh`) |
 | 2 Agent | `AgentAvailability`, the same rows as Settings › Agents (install state, instructions, "Check again", sign-in) |
 | 3 Phone | `PhoneStep`: `RemoteAccessForm` always (the "Remote access" switch, the choice between "ARC's public server", recommended and selected while no other address is saved, and "My own server" with its address field, and the trust note with a "Learn more" link; the share dialog and Settings › Network use the same form), and `RemotePairing` below it while a remote link exists. The switch saves at once (`settings.set` with `REMOTE_ENABLED` and `REMOTE_URL`; off saves only `REMOTE_ENABLED`), so Next and Back only move between steps. While on, picking the public server saves it, and a typed address saves when the field loses focus or on Enter. An address that does not check keeps the switch off and shows the error under the field; a server refusal shows its message. The form shows what the server saved; only a choice or address being edited differs from it, and a typed address not yet saved while on reads "Not saved yet". A successful save clears the edit, so the form follows the saved values again (`useSaveSettings` does the request correlation). |
-| 4 First project | "Create a project" closes the wizard and opens `NewProjectDialog` |
+| 4 Start a conversation | `StartStep`: three suggested first messages (what the CEO can do, including creating a new app). Choosing one closes the wizard and navigates to `/` with `homeFocusState(text)`, so the home composer holds the text, focused and not sent |
 
 `renderApp(path, { firstRun: true })` leaves the wizard enabled; specs otherwise start with it dismissed.

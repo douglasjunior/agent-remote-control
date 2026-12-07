@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import { useStoredFlag } from '../../lib/use-stored-flag.js';
 import { useAgentAuth } from '../auth/agent-auth-provider.js';
-import { NewProjectDialog } from '../projects/new-project-dialog.js';
+import { HOME_PATH, homeFocusState } from '../home/home-paths.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { AgentStep } from './agent-step.js';
 import { PhoneStep } from './phone-step.js';
 import { RequirementsStep } from './requirements-step.js';
+import { StartStep } from './start-step.js';
 
 
 const PHONE_STEP = 2;
@@ -30,53 +32,43 @@ function FirstRunWizard({ signedIn }: { readonly signedIn: boolean }) {
   const [dismissed, setDismissed] = useStoredFlag('arc.firstRunDismissed', false);
   const [open, setOpen] = useState(!dismissed && !signedIn);
   const [step, setStep] = useState(0);
-  const [projectOpen, setProjectOpen] = useState(false);
+  const navigate = useNavigate();
 
   const close = () => {
     setOpen(false);
     setDismissed(true);
   };
+  const startWith = (text: string) => {
+    close();
+    void navigate(HOME_PATH, { state: homeFocusState(text) });
+  };
   const steps = [
     { title: t('firstRun.requirements.title'), description: t('firstRun.requirements.description') },
     { title: t('firstRun.agent.title'), description: t('firstRun.agent.description') },
     { title: t('firstRun.phone.title'), description: t('firstRun.phone.description') },
-    { title: t('firstRun.project.title'), description: t('firstRun.project.description') },
+    { title: t('firstRun.start.title'), description: t('firstRun.start.description') },
   ];
   const { title, description } = steps[step]!;
   const last = step === steps.length - 1;
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={close}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <p className="text-xs font-medium text-muted-foreground">{t('firstRun.step', { current: step + 1, total: steps.length })}</p>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          {step === 0 && <RequirementsStep />}
-          {step === 1 && <AgentStep />}
-          {step === PHONE_STEP && <PhoneStep />}
-          {last && (
-            <Button
-              type="button"
-              className="self-start"
-              onClick={() => {
-                close();
-                setProjectOpen(true);
-              }}
-            >
-              {t('firstRun.project.create')}
-            </Button>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={close}>{last ? t('actions.done', { ns: 'common' }) : t('firstRun.skip')}</Button>
-            {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
-            {!last && <Button type="button" onClick={() => setStep(step + 1)}>{t('firstRun.next')}</Button>}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <NewProjectDialog open={projectOpen} onOpenChange={setProjectOpen} />
-    </>
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <p className="text-xs font-medium text-muted-foreground">{t('firstRun.step', { current: step + 1, total: steps.length })}</p>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {step === 0 && <RequirementsStep />}
+        {step === 1 && <AgentStep />}
+        {step === PHONE_STEP && <PhoneStep />}
+        {last && <StartStep onChoose={startWith} />}
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={close}>{last ? t('actions.done', { ns: 'common' }) : t('firstRun.skip')}</Button>
+          {step > 0 && <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>{t('actions.back', { ns: 'common' })}</Button>}
+          {!last && <Button type="button" onClick={() => setStep(step + 1)}>{t('firstRun.next')}</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

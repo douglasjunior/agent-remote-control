@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { AgentMark } from '../components/agent/agent-mark.js';
 import { useAppOutlet } from '../components/app-outlet-context.js';
-import { homeFocusRequest } from '../components/home/home-paths.js';
+import { homeFocusRequest, homeFocusText, type HomeFocusState } from '../components/home/home-paths.js';
 import { RecentConversations } from '../components/home/recent-conversations.js';
 import { CUSTOM_SQUAD, resolveSquad } from '../components/home/squad-choice.js';
 import { SquadPicker } from '../components/home/squad-picker.js';
-import { NewProjectButton } from '../components/projects/new-project-button.js';
 import { PromptInput } from '../components/prompt-input/prompt-input.js';
 import { usePromptInput } from '../components/prompt-input/use-prompt-input.js';
 import { useSquads } from '../components/squads/use-squads.js';
@@ -82,13 +81,21 @@ export function HomePage() {
   }, [attached, abandonDraft]);
   useEffect(() => abandonDraft, [abandonDraft]);
   const focusRequest = homeFocusRequest(location.state);
-  const { focus } = input;
+  const focusText = homeFocusText(location.state);
+  const { focus, setText } = input;
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (focusRequest !== null) {
-      focus();
+    if (focusRequest === null) {
+      return;
     }
-  }, [focusRequest, focus]);
+    if (focusText !== null) {
+      setText(focusText);
+      // The text is handed over once, so a reload of this entry keeps what the person wrote since.
+      void navigate(location.pathname, { replace: true, state: { focusComposer: focusRequest } satisfies HomeFocusState });
+    }
+    focus();
+  }, [focusRequest, focusText, focus, setText, navigate, location.pathname]);
 
 
   return (
@@ -109,10 +116,7 @@ export function HomePage() {
               fieldClassName="min-h-16"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {squads !== null && squads.length > 0 && <SquadPicker squads={squads} value={squadId} onChange={setChoice} />}
-            <NewProjectButton />
-          </div>
+          {squads !== null && squads.length > 0 && <SquadPicker squads={squads} value={squadId} onChange={setChoice} />}
         </div>
         <RecentConversations onSeeAll={conversationListVisible ? undefined : showConversations} />
       </div>

@@ -14,7 +14,6 @@ import {
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
 import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
-import { projectNameInputSchema, projectTemplateIdSchema } from './project.js';
 import { pushSubscriptionSchema } from './push.js';
 import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -73,8 +72,6 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('files.close'), requestId: z.string() }),
   z.object({ type: z.literal('agents.list') }),
   z.object({ type: z.literal('projects.list') }),
-  /** Creates a project folder in the workspace from a template; the answer is a `project.result`, and a `projects.list` goes to every connection. */
-  z.object({ type: z.literal('project.create'), requestId: z.string(), template: projectTemplateIdSchema, name: projectNameInputSchema }),
   /**
    * Opens the preview of the project folder, or of the folder of `task` when given, in `mode` (`dev` when left out):
    * the server answers with its state and starts it unless it is running, starting or failed. A project that has
