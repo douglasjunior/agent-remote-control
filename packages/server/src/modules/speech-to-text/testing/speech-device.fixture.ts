@@ -1,9 +1,9 @@
-import type { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import type { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import type { ISpeechFilesPort } from '../ports/speech-files.port.js';
 import type { SpeechCatalogService } from '../services/speech-catalog.service.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';

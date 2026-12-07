@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 import { availableParallelism } from 'node:os';
 
-import type { IProcessRunnerPort, ProcessRunResult } from '../../agent/ports/process-runner.port.js';
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
+import type { IProcessRunnerPort, ProcessRunResult } from '../../child-processes/ports/process-runner.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
 import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';

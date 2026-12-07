@@ -2,10 +2,10 @@ import { type SpeechCuda, type SpeechDevice, speechDeviceSchema } from '@agent-r
 import { Inject, Injectable } from '@nestjs/common';
 import { release } from 'node:os';
 
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
-import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { DataDirectoryService } from '../../paths/services/data-directory.service.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { ILockedFilesPort, type LockedFile } from '../../storage/ports/locked-files.port.js';
 import { ISpeechFilesPort } from '../ports/speech-files.port.js';
 

@@ -2,11 +2,11 @@ import type { SettingKey } from '@agent-remote-control/protocol/settings';
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
 import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';
 import { StubSpeechDownloader } from '../testing/stub-speech-downloader.js';

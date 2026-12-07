@@ -5,20 +5,14 @@ import {
   constants,
   existsSync,
   openSync,
-  readdirSync,
   readFileSync,
   readSync,
   statSync,
-  watch,
 } from 'node:fs';
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
-import type {
-  IFileSystemPort,
-  WriteOptions,
-} from '../ports/file-system.port.js';
+import type { IFileSystemPort } from '../ports/file-system.port.js';
 
 
 @Injectable()
@@ -48,18 +42,6 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
     return null;
   }
 
-  isReadableDirectory(path: string): boolean {
-    try {
-      accessSync(path, constants.R_OK);
-      return statSync(path).isDirectory();
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        this.logger.debug(`is_readable_directory_failed: ${path}`);
-      }
-      return false;
-    }
-  }
-
   isReadableFile(path: string): boolean {
     try {
       accessSync(path, constants.R_OK);
@@ -69,48 +51,6 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
         this.logger.debug(`is_readable_file_failed: ${path}`);
       }
       return false;
-    }
-  }
-
-  readDirectoryNames(path: string): readonly string[] {
-    try {
-      return readdirSync(path);
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        this.logger.debug(`read_directory_names_failed: ${path}`);
-      }
-      return [];
-    }
-  }
-
-  async readJson<T>(filePath: string): Promise<T | null> {
-    try {
-      const raw = await readFile(filePath, 'utf-8');
-      return JSON.parse(raw) as T;
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        this.logger.debug(`read_json_failed: ${filePath}`);
-      }
-      return null;
-    }
-  }
-
-  async writeJson(
-    filePath: string,
-    data: unknown,
-    options?: WriteOptions,
-  ): Promise<void> {
-    await mkdir(
-      dirname(filePath),
-      options?.dirMode
-        ? { recursive: true, mode: options.dirMode }
-        : { recursive: true },
-    );
-    const content = JSON.stringify(data, null, 2);
-    if (options?.mode) {
-      await writeFile(filePath, content, { mode: options.mode });
-    } else {
-      await writeFile(filePath, content);
     }
   }
 
@@ -153,13 +93,9 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
     }
   }
 
-  async writeText(filePath: string, content: string): Promise<void> {
+  async writeExecutable(filePath: string, content: string): Promise<void> {
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, content);
-  }
-
-  async writeExecutable(filePath: string, content: string): Promise<void> {
-    await this.writeText(filePath, content);
     await chmod(filePath, 0o755);
   }
 
@@ -169,40 +105,6 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
 
   joinPath(...segments: string[]): string {
     return join(...segments);
-  }
-
-  resolvePath(path: string): string {
-    return resolve(path);
-  }
-
-  resolveUserConfigDir(appName: string): string {
-    return join(homedir(), '.config', appName);
-  }
-
-  watchDirectory(
-    dirPath: string,
-    onChange: (filename: string | null) => void,
-  ): () => void {
-    try {
-      const watcher = watch(
-        dirPath,
-        { persistent: false },
-        (_event, filename) => {
-          onChange(filename == null ? null : filename.toString());
-        },
-      );
-      watcher.on('error', () => {
-        this.logger.debug(`watch_directory_failed: ${dirPath}`);
-      });
-      return () => {
-        watcher.close();
-      };
-    } catch (error) {
-      if (!this.isNotFoundError(error)) {
-        this.logger.debug(`watch_directory_failed: ${dirPath}`);
-      }
-      return () => undefined;
-    }
   }
 
   private isNotFoundError(error: unknown): boolean {

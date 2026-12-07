@@ -4,6 +4,8 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { delimiter } from 'node:path';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import {
   AGENT_AUTH_PROVIDERS,
   type AgentAuthProvider,
@@ -20,8 +22,6 @@ import type {
 import { IAgentAuthPort } from '../ports/agent-auth.port.js';
 import { IAgentPortFactory } from '../ports/agent-port-factory.port.js';
 import { AgentAuthRequiredError, type IAgentPort } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 import { AgentAuthConfigService } from '../services/agent-auth-config.service.js';
 import { LoginOutputParser } from '../utils/login-output-parser.util.js';
 

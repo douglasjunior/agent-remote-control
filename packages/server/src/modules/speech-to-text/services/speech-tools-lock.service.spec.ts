@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
 

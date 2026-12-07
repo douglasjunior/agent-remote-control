@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { extname } from 'node:path';
 
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
 import { ISpeechToTextPort } from '../../speech-to-text/ports/speech-to-text.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import type { AudioTranscript, AudioTranscriptionResult } from '../models/audio-transcription.model.js';
 import type { TurnAttachment } from '../models/turn-attachment.model.js';
 

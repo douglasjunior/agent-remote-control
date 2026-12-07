@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
+import type { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import type { IProcessRunnerPort } from '../ports/process-runner.port.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
 
 import { AcpAgentPortFactoryAdapter } from './acp-agent-port-factory.adapter.js';
 import { AntigravityAdapter } from './antigravity.adapter.js';

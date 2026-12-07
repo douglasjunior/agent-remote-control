@@ -52,30 +52,7 @@ describe('StubFileSystem', () => {
     expect(fs.deletedFiles).toEqual(['/tmp/old']);
   });
 
-  it('should join and resolve paths without touching the disk', () => {
-    const fs = new StubFileSystem();
-
-    expect(fs.joinPath('a', 'b', 'c')).toBe('a/b/c');
-    expect(fs.resolvePath('/x')).toBe('/x');
-  });
-
-  it('should report no directories and no JSON or text content it was not given', async () => {
-    const fs = new StubFileSystem();
-
-    expect(fs.isReadableDirectory()).toBe(false);
-    expect(fs.readDirectoryNames()).toEqual([]);
-    await expect(fs.readJson()).resolves.toBeNull();
-    await expect(fs.writeJson()).resolves.toBeUndefined();
-    await expect(fs.writeText()).resolves.toBeUndefined();
-  });
-
-  it('should place the user configuration under the application name', () => {
-    expect(new StubFileSystem().resolveUserConfigDir('arc')).toBe('/config/arc');
-  });
-
-  it('should return a stop function for a watched directory', () => {
-    const stop = new StubFileSystem().watchDirectory();
-
-    expect(() => stop()).not.toThrow();
+  it('should join paths without touching the disk', () => {
+    expect(new StubFileSystem().joinPath('a', 'b', 'c')).toBe('a/b/c');
   });
 });

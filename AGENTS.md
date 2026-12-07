@@ -28,7 +28,7 @@ agent-remote-control/
 │       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the resolution of the agent CLIs on the machine (IAgentCliResolverPort) and their availability list
 │       │   │   ├── agent-definitions/      # Agent catalog (CEO, GIT_OPS, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, DEVELOPER, CODE_REVIEWER, QA, IT_SUPPORT), their access to the board, prompts, skills and registry
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
-│       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for), the one way to start a child with its platform policy (IChildSpawnerPort) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
+│       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for), the one way to start a child with its platform policy (IChildSpawnerPort), the runner the other modules start their commands with (IProcessRunnerPort) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the contract of the legacy JSON importers
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
 │       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, restart, notify, shutdown
@@ -43,7 +43,7 @@ agent-remote-control/
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
 │       │   │   ├── speech-to-text/         # Voice message transcription (ISpeechToTextPort, whisper.cpp adapter) and its setup: ISpeechSetupPort, the downloads and their checksums, binary resolution, install-speech.ts
-│       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files
+│       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files, and the file system (IFileSystemPort) for the files that are only read, written once or deleted and for PATH lookups
 │       │   │   ├── way-in/                 # How to reach the web app (local, LAN and remote links with the access token), announced to the terminal banner (ITerminalPort, never the logs) or to the supervising app
 │       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │

@@ -61,36 +61,4 @@ export class StubFileSystem implements IFileSystemPort {
   joinPath(...segments: string[]): string {
     return segments.join('/');
   }
-
-  isReadableDirectory(): boolean {
-    return false;
-  }
-
-  readDirectoryNames(): readonly string[] {
-    return [];
-  }
-
-  async readJson<T>(): Promise<T | null> {
-    return null;
-  }
-
-  async writeJson(): Promise<void> {
-    return undefined;
-  }
-
-  async writeText(): Promise<void> {
-    return undefined;
-  }
-
-  resolvePath(path: string): string {
-    return path;
-  }
-
-  resolveUserConfigDir(appName: string): string {
-    return `/config/${appName}`;
-  }
-
-  watchDirectory(): () => void {
-    return () => undefined;
-  }
 }

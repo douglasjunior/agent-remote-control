@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 
-import { IChildSpawnerPort } from '../../child-processes/ports/child-spawner.port.js';
+import { IChildSpawnerPort } from '../ports/child-spawner.port.js';
 import type {
   IProcessRunnerPort,
   ProcessRunResult,

@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 import { delimiter } from 'node:path';
 
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { StubAgentPort } from '../../orchestrator/testing/stub-agent.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import type { AgentLoginEvent } from '../models/agent-auth.model.js';
 import { AgentAuthRequiredError } from '../ports/agent.port.js';
 import { AgentAuthConfigService } from '../services/agent-auth-config.service.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../testing/stub-process-runner.port.js';
 
 import { CliAgentAuthAdapter } from './cli-agent-auth.adapter.js';
 

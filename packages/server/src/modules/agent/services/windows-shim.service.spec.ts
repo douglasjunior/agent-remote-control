@@ -1,4 +1,4 @@
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 
 import { WindowsShimService } from './windows-shim.service.js';
 

@@ -3,10 +3,10 @@ import type { ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 import {
   AbstractAcpAdapter,

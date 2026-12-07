@@ -1,7 +1,7 @@
 import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 
 import { SpeechCatalogService } from './speech-catalog.service.js';

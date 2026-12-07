@@ -2,8 +2,8 @@ import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 
 
-/** Stands in for a login CLI: specs print output with `print`, end it with `exit` and read what was written to stdin. */
-export class FakeLoginProcess extends EventEmitter {
+/** A process started through `StubProcessRunner`: specs print output with `print`, end it with `exit` and read what was written to stdin. */
+export class FakeRunnerProcess extends EventEmitter {
   readonly stdout = new EventEmitter();
   readonly stderr = new EventEmitter();
   readonly written: string[] = [];

@@ -2,7 +2,7 @@ import type { RequirementsReport } from '@agent-remote-control/protocol/requirem
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IUserPathPort } from '../../paths/ports/user-path.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { RequirementCatalogService } from '../services/requirement-catalog.service.js';
 
 

@@ -1,5 +1,5 @@
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 
 import { CheckRequirementsUseCase } from './check-requirements.use-case.js';

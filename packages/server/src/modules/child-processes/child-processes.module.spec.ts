@@ -4,10 +4,12 @@ import { spawn } from 'node:child_process';
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
 
+import { ManagedProcessRunnerAdapter } from './adapters/managed-process-runner.adapter.js';
 import { ChildProcessesModule } from './child-processes.module.js';
 import { IChildEnvironmentPort } from './ports/child-environment.port.js';
 import { IChildProcessRegistryPort } from './ports/child-process-registry.port.js';
 import { IChildSpawnerPort } from './ports/child-spawner.port.js';
+import { IProcessRunnerPort } from './ports/process-runner.port.js';
 import { ChildEnvironmentService } from './services/child-environment.service.js';
 import { ChildProcessRegistryService } from './services/child-process-registry.service.js';
 import { ChildSpawnerService } from './services/child-spawner.service.js';
@@ -39,12 +41,13 @@ const PARENT_WITH_STUBBORN_GRANDCHILD = PARENT.replace(
 describe('ChildProcessesModule', () => {
   useTemporaryDataDir();
 
-  it('should provide the environment builder, the registry and the spawner', async () => {
+  it('should provide the environment builder, the registry, the spawner and the process runner', async () => {
     const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
 
     expect(module.get(IChildEnvironmentPort)).toBeInstanceOf(ChildEnvironmentService);
     expect(module.get(IChildProcessRegistryPort)).toBeInstanceOf(ChildProcessRegistryService);
     expect(module.get(IChildSpawnerPort)).toBeInstanceOf(ChildSpawnerService);
+    expect(module.get(IProcessRunnerPort)).toBeInstanceOf(ManagedProcessRunnerAdapter);
     await module.close();
   });
 

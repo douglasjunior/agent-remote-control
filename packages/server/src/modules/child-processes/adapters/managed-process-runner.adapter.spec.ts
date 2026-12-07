@@ -1,6 +1,6 @@
 import type { StdioOptions } from 'node:child_process';
 
-import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawner.js';
+import { StubChildSpawner } from '../testing/stub-child-spawner.js';
 
 import { ManagedProcessRunnerAdapter } from './managed-process-runner.adapter.js';
 

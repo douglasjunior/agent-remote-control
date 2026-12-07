@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 
-import { StubProcessRunner } from '../testing/stub-process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 
 import { InstallRequirementUseCase } from './install-requirement.use-case.js';

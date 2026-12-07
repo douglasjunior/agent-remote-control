@@ -1,11 +1,12 @@
 ---
 name: storage
 description: >
-  File locking and locked JSON persistence in DATA_DIR: the storage module, IFileLockPort (lockfile with owner host
+  File access and locked JSON persistence in DATA_DIR: the storage module, IFileLockPort (lockfile with owner host
   and pid, orphan and stale takeover, in-process FIFO queue, typed timeout), ILockedFilesPort (cached reads, read-change-write
-  under the lock, atomic temporary-file writes), lost updates between concurrent writers, and how every store and its
-  port apply changes atomically. Use when a file is read, changed and written back, when adding or changing a store, or
-  when a write races another.
+  under the lock, atomic temporary-file writes), IFileSystemPort (PATH lookup, reads, executable shims, deletes), lost
+  updates between concurrent writers, and how every store and its port apply changes atomically. Use when a file is
+  read, changed and written back, when adding or changing a store, when looking up a binary on the PATH, or when a
+  write races another.
 ---
 
 # Storage
@@ -17,8 +18,8 @@ description: >
 > it alone.
 
 `packages/server/src/modules/storage/` owns the only mechanism that writes data files. `StorageModule` binds and
-exports `IFileLockPort` (`NodeFileLockAdapter`) and `ILockedFilesPort` (`NodeLockedFilesAdapter`); every module that
-persists data imports it. Nest keeps one instance of each, so every store of the process shares one lock queue.
+exports `IFileLockPort` (`NodeFileLockAdapter`), `ILockedFilesPort` (`NodeLockedFilesAdapter`) and `IFileSystemPort`
+(`NodeFileSystemAdapter`); every module that persists data or touches a file imports it. Nest keeps one instance of each, so every store of the process shares one lock queue.
 
 ## Rules
 
@@ -95,7 +96,21 @@ each conversation and the settings saved from the web live in the SQLite databas
 module read their JSON files once, each under the lock its store wrote it with, through these ports.
 
 Files written once under a unique name (downloaded attachments, uploads), the append-only log files and the executable
-shims written through the agent module's `IFileSystemPort` are never read back and changed, so they stay outside.
+shims written through `IFileSystemPort` are never read back and changed, so they stay outside.
+
+## `IFileSystemPort`
+
+The files that are only read, written once or deleted, for the modules that are not stores:
+
+- `isInPath(binary)` and `resolveInPath(binary)`: the first `PATH` folder holding `binary` (each `PATHEXT` extension on
+  Windows), or `null`.
+- `isReadableFile(path)`, `readText(path)` and `readTextSync(path)` (for the CLI resolution, which cannot wait), and
+  `readFileStart(path, bytes)`: `false`, `null` or no bytes when the file cannot be read; a missing file is not logged,
+  any other failure is logged at debug level.
+- `writeExecutable(path, content)` creates the folders and writes the file with mode `0o755`; `deleteFile(path)`
+  removes it, a missing file included. `joinPath(...segments)`.
+
+A file that is read, changed and written back never goes through it.
 
 ## Testing
 
@@ -103,6 +118,9 @@ shims written through the agent module's `IFileSystemPort` are never read back a
   `failNext`.
 - `testing/in-memory-locked-files.fake.ts`: `InMemoryLockedFilesFake` keeps each file as text in `contents`, running
   the codecs of the store, one update per path at a time; `failNextUpdate` rejects the next one.
+- `testing/stub-file-system.port.ts`: `StubFileSystem` holds the `PATH` binaries (`addBinary`), `readableFiles` or an
+  `isReadable` predicate, the `text`, `texts` and `fileStarts` it reads, and records `reads`, `executables` and
+  `deletedFiles`.
 - `testing/node-locked-files.ts`: `createNodeLockedFiles(lock?)` gives the real adapter over the disk for store specs;
   each call stands for one process, sharing no queue with another. `createNodeFileLock()` gives the real `IFileLockPort`
   to specs of other modules, which never import `storage/adapters/`.

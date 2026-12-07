@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { IUserPathPort } from '../../paths/ports/user-path.port.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type {
@@ -9,8 +11,6 @@ import type {
   IAgentPortFactory,
 } from '../ports/agent-port-factory.port.js';
 import type { IAgentPort } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 import { AntigravityAdapter } from './antigravity.adapter.js';
 import { ClaudeCodeAdapter } from './claude-code.adapter.js';

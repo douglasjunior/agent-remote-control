@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { IAgentPortFactory } from '../../agent/ports/agent-port-factory.port.js';
 import type { IAgentPort } from '../../agent/ports/agent.port.js';
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { ATTACHMENTS_ONLY_PROMPT } from '../constants/attachments-only-prompt.constant.js';
 import type { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentReceipt } from '../models/agent-receipt.model.js';

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
 

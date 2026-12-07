@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { createHash } from 'node:crypto';
 
 import { type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -15,6 +14,7 @@ import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPor
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';

@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 
-import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
+import type { ChildSpawnOptions } from './child-spawner.port.js';
 
 
 export type ProcessRunResult = {

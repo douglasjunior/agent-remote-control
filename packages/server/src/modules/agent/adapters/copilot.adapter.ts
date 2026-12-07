@@ -2,9 +2,9 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 import {
   AbstractAcpAdapter,

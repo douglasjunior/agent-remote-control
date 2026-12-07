@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { win32 } from 'node:path';
 
-import { IFileSystemPort } from '../ports/file-system.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 
 
 /** A path of an npm, pnpm or yarn `.cmd` shim relative to its folder: `"%dp0%\…"` or `"%~dp0\…"`. */

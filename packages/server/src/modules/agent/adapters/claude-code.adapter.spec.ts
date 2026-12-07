@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
+import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,

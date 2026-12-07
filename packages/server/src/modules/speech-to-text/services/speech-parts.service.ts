@@ -1,9 +1,9 @@
 import type { SpeechMissingPart } from '@agent-remote-control/protocol/speech';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
 import { DataDirectoryService } from '../../paths/services/data-directory.service.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { ISpeechFilesPort } from '../ports/speech-files.port.js';
 
 import { SpeechCatalogService } from './speech-catalog.service.js';

@@ -58,9 +58,9 @@ The factory exposes:
 The catalog `agentId` equals the `agentName` of the created port, and consumers compare the live port with the chosen
 agent through it.
 
-`AgentModule` exports the factory, `IAgentAuthPort` and the infrastructure ports `IProcessRunnerPort` and
-`IFileSystemPort`. A singleton `IAgentPort` would make every conversation share the
-same ACP session and the same `cwd`.
+`AgentModule` exports the factory and `IAgentAuthPort`; its adapters start processes through `IProcessRunnerPort`
+(`ChildProcessesModule`) and read files through `IFileSystemPort` (`StorageModule`). A singleton `IAgentPort` would make
+every conversation share the same ACP session and the same `cwd`.
 
 ### Properties
 
@@ -156,7 +156,7 @@ with the demux. It also provides `agentSpawnOptions(cwd, env?)`, the spawn optio
 `cwd`, piped stdio, `settings: AGENT_CLI_SETTINGS` (`AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT`, the settings
 the CLIs read from their environment) and the adapter's own variables in `env`.
 
-`ManagedProcessRunnerAdapter` is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, goes
+`ManagedProcessRunnerAdapter` (`child-processes` module) is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, goes
 through `IChildSpawnerPort` (the `child-processes` skill), which gives the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
 variables of the settings catalog and the ones its shell and package manager exported, `PWD` set to the `cwd`), then the
 options' `settings`, `defaults` (variables the server's environment may override) and `env` (variables that win). An

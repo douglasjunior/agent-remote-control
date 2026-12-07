@@ -2,14 +2,13 @@ import { Logger } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
 import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-availability.use-case.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
@@ -24,6 +23,7 @@ import { SpeechCatalogService } from '../../speech-to-text/services/speech-catal
 import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';
 import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';

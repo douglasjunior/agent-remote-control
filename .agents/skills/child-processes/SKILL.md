@@ -20,7 +20,7 @@ description: >
 
 `packages/server/src/modules/child-processes/` owns what every child process of the server receives and what becomes of
 it when the server stops. A module that starts a process imports `ChildProcessesModule`, which exports
-`IChildEnvironmentPort` and `IChildProcessRegistryPort`.
+`IChildEnvironmentPort`, `IChildProcessRegistryPort`, `IChildSpawnerPort` and `IProcessRunnerPort`.
 
 ## The environment of a child
 
@@ -54,8 +54,17 @@ it keeps. It owns every platform decision (`utils/platform.util.ts`, `isWindows(
 `shell: true` runs `command` as a command line of the shell (the dev, set-up and workspace commands, which are written
 by the user or discovered in the project and are not always pnpm); `timeout` and `signal` pass through.
 
-Sites: `ManagedProcessRunnerAdapter` (`agent` module, the `IProcessRunnerPort`; `run` and `runInteractive` start their
-process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and
+## Running a command
+
+`IProcessRunnerPort` (`ManagedProcessRunnerAdapter`) is the port the other modules start their CLIs and commands with:
+
+- `spawn(command, args, options?)` hands the options to `IChildSpawnerPort.spawn` and returns the child.
+- `run(command, args, { cwd?, signal? })` pipes stdout and stderr into one `output` and resolves with
+  `{ exitCode, output }` when the child closes (`1` for a `null` code); a start error resolves with `exitCode` `1` and
+  its message after the output. It never rejects.
+- `runInteractive(command, args)` inherits the terminal and resolves with the exit code (`0` for `null`, `1` on error).
+
+Sites: `ManagedProcessRunnerAdapter` (`run` and `runInteractive` start their process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and
 the `/shell` command all get it), `ShellPreviewProcessAdapter` (dev server, `stop` calls `terminate`),
 `ShellProjectSetupAdapter` (set-up command) and `NodeWorkspaceCommandAdapter` (git and shell commands of the workspace;
 its timeout and output limit call `terminate`, so a command that outlives them ends with its tree).
@@ -88,6 +97,9 @@ its timeout and output limit call `terminate`, so a command that outlives them e
   child (`last`) the spec drives by emitting `stdout`, `stderr`, `error` and `close`.
 - `testing/stub-child-environment.ts`: `StubChildEnvironment` returns a fixed base, `defaults`, `PWD` and `variables`,
   and records the `requests`, so a spec never depends on the machine's environment.
+- `testing/stub-process-runner.port.ts`: `StubProcessRunner` records `runs` and `spawns`, answers `run` with
+  `runResult`, fails `spawn` with `spawnError`, and hands back a `FakeRunnerProcess` (`processes`,
+  `testing/fake-runner-process.ts`) the spec drives with `print` and `exit` and whose stdin it reads in `written`.
 
 ## Checklist
 

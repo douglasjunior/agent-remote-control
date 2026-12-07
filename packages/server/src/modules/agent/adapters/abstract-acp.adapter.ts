@@ -19,6 +19,7 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 
+import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
 import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AgentStreamDemux } from '../demux/agent-stream-demux.js';
@@ -40,7 +41,6 @@ import {
   type IAgentPort,
   type SteeringOutcome,
 } from '../ports/agent.port.js';
-import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 
 import { ResumedSession, type SessionHandle } from './resumed-session.js';
 

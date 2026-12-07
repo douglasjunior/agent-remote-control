@@ -3,8 +3,8 @@ import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,

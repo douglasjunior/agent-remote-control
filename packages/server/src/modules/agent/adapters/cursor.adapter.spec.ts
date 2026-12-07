@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
+import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
-import type { ProcessSpawnOptions } from '../ports/process-runner.port.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -14,8 +16,6 @@ import {
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
 import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../testing/stub-process-runner.port.js';
 
 import { CursorAdapter } from './cursor.adapter.js';
 

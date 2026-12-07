@@ -4,7 +4,7 @@ import type {
   IProcessRunnerPort,
   ProcessRunResult,
   ProcessSpawnOptions,
-} from '../../agent/ports/process-runner.port.js';
+} from '../../child-processes/ports/process-runner.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import type { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { ShellCommandDisabledError } from '../models/shell-command-disabled.error.js';

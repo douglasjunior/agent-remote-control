@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
 import { DEVICE_RECORD_PATH, type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';

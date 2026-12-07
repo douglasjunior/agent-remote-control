@@ -3,9 +3,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { availableParallelism, tmpdir } from 'node:os';
 
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
-import { IProcessRunnerPort, type ProcessRunResult } from '../../agent/ports/process-runner.port.js';
+import { IProcessRunnerPort, type ProcessRunResult } from '../../child-processes/ports/process-runner.port.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { SpeechWarmUpError } from '../models/speech-warm-up.error.js';
 import { ISpeechFilesPort } from '../ports/speech-files.port.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';

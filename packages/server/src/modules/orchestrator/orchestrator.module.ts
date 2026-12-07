@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AgentModule } from '../agent/agent.module.js';
 import { AgentDefinitionsModule } from '../agent-definitions/agent-definitions.module.js';
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { PathsModule } from '../paths/paths.module.js';
@@ -88,6 +89,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     AgentModule,
     AgentDefinitionsModule,
     ArtifactsModule,
+    ChildProcessesModule,
     DatabaseModule,
     LoggingModule,
     PathsModule,

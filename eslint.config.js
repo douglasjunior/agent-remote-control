@@ -229,7 +229,7 @@ export default defineConfig([
       'packages/server/src/modules/settings/**',
       'packages/server/src/modules/paths/**',
       // Read variables that are not settings: the folders of the system and the terminal's colors.
-      'packages/server/src/modules/agent/adapters/node-file-system.adapter.ts',
+      'packages/server/src/modules/storage/adapters/node-file-system.adapter.ts',
       'packages/server/src/modules/way-in/adapters/process-terminal.adapter.ts',
     ],
     rules: {

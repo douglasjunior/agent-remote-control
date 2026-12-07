@@ -2,7 +2,7 @@ import type { RequirementInstallName } from '@agent-remote-control/protocol/requ
 import { failureOf, type Failure } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { RequirementCatalogService } from '../services/requirement-catalog.service.js';
 
 

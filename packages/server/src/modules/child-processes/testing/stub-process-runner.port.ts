@@ -6,7 +6,7 @@ import type {
   ProcessSpawnOptions,
 } from '../ports/process-runner.port.js';
 
-import { FakeLoginProcess } from './fake-login-process.js';
+import { FakeRunnerProcess } from './fake-runner-process.js';
 
 
 export type RecordedSpawn = {
@@ -18,7 +18,7 @@ export type RecordedSpawn = {
 export class StubProcessRunner implements IProcessRunnerPort {
   readonly runs: { command: string; args: readonly string[]; signal?: AbortSignal }[] = [];
   readonly spawns: RecordedSpawn[] = [];
-  readonly processes: FakeLoginProcess[] = [];
+  readonly processes: FakeRunnerProcess[] = [];
   runResult: (command: string, args: readonly string[]) => Promise<ProcessRunResult> =
     async () => ({ exitCode: 0, output: '' });
 
@@ -42,7 +42,7 @@ export class StubProcessRunner implements IProcessRunnerPort {
       throw this.spawnError;
     }
     this.spawns.push({ command, args, options });
-    const process = new FakeLoginProcess();
+    const process = new FakeRunnerProcess();
     this.processes.push(process);
     return process.asChildProcess();
   }

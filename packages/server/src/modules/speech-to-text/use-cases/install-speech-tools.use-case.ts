@@ -5,9 +5,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
-import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { ServerEnvironmentService } from '../../paths/services/server-environment.service.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { encoderUrl, modelUrl, type SpeechModelOffer, type SpeechToolsArchive } from '../constants/speech-downloads.constant.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { SpeechWarmUpError } from '../models/speech-warm-up.error.js';

@@ -1,6 +1,6 @@
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { WindowsShimService } from '../services/windows-shim.service.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
 
 import { PathAgentCliResolverAdapter } from './path-agent-cli-resolver.adapter.js';
 

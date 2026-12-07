@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 
-import { AgentModule } from '../agent/agent.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { PathsModule } from '../paths/paths.module.js';
 import { IRuntimeSettingsPort } from '../settings/ports/runtime-settings.port.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -37,7 +37,7 @@ export function selectSpeechToTextProvider(providers: Readonly<Record<string, IS
 }
 
 @Module({
-  imports: [AgentModule, PathsModule, SettingsModule, StorageModule],
+  imports: [ChildProcessesModule, PathsModule, SettingsModule, StorageModule],
   providers: [
     { provide: ISpeechDownloaderPort, useClass: HttpSpeechDownloaderAdapter },
     { provide: ISpeechFilesPort, useClass: NodeSpeechFilesAdapter },

@@ -1,11 +1,11 @@
 import { Logger } from '@nestjs/common';
 
-import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
-import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
 import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
 import { WebRequirementsService } from './web-requirements.service.js';
