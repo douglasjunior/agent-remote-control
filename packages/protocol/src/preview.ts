@@ -28,3 +28,11 @@ export type PreviewTask = z.infer<typeof previewTaskSchema>;
 /** A preview target: either a project folder or a task folder within it. */
 export const previewTargetSchema = z.object({ project: z.string().min(1), task: previewTaskSchema.optional() });
 export type PreviewTargetRef = z.infer<typeof previewTargetSchema>;
+
+/** The query parameter that carries a single-use preview ticket in the address the proxy redeems. */
+export const PREVIEW_TICKET_QUERY_PARAM = '__arc_ticket';
+
+/** The address that makes the proxy at `proxyOrigin` redeem `ticket` for a session cookie of whoever loads it. */
+export function previewTicketUrl(proxyOrigin: string, ticket: string): string {
+  return `${proxyOrigin}/?${PREVIEW_TICKET_QUERY_PARAM}=${encodeURIComponent(ticket)}`;
+}

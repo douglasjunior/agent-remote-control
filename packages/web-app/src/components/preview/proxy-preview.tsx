@@ -1,4 +1,4 @@
-import type { PreviewTask } from '@agent-remote-control/protocol/preview';
+import { previewTicketUrl, type PreviewTask } from '@agent-remote-control/protocol/preview';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,9 +27,8 @@ function proxyOrigin(host: string, port: number): string {
   return `http://${host}:${port}`;
 }
 
-/** The proxy redeems the ticket for a session cookie of whoever loads this address, then redirects without it. */
 function ticketUrl(host: string, port: number, ticket: string): string {
-  return `${proxyOrigin(host, port)}/?__arc_ticket=${encodeURIComponent(ticket)}`;
+  return previewTicketUrl(proxyOrigin(host, port), ticket);
 }
 
 type ProxyPreviewProps = {

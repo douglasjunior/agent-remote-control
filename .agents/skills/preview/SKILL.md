@@ -131,7 +131,7 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   broadcasts `preview.commands { project }` whenever an agent or a template records the commands of a project (a save of
   the preview port does not count), so open panels of that project, its task folders included, open it again at once.
 - `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the running dev preview's
-  proxy, bound to the `host` of the command. The proxy exchanges `__arc_ticket` once for an `HttpOnly` cookie named
+  proxy, bound to the `host` of the command. The proxy exchanges the `__arc_ticket` query parameter once (`PREVIEW_TICKET_QUERY_PARAM` and `previewTicketUrl` in `packages/protocol/src/preview.ts`, used by the proxy and the web app alike) for an `HttpOnly` cookie named
   `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
   It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
   cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle

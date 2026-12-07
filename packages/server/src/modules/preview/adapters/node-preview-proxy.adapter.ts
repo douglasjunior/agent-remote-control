@@ -1,3 +1,4 @@
+import { PREVIEW_TICKET_QUERY_PARAM } from '@agent-remote-control/protocol/preview';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -9,7 +10,6 @@ import type { IPreviewProxy, IPreviewProxyPort, PreviewProxyStartOptions } from 
 import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
 
-const TICKET_QUERY_PARAM = '__arc_ticket';
 /** Cookies ignore ports, so each proxy names its cookie after its own port to keep two previews of one host apart. */
 const SESSION_COOKIE_PREFIX = '__arc_preview_';
 const TICKET_TTL_MS = 60_000;
@@ -75,7 +75,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
   private handleRequest(request: IncomingMessage, response: ServerResponse, state: ProxyState): void {
     const { options } = state;
     const parsed = new URL(request.url ?? '/', 'http://localhost');
-    const ticket = parsed.searchParams.get(TICKET_QUERY_PARAM);
+    const ticket = parsed.searchParams.get(PREVIEW_TICKET_QUERY_PARAM);
     if (ticket !== null) {
       const issued = state.tickets.get(ticket);
       state.tickets.delete(ticket);
@@ -86,7 +86,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
       const sameSite = sameSiteOf(request);
       const cookie = grantSession(state, issued.host, sameSite);
       options.onActivity();
-      parsed.searchParams.delete(TICKET_QUERY_PARAM);
+      parsed.searchParams.delete(PREVIEW_TICKET_QUERY_PARAM);
       response.writeHead(302, {
         Location: `${parsed.pathname}${parsed.search}`,
         'Set-Cookie': sessionCookie(state, cookie, sameSite),
