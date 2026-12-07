@@ -19,7 +19,7 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 
-import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
 import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AgentStreamDemux } from '../demux/agent-stream-demux.js';
@@ -168,7 +168,7 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
   }
 
   /** The agent runs in `cwd` with piped stdio, the settings its CLI reads from the environment and `env` on top. */
-  protected agentSpawnOptions(cwd: string, env?: NodeJS.ProcessEnv): ProcessSpawnOptions {
+  protected agentSpawnOptions(cwd: string, env?: NodeJS.ProcessEnv): ChildSpawnOptions {
     return { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS };
   }
 

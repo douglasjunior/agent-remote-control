@@ -60,8 +60,8 @@ by the user or discovered in the project and are not always pnpm); `timeout` and
 
 - `spawn(command, args, options?)` hands the options to `IChildSpawnerPort.spawn` and returns the child.
 - `run(command, args, { cwd?, signal? })` pipes stdout and stderr into one `output` and resolves with
-  `{ exitCode, output }` when the child closes (`1` for a `null` code); a start error resolves with `exitCode` `1` and
-  its message after the output. It never rejects.
+  `{ exitCode, output }` when the child closes (`1` for a `null` code); an `error` the child emits resolves with `exitCode` `1` and
+  its message after the output.
 - `runInteractive(command, args)` inherits the terminal and resolves with the exit code (`0` for `null`, `1` on error).
 
 Sites: `ManagedProcessRunnerAdapter` (`run` and `runInteractive` start their process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and

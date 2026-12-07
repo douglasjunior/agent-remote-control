@@ -1,10 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 
-import type {
-  IProcessRunnerPort,
-  ProcessRunResult,
-  ProcessSpawnOptions,
-} from '../ports/process-runner.port.js';
+import type { ChildSpawnOptions } from '../ports/child-spawner.port.js';
+import type { IProcessRunnerPort, ProcessRunResult } from '../ports/process-runner.port.js';
 
 import { FakeRunnerProcess } from './fake-runner-process.js';
 
@@ -12,7 +9,7 @@ import { FakeRunnerProcess } from './fake-runner-process.js';
 export type RecordedSpawn = {
   readonly command: string;
   readonly args: readonly string[];
-  readonly options: ProcessSpawnOptions | undefined;
+  readonly options: ChildSpawnOptions | undefined;
 };
 
 export class StubProcessRunner implements IProcessRunnerPort {
@@ -27,7 +24,7 @@ export class StubProcessRunner implements IProcessRunnerPort {
   async run(
     command: string,
     args: readonly string[],
-    options?: Pick<ProcessSpawnOptions, 'signal' | 'cwd'>,
+    options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
   ): Promise<ProcessRunResult> {
     this.runs.push({ command, args, signal: options?.signal });
     return this.runResult(command, args);
@@ -37,7 +34,7 @@ export class StubProcessRunner implements IProcessRunnerPort {
     return 0;
   }
 
-  spawn(command: string, args: readonly string[], options?: ProcessSpawnOptions): ChildProcess {
+  spawn(command: string, args: readonly string[], options?: ChildSpawnOptions): ChildProcess {
     if (this.spawnError) {
       throw this.spawnError;
     }

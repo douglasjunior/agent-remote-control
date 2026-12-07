@@ -1,12 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 
-import { IChildSpawnerPort } from '../ports/child-spawner.port.js';
-import type {
-  IProcessRunnerPort,
-  ProcessRunResult,
-  ProcessSpawnOptions,
-} from '../ports/process-runner.port.js';
+import { type ChildSpawnOptions, IChildSpawnerPort } from '../ports/child-spawner.port.js';
+import type { IProcessRunnerPort, ProcessRunResult } from '../ports/process-runner.port.js';
 
 
 /**
@@ -18,14 +14,14 @@ import type {
 export class ManagedProcessRunnerAdapter implements IProcessRunnerPort {
   constructor(@Inject(IChildSpawnerPort) private readonly spawner: IChildSpawnerPort) {}
 
-  spawn(command: string, args: readonly string[], options?: ProcessSpawnOptions): ChildProcess {
+  spawn(command: string, args: readonly string[], options?: ChildSpawnOptions): ChildProcess {
     return this.spawner.spawn(command, args, options);
   }
 
   run(
     command: string,
     args: readonly string[],
-    options?: Pick<ProcessSpawnOptions, 'signal' | 'cwd'>,
+    options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
   ): Promise<ProcessRunResult> {
     return new Promise((resolve) => {
       const child = this.spawn(command, args, {

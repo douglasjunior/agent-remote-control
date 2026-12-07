@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
-import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -32,7 +32,7 @@ function spawnOptions(
   spawn: ReturnType<typeof createProcessRunnerMock>['spawn'],
 ) {
   return spawn.mock.calls[0]?.[2] as
-    | ProcessSpawnOptions
+    | ChildSpawnOptions
     | undefined;
 }
 

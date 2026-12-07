@@ -8,19 +8,17 @@ export type ProcessRunResult = {
   readonly output: string;
 };
 
-export type ProcessSpawnOptions = ChildSpawnOptions;
-
 export interface IProcessRunnerPort {
   run(
     command: string,
     args: readonly string[],
-    options?: Pick<ProcessSpawnOptions, 'signal' | 'cwd'>,
+    options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
   ): Promise<ProcessRunResult>;
   runInteractive(command: string, args: readonly string[]): Promise<number>;
   spawn(
     command: string,
     args: readonly string[],
-    options?: ProcessSpawnOptions,
+    options?: ChildSpawnOptions,
   ): ChildProcess;
 }
 

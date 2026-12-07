@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { tmpdir } from 'node:os';
 
-import type { ProcessSpawnOptions } from '../../child-processes/ports/process-runner.port.js';
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
@@ -33,7 +33,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as ProcessSpawnOptions,
+    options: options as ChildSpawnOptions,
   };
 }
 
