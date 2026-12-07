@@ -10,6 +10,8 @@ export interface IPreviewProxy {
 
 export type PreviewProxyStartOptions = {
   readonly targetPort: number;
+  /** The address the proxy listens on, which is where the server itself listens: a proxy is reachable from wherever the server is. */
+  readonly host: string;
   readonly preferredPort?: number;
   /** How long an authenticated browser stays authenticated after its last request. */
   readonly sessionTtlMs: number;

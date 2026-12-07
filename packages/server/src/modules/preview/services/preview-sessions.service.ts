@@ -583,6 +583,7 @@ export class PreviewSessionsService implements OnModuleDestroy, IPreviewReleaseP
           try {
             proxy = await this.proxies.start({
               targetPort: port,
+              host: this.settings.started('HOST'),
               preferredPort: session.task === undefined && port < 65_535 ? port + 1 : undefined,
               sessionTtlMs: this.proxySessionTtlMs(),
               onActivity: () => this.touch(session.folder, session.mode),

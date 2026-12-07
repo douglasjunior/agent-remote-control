@@ -1,102 +1,72 @@
 import { PREVIEW_TICKET_QUERY_PARAM } from '@agent-remote-control/protocol/preview';
 import { Injectable } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import { type Duplex, pipeline } from 'node:stream';
 
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import type { IPreviewProxy, IPreviewProxyPort, PreviewProxyStartOptions } from '../ports/preview-proxy.port.js';
+import { PREVIEW_SESSION_COOKIE_PREFIX, PreviewProxyAccess } from '../services/preview-proxy-access.js';
 import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
 
-/** Cookies ignore ports, so each proxy names its cookie after its own port to keep two previews of one host apart. */
-const SESSION_COOKIE_PREFIX = '__arc_preview_';
-const TICKET_TTL_MS = 60_000;
-const MAX_PENDING_TICKETS = 64;
-const MAX_SESSIONS = 32;
-
-type SameSite = 'None' | 'Lax';
-
-type ProxyState = {
+type ProxyContext = {
   readonly options: PreviewProxyStartOptions;
-  /** Ticket -> the hostname it was issued for and when it expires. */
-  readonly tickets: Map<string, { readonly host: string; readonly expiresAt: number }>;
-  /** Cookie value -> the hostname and `SameSite` it was granted with, and when it lapses without a request. */
-  readonly sessions: Map<string, { readonly host: string; readonly sameSite: SameSite; expiresAt: number }>;
+  readonly access: PreviewProxyAccess;
   readonly sockets: Set<Duplex>;
-  port: number;
-  cookieName: string;
 };
 
 @Injectable()
 export class NodePreviewProxyAdapter implements IPreviewProxyPort {
   async start(options: PreviewProxyStartOptions): Promise<IPreviewProxy> {
-    const state: ProxyState = {
-      options,
-      tickets: new Map(),
-      sessions: new Map(),
-      sockets: new Set(),
-      port: 0,
-      cookieName: SESSION_COOKIE_PREFIX,
-    };
-
-    const server = createServer((request, response) => {
-      this.handleRequest(request, response, state);
-    });
-    server.on('upgrade', (request, socket, head) => {
-      this.handleUpgrade(request, socket, head, state);
-    });
-
-    await this.listen(server, options.preferredPort);
+    const server = createServer();
+    await this.listen(server, options);
     const address = server.address();
-    state.port = typeof address === 'object' && address !== null ? address.port : 0;
-    state.cookieName = `${SESSION_COOKIE_PREFIX}${state.port}`;
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const context: ProxyContext = { options, access: new PreviewProxyAccess(port, options.sessionTtlMs), sockets: new Set() };
+    server.on('request', (request, response) => this.handleRequest(request, response, context));
+    server.on('upgrade', (request, socket, head) => this.handleUpgrade(request, socket, head, context));
 
     return {
-      port: state.port,
-      issueTicket: host => issueTicket(state, host),
-      close: () => closeServer(server, state),
+      port,
+      issueTicket: host => context.access.issueTicket(host),
+      close: () => closeServer(server, context),
     };
   }
 
-  private async listen(server: Server, preferredPort?: number): Promise<void> {
+  private async listen(server: Server, { host, preferredPort }: PreviewProxyStartOptions): Promise<void> {
     if (preferredPort !== undefined && preferredPort > 0) {
       try {
-        await bindServer(server, preferredPort);
+        await bindServer(server, preferredPort, host);
         return;
       } catch {
         // Preferred port is taken or unavailable; fall back to any free port.
       }
     }
-    await bindServer(server, 0);
+    await bindServer(server, 0, host);
   }
 
-  private handleRequest(request: IncomingMessage, response: ServerResponse, state: ProxyState): void {
-    const { options } = state;
+  private handleRequest(request: IncomingMessage, response: ServerResponse, { options, access }: ProxyContext): void {
     const parsed = new URL(request.url ?? '/', 'http://localhost');
     const ticket = parsed.searchParams.get(PREVIEW_TICKET_QUERY_PARAM);
     if (ticket !== null) {
-      const issued = state.tickets.get(ticket);
-      state.tickets.delete(ticket);
-      if (issued === undefined || Date.now() > issued.expiresAt || !isAddressedTo(request, issued.host, state.port)) {
+      const grant = access.redeem(ticket, request.headers.host, headerText(request.headers['sec-fetch-site']));
+      if (grant === undefined) {
         sendPlain(response, 401, 'Unauthorized');
         return;
       }
-      const sameSite = sameSiteOf(request);
-      const cookie = grantSession(state, issued.host, sameSite);
       options.onActivity();
       parsed.searchParams.delete(PREVIEW_TICKET_QUERY_PARAM);
       response.writeHead(302, {
         Location: `${parsed.pathname}${parsed.search}`,
-        'Set-Cookie': sessionCookie(state, cookie, sameSite),
+        'Set-Cookie': grant.setCookie,
         'Cache-Control': 'no-store',
       });
       response.end();
       return;
     }
 
-    const session = authenticate(request, state);
+    const session = access.authenticate(request.headers.cookie, request.headers.host);
     if (session === undefined) {
       sendPlain(response, 401, 'Unauthorized');
       return;
@@ -116,7 +86,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         if (typeof headers.location === 'string') {
           headers.location = rewriteLocation(headers.location, options.targetPort);
         }
-        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], sessionCookie(state, session.cookie, session.sameSite)];
+        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], session.setCookie];
         response.writeHead(upstreamResponse.statusCode ?? 502, headers);
         pipeline(upstreamResponse, response, ignoreError);
       },
@@ -133,9 +103,8 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
     pipeline(request, upstream, ignoreError);
   }
 
-  private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer, state: ProxyState): void {
-    const { options, sockets } = state;
-    if (authenticate(request, state) === undefined) {
+  private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer, { options, access, sockets }: ProxyContext): void {
+    if (access.authenticate(request.headers.cookie, request.headers.host) === undefined) {
       socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
@@ -156,7 +125,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
   }
 }
 
-function bindServer(server: Server, port: number): Promise<void> {
+function bindServer(server: Server, port: number, host: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const onError = (error: Error) => {
       server.off('listening', onListening);
@@ -168,87 +137,20 @@ function bindServer(server: Server, port: number): Promise<void> {
     };
     server.once('error', onError);
     server.once('listening', onListening);
-    server.listen(port);
+    server.listen(port, host);
   });
 }
 
-function closeServer(server: Server, state: ProxyState): Promise<void> {
-  state.tickets.clear();
-  state.sessions.clear();
-  for (const socket of state.sockets) {
+function closeServer(server: Server, { access, sockets }: ProxyContext): Promise<void> {
+  access.close();
+  for (const socket of sockets) {
     socket.destroy();
   }
-  state.sockets.clear();
+  sockets.clear();
   return new Promise((resolve) => {
     server.closeAllConnections?.();
     server.close(() => resolve());
   });
-}
-
-function issueTicket(state: ProxyState, host: string): string {
-  const now = Date.now();
-  for (const [key, issued] of state.tickets) {
-    if (now > issued.expiresAt) {
-      state.tickets.delete(key);
-    }
-  }
-  while (state.tickets.size >= MAX_PENDING_TICKETS) {
-    state.tickets.delete(state.tickets.keys().next().value!);
-  }
-  const ticket = randomBytes(24).toString('base64url');
-  state.tickets.set(ticket, { host: host.toLowerCase(), expiresAt: now + TICKET_TTL_MS });
-  return ticket;
-}
-
-function grantSession(state: ProxyState, host: string, sameSite: SameSite): string {
-  const now = Date.now();
-  for (const [key, session] of state.sessions) {
-    if (now > session.expiresAt) {
-      state.sessions.delete(key);
-    }
-  }
-  while (state.sessions.size >= MAX_SESSIONS) {
-    state.sessions.delete(state.sessions.keys().next().value!);
-  }
-  const cookie = randomBytes(24).toString('base64url');
-  state.sessions.set(cookie, { host, sameSite, expiresAt: now + state.options.sessionTtlMs });
-  return cookie;
-}
-
-/**
- * The browser tells the proxy how the page that frames it relates to it: the iframe's navigation to the ticket URL carries
- * `Sec-Fetch-Site`. A cross-site framing page (the desktop app's `app://arc`) needs `SameSite=None`, which a cross-site
- * request sends only for a `Secure` cookie. Every other case, a same-site or same-origin page, a top-level navigation or a
- * browser that sends no header, takes `Lax`.
- */
-function sameSiteOf(request: IncomingMessage): SameSite {
-  return headerText(request.headers['sec-fetch-site']) === 'cross-site' ? 'None' : 'Lax';
-}
-
-/**
- * A `SameSite=None` cookie is also `Partitioned`: it is keyed to the top-level site that frames the proxy, so it travels
- * only inside that page and no other site's request to the loopback proxy carries it.
- */
-function sessionCookie(state: ProxyState, cookie: string, sameSite: SameSite): string {
-  const maxAge = Math.ceil(state.options.sessionTtlMs / 1000);
-  const attributes = sameSite === 'None' ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax';
-  return `${state.cookieName}=${cookie}; Max-Age=${maxAge}; HttpOnly; Path=/; ${attributes}`;
-}
-
-/** The proxy answers only a request addressed to the hostname its session was granted for, which keeps DNS rebinding out. */
-function isAddressedTo(request: IncomingMessage, host: string, port: number): boolean {
-  return request.headers.host?.toLowerCase() === `${host}:${port}`;
-}
-
-/** The session of a request that holds a live cookie of this proxy for the hostname it addresses; the session slides on use. */
-function authenticate(request: IncomingMessage, state: ProxyState): { readonly cookie: string; readonly sameSite: SameSite } | undefined {
-  const cookie = readCookie(request.headers.cookie, state.cookieName);
-  const session = cookie === undefined ? undefined : state.sessions.get(cookie);
-  if (cookie === undefined || session === undefined || Date.now() > session.expiresAt || !isAddressedTo(request, session.host, state.port)) {
-    return undefined;
-  }
-  session.expiresAt = Date.now() + state.options.sessionTtlMs;
-  return { cookie, sameSite: session.sameSite };
 }
 
 /** `pipeline` destroys both ends of a failed pipe; the error itself has nowhere to go. */
@@ -265,23 +167,13 @@ function headerText(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value.join(',') : value;
 }
 
-function readCookie(cookieHeader: string | undefined, cookieName: string): string | undefined {
-  for (const part of cookieHeader?.split(';') ?? []) {
-    const separator = part.indexOf('=');
-    if (separator !== -1 && part.slice(0, separator).trim() === cookieName) {
-      return part.slice(separator + 1).trim();
-    }
-  }
-  return undefined;
-}
-
 function stripSessionCookie(cookieHeader: string): string | undefined {
   const kept = cookieHeader
     .split(';')
     .map(part => part.trim())
     .filter((part) => {
       const separator = part.indexOf('=');
-      return separator === -1 || !part.slice(0, separator).trim().startsWith(SESSION_COOKIE_PREFIX);
+      return separator === -1 || !part.slice(0, separator).trim().startsWith(PREVIEW_SESSION_COOKIE_PREFIX);
     });
   return kept.length > 0 ? kept.join('; ') : undefined;
 }

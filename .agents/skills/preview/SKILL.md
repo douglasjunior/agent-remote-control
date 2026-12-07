@@ -82,8 +82,8 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   Sessions without a `setupCommand` or in `bundled` mode skip watching; the watcher unsubscribes on stop, failure, idle
   stop, shutdown and watcher error.
 - Dev: `starting` while the port is probed every 500 ms (`isListening`) for up to 60 s, then starts an authenticated
-  HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the same interfaces as the main
-  server, preferring `port + 1` for project previews and falling back to port `0`), then `running` with `proxyPort`.
+  HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the `HOST` the main
+  server was started with, so a loopback-only server, as the desktop app's, has a loopback-only proxy; preferring `port + 1` for project previews and falling back to port `0`), then `running` with `proxyPort`.
 - Bundled: `starting` while the build runs (up to `BUILD_TIMEOUT_MS`, 10 minutes), `running` when it exits 0 and
   `IPreviewBundlePort.hasEntry` finds `index.html` in the output folder, with `revision` one higher than before and no
   `proxyPort`. A failing build, a missing `index.html` and a timeout fail it.
@@ -238,7 +238,11 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
   address stays relative. The tunnel upstream serves only a session of the data channel and has no ticket or cookie.
   The WebSocket transport does not use it: `IPreviewProxyPort` (`NodePreviewProxyAdapter`, started by
   `PreviewSessionsService` when the dev server answers) listens on a port of its own and pipes bytes to the dev server,
-  upgrades included.
+  upgrades included. The adapter only forwards HTTP and WebSocket traffic and answers the restarting page; who may use
+  the proxy is `PreviewProxyAccess` (`services/preview-proxy-access.ts`, one per proxy, tested without sockets): it
+  issues tickets and redeems them into sessions (`redeem`), authenticates a request by its cookie and `Host`
+  (`authenticate`) and formats the cookie, over two `CappedExpiringStore`s (`services/capped-expiring-store.ts`: a lifetime
+  per value and a capacity that drops the expired, then the oldest).
 - A page the dev server cannot serve (a restart of Vite, for one) never ends on a bare error. Both the proxy and the
   tunnel session answer a document request (`isDocumentRequest`: `Sec-Fetch-Dest` `document`, `iframe` or `frame`, else
   `Accept` with `text/html`, `GET` only; the service worker cannot read `Sec-Fetch-Dest`) with `503` and

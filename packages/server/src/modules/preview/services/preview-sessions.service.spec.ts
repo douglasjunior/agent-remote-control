@@ -323,6 +323,14 @@ describe('PreviewSessionsService', () => {
     expect(proxies.started[0]!.options.sessionTtlMs).toBe(86_400_000);
   });
 
+  it('should start the proxy on the address the server listens on', async () => {
+    settings.set('HOST', '127.0.0.1');
+
+    await startRunning();
+
+    expect(proxies.started[0]!.options.host).toBe('127.0.0.1');
+  });
+
   it('should ignore a touch of a preview that is not running', async () => {
     service.touch(FOLDER);
     await service.start({ folder: FOLDER, project: 'shop', command: COMMAND });
