@@ -5,10 +5,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { ISpeechFilesPort } from '../ports/speech-files.port.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';
+import { SpeechInstallRunService } from '../services/speech-install-run.service.js';
 import { SpeechPartsService } from '../services/speech-parts.service.js';
 import { SpeechToolsLockService } from '../services/speech-tools-lock.service.js';
-
-import { InstallSpeechToolsUseCase } from './install-speech-tools.use-case.js';
 
 
 export type SpeechRemoveOutcome = { readonly ok: true } | ({ readonly ok: false; readonly reason: string } & CodedFields<MessageCode>);
@@ -23,7 +22,7 @@ export class RemoveSpeechToolsUseCase {
   private readonly logger = new Logger(RemoveSpeechToolsUseCase.name);
 
   constructor(
-    private readonly installation: InstallSpeechToolsUseCase,
+    private readonly runs: SpeechInstallRunService,
     private readonly parts: SpeechPartsService,
     private readonly lock: SpeechToolsLockService,
     private readonly devices: SpeechDeviceService,
@@ -32,7 +31,7 @@ export class RemoveSpeechToolsUseCase {
 
   async execute(): Promise<SpeechRemoveOutcome> {
     try {
-      await this.installation.exclusively(async () => {
+      await this.runs.exclusively(async () => {
         await this.lock.assertUnlocked();
         const model = this.parts.downloadedModelFile();
         const encoder = this.parts.encoderDirectory();

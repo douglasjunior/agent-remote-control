@@ -12,6 +12,7 @@ import { RemoveSpeechToolsUseCase } from '../use-cases/remove-speech-tools.use-c
 import { WarmUpSpeechUseCase } from '../use-cases/warm-up-speech.use-case.js';
 
 import { SpeechDeviceService } from './speech-device.service.js';
+import { SpeechInstallRunService } from './speech-install-run.service.js';
 import { SpeechPartsService } from './speech-parts.service.js';
 
 
@@ -32,6 +33,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
   constructor(
     private readonly parts: SpeechPartsService,
     private readonly installation: InstallSpeechToolsUseCase,
+    private readonly runs: SpeechInstallRunService,
     private readonly removal: RemoveSpeechToolsUseCase,
     private readonly warmUp: WarmUpSpeechUseCase,
     private readonly devices: SpeechDeviceService,
@@ -42,7 +44,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
   /** Reads the device records and then looks for the device when the driver changed or none was found yet, in the background. */
   onModuleInit(): void {
     this.stops.push(
-      this.installation.onChange(() => this.notify()),
+      this.runs.onChange(() => this.notify()),
       this.devices.onChange(() => this.notify()),
       this.notifier.onChange((keys) => {
         if (keys.some(key => SPEECH_SETTINGS.has(key))) {
@@ -76,7 +78,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
     if (this.settings.get('STT_PROVIDER') === 'none') {
       return { state: 'disabled' };
     }
-    const running = this.installation.progress();
+    const running = this.runs.progress();
     if (running) {
       return { state: 'installing', ...running };
     }
@@ -103,7 +105,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
   }
 
   cancel(): void {
-    this.installation.cancel();
+    this.runs.cancel();
   }
 
   async remove(): Promise<void> {
@@ -122,7 +124,7 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
    * transcribed meanwhile. A change of `STT_DEVICE` (`force`) looks again even when a device is known.
    */
   private async refreshDevice(force: boolean): Promise<void> {
-    if (this.refreshing || this.installation.progress() !== undefined || this.settings.get('STT_PROVIDER') === 'none' || this.parts.missing().length > 0) {
+    if (this.refreshing || this.runs.progress() !== undefined || this.settings.get('STT_PROVIDER') === 'none' || this.parts.missing().length > 0) {
       return;
     }
     this.refreshing = true;

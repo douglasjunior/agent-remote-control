@@ -1,19 +1,15 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
-import { SpeechPartsService } from '../services/speech-parts.service.js';
-import { SpeechToolsLockService } from '../services/speech-tools-lock.service.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
-import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';
+import { type SpeechDeviceHarness } from '../testing/speech-device.fixture.js';
+import { speechInstallOf } from '../testing/speech-install.fixture.js';
 import { StubSpeechDownloader } from '../testing/stub-speech-downloader.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
 
 import { InstallSpeechToolsUseCase } from './install-speech-tools.use-case.js';
 import { RemoveSpeechToolsUseCase } from './remove-speech-tools.use-case.js';
-import { WarmUpSpeechUseCase } from './warm-up-speech.use-case.js';
 
 
 describe('RemoveSpeechToolsUseCase', () => {
@@ -25,23 +21,10 @@ describe('RemoveSpeechToolsUseCase', () => {
   let downloader: StubSpeechDownloader;
 
   const remove = (platform: NodeJS.Platform = 'linux') => {
-    const catalog = speechCatalogOf({ platform });
-    const parts = new SpeechPartsService(files, new StubFileSystem(), settings, dataDirectoryAt('/data'), catalog);
-    harness = speechDevicesOf({ catalog, files, runner, settings });
-    const warmUp = new WarmUpSpeechUseCase(parts, harness.devices, settings, files, new StubFileSystem(), runner);
-    installation = new InstallSpeechToolsUseCase(
-      parts,
-      catalog,
-      new SpeechToolsLockService(runner, catalog),
-      harness.devices,
-      warmUp,
-      downloader,
-      files,
-      new StubFileSystem(),
-      runner,
-      serverEnvironmentOf(3000),
-    );
-    return new RemoveSpeechToolsUseCase(installation, parts, new SpeechToolsLockService(runner, catalog), harness.devices, files);
+    const kit = speechInstallOf({ files, downloader, runner, settings, catalog: speechCatalogOf({ platform }) });
+    harness = kit.harness;
+    installation = kit.install;
+    return new RemoveSpeechToolsUseCase(kit.runs, kit.parts, kit.lock, harness.devices, files);
   };
 
   beforeEach(() => {

@@ -3,22 +3,17 @@ import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
-import { speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
-import { type SpeechDeviceHarness, speechDevicesOf } from '../testing/speech-device.fixture.js';
+import { TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
+import { type SpeechDeviceHarness } from '../testing/speech-device.fixture.js';
+import { speechInstallOf } from '../testing/speech-install.fixture.js';
 import { StubSpeechDownloader } from '../testing/stub-speech-downloader.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
 import { WHISPER_OUTPUT_METAL } from '../testing/whisper-output.fixture.js';
-import { InstallSpeechToolsUseCase } from '../use-cases/install-speech-tools.use-case.js';
 import { RemoveSpeechToolsUseCase } from '../use-cases/remove-speech-tools.use-case.js';
-import { WarmUpSpeechUseCase } from '../use-cases/warm-up-speech.use-case.js';
 
-import { SpeechPartsService } from './speech-parts.service.js';
 import { SpeechSetupService } from './speech-setup.service.js';
-import { SpeechToolsLockService } from './speech-tools-lock.service.js';
 
 
 const deferred = <T>() => {
@@ -72,18 +67,14 @@ describe('SpeechSetupService', () => {
     };
     settings = new StubRuntimeSettings({ STT_MODEL: 'small' });
     notifier = new SettingsChangeNotifierService();
-    const catalog = speechCatalogOf();
-    const fileSystem = new StubFileSystem();
-    harness = speechDevicesOf({ catalog, files, runner, settings });
-    const parts = new SpeechPartsService(files, fileSystem, settings, dataDirectoryAt('/data'), catalog);
-    const lock = new SpeechToolsLockService(runner, catalog);
-    const warmUp = new WarmUpSpeechUseCase(parts, harness.devices, settings, files, fileSystem, runner);
-    const installation = new InstallSpeechToolsUseCase(parts, catalog, lock, harness.devices, warmUp, downloader, files, fileSystem, runner, serverEnvironmentOf(3000));
+    const kit = speechInstallOf({ files, downloader, runner, settings });
+    harness = kit.harness;
     service = new SpeechSetupService(
-      parts,
-      installation,
-      new RemoveSpeechToolsUseCase(installation, parts, lock, harness.devices, files),
-      warmUp,
+      kit.parts,
+      kit.install,
+      kit.runs,
+      new RemoveSpeechToolsUseCase(kit.runs, kit.parts, kit.lock, harness.devices, files),
+      kit.warmUp,
       harness.devices,
       settings,
       notifier,

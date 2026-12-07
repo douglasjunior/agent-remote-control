@@ -34,7 +34,7 @@ microphone.
   the warm-up stays, because the files are there and recognition still does not run.
   `install({ cuda? })` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model and its encoder with their
   `.part` and `.part.etag` files (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
-  and setting change. `SpeechSetupService` implements it over the use cases.
+  and setting change. `SpeechSetupService` implements it over the use cases and `SpeechInstallRunService`.
 - **Finding the device without a setup.** `onModuleInit` loads the device records in the background (a read that fails is logged, listeners are told once it ends) and does not hold the server's listen. On start (when nothing is missing and the driver changed or no device is
   known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress
   step, so voice messages are transcribed meanwhile. A `SpeechSetupError` from it becomes a `failed` state.
@@ -79,13 +79,19 @@ a larger model.
 
 ### Install run
 
-`InstallSpeechToolsUseCase.execute({ cuda? })` is one shared run: a second caller gets the same promise, whichever
-device started it, and `cancel()` aborts its `AbortController`. It snapshots `STT_MODEL` when a pass starts and runs
-another pass when the setting changed meanwhile. For each available part, in order tools, model, encoder, cuda:
+`SpeechInstallRunService` owns the one run of the process: `start(work)` runs `work(signal, report)` once no exclusive
+task runs, and a second caller gets the same promise, whichever device started it; `cancel()` aborts its
+`AbortController`; `progress()` and `onChange` give the step and the progress of the whole setup (rounded to hundredths)
+that `report` sets. `InstallSpeechToolsUseCase.execute({ cuda? })` starts the run through it. It snapshots `STT_MODEL`
+when a pass starts and runs another pass when the setting changed meanwhile. Each part has its installer
+(`SpeechPartInstaller` in `models/speech-install.model.ts`: `downloadPath(model)` and `install(model, signal,
+onFraction)`): `SpeechToolsInstallService`, `SpeechModelInstallService`, `SpeechEncoderInstallService` and
+`SpeechCudaInstallService`, over `SpeechDownloadService` (the verified download) and `SpeechArchiveService` (the
+archive downloads, the unpack and the swap). For each available part, in order tools, model, encoder, cuda:
 
-1. Checks free space with `fs.statfs` on each volume the files go to (`DATA_DIR/speech` and `DATA_DIR/models`, grouped
-   by `ISpeechFilesPort.volumeOf`): what is still to download, minus the bytes already in the `.part` file, plus the
-   same again for archives, plus a margin.
+1. `SpeechDiskSpaceService.ensureRoom` checks free space with `fs.statfs` on each volume the files go to
+   (`DATA_DIR/speech` and `DATA_DIR/models`, grouped by `ISpeechFilesPort.volumeOf`): what is still to download, minus
+   the bytes already in the `.part` file, plus the same again for archives, plus a margin.
 2. Downloads to `<file>.part` with `Range` and `If-Range` resume (`ISpeechDownloaderPort`, Node `fetch`, so the proxy of
    the environment applies where Node honors it). The `etag` of the first answer is kept in `<file>.part.etag`; a part
    with no strong etag starts over. Every address, redirects included, must be `https`, the headers must arrive within 30
@@ -110,7 +116,7 @@ another pass when the setting changed meanwhile. For each available part, in ord
    error (Metal, Vulkan, CUDA or ggml backend failure lines) or when two CPU-rescued failures follow each other with no
    successful GPU run between; a timeout is never retried or blamed.
 
-`RemoveSpeechToolsUseCase` runs inside `InstallSpeechToolsUseCase.exclusively(task)`, which cancels the run, waits for it
+`RemoveSpeechToolsUseCase` runs inside `SpeechInstallRunService.exclusively(task)`, which cancels the run, waits for it
 and holds back any run requested meanwhile until the task ends.
 
 The Mac build needs `WHISPER_COREML_ALLOW_FALLBACK=ON` (set in `scripts/speech-tools/build-whisper.sh`): whisper.cpp
