@@ -107,8 +107,13 @@ export class PromptCancelledError extends Error {
   }
 }
 
+/** A failure that waiting cannot fix: the person has to act first, so a turn that hits it is not retried. */
+export abstract class PermanentAgentError extends CodedError {
+  readonly permanent = true;
+}
+
 /** `session/new` was refused because the agent CLI has no valid login. */
-export class AgentAuthRequiredError extends CodedError {
+export class AgentAuthRequiredError extends PermanentAgentError {
   constructor(readonly agentId: string, detail: string) {
     super(messageOf('agent.authRequired', { agentId, detail }));
     this.name = 'AgentAuthRequiredError';
@@ -116,7 +121,7 @@ export class AgentAuthRequiredError extends CodedError {
 }
 
 /** The agent's CLI does not resolve on this machine, so nothing was spawned. */
-export class AgentCliMissingError extends CodedError {
+export class AgentCliMissingError extends PermanentAgentError {
   constructor(displayName: string) {
     super(messageOf('agent.cliMissing', { name: displayName }));
     this.name = 'AgentCliMissingError';
