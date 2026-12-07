@@ -1,8 +1,5 @@
-import { useState } from 'react';
-
 import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
-import { useRemoteLink } from '../share/use-remote-link.js';
 
 
 /**
@@ -10,17 +7,12 @@ import { useRemoteLink } from '../share/use-remote-link.js';
  * Settings › Network.
  */
 export function PhoneStep() {
-  const [saves, setSaves] = useState(0);
-  const link = useRemoteLink(saves);
-
   return (
     <div className="flex flex-col gap-3">
-      <RemoteAccessForm id="first-run-phone" onSaved={() => setSaves(count => count + 1)} />
-      {typeof link === 'string' && (
-        <div className="rounded-xl bg-card ring-1 ring-foreground/10">
-          <RemotePairing refreshOn={saves} />
-        </div>
-      )}
+      <RemoteAccessForm id="first-run-phone" />
+      <div className="rounded-xl bg-card ring-1 ring-foreground/10 empty:hidden">
+        <RemotePairing explainWhenOff={false} />
+      </div>
     </div>
   );
 }

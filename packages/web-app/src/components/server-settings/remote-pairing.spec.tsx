@@ -19,12 +19,17 @@ function openNetwork() {
 }
 
 describe('RemotePairing', () => {
-  it('should ask for the link once connected and again when the settings change', () => {
+  it('should ask for the link once connected and follow the links the host sends after', () => {
     const { connection } = openNetwork();
 
     expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(1);
     act(() => connection.emitEvent({ type: 'settings', settings: [{ ...REMOTE, value: false }] }));
-    expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(2);
+    act(() => connection.emitEvent({ type: 'remote.link', link: null }));
+    expect(screen.getByText(/turn remote access on and choose a signaling server above/)).toBeInTheDocument();
+    act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
+
+    expect(screen.getByRole('button', { name: 'Show QR code' })).toBeInTheDocument();
+    expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(1);
   });
 
   it('should show nothing until the host answers', () => {

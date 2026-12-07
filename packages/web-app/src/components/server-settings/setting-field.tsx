@@ -15,10 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
 import { initialDraft, isChanged, type SettingDraft } from './setting-drafts.js';
 import { settingText, type SettingText } from './setting-texts.js';
 import { formatInUnit, parseUnitText, type TimeUnit, timeUnitOf, unitName } from './setting-units.js';
-import { SignalingSuggestion } from './signaling-suggestion.js';
 
-
-const REMOTE_URL_KEY = 'REMOTE_URL';
 
 const SOURCE_VARIANTS: Readonly<Record<SettingSource, 'default' | 'secondary' | 'outline'>> = {
   saved: 'default',
@@ -70,9 +67,6 @@ export function SettingField({ view, draft, error, disabled, onDraft, onReset }:
         {view.envOnly
           ? <ReadOnlyValue id={id} describedBy={describedBy} view={view} />
           : <FieldControl id={id} labelId={labelId} describedBy={describedBy} view={view} text={text} draft={draft} invalid={Boolean(error)} disabled={disabled} onDraft={onDraft} />}
-        {view.key === REMOTE_URL_KEY && view.kind === 'text' && !view.envOnly && (
-          <SignalingSuggestion address={(draft ?? initialDraft(view)) as string} disabled={disabled} onUse={url => onDraft(url)} />
-        )}
         {error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>}
         {view.source === 'saved' && !view.envOnly && (
           <Button variant="link" size="sm" className="h-auto self-end p-0 text-xs" disabled={disabled} onClick={onReset}>

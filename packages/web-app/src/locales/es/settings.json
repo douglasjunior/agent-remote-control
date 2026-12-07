@@ -334,11 +334,9 @@
     "address": "Dirección del servidor",
     "enterAddress": "Introduce la dirección de tu servidor.",
     "trust": "El servidor que elijas muestra la página que pide tu token de acceso.",
-    "learnMore": "Más información"
-  },
-  "signalingSuggestion": {
-    "hint": "El servidor de señalización público de ARC está disponible, o puedes usar el tuyo.",
-    "use": "Usar el servidor de ARC"
+    "learnMore": "Más información",
+    "unsaved": "Aún sin guardar. Pulsa Enter o sal del campo para guardar.",
+    "envLocked": "El acceso remoto lo definen las variables de entorno REMOTE_ENABLED y REMOTE_URL; cámbialas donde se inicia el servidor."
   },
   "remotePairing": {
     "unavailable": "Para abrir este servidor desde un teléfono, activa el acceso remoto y elige un servidor de señalización arriba. Aquí aparecerá un código QR cuando ambos estén definidos.",

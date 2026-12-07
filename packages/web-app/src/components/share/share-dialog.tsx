@@ -1,5 +1,4 @@
 import { Smartphone } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMatch, useSearchParams } from 'react-router';
 
@@ -9,33 +8,27 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 import { CopyLinkButton } from './copy-link-button.js';
 import { remoteLinkForConversation } from './remote-link-for-conversation.js';
+import { useRemoteLink } from './remote-link-provider.js';
 import { RemoteQrCode } from './remote-qr-code.js';
-import { useRemoteLink } from './use-remote-link.js';
 
 
 /**
  * The top bar button that opens the current page on another device, such as a phone, through the remote link. The
- * `share=1` query opens the dialog and is removed, so the desktop app can show it by loading `/?share=1`.
+ * dialog is open while the URL carries `share=1`, so the desktop app shows it by loading or navigating to `/?share=1`.
  */
 export function ShareDialog() {
   const { t } = useTranslation('access');
-  const [open, setOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const shareRequested = searchParams.get('share') === '1';
-
-  if (shareRequested && !open) {
-    setOpen(true);
-  }
-  useEffect(() => {
-    if (!shareRequested) {
-      return;
+  const open = searchParams.get('share') === '1';
+  const setOpen = (next: boolean) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    if (next) {
+      params.set('share', '1');
+    } else {
+      params.delete('share');
     }
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete('share');
-      return next;
-    }, { replace: true });
-  }, [shareRequested, setSearchParams]);
+    return params;
+  }, { replace: true });
 
   return (
     <>
@@ -54,8 +47,7 @@ export function ShareDialog() {
 function ShareDialogContent() {
   const { t } = useTranslation('access');
   const conversationId = useMatch({ path: '/c/:conversationId', end: false })?.params.conversationId;
-  const [saves, setSaves] = useState(0);
-  const remoteLink = useRemoteLink(saves);
+  const remoteLink = useRemoteLink();
 
   const link = typeof remoteLink === 'string' && conversationId ? remoteLinkForConversation(remoteLink, conversationId) : remoteLink;
   return (
@@ -65,7 +57,7 @@ function ShareDialogContent() {
         <DialogDescription>{link === null ? t('shareDialog.descriptionOff') : t('shareDialog.description')}</DialogDescription>
       </DialogHeader>
       {link === undefined && <p role="status" className="text-sm text-muted-foreground">{t('shareDialog.loading')}</p>}
-      {link === null && <RemoteAccessForm id="share-remote-access" onSaved={() => setSaves(count => count + 1)} />}
+      {link === null && <RemoteAccessForm id="share-remote-access" />}
       {typeof link === 'string' && (
         <div className="flex min-w-0 flex-col gap-3">
           <RemoteQrCode link={link} />

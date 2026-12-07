@@ -8,7 +8,8 @@ import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import type { DiscordTestState } from '../server-settings/discord-connection-test.js';
 import { checkDraft, isChanged, type SettingDraft } from '../server-settings/setting-drafts.js';
-import { useSettingViews } from '../server-settings/use-setting-views.js';
+import { useSettingViews } from '../server-settings/settings-views-provider.js';
+import { useSaveSettings } from '../server-settings/use-save-settings.js';
 
 import { type ServerSectionId, sectionOf } from './settings-sections.js';
 
@@ -64,49 +65,29 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
   const { connection, status } = useConnection();
   const { views, restart } = useSettingViews();
   const [drafts, setDrafts] = useState<Drafts>({});
-  const [failure, setFailure] = useState<string | null>(null);
+  const { saving, failure, save: saveSettings, fail } = useSaveSettings();
   const [restarting, setRestarting] = useState(false);
   const restartRequest = useRef<string | null>(null);
   const [discordTest, setDiscordTest] = useState<DiscordTestState>({ status: 'idle' });
   const [saves, setSaves] = useState(0);
-  /** The save or reset waiting for its `settings.result`, with the keys it changes. */
-  const pending = useRef<{ readonly requestId: string; readonly keys: readonly string[] } | null>(null);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'settings.result' && event.requestId === restartRequest.current) {
       restartRequest.current = null;
       setRestarting(false);
-      setFailure(event.ok ? null : serverText(event.error, event));
-    } else if (event.type === 'settings.result' && event.requestId === pending.current?.requestId) {
-      const saved = pending.current.keys;
-      pending.current = null;
-      setSaving(false);
-      if (!event.ok) {
-        setFailure(serverText(event.error, event));
-        return;
-      }
-      setDrafts(current => without(current, saved));
-      setSaves(count => count + 1);
-      toast.success(t('provider.saved'));
+      fail(event.ok ? null : serverText(event.error, event));
     } else if (event.type === 'settings.discord.test.result') {
       const { type: _type, ...result } = event;
       setDiscordTest({ status: 'done', result });
     }
-  }), [connection, t]);
+  }), [connection, fail]);
 
   useEffect(() => {
-    if (status === 'open') {
-      if (restartRequest.current) {
-        restartRequest.current = null;
-        setRestarting(false);
-      }
-    } else if (pending.current) {
-      pending.current = null;
-      setSaving(false);
-      setFailure(t('provider.connectionClosed'));
+    if (status === 'open' && restartRequest.current) {
+      restartRequest.current = null;
+      setRestarting(false);
     }
-  }, [connection, status, t]);
+  }, [status]);
 
   const changes = useMemo(() => (views ?? []).filter(view => isChanged(view, drafts[view.key])), [views, drafts]);
   const checks = useMemo(() => new Map(changes.map(view => [view.key, checkDraft(view, drafts[view.key]!)])), [changes, drafts]);
@@ -121,13 +102,11 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
     return result;
   }, [changes, checks]);
 
-  const send = (keys: readonly string[], command: (requestId: string) => Parameters<typeof connection.send>[0]) => {
-    const requestId = randomId();
-    pending.current = { requestId, keys };
-    setSaving(true);
-    setFailure(null);
-    connection.send(command(requestId));
-  };
+  const send = (keys: readonly string[], request: Parameters<typeof saveSettings>[0]) => saveSettings(request, () => {
+    setDrafts(current => without(current, keys));
+    setSaves(count => count + 1);
+    toast.success(t('provider.saved'));
+  });
 
   const value: ServerSettings = {
     views,
@@ -169,7 +148,7 @@ export function ServerSettingsProvider({ children }: { readonly children: ReactN
       const requestId = randomId();
       restartRequest.current = requestId;
       setRestarting(true);
-      setFailure(null);
+      fail(null);
       connection.send({ type: 'server.restart', requestId });
     },
   };

@@ -1,12 +1,10 @@
-import { SUGGESTED_SIGNALING_URL } from '@agent-remote-control/protocol/remote-link';
+import { REMOTE_ACCESS_DOCS_URL, SUGGESTED_SIGNALING_URL } from '@agent-remote-control/protocol/remote-link';
 import { SETTING_SCHEMAS } from '@agent-remote-control/protocol/settings';
 import { ExternalLink } from 'lucide-react';
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useConnection } from '../../connection/connection-context.js';
-import { issueText, serverText } from '../../i18n/server-message.js';
-import { randomId } from '../../lib/random-id.js';
+import { issueText } from '../../i18n/server-message.js';
 import { cn } from '../../lib/utils.js';
 import { Badge } from '../ui/badge.js';
 import { Input } from '../ui/input.js';
@@ -14,65 +12,49 @@ import { Label } from '../ui/label.js';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group.js';
 import { Switch } from '../ui/switch.js';
 
-import { useSettingView } from './use-setting-views.js';
+import { useSettingView } from './settings-views-provider.js';
+import { useSaveSettings } from './use-save-settings.js';
 
-
-const REMOTE_ACCESS_DOCS = 'https://github.com/douglasjunior/agent-remote-control/blob/main/docs/WEB.md#remote-access';
 
 type ServerChoice = 'public' | 'own';
-
-type RemoteAccessFormProps = {
-  /** Used to build the ids of the fields. */
-  readonly id: string;
-  /** Called when a change is saved, so the caller asks for the remote link again. */
-  readonly onSaved: () => void;
-};
 
 /**
  * The switch that turns remote access on and off, with the choice of the signaling server it goes through: ARC's
  * public one or the user's own. Every change saves at once; while it is on, a changed server saves too (a typed
- * address when the field loses focus or Enter is pressed). It is the one place outside Settings that saves remote
- * access, shared by the first-run wizard and the share dialog.
+ * address when the field loses focus or Enter is pressed). It is the one place that saves remote access, shared by
+ * Settings, the first-run wizard and the share dialog. What it shows is what the server has saved, except for a choice
+ * or an address the user is still editing, which it marks as not saved.
  */
-export function RemoteAccessForm({ id, onSaved }: RemoteAccessFormProps) {
+export function RemoteAccessForm({ id }: {
+  /** Used to build the ids of the fields. */
+  readonly id: string;
+}) {
   const { t } = useTranslation('settings');
-  const { connection } = useConnection();
+  const { saving, failure, save } = useSaveSettings();
   const enabledView = useSettingView('REMOTE_ENABLED');
   const urlView = useSettingView('REMOTE_URL');
   const enabled = enabledView?.kind === 'boolean' && enabledView.value;
   const savedUrl = urlView?.kind === 'text' ? urlView.value : '';
+  const savedChoice: ServerChoice = savedUrl !== '' && savedUrl !== SUGGESTED_SIGNALING_URL ? 'own' : 'public';
+  // What the user changed and has not saved yet; a save that succeeds clears it, so the form shows the saved values again.
   const [picked, setPicked] = useState<ServerChoice | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pending = useRef<string | null>(null);
+  const [invalid, setInvalid] = useState<string | null>(null);
 
-  const choice = picked ?? (savedUrl !== '' && savedUrl !== SUGGESTED_SIGNALING_URL ? 'own' : 'public');
-  const address = typed ?? (savedUrl === SUGGESTED_SIGNALING_URL ? '' : savedUrl);
-  // A setting only its environment variable sets cannot be changed from here, and none can before the server answers.
-  const locked = enabledView === undefined || urlView === undefined || enabledView.envOnly || urlView.envOnly;
-
-  // The caller's callback is an inline closure: reading it through an effect event keeps the subscription bound to
-  // the connection alone.
-  const saved = useEffectEvent(onSaved);
-  useEffect(() => connection.onEvent((event) => {
-    if (event.type !== 'settings.result' || event.requestId !== pending.current) {
-      return;
-    }
-    pending.current = null;
-    setSaving(false);
-    setError(event.ok ? null : serverText(event.error, event));
-    if (event.ok) {
-      saved();
-    }
-  }), [connection]);
+  const choice = picked ?? savedChoice;
+  const address = typed ?? (savedChoice === 'own' ? savedUrl : '');
+  const unsaved = enabled && choice === 'own' && address.trim() !== savedUrl;
+  const error = invalid ?? failure;
+  const envLocked = enabledView?.envOnly === true || urlView?.envOnly === true;
+  // None can change before the server reports the settings.
+  const locked = enabledView === undefined || urlView === undefined || envLocked;
 
   const send = (changes: Readonly<Record<string, boolean | string>>) => {
-    const requestId = randomId();
-    pending.current = requestId;
-    setSaving(true);
-    setError(null);
-    connection.send({ type: 'settings.set', requestId, changes });
+    setInvalid(null);
+    save(requestId => ({ type: 'settings.set', requestId, changes }), () => {
+      setPicked(null);
+      setTyped(null);
+    });
   };
 
   /** The address of the chosen server, or `null` after showing why it does not check. */
@@ -82,7 +64,7 @@ export function RemoteAccessForm({ id, onSaved }: RemoteAccessFormProps) {
     }
     const parsed = SETTING_SCHEMAS.REMOTE_URL.safeParse(address);
     if (!parsed.success || parsed.data === '') {
-      setError(parsed.success ? t('remoteAccess.enterAddress') : issueText(parsed.error.issues[0]!.message));
+      setInvalid(parsed.success ? t('remoteAccess.enterAddress') : issueText(parsed.error.issues[0]!.message));
       return null;
     }
     return parsed.data;
@@ -101,7 +83,7 @@ export function RemoteAccessForm({ id, onSaved }: RemoteAccessFormProps) {
 
   const pick = (next: ServerChoice) => {
     setPicked(next);
-    setError(null);
+    setInvalid(null);
     if (enabled && next === 'public') {
       send({ REMOTE_URL: SUGGESTED_SIGNALING_URL });
     }
@@ -120,6 +102,7 @@ export function RemoteAccessForm({ id, onSaved }: RemoteAccessFormProps) {
   const switchId = `${id}-switch`;
   const inputId = `${id}-address`;
   const disabled = locked || saving;
+  const unsavedId = `${id}-unsaved`;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -142,24 +125,30 @@ export function RemoteAccessForm({ id, onSaved }: RemoteAccessFormProps) {
               <Input
                 id={inputId}
                 value={address}
-                onChange={event => setTyped(event.target.value)}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setInvalid(null);
+                }}
                 onBlur={commitAddress}
                 onKeyDown={event => event.key === 'Enter' && commitAddress()}
                 placeholder="https://arc.example.com"
                 spellCheck={false}
                 disabled={disabled}
                 aria-invalid={error !== null}
+                aria-describedby={unsaved ? unsavedId : undefined}
               />
+              {unsaved && <p id={unsavedId} className="text-xs text-muted-foreground">{t('remoteAccess.unsaved')}</p>}
             </div>
           )}
         </ServerOption>
       </RadioGroup>
       {error !== null && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {envLocked && <p className="text-xs leading-snug text-muted-foreground">{t('remoteAccess.envLocked')}</p>}
       <p className="text-xs leading-snug text-muted-foreground">
         {t('remoteAccess.trust')}
         {' '}
         <a
-          href={REMOTE_ACCESS_DOCS}
+          href={REMOTE_ACCESS_DOCS_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-0.5 font-medium text-foreground underline underline-offset-4"

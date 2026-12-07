@@ -49,9 +49,10 @@ settings sheet and the squad editor, which are another thing.
 
 ## Server settings sections
 
-`ServerSettingsProvider` (in the layout) reads the settings through `useSettingViews` (components/server-settings, which sends
-`settings.get` on every `open` and keeps the `settings` it receives; anything outside the hub reads them the same way, with
-`useSettingView(key)`), and keeps the drafts, the saving state and the Discord test above the sections, so a draft survives switching sections.
+`ServerSettingsProvider` (in the layout) reads the settings through `useSettingViews` (components/server-settings: `SettingsViewsProvider`, mounted once in
+`AppLayout`, sends `settings.get` on every `open` and keeps the `settings` it receives; anything else reads that same copy,
+with `useSettingView(key)`), saves through `useSaveSettings`, and keeps the drafts and the Discord test above the sections,
+so a draft survives switching sections.
 `useServerSettings` reads it; `ServerSettingsSection` shows the groups of its section.
 
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
@@ -62,7 +63,7 @@ settings sheet and the squad editor, which are another thing.
     [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
   - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
-    access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`).
+    access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
   - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
     Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
     field), then the other `speech` settings, `STT_DEVICE` among them.
@@ -73,9 +74,7 @@ settings sheet and the squad editor, which are another thing.
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does
   not know shows by its name, so a newer server still renders. A closing line says a saved value takes the place of its
   environment variable. The loading status shows inside each section until the first `settings`.
-- `SignalingSuggestion` sits under the `REMOTE_URL` field while its value is empty: "Use ARC's server" only fills the field
-  with `SUGGESTED_SIGNALING_URL` (a draft), so the server is chosen when the user saves. Settings keeps this button because
-  its rows are fields saved together; `RemoteAccessForm` (the dialog and the wizard) saves a switch and a radio choice at once. No text the user reads names an environment variable; the monospace key caption of a row is the exception.
+- The rows of Settings are fields saved together, except remote access: `RemoteAccessForm` saves a switch and a radio choice at once, the same in Settings, the share dialog and the wizard. No text the user reads names an environment variable; the monospace key caption of a row, and the note of a form the environment locks, are the exceptions.
 - Each `SettingField` is a `group` named by its label (`SETTING_TEXTS`): the label, a source badge (`Saved`,
   `Environment`, `Default`), `Unsaved` while changed, the variable name in mono (none for the language), the
   description, and for an `apply: 'restart'` setting "Applies when the server restarts.". The control sits beside the

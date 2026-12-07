@@ -62,7 +62,7 @@ packages/web-app/src/
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
 │   ├── settings-hub/        # the hub: layout, section nav, server settings provider and sections, squads and skills sections, the path helpers, the old-address redirect
-│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test, `useSettingViews`/`useSettingView` (the one reader of `settings.get`/`settings`), `RemoteAccessForm` (the remote access switch and server choice) and `SignalingSuggestion` (the "Use ARC's server" draft button of Settings › Network)
+│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test, `SettingsViewsProvider` with `useSettingViews`/`useSettingView` (the one copy per connection of `settings.get`/`settings`, mounted in `AppLayout`), `useSaveSettings` (the `settings.set`/`settings.reset` request and `settings.result` correlation every save uses) and `RemoteAccessForm` (the remote access switch and server choice, shown by the wizard, the share dialog and Settings › Network)
 │   ├── prompt-input/        # PromptInput and its hooks: history, file mentions, attachments, voice
 │   └── entries/             # feed rows: handoff rows, activity groups, messages, questions, retries
 └── lib/                     # cn(), agent-identity (mark, color, stage, responsibility per role), tool-label, formatting, clocks, media query, useStoredFlag, randomId, copyText and useCopyText
@@ -132,8 +132,9 @@ packages/web-app/src/
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
-  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The query
-  `?share=1` opens the dialog and is removed from the address: the desktop app's tray loads `/?share=1`. While the link is
+  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The dialog is
+  open while the address carries `?share=1` (the button sets it, closing removes it, other parameters stay), so the
+  desktop app's tray shows it by loading or navigating to `/?share=1`. While the link is
   null the subtitle reads "Turn on remote access to open ARC on your phone, from anywhere." and the dialog shows
   `RemoteAccessForm`, the switch and server choice that turn remote access on (also the first-run Phone step).
 - `AccessTokenStore` (`connection/access-token-store.ts`) keeps the token in `localStorage` under its key (`arc.accessToken`,

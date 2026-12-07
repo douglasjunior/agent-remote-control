@@ -20,20 +20,17 @@ const PHONE_STEP = 2;
  * `localStorage`, so it does not open again.
  */
 export function FirstRun() {
-  const { t } = useTranslation('access');
   const { agents } = useAgentAuth();
+  // The wizard mounts with the first answer, which alone decides whether it opens.
+  return agents === null ? null : <FirstRunWizard signedIn={agents.some(agent => agent.status === 'authenticated')} />;
+}
+
+function FirstRunWizard({ signedIn }: { readonly signedIn: boolean }) {
+  const { t } = useTranslation('access');
   const [dismissed, setDismissed] = useStoredFlag('arc.firstRunDismissed', false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!dismissed && !signedIn);
   const [step, setStep] = useState(0);
   const [projectOpen, setProjectOpen] = useState(false);
-  const [seenAgents, setSeenAgents] = useState(agents);
-  // Only the first answer decides: an agent that signs in during the wizard must not close it.
-  if (seenAgents === null && agents !== null) {
-    setSeenAgents(agents);
-    if (!dismissed && !agents.some(agent => agent.status === 'authenticated')) {
-      setOpen(true);
-    }
-  }
 
   const close = () => {
     setOpen(false);

@@ -171,8 +171,10 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 - `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from
   `arc.accessToken.<id>`, `arc.remote.<id>.fingerprint` and the name in `arc.remote.<id>.name`), one `WebRtcServerConnection`
   per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
-- `useRemoteLink` (components/share) is the one owner of `remote.link.get`/`remote.link`; `RemoteQrCode` and `CopyLinkButton`
-  draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Advanced, group `remote`) shows
+- `RemoteLinkProvider` (components/share, mounted in `AppLayout`) is the one owner of `remote.link.get`/`remote.link`: it asks once
+  when the connection opens and follows the `remote.link` the host broadcasts on every change, and `useRemoteLink()` reads it, so a save
+  never makes anything ask again. `RemoteQrCode` and `CopyLinkButton`
+  draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Network, group `remote`) shows
   them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
   connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
   path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step: a switch, then a radio choice between ARC's public server, `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link`, preselected while no other address is saved, and the user's own server, whose address field shows only when chosen; the switch saves `REMOTE_ENABLED` with the chosen `REMOTE_URL` at once).

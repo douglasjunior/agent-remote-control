@@ -334,11 +334,9 @@
     "address": "Server address",
     "enterAddress": "Enter the address of your server.",
     "trust": "The server you choose shows the page that asks for your access token.",
-    "learnMore": "Learn more"
-  },
-  "signalingSuggestion": {
-    "hint": "ARC's public signaling server is available, or you can use your own.",
-    "use": "Use ARC's server"
+    "learnMore": "Learn more",
+    "unsaved": "Not saved yet. Press Enter or leave the field to save it.",
+    "envLocked": "Remote access is set by the environment variables REMOTE_ENABLED and REMOTE_URL; change them where the server starts."
   },
   "remotePairing": {
     "unavailable": "To open this server from a phone, turn remote access on and choose a signaling server above. A QR code appears here once both are set.",

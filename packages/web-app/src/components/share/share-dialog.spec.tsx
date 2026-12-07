@@ -17,18 +17,30 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ShareDialog', () => {
-  it('should open the dialog from the share query and remove the query', () => {
+  it('should be open while the URL carries the share query, and close by removing only it', async () => {
+    const user = userEvent.setup();
     const { router } = renderApp('/?share=1&keep=1');
 
     expect(screen.getByRole('dialog', { name: 'Open on another device' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: 'Open on another device' })).not.toBeInTheDocument();
     expect(router.state.location.search).toBe('?keep=1');
   });
 
-  it('should ask for the link only once opened and show nothing until the host answers', async () => {
+  it('should open from the share query reaching a page that is already open', async () => {
+    const { router } = renderApp('/');
+
+    await act(() => router.navigate('/?share=1'));
+
+    expect(screen.getByRole('dialog', { name: 'Open on another device' })).toBeInTheDocument();
+  });
+
+  it('should ask for the link once connected and show nothing until the host answers', async () => {
     const user = userEvent.setup();
     const { connection } = renderApp('/');
 
-    expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(0);
+    expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(1);
     await openDialog(user);
 
     expect(connection.sent.filter(command => command.type === 'remote.link.get')).toHaveLength(1);

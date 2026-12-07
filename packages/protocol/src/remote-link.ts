@@ -10,6 +10,8 @@ export const REMOTE_INSTANCE_PATH_PREFIX = '/i/';
  * since a signaling server serves the page that reads the access token and choosing one is choosing whom to trust.
  */
 export const SUGGESTED_SIGNALING_URL = 'https://arc-p2p-server.arc.douglasjunior.work';
+/** The guide that explains remote access and what trusting a signaling server means. */
+export const REMOTE_ACCESS_DOCS_URL = 'https://github.com/douglasjunior/agent-remote-control/blob/main/docs/WEB.md#remote-access';
 const INSTANCE_ID_BYTES = 10;
 
 /**

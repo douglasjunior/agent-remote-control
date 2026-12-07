@@ -21,7 +21,9 @@ import { DesktopUpdateNotice } from './desktop/desktop-update-notice.js';
 import { FirstRun } from './first-run/first-run.js';
 import { HOME_PATH, homeFocusState } from './home/home-paths.js';
 import { IconButton } from './icon-button.js';
+import { SettingsViewsProvider } from './server-settings/settings-views-provider.js';
 import { SETTINGS_PATH, settingsState } from './settings-hub/settings-paths.js';
+import { RemoteLinkProvider } from './share/remote-link-provider.js';
 import { ShareDialog } from './share/share-dialog.js';
 import { ThemeToggle } from './theme-toggle.js';
 import { Button, buttonVariants } from './ui/button.js';
@@ -42,10 +44,14 @@ export function AppLayout() {
     <ConversationsProvider>
       <ArtifactsProvider>
         <AgentAuthProvider>
-          <AmbientGlow />
-          <AppShell />
-          <FirstRun />
-          <Toaster position="bottom-right" />
+          <SettingsViewsProvider>
+            <RemoteLinkProvider>
+              <AmbientGlow />
+              <AppShell />
+              <FirstRun />
+              <Toaster position="bottom-right" />
+            </RemoteLinkProvider>
+          </SettingsViewsProvider>
         </AgentAuthProvider>
       </ArtifactsProvider>
     </ConversationsProvider>

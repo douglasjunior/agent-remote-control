@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
+import { remoteSettingViews } from '../../test/remote-settings.js';
 import { renderApp } from '../../test/render-app.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
@@ -116,19 +117,23 @@ describe('ServerSettingsSection', () => {
     expect(sectionLink('Discord')).toHaveAccessibleName('Discord');
   });
 
-  it('should suggest the project signaling server in Network as a draft, saved only with the other changes', async () => {
+  it('should save remote access from the same form as the wizard, and show no field of its own for it', async () => {
     const user = userEvent.setup();
-    const url: SettingView = { key: 'REMOTE_URL', group: 'remote', apply: 'live', envOnly: false, source: 'default', kind: 'text', value: '', defaultValue: '' };
-    const { connection } = openSettings([...SETTINGS, url], 'network');
-    expect(connection.sent.filter(command => command.type === 'settings.set')).toEqual([]);
+    const { connection } = openSettings([...SETTINGS, ...remoteSettingViews(false, '')], 'network');
 
-    await user.click(screen.getByRole('button', { name: 'Use ARC\'s server' }));
+    expect(screen.queryByRole('group', { name: 'Signaling server' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /ARC's public server/ })).toBeChecked();
+    await user.click(screen.getByRole('switch', { name: 'Remote access' }));
 
-    expect(within(field('Signaling server')).getByRole('textbox')).toHaveValue('https://arc-p2p-server.arc.douglasjunior.work');
-    expect(screen.queryByRole('button', { name: 'Use ARC\'s server' })).not.toBeInTheDocument();
-    expect(connection.sent.filter(command => command.type === 'settings.set')).toEqual([]);
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(lastSent(connection)).toEqual({ type: 'settings.set', requestId: expect.any(String), changes: { REMOTE_URL: 'https://arc-p2p-server.arc.douglasjunior.work' } });
+    expect(lastSent(connection)).toEqual({ type: 'settings.set', requestId: expect.any(String), changes: { REMOTE_ENABLED: true, REMOTE_URL: 'https://arc-p2p-server.arc.douglasjunior.work' } });
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  });
+
+  it('should lock the remote access form when the environment sets it', () => {
+    openSettings([...SETTINGS, ...remoteSettingViews(true, 'https://arc.example.com').map(view => ({ ...view, envOnly: true, source: 'env' }) as SettingView)], 'network');
+
+    expect(screen.getByRole('switch', { name: 'Remote access' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/set by the environment variables/)).toBeInTheDocument();
   });
 
   it('should show a setting only its variable sets read-only, with a tooltip that names the variable', async () => {

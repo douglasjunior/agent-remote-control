@@ -5,6 +5,7 @@ import { isDesktopApp } from '../../lib/desktop-app.js';
 import { AgentAvailability } from '../auth/agent-availability.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
+import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
 import { SettingField } from '../server-settings/setting-field.js';
 import { groupTitle } from '../server-settings/setting-texts.js';
@@ -18,6 +19,9 @@ import { UiLanguageField } from './ui-language-field.js';
 
 /** The model is chosen in the Speech panel, whose choice also downloads it. */
 const MODEL_KEY = 'STT_MODEL';
+
+/** The two settings of the `remote` group that `RemoteAccessForm` shows and saves, in place of a field each. */
+const REMOTE_ACCESS_KEYS: readonly string[] = ['REMOTE_ENABLED', 'REMOTE_URL'];
 
 /** The groups in the order their first setting comes from the server. */
 function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
@@ -54,7 +58,12 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
                 {groupTitle(section, group)}
               </h4>
               <div className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
-                {members.map((view) => {
+                {group === 'remote' && (
+                  <div className="px-4 py-4">
+                    <RemoteAccessForm id="settings-remote-access" />
+                  </div>
+                )}
+                {members.filter(view => !REMOTE_ACCESS_KEYS.includes(view.key)).map((view) => {
                   const check = checks.get(view.key);
                   return (
                     <SettingField
@@ -69,7 +78,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
                   );
                 })}
                 {group === 'discord' && <DiscordConnectionTest state={discordTest} onTest={testDiscord} />}
-                {group === 'remote' && <RemotePairing refreshOn={views} />}
+                {group === 'remote' && <RemotePairing />}
               </div>
             </section>
           ))}

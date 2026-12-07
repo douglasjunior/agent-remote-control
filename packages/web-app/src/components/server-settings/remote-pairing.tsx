@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CopyLinkButton } from '../share/copy-link-button.js';
+import { useRemoteLink } from '../share/remote-link-provider.js';
 import { RemoteQrCode } from '../share/remote-qr-code.js';
-import { useRemoteLink } from '../share/use-remote-link.js';
 import { Button } from '../ui/button.js';
 
 
@@ -12,12 +12,15 @@ import { Button } from '../ui/button.js';
  * Pairs a phone with this host: the remote link as a QR code, drawn in the page, so the link, which holds the access
  * token, goes nowhere. The code stays hidden until asked for, since anyone who scans it can run the agents.
  */
-export function RemotePairing({ refreshOn }: { readonly refreshOn: unknown }) {
+export function RemotePairing({ explainWhenOff = true }: {
+  /** Whether a missing link says why, or leaves nothing to show. */
+  readonly explainWhenOff?: boolean;
+}) {
   const { t } = useTranslation('settings');
-  const link = useRemoteLink(refreshOn);
+  const link = useRemoteLink();
   const [shown, setShown] = useState(false);
 
-  if (link === undefined) {
+  if (link === undefined || (link === null && !explainWhenOff)) {
     return null;
   }
   if (link === null) {
