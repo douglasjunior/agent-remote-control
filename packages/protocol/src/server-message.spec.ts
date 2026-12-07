@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
 import { decodeSchemaMessage, describeIssue, schemaMessage } from './schema-message.js';
-import { codedErrorFields, CodedError, codedFieldsOf, detailOf, failureOf, messageOf, noteFrom, noteOf, reasonFrom, reasonOf, SERVER_MESSAGES } from './server-message.js';
+import { codedErrorFields, CodedError, codedFieldsOf, detailOf, failureOf, hintOf, messageOf, noteFrom, noteOf, reasonFrom, reasonOf, SERVER_MESSAGES } from './server-message.js';
 
 
 describe('server messages', () => {
@@ -13,6 +13,7 @@ describe('server messages', () => {
   it('should name the text of a failure, a reason and a note as the field the event uses', () => {
     expect(failureOf('squad.unknown')).toEqual({ error: 'Unknown squad', code: 'squad.unknown' });
     expect(reasonOf('upload.unknown')).toEqual({ reason: 'Unknown upload', code: 'upload.unknown' });
+    expect(hintOf('requirement.gitWithXcode')).toEqual({ hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' });
     expect(noteOf('command.invalid')).toEqual({ message: 'Invalid command', code: 'command.invalid' });
     expect(noteFrom(failureOf('squad.unknown'))).toEqual({ message: 'Unknown squad', code: 'squad.unknown' });
     expect(reasonFrom(failureOf('squad.unknown'))).toEqual({ reason: 'Unknown squad', code: 'squad.unknown' });

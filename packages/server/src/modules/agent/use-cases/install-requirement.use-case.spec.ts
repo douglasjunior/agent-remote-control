@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { StubProcessRunner } from '../testing/stub-process-runner.port.js';
+import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 
 import { InstallRequirementUseCase } from './install-requirement.use-case.js';
 
@@ -12,8 +13,7 @@ describe('InstallRequirementUseCase', () => {
   beforeEach(() => {
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     runner = new StubProcessRunner();
-    useCase = new InstallRequirementUseCase(runner);
-    useCase.platform = 'darwin';
+    useCase = new InstallRequirementUseCase(runner, new StubRequirementCatalog('darwin'));
   });
 
   it('should open the macOS installer of the Command Line Tools', async () => {
@@ -21,10 +21,10 @@ describe('InstallRequirementUseCase', () => {
     expect(runner.runs).toEqual([{ command: 'xcode-select', args: ['--install'], signal: undefined }]);
   });
 
-  it('should refuse outside macOS without running anything', async () => {
-    useCase.platform = 'linux';
+  it('should refuse an install the system does not offer, without running anything', async () => {
+    useCase = new InstallRequirementUseCase(runner, new StubRequirementCatalog('linux'));
 
-    expect(await useCase.execute('xcode-clt')).toMatchObject({ ok: false, error: 'This install is only available on macOS.' });
+    expect(await useCase.execute('xcode-clt')).toMatchObject({ ok: false, code: 'requirement.unavailable', error: 'This install is not available on this system.' });
     expect(runner.runs).toEqual([]);
   });
 

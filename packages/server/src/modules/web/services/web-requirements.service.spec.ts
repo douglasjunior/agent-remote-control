@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
@@ -21,11 +22,11 @@ describe('WebRequirementsService', () => {
     fileSystem = new StubFileSystem();
     runner = new StubProcessRunner();
     connection = new FakeClientConnection('requester');
-    const check = new CheckRequirementsUseCase(fileSystem, new StubUserPath());
-    check.platform = 'darwin';
-    const install = new InstallRequirementUseCase(runner);
-    install.platform = 'darwin';
-    service = new WebRequirementsService(check, install);
+    const catalog = new StubRequirementCatalog('darwin');
+    service = new WebRequirementsService(
+      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), catalog),
+      new InstallRequirementUseCase(runner, catalog),
+    );
   });
 
   it('should answer the requester with the report, which turns ok once git is found', async () => {
@@ -34,7 +35,7 @@ describe('WebRequirementsService', () => {
     await service.get(connection, true);
 
     expect(connection.sent).toEqual([
-      { type: 'requirements', git: { ok: false, hint: expect.any(String) }, installable: ['xcode-clt'] },
+      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] },
       { type: 'requirements', git: { ok: true }, installable: [] },
     ]);
   });

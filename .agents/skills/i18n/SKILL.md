@@ -142,7 +142,7 @@ the `pt` and `es` files are typed as the English shape, so a missing key fails t
 - Prose the server writes for the person to read carries a `code` and `params` next to its English text: the `error`
   of `artifact.result`, `project.result`, `skill.result`, `settings.result`, `settings.discord.test.result` and
   `push.result`, the `reason` of `upload.failed`, `preview.refused`, the failed `agent-auth` login and a failed speech
-  setup, the `error` of a failed `preview.state` and of `requirements.install`, the `message` of `error` and
+  setup, the `error` of a failed `preview.state` and of `requirements.install`, the `hint` of `requirements`, the `message` of `error` and
   `question.rejected` events, the `errorMessage` of entries (`errorCode`, `errorParams`), the `text` of notices and the
   `summary` of history events (stored in `summary_code` and `summary_params`). The English text is what agents, Discord
   and logs read, and what the web app shows for a missing or unknown code. Agent-written text and the output of commands

@@ -18,7 +18,10 @@
     "stillLoggedOut": "The login finished but the CLI still reports no login."
   },
   "requirement": {
-    "macOnly": "This install is only available on macOS.",
+    "unavailable": "This install is not available on this system.",
+    "gitWithXcode": "Git comes with the Xcode Command Line Tools.",
+    "gitForWindows": "Install Git for Windows from {{url}}, then check again.",
+    "gitWithPackageManager": "Install git with your system package manager, then check again.",
     "installerStopped": "The installer stopped with code {{code}}."
   },
   "artifact": {

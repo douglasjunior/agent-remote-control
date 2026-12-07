@@ -162,9 +162,9 @@ The language of the interface is a choice of each device and is never part of a 
   answers the requester with `agents.availability { agents }` (`agentId`, `displayName`, `installed`, `instructionsUrl`;
   the CLI's path stays on the server), and `refresh` reads the `PATH` and broadcasts `auth.status` again.
   The first run checks the machine (`WebRequirementsService`, answering the requester only): `requirements.get { refresh? }`
-  answers `requirements { git: { ok, hint? }, installable }` (`CheckRequirementsUseCase`: `git` on the `PATH`;
+  answers `requirements { git: { ok, hint?, code?, params? }, installable }` (`CheckRequirementsUseCase`: `git` on the `PATH`;
   `installable` lists `xcode-clt` on macOS while git is missing), and `requirements.install { name: 'xcode-clt' }` runs
-  `xcode-select --install` (`InstallRequirementUseCase`, macOS only) and answers `requirements.install` `started` or
+  `xcode-select --install` (`InstallRequirementUseCase`, on the platforms that have an installer) and answers `requirements.install` `started` or
   `failed` with `error`. `requirements.install` is logged by type.
   Read [references/agents.md](references/agents.md).
 - **Speech setup** (`WebSpeechService`, read the `speech-to-text` skill): `speech.install { model?, cuda? }` saves

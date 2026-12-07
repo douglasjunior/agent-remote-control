@@ -48,6 +48,12 @@ export function reasonOf<Code extends MessageCode>(code: Code, ...args: MessageA
   return { reason: text, ...coded };
 }
 
+/** Like `failureOf` for a requirement that names its text `hint`. */
+export function hintOf<Code extends MessageCode>(code: Code, ...args: MessageArguments<typeof SERVER_MESSAGES, Code>): { readonly hint: string; readonly code: Code; readonly params?: MessageParams } {
+  const { text, ...coded } = messageOf(code, ...args);
+  return { hint: text, ...coded };
+}
+
 /** Like `failureOf` for an event that names its text `message`. */
 export function noteOf<Code extends MessageCode>(code: Code, ...args: MessageArguments<typeof SERVER_MESSAGES, Code>): { readonly message: string; readonly code: Code; readonly params?: MessageParams } {
   const { text, ...coded } = messageOf(code, ...args);

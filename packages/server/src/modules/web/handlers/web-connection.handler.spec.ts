@@ -4,6 +4,7 @@ import { AccessTokenService } from '../../access-token/services/access-token.ser
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { StubFileSystem } from '../../agent/testing/stub-file-system.port.js';
 import { StubProcessRunner } from '../../agent/testing/stub-process-runner.port.js';
+import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-availability.use-case.js';
@@ -180,8 +181,8 @@ describe('WebConnectionHandler', () => {
       previews,
       new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
       new WebRequirementsService(
-        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath()),
-        new InstallRequirementUseCase(new StubProcessRunner()),
+        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath(), new StubRequirementCatalog('linux')),
+        new InstallRequirementUseCase(new StubProcessRunner(), new StubRequirementCatalog('linux')),
       ),
       webSpeech,
       new DiscardDraftConversationUseCase(store, uploads, harness.draftOwners),
@@ -417,7 +418,7 @@ describe('WebConnectionHandler', () => {
       });
     });
 
-    it('should answer requirements.get, and refuse requirements.install away from macOS, logging the install by type only', async () => {
+    it('should answer requirements.get, and refuse requirements.install where the system offers none, logging the install by type only', async () => {
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
       connection.receive({ type: 'requirements.get' });
@@ -427,7 +428,7 @@ describe('WebConnectionHandler', () => {
 
       expect(sent()).toEqual(expect.arrayContaining([
         { type: 'requirements', git: { ok: true }, installable: [] },
-        ...process.platform === 'darwin' ? [] : [{ type: 'requirements.install', name: 'xcode-clt', state: 'failed', code: 'requirement.macOnly', error: 'This install is only available on macOS.' }],
+        { type: 'requirements.install', name: 'xcode-clt', state: 'failed', code: 'requirement.unavailable', error: 'This install is not available on this system.' },
       ]));
       expect(log).toHaveBeenCalledWith('[Command] requirements.install');
       log.mockRestore();

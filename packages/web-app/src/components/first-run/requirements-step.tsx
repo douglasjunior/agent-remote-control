@@ -1,6 +1,7 @@
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { serverText } from '../../i18n/server-message.js';
 import { Button } from '../ui/button.js';
 
 import { useRequirements } from './use-requirements.js';
@@ -27,7 +28,7 @@ export function RequirementsStep() {
             <span className="text-muted-foreground">
               {report.git.ok
                 ? t('firstRun.requirementsStep.gitInstalled')
-                : `${t('firstRun.requirementsStep.gitMissing')} ${report.git.hint ?? ''}`.trim()}
+                : `${t('firstRun.requirementsStep.gitMissing')} ${report.git.hint === undefined ? '' : serverText(report.git.hint, report.git)}`.trim()}
             </span>
           </div>
         </li>

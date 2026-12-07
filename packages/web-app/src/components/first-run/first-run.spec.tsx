@@ -7,7 +7,7 @@ import { remoteSettingViews } from '../../test/remote-settings.js';
 import { renderApp } from '../../test/render-app.js';
 
 
-const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.' }, installable: ['xcode-clt'] } as const;
+const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] } as const;
 const PRESENT = { git: { ok: true }, installable: [] } as const;
 
 function openFirstRun() {
@@ -123,6 +123,22 @@ describe('FirstRun', () => {
       expect(sentOfType(connection, 'requirements.get')).toContainEqual({ type: 'requirements.get', refresh: true });
       emitRequirements(connection, PRESENT);
       expect(screen.getByText(/^Installed\./)).toBeInTheDocument();
+    });
+
+    it('should show the hint translated from its code and parameters, and the English text without a known code', async () => {
+      const { connection } = openFirstRun();
+      emitStatus(connection, ['claude', 'unauthenticated']);
+      await screen.findByRole('dialog');
+
+      act(() => connection.emitEvent({
+        type: 'requirements',
+        git: { ok: false, hint: 'Install it.', code: 'requirement.gitForWindows', params: { url: 'https://git-scm.com/download/win' } },
+        installable: [],
+      }));
+      expect(screen.getByText(/Install Git for Windows from https:\/\/git-scm\.com\/download\/win, then check again\./)).toBeInTheDocument();
+
+      act(() => connection.emitEvent({ type: 'requirements', git: { ok: false, hint: 'Install it your way.' }, installable: [] }));
+      expect(screen.getByText(/Install it your way\./)).toBeInTheDocument();
     });
 
     it('should say why an install failed, with a fallback when the server gave no reason', async () => {

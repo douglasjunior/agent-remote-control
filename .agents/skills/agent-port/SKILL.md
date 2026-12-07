@@ -238,10 +238,16 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 Docker installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`, and the image links no binary from the
 dependencies.
 
-- `CheckRequirementsUseCase.execute({ refresh })` reports whether `git` is on the `PATH` (`IFileSystemPort.isInPath`) with a
-  plain hint per platform, and offers `xcode-clt` on macOS. `InstallRequirementUseCase.execute(name)` opens the macOS
-  installer with `xcode-select --install` through `IProcessRunnerPort` and refuses elsewhere. The web channel serves both
-  as `requirements.*`.
+- `RequirementCatalogService` holds what this system offers for a missing requirement, from the tables of
+  `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
+  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments) and `gitHint()` (`GIT_HINTS` by
+  platform). Both use cases read it, so a platform is added in one table.
+- `CheckRequirementsUseCase.execute({ refresh })` reports whether `git` is on the `PATH` (`IFileSystemPort.isInPath`)
+  with a coded hint per platform (`requirement.gitWithXcode`, `requirement.gitForWindows`,
+  `requirement.gitWithPackageManager`), and offers the installers of the platform. `InstallRequirementUseCase.execute(name)`
+  runs the command of the installer of that name through `IProcessRunnerPort` (`xcode-select --install` on macOS) and
+  refuses with `requirement.unavailable` a name the platform has no installer for. The web channel serves both as
+  `requirements.*`.
 
 ## Prescriptive Rules
 

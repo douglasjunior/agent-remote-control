@@ -18,7 +18,10 @@
     "stillLoggedOut": "El inicio de sesión terminó, pero la CLI sigue informando que no hay sesión."
   },
   "requirement": {
-    "macOnly": "Esta instalación solo está disponible en macOS.",
+    "unavailable": "Esta instalación no está disponible en este sistema.",
+    "gitWithXcode": "Git viene con las herramientas de línea de comandos de Xcode.",
+    "gitForWindows": "Instala Git para Windows desde {{url}} y vuelve a comprobar.",
+    "gitWithPackageManager": "Instala git con el gestor de paquetes de tu sistema y vuelve a comprobar.",
     "installerStopped": "El instalador se detuvo con el código {{code}}."
   },
   "artifact": {
