@@ -80,7 +80,7 @@ export class SpeechPartsService {
       missing.push({ part: 'tools', bytes: archive?.size ?? 0, available: archive !== undefined });
     }
     const own = this.settings.get('STT_MODEL_PATH') !== '';
-    const offer = own ? undefined : this.catalog.models().find(candidate => candidate.name === model);
+    const offer = own ? undefined : this.catalog.offerOf(model);
     if (!this.files.exists(own ? this.modelFile() : this.downloadedModelFile(model))) {
       missing.push({ part: 'model', bytes: offer?.bytes ?? 0, available: offer !== undefined });
     }

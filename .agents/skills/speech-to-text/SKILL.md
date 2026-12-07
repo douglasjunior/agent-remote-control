@@ -84,10 +84,11 @@ task runs, and a second caller gets the same promise, whichever device started i
 `AbortController`; `progress()` and `onChange` give the step and the progress of the whole setup (rounded to hundredths)
 that `report` sets. `InstallSpeechToolsUseCase.execute({ cuda? })` starts the run through it. It snapshots `STT_MODEL`
 when a pass starts and runs another pass when the setting changed meanwhile. Each part has its installer
-(`SpeechPartInstaller` in `models/speech-install.model.ts`: `downloadPath(model)` and `install(model, signal,
-onFraction)`): `SpeechToolsInstallService`, `SpeechModelInstallService`, `SpeechEncoderInstallService` and
-`SpeechCudaInstallService`, over `SpeechDownloadService` (the verified download) and `SpeechArchiveService` (the
-archive downloads, the unpack and the swap). For each available part, in order tools, model, encoder, cuda:
+(`SpeechPartInstaller` in `models/speech-install.model.ts`: `downloadPath(model)`, `directory()`, `unpacks` and
+`install(model, signal, onFraction)`): `SpeechToolsInstallService`, `SpeechModelInstallService`,
+`SpeechEncoderInstallService` and `SpeechCudaInstallService`, over `SpeechDownloadService` (the verified download) and
+`SpeechArchiveService` (the downloads of the tools and CUDA archives to `DATA_DIR/speech/downloads`, the unpack and the
+swap of any archive). For each available part, in order tools, model, encoder, cuda:
 
 1. `SpeechDiskSpaceService.ensureRoom` checks free space with `fs.statfs` on each volume the files go to
    (`DATA_DIR/speech` and `DATA_DIR/models`, grouped by `ISpeechFilesPort.volumeOf`): what is still to download, minus

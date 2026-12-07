@@ -15,6 +15,11 @@ describe('SpeechCatalogService', () => {
     expect(catalog.encoderOffered()).toBe(process.platform === 'darwin' && process.arch === 'arm64');
   });
 
+  it('should find the offer of a model by its name', () => {
+    expect(catalog.offerOf('small')).toBe(SPEECH_MODELS.find(offer => offer.name === 'small'));
+    expect(catalog.offerOf('huge')).toBeUndefined();
+  });
+
   it('should recommend the large model for a GPU with the memory for it, whatever the system', () => {
     expect(catalog.recommendedModel({ kind: 'cuda', name: 'RTX', memoryMb: 12288 })).toBe('large-v3-turbo');
     expect(catalog.recommendedModel({ kind: 'cpu' })).toBe(process.platform === 'darwin' && process.arch === 'arm64' ? 'large-v3-turbo' : 'small');

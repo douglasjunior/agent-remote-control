@@ -19,8 +19,9 @@ const isUnsafeEntry = (entry: string): boolean =>
   /^([\\/]|[A-Za-z]:)/.test(entry) || entry.split(/[\\/]/).includes('..');
 
 /**
- * Downloads and unpacks the archives of the setup. What an archive holds is unpacked into a temporary folder and only
- * then moved into place, so a half-done setup is never used.
+ * Downloads the tools and CUDA archives to `DATA_DIR/speech/downloads`, and unpacks and swaps in any archive of the
+ * setup. What an archive holds is unpacked into a temporary folder and only then moved into place, so a half-done
+ * setup is never used.
  */
 @Injectable()
 export class SpeechArchiveService {

@@ -15,6 +15,8 @@ import { SpeechToolsLockService } from './speech-tools-lock.service.js';
 /** The `tools` part: the archive of this system, whose `bin/` replaces `DATA_DIR/speech/bin` as a whole. */
 @Injectable()
 export class SpeechToolsInstallService implements SpeechPartInstaller {
+  readonly unpacks = true;
+
   constructor(
     private readonly parts: SpeechPartsService,
     private readonly catalog: SpeechCatalogService,
@@ -26,6 +28,10 @@ export class SpeechToolsInstallService implements SpeechPartInstaller {
 
   downloadPath(): string {
     return this.archives.downloadPath(this.catalog.toolsArchive()!);
+  }
+
+  directory(): string {
+    return this.parts.speechDirectory();
   }
 
   async install(_model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {

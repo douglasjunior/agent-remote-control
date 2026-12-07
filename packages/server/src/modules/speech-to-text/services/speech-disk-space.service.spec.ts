@@ -3,17 +3,18 @@ import { beforeEach, describe, expect, it } from '@rstest/core';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
+import type { SpeechDownload } from '../models/speech-install.model.js';
 import { speechCatalogOf } from '../testing/speech-catalog.fixture.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
 
-import { type SpeechDownload, SpeechDiskSpaceService } from './speech-disk-space.service.js';
+import { SpeechDiskSpaceService } from './speech-disk-space.service.js';
 import { SpeechPartsService } from './speech-parts.service.js';
 
 
 const MB = 1024 * 1024;
 const MARGIN = 100 * MB;
-const TOOLS: SpeechDownload = { part: 'tools', bytes: 1000, downloadPath: '/data/speech/downloads/tools.part' };
-const MODEL: SpeechDownload = { part: 'model', bytes: 300, downloadPath: '/data/models/ggml-small.bin.part' };
+const TOOLS: SpeechDownload = { part: 'tools', bytes: 1000, downloadPath: '/data/speech/downloads/tools.part', directory: '/data/speech', unpacked: true };
+const MODEL: SpeechDownload = { part: 'model', bytes: 300, downloadPath: '/data/models/ggml-small.bin.part', directory: '/data/models', unpacked: false };
 
 describe('SpeechDiskSpaceService', () => {
   let files: StubSpeechFiles;
@@ -64,10 +65,14 @@ describe('SpeechDiskSpaceService', () => {
     await expect(diskSpace.ensureRoom([TOOLS, MODEL])).resolves.toBeUndefined();
   });
 
-  it('should count the encoder, an archive, twice in the models folder', async () => {
+  it('should count an unpacked download twice in its own folder', async () => {
+    const encoder: SpeechDownload = { part: 'encoder', bytes: 60, downloadPath: '/data/models/encoder.zip.part', directory: '/data/models', unpacked: true };
     files.volumes.set('/data/models', '2');
-    files.frees.set('/data/models', MARGIN + 120 - 1);
+    files.frees.set('/data/models', MARGIN + 120);
 
-    await expect(diskSpace.ensureRoom([{ part: 'encoder', bytes: 60, downloadPath: '/data/models/encoder.zip.part' }])).rejects.toThrow('not enough free disk space');
+    await expect(diskSpace.ensureRoom([encoder])).resolves.toBeUndefined();
+
+    files.frees.set('/data/models', MARGIN + 120 - 1);
+    await expect(diskSpace.ensureRoom([encoder])).rejects.toThrow('not enough free disk space');
   });
 });

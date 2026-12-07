@@ -21,6 +21,8 @@ import { SpeechToolsLockService } from './speech-tools-lock.service.js';
  */
 @Injectable()
 export class SpeechCudaInstallService implements SpeechPartInstaller {
+  readonly unpacks = true;
+
   constructor(
     private readonly parts: SpeechPartsService,
     private readonly catalog: SpeechCatalogService,
@@ -33,6 +35,10 @@ export class SpeechCudaInstallService implements SpeechPartInstaller {
 
   downloadPath(): string {
     return this.archives.downloadPath(this.catalog.cudaArchive()!);
+  }
+
+  directory(): string {
+    return this.parts.speechDirectory();
   }
 
   async install(_model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {

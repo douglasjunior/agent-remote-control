@@ -12,6 +12,8 @@ import { SpeechPartsService } from './speech-parts.service.js';
 /** The `model` part: `ggml-<model>.bin`, renamed into place once its checksum matches. */
 @Injectable()
 export class SpeechModelInstallService implements SpeechPartInstaller {
+  readonly unpacks = false;
+
   constructor(
     private readonly parts: SpeechPartsService,
     private readonly catalog: SpeechCatalogService,
@@ -23,8 +25,12 @@ export class SpeechModelInstallService implements SpeechPartInstaller {
     return `${this.parts.downloadedModelFile(model)}.part`;
   }
 
+  directory(): string {
+    return this.parts.modelsDirectory();
+  }
+
   async install(model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
-    const checksum = this.catalog.models().find(offer => offer.name === model)!.sha256;
+    const checksum = this.catalog.offerOf(model)!.sha256;
     await this.files.ensureDirectory(this.parts.modelsDirectory());
     await this.downloads.fetchVerified(modelUrl(model), checksum, this.downloadPath(model), signal, onFraction);
     await this.files.rename(this.downloadPath(model), this.parts.downloadedModelFile(model));

@@ -27,6 +27,7 @@ export function speechCatalogOf(options: {
     cudaArchive: () => options.cuda,
     cudaBackendFile: () => (options.cudaBackend === false ? undefined : options.platform === 'win32' ? 'ggml-cuda.dll' : 'libggml-cuda.so'),
     models: () => MODEL_OFFERS,
+    offerOf: model => MODEL_OFFERS.find(offer => offer.name === model),
     recommendedModel: device => (device?.kind === 'cuda' ? 'large-v3-turbo' : 'small'),
     encoderOffered: () => options.encoder ?? false,
   };

@@ -172,12 +172,22 @@ describe('InstallSpeechToolsUseCase', () => {
     expect(whisperRuns()).toHaveLength(2);
   });
 
-  it('should wait for an exclusive task before it starts', async () => {
-    completeInstall();
+  it('should wait for an exclusive task that is going before it starts', async () => {
     const install = useCase();
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const task = kit.runs.exclusively(() => gate);
 
-    await expect(kit.runs.exclusively(async () => 'removed')).resolves.toBe('removed');
-    await expect(install.execute()).resolves.toEqual({ ok: true });
+    const run = install.execute();
+    await Promise.resolve();
+    expect(downloader.downloads).toEqual([]);
+    finish();
+    await task;
+
+    await expect(run).resolves.toEqual({ ok: true });
+    expect(downloader.downloads).toHaveLength(2);
   });
 
   describe('the NVIDIA GPU backend', () => {

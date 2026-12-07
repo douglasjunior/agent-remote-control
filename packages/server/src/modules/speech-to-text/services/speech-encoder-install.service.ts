@@ -15,6 +15,8 @@ import { SpeechPartsService } from './speech-parts.service.js';
 /** The `encoder` part: the Core ML encoder of the model, unpacked beside it on Apple Silicon. */
 @Injectable()
 export class SpeechEncoderInstallService implements SpeechPartInstaller {
+  readonly unpacks = true;
+
   constructor(
     private readonly parts: SpeechPartsService,
     private readonly catalog: SpeechCatalogService,
@@ -28,8 +30,12 @@ export class SpeechEncoderInstallService implements SpeechPartInstaller {
     return this.fileSystem.joinPath(this.parts.modelsDirectory(), `${basename(this.parts.encoderDirectory(model))}.zip.part`);
   }
 
+  directory(): string {
+    return this.parts.modelsDirectory();
+  }
+
   async install(model: string, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
-    const checksum = this.catalog.models().find(offer => offer.name === model)!.encoderSha256;
+    const checksum = this.catalog.offerOf(model)!.encoderSha256;
     const destination = this.parts.encoderDirectory(model);
     const archivePath = this.downloadPath(model);
     await this.files.ensureDirectory(this.parts.modelsDirectory());

@@ -2,13 +2,13 @@ import { codedFieldsOf, reasonOf } from '@agent-remote-control/protocol/server-m
 import type { SpeechPart } from '@agent-remote-control/protocol/speech';
 import { Injectable, Logger } from '@nestjs/common';
 
-import type { SpeechInstallOutcome, SpeechInstallReport, SpeechPartInstaller } from '../models/speech-install.model.js';
+import type { SpeechDownload, SpeechInstallOutcome, SpeechInstallReport, SpeechPartInstaller } from '../models/speech-install.model.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { SpeechWarmUpError } from '../models/speech-warm-up.error.js';
 import { SpeechCatalogService } from '../services/speech-catalog.service.js';
 import { SpeechCudaInstallService } from '../services/speech-cuda-install.service.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';
-import { type SpeechDownload, SpeechDiskSpaceService } from '../services/speech-disk-space.service.js';
+import { SpeechDiskSpaceService } from '../services/speech-disk-space.service.js';
 import { SpeechEncoderInstallService } from '../services/speech-encoder-install.service.js';
 import { SpeechInstallRunService } from '../services/speech-install-run.service.js';
 import { SpeechModelInstallService } from '../services/speech-model-install.service.js';
@@ -108,6 +108,7 @@ export class InstallSpeechToolsUseCase {
   }
 
   private downloadOf(part: SpeechPart, bytes: number, model: string): SpeechDownload {
-    return { part, bytes, downloadPath: this.installers[part].downloadPath(model) };
+    const installer = this.installers[part];
+    return { part, bytes, downloadPath: installer.downloadPath(model), directory: installer.directory(), unpacked: installer.unpacks };
   }
 }

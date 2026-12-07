@@ -40,6 +40,11 @@ export class SpeechCatalogService {
     return SPEECH_MODELS;
   }
 
+  /** `undefined` for a model that is not offered. */
+  offerOf(model: string): SpeechModelOffer | undefined {
+    return SPEECH_MODELS.find(offer => offer.name === model);
+  }
+
   recommendedModel(device: SpeechDevice | null): string {
     return recommendedModel(platformKey(process.platform, process.arch), device);
   }
