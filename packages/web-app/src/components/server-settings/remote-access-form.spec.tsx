@@ -139,6 +139,27 @@ describe('RemoteAccessForm', () => {
     expect(remoteSwitch()).not.toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('should drop the refusal of the server once the address changes', async () => {
+    const { requests, answer, user } = renderForm();
+    await user.click(ownServer());
+    await user.type(screen.getByLabelText('Server address'), 'https://arc.example.com');
+    await user.click(remoteSwitch());
+    answer(requests()[0]!.requestId, false);
+
+    await user.type(screen.getByLabelText('Server address'), '/');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('should drop the refusal of the server once another server is picked', async () => {
+    const { requests, answer, user } = renderForm();
+    await user.click(remoteSwitch());
+    answer(requests()[0]!.requestId, false);
+
+    await user.click(ownServer());
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('should turn off without touching the address', async () => {
     const { requests, user } = renderForm([enabledView(true), urlView(ARC)]);
 

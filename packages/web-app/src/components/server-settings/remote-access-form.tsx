@@ -30,7 +30,7 @@ export function RemoteAccessForm({ id }: {
   readonly id: string;
 }) {
   const { t } = useTranslation('settings');
-  const { saving, failure, save } = useSaveSettings();
+  const { saving, failure, save, fail } = useSaveSettings();
   const enabledView = useSettingView('REMOTE_ENABLED');
   const urlView = useSettingView('REMOTE_URL');
   const enabled = enabledView?.kind === 'boolean' && enabledView.value;
@@ -48,6 +48,12 @@ export function RemoteAccessForm({ id }: {
   const envLocked = enabledView?.envOnly === true || urlView?.envOnly === true;
   // None can change before the server reports the settings.
   const locked = enabledView === undefined || urlView === undefined || envLocked;
+
+  /** An edit makes the last error stale: the one of the address and the one of the last save alike. */
+  const clearError = () => {
+    setInvalid(null);
+    fail(null);
+  };
 
   const send = (changes: Readonly<Record<string, boolean | string>>) => {
     setInvalid(null);
@@ -83,7 +89,7 @@ export function RemoteAccessForm({ id }: {
 
   const pick = (next: ServerChoice) => {
     setPicked(next);
-    setInvalid(null);
+    clearError();
     if (enabled && next === 'public') {
       send({ REMOTE_URL: SUGGESTED_SIGNALING_URL });
     }
@@ -127,7 +133,7 @@ export function RemoteAccessForm({ id }: {
                 value={address}
                 onChange={(event) => {
                   setTyped(event.target.value);
-                  setInvalid(null);
+                  clearError();
                 }}
                 onBlur={commitAddress}
                 onKeyDown={event => event.key === 'Enter' && commitAddress()}
