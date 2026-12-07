@@ -44,9 +44,15 @@ describe('killProcessTree', () => {
     expect(calls).toEqual(['taskkill /PID 42 /T /F']);
   });
 
-  it.each(['linux', 'win32'] as const)('should ignore a tree that is already gone on %s', (platform) => {
-    const { host } = createHost(platform, new Error('gone'));
+  it('should ignore a tree that is already gone', () => {
+    const { host } = createHost('linux', Object.assign(new Error('no such process'), { code: 'ESRCH' }));
 
     expect(() => killProcessTree(42, host)).not.toThrow();
+  });
+
+  it.each(['linux', 'win32'] as const)('should let any other failure on %s surface', (platform) => {
+    const { host } = createHost(platform, Object.assign(new Error('not permitted'), { code: 'EPERM' }));
+
+    expect(() => killProcessTree(42, host)).toThrow('not permitted');
   });
 });

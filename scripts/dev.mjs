@@ -1,26 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { parseEnv } from 'node:util';
 
+import { serverPort, waitForServer } from './lib/dev-server.mjs';
 import { pnpmInvocation } from './lib/pnpm.mjs';
 import { killProcessTree } from './lib/process-tree.mjs';
 
-/**
- * The port of the server, from the environment or `.env`. The file is only read here: loaded into `process.env`, its
- * values would reach the server unexpanded (`$HOME/...` taken literally) and win over the server's own `.env` loading,
- * which expands them.
- */
-function serverPort() {
-  if (process.env.PORT) return process.env.PORT;
-  try {
-    return parseEnv(readFileSync('.env', 'utf8')).PORT || '3000';
-  } catch {
-    return '3000';
-  }
-}
-
-const port = serverPort();
+const port = serverPort({ env: process.env, readFile: path => readFileSync(path, 'utf8') });
 const healthUrl = `http://localhost:${port}/health`;
 const children = new Set();
 let shuttingDown = false;
@@ -54,24 +40,20 @@ function start(name, args, { longRunning = true } = {}) {
 function shutdown(code = 0) {
   shuttingDown = true;
   for (const child of children) {
-    killProcessTree(child.pid, {
-      platform: process.platform,
-      kill: (pid, signal) => process.kill(pid, signal),
-      taskkill: args => spawnSync('taskkill', args, { stdio: 'ignore' }),
-    });
+    try {
+      killProcessTree(child.pid, {
+        platform: process.platform,
+        kill: (pid, signal) => process.kill(pid, signal),
+        taskkill: (args) => {
+          const { error } = spawnSync('taskkill', args, { stdio: 'ignore' });
+          if (error) throw error;
+        },
+      });
+    } catch (error) {
+      console.error(`[dev] could not end process ${child.pid}: ${error.message}`);
+    }
   }
   process.exit(code);
-}
-
-async function waitForServer() {
-  while (!shuttingDown) {
-    try {
-      if ((await fetch(healthUrl)).ok) return;
-    } catch {
-      // not listening yet
-    }
-    await sleep(500);
-  }
 }
 
 process.on('SIGINT', () => shutdown(0));
@@ -83,5 +65,10 @@ if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);
 
 start('protocol', ['--filter', '@agent-remote-control/protocol', 'dev']);
 start('server', ['--filter', '@agent-remote-control/server', 'dev']);
-await waitForServer();
+try {
+  await waitForServer(healthUrl, { fetch, sleep, cancelled: () => shuttingDown });
+} catch (error) {
+  console.error(`[dev] ${error.message}`);
+  shutdown(1);
+}
 start('web', ['--filter', '@agent-remote-control/web', 'dev']);

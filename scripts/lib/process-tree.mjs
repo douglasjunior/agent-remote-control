@@ -8,7 +8,8 @@
 /**
  * Ends a process and everything it started. On macOS and Linux the process leads a process group (it was spawned
  * `detached`), which a negative pid reaches. On Windows `taskkill /T` walks the tree from a live parent, which is what
- * leaves nothing behind when the parent is the `cmd.exe` that runs `pnpm.cmd`.
+ * leaves nothing behind when the parent is the `cmd.exe` that runs `pnpm.cmd`. A tree that is already gone (`ESRCH`)
+ * is not an error; any other failure is thrown.
  *
  * @param {number} pid
  * @param {ProcessTreeHost} host
@@ -21,7 +22,8 @@ export function killProcessTree(pid, host, signal = 'SIGTERM') {
     } else {
       host.kill(-pid, signal);
     }
-  } catch {
+  } catch (error) {
+    if (error?.code !== 'ESRCH') throw error;
     // The tree is already gone.
   }
 }
