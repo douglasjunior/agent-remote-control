@@ -1,11 +1,9 @@
-import { readCredentials, submitToStore } from './store-submission.mjs';
+import { readAccessToken, submitToStore } from './store-submission.mjs';
 
 
 const APP = '9NQPBTZB29N2';
 const API = `https://manage.devcenter.microsoft.com/v1.0/my/applications/${APP}`;
-const TOKEN_URL = 'https://login.microsoftonline.com/tenant/oauth2/token';
 const UPLOAD_URL = 'https://ingestion.blob.core.windows.net/ingestion/abc?sv=2014-02-14&sig=a+b%3D&sp=rwl';
-const credentials = { tenantId: 'tenant', clientId: 'client', clientSecret: 'secret' };
 
 interface Request {
   method: string;
@@ -16,11 +14,10 @@ interface Request {
 
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
 
-/** The token endpoint, the submission API and the blob storage of one submission, answering from `routes`. */
+/** The submission API and the blob storage of one submission, answering from `routes`. */
 function createFakeStore(overrides: Record<string, Answer | Answer[]> = {}) {
   const requests: Request[] = [];
   const routes: Record<string, Answer | Answer[]> = {
-    [`POST ${TOKEN_URL}`]: { status: 200, body: { access_token: 'the-token', expires_in: '3599' } },
     [`GET ${API}`]: { status: 200, body: { id: APP, lastPublishedApplicationSubmission: { id: '1' } } },
     [`POST ${API}/submissions`]: {
       status: 201,
@@ -68,7 +65,7 @@ function create(overrides?: Record<string, Answer | Answer[]>, options: { pollIn
     now: () => clock,
     log: (message: string) => logs.push(message),
   };
-  const submit = () => submitToStore({ applicationId: APP, packageFileName: 'ARC-1.1.0-x64.appx', zipPath: '/tmp/upload.zip', credentials, deps, ...options });
+  const submit = () => submitToStore({ applicationId: APP, packageFileName: 'ARC-1.1.0-x64.appx', zipPath: '/tmp/upload.zip', accessToken: 'the-token', deps, ...options });
   return { submit, requests: store.requests, logs, sleeps };
 }
 
@@ -76,24 +73,22 @@ function bodyOf(requests: Request[], method: string, url: string) {
   return requests.find(request => request.method === method && request.url === url)?.body;
 }
 
-describe('readCredentials', () => {
-  it('should read the three Partner Center variables', () => {
-    expect(readCredentials({ PARTNER_CENTER_TENANT_ID: 't', PARTNER_CENTER_CLIENT_ID: 'c', PARTNER_CENTER_CLIENT_SECRET: 's' })).toEqual({ tenantId: 't', clientId: 'c', clientSecret: 's' });
+describe('readAccessToken', () => {
+  it('should read the access token of the submission API', () => {
+    expect(readAccessToken({ PARTNER_CENTER_ACCESS_TOKEN: 'the-token' })).toBe('the-token');
   });
 
-  it('should name every missing variable', () => {
-    expect(() => readCredentials({ PARTNER_CENTER_CLIENT_ID: 'c', PARTNER_CENTER_CLIENT_SECRET: '' })).toThrow('Missing PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_SECRET.');
+  it('should name the variable when the token is missing', () => {
+    expect(() => readAccessToken({ PARTNER_CENTER_ACCESS_TOKEN: '' })).toThrow('Missing PARTNER_CENTER_ACCESS_TOKEN.');
   });
 });
 
 describe('submitToStore', () => {
-  it('should get a token with the client credentials for the submission API', async () => {
+  it('should call the submission API with the access token', async () => {
     const { submit, requests } = create();
 
     await submit();
 
-    const body = new URLSearchParams(bodyOf(requests, 'POST', TOKEN_URL) as string);
-    expect(Object.fromEntries(body)).toEqual({ grant_type: 'client_credentials', client_id: 'client', client_secret: 'secret', resource: 'https://manage.devcenter.microsoft.com' });
     expect(requests.filter(request => request.url.startsWith(API)).every(request => request.headers.Authorization === 'Bearer the-token')).toBe(true);
   });
 
@@ -126,7 +121,6 @@ describe('submitToStore', () => {
     const result = await submit();
 
     expect(requests.map(request => `${request.method} ${request.url}`)).toEqual([
-      `POST ${TOKEN_URL}`,
       `GET ${API}`,
       `POST ${API}/submissions`,
       `PUT ${API}/submissions/2`,
@@ -134,7 +128,7 @@ describe('submitToStore', () => {
       `POST ${API}/submissions/2/commit`,
       `GET ${API}/submissions/2/status`,
     ]);
-    const upload = requests[4];
+    const upload = requests[3];
     expect(upload.headers).toEqual({ 'x-ms-blob-type': 'BlockBlob', 'x-ms-version': '2019-12-12', 'Content-Type': 'application/zip' });
     expect(new TextDecoder().decode(upload.body as Uint8Array)).toBe('zip at /tmp/upload.zip');
     expect(result).toEqual({ submissionId: '2', status: 'PreProcessing' });
@@ -148,7 +142,7 @@ describe('submitToStore', () => {
 
     await submit();
 
-    expect(requests.map(request => `${request.method} ${request.url}`).slice(1, 4)).toEqual([`GET ${API}`, `DELETE ${API}/submissions/7`, `POST ${API}/submissions`]);
+    expect(requests.map(request => `${request.method} ${request.url}`).slice(0, 3)).toEqual([`GET ${API}`, `DELETE ${API}/submissions/7`, `POST ${API}/submissions`]);
     expect(logs).toContain('Deleting the pending submission 7');
   });
 
@@ -186,13 +180,6 @@ describe('submitToStore', () => {
 
     await expect(submit()).rejects.toThrow('Submission 2 was still CommitStarted after 2 minutes. Follow it in Partner Center.');
     expect(sleeps).toEqual([60_000, 60_000]);
-  });
-
-  it('should fail with the answer of a refused token request', async () => {
-    const { submit, requests } = create({ [`POST ${TOKEN_URL}`]: { status: 401, body: { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret provided.' } } });
-
-    await expect(submit()).rejects.toThrow('The access token request failed with 401: {"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret provided."}');
-    expect(requests).toHaveLength(1);
   });
 
   it('should fail with the answer of the API and stop there', async () => {

@@ -17,8 +17,9 @@
 #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID: macOS notarization (Apple ID with an app-specific password)
 #   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD:              Windows code signing certificate
 #
-# The Store submission needs the Microsoft Entra application that Partner Center lets manage the app's submissions:
-#   PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET
+# The Store submission needs the Microsoft Entra application that Partner Center lets manage the app's submissions, with
+# a federated credential for the `microsoft-store` environment of this repository (no client secret):
+#   PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID
 
 name: Desktop
 
@@ -166,24 +167,26 @@ jobs:
     needs: [store, publish]
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-latest
+    # The federated credential of the Entra application trusts the OIDC token of this environment only.
+    environment: microsoft-store
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Check the Partner Center secrets
         id: credentials
         env:
           HAS_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID != '' }}
           HAS_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID != '' }}
-          HAS_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET != '' }}
         run: |
-          if [ "$HAS_TENANT_ID$HAS_CLIENT_ID$HAS_CLIENT_SECRET" = truetruetrue ]; then
+          if [ "$HAS_TENANT_ID$HAS_CLIENT_ID" = truetrue ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-          elif [ "$HAS_TENANT_ID$HAS_CLIENT_ID$HAS_CLIENT_SECRET" = falsefalsefalse ]; then
+          elif [ "$HAS_TENANT_ID$HAS_CLIENT_ID" = falsefalse ]; then
             message='The Partner Center secrets are not set, so the package was not submitted to the Microsoft Store. See docs/build-and-release.md.'
             echo "::notice::$message"
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo '::error::Set all three of PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID and PARTNER_CENTER_CLIENT_SECRET, or none.'
+            echo '::error::Set both PARTNER_CENTER_TENANT_ID and PARTNER_CENTER_CLIENT_ID, or neither.'
             exit 1
           fi
       - if: steps.credentials.outputs.configured == 'true'
@@ -193,14 +196,22 @@ jobs:
         with:
           name: arc-microsoft-store
           path: store
+      - name: Sign in to Microsoft Entra
+        if: steps.credentials.outputs.configured == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          tenant-id: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          # The tenant of the Partner Center account holds no Azure subscription.
+          allow-no-subscriptions: true
       - name: Submit
         if: steps.credentials.outputs.configured == 'true'
         env:
           STORE_ID: 9NQPBTZB29N2
-          PARTNER_CENTER_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
-          PARTNER_CENTER_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
-          PARTNER_CENTER_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
         run: |
+          PARTNER_CENTER_ACCESS_TOKEN="$(az account get-access-token --resource https://manage.devcenter.microsoft.com --query accessToken --output tsv)"
+          echo "::add-mask::$PARTNER_CENTER_ACCESS_TOKEN"
+          export PARTNER_CENTER_ACCESS_TOKEN
           shopt -s nullglob
           packages=(store/*.appx)
           if [ "${#packages[@]}" -ne 1 ]; then

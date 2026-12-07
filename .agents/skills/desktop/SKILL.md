@@ -225,12 +225,15 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   unsigned (the Store signs it). The tiles in `build/appx/` come from `build-icons.mjs` (`storeIconRenders`), committed. The
   `store` job of `desktop.yml` uploads `arc-microsoft-store`. On a release that is not a pre-release, after `store` and
   `publish`, the `store-submission` job zips it and runs `scripts/submit-to-store.mjs` (logic in
-  `scripts/lib/store-submission.mjs`, `fetch`, file reading, sleep and clock injected): Store submission API with the
-  client credentials of `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_CLIENT_ID` and `PARTNER_CENTER_CLIENT_SECRET`,
+  `scripts/lib/store-submission.mjs`, `fetch`, file reading, sleep and clock injected): Store submission API with the token
+  that `az account get-access-token` gives after `azure/login` signs in as the Entra application
+  `PARTNER_CENTER_TENANT_ID`/`PARTNER_CENTER_CLIENT_ID` through its federated credential for the `microsoft-store`
+  environment, no client secret (the job has `environment: microsoft-store` and `id-token: write`; the script reads
+  `PARTNER_CENTER_ACCESS_TOKEN`),
   delete the pending submission, create one (a copy of the last published), mark its packages `PendingDelete` and add the
   `.appx` as `PendingUpload`, update, upload the ZIP to the SAS URL, commit and poll while `CommitStarted` (30 minutes at
-  most; a failed status throws the reported errors). It never logs the token or the upload URL. Without the three
-  secrets the job skips with a notice; with some of them it fails. `docs/build-and-release.md` covers the identity,
+  most; a failed status throws the reported errors). It never logs the token or the upload URL. Without the two
+  secrets the job skips with a notice; with one of them it fails. `docs/build-and-release.md` covers the identity,
   local tests, the submission and the Partner Center setup.
 - `.github/workflows/desktop.yml` (also on pull requests, which sign only when they come from this repository) and `docs/build-and-release.md` describe the release builds.
 

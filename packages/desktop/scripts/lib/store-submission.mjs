@@ -1,6 +1,5 @@
 const API_URL = 'https://manage.devcenter.microsoft.com/v1.0/my/applications';
-const API_RESOURCE = 'https://manage.devcenter.microsoft.com';
-const CREDENTIAL_VARIABLES = ['PARTNER_CENTER_TENANT_ID', 'PARTNER_CENTER_CLIENT_ID', 'PARTNER_CENTER_CLIENT_SECRET'];
+const ACCESS_TOKEN_VARIABLE = 'PARTNER_CENTER_ACCESS_TOKEN';
 // The fields of the submission resource that Partner Center fills; the update request leaves them out.
 const READ_ONLY_FIELDS = ['id', 'status', 'statusDetails', 'fileUploadUrl', 'friendlyName'];
 // Put Blob takes up to 5000 MiB in one request from this version of the Blob service on.
@@ -8,28 +7,17 @@ const BLOB_SERVICE_VERSION = '2019-12-12';
 const ERROR_BODY_LIMIT = 2_000;
 
 /**
- * @typedef {object} PartnerCenterCredentials
- * @property {string} tenantId
- * @property {string} clientId
- * @property {string} clientSecret
- */
-
-/**
- * The credentials of the Microsoft Entra application that Partner Center lets manage the app's submissions.
+ * The access token of the submission API. It must outlive the upload and the 30 minutes the commit may take.
  *
  * @param {Record<string, string | undefined>} env
- * @returns {PartnerCenterCredentials}
+ * @returns {string}
  */
-export function readCredentials(env) {
-  const missing = CREDENTIAL_VARIABLES.filter(name => !env[name]);
-  if (missing.length > 0) {
-    throw new Error(`Missing ${missing.join(', ')}.`);
+export function readAccessToken(env) {
+  const token = env[ACCESS_TOKEN_VARIABLE];
+  if (!token) {
+    throw new Error(`Missing ${ACCESS_TOKEN_VARIABLE}.`);
   }
-  return {
-    tenantId: env.PARTNER_CENTER_TENANT_ID,
-    clientId: env.PARTNER_CENTER_CLIENT_ID,
-    clientSecret: env.PARTNER_CENTER_CLIENT_SECRET,
-  };
+  return token;
 }
 
 /**
@@ -45,13 +33,12 @@ export function readCredentials(env) {
  * @property {() => number} now
  * @property {(message: string) => void} log
  *
- * @param {{ applicationId: string, packageFileName: string, zipPath: string, credentials: PartnerCenterCredentials, deps: StoreSubmissionDependencies, pollIntervalMs?: number, timeoutMs?: number }} options
+ * @param {{ applicationId: string, packageFileName: string, zipPath: string, accessToken: string, deps: StoreSubmissionDependencies, pollIntervalMs?: number, timeoutMs?: number }} options
  * @returns {Promise<{ submissionId: string, status: string }>}
  */
-export async function submitToStore({ applicationId, packageFileName, zipPath, credentials, deps, pollIntervalMs = 30_000, timeoutMs = 30 * 60_000 }) {
-  const token = await requestToken(credentials, deps.fetch);
+export async function submitToStore({ applicationId, packageFileName, zipPath, accessToken, deps, pollIntervalMs = 30_000, timeoutMs = 30 * 60_000 }) {
   /** @param {string} method @param {string} path @param {unknown} [body] */
-  const call = (method, path, body) => callApi(deps.fetch, token, method, `${API_URL}/${encodeURIComponent(applicationId)}${path}`, body);
+  const call = (method, path, body) => callApi(deps.fetch, accessToken, method, `${API_URL}/${encodeURIComponent(applicationId)}${path}`, body);
 
   const application = await call('GET', '');
   const pendingId = application.pendingApplicationSubmission?.id;
@@ -119,25 +106,6 @@ async function waitForCommit({ call, submissionId, deps, pollIntervalMs, timeout
     throw new Error(`Submission ${submissionId} ended in ${current.status}.${errors}`);
   }
   return current.status;
-}
-
-/**
- * An access token for the submission API, from the client credentials of the Entra application. It lasts 60 minutes.
- *
- * @param {PartnerCenterCredentials} credentials
- * @param {typeof fetch} fetch
- * @returns {Promise<string>}
- */
-async function requestToken({ tenantId, clientId, clientSecret }, fetch) {
-  const response = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, resource: API_RESOURCE }).toString(),
-  });
-  if (!response.ok) {
-    throw new Error(`The access token request failed with ${response.status}: ${await errorBody(response)}`);
-  }
-  return (await response.json()).access_token;
 }
 
 /**

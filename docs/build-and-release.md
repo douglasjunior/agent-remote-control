@@ -214,17 +214,18 @@ configuration, and that the projects folder the person picks is read and written
 
 On a published release that is not a pre-release, the `store-submission` job of `desktop.yml` runs after `store` and
 `publish`, so the Store gets a version only once the GitHub release carries its installers. It zips the `.appx` of the
-`arc-microsoft-store` artifact and runs `packages/desktop/scripts/submit-to-store.mjs` (logic in
-`scripts/lib/store-submission.mjs`), which calls the
+`arc-microsoft-store` artifact and signs in to Microsoft Entra with [`azure/login`](https://github.com/Azure/login) as
+the Entra application, through its federated credential that trusts the job's GitHub OIDC token (the job's
+`id-token: write` permission), so the application has no key to keep or renew. `az account get-access-token --resource
+https://manage.devcenter.microsoft.com` gives the token of the submission API, masked in the log, to
+`packages/desktop/scripts/submit-to-store.mjs` (logic in `scripts/lib/store-submission.mjs`), which calls the
 [Microsoft Store submission API](https://learn.microsoft.com/windows/uwp/monetize/create-and-manage-submissions-using-windows-store-services):
 
-1. Gets an access token from `https://login.microsoftonline.com/<tenant>/oauth2/token` with the client credentials of
-   the Entra application, for the resource `https://manage.devcenter.microsoft.com`.
-2. Reads the app (`9NQPBTZB29N2`) and deletes its pending submission, if there is one: the API allows one at a time.
-3. [Creates a submission](https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions), a copy of the last
+1. Reads the app (`9NQPBTZB29N2`) and deletes its pending submission, if there is one: the API allows one at a time.
+2. [Creates a submission](https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions), a copy of the last
    published one, so the listings, pricing, properties and certification notes carry over unchanged.
-4. Marks the packages of the copy `PendingDelete`, adds the new `.appx` as `PendingUpload` and updates the submission.
-5. Uploads the ZIP to the Azure Blob Storage URL of the submission, commits it and polls its status while it is
+3. Marks the packages of the copy `PendingDelete`, adds the new `.appx` as `PendingUpload` and updates the submission.
+4. Uploads the ZIP to the Azure Blob Storage URL of the submission, commits it and polls its status while it is
    `CommitStarted`, up to 30 minutes. `CommitFailed` (or another failed status) fails the job with the errors Partner
    Center reports; otherwise the log ends with the submission id and its status, usually `PreProcessing`.
 
@@ -237,35 +238,42 @@ The first submission of the product was made by hand in Partner Center, which th
 first one or fill the age ratings). To change the listing, change it in Partner Center after a release's submission
 is published; the next submission copies it.
 
-Without the three secrets the job skips the submission and says so in a notice and in the run's summary, so a fork or
-a repository without them still releases; with only some of them set it fails.
+The job runs in the `microsoft-store` environment, which the federated credential names; GitHub creates the
+environment on the first run, and its settings can require an approval before each submission (a deployment branch
+or tag rule there must allow the release tags). Without the two
+secrets the job skips the submission and says so in a notice and in the run's summary, so a fork or a repository
+without them still releases; with only one of them set it fails.
 
 #### Setting up the submission
 
-Once, in [Partner Center](https://partner.microsoft.com/dashboard), signed in with a Manager account that is also a
-Global administrator of the Microsoft Entra tenant
-([guide](https://learn.microsoft.com/windows/apps/publish/partner-center/manage-azure-ad-applications-in-partner-center)):
+Once, with a Microsoft Entra tenant associated with the Partner Center account (**Account settings › Tenants**,
+**Associate Microsoft Entra ID with your Partner Center account**, or create a tenant there;
+[guide](https://learn.microsoft.com/windows/apps/publish/partner-center/associate-existing-azure-ad-tenant-with-partner-center-account)):
 
-1. Under **Account settings › Tenants**, choose **Associate Microsoft Entra ID with your Partner Center account**, or
-   create a tenant there
-   ([guide](https://learn.microsoft.com/windows/apps/publish/partner-center/associate-existing-azure-ad-tenant-with-partner-center-account)).
-2. Under **Account settings › User management › Microsoft Entra applications**, choose **Add Microsoft Entra
-   application**, then **Create Microsoft Entra application** (or **Add Microsoft Entra application** for an existing
-   one), and give it the **Manager** role. With a lower role the API answers 403.
-3. Select the application and copy its **Tenant ID** and **Client ID**.
-4. Choose **Add new key** and copy the **Key**, which is shown only once. The application's page lists each key with
-   the date it expires: before that date, add a new key, replace the secret below and remove the old key.
-5. Add the repository secrets (Settings › Secrets and variables › Actions):
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com), under **App registrations**, register an
+   application (single tenant, no redirect URI) and copy its **Directory (tenant) ID** and **Application (client) ID**.
+2. Under the application's **Certificates & secrets › Federated credentials**, add a credential for the scenario
+   **GitHub Actions deploying Azure resources**: this repository's owner and name with their numeric ids, entity type
+   **Environment**, environment `microsoft-store`, audience `api://AzureADTokenExchange`. The subject it computes,
+   `repo:<owner>@<owner id>/<repository>@<repository id>:environment:microsoft-store`, is the `sub` GitHub signs for
+   this repository, which uses immutable ids in its OIDC subject
+   (`gh api repos/<owner>/<repository>/actions/oidc/customization/sub` shows the prefix).
+3. In [Partner Center](https://partner.microsoft.com/dashboard), signed in with a Manager account that is also a
+   Global administrator of the tenant, under **Account settings › User management ›
+   Microsoft Entra applications**, choose **Add Microsoft Entra application**, select the application and give it the
+   **Manager** role
+   ([guide](https://learn.microsoft.com/windows/apps/publish/partner-center/manage-azure-ad-applications-in-partner-center)).
+   With a lower role the API answers 403.
+4. Add the repository secrets (Settings › Secrets and variables › Actions, or `gh secret set <name>`):
 
    | Secret | Value |
    |---|---|
-   | `PARTNER_CENTER_TENANT_ID` | Tenant ID |
-   | `PARTNER_CENTER_CLIENT_ID` | Client ID |
-   | `PARTNER_CENTER_CLIENT_SECRET` | Key |
+   | `PARTNER_CENTER_TENANT_ID` | Directory (tenant) ID |
+   | `PARTNER_CENTER_CLIENT_ID` | Application (client) ID |
 
-To submit a release again, for example after the key expired, re-run the failed `Submit the package to the Microsoft
-Store` job of its `Desktop` run. A pre-release later marked as a release is never submitted: the workflow runs on
-`published` only, and its run keeps the pre-release flag. Publish a new release for the Store instead.
+To submit a release again, re-run the failed `Submit the package to the Microsoft Store` job of its `Desktop` run. A
+pre-release later marked as a release is never submitted: the workflow runs on `published` only, and its run keeps the
+pre-release flag. Publish a new release for the Store instead.
 
 ### Publishing
 
