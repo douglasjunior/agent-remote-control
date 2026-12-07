@@ -30,6 +30,15 @@ const row = (pid: number, ppid: number, options: { stat?: string; started?: stri
   ` ${pid} ${ppid} ${options.stat ?? 'S'} ${options.started ?? STARTED}`;
 const table = (...rows: string[]) => rows.join('\n');
 
+/** Signal 0 as the kernel answers it: a pid of the process table exists, a zombie included. */
+const probe = (pid: number): true => {
+  const listed = typeof processTable === 'string' && processTable.split('\n').some(line => line.trim().split(/\s+/)[0] === String(pid));
+  if (!listed) {
+    throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+  }
+  return true;
+};
+
 describe('ChildProcessRegistryService', () => {
   let registry: ChildProcessRegistryService;
   let signals: { pid: number; signal: string }[];
@@ -48,8 +57,11 @@ describe('ChildProcessRegistryService', () => {
     taskkills.length = 0;
     signals = [];
     warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    rs.spyOn(process, 'kill').mockImplementation(((pid: number, signal: string) => {
-      signals.push({ pid, signal });
+    rs.spyOn(process, 'kill').mockImplementation(((pid: number, signal: string | number) => {
+      if (signal === 0) {
+        return probe(pid);
+      }
+      signals.push({ pid, signal: signal as string });
       return true;
     }) as typeof process.kill);
   });
@@ -155,7 +167,7 @@ describe('ChildProcessRegistryService', () => {
       const ended = registry.terminate(asChild(child));
       processTable = table(row(4330, 1, { started: 'Wed Dec 2 09:00:00 2026' }));
       child.emit('close', null);
-      await poll();
+      await rs.advanceTimersByTimeAsync(1_000);
       await ended;
 
       expect(signals).toEqual([{ pid: -4321, signal: 'SIGTERM' }, { pid: 4330, signal: 'SIGTERM' }]);
@@ -169,7 +181,7 @@ describe('ChildProcessRegistryService', () => {
       const ended = registry.terminate(asChild(child));
       processTable = table(row(4330, 1, { stat: 'Z' }));
       child.emit('close', null);
-      await poll();
+      await rs.advanceTimersByTimeAsync(1_000);
       await ended;
 
       expect(signals).toEqual([{ pid: 4321, signal: 'SIGTERM' }, { pid: 4330, signal: 'SIGTERM' }]);
@@ -196,7 +208,7 @@ describe('ChildProcessRegistryService', () => {
       registry.register(asChild(child));
 
       const ended = registry.terminate(asChild(child));
-      processTable = 'unused';
+      processTable = table(row(4330, 1));
       rs.mocked((await import('node:child_process')).execFileSync).mockImplementationOnce(() => {
         throw 'denied';
       });
@@ -222,8 +234,28 @@ describe('ChildProcessRegistryService', () => {
       expect(warn).toHaveBeenCalledWith('child_process_survived_kill: pid=4321 descendants=4330');
     });
 
+    it('should read the process table once a second at most while it waits', async () => {
+      processTable = table(row(4321, 100), row(4330, 4321));
+      const child = fakeChild();
+      registry.register(asChild(child));
+      const { execFileSync } = await import('node:child_process');
+
+      const ended = registry.terminate(asChild(child));
+      child.emit('close', null);
+      rs.mocked(execFileSync).mockClear();
+      await rs.advanceTimersByTimeAsync(3_000);
+
+      expect(rs.mocked(execFileSync).mock.calls.length).toBeLessThanOrEqual(4);
+      processTable = '';
+      await rs.advanceTimersByTimeAsync(3_000);
+      await ended;
+    });
+
     it('should ignore a process that is already gone and log any other failure to signal', async () => {
-      rs.mocked(process.kill).mockImplementation(((pid: number) => {
+      rs.mocked(process.kill).mockImplementation(((pid: number, signal: string | number) => {
+        if (signal === 0) {
+          return probe(pid);
+        }
         throw Object.assign(new Error('nope'), { code: pid === 4321 ? 'ESRCH' : 'EPERM' });
       }) as typeof process.kill);
       processTable = table(row(4321, 100), row(4330, 4321));

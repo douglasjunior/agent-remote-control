@@ -68,7 +68,8 @@ its timeout and output limit call `terminate`, so a command that outlives them e
 - `register(child, { leadsGroup? })`: called by the spawner, and by an `execFile` caller for a child without a group.
 - `terminate(child)` ends the child and its whole tree and resolves once the child closed and every descendant is gone.
   The descendants are read from `ps -A -o pid=,ppid=,stat=,lstart=` before the first signal, each with its start time.
-  `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each descendant; the registry polls every 100 ms. After
+  `SIGTERM` goes to `-pid` for a group leader (else `pid`) and to each descendant; the registry polls every 100 ms
+  with signal 0 and reads the table again once a second at most (`ps` blocks the event loop). After
   the 3 s grace period `SIGKILL` goes to what is left, the descendants that appeared since included, so a dev server or a
   bundler that traps `SIGTERM` does not outlive the server. A pid whose start time changed (reused by another process)
   and a zombie count as gone and are never signalled. A table `ps` cannot print is logged (`child_process_table_unreadable`)

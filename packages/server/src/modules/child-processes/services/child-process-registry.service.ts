@@ -9,6 +9,7 @@ import { parseProcessTable, PROCESS_TABLE_ARGS } from '../utils/process-table.ut
 /** How long a tree may take to end after `SIGTERM` before it is killed, and again how long the kill may take to show. */
 const GRACE_MS = 3_000;
 const POLL_MS = 100;
+const TABLE_EVERY_POLLS = 10;
 
 /** The descendants of a child by pid, with the start time each had when it was seen: a pid that shows another start time belongs to a later process. */
 type Descendants = Map<number, string>;
@@ -87,17 +88,37 @@ export class ChildProcessRegistryService implements IChildProcessRegistryPort, O
         return [...descendants.keys()];
       }
     };
-    const ended = () => !this.children.has(child) && refresh().length === 0;
+    // Polling asks each known pid with signal 0, which costs nothing. The process table, a blocking `ps`, is read once a
+    // second at most: it tells a zombie or a pid another process took over, which signal 0 counts as alive, and it
+    // confirms that nothing new started before the tree counts as ended.
+    let polls = 0;
+    const quiet = () => !this.children.has(child)
+      && (this.countAlive(descendants) === 0 || (++polls % TABLE_EVERY_POLLS === 0 && refresh().length === 0));
+    const ended = async () => await this.waitUntil(quiet, GRACE_MS) && refresh().length === 0;
 
     this.signal(pid, leadsGroup, refresh(), 'SIGTERM');
-    if (await this.waitUntil(ended, GRACE_MS)) {
+    if (await ended()) {
       return;
     }
     const left = refresh();
     this.signal(pid, leadsGroup && (this.children.has(child) || left.length > 0), left, 'SIGKILL');
-    if (!await this.waitUntil(ended, GRACE_MS)) {
+    if (!await ended()) {
       this.logger.warn(`child_process_survived_kill: pid=${pid} descendants=${refresh().join(',')}`);
     }
+  }
+
+  /** How many of the descendants still exist, dropping the ones that are gone. */
+  private countAlive(descendants: Descendants): number {
+    for (const descendant of descendants.keys()) {
+      try {
+        process.kill(descendant, 0);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
+          descendants.delete(descendant);
+        }
+      }
+    }
+    return descendants.size;
   }
 
   /** The synchronous kill of the `exit` handler, which no event loop turn follows. */
