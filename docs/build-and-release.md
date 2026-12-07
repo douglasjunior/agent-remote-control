@@ -5,7 +5,7 @@ A release is a GitHub release with a semver tag (`1.2.3` or `v1.2.3`). Publishin
 | Workflow | What it does | Secrets |
 |---|---|---|
 | `publish.yml` | Builds the Docker image on native `amd64` and `arm64` runners and pushes `douglasjunior/agent-remote-control` with the tags `X.Y.Z`, `X.Y`, `X` and `latest` (a pre-release gets its exact tag only) | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Read & Write) |
-| `desktop.yml` | Builds the desktop installers on a native runner of each platform and uploads them, with their `latest*.yml` update feeds, to the release | Optional signing secrets, see [Desktop app](#desktop-app) |
+| `desktop.yml` | Builds the desktop installers on a native runner of each platform and uploads them, with their `latest*.yml` update feeds, to the release, then submits the Microsoft Store package for certification | Optional signing secrets, see [Desktop app](#desktop-app); optional Partner Center secrets, see [Submitting to the Store](#submitting-to-the-store) |
 | `deploy-remote-access.yml` | Calls the CapRover build webhook of each remote access app, which builds the branch set in its Deployment tab (`main`); a pre-release deploys nothing | `CAPROVER_P2P_SERVER_WEBHOOK_URL`, `CAPROVER_COTURN_WEBHOOK_URL`, `CAPROVER_PREVIEW_WEBHOOK_URL` |
 
 The hosted web app refuses hosts of another `PROTOCOL_VERSION`, so the remote access apps follow releases rather than
@@ -165,7 +165,8 @@ runtime, which is why `electron-builder.yml` keeps it on.
 The Store package is an MSIX (`.appx`) of the same app, built apart from the NSIS installer that GitHub Releases ships:
 `appx` is not in `win.target`, and the `store` job of `desktop.yml` runs
 `electron-builder --win appx --x64`, which works on Windows only (it uses the Windows SDK's `makeappx`). It uploads the
-workflow artifact `arc-microsoft-store`; for now the owner uploads that file to Partner Center by hand.
+workflow artifact `arc-microsoft-store`, which the `store-submission` job submits to the Store on a release (see
+[Submitting to the Store](#submitting-to-the-store)).
 
 **Identity.** The `appx` section of `electron-builder.yml` holds the product identity of Partner Center (public values,
 under Product management › Product identity): `identityName` `DouglasNassif.AgentRemoteControl`, `publisher`
@@ -176,7 +177,10 @@ refuses a package whose identity differs from these. `applicationId` is `AgentRe
 
 **What electron-builder 26 does.** The manifest `Version` is the version of the release as `<major>.<minor>.<patch>.0`:
 the Store reserves the last number, and `setBuildNumber` stays off, so `1.2.3` and `1.2.3-beta.1` both become `1.2.3.0`.
-The Store takes a version once, so every submission needs a higher one. Until the Store approves the first submission, its packages come from builds outside a release, which take the version of `packages/desktop/package.json`: raise it there before each upload. After that, the Store gets the package of each GitHub release, with the release's version. The `runFullTrust` capability is
+The Store takes a version once, so every submission needs a higher one: each release that is not a pre-release is
+submitted with its own version, so releases in semver order give increasing Store versions. A pre-release is not
+submitted, since `1.2.3-beta.1` would take `1.2.3.0` from the final `1.2.3`, and neither is a patch of an older line
+released after a newer version (`1.2.4` after `1.3.0`), which the Store refuses as lower. The `runFullTrust` capability is
 always added, which a desktop app that runs as a normal process needs (`EntryPoint="Windows.FullTrustApplication"`).
 The tiles come from `packages/desktop/build/appx/` (`StoreLogo`, `Square44x44Logo`, `Square150x150Logo` and
 `Wide310x150Logo` at five scales, and the app list icon at five target sizes), written by `build-icons.mjs` from
@@ -206,21 +210,62 @@ Because MSIX runs the app in a container, writes under `%AppData%` and some regi
 copy. Check that the agent CLIs the app starts (Claude Code, Codex and the others) still find their logins and
 configuration, and that the projects folder the person picks is read and written normally.
 
-#### Uploading in Partner Center
+#### Submitting to the Store
 
-1. Create a submission of the product (Agent Remote Control), then under Packages upload the `.appx`.
-2. The package declares a restricted capability, so the submission asks to justify `runFullTrust`. Paste:
+On a published release that is not a pre-release, the `store-submission` job of `desktop.yml` runs after `store` and
+`publish`, so the Store gets a version only once the GitHub release carries its installers. It zips the `.appx` of the
+`arc-microsoft-store` artifact and runs `packages/desktop/scripts/submit-to-store.mjs` (logic in
+`scripts/lib/store-submission.mjs`), which calls the
+[Microsoft Store submission API](https://learn.microsoft.com/windows/uwp/monetize/create-and-manage-submissions-using-windows-store-services):
 
-   > ARC is a desktop app that runs the user's own AI coding agent CLIs (Claude Code, Codex and others) as child processes
-   > over the Agent Client Protocol, and runs git and other developer tools the same way. It reads and writes the project
-   > folders the user picks, outside the app's package folder. A sandboxed UWP app cannot start those programs or reach
-   > those folders, so the app needs full trust.
+1. Gets an access token from `https://login.microsoftonline.com/<tenant>/oauth2/token` with the client credentials of
+   the Entra application, for the resource `https://manage.devcenter.microsoft.com`.
+2. Reads the app (`9NQPBTZB29N2`) and deletes its pending submission, if there is one: the API allows one at a time.
+3. [Creates a submission](https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions), a copy of the last
+   published one, so the listings, pricing, properties and certification notes carry over unchanged.
+4. Marks the packages of the copy `PendingDelete`, adds the new `.appx` as `PendingUpload` and updates the submission.
+5. Uploads the ZIP to the Azure Blob Storage URL of the submission, commits it and polls its status while it is
+   `CommitStarted`, up to 30 minutes. `CommitFailed` (or another failed status) fails the job with the errors Partner
+   Center reports; otherwise the log ends with the submission id and its status, usually `PreProcessing`.
 
-3. Before publishing, send the package to a **package flight** (a private group of testers) to try the install and the
-   update from the Store, then submit it for certification.
+The submission then goes through certification as one made in Partner Center does, and is published when it passes
+(the publish mode of the copied submission). Follow it under the product's submissions in Partner Center. The job
+deletes a pending submission, one started by hand in Partner Center included, so finish or discard a draft there
+before a release. When the API refuses to delete it, the job fails with the API's answer.
 
-A later upload from CI uses the `msstore` CLI, which needs an app registered in Microsoft Entra ID with access to
-Partner Center. None is set up.
+The first submission of the product was made by hand in Partner Center, which the API requires (it cannot create the
+first one or fill the age ratings). To change the listing, change it in Partner Center after a release's submission
+is published; the next submission copies it.
+
+Without the three secrets the job skips the submission and says so in a notice and in the run's summary, so a fork or
+a repository without them still releases; with only some of them set it fails.
+
+#### Setting up the submission
+
+Once, in [Partner Center](https://partner.microsoft.com/dashboard), signed in with a Manager account that is also a
+Global administrator of the Microsoft Entra tenant
+([guide](https://learn.microsoft.com/windows/apps/publish/partner-center/manage-azure-ad-applications-in-partner-center)):
+
+1. Under **Account settings › Tenants**, choose **Associate Microsoft Entra ID with your Partner Center account**, or
+   create a tenant there
+   ([guide](https://learn.microsoft.com/windows/apps/publish/partner-center/associate-existing-azure-ad-tenant-with-partner-center-account)).
+2. Under **Account settings › User management › Microsoft Entra applications**, choose **Add Microsoft Entra
+   application**, then **Create Microsoft Entra application** (or **Add Microsoft Entra application** for an existing
+   one), and give it the **Manager** role. With a lower role the API answers 403.
+3. Select the application and copy its **Tenant ID** and **Client ID**.
+4. Choose **Add new key** and copy the **Key**, which is shown only once. The application's page lists each key with
+   the date it expires: before that date, add a new key, replace the secret below and remove the old key.
+5. Add the repository secrets (Settings › Secrets and variables › Actions):
+
+   | Secret | Value |
+   |---|---|
+   | `PARTNER_CENTER_TENANT_ID` | Tenant ID |
+   | `PARTNER_CENTER_CLIENT_ID` | Client ID |
+   | `PARTNER_CENTER_CLIENT_SECRET` | Key |
+
+To submit a release again, for example after the key expired, re-run the failed `Submit the package to the Microsoft
+Store` job of its `Desktop` run. A pre-release later marked as a release is never submitted: the workflow runs on
+`published` only, and its run keeps the pre-release flag. Publish a new release for the Store instead.
 
 ### Publishing
 

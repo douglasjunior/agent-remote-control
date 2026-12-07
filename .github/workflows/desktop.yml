@@ -5,8 +5,10 @@
 #   adds .github/release-downloads.md to the release notes and, when the installers are unsigned, a notice.
 # - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app or what it
 #   packages, every installer is built and kept as workflow artifacts, for testing; nothing is published.
-# - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`; the
-#   owner uploads it to Partner Center by hand. The Store signs it, so no signing secret reaches that job.
+# - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`. The Store
+#   signs it, so no signing secret reaches that job. On a published release that is not a pre-release, once the installers
+#   are on the release, the `store-submission` job submits it to the Store for certification through the submission API,
+#   or skips with a notice when the Partner Center secrets are not set.
 #
 # Signing is optional. Without the secrets below the installers are unsigned: macOS refuses to open them and Windows
 # shows a SmartScreen warning. With CSC_LINK, a release build of the Mac app fails rather than ship unsigned. See
@@ -14,6 +16,9 @@
 #   CSC_LINK, CSC_KEY_PASSWORD:                      macOS Developer ID Application certificate
 #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID: macOS notarization (Apple ID with an app-specific password)
 #   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD:              Windows code signing certificate
+#
+# The Store submission needs the Microsoft Entra application that Partner Center lets manage the app's submissions:
+#   PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET
 
 name: Desktop
 
@@ -152,6 +157,58 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  # Waits for `publish` too, so the Store gets a version only once the release carries its installers. A pre-release is
+  # not submitted: the Store has no pre-release channel, and its manifest version (<major>.<minor>.<patch>.0) would take
+  # the version of the final release.
+  store-submission:
+    name: Submit the package to the Microsoft Store
+    needs: [store, publish]
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the Partner Center secrets
+        id: credentials
+        env:
+          HAS_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID != '' }}
+          HAS_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID != '' }}
+          HAS_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET != '' }}
+        run: |
+          if [ "$HAS_TENANT_ID$HAS_CLIENT_ID$HAS_CLIENT_SECRET" = truetruetrue ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TENANT_ID$HAS_CLIENT_ID$HAS_CLIENT_SECRET" = falsefalsefalse ]; then
+            message='The Partner Center secrets are not set, so the package was not submitted to the Microsoft Store. See docs/build-and-release.md.'
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::error::Set all three of PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID and PARTNER_CENTER_CLIENT_SECRET, or none.'
+            exit 1
+          fi
+      - if: steps.credentials.outputs.configured == 'true'
+        uses: actions/checkout@v4
+      - if: steps.credentials.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: arc-microsoft-store
+          path: store
+      - name: Submit
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          STORE_ID: 9NQPBTZB29N2
+          PARTNER_CENTER_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          PARTNER_CENTER_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          PARTNER_CENTER_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+        run: |
+          shopt -s nullglob
+          packages=(store/*.appx)
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "::error::Expected one .appx in the arc-microsoft-store artifact, found ${#packages[@]}."
+            exit 1
+          fi
+          zip -j upload.zip "${packages[0]}"
+          node packages/desktop/scripts/submit-to-store.mjs "$STORE_ID" "${packages[0]}" upload.zip
 
   release-notes:
     name: Add the downloads to the release notes

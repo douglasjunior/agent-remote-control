@@ -6,7 +6,8 @@ description: >
   start, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
   protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main window and its startup screens, the navigation guard, the renderer's Content-Security-Policy,
   the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
-  the packaging (toolchain download, staging, electron-builder, fuses) and the updates (electron-updater). Use when touching
+  the packaging (toolchain download, staging, electron-builder, fuses), the Microsoft Store package and its submission
+  to the Store, and the updates (electron-updater). Use when touching
   packages/desktop, how the app starts or stops the server, how the window reaches the server, how it is packaged or
   released, or how it updates.
 ---
@@ -222,7 +223,15 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
   `runFullTrust` always added) is built only by `electron-builder --win appx --x64` on Windows, never through `win.target`, and
   unsigned (the Store signs it). The tiles in `build/appx/` come from `build-icons.mjs` (`storeIconRenders`), committed. The
-  `store` job of `desktop.yml` uploads `arc-microsoft-store`; `docs/build-and-release.md` covers the identity, local tests and Partner Center.
+  `store` job of `desktop.yml` uploads `arc-microsoft-store`. On a release that is not a pre-release, after `store` and
+  `publish`, the `store-submission` job zips it and runs `scripts/submit-to-store.mjs` (logic in
+  `scripts/lib/store-submission.mjs`, `fetch`, file reading, sleep and clock injected): Store submission API with the
+  client credentials of `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_CLIENT_ID` and `PARTNER_CENTER_CLIENT_SECRET`,
+  delete the pending submission, create one (a copy of the last published), mark its packages `PendingDelete` and add the
+  `.appx` as `PendingUpload`, update, upload the ZIP to the SAS URL, commit and poll while `CommitStarted` (30 minutes at
+  most; a failed status throws the reported errors). It never logs the token or the upload URL. Without the three
+  secrets the job skips with a notice; with some of them it fails. `docs/build-and-release.md` covers the identity,
+  local tests, the submission and the Partner Center setup.
 - `.github/workflows/desktop.yml` (also on pull requests, which sign only when they come from this repository) and `docs/build-and-release.md` describe the release builds.
 
 ## Updates
