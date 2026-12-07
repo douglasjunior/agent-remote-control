@@ -63,7 +63,7 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
 
 ## The way in
 
-`WayInService` (`way-in` module) owns the token and the links shown to a person. `RemoteClientTransportAdapter` calls
+`WayInService` (`way-in` module) owns the token and the links shown to a person. `RemoteLinkService.publish(link | null)` calls
 `setRemoteLink(link | null)`; `main.ts` calls `announce()` after `app.listen`. It announces `WayIn` (port, token, local
 URL, LAN URL, remote link) to every `IWayInPresenterPort` as soon as the server listens, without waiting for remote
 access, and again on each change, never the same URLs twice in a row, and nothing while the web channel is off. The

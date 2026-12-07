@@ -6,7 +6,6 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
-import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
@@ -21,6 +20,7 @@ import { WebFileSearchSessionsService } from '../services/web-file-search-sessio
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectsService } from '../services/web-projects.service.js';
 import { WebPushService } from '../services/web-push.service.js';
+import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
@@ -118,7 +118,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly settings: WebSettingsService,
     private readonly squads: WebSquadsService,
     private readonly applySquad: ApplyConversationSquadUseCase,
-    private readonly remoteLink: RemoteLinkService,
+    private readonly remoteLinks: WebRemoteLinkService,
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
     private readonly push: WebPushService,
     private readonly projects: WebProjectsService,
@@ -278,7 +278,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         connection.send({ type: 'questions.pending', questions: [...await this.pendingQuestions.execute()] });
         return;
       case 'remote.link.get':
-        connection.send({ type: 'remote.link', link: await this.remoteLink.current() });
+        connection.send(this.remoteLinks.event());
         return;
       case 'push.key':
         connection.send(await this.push.key());

@@ -109,7 +109,7 @@ from `ServerEnvironmentService`.
   listener with the keys whose resolved value changed, after the change is in memory. A listener that throws or rejects
   is logged (`settings_listener_failed`) and the others still run. `DiscordClientService` restarts the bot on its
   connection settings and registers the slash commands again on the agent login flag;
-  `RemoteClientTransportAdapter` restarts remote access on `REMOTE_ENABLED`; `WebUploadLimitsService` broadcasts
+  `RemoteClientTransportAdapter` restarts remote access on `REMOTE_ENABLED` and `REMOTE_URL` (`REMOTE_ACCESS_SETTING_KEYS`); `WebUploadLimitsService` broadcasts
   `upload.limits` on `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`. An `envOnly` setting never changes while
   the server runs, so no module listens to it.
 - `GetSettingsUseCase` lists every setting with its value, source, default, kind, group, `apply`, `env` and `envOnly`; a secret shows

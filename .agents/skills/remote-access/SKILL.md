@@ -115,9 +115,14 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   instance id, and `signChallenge(nonce)`. The pair is created under the key's lock (`storage` module), so hosts that
   start together on one `DATA_DIR` create one, and again when either file is missing. The link stays the same across
   restarts.
-- `RemoteLinkService.current()` builds the remote link from the identity, `REMOTE_URL` and the access token, and is `null`
-  under the same conditions that keep the transport off (`MIN_REMOTE_TOKEN_LENGTH`). The `remote.link.get` command of
-  the web channel answers it, so the settings page shows the link as a QR code.
+- `RemoteLinkService` is the one owner of the remote link. `resolve()` decides from the settings of now whether remote
+  access is on (`REMOTE_ENABLED`, a trusted `REMOTE_URL`, an access token of at least `MIN_REMOTE_TOKEN_LENGTH`
+  characters) and returns the link with the identity to register, or the `problem` that keeps it off (null while it is
+  simply disabled). The transport registers under what `resolve()` returned and then calls `publish(link | null)`, which
+  records it, hands it to `WayInService.setRemoteLink` and tells the `onChange` listeners when it differs from the one
+  before. `current()` is that published link, so what the web channel shows is what the running transport registered.
+  `WebRemoteLinkService` (web module) answers `remote.link.get` with `current()` and broadcasts `remote.link` to every
+  authenticated web connection on each change, so the clients only subscribe.
 - `ISignalingClientPort` → `WsSignalingClientAdapter`: answers each `host.challenge` with the registration the
   `register` option builds, reconnects with backoff from 1 s to 60 s, warns once while unreachable, drops a socket
   quiet for 70 s and stops for good on `4400`, `4403` or `4409`. A failing registration or signal handler is logged,
@@ -126,8 +131,9 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   identity's certificate files, so the answer carries the pinned fingerprint. TURN URLs become libdatachannel server
   objects, since a username holds a colon. A channel closes only after its buffered messages leave.
 - `RemoteClientTransportAdapter` implements `IClientTransportPort`. On bootstrap it stays off when remote access is off,
-  the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors), and
-  otherwise hands its link to `WayInService.setRemoteLink(link)`, or `null` when it stays off. The `way-in` module works out
+  the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors,
+  from `RemoteLinkService.resolve()`), and otherwise publishes its link through `RemoteLinkService.publish(link)`, or
+  `null` when it stays off, which reaches `WayInService.setRemoteLink`. The `way-in` module works out
   the way in (`WayIn`: port, token, the local URL, the LAN URL and the remote link) and hands it to every
   `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server, and
   `SupervisorWayInPresenterAdapter` (`ready`, then `wayIn` over the supervisor channel, see the `host-supervisor` skill)
@@ -141,10 +147,12 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the
   web app, and the web dev server's `5173` otherwise. `setRemoteLink` only records the value until `main.ts` calls
   `announce()` after `app.listen`, once Nest has flushed its buffered startup logs (a link that arrives later is
-  announced at once). Identical URLs are never announced twice in a row, new ones are. A change of `REMOTE_ENABLED`
-  (`ISettingsChangeNotifierPort`) restarts it live: it stops the signaling client, ends every remote
+  announced at once). Identical URLs are never announced twice in a row, new ones are. A change of any key in
+  `REMOTE_ACCESS_SETTING_KEYS` (`REMOTE_ENABLED`, `REMOTE_URL`; `WEB_ACCESS_TOKEN` applies only when the whole server
+  restarts) through `ISettingsChangeNotifierPort` restarts it live, so a new `REMOTE_URL` registers the host at the new
+  signaling server: it stops the signaling client, ends every remote
   session and its peer, so turning remote access off drops the browsers it let in, and starts again with the settings
-  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. A failure to open remote access (an unreadable identity, say) is logged as `Remote access off: <reason>`, announces no remote link and leaves the server running; the next change of `REMOTE_ENABLED` tries again. On `session.request` it
+  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. A failure to open remote access (an unreadable identity, say) is logged as `Remote access off: <reason>`, announces no remote link and leaves the server running; the next change of those settings tries again. On `session.request` it
   checks the proof with `timingSafeEqual` before spending anything: a valid one is `host.accept`, a wrong one
   `host.reject`, after which requests get `host.close` unchecked for 1 s, doubled per rejection in a row up to 30 s. The
   backoff counts per `source`, so whoever guesses never locks out other addresses; the host remembers the 1 024 sources

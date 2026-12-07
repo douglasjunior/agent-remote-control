@@ -20,6 +20,7 @@ import { lanAddressAt } from '../../way-in/testing/fixed-lan-address.js';
 import { RecordingWayInPresenter } from '../../way-in/testing/recording-way-in-presenter.js';
 import type { IClientConnection } from '../../web/ports/client-transport.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
+import { RemoteLinkService } from '../services/remote-link.service.js';
 import { FakeRemoteChannel, FakeRemotePeerFactory } from '../testing/fake-remote-peer.js';
 import { FakeSignalingClient } from '../testing/fake-signaling-client.js';
 
@@ -49,8 +50,9 @@ describe('RemoteClientTransportAdapter', () => {
   let settingsChanges: SettingsChangeNotifierService;
   let presenter: RecordingWayInPresenter;
   let wayIn: WayInService;
+  let remoteLink: RemoteLinkService;
 
-  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, wayIn, client, peers, settingsChanges);
+  const create = (client = signaling) => new RemoteClientTransportAdapter(identity, accessToken, remoteLink, client, peers, settingsChanges);
   const request = (index = 1, withProof = proof, source = SOURCE) =>
     signaling.receive({ type: 'session.request', sessionId: sessionId(index), source, fingerprint: BROWSER_FINGERPRINT, proof: withProof });
   const wrongProof = () => `${proof[0] === 'A' ? 'B' : 'A'}${proof.slice(1)}`;
@@ -74,6 +76,7 @@ describe('RemoteClientTransportAdapter', () => {
     presenter = new RecordingWayInPresenter();
     wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), [presenter]);
     await wayIn.announce();
+    remoteLink = new RemoteLinkService(identity, accessToken, wayIn);
     signaling = new FakeSignalingClient();
     peers = new FakeRemotePeerFactory();
     transport = create();
@@ -133,6 +136,7 @@ describe('RemoteClientTransportAdapter', () => {
     const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     rs.stubEnv('WEB_ACCESS_TOKEN', 'short');
     accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
+    remoteLink = new RemoteLinkService(identity, accessToken, wayIn);
     const idle = new FakeSignalingClient();
     await create(idle).onApplicationBootstrap();
 
@@ -165,6 +169,18 @@ describe('RemoteClientTransportAdapter', () => {
       expect(Logger.prototype.log).toHaveBeenCalledWith('Remote access stopped');
       expect(presenter.presented).toHaveLength(3);
       expect(presenter.presented[2].remoteLink).toBeNull();
+    });
+
+    it('should register again at the new signaling server when only REMOTE_URL changes, and publish the link it registered under', async () => {
+      const { instanceId, fingerprint } = await identity.identity();
+      settings.set('REMOTE_URL', 'http://localhost:3200');
+
+      settingsChanges.notify(['REMOTE_URL']);
+
+      await rs.waitFor(() => expect(signaling.starts).toBe(2));
+      expect(signaling.options!.url).toBe('ws://localhost:3200/signal/host');
+      expect(remoteLink.current()).toBe(`http://localhost:3200/i/${instanceId}#fp=${fingerprint}&token=${TOKEN}`);
+      expect(presenter.presented.at(-1)?.remoteLink).toBe(remoteLink.current());
     });
 
     it('should leave remote access alone when another setting changes', async () => {

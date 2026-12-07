@@ -1,7 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
@@ -23,15 +20,11 @@ import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
-import { RemoteIdentityService } from '../../remote/services/remote-identity.service.js';
-import { RemoteLinkService } from '../../remote/services/remote-link.service.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
 import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';
 import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
-import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
@@ -50,6 +43,7 @@ import { WebSquadsService } from '../services/web-squads.service.js';
 import { WebUploadSessionsService } from '../services/web-upload-sessions.service.js';
 import { configuredSettings } from '../testing/configured-settings.js';
 import { FakeClientConnection, FakeClientTransport } from '../testing/fake-client-connection.js';
+import { createRemoteLink } from '../testing/remote-link.fixture.js';
 import { createWebHarness } from '../testing/web-harness.js';
 import { createWebPush } from '../testing/web-push.fixture.js';
 import { createWebSettings } from '../testing/web-settings.fixture.js';
@@ -98,14 +92,13 @@ describe('WebConnectionHandler', () => {
   let connection: FakeClientConnection;
   let agentAuth: StubAgentAuthPort;
   let settings: ReturnType<typeof createWebSettings>;
-  let remoteDir: string;
   let push: ReturnType<typeof createWebPush>;
   let speechSetup: StubSpeechSetup;
+  let remoteLink: ReturnType<typeof createRemoteLink>;
 
   beforeEach(() => {
     rs.useFakeTimers();
     rs.stubEnv('WEB_ACCESS_TOKEN', 'secret');
-    remoteDir = mkdtempSync(join(tmpdir(), 'handler-remote-'));
     transport = new FakeClientTransport();
     harness = createWebHarness();
     skills = new StubAgentSkillsPort();
@@ -122,11 +115,8 @@ describe('WebConnectionHandler', () => {
     const sendMessage = new SendConversationMessageUseCase(agentTurn, configuration, turnRetry, events, store, workspace, promptHistory, conversationUploads, harness.turns, new ConversationEntryService(), settings.uploadLimits);
     const resumeWork = new ResumeConversationWorkUseCase(agentTurn, workspace, events, harness.turns, new ConversationEntryService());
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
-    const remoteIdentity = new RemoteIdentityService(
-      dataDirectoryAt(remoteDir),
-      createNodeLockedFiles(),
-      new StubRuntimeSettings({ REMOTE_ENABLED: true, REMOTE_URL: 'https://arc.example.com' }),
-    );
+    remoteLink = createRemoteLink(harness.registry);
+    remoteLink.web.onModuleInit();
     const previewKit = createPreviewKit();
     const previews = new WebPreviewService(
       previewKit.open,
@@ -183,7 +173,7 @@ describe('WebConnectionHandler', () => {
       settings.service,
       new WebSquadsService(configuration, harness.registry),
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
-      new RemoteLinkService(remoteIdentity, accessToken),
+      remoteLink.web,
       new ListPendingQuestionsUseCase(events, store),
       push.service,
       webProjects,
@@ -205,7 +195,6 @@ describe('WebConnectionHandler', () => {
   afterEach(() => {
     rs.useRealTimers();
     rs.unstubAllEnvs();
-    rmSync(remoteDir, { recursive: true, force: true });
   });
 
   it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
@@ -306,16 +295,15 @@ describe('WebConnectionHandler', () => {
       ]);
     });
 
-    it('should answer remote.link.get with the link of this host, or null while the access token is too short for it', async () => {
+    it('should answer remote.link.get with the link remote access runs under, or null while it is off', async () => {
       connection.receive({ type: 'remote.link.get' });
       await settle();
       expect(sent()).toEqual([{ type: 'remote.link', link: null }]);
 
-      rs.stubEnv('WEB_ACCESS_TOKEN', 'a'.repeat(32));
+      await remoteLink.link.publish('https://arc.example.com/i/abc#fp=x&token=y');
       connection.receive({ type: 'remote.link.get' });
 
-      await rs.waitFor(() => expect(sent()).toHaveLength(2));
-      expect(sent()[1]).toMatchObject({ type: 'remote.link', link: expect.stringMatching(/^https:\/\/arc\.example\.com\/i\/[0-9a-f]{20}#fp=.+&token=a{32}$/) });
+      await rs.waitFor(() => expect(sent().at(-1)).toEqual({ type: 'remote.link', link: 'https://arc.example.com/i/abc#fp=x&token=y' }));
     });
 
     it('should answer quota.get to the requester with the reports and their time', async () => {

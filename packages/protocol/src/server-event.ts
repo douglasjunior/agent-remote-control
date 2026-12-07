@@ -204,7 +204,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   ]),
   /** Answers `questions.pending`, oldest first. */
   z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
-  /** Answers `remote.link.get`: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
+  /** Answers `remote.link.get` and follows every change: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
   z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
   /** Answers `push.key`; the key is empty while push is off, since the host sends nothing then. */
   z.object({ type: z.literal('push.key'), enabled: z.boolean(), publicKey: z.string() }),
