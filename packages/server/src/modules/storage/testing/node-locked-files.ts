@@ -11,3 +11,8 @@ import type { ILockedFilesPort } from '../ports/locked-files.port.js';
 export function createNodeLockedFiles(lock: IFileLockPort = new NodeFileLockAdapter()): ILockedFilesPort {
   return new NodeLockedFilesAdapter(lock);
 }
+
+/** The file lock on the real disk, for the specs of adapters that take an `IFileLockPort`. */
+export function createNodeFileLock(): IFileLockPort {
+  return new NodeFileLockAdapter();
+}

@@ -104,7 +104,8 @@ shims written through the agent module's `IFileSystemPort` are never read back a
 - `testing/in-memory-locked-files.fake.ts`: `InMemoryLockedFilesFake` keeps each file as text in `contents`, running
   the codecs of the store, one update per path at a time; `failNextUpdate` rejects the next one.
 - `testing/node-locked-files.ts`: `createNodeLockedFiles(lock?)` gives the real adapter over the disk for store specs;
-  each call stands for one process, sharing no queue with another.
+  each call stands for one process, sharing no queue with another. `createNodeFileLock()` gives the real `IFileLockPort`
+  to specs of other modules, which never import `storage/adapters/`.
 - Every store spec keeps a regression test of concurrent updates that would lose data without the atomic operation,
   from one process and from two.
 

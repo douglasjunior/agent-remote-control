@@ -8,7 +8,7 @@ import { ChildSpawnerService } from '../../child-processes/services/child-spawne
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
+import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
 import { TaskFoldersChangeNotifierService } from '../services/task-folders-change-notifier.service.js';
@@ -104,7 +104,7 @@ describe('GitTaskFoldersAdapter', () => {
     const notifier = new TaskFoldersChangeNotifierService();
     changes = [];
     notifier.onChange(change => void changes.push(change));
-    adapter = new GitTaskFoldersAdapter(workspace, commands, new NodeFileLockAdapter(), new ProjectTaskFolderConfigService(), notifier);
+    adapter = new GitTaskFoldersAdapter(workspace, commands, createNodeFileLock(), new ProjectTaskFolderConfigService(), notifier);
   });
 
   afterEach(() => {

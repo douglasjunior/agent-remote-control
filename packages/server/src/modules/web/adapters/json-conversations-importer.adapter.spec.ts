@@ -8,8 +8,7 @@ import type { DataSource } from 'typeorm';
 import { LegacyJsonFilesService } from '../../database/services/legacy-json-files.service.js';
 import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
-import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { createNodeFileLock, createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 
 import { JsonConversationsImporterAdapter } from './json-conversations-importer.adapter.js';
 import { SqliteConversationStoreAdapter } from './sqlite-conversation-store.adapter.js';
@@ -48,7 +47,7 @@ describe('JsonConversationsImporterAdapter', () => {
   beforeEach(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'conversations-importer-'));
     dataSource = await createInMemoryDataSource();
-    const lock = new NodeFileLockAdapter();
+    const lock = createNodeFileLock();
     importer = new JsonConversationsImporterAdapter(new LegacyJsonFilesService(dataDirectoryAt(dataDir), lock, createNodeLockedFiles(lock)));
   });
 

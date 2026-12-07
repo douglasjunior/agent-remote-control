@@ -8,7 +8,7 @@ import { ChildSpawnerService } from '../../child-processes/services/child-spawne
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
+import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 
 import { GitProjectAdapter } from './git-project.adapter.js';
@@ -52,7 +52,7 @@ describe('GitProjectAdapter', () => {
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
       new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry),
-      new NodeFileLockAdapter(),
+      createNodeFileLock(),
     );
   });
 
@@ -243,7 +243,7 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, new NodeFileLockAdapter());
+    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, createNodeFileLock());
     mkdirSync(join(root, 'app', '.git'), { recursive: true });
     expect(await stubAdapter.inspect('app')).toMatchObject({ kind: 'ready', defaultBranch: null });
     expect(await stubAdapter.revertCommits('app', ['abc'])).toMatchObject({ ok: false, error: 'git revert failed' });
@@ -263,7 +263,7 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, new NodeFileLockAdapter());
+    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, createNodeFileLock());
     await expect(listFailAdapter.stashDrop('app', 'abc1234')).rejects.toThrow('git stash list failed: list failed');
   });
 });

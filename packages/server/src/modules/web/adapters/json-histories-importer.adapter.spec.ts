@@ -12,8 +12,7 @@ import { LegacyJsonFilesService } from '../../database/services/legacy-json-file
 import { LegacyJsonImportService } from '../../database/services/legacy-json-import.service.js';
 import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
-import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { createNodeFileLock, createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { HISTORY_PAGE_SIZE } from '../constants/history-page.constant.js';
 import { LegacyConversationEntryUpgraderService } from '../services/legacy-conversation-entry-upgrader.service.js';
 import { earlierPageStart, latestPageStart } from '../utils/history-page.util.js';
@@ -42,7 +41,7 @@ describe('JsonHistoriesImporterAdapter', () => {
   };
   const store = () => new SqliteConversationStoreAdapter(dataSource);
   const importAll = () => {
-    const lock = new NodeFileLockAdapter();
+    const lock = createNodeFileLock();
     return new LegacyJsonImportService(dataSource, new LegacyJsonFilesService(dataDirectoryAt(dataDir), lock, createNodeLockedFiles(lock)), [conversations, histories]).importAll();
   };
   const recorded = async () => (await dataSource.getRepository(LegacyImportEntity).find({ order: { importer: 'ASC' } })).map(row => row.importer);
@@ -53,7 +52,7 @@ describe('JsonHistoriesImporterAdapter', () => {
   beforeEach(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'histories-importer-'));
     dataSource = await createInMemoryDataSource();
-    const lock = new NodeFileLockAdapter();
+    const lock = createNodeFileLock();
     const files = new LegacyJsonFilesService(dataDirectoryAt(dataDir), lock, createNodeLockedFiles(lock));
     conversations = new JsonConversationsImporterAdapter(files);
     histories = new JsonHistoriesImporterAdapter(files, dataSource, new LegacyConversationEntryUpgraderService(new AgentRegistryService()));
