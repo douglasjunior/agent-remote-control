@@ -25,7 +25,7 @@ versions left in `DATA_DIR`. Every module whose adapters read or write the datab
   `DATA_DIR/arc.sqlite` (from `DataDirectoryService`), `enableWAL: true`, `synchronize: false` and
   `migrationsRun: true`. TypeORM turns `foreign_keys` on. The module exports `TypeOrmModule`, so adapters inject
   `DataSource` by its class.
-- Migrations run when the `DataSource` initializes, before `LegacyJsonImportService` imports any JSON file, so on the
+- Migrations run when the `DataSource` initializes, before the legacy import reads any JSON file, so on the
   first boot after an upgrade a migration that rewrites data sees empty tables: the importer of that data applies the
   same rule to the rows it writes.
 - Entities and migrations are classes listed in `constants/database-schema.constant.ts` (`DATABASE_ENTITIES`,
@@ -65,7 +65,7 @@ versions left in `DATA_DIR`. Every module whose adapters read or write the datab
 
 - An entity lives in `entities/<name>.entity.ts` of the module that owns the data (`web/entities/`,
   `settings/entities/`, `orchestrator/entities/`, `artifacts/entities/`, `push/entities/`), and only that module's adapters use it. Ports and use cases keep their domain types; the adapter maps rows to them.
-- The database module owns `LegacyImportEntity` (`legacy_import`) only.
+- The database module owns `LegacyImportEntity` (`legacy_import`) only, and `LegacyJsonFilesService`, which the importers read through.
 
 ## Store adapters
 
@@ -118,15 +118,19 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 
 ## Legacy JSON import
 
-- `LegacyJsonImportService` runs in `onModuleInit` of `DatabaseModule`. Nest runs module init hooks deepest import
-  first, so it finishes before the hooks of every module that imports `DatabaseModule` and before the server listens.
+- The `legacy-import` module owns `LegacyJsonImportService`, which `LegacyImportModule` runs in the async factory of the
+  `LEGACY_IMPORT_DONE` provider. Nest creates every provider, asynchronous factories awaited, before it calls any
+  `onModuleInit` or `onApplicationBootstrap`, so the import finishes before the init hooks of every module and before
+  the server listens, whatever the order of the modules; no store reads the database in a constructor. `AppModule`
+  imports `LegacyImportModule` first; a provider that must see imported rows injects `LEGACY_IMPORT_DONE`.
 - An importer implements `ILegacyJsonImporterPort` (`name`, `read()` and, when it reads the rows of other importers,
-  `requires` with their names), lives in `adapters/json-<name>-importer.adapter.ts`
-  of the module that owns the data, and is listed in `LEGACY_JSON_IMPORTERS` in `database.module.ts`, which binds the
-  list, in its order, to the `ILegacyJsonImporterPort` symbol. The importers are listed centrally here, not in their
-  owner modules, because the import must finish before the `onModuleInit` of the feature modules (restoring open work,
-  releasing stale assignments), which read the tables the importers fill, and so that `migrate:legacy` boots only
-  `ConfigModule` and `DatabaseModule`.
+  `requires` with their names), lives in `adapters/json-<name>-importer.adapter.ts` of the module that owns the data,
+  and is bound by that owner in its `<owner>-legacy-import.module.ts` (`WebLegacyImportModule`,
+  `OrchestratorLegacyImportModule`, `ArtifactsLegacyImportModule`), a small module that imports `DatabaseModule` (and
+  what its importers need), never the owner's feature module. It exports the list of its importers under a token
+  (`WEB_LEGACY_IMPORTERS`, `ORCHESTRATOR_LEGACY_IMPORTERS`, `ARTIFACTS_LEGACY_IMPORTERS`); `LegacyImportModule`
+  concatenates the lists and binds them to the `ILegacyJsonImporterPort` symbol. `LegacyJsonImportService` runs each
+  importer after the importers it requires, whatever the order of the lists.
 - `read()` reads through `LegacyJsonFilesService` and changes nothing. `read(path, schema)` takes the lock the JSON
   store wrote the file under (`<file>.lock`), so a process of an earlier version finishes its write first, and returns
   `undefined` for a missing file or one that does not match the schema (logged as `legacy_file_skipped`). `list(directory)`
@@ -147,7 +151,7 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
   in a new importer with its own `name`, idempotent per record, since installs that recorded the old one never run it
   again.
 - An importer's `name` never changes once released: it is what keeps it from running twice.
-- `pnpm migrate:legacy` (`src/migrate-legacy.ts`, `ConfigModule` and `DatabaseModule` only) runs the same import
+- `pnpm migrate:legacy` (`src/migrate-legacy.ts`, `ConfigModule` and `LegacyImportModule` only) runs the same import
   without starting the server; the Docker image runs it with `node packages/server/dist/migrate-legacy`.
 
 | Importer | Files | Notes |
@@ -156,7 +160,7 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 | `web-histories` | `web/history/<id>.json` | runs right after `web-conversations`, the only order that lets it find the conversations. Per conversation: with no entries, the file's entries are imported; with entries and none of the file's entry ids among them (it gained entries after an earlier import left the file), the file's entries go before the existing ones, which move down by as many places in the importer's transaction (positions go negative first, so the unique `(conversation_id, position)` index never meets a row not yet moved); with any entry id of the file already in it, the file was imported already and stays in place. This also recovers the files an install that already recorded `web-conversations` left behind; one entry per id at its first place, latest version. Every entry goes through `LegacyConversationEntryUpgraderService` (web-channel skill), so a file is skipped only when it is not valid JSON or not an array. Files of no conversation, files whose entries the conversation already holds (`has entries the conversation already holds`) and `*.tmp` leftovers stay in place and are logged (`legacy_file_skipped`); a file with entries converted logs `legacy_entries_upgraded: <path>: <n> upgraded, <m> turned into warning notices`; the `legacy_import` counts are `histories`, `entries`, `upgraded` and `warnings` |
 | `web-prompt-history` | `web/prompt-history.json` | most recent first, capped at `MAX_PROMPT_HISTORY` |
 | `preferences` | `preferences.json` | a field of another type is left out; a row already in the database is kept |
-| `agent-settings` | `agent-settings.json` | a flat entry of the earliest format gives its profile to every role of `IAgentRegistryPort.listRoles()` (so `DatabaseModule` imports `AgentDefinitionsModule`); profiles without a text `agentId` and entries left without profiles are dropped; a conversation already in the database is kept |
+| `agent-settings` | `agent-settings.json` | a flat entry of the earliest format gives its profile to every role of `IAgentRegistryPort.listRoles()` (so the owner's legacy import module imports `AgentDefinitionsModule`); profiles without a text `agentId` and entries left without profiles are dropped; a conversation already in the database is kept |
 | `artifacts` | `artifacts/<encodeURIComponent(conversationId)>.json` | validated with the protocol's `artifactDetailSchema` (counters default to none, and a refinement kind the file lacks takes its `DEFAULT_REFINEMENT_STATES` entry, so `design` imports as `skipped`); an id listed twice keeps its first place and its last content; the files hold a single `projectName` per artifact, which a feature imports as `projectNames: [it]` (and `projectName` `null`) and a task keeps; pull requests without `repository` import as `.`; a conversation with artifacts or counters in the database is kept |
 | `sessions` | `sessions.json` | the map by conversation or the earlier array of items keyed by `conversationId` or `channelId:threadId` (the later item wins); agent sessions without a text `agentId` are dropped, a missing `projectName`/`artifactId` is `null`, a field of another type is left out; the session of a feature (an `artifact` row of type `feature` with that conversation and id, read by raw SQL, which the `artifacts` importer filled before) is keyed to the workspaces root with `projectName` `null`, like `KeyFeatureSessionsToRoot1795250000000` does for rows already in the database; a conversation already in the database is kept |
 | `open-work` | `open-work.json` | the records of each conversation by its id; a record that does not match `openWorkSchema` is logged (`legacy_record_skipped`) and dropped; a record of a feature (found as for `sessions`) is keyed to the workspaces root: `projectName` `null` and, when `cwd` ends with the project folder, `cwd` its parent; a conversation already in the database is kept |
@@ -165,8 +169,8 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 
 1. Write the entity in the owner module, add it to `DATABASE_ENTITIES`, and add the migration (see Migrations).
 2. Write the `Sqlite<Name>Adapter` for the existing port and bind it in the owner module, which imports `DatabaseModule`.
-3. Write the importer adapter mirroring the JSON store's file layout and zod schema exactly, and add it to
-   `LEGACY_JSON_IMPORTERS`.
+3. Write the importer adapter mirroring the JSON store's file layout and zod schema exactly, and bind it in the
+   `<owner>-legacy-import.module.ts` of the owner module.
 4. Delete the JSON adapter and its spec, and update the tables of this document.
 
 ## Testing
@@ -187,6 +191,6 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 - [ ] The schema builder finds nothing pending over the migrated database.
 - [ ] Request-time changes are single statements or one `SqliteTransactionService.run`; no TypeORM transaction
       outside the boot import.
-- [ ] The importer reads through `LegacyJsonFilesService`, keeps its released `name` and is listed in
-      `LEGACY_JSON_IMPORTERS`.
+- [ ] The importer reads through `LegacyJsonFilesService`, keeps its released `name` and is bound in
+      the `<owner>-legacy-import.module.ts` of its module.
 - [ ] Specs run over `createInMemoryDataSource()` and temporary directories, with no `rs.mock` of the database.

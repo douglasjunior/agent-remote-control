@@ -4,15 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DataSource, EntityManager } from 'typeorm';
 
+import { LegacyImportEntity } from '../../database/entities/legacy-import.entity.js';
+import type { ILegacyJsonImporterPort, LegacyJsonImport } from '../../database/ports/legacy-json-importer.port.js';
+import { LegacyJsonFilesService } from '../../database/services/legacy-json-files.service.js';
+import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { StubFileLock } from '../../storage/testing/stub-file-lock.js';
 import { PromptHistoryEntity } from '../../web/entities/prompt-history.entity.js';
-import { LegacyImportEntity } from '../entities/legacy-import.entity.js';
-import type { ILegacyJsonImporterPort, LegacyJsonImport } from '../ports/legacy-json-importer.port.js';
-import { createInMemoryDataSource } from '../testing/in-memory-data-source.js';
 
-import { LegacyJsonFilesService } from './legacy-json-files.service.js';
 import { LegacyJsonImportService } from './legacy-json-import.service.js';
 
 
@@ -74,13 +74,13 @@ describe('LegacyJsonImportService', () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
-  it('should write each import, record it and move its files to the backup on module init', async () => {
+  it('should write each import, record it and move its files to the backup', async () => {
     const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     seed(join('web', 'a.json'));
     seed(join('web', 'b.json'));
     const service = createService(new FakeImporter('first', [join('web', 'a.json')], ['one']), new FakeImporter('second', [join('web', 'b.json')], ['two', 'three']));
 
-    await service.onModuleInit();
+    await service.importAll();
 
     expect(await prompts()).toEqual(['one', 'two', 'three']);
     expect(await records()).toEqual([
@@ -125,6 +125,16 @@ describe('LegacyJsonImportService', () => {
     expect(warn).toHaveBeenCalledWith('legacy_import_failed: failing: locked');
     expect(warn).toHaveBeenCalledWith('legacy_import_failed: non-error: gone');
     expect((await records()).map(record => record.importer)).toEqual(['working']);
+  });
+
+  it('should run an importer after the importers it requires, whatever the order they are listed in', async () => {
+    const required = new FakeImporter('required', [], ['one']);
+    const dependent = new FakeImporter('dependent', [], ['two']);
+    dependent.requires = ['required'];
+
+    await createService(dependent, required).importAll();
+
+    expect(await prompts()).toEqual(['one', 'two']);
   });
 
   it('should leave an importer whose required importer failed for a boot on which that one is recorded', async () => {
