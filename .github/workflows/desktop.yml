@@ -1,7 +1,8 @@
 # Builds the desktop app installers on a native runner of each platform and architecture.
 #
-# - On a published release a last job uploads the installers and their latest*.yml update feeds to the release, which is
-#   where the app looks for updates. The feeds of the two Mac builds become one latest-mac.yml listing both.
+# - On a published release a job uploads the installers and their latest*.yml update feeds to the release, which is
+#   where the app looks for updates. The feeds of the two Mac builds become one latest-mac.yml listing both. A last job
+#   adds .github/release-downloads.md to the release notes and, when the installers are unsigned, a notice.
 # - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app or what it
 #   packages, every installer is built and kept as workflow artifacts, for testing; nothing is published.
 # - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`; the
@@ -152,24 +153,26 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
 
-  unsigned-notice:
-    name: Say that the installers are unsigned
+  release-notes:
+    name: Add the downloads to the release notes
     needs: publish
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           TAG: ${{ github.event.release.tag_name }}
           REPO: ${{ github.repository }}
         run: |
-          if [ -n "$CSC_LINK" ]; then
-            exit 0
-          fi
+          marker='<!-- arc-downloads -->'
           body="$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)"
-          notice="> The desktop installers of this release are not signed. macOS refuses to open them and Windows shows a SmartScreen warning."
-          if [[ "$body" == *"$notice"* ]]; then
+          if [[ "$body" == *"$marker"* ]]; then
             exit 0
           fi
-          gh release edit "$TAG" --repo "$REPO" --notes "$(printf '%s\n\n%s' "$body" "$notice")"
+          downloads="$(cat .github/release-downloads.md)"
+          if [ -z "$CSC_LINK" ]; then
+            downloads="$(printf '%s\n\n%s' "$downloads" '> The `.exe`, `.dmg` and `.AppImage` installers are not signed: macOS refuses to open them and Windows shows a SmartScreen warning. The Microsoft Store signs its own package.')"
+          fi
+          gh release edit "$TAG" --repo "$REPO" --notes "$(printf '%s\n\n%s\n%s' "$body" "$marker" "$downloads")"

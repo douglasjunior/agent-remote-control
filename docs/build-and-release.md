@@ -20,6 +20,11 @@ every push to `main`.
    gh release create 1.2.3 --target main --title 1.2.3 --notes-file notes.md
    ```
 
+   Once the installers are uploaded, the `Desktop` workflow adds the Download section of
+   [`.github/release-downloads.md`](../.github/release-downloads.md) to the notes (the Microsoft Store link and the
+   installer of each system) and, when the installers are unsigned, a notice saying so. The notes need no download
+   links of their own.
+
 3. Follow the runs with `gh run list --limit 5`. The image is on Docker Hub when `Publish` finishes; each CapRover app
    builds for a few minutes after its webhook answers.
 
@@ -80,8 +85,8 @@ the fuses invalidate the signature of the Electron binary, and macOS kills an ap
 
 ### Signing
 
-Without these secrets the installers are unsigned and the release notes say so. macOS refuses to open an unsigned app
-that was downloaded, so signing is required to release there.
+Without these secrets the installers are unsigned and the Download section of the release notes says so. macOS
+refuses to open an unsigned app that was downloaded, so signing is required to release there.
 
 | Secret | Purpose |
 |---|---|
