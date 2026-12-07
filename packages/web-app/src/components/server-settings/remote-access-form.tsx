@@ -35,7 +35,11 @@ export function RemoteAccessForm({ id }: {
   const urlView = useSettingView('REMOTE_URL');
   const enabled = enabledView?.kind === 'boolean' && enabledView.value;
   const savedUrl = urlView?.kind === 'text' ? urlView.value : '';
-  const savedChoice: ServerChoice = savedUrl !== '' && savedUrl !== SUGGESTED_SIGNALING_URL ? 'own' : 'public';
+  // Turned on without an address, remote access stays off and no server is chosen: picking one saves it. Turned off,
+  // the recommended server is preselected, since nothing applies until the switch is on.
+  const savedChoice: ServerChoice | null = savedUrl === ''
+    ? (enabled ? null : 'public')
+    : (savedUrl === SUGGESTED_SIGNALING_URL ? 'public' : 'own');
   // What the user changed and has not saved yet; a save that succeeds clears it, so the form shows the saved values again.
   const [picked, setPicked] = useState<ServerChoice | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export function RemoteAccessForm({ id }: {
       send({ REMOTE_ENABLED: false });
       return;
     }
-    const url = chosenUrl(choice);
+    const url = chosenUrl(choice ?? 'public');
     if (url !== null) {
       send({ REMOTE_ENABLED: true, REMOTE_URL: url });
     }

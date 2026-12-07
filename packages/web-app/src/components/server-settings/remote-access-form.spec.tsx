@@ -52,6 +52,16 @@ describe('RemoteAccessForm', () => {
     expect(screen.getByRole('link', { name: /Learn more/ })).toHaveAttribute('href', 'https://github.com/douglasjunior/agent-remote-control/blob/main/docs/WEB.md#remote-access');
   });
 
+  it('should choose no server while on without an address, and save the one picked', async () => {
+    const { requests, user } = renderForm([enabledView(true), urlView('')]);
+
+    expect(publicServer()).not.toBeChecked();
+    expect(ownServer()).not.toBeChecked();
+    await user.click(publicServer());
+
+    expect(requests()[0]!.changes).toEqual({ REMOTE_URL: ARC });
+  });
+
   it('should select ARC\'s public server when it is the saved address', () => {
     renderForm([enabledView(true), urlView(ARC)]);
 
