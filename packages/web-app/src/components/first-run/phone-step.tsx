@@ -1,5 +1,6 @@
 import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
+import { useRemoteLink } from '../share/remote-link-provider.js';
 
 
 /**
@@ -7,12 +8,16 @@ import { RemotePairing } from '../server-settings/remote-pairing.js';
  * Settings › Network.
  */
 export function PhoneStep() {
+  const link = useRemoteLink();
+
   return (
     <div className="flex flex-col gap-3">
       <RemoteAccessForm id="first-run-phone" />
-      <div className="rounded-xl bg-card ring-1 ring-foreground/10 empty:hidden">
-        <RemotePairing explainWhenOff={false} />
-      </div>
+      {typeof link === 'string' && (
+        <div className="rounded-xl bg-card ring-1 ring-foreground/10">
+          <RemotePairing />
+        </div>
+      )}
     </div>
   );
 }

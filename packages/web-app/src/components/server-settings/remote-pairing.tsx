@@ -12,15 +12,12 @@ import { Button } from '../ui/button.js';
  * Pairs a phone with this host: the remote link as a QR code, drawn in the page, so the link, which holds the access
  * token, goes nowhere. The code stays hidden until asked for, since anyone who scans it can run the agents.
  */
-export function RemotePairing({ explainWhenOff = true }: {
-  /** Whether a missing link says why, or leaves nothing to show. */
-  readonly explainWhenOff?: boolean;
-}) {
+export function RemotePairing() {
   const { t } = useTranslation('settings');
   const link = useRemoteLink();
   const [shown, setShown] = useState(false);
 
-  if (link === undefined || (link === null && !explainWhenOff)) {
+  if (link === undefined) {
     return null;
   }
   if (link === null) {
