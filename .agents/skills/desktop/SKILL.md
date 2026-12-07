@@ -147,7 +147,7 @@ a WebSocket at the address the main process gives it through the preload script.
   receives `desktop:navigate` and the renderer navigates with its router (`useDesktopNavigation`). No script is executed in
   the page.
 - `NavigationGuard` listens to `will-frame-navigate` and `will-redirect` and acts on the main frame only: it stops any origin but `app://arc` (and the dev server's) and opens it in the browser. Subframes are governed by the Content-Security-Policy: the renderer's `frame-src` holds its own iframes to the preview proxy's loopback address, and the frames nested in the user's preview app (a video or map embed) belong to that app and load freely. It also
-  denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened.
+  denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `main.ts` hands every address (the window's guard, the bridge's `openExternal` and the release page of the update workflow) to one function, `openInSystemBrowser`, which logs a failure to `desktop.log` without the address, since a preview address carries a ticket.
   `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
   `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is

@@ -97,8 +97,15 @@ const preferences = new Preferences(new JsonPreferencesFile(join(userData, 'pref
 const translator = new Translator(preferences.get().language ?? languageFromPreferences(app.getPreferredSystemLanguages()) ?? DEFAULT_LANGUAGE);
 
 const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'), 1024 * 1024);
+const log = (text: string): void => desktopLog.append(`${new Date().toISOString()} ${text}\n`);
+
+/** Hands an address to the system browser. A failure is logged without the address, which can carry a preview ticket. */
+function openInSystemBrowser(url: string): void {
+  shell.openExternal(url).catch(error => log(`Could not open the system browser: ${error instanceof Error ? error.message : String(error)}`));
+}
+
 const reporter = new FatalErrorReporter({
-  log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+  log,
   showErrorBox: (title, content) => dialog.showErrorBox(title, content),
   exit: code => app.exit(code),
   translate: translator.t,
@@ -160,7 +167,7 @@ function start() {
     show: (title, body) => new Notification({ title, body }).show(),
     translate: translator.t,
   });
-  const mainWindow = new MainWindow(createMainBrowserWindow, url => void shell.openExternal(url).catch(() => undefined), {
+  const mainWindow = new MainWindow(createMainBrowserWindow, openInSystemBrowser, {
     appUrl,
     navigateChannel: DESKTOP_NAVIGATE_CHANNEL,
     home: homedir(),
@@ -176,7 +183,7 @@ function start() {
     connected: () => bootstrap?.rendererConnected(),
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
-    openExternal: url => void shell.openExternal(url).catch(() => undefined),
+    openExternal: openInSystemBrowser,
     language: () => translator.language,
     setLanguage: (language) => {
       preferences.update({ language });
@@ -196,7 +203,7 @@ function start() {
     autostartFolder: join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'autostart'),
     files: new NodeAutostartFiles(),
     executable: process.env.APPIMAGE ?? process.execPath,
-    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+    log,
   });
   loginItem.apply(preferences.get().startAtLogin);
   const folders = new ProjectsFolder({
@@ -230,13 +237,13 @@ function start() {
       },
       isShowingConversation: id => mainWindow.showsConversation(id),
       open: path => void bootstrap?.openWindow(path),
-      log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+      log,
       translate: translator.t,
     }),
     output,
     openPath: path => void shell.openPath(path),
     logsDir,
-    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+    log,
     reportFatal: error => reporter.report(error),
   });
 
@@ -271,7 +278,7 @@ function start() {
       createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
     }),
     timers,
-    log: text => desktopLog.append(`${new Date().toISOString()} ${text}\n`),
+    log,
     prepareInstall: async () => {
       // On Linux the new AppImage opens while this one is still quitting, so it must find the lock free.
       app.releaseSingleInstanceLock();
@@ -281,7 +288,7 @@ function start() {
       app.relaunch();
       app.exit(0);
     },
-    openReleasePage: () => void shell.openExternal(RELEASES_URL).catch(() => undefined),
+    openReleasePage: () => openInSystemBrowser(RELEASES_URL),
     mustMoveToApplications: () => platform === 'darwin' && !app.isInApplicationsFolder(),
     moveToApplications: () => app.moveToApplicationsFolder(),
   });
