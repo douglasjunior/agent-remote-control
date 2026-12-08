@@ -1,3 +1,6 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import type { MessageCode } from '@agent-remote-control/protocol/server-message';
+
 import type { TurnAttachment } from './turn-attachment.model.js';
 
 
@@ -13,7 +16,7 @@ export type AudioTranscriptionResult = {
   readonly attachments: readonly TurnAttachment[];
   readonly transcripts: readonly AudioTranscript[];
   /** User-facing notices about audio that stayed an attachment. */
-  readonly warnings: readonly string[];
+  readonly warnings: readonly CodedText<MessageCode>[];
 };
 
 /** What the transcription of a turn's audio attachments produced, for the channel to show the user. */

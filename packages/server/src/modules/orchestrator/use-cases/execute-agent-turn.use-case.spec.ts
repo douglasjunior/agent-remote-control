@@ -2619,7 +2619,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       expect(onTranscription).toHaveBeenCalledWith({
         transcripts: [],
-        warnings: [expect.stringContaining('whisper crashed')],
+        warnings: [expect.objectContaining({ code: 'notice.transcriptionFailed', params: { name: 'voice.ogg', reason: 'whisper crashed' } })],
       });
       expect(stubAgentPort.promptCalls[0]).toContain('Path: /tmp/attachments/voice.ogg');
       expect(stubAgentPort.promptCalls[0]).toContain('The user sent attachments. Analyze the attached files.');

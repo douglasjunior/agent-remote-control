@@ -1,11 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
-import type { SpeechStatus } from '../../connection/connection-context.js';
+import { deviceLabel, formatDownloadSize, installSize, isInstallable, stepLabel, unavailable } from './speech-format.js';
 
-import { deviceLabel, formatDownloadSize, installSize, isInstallable, needsSetup, stepLabel } from './speech-format.js';
-
-
-const speech = (setup: SpeechStatus['setup']): SpeechStatus => ({ setup, model: 'small', models: [], device: null, unusableGpu: null, cuda: { state: 'unavailable', bytes: 0 }, platform: 'linux' });
 
 describe('speech format', () => {
   it('should word each device and each step', () => {
@@ -38,13 +34,12 @@ describe('speech format', () => {
     expect(isInstallable({ state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 })).toBe(false);
   });
 
-  it('should need a setup only while something can be installed, runs or failed', () => {
-    expect(needsSetup(null)).toBe(false);
-    expect(needsSetup(speech({ state: 'ready' }))).toBe(false);
-    expect(needsSetup(speech({ state: 'disabled' }))).toBe(false);
-    expect(needsSetup(speech({ state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 }))).toBe(false);
-    expect(needsSetup(speech({ state: 'missing', parts: [{ part: 'model', bytes: 1, available: true }], bytes: 1 }))).toBe(true);
-    expect(needsSetup(speech({ state: 'installing', part: 'tools', progress: 0 }))).toBe(true);
-    expect(needsSetup(speech({ state: 'failed', reason: 'x' }))).toBe(true);
+  it('should have nothing to install only while speech recognition is off or not offered for this system', () => {
+    expect(unavailable({ state: 'disabled' })).toBe(true);
+    expect(unavailable({ state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 })).toBe(true);
+    expect(unavailable({ state: 'missing', parts: [{ part: 'model', bytes: 1, available: true }], bytes: 1 })).toBe(false);
+    expect(unavailable({ state: 'ready' })).toBe(false);
+    expect(unavailable({ state: 'installing', part: 'tools', progress: 0 })).toBe(false);
+    expect(unavailable({ state: 'failed', reason: 'x' })).toBe(false);
   });
 });

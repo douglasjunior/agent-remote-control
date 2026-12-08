@@ -606,6 +606,22 @@ describe('ConversationView', () => {
 
       let media: FakeMediaDevices;
 
+      /** Opens a conversation on a host whose speech recognition is ready, so the microphone records. */
+      const openWithSpeech = () => {
+        const harness = openConversation();
+        act(() => harness.connection.emitEvent({
+          type: 'speech.status',
+          setup: { state: 'ready' },
+          model: 'small',
+          models: [],
+          device: null,
+          unusableGpu: null,
+          cuda: { state: 'unavailable', bytes: 0 },
+          platform: 'linux',
+        }));
+        return harness;
+      };
+
       beforeEach(() => {
         rs.stubGlobal('MediaRecorder', RecorderStub);
         media = new FakeMediaDevices();
@@ -622,7 +638,7 @@ describe('ConversationView', () => {
 
       it('should attach the recording to the message without sending it', async () => {
         const user = userEvent.setup();
-        const { connection } = openConversation();
+        const { connection } = openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
         expect(await screen.findByRole('status', { name: 'Recording' })).toHaveTextContent('0:00');
@@ -639,7 +655,7 @@ describe('ConversationView', () => {
 
       it('should discard the recording', async () => {
         const user = userEvent.setup();
-        const { connection } = openConversation();
+        const { connection } = openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
         await user.click(await screen.findByRole('button', { name: 'Discard recording' }));
@@ -651,7 +667,7 @@ describe('ConversationView', () => {
 
       it('should list the microphones with the selected one marked and record with the chosen one', async () => {
         const user = userEvent.setup();
-        openConversation();
+        openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Choose microphone' }));
         expect(await screen.findByRole('menuitemradio', { name: 'System default' })).toBeChecked();
@@ -674,7 +690,7 @@ describe('ConversationView', () => {
           return key === 'arc.microphone' ? 'b' : read.call(this, key);
         });
         const user = userEvent.setup();
-        openConversation();
+        openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
         await screen.findByRole('status', { name: 'Recording' });
@@ -686,7 +702,7 @@ describe('ConversationView', () => {
       it('should show why the recording could not start', async () => {
         const user = userEvent.setup();
         media.getUserMedia.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
-        openConversation();
+        openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
 

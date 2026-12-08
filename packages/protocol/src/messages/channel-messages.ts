@@ -36,4 +36,7 @@ export const CHANNEL_MESSAGES = {
   'notice.noReplyAssumedOne': 'assumed the recommended answer',
   'notice.noReplyAssumedAll': 'assumed the recommended answers',
   'notice.noReplyAssumedSome': 'assumed the recommended answer for {{assumed}} of {{total}} questions, the agent decides the rest',
+  'notice.speechNotReady': 'Speech recognition is not ready on the computer running ARC, so "{{name}}" was sent to the agent as an audio file.',
+  'notice.noSpeechHeard': 'No speech was detected in "{{name}}", so it was sent to the agent as an audio file.',
+  'notice.transcriptionFailed': 'Could not transcribe "{{name}}" ({{reason}}), so it was sent to the agent as an audio file.',
 } as const;

@@ -1,3 +1,5 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 import { extname } from 'node:path';
 
@@ -21,14 +23,24 @@ export class TranscribeAudioAttachmentsUseCase {
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
   ) {}
 
+  /**
+   * Turns each audio attachment into text the agent reads, since no agent hears audio. An audio that is not
+   * transcribed (speech recognition is not ready, nothing was heard, or the transcription failed) stays an attachment,
+   * with a warning for the user.
+   */
   async execute(input: TranscribeAudioAttachmentsInput): Promise<AudioTranscriptionResult> {
     const attachments = input.attachments ?? [];
-    if (!this.speechToText.isEnabled() || !attachments.some(attachment => this.isAudio(attachment))) {
+    const audios = attachments.filter(attachment => this.isAudio(attachment));
+    if (audios.length === 0) {
       return { prompt: input.prompt, attachments, transcripts: [], warnings: [] };
+    }
+    if (!this.speechToText.isEnabled()) {
+      const warnings = audios.map(audio => messageOf('notice.speechNotReady', { name: audio.name }));
+      return { prompt: input.prompt, attachments, transcripts: [], warnings };
     }
 
     const transcripts: AudioTranscript[] = [];
-    const warnings: string[] = [];
+    const warnings: CodedText<MessageCode>[] = [];
     const remaining: TurnAttachment[] = [];
 
     for (const attachment of attachments) {
@@ -39,7 +51,7 @@ export class TranscribeAudioAttachmentsUseCase {
       try {
         const text = (await this.speechToText.transcribe(attachment.path)).trim();
         if (!text) {
-          warnings.push(`⚠️ No speech was detected in "${attachment.name}"; it was sent to the agent as an attachment.`);
+          warnings.push(messageOf('notice.noSpeechHeard', { name: attachment.name }));
           remaining.push(attachment);
           continue;
         }
@@ -47,7 +59,7 @@ export class TranscribeAudioAttachmentsUseCase {
         await this.fileSystem.deleteFile(attachment.path);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        warnings.push(`⚠️ Could not transcribe "${attachment.name}" (${reason}); it was sent to the agent as an attachment.`);
+        warnings.push(messageOf('notice.transcriptionFailed', { name: attachment.name, reason }));
         remaining.push(attachment);
       }
     }

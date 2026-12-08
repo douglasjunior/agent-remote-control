@@ -229,7 +229,7 @@
     },
     "STT_PROVIDER": {
       "label": "Proveedor",
-      "description": "whisper-cpp transcribe el audio en este equipo; none entrega el audio al agente como archivo."
+      "description": "whisper-cpp transcribe el audio en este equipo. Con none, el micrófono no graba, y un archivo de audio llega al agente como archivo, con un aviso."
     },
     "STT_MODEL": {
       "label": "Modelo",
@@ -412,10 +412,10 @@
       "coreml": "el Apple Neural Engine (Core ML)"
     },
     "installing": "Instalando el reconocimiento de voz",
-    "unavailableMac": "El reconocimiento de voz aún no se ofrece para este sistema. Para usarlo, ejecuta brew install whisper-cpp ffmpeg en el host, o define las rutas de abajo (STT_WHISPER_BIN y STT_FFMPEG_BIN). Hasta entonces, los mensajes de voz llegan a los agentes como archivos de audio.",
-    "unavailable": "El reconocimiento de voz aún no se ofrece para este sistema. Para usarlo, instala whisper-cli y ffmpeg en el host, o define las rutas de abajo (STT_WHISPER_BIN y STT_FFMPEG_BIN). Hasta entonces, los mensajes de voz llegan a los agentes como archivos de audio.",
+    "unavailableMac": "El reconocimiento de voz aún no se ofrece para este sistema. Para usarlo, ejecuta brew install whisper-cpp ffmpeg en el host, o define las rutas de abajo (STT_WHISPER_BIN y STT_FFMPEG_BIN). Hasta entonces, los mensajes de voz no se pueden convertir en texto.",
+    "unavailable": "El reconocimiento de voz aún no se ofrece para este sistema. Para usarlo, instala whisper-cli y ffmpeg en el host, o define las rutas de abajo (STT_WHISPER_BIN y STT_FFMPEG_BIN). Hasta entonces, los mensajes de voz no se pueden convertir en texto.",
     "summaryReady": "El reconocimiento de voz está instalado en este equipo.",
-    "summaryDisabled": "La conversión de voz a texto está desactivada, así que los mensajes de voz llegan a los agentes como archivos de audio.",
+    "summaryDisabled": "La conversión de voz a texto está desactivada, así que los mensajes de voz no se convierten en texto.",
     "summaryMissing": "No instalado. ARC lo descarga en este equipo una sola vez ({{size}}).",
     "checking": "Comprobando el reconocimiento de voz…",
     "modelOption": "{{name}} ({{size}})",
@@ -445,6 +445,10 @@
     "installButton": "Instalar",
     "installingTitle": "Instalando el reconocimiento de voz",
     "installingHint": "Puedes cerrar esto y seguir trabajando. La descarga continúa.",
-    "failedTitle": "El reconocimiento de voz no se instaló"
+    "failedTitle": "El reconocimiento de voz no se instaló",
+    "unavailableTitle": "Los mensajes de voz necesitan el reconocimiento de voz",
+    "disabled": "Los agentes leen texto, así que ARC convierte tu voz en texto en este equipo, pero el reconocimiento de voz está desactivado. Actívalo en {{place}}.",
+    "notOffered": "Los agentes leen texto, así que ARC convierte tu voz en texto en este equipo, pero aún no hay reconocimiento de voz que descargar para este sistema. {{place}} explica cómo añadirlo.",
+    "openSettings": "Abrir Ajustes"
   }
 }

@@ -1,6 +1,5 @@
 import type { SpeechDevice, SpeechSetupState, SpeechStep } from '@agent-remote-control/protocol/speech';
 
-import type { SpeechStatus } from '../../connection/connection-context.js';
 import { i18n } from '../../i18n/i18n.js';
 
 
@@ -57,10 +56,9 @@ export function isInstallable(setup: SpeechSetupState): setup is Missing {
   return setup.state === 'missing' && setup.parts.some(part => part.available);
 }
 
-/** What the microphone asks first: it has nothing to ask while recognition is ready, off or has nothing to download here. */
-export function needsSetup(speech: SpeechStatus | null): boolean {
-  const setup = speech?.setup;
-  return setup !== undefined && (isInstallable(setup) || setup.state === 'installing' || setup.state === 'failed');
+/** Speech recognition is turned off, or this system has nothing to download for it: nothing to install. */
+export function unavailable(setup: SpeechSetupState): boolean {
+  return setup.state === 'disabled' || (setup.state === 'missing' && !isInstallable(setup));
 }
 
 /** The download size of what is available to install, in the words the dialog uses. */

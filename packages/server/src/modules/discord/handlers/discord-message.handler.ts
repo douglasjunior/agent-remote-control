@@ -381,7 +381,7 @@ export class DiscordMessageHandler implements OnModuleInit {
       const onTranscription = ({ transcripts, warnings }: TurnTranscription): void => {
         announce('send the transcription', async () => {
           for (const warning of warnings) {
-            await targetChannel!.send(warning);
+            await targetChannel!.send(`⚠️ ${warning.text}`);
           }
           if (transcripts.length > 0) {
             await this.sendChunks(targetChannel!, this.activityFormatter.formatTranscripts(transcripts));

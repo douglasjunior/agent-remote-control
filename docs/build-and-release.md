@@ -68,11 +68,13 @@ information names the same file in every release. The block map comes from an in
 (`scripts/lib/electron-builder-blockmap.mjs`); its spec runs it, so an electron-builder update that moves it or changes
 its layout fails the tests.
 
-A push to any branch other than `main` that changes `packages/desktop`, `web-app`, `web`, `server`, `protocol`,
-`pnpm-lock.yaml`, the workflow or `.github/actions/desktop-prepare` builds every installer, the Store package included, as
-workflow artifacts and publishes nothing; the Mac builds are signed and notarized with the repository's secrets, so a
-branch gets installers to test before it is merged. A newer push to the same branch cancels the run in progress. The steps the jobs share (toolchain, dependencies, staging, smoke test, build)
-are the composite action `.github/actions/desktop-prepare`.
+A push to any branch other than `main` that changes the packaging (`electron-builder.yml`, the desktop `package.json`,
+`packages/desktop/scripts`, `packaging` or `build`, `.node-version`, the workflow or `.github/actions/desktop-prepare`)
+builds every installer, the Store package included, as workflow artifacts and publishes nothing. A change to the app's
+code alone is checked by `ci.yml` and builds no installer. The test builds are signed when the secrets exist, so a Mac
+opens them after `xattr -dr com.apple.quarantine ARC.app`, but only a published release is notarized. A newer push to
+the same branch cancels the run in progress. The steps the jobs share (toolchain, dependencies, staging, smoke test,
+build) are the composite action `.github/actions/desktop-prepare`.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
 `gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one

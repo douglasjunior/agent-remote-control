@@ -2,6 +2,7 @@ import type { ConversationEntry } from '@agent-remote-control/protocol/conversat
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 
 import { ConnectionProvider } from '../../connection/connection-context.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
@@ -43,6 +44,8 @@ const renderCard = (
         <QuestionCard entry={entry} onAnswer={onAnswer} />
       </AnswerInputProvider>
     </ConnectionProvider>,
+    // The answer field is the app's composer, which lives inside the router.
+    { wrapper: MemoryRouter },
   ),
 });
 

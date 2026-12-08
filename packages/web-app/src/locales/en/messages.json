@@ -131,7 +131,10 @@
     "noReplyDecides": "no answer assumed, the agent decides how to proceed",
     "noReplyAssumedOne": "assumed the recommended answer",
     "noReplyAssumedAll": "assumed the recommended answers",
-    "noReplyAssumedSome": "assumed the recommended answer for {{assumed}} of {{total}} questions, the agent decides the rest"
+    "noReplyAssumedSome": "assumed the recommended answer for {{assumed}} of {{total}} questions, the agent decides the rest",
+    "speechNotReady": "Speech recognition is not ready on the computer running ARC, so \"{{name}}\" was sent to the agent as an audio file.",
+    "noSpeechHeard": "No speech was detected in \"{{name}}\", so it was sent to the agent as an audio file.",
+    "transcriptionFailed": "Could not transcribe \"{{name}}\" ({{reason}}), so it was sent to the agent as an audio file."
   },
   "preview": {
     "closing": "The server is shutting down.",

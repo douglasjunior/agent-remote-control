@@ -42,4 +42,7 @@ export const CHANNEL_TEXTS: Readonly<Record<keyof typeof CHANNEL_MESSAGES, (para
   'notice.noReplyAssumedOne': params => i18n.t('notice.noReplyAssumedOne', { ...params, ns: 'messages' }),
   'notice.noReplyAssumedAll': params => i18n.t('notice.noReplyAssumedAll', { ...params, ns: 'messages' }),
   'notice.noReplyAssumedSome': params => i18n.t('notice.noReplyAssumedSome', { ...params, ns: 'messages' }),
+  'notice.speechNotReady': params => i18n.t('notice.speechNotReady', { ...params, ns: 'messages' }),
+  'notice.noSpeechHeard': params => i18n.t('notice.noSpeechHeard', { ...params, ns: 'messages' }),
+  'notice.transcriptionFailed': params => i18n.t('notice.transcriptionFailed', { ...params, ns: 'messages' }),
 };
