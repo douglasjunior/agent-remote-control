@@ -3,7 +3,7 @@ import { IAppUpdatePort } from './app-update.port.js';
 
 /** The updates of an installation that has none: it reports nothing and installs nothing. */
 export class UnsupportedAppUpdateAdapter implements IAppUpdatePort {
-  readonly supported = false;
+  readonly delivery = 'none';
 
   onEvent(): void {
     // Nothing ever happens.
@@ -17,7 +17,7 @@ export class UnsupportedAppUpdateAdapter implements IAppUpdatePort {
     // Nothing to download.
   }
 
-  install(): void {
+  async install(): Promise<void> {
     // Nothing to install.
   }
 }

@@ -49,6 +49,7 @@ export const es: DesktopTexts = {
     quit: 'Salir de ARC',
     restartToUpdate: 'Reiniciar para actualizar ({{version}})',
     moveToApplications: 'Mover a Aplicaciones para actualizar',
+    updateInStore: 'Actualizar en Microsoft Store ({{version}})',
   },
   dialogs: {
     useFolderAnyway: 'Usar esta carpeta de todos modos',

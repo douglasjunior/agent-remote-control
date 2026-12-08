@@ -1,5 +1,6 @@
 import { createAppUpdate } from './app-update.factory.js';
 import { IAutoUpdater } from './electron-updater-app-update.adapter.js';
+import { MicrosoftStoreAppUpdateDependencies } from './microsoft-store-app-update.adapter.js';
 
 
 function createUpdater() {
@@ -16,6 +17,13 @@ function createUpdater() {
   return updater;
 }
 
+const store: MicrosoftStoreAppUpdateDependencies = {
+  currentVersion: '1.0.0',
+  fetch: async () => ({ ok: false, status: 500, json: async () => null }),
+  deadline: () => new AbortController().signal,
+  openExternal: async () => undefined,
+};
+
 describe('createAppUpdate', () => {
   it.each([
     ['macOS', 'darwin', undefined],
@@ -24,33 +32,33 @@ describe('createAppUpdate', () => {
   ] as const)('should update an installed app on %s', (_name, platform, appImage) => {
     const updater = createUpdater();
 
-    const port = createAppUpdate({ isPackaged: true, platform, appImage, createUpdater: () => updater });
+    const port = createAppUpdate({ isPackaged: true, platform, appImage, createUpdater: () => updater, store });
 
-    expect(port.supported).toBe(true);
+    expect(port.delivery).toBe('download');
     expect(updater.autoDownload).toBe(false);
   });
 
   it('should not update the app run from source', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy });
+    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy, store });
 
-    expect(port.supported).toBe(false);
+    expect(port.delivery).toBe('none');
     expect(createUpdaterSpy).not.toHaveBeenCalled();
   });
 
   it('should not update a Linux install outside an AppImage', () => {
-    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater });
+    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater, store });
 
-    expect(port.supported).toBe(false);
+    expect(port.delivery).toBe('none');
   });
 
-  it('should leave the updates of a Microsoft Store package to the Store', () => {
+  it('should leave the installs of a Microsoft Store package to the Store', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, createUpdater: createUpdaterSpy });
+    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, createUpdater: createUpdaterSpy, store });
 
-    expect(port.supported).toBe(false);
+    expect(port.delivery).toBe('store');
     expect(createUpdaterSpy).not.toHaveBeenCalled();
   });
 });

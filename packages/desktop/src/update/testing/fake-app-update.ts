@@ -1,4 +1,4 @@
-import { AppUpdateEvent, IAppUpdatePort } from '../app-update.port.js';
+import { AppUpdateDelivery, AppUpdateEvent, IAppUpdatePort } from '../app-update.port.js';
 
 
 /** An update port the test drives: it records the calls and emits the events the test asks for. */
@@ -9,7 +9,7 @@ export class FakeAppUpdate implements IAppUpdatePort {
   installError?: Error;
   private listeners: ((event: AppUpdateEvent) => void)[] = [];
 
-  constructor(readonly supported = true) {}
+  constructor(readonly delivery: AppUpdateDelivery = 'download') {}
 
   onEvent(listener: (event: AppUpdateEvent) => void): void {
     this.listeners.push(listener);
@@ -33,7 +33,7 @@ export class FakeAppUpdate implements IAppUpdatePort {
     }
   }
 
-  install(): void {
+  async install(): Promise<void> {
     this.calls.push('install');
     if (this.installError) {
       throw this.installError;

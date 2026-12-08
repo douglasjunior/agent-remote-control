@@ -1,3 +1,5 @@
+import type { DesktopUpdateAction } from '@agent-remote-control/protocol/desktop-api';
+
 import { ITimers } from '../server/server-supervisor.js';
 
 import { AppUpdateEvent, IAppUpdatePort } from './app-update.port.js';
@@ -7,8 +9,7 @@ export type UpdateState =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'downloading'; version: string }
-  /** `move`: the app runs outside the Applications folder, where macOS cannot replace it, so the offer is to move it. */
-  | { kind: 'ready'; version: string; action: 'restart' | 'move' };
+  | { kind: 'ready'; version: string; action: DesktopUpdateAction };
 
 export type AppUpdateWorkflowOptions = {
   port: IAppUpdatePort;
@@ -38,9 +39,10 @@ const DEFAULT_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 type Listener = (state: UpdateState) => void;
 
 /**
- * Looks for updates at launch, every few hours and when the computer wakes, and downloads a newer version by itself.
- * Installing needs the person's choice: the workflow only reports that a version is `ready`, and `install()` runs when
- * the person asks for it, after they confirm the restart when it would end turns in progress.
+ * Looks for updates at launch, every few hours and when the computer wakes, and downloads a newer version by itself; a
+ * Microsoft Store package's version is `ready` once found, since the Store installs it. Installing needs the person's
+ * choice: the workflow only reports that a version is `ready`, and `install()` runs when the person asks for it, after
+ * they confirm the restart when it would end turns in progress.
  */
 export class AppUpdateWorkflow {
   private current: UpdateState = { kind: 'idle' };
@@ -60,9 +62,9 @@ export class AppUpdateWorkflow {
     this.listeners.add(listener);
   }
 
-  /** Checks now and again every interval. An unsupported installation does nothing. */
+  /** Checks now and again every interval. An installation that gets no update does nothing. */
   start(): void {
-    if (!this.options.port.supported) {
+    if (this.options.port.delivery === 'none') {
       return;
     }
     this.options.port.onEvent(event => this.handle(event));
@@ -71,7 +73,7 @@ export class AppUpdateWorkflow {
 
   /** A check outside the schedule, such as the one when the computer resumes from sleep. */
   async check(): Promise<void> {
-    if (!this.options.port.supported || this.current.kind !== 'idle') {
+    if (this.options.port.delivery === 'none' || this.current.kind !== 'idle') {
       return;
     }
     this.set({ kind: 'checking' });
@@ -87,7 +89,7 @@ export class AppUpdateWorkflow {
     }
   }
 
-  /** The person chose the offer: restart into the new version, or move the app to Applications. */
+  /** The person chose the offer: restart into the new version, move the app to Applications, or open the Store. */
   async install(): Promise<void> {
     const state = this.current;
     if (state.kind !== 'ready') {
@@ -95,6 +97,10 @@ export class AppUpdateWorkflow {
     }
     if (state.action === 'move') {
       this.options.moveToApplications();
+      return;
+    }
+    if (state.action === 'store') {
+      await this.openStore();
       return;
     }
     if (this.installing) {
@@ -119,7 +125,7 @@ export class AppUpdateWorkflow {
   private async restartIntoUpdate(): Promise<void> {
     try {
       await this.options.prepareInstall();
-      this.options.port.install();
+      await this.options.port.install();
     } catch (error) {
       this.options.log(`Update install failed: ${messageOf(error)}`);
       this.options.recoverFromFailedInstall();
@@ -127,18 +133,35 @@ export class AppUpdateWorkflow {
     }
   }
 
+  /** Nothing restarts, so nothing asks first. */
+  private async openStore(): Promise<void> {
+    try {
+      await this.options.port.install();
+    } catch (error) {
+      this.options.log(`Opening the Microsoft Store failed: ${messageOf(error)}`);
+    }
+  }
+
   private handle(event: AppUpdateEvent): void {
     if (event.kind === 'available') {
-      this.set({ kind: 'downloading', version: event.version });
-      void this.options.port.download().catch((error) => {
-        this.options.log(`Update download failed: ${messageOf(error)}`);
-        this.set({ kind: 'idle' });
-      });
+      this.found(event.version);
     } else if (event.kind === 'downloaded') {
       this.set({ kind: 'ready', version: event.version, action: this.options.mustMoveToApplications() ? 'move' : 'restart' });
     } else {
       this.reportFailure('Update error', event.message);
     }
+  }
+
+  private found(version: string): void {
+    if (this.options.port.delivery === 'store') {
+      this.set({ kind: 'ready', version, action: 'store' });
+      return;
+    }
+    this.set({ kind: 'downloading', version });
+    void this.options.port.download().catch((error) => {
+      this.options.log(`Update download failed: ${messageOf(error)}`);
+      this.set({ kind: 'idle' });
+    });
   }
 
   private reportFailure(prefix: string, message: string): void {

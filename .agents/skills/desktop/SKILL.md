@@ -7,7 +7,7 @@ description: >
   protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main window and its startup screens, the navigation guard, the renderer's Content-Security-Policy,
   the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
   the packaging (toolchain download, staging, electron-builder, fuses), the Microsoft Store package and its submission
-  to the Store, and the updates (electron-updater). Use when touching
+  to the Store, and the updates (electron-updater, and the Store catalog for a Store package). Use when touching
   packages/desktop, how the app starts or stops the server, how the window reaches the server, how it is packaged or
   released, or how it updates.
 ---
@@ -143,7 +143,7 @@ a WebSocket at the address the main process gives it through the preload script.
   separators, a NUL, an absolute Windows path) or another host.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `onShare`, `updateState()`,
-  `onUpdateState`, `restartToUpdate()`, `startupState()`, `onStartupState`, `startupAction(action)`,
+  `onUpdateState`, `installUpdate()`, `startupState()`, `onStartupState`, `startupAction(action)`,
   `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
   (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`). The bridge opens
@@ -182,7 +182,8 @@ a WebSocket at the address the main process gives it through the preload script.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
 - `MainWindow.show(path)` takes only an app path: one slash that no second slash or backslash follows, no control characters (URL parsing strips tabs and newlines, so `/\t/host` would become `//host`), and an address that resolves to the app's own origin; anything else opens the root.
 - The tray offers Open ARC, Open on another device (the share dialog over the open page), Projects folder (Open, Change…), Start at login
-  (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
+  (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`;
+  one label per `DesktopUpdateAction`).
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
   registers itself, and not one from the Microsoft Store (`process.windowsStore`: `app.setLoginItemSettings` has no effect in
   MSIX), whose switch is unavailable. macOS and Windows use `app.setLoginItemSettings({ openAtLogin })`; Linux writes or removes
@@ -251,15 +252,31 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 
 ## Updates
 
-`src/update/` keeps electron-updater behind `IAppUpdatePort` (`check`, `download`, `install`, events).
+`src/update/` keeps the updates behind `IAppUpdatePort` (`delivery`, `check`, `download`, `install`, events). The
+`delivery` says how a newer version reaches the installation: `none`, `download` (the app downloads it and installs it on
+a restart) or `store` (the Microsoft Store installs it).
 
-- `createAppUpdate` returns the electron-updater adapter only for a packaged app that can replace itself: macOS, Windows
-  and a Linux AppImage (`APPIMAGE` set). The app run from source, a Linux run outside an AppImage and a Microsoft Store
-  package (`process.windowsStore`, updated by the Store) get `UnsupportedAppUpdateAdapter`.
+- `createAppUpdate`: the app run from source and a Linux run outside an AppImage (`APPIMAGE` unset) get
+  `UnsupportedAppUpdateAdapter` (`none`); a Microsoft Store package (`process.windowsStore`) gets
+  `MicrosoftStoreAppUpdateAdapter` (`store`); macOS, Windows and a Linux AppImage get the electron-updater adapter
+  (`download`).
+- `MicrosoftStoreAppUpdateAdapter` reads the public Store catalog
+  (`displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9NQPBTZB29N2&market=US&languages=en-us`, through `net.fetch`),
+  takes the highest version among the `PackageFullName`s whose identity name is the app's
+  (`<name>_<major>.<minor>.<patch>.0_<arch>__<publisher id>`), and emits `available` when it is above `app.getVersion()`.
+  The request has a 30 s deadline (`deadline`, `AbortSignal.timeout`): a stalled one would hold the workflow in `checking`
+  and skip every later check. A refused or timed-out request, an unexpected shape or no package of the app fails the
+  check, which the workflow logs as one line.
+  `install()` opens `ms-windows-store://pdp/?productid=9NQPBTZB29N2`. The product id and the identity name are constants
+  of the adapter; its spec reads them from `electron-builder.yml` (`appx.identityName`) and `desktop.yml` (`STORE_ID`),
+  so they cannot drift.
 - The adapter turns `autoDownload`, `autoInstallOnAppQuit`, `allowDowngrade` and `allowPrerelease` off: only releases
   are offered, also to an app installed from a pre-release.
-- `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
-  then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`, and
+- `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep (every delivery but `none`), downloads a
+  newer version by itself and then reports `ready` with the action `restart` (the bridge and the tray show the offer). For
+  the `store` delivery a version found is `ready` at once with the action `store`: nothing downloads, and `install()` opens
+  the Store page without a confirmation (nothing restarts), logging a failure to open it; the offer stays until the next
+  launch. It installs only when `install()` is called from the tray's offer or the renderer's `installUpdate()`, and
   only after the person confirms the native dialog when turns are running (`runningTurns`, read from
   `ServerSupervisor.runningTurns` at the click; `confirmRestart(version, runningTurns)`: "Restart now" or "Later"), which
   says in how many conversations agents are working (a plural of the count), that they stop and that their squad offers to

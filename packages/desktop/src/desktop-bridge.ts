@@ -33,8 +33,8 @@ export type DesktopBridgeDependencies = {
   connected(): void;
   /** Sends a message to the renderer's preload script. */
   send(channel: string, payload: unknown): void;
-  /** Installs the update on offer once the person confirms. */
-  restartToUpdate(): void;
+  /** Takes the action of the update on offer. */
+  installUpdate(): void;
   /** The language in use: the person's choice, else the system's. */
   language(): UiLanguage;
   /** Saves the language the person chose in the interface. */
@@ -78,9 +78,9 @@ export class DesktopBridge {
       : null;
   }
 
-  restartToUpdate(sender: DesktopSender): void {
+  installUpdate(sender: DesktopSender): void {
     if (this.trusts(sender) && this.update.kind === 'ready') {
-      this.deps.restartToUpdate();
+      this.deps.installUpdate();
     }
   }
 

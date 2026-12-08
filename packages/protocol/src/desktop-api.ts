@@ -16,7 +16,7 @@ export const DESKTOP_UPDATE_CHANNEL = 'desktop:update';
 export const DESKTOP_NAVIGATE_CHANNEL = 'desktop:navigate';
 /** Sent by the app (the tray) for the window to show the share dialog over the page it shows. */
 export const DESKTOP_SHARE_CHANNEL = 'desktop:share';
-export const DESKTOP_RESTART_TO_UPDATE_CHANNEL = 'desktop:restart-to-update';
+export const DESKTOP_INSTALL_UPDATE_CHANNEL = 'desktop:install-update';
 export const DESKTOP_STARTUP_CHANNEL = 'desktop:startup';
 export const DESKTOP_STARTUP_ACTION_CHANNEL = 'desktop:startup-action';
 /** Sent by the renderer: the person asks to change a setting the app manages (`DESKTOP_CHANGEABLE_SETTINGS`). */
@@ -46,10 +46,17 @@ export type DesktopAddress = {
   readonly token: string;
 };
 
-/** What the app knows about updates: `ready` offers the install (`move`: the app runs outside Applications on macOS). */
+/**
+ * How the app installs the update on offer: `restart` into the version it downloaded, `move` to Applications first (the
+ * app runs elsewhere on macOS, where it cannot replace itself), or `store` through the Microsoft Store, which installs
+ * the versions of a Store package.
+ */
+export type DesktopUpdateAction = 'restart' | 'move' | 'store';
+
+/** What the app knows about updates: `ready` offers the install. */
 export type DesktopUpdateState =
   | { readonly kind: 'none' }
-  | { readonly kind: 'ready'; readonly version: string; readonly action: 'restart' | 'move' };
+  | { readonly kind: 'ready'; readonly version: string; readonly action: DesktopUpdateAction };
 
 /** Why a folder cannot hold the projects, and what is worth a warning; the app and the renderer each write the text in the language in use. */
 export const DESKTOP_FOLDER_PROBLEMS = ['notAbsolute', 'systemFolder', 'insideApp', 'notWritable'] as const;
@@ -93,8 +100,11 @@ export interface IArcDesktopApi {
   onShare(listener: () => void): () => void;
   updateState(): DesktopUpdateState;
   onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
-  /** Asks the app to install the update that is `ready`; it confirms with the person first, since a restart ends the turns in progress. */
-  restartToUpdate(): void;
+  /**
+   * Asks the app to take the action of the update that is `ready`; before a restart that ends turns in progress it
+   * confirms with the person.
+   */
+  installUpdate(): void;
   startupState(): DesktopStartupState;
   onStartupState(listener: (state: DesktopStartupState) => void): () => void;
   /** Answers the question of a startup screen. */

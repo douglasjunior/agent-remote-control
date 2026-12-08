@@ -1,11 +1,12 @@
 import { ManualTimers } from '../server/testing/fake-server-process.js';
 
+import { AppUpdateDelivery } from './app-update.port.js';
 import { AppUpdateWorkflow, UpdateState } from './app-update.workflow.js';
 import { FakeAppUpdate } from './testing/fake-app-update.js';
 
 
-function create(options: { supported?: boolean; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean; runningTurns?: number } = {}) {
-  const port = new FakeAppUpdate(options.supported);
+function create(options: { delivery?: AppUpdateDelivery; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean; runningTurns?: number } = {}) {
+  const port = new FakeAppUpdate(options.delivery);
   const timers = new ManualTimers();
   const log: string[] = [];
   const calls: string[] = [];
@@ -51,7 +52,7 @@ describe('AppUpdateWorkflow', () => {
   });
 
   it('should do nothing when the installation does not update', async () => {
-    const { port, timers, workflow } = create({ supported: false });
+    const { port, timers, workflow } = create({ delivery: 'none' });
 
     workflow.start();
     await workflow.check();
@@ -293,5 +294,42 @@ describe('AppUpdateWorkflow', () => {
 
     expect(calls).toEqual(['move']);
     expect(port.calls).not.toContain('install');
+  });
+
+  it('should offer the Store at once for a version the Microsoft Store installs', async () => {
+    const { port, workflow } = create({ delivery: 'store' });
+    workflow.start();
+    await settle(workflow);
+
+    port.emit({ kind: 'available', version: '1.2.0' });
+
+    expect(workflow.state).toEqual({ kind: 'ready', version: '1.2.0', action: 'store' });
+    expect(port.calls).not.toContain('download');
+  });
+
+  it('should open the Store without asking or stopping anything, since nothing restarts', async () => {
+    const { port, calls, workflow } = create({ delivery: 'store', runningTurns: 2 });
+    workflow.start();
+    port.emit({ kind: 'available', version: '1.2.0' });
+    await settle(workflow);
+
+    await workflow.install();
+
+    expect(port.calls).toEqual(['check', 'install']);
+    expect(calls).toEqual([]);
+    expect(workflow.state).toEqual({ kind: 'ready', version: '1.2.0', action: 'store' });
+  });
+
+  it('should log a Store that does not open', async () => {
+    const { port, calls, log, workflow } = create({ delivery: 'store' });
+    port.installError = new Error('no handler');
+    workflow.start();
+    port.emit({ kind: 'available', version: '1.2.0' });
+    await settle(workflow);
+
+    await workflow.install();
+
+    expect(log).toEqual(['Opening the Microsoft Store failed: no handler']);
+    expect(calls).toEqual([]);
   });
 });

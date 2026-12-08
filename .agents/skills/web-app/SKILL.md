@@ -103,7 +103,7 @@ packages/web-app/src/
   calls `reportConnected()` at every `open`.
 - Host-specific behavior reads the host: `nativeNotifications` hides "Notify me on this device", `useHostNavigation`
   turns `requests.onNavigate` (a clicked notification) into router navigation, `ShareDialog` opens on `requests.onShare`,
-  `DesktopUpdateNotice` offers `updates` (the app confirms the restart), `serverHostname()` gives previews the server's
+  `DesktopUpdateNotice` offers `updates` with one label per action (restart, move to Applications, Microsoft Store; the app confirms a restart), `serverHostname()` gives previews the server's
   host, `kind` picks the wording that depends on the window (the WebSocket badge text, "Open preview in your browser",
   the computers link of the hosted app's badge), `remote` locks `RemoteAccessForm` and `onServerMachine` words the
   first-run requirements and leaves its Phone step out. `DesktopStartupGate` (wrapping the router in the desktop entry,

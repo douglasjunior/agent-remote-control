@@ -6,7 +6,7 @@ import {
   DESKTOP_INIT_CHANNEL,
   DESKTOP_LANGUAGE_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
-  DESKTOP_RESTART_TO_UPDATE_CHANNEL,
+  DESKTOP_INSTALL_UPDATE_CHANNEL,
   DESKTOP_SHARE_CHANNEL,
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
@@ -179,7 +179,7 @@ function start() {
     isWindowContents: contentsId => mainWindow.owns(contentsId),
     connected: () => bootstrap?.rendererConnected(),
     send: (channel, payload) => mainWindow.send(channel, payload),
-    restartToUpdate: () => void updates.install(),
+    installUpdate: () => void updates.install(),
     language: () => translator.language,
     setLanguage: (language) => {
       preferences.update({ language });
@@ -244,7 +244,7 @@ function start() {
   ipcMain.on(DESKTOP_INIT_CHANNEL, (event) => {
     event.returnValue = bridge.init(senderOf(event));
   });
-  ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(senderOf(event)));
+  ipcMain.on(DESKTOP_INSTALL_UPDATE_CHANNEL, event => bridge.installUpdate(senderOf(event)));
   ipcMain.on(DESKTOP_STARTUP_ACTION_CHANNEL, (event, action) => bridge.startupAction(senderOf(event), action));
   ipcMain.on(DESKTOP_CHANGE_SETTING_CHANNEL, (event, key) => bridge.changeSetting(senderOf(event), key));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
@@ -267,6 +267,12 @@ function start() {
       appImage: process.env.APPIMAGE,
       windowsStore: process.windowsStore,
       createUpdater: () => electronUpdater.autoUpdater as unknown as IAutoUpdater,
+      store: {
+        currentVersion: app.getVersion(),
+        fetch: (url, init) => net.fetch(url, init),
+        deadline: ms => AbortSignal.timeout(ms),
+        openExternal: url => shell.openExternal(url),
+      },
     }),
     timers,
     log,

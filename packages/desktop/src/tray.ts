@@ -1,3 +1,5 @@
+import type { DesktopUpdateAction } from '@agent-remote-control/protocol/desktop-api';
+
 import type { Translate } from './i18n/translator.js';
 
 
@@ -34,8 +36,8 @@ export function trayIconFile(platform: NodeJS.Platform): string {
   return platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
 }
 
-/** The update on offer: `move` asks to move the app to Applications first (macOS), `restart` installs the update `version`. */
-export type TrayUpdateOffer = { action: 'restart' | 'move'; version: string; click: () => void };
+/** The update `version` on offer and the action that installs it. */
+export type TrayUpdateOffer = { action: DesktopUpdateAction; version: string; click: () => void };
 
 export type TrayController = {
   /** Greys out the "Start at login" switch once the system refuses the login item. */
@@ -56,8 +58,16 @@ export function createTray(tray: ITray, actions: TrayActions, initial: { startAt
     current = offer;
     tray.setMenu(menu(offer));
   };
+  const offerLabel = ({ action, version }: TrayUpdateOffer): string => {
+    const labels: Record<DesktopUpdateAction, string> = {
+      restart: translate('tray.restartToUpdate', { version }),
+      move: translate('tray.moveToApplications'),
+      store: translate('tray.updateInStore', { version }),
+    };
+    return labels[action];
+  };
   const menu = (offer?: TrayUpdateOffer): TrayMenuItem[] => [
-    ...(offer ? [{ label: offer.action === 'move' ? translate('tray.moveToApplications') : translate('tray.restartToUpdate', { version: offer.version }), click: offer.click }, { type: 'separator' as const }] : []),
+    ...(offer ? [{ label: offerLabel(offer), click: offer.click }, { type: 'separator' as const }] : []),
     { label: translate('tray.open'), click: actions.open },
     { label: translate('tray.openOnAnotherDevice'), click: actions.openOnAnotherDevice },
     {

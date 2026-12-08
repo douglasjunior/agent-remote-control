@@ -46,6 +46,7 @@ export const en = {
     quit: 'Quit ARC',
     restartToUpdate: 'Restart to update ({{version}})',
     moveToApplications: 'Move to Applications to update',
+    updateInStore: 'Update in the Microsoft Store ({{version}})',
   },
   dialogs: {
     useFolderAnyway: 'Use this folder anyway',
