@@ -31,12 +31,15 @@ function storeId(id: string): void {
 
 /**
  * The audio inputs of the machine and the one chosen for recording (the system default until the user picks
- * another). Browsers hide device names until the microphone has been allowed once, so `load` asks for access
- * when it finds unnamed devices. The chosen id is remembered; a remembered device that is no longer plugged in
- * falls back to the system default without forgetting the choice.
+ * another). The list is read only once the menu opens (`load`), never on render: listing the devices lists the cameras
+ * too, which a Windows Store app reports as camera access. Browsers hide device names until the microphone has been
+ * allowed once, so `load` asks for access when it finds unnamed devices, and the list then follows devices being
+ * plugged in. The chosen id is remembered and recording prefers it (`preferredId`); the menu checks the system default
+ * while the remembered device is not plugged in, without forgetting the choice.
  */
 export function useMicrophones() {
   const [devices, setDevices] = useState<readonly Microphone[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [storedId, setStoredId] = useState(readStoredId);
 
   const refresh = useCallback(async () => {
@@ -47,6 +50,7 @@ export function useMicrophones() {
   }, []);
 
   const load = useCallback(async () => {
+    setLoaded(true);
     try {
       if (await refresh()) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -59,15 +63,15 @@ export function useMicrophones() {
   }, [refresh]);
 
   useEffect(() => {
+    // An insecure page has no media devices.
     const media = navigator.mediaDevices as MediaDevices | undefined;
-    if (!media) {
+    if (!loaded || !media) {
       return;
     }
     const update = () => void refresh().catch(() => undefined);
-    update();
     media.addEventListener('devicechange', update);
     return () => media.removeEventListener('devicechange', update);
-  }, [refresh]);
+  }, [loaded, refresh]);
 
   const select = useCallback((id: string) => {
     storeId(id);
@@ -76,5 +80,5 @@ export function useMicrophones() {
 
   const selectedId = devices.some(device => device.id === storedId) ? storedId : DEFAULT_MICROPHONE_ID;
 
-  return { devices, selectedId, select, load };
+  return { devices, selectedId, preferredId: storedId, select, load };
 }

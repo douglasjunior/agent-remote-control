@@ -617,6 +617,7 @@ describe('ConversationView', () => {
       afterEach(() => {
         Reflect.deleteProperty(globalThis, 'MediaRecorder');
         FakeMediaDevices.uninstall();
+        rs.restoreAllMocks();
       });
 
       it('should attach the recording to the message without sending it', async () => {
@@ -664,7 +665,22 @@ describe('ConversationView', () => {
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
         await screen.findByRole('status', { name: 'Recording' });
-        expect(media.getUserMedia).toHaveBeenLastCalledWith({ audio: { deviceId: { exact: 'b' } } });
+        expect(media.getUserMedia).toHaveBeenLastCalledWith({ audio: { deviceId: { ideal: 'b' } } });
+      });
+
+      it('should record with the remembered microphone without listing the devices', async () => {
+        const read = Storage.prototype.getItem;
+        rs.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+          return key === 'arc.microphone' ? 'b' : read.call(this, key);
+        });
+        const user = userEvent.setup();
+        openConversation();
+
+        await user.click(screen.getByRole('button', { name: 'Record audio' }));
+        await screen.findByRole('status', { name: 'Recording' });
+
+        expect(media.getUserMedia).toHaveBeenLastCalledWith({ audio: { deviceId: { ideal: 'b' } } });
+        expect(media.enumerateDevices).not.toHaveBeenCalled();
       });
 
       it('should show why the recording could not start', async () => {
