@@ -248,7 +248,9 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
   each platform and the GitHub `publish` feed. Windows lists the NSIS install under Installed apps as `ARC`
-  (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Signing comes only from
+  (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Its uninstaller (`nsis.include`,
+  `packaging/uninstaller.nsh`) also deletes the updater cache in `%LOCALAPPDATA%`, except when an install over an existing one runs it; the user
+  data stays. Signing comes only from
   environment variables: `CSC_LINK` and `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
   executable memory, no library validation), for the bundled Node.js and the server's native modules.
