@@ -63,7 +63,7 @@ export class Bootstrap {
         this.deps.log('Opened at login, in the tray');
       } else {
         await this.deps.mainWindow.show();
-        this.deps.log('Window loaded');
+        this.deps.log('Window shown');
       }
       await this.resolveProjectsFolder();
       await this.deps.startup.show({ kind: 'starting' });

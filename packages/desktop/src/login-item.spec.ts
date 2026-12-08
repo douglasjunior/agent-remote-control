@@ -1,4 +1,4 @@
-import { IAutostartFiles, LOGIN_ARGUMENT, LoginItem, LoginItemDependencies, openedAtLogin } from './login-item.js';
+import { IAutostartFiles, LoginItem, LoginItemDependencies, openedAtLogin } from './login-item.js';
 
 
 class MemoryFiles implements IAutostartFiles {
@@ -117,12 +117,12 @@ describe('LoginItem', () => {
 
 describe('openedAtLogin', () => {
   it.each(['win32', 'linux'] as const)('should tell a start at sign-in by its argument on %s', (platform) => {
-    expect(openedAtLogin(platform, ['ARC.exe', LOGIN_ARGUMENT], () => false)).toBe(true);
+    expect(openedAtLogin(platform, ['ARC.exe', '--opened-at-login'], () => false)).toBe(true);
     expect(openedAtLogin(platform, ['ARC.exe'], () => true)).toBe(false);
   });
 
   it('should ask the system on macOS, whose login items start with no arguments', () => {
     expect(openedAtLogin('darwin', ['ARC'], () => true)).toBe(true);
-    expect(openedAtLogin('darwin', ['ARC', LOGIN_ARGUMENT], () => false)).toBe(false);
+    expect(openedAtLogin('darwin', ['ARC', '--opened-at-login'], () => false)).toBe(false);
   });
 });

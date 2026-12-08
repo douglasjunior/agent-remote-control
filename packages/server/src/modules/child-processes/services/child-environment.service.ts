@@ -8,8 +8,12 @@ import type { ChildEnvironmentOptions, IChildEnvironmentPort } from '../ports/ch
 /** Every variable of the catalog is the server's own, and a secret added to the catalog is held back with no further step. */
 const CATALOG_VARIABLES: ReadonlySet<string> = new Set(SETTING_KEYS.map(key => SETTINGS_CATALOG[key].env));
 
-/** Exported by the shell and the package manager that started the server, and wrong for a child in another directory. */
-const LAUNCHER_VARIABLES: ReadonlySet<string> = new Set(['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD']);
+/**
+ * Exported by what started the server, for the server itself: the directories of the shell and the package manager are
+ * wrong for a child in another directory, and `FORCE_COLOR` (`pnpm dev`, which prints the server's output to a
+ * terminal) would put escape codes in the output of a child, which the server reads through a pipe.
+ */
+const LAUNCHER_VARIABLES: ReadonlySet<string> = new Set(['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD', 'FORCE_COLOR']);
 const LAUNCHER_PREFIX = 'npm_';
 
 @Injectable()

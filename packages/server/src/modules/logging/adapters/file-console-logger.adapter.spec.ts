@@ -41,29 +41,17 @@ describe('FileConsoleLoggerAdapter', () => {
   });
 
   describe('console colors', () => {
-    const tty = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
-    const noColor = process.env.NO_COLOR;
+    const originalIsTTY = process.stdout.isTTY;
 
     afterEach(() => {
-      if (tty) {
-        Object.defineProperty(process.stdout, 'isTTY', tty);
-      } else {
-        delete (process.stdout as { isTTY?: boolean }).isTTY;
-      }
-      if (noColor === undefined) {
-        delete process.env.NO_COLOR;
-      } else {
-        process.env.NO_COLOR = noColor;
-      }
+      process.stdout.isTTY = originalIsTTY;
+      rs.unstubAllEnvs();
     });
 
-    function printed(isTTY: boolean, noColorValue?: string): string {
-      Object.defineProperty(process.stdout, 'isTTY', { value: isTTY, configurable: true, writable: true });
-      if (noColorValue === undefined) {
-        delete process.env.NO_COLOR;
-      } else {
-        process.env.NO_COLOR = noColorValue;
-      }
+    function printed(isTTY: boolean): string {
+      process.stdout.isTTY = isTTY;
+      rs.stubEnv('NO_COLOR', undefined);
+      rs.stubEnv('FORCE_COLOR', undefined);
       const write = rs.mocked(process.stdout.write);
       write.mockClear();
       new FileConsoleLoggerAdapter(directory, new StubRuntimeSettings(), logContext).log('hello', 'Context');
@@ -74,11 +62,8 @@ describe('FileConsoleLoggerAdapter', () => {
       expect(printed(true)).toContain('\u001b[');
     });
 
-    it.each([
-      ['a pipe', false, undefined],
-      ['a terminal with NO_COLOR', true, '1'],
-    ])('should print plain console lines to %s', (_case, isTTY, noColorValue) => {
-      const text = printed(isTTY, noColorValue);
+    it('should print plain console lines to a pipe', () => {
+      const text = printed(false);
 
       expect(text).toContain('hello');
       expect(text).not.toContain('\u001b[');

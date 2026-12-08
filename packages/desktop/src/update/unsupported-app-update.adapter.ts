@@ -1,11 +1,9 @@
-import { IAppUpdateOperations } from './app-update.port.js';
+import { IAppUpdatePort } from './app-update.port.js';
 
 
 /** The updates of an installation that has none: it reports nothing and installs nothing. */
-export class UnsupportedAppUpdateAdapter implements IAppUpdateOperations {
+export class UnsupportedAppUpdateAdapter implements IAppUpdatePort {
   readonly delivery = 'none';
-
-  constructor(readonly offReason: string) {}
 
   onEvent(): void {
     // Nothing ever happens.

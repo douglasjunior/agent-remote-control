@@ -182,7 +182,7 @@ describe('Bootstrap startup', () => {
     expect(logged).toEqual(['Opened at login, in the tray', 'Starting the server']);
   });
 
-  it('should still ask for a missing projects folder when opened at sign-in, through the startup screen that shows the window', async () => {
+  it('should ask for a missing projects folder through the startup screen when opened at sign-in, without showing the window itself', async () => {
     const { bootstrap, answers, states, shown, calls } = create({}, true);
     answers.push('use-suggested');
 
@@ -472,7 +472,7 @@ describe('Bootstrap window and tray actions', () => {
     await emit(READY);
     bootstrap.rendererConnected();
 
-    expect(logged).toEqual(['Window loaded', 'Starting the server', 'Server ready on port 4317', 'Renderer connected to the server']);
+    expect(logged).toEqual(['Window shown', 'Starting the server', 'Server ready on port 4317', 'Renderer connected to the server']);
     expect(logged.join()).not.toContain('tok');
   });
 

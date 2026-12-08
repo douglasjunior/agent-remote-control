@@ -1,8 +1,8 @@
-import { AppUpdateDelivery, AppUpdateEvent, IAppUpdateOperations } from '../app-update.port.js';
+import { AppUpdateDelivery, AppUpdateEvent, IAppUpdatePort } from '../app-update.port.js';
 
 
 /** An update port the test drives: it records the calls and emits the events the test asks for. */
-export class FakeAppUpdate implements IAppUpdateOperations {
+export class FakeAppUpdate implements IAppUpdatePort {
   calls: string[] = [];
   checkError?: Error;
   downloadError?: Error;
@@ -11,8 +11,7 @@ export class FakeAppUpdate implements IAppUpdateOperations {
   found?: string;
   private listeners: ((event: AppUpdateEvent) => void)[] = [];
 
-  /** `offReason` is read only for the `none` delivery. */
-  constructor(readonly delivery: AppUpdateDelivery = 'download', readonly offReason = '') {}
+  constructor(readonly delivery: AppUpdateDelivery = 'download') {}
 
   onEvent(listener: (event: AppUpdateEvent) => void): void {
     this.listeners.push(listener);

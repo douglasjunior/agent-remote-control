@@ -64,9 +64,7 @@ export class AppUpdateWorkflow {
 
   /** Checks now and again every interval. An installation that gets no update does nothing. */
   start(): void {
-    const { port } = this.options;
-    if (port.delivery === 'none') {
-      this.options.log(`Updates are off: ${port.offReason}`);
+    if (this.options.port.delivery === 'none') {
       return;
     }
     this.options.port.onEvent(event => this.handle(event));

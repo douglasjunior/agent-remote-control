@@ -11,6 +11,7 @@ function createUpdater() {
     allowDowngrade: true,
     allowPrerelease: false,
     on: () => updater,
+    removeAllListeners: () => updater,
     checkForUpdates: async () => undefined,
     downloadUpdate: async () => undefined,
     quitAndInstall: () => undefined,
@@ -42,16 +43,22 @@ describe('createAppUpdate', () => {
   it('should not update the app run from source', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy, store, log: () => undefined });
+    const log: string[] = [];
 
-    expect(port).toMatchObject({ delivery: 'none', offReason: 'the app runs from source' });
+    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy, store, log: text => log.push(text) });
+
+    expect(port.delivery).toBe('none');
+    expect(log).toEqual(['Updates are off: the app runs from source']);
     expect(createUpdaterSpy).not.toHaveBeenCalled();
   });
 
   it('should not update a Linux install outside an AppImage', () => {
-    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater, store, log: () => undefined });
+    const log: string[] = [];
 
-    expect(port).toMatchObject({ delivery: 'none', offReason: 'on Linux only an AppImage updates itself' });
+    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater, store, log: text => log.push(text) });
+
+    expect(port.delivery).toBe('none');
+    expect(log).toEqual(['Updates are off: on Linux only an AppImage updates itself']);
   });
 
   it('should leave the installs of a Microsoft Store package to the Store', () => {

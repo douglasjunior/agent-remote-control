@@ -159,8 +159,9 @@ a WebSocket at the address the main process gives it through the preload script.
   `stopping` (a restart the server or the tray asked for), `down` and `failed`, since another program may take the port; the
   renderer shows the "starting" or the error screen until the next `ready`. When the server keeps failing the screen offers
   "Try again", "Choose another folder…", "Open the log folder" and "Quit". `desktop.log` records, with timestamps, `Window
-  loaded`, `Starting the server`, `Server ready on port N` and `Renderer connected to the server` (the renderer calls
-  `reportConnected()` at its first authenticated connection), so the time to connect reads off the log.
+  shown` (once its page loaded or failed to), `Starting the server`, `Server ready on port N` and `Renderer connected to
+  the server` (the renderer calls `reportConnected()` at its first authenticated connection), so the time to connect
+  reads off the log.
 - Notification clicks call `openWindow(path)`: a new window loads `<app url><path>` (also while the server is down: the startup screen covers it), an open one
   receives `desktop:navigate` and the renderer navigates with its router (`useHostNavigation`). The tray's "Open on
   another device" calls `openShare()` (`MainWindow.share`): a new window loads `/?share=1`, an open one receives
@@ -195,15 +196,16 @@ a WebSocket at the address the main process gives it through the preload script.
   reports its failure once, where it happens, through `onLoadFailed` (`desktop.log` in `main.ts`): the window stays,
   blank, and nothing that waits for the page receives the error. A load that a newer one replaced (a `reload` for a new
   port) or whose window closed rejects with `ERR_ABORTED` and is not reported; `show` and `reload` wait for the latest
-  load. `MainWindow` is generic over its window, so `main.ts`
-  gets the `BrowserWindow` back without a second owner of the window.
+  load. `MainWindow` is generic over its window, so `main.ts` gets the `BrowserWindow` back without a second owner of
+  the window.
 - Closing the window keeps the page it showed, path, query and hash (`IAppWindow.onClose`, before the page goes); the
   next window opens there unless `show(path)` names another.
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
   registers itself, and not one from the Microsoft Store (`process.windowsStore`: `app.setLoginItemSettings` has no effect in
-  MSIX), whose switch is unavailable. macOS and Windows use `app.setLoginItemSettings({ openAtLogin, args: [LOGIN_ARGUMENT] })`
-  (`--opened-at-login`; macOS ignores `args`); Linux writes or removes `$XDG_CONFIG_HOME/autostart/arc.desktop` (default
-  `~/.config/autostart`) that starts `$APPIMAGE` or the executable with `LOGIN_ARGUMENT`. `openedAtLogin` reads that
+  MSIX), whose switch is unavailable. macOS and Windows use `app.setLoginItemSettings({ openAtLogin, args:
+  [LOGIN_ARGUMENT] })` (`--opened-at-login`; macOS ignores `args`); Linux writes or removes
+  `$XDG_CONFIG_HOME/autostart/arc.desktop` (default `~/.config/autostart`) that starts `$APPIMAGE` or the executable with
+  `LOGIN_ARGUMENT`. `openedAtLogin` reads that
   argument on Windows and Linux and `app.getLoginItemSettings().wasOpenedAtLogin` on macOS (set from the launch event
   of a login item; verify it by hand on a recent macOS when the login item changes).
 - Linux: the first time the window closes (not while quitting) `TrayNotice` shows a notification that ARC keeps running in
@@ -249,9 +251,9 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
   each platform and the GitHub `publish` feed. Windows lists the NSIS install under Installed apps as `ARC`
   (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Its uninstaller (`nsis.include`,
-  `packaging/uninstaller.nsh`) also deletes the updater cache in `%LOCALAPPDATA%`, except when an install over an existing one runs it; the user
-  data stays. Signing comes only from
-  environment variables: `CSC_LINK` and `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+  `packaging/uninstaller.nsh`) also deletes the updater cache in `%LOCALAPPDATA%`, except when an install over an
+  existing one runs it; the user data stays. Signing comes only from environment variables: `CSC_LINK` and
+  `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
   executable memory, no library validation), for the bundled Node.js and the server's native modules.
 - Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
@@ -280,7 +282,7 @@ a restart) or `store` (the Microsoft Store installs it).
 - `createAppUpdate`: the app run from source and a Linux run outside an AppImage (`APPIMAGE` unset) get
   `UnsupportedAppUpdateAdapter` (`none`); a Microsoft Store package (`process.windowsStore`) gets
   `MicrosoftStoreAppUpdateAdapter` (`store`); macOS, Windows and a Linux AppImage get the electron-updater adapter
-  (`download`).
+  (`download`). An installation that gets none logs `Updates are off: <reason>` there.
 - `MicrosoftStoreAppUpdateAdapter` reads the public Store catalog
   (`displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9NQPBTZB29N2&market=US&languages=en-us`, through `net.fetch`),
   takes the highest version among the `PackageFullName`s whose identity name is the app's
@@ -295,9 +297,12 @@ a restart) or `store` (the Microsoft Store installs it).
   are offered, also to an app installed from a pre-release.
 - `AppUpdateWorkflow` logs each step to `desktop.log`: `Checking for updates`, then `No update available`, `Update <v>
   found, downloading` (`available in the Microsoft Store` for the `store` delivery) and `Update <v> downloaded`, a failure
-  as one line, and `Restarting to install update <v>`. An installation with the `none` delivery logs `Updates are off:
-  <offReason>` once (`IAppUpdatePort` requires the reason on the `none` delivery only). The electron-updater adapter sets the updater's
-  `logger` to `desktop.log` (`electron-updater: …`): its default is the console, which a packaged app shows to no one.
+  as one line, and `Restarting to install update <v>`. The electron-updater adapter sets the updater's `logger` (its
+  default is the console, which a packaged app shows to no one) and passes the first line of its warnings and errors to
+  `desktop.log` (`electron-updater warning: …`, `electron-updater error: …`: mostly what no event carries, such as a
+  differential download that falls back to the full file; on macOS a native error is also a warning before its event),
+  not its info lines, which repeat the workflow's steps. It removes the updater's own `error`
+  listener, which logs every `error` event with its stack: the workflow logs that failure.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep (every delivery but `none`), downloads a
   newer version by itself and then reports `ready` with the action `restart` (the bridge and the tray show the offer). For
   the `store` delivery a version found is `ready` at once with the action `store`: nothing downloads, and `install()` opens

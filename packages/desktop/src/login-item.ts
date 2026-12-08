@@ -14,7 +14,7 @@ export type LoginItemDependencies = {
   isPackaged: boolean;
   /** `process.windowsStore`: inside an MSIX package `app.setLoginItemSettings` has no effect, so the switch is unavailable. */
   windowsStore?: boolean;
-  /** macOS and Windows keep the login item in the system, through `app.setLoginItemSettings`; only Windows passes `args`. */
+  /** macOS and Windows keep the login item in the system, through `app.setLoginItemSettings`; only Windows uses `args`. */
   setSystemLoginItem(enabled: boolean, args: string[]): void;
   /** Linux: the `autostart` folder of the XDG configuration, `~/.config/autostart`. */
   autostartFolder: string;
@@ -28,7 +28,7 @@ export type LoginItemDependencies = {
 const AUTOSTART_FILE = 'arc.desktop';
 
 /** The argument the login item starts the app with on Windows and Linux, so it opens in the tray without its window. */
-export const LOGIN_ARGUMENT = '--opened-at-login';
+const LOGIN_ARGUMENT = '--opened-at-login';
 
 /**
  * Whether the system opened the app at sign-in. macOS starts a login item with no arguments and tells it apart itself

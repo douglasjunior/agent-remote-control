@@ -284,9 +284,9 @@ describe('MainWindow', () => {
 
       const reloaded = mainWindow.reload();
       loads[0].reject(new Error('ERR_ABORTED'));
-      for (let tick = 0; tick < 10; tick++) {
-        await Promise.resolve();
-      }
+      rs.useFakeTimers({ toFake: ['setTimeout'] });
+      await rs.advanceTimersByTimeAsync(0);
+      rs.useRealTimers();
       expect(shownDone).toBe(false);
       loads[1].resolve();
       await Promise.all([shown, reloaded]);
