@@ -4,16 +4,17 @@
 #   the release, which is where the app and the AppImage updaters look for updates. The feeds of the two Mac builds
 #   become one latest-mac.yml listing both. A last job adds .github/release-downloads.md to the release notes and, when
 #   the installers are unsigned, a notice.
-# - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app or what it
-#   packages, every installer is built and kept as workflow artifacts, for testing; nothing is published.
+# - From the Actions tab (workflow_dispatch), and on a push to any branch but main that changes how the app is packaged,
+#   every installer is built and kept as workflow artifacts, for testing, signed but not notarized; nothing is
+#   published. A change to the app's code alone is checked by ci.yml.
 # - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`. The Store
 #   signs it, so no signing secret reaches that job. On a published release that is not a pre-release, once the installers
 #   are on the release, the `store-submission` job submits it to the Store for certification through the submission API,
 #   or skips with a notice when the Partner Center secrets are not set.
 #
 # Signing is optional. Without the secrets below the installers are unsigned: macOS refuses to open them and Windows
-# shows a SmartScreen warning. With CSC_LINK, a release build of the Mac app fails rather than ship unsigned. See
-# docs/build-and-release.md.
+# shows a SmartScreen warning. With CSC_LINK, a release build of the Mac app fails rather than ship unsigned. Only a
+# published release is notarized. See docs/build-and-release.md.
 #   CSC_LINK, CSC_KEY_PASSWORD:                      macOS Developer ID Application certificate
 #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID: macOS notarization (Apple ID with an app-specific password)
 #   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD:              Windows code signing certificate
@@ -28,16 +29,17 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-  # A push to a branch other than main that touches the app builds every installer as workflow artifacts.
+  # A push to a branch other than main that changes the packaging builds every installer as workflow artifacts.
   push:
     branches: ['**', '!main']
     paths:
-      - packages/desktop/**
-      - packages/web-app/**
-      - packages/web/**
-      - packages/server/**
-      - packages/protocol/**
-      - pnpm-lock.yaml
+      - packages/desktop/electron-builder.yml
+      - packages/desktop/package.json
+      - packages/desktop/scripts/**
+      - packages/desktop/packaging/**
+      - packages/desktop/build/**
+      # The Node.js bundled in the app.
+      - .node-version
       - .github/workflows/desktop.yml
       - .github/actions/desktop-prepare/**
 
@@ -82,7 +84,9 @@ jobs:
       - name: Install zsync
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes zsync
-      # The signing secrets reach this step only, never the dependency installs and the downloads before it.
+      # The signing secrets reach this step only, never the dependency installs and the downloads before it. A test build
+      # is signed, so it runs on Apple Silicon once unquarantined, but only a release is notarized: the notarization takes
+      # most of the Mac job.
       - name: Package
         shell: bash
         env:
@@ -90,9 +94,9 @@ jobs:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ github.event_name == 'release' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ github.event_name == 'release' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name == 'release' && secrets.APPLE_TEAM_ID || '' }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           # With the certificate, a release build fails instead of shipping a Mac app the system calls damaged.

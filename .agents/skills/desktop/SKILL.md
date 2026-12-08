@@ -271,7 +271,9 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   most; a failed status throws the reported errors). It never logs the token or the upload URL. Without the two
   secrets the job skips with a notice; with one of them it fails. `docs/build-and-release.md` covers the identity,
   local tests, the submission and the Partner Center setup.
-- `.github/workflows/desktop.yml` (also on pull requests, which sign only when they come from this repository) and `docs/build-and-release.md` describe the release builds.
+- `.github/workflows/desktop.yml` and `docs/build-and-release.md` describe the release builds. A push to a branch that
+  changes the packaging, and `workflow_dispatch`, build test installers, signed but not notarized; only a published
+  release is notarized.
 
 ## Updates
 
