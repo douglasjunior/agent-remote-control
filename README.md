@@ -1,4 +1,8 @@
 <p align="center">
+  <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
   <img src=".github/assets/banner.svg" alt="ARC, Agent Remote Control. Send a message. Get a pull request. A team of coding agents on your machine, with the CLIs you already use: your message travels from your phone through the CEO, Product Owner, Tech Lead, Developer, Code Reviewer and Git Ops agents to an opened pull request." width="100%">
 </p>
 
@@ -9,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/douglasjunior/agent-remote-control/releases/latest"><img src="https://img.shields.io/badge/download-ARC-7C3AED?style=flat-square&logo=github&logoColor=white" alt="Download ARC"></a>
+  <a href="#-install"><img src="https://img.shields.io/badge/download-ARC-7C3AED?style=flat-square&logo=github&logoColor=white" alt="Download ARC"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/douglasjunior/agent-remote-control?style=flat-square&color=7C3AED" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-0F172A?style=flat-square" alt="macOS, Windows and Linux">
   <a href="https://agentclientprotocol.com"><img src="https://img.shields.io/badge/protocol-ACP-0EA5E9?style=flat-square" alt="Agent Client Protocol"></a>
@@ -52,19 +56,38 @@ AI coding agents are great, as long as you are sitting in front of the terminal 
 
 ## 📦 Install
 
-ARC runs on macOS (Apple Silicon or Intel), Windows and Linux (x64). **[Download the latest release from GitHub Releases](https://github.com/douglasjunior/agent-remote-control/releases/latest)** and pick the file for your system:
+ARC is free and runs on Windows, macOS and Linux. Pick your computer and click its button to download the latest version.
 
-| System | File |
-|---|---|
-| macOS (Apple Silicon or Intel) | `.dmg` |
-| Windows | [Microsoft Store](https://apps.microsoft.com/detail/9NQPBTZB29N2), or the `.exe` installer |
-| Linux | `.AppImage` |
+<table>
+  <tr>
+    <td><b>Windows</b></td>
+    <td><a href="https://apps.microsoft.com/detail/9NQPBTZB29N2"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" height="44"></a></td>
+  </tr>
+  <tr>
+    <td><b>Mac</b> with Apple Silicon<br><sub>M1, M2, M3, M4 or later</sub></td>
+    <td><a href="https://github.com/douglasjunior/agent-remote-control/releases/latest/download/ARC-arm64.dmg"><img src="https://img.shields.io/badge/Download_for-Apple_Silicon-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac with Apple Silicon"></a></td>
+  </tr>
+  <tr>
+    <td><b>Mac</b> with Intel</td>
+    <td><a href="https://github.com/douglasjunior/agent-remote-control/releases/latest/download/ARC-x64.dmg"><img src="https://img.shields.io/badge/Download_for-Intel_Mac-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac with Intel"></a></td>
+  </tr>
+  <tr>
+    <td><b>Linux</b></td>
+    <td><a href="https://github.com/douglasjunior/agent-remote-control/releases/latest/download/ARC-x86_64.AppImage"><img src="https://img.shields.io/badge/Download-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download the AppImage for Linux"></a></td>
+  </tr>
+</table>
 
-- **macOS:** open the `.dmg` and drag **ARC** into **Applications**. The app is signed and notarized by Apple, so it opens like any other app.
-- **Windows:** install it from the Microsoft Store, which also updates it, or run the `.exe` installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
-- **Linux:** make the AppImage executable (`chmod +x ARC-*.AppImage`) and run it.
+Not sure which Mac you have? Open the Apple menu › **About This Mac**: it says **Chip Apple M…** on Apple Silicon and **Processor Intel** on Intel.
 
-ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu and the window. While agents are working it asks before restarting, since a restart stops them; otherwise it restarts at once. Installed from the Microsoft Store, it offers **Update in the Microsoft Store** instead when the Store has a newer version, which opens the app's Store page.
+**Then:**
+
+- **Windows:** the Microsoft Store installs ARC and keeps it up to date. Prefer an installer? Download the [`.exe`](https://github.com/douglasjunior/agent-remote-control/releases/latest/download/ARC-x64.exe); Windows may say "Windows protected your PC" because the installer is new: click **More info**, then **Run anyway**.
+- **Mac:** open the downloaded file and drag **ARC** into **Applications**.
+- **Linux:** allow the file to run as a program (right-click › **Properties** › **Permissions**, or `chmod +x ARC-x86_64.AppImage`) and open it.
+
+ARC updates itself: when a new version is ready, **Restart to update** shows up in the window and in the tray menu. If agents are working, it asks before restarting, since a restart stops them. Installed from the Microsoft Store, ARC shows **Update in the Microsoft Store** instead, which opens its Store page.
+
+Every file of every version is on [GitHub Releases](https://github.com/douglasjunior/agent-remote-control/releases).
 
 **Other ways to run it:** [Docker](docs/DOCKER.md) for a server or a headless machine, or [from source](docs/DEVELOPMENT.md) if you want to hack on it.
 
@@ -126,7 +149,7 @@ ARC also works as a Discord bot: invite it to a private server, mention it in a 
 <details>
 <summary><b>An agent shows "Not installed"</b></summary>
 
-Install the CLI with its vendor's instructions (the Requirements table above, or the link in Settings > Agents) and click **Check again**. A desktop app does not always see the same `PATH` as your terminal: ARC merges the `PATH` of your login shell into its own, so if the CLI works in a terminal but not in ARC, make sure its folder is added in your shell profile (`.zshrc`, `.bashrc`, ...) and restart ARC.
+Install the CLI with its vendor's instructions (the agents table above, or the link in Settings > Agents) and click **Check again**. A desktop app does not always see the same `PATH` as your terminal: ARC merges the `PATH` of your login shell into its own, so if the CLI works in a terminal but not in ARC, make sure its folder is added in your shell profile (`.zshrc`, `.bashrc`, ...) and restart ARC.
 
 </details>
 
@@ -140,7 +163,7 @@ It is the key ARC uses to encrypt the local data of its window (cookies and simi
 <details>
 <summary><b>Windows SmartScreen blocks the installer</b></summary>
 
-The installer has not built reputation yet. Click **More info**, then **Run anyway**.
+The installer has not built reputation yet. Click **More info**, then **Run anyway**. Installed from the Microsoft Store, the app shows no such warning.
 
 </details>
 
