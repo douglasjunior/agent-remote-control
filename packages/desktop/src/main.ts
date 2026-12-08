@@ -30,7 +30,7 @@ import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
 import { Translator } from './i18n/translator.js';
-import { LoginItem } from './login-item.js';
+import { LoginItem, openedAtLogin } from './login-item.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
 import { Notifications } from './notifications.js';
@@ -195,7 +195,7 @@ function start() {
     platform,
     isPackaged: app.isPackaged,
     windowsStore: process.windowsStore,
-    setSystemLoginItem: enabled => app.setLoginItemSettings({ openAtLogin: enabled }),
+    setSystemLoginItem: (enabled, args) => app.setLoginItemSettings({ openAtLogin: enabled, args }),
     autostartFolder: join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'autostart'),
     files: new NodeAutostartFiles(),
     executable: process.env.APPIMAGE ?? process.execPath,
@@ -279,7 +279,7 @@ function start() {
     runningTurns: () => supervisor.runningTurns,
     confirmRestart: async (version, runningTurns) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({
+      const { response } = await showMessageBox({
         type: 'question',
         message: t('dialogs.restartToUpdate', { version }),
         detail: t('dialogs.restartToUpdateDetail', { count: runningTurns }),
@@ -347,7 +347,7 @@ function start() {
     });
     updates.start();
     powerMonitor.on('resume', () => void updates.check());
-    await bootstrap!.run();
+    await bootstrap!.run({ inTray: openedAtLogin(platform, process.argv, () => app.getLoginItemSettings().wasOpenedAtLogin) });
   }).catch(error => reporter.report(error));
 }
 
@@ -357,6 +357,27 @@ function isFile(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+let mainBrowserWindow: BrowserWindow | undefined;
+
+/**
+ * The main window owns the dialogs while the person sees it, so they open over it and modal to it. A minimized or
+ * hidden window would hide a dialog it owns, so then the dialog opens on its own.
+ */
+function dialogParent(): BrowserWindow | undefined {
+  const window = mainBrowserWindow;
+  return window && window.isVisible() && !window.isMinimized() ? window : undefined;
+}
+
+function showMessageBox(options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
+  const parent = dialogParent();
+  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+}
+
+function showOpenDialog(options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
+  const parent = dialogParent();
+  return parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options);
 }
 
 // The Electron tray vanishes from the menu bar once it is garbage collected, so the app keeps it for its whole life.
@@ -383,6 +404,12 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
 function createMainBrowserWindow(): IAppWindow {
   const options = mainWindowOptions(join(import.meta.dirname, 'windows', 'main', 'preload.cjs'), nativeTheme.shouldUseDarkColors);
   const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
+  mainBrowserWindow = window;
+  window.on('closed', () => {
+    if (mainBrowserWindow === window) {
+      mainBrowserWindow = undefined;
+    }
+  });
   return {
     contents: window.webContents,
     contentsId: window.webContents.id,
@@ -396,6 +423,7 @@ function createMainBrowserWindow(): IAppWindow {
     isFocused: () => window.isFocused(),
     url: () => window.webContents.getURL(),
     send: (channel, payload) => window.webContents.send(channel, payload),
+    onClose: listener => window.on('close', listener),
     onClosed: listener => window.on('closed', listener),
   };
 }
@@ -403,20 +431,20 @@ function createMainBrowserWindow(): IAppWindow {
 function createDialogs(): IDesktopDialogs {
   return {
     pickDirectory: async (defaultPath) => {
-      const { canceled, filePaths } = await dialog.showOpenDialog({ defaultPath, properties: ['openDirectory', 'createDirectory'] });
+      const { canceled, filePaths } = await showOpenDialog({ defaultPath, properties: ['openDirectory', 'createDirectory'] });
       return canceled ? undefined : filePaths[0];
     },
     confirmWarning: async (warning) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({ type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
+      const { response } = await showMessageBox({ type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
       return response === 0;
     },
     showProblem: async (problem) => {
-      await dialog.showMessageBox({ type: 'error', message: folderProblemText(problem, translator.t) });
+      await showMessageBox({ type: 'error', message: folderProblemText(problem, translator.t) });
     },
     announceFolderChange: async (oldFolder) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({
+      const { response } = await showMessageBox({
         type: 'info',
         message: t('dialogs.folderChanged'),
         detail: t('dialogs.folderChangedDetail', { folder: oldFolder }),

@@ -78,6 +78,7 @@ export class AppUpdateWorkflow {
     }
     this.set({ kind: 'checking' });
     this.warnedInCheck = false;
+    this.options.log('Checking for updates');
     try {
       await this.options.port.check();
     } catch (error) {
@@ -85,6 +86,9 @@ export class AppUpdateWorkflow {
     }
     // No `available` event means there is nothing newer.
     if (this.state.kind === 'checking') {
+      if (!this.warnedInCheck) {
+        this.options.log('No update available');
+      }
       this.set({ kind: 'idle' });
     }
   }
@@ -109,7 +113,7 @@ export class AppUpdateWorkflow {
     this.installing = true;
     try {
       if (await this.restartConfirmed(state.version)) {
-        await this.restartIntoUpdate();
+        await this.restartIntoUpdate(state.version);
       }
     } finally {
       this.installing = false;
@@ -122,8 +126,9 @@ export class AppUpdateWorkflow {
     return runningTurns === 0 || this.options.confirmRestart(version, runningTurns);
   }
 
-  private async restartIntoUpdate(): Promise<void> {
+  private async restartIntoUpdate(version: string): Promise<void> {
     try {
+      this.options.log(`Restarting to install update ${version}`);
       await this.options.prepareInstall();
       await this.options.port.install();
     } catch (error) {
@@ -146,6 +151,7 @@ export class AppUpdateWorkflow {
     if (event.kind === 'available') {
       this.found(event.version);
     } else if (event.kind === 'downloaded') {
+      this.options.log(`Update ${event.version} downloaded`);
       this.set({ kind: 'ready', version: event.version, action: this.options.mustMoveToApplications() ? 'move' : 'restart' });
     } else {
       this.reportFailure('Update error', event.message);
@@ -154,9 +160,11 @@ export class AppUpdateWorkflow {
 
   private found(version: string): void {
     if (this.options.port.delivery === 'store') {
+      this.options.log(`Update ${version} available in the Microsoft Store`);
       this.set({ kind: 'ready', version, action: 'store' });
       return;
     }
+    this.options.log(`Update ${version} found, downloading`);
     this.set({ kind: 'downloading', version });
     void this.options.port.download().catch((error) => {
       this.options.log(`Update download failed: ${messageOf(error)}`);

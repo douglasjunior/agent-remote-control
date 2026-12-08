@@ -1,6 +1,6 @@
 import type { DesktopStartupAction, DesktopStartupState } from '@agent-remote-control/protocol/desktop-api';
 import { LoaderCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ArcLogo } from '../arc-logo.js';
@@ -8,6 +8,9 @@ import { Button } from '../ui/button.js';
 
 
 export type StartupScreenState = Exclude<DesktopStartupState, { kind: 'ready' }>;
+
+/** How long the server may take before the screen says why: the first start after an install can wait on the antivirus scanning the server's files. */
+export const SLOW_START_MS = 15_000;
 
 type OnAction = (action: DesktopStartupAction) => void;
 
@@ -35,6 +38,11 @@ export function DesktopStartupScreen({ state, connecting, onAction }: {
 
 function Starting({ step }: { readonly step: string }) {
   const { t } = useTranslation('access');
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_START_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div role="status" className="flex flex-col items-center gap-3">
       <h1 className="text-xl font-semibold">{t('startup.startingTitle')}</h1>
@@ -42,6 +50,7 @@ function Starting({ step }: { readonly step: string }) {
         <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
         {step}
       </p>
+      {slow && <p className="text-sm text-muted-foreground">{t('startup.slowStart')}</p>}
     </div>
   );
 }

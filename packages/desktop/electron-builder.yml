@@ -79,7 +79,9 @@ appx:
     - es
   backgroundColor: transparent
   artifactName: ARC-${version}-${arch}.${ext}
+# The author of package.json is the publisher Windows shows under Installed apps, beside this name.
 nsis:
+  uninstallDisplayName: ${productName}
   oneClick: true
   perMachine: false
   allowElevation: false

@@ -70,6 +70,26 @@ describe('AppUpdateWorkflow', () => {
     expect(states.map(state => state.kind)).toEqual(['checking', 'idle']);
   });
 
+  it('should log a check that finds nothing', async () => {
+    const { log, workflow } = create();
+
+    workflow.start();
+    await settle(workflow);
+
+    expect(log).toEqual(['Checking for updates', 'No update available']);
+  });
+
+  it('should log the version a check finds and its download', async () => {
+    const { port, log, workflow } = create();
+    port.found = '1.2.0';
+    workflow.start();
+    await settle(workflow);
+
+    port.emit({ kind: 'downloaded', version: '1.2.0' });
+
+    expect(log).toEqual(['Checking for updates', 'Update 1.2.0 found, downloading', 'Update 1.2.0 downloaded']);
+  });
+
   it('should download a newer version by itself and then offer the restart', async () => {
     const { port, workflow } = create();
     workflow.start();
@@ -98,20 +118,19 @@ describe('AppUpdateWorkflow', () => {
     workflow.start();
     await settle(workflow);
 
-    expect(log).toEqual(['Update check failed: offline']);
+    expect(log).toEqual(['Checking for updates', 'Update check failed: offline']);
     expect(workflow.state.kind).toBe('idle');
   });
 
   it('should log a failed download and check again at the next interval', async () => {
     const { port, log, workflow } = create();
     port.downloadError = new Error('disk full');
+    port.found = '1.2.0';
     workflow.start();
-    await settle(workflow);
+    await rs.waitFor(() => expect(log).toContain('Update download failed: disk full'));
 
-    port.emit({ kind: 'available', version: '1.2.0' });
-    await rs.waitFor(() => expect(workflow.state.kind).toBe('idle'));
-
-    expect(log).toEqual(['Update download failed: disk full']);
+    expect(workflow.state.kind).toBe('idle');
+    expect(log).toEqual(['Checking for updates', 'Update 1.2.0 found, downloading', 'Update download failed: disk full']);
   });
 
   it('should log the errors the updater reports', async () => {
@@ -121,7 +140,7 @@ describe('AppUpdateWorkflow', () => {
 
     port.emit({ kind: 'error', message: 'bad signature' });
 
-    expect(log).toEqual(['Update error: bad signature']);
+    expect(log).toEqual(['Checking for updates', 'No update available', 'Update error: bad signature']);
   });
 
   it('should log a missing release feed as one short line, without the stack', async () => {
@@ -132,7 +151,7 @@ describe('AppUpdateWorkflow', () => {
     port.emit({ kind: 'error', message });
     await settle(workflow);
 
-    expect(log).toEqual(['Update error: no release feed yet (latest-mac.yml answered 404)']);
+    expect(log).toEqual(['Checking for updates', 'Update error: no release feed yet (latest-mac.yml answered 404)']);
   });
 
   it('should log a missing app-update.yml once, as one line', async () => {
@@ -143,7 +162,7 @@ describe('AppUpdateWorkflow', () => {
     port.emit({ kind: 'error', message });
     await settle(workflow);
 
-    expect(log).toEqual(['Updates are off: this build has no app-update.yml (a development or unpacked build).']);
+    expect(log).toEqual(['Checking for updates', 'Updates are off: this build has no app-update.yml (a development or unpacked build).']);
   });
 
   it('should keep only the first line of a failure', async () => {
@@ -153,7 +172,7 @@ describe('AppUpdateWorkflow', () => {
     workflow.start();
     await settle(workflow);
 
-    expect(log).toEqual(['Update check failed: first line']);
+    expect(log).toEqual(['Checking for updates', 'Update check failed: first line']);
   });
 
   it('should log what is not an Error', async () => {
@@ -163,7 +182,7 @@ describe('AppUpdateWorkflow', () => {
     workflow.start();
     await settle(workflow);
 
-    expect(log).toEqual(['Update check failed: text']);
+    expect(log).toEqual(['Checking for updates', 'Update check failed: text']);
   });
 
   it('should not check again while an update waits for the person', async () => {
@@ -261,6 +280,7 @@ describe('AppUpdateWorkflow', () => {
   it('should recover and point to the release page when the install fails', async () => {
     const { port, calls, log, workflow } = create();
     port.installError = new Error('no permission');
+    port.found = '1.2.0';
     workflow.start();
     await settle(workflow);
     port.emit({ kind: 'downloaded', version: '1.2.0' });
@@ -268,7 +288,7 @@ describe('AppUpdateWorkflow', () => {
     await workflow.install();
 
     expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare', 'recover', 'release page']);
-    expect(log).toEqual(['Update install failed: no permission']);
+    expect(log).toEqual(['Checking for updates', 'Update 1.2.0 found, downloading', 'Update 1.2.0 downloaded', 'Restarting to install update 1.2.0', 'Update install failed: no permission']);
   });
 
   it('should recover when the preparation fails', async () => {
@@ -329,7 +349,7 @@ describe('AppUpdateWorkflow', () => {
 
     await workflow.install();
 
-    expect(log).toEqual(['Opening the Microsoft Store failed: no handler']);
+    expect(log).toEqual(['Checking for updates', 'Update 1.2.0 available in the Microsoft Store', 'Opening the Microsoft Store failed: no handler']);
     expect(calls).toEqual([]);
   });
 });

@@ -64,6 +64,7 @@
       "body": "El servidor se detuvo varias veces seguidas. Las últimas líneas de su salida pueden explicar el motivo.",
       "output": "Salida del servidor"
     },
+    "slowStart": "El primer inicio después de instalar o actualizar puede tardar uno o dos minutos mientras el sistema revisa los archivos de ARC.",
     "notes": {
       "restarting": "Reiniciando…",
       "stopped": "ARC se detuvo de forma inesperada. Reiniciando…"

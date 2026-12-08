@@ -14,8 +14,8 @@ export type LoginItemDependencies = {
   isPackaged: boolean;
   /** `process.windowsStore`: inside an MSIX package `app.setLoginItemSettings` has no effect, so the switch is unavailable. */
   windowsStore?: boolean;
-  /** macOS and Windows keep the login item in the system, through `app.setLoginItemSettings`. */
-  setSystemLoginItem(enabled: boolean): void;
+  /** macOS and Windows keep the login item in the system, through `app.setLoginItemSettings`; only Windows passes `args`. */
+  setSystemLoginItem(enabled: boolean, args: string[]): void;
   /** Linux: the `autostart` folder of the XDG configuration, `~/.config/autostart`. */
   autostartFolder: string;
   files: IAutostartFiles;
@@ -27,7 +27,18 @@ export type LoginItemDependencies = {
 
 const AUTOSTART_FILE = 'arc.desktop';
 
-/** Opens ARC when the person signs in to the computer. */
+/** The argument the login item starts the app with on Windows and Linux, so it opens in the tray without its window. */
+export const LOGIN_ARGUMENT = '--opened-at-login';
+
+/**
+ * Whether the system opened the app at sign-in. macOS starts a login item with no arguments and tells it apart itself
+ * (`app.getLoginItemSettings().wasOpenedAtLogin`); Windows and Linux start it with `LOGIN_ARGUMENT`.
+ */
+export function openedAtLogin(platform: NodeJS.Platform, argv: readonly string[], wasOpenedAtLogin: () => boolean): boolean {
+  return platform === 'darwin' ? wasOpenedAtLogin() : argv.includes(LOGIN_ARGUMENT);
+}
+
+/** Opens ARC in the tray when the person signs in to the computer. */
 export class LoginItem {
   private failed = false;
 
@@ -54,7 +65,7 @@ export class LoginItem {
   private write(enabled: boolean): void {
     const { platform, files } = this.deps;
     if (platform !== 'linux') {
-      this.deps.setSystemLoginItem(enabled);
+      this.deps.setSystemLoginItem(enabled, [LOGIN_ARGUMENT]);
       return;
     }
     const path = join(this.deps.autostartFolder, AUTOSTART_FILE);
@@ -71,7 +82,7 @@ export class LoginItem {
       'Type=Application',
       'Name=ARC',
       'Comment=Agent Remote Control',
-      `Exec="${this.deps.executable}"`,
+      `Exec="${this.deps.executable}" ${LOGIN_ARGUMENT}`,
       'Terminal=false',
       'X-GNOME-Autostart-enabled=true',
       '',

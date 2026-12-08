@@ -50,14 +50,19 @@ export class Bootstrap {
 
   /**
    * Picks the port, shows the window, whose screens follow the startup, asks for the projects folder when there is none,
-   * and starts the server.
+   * and starts the server. Opened at sign-in, the app starts in the tray: the window opens only for a question or an
+   * error of the startup, or when the person opens it.
    */
-  async run(): Promise<void> {
+  async run(options: { inTray?: boolean } = {}): Promise<void> {
     await this.guard(async () => {
       this.deps.mainWindow.setFolder(this.deps.preferences.get().projectsFolder);
       await this.usePort(await this.deps.ports.pick());
-      await this.deps.mainWindow.show();
-      this.deps.log('Window loaded');
+      if (options.inTray) {
+        this.deps.log('Opened at login, in the tray');
+      } else {
+        await this.deps.mainWindow.show();
+        this.deps.log('Window loaded');
+      }
       await this.resolveProjectsFolder();
       await this.deps.startup.show({ kind: 'starting' });
       this.deps.log('Starting the server');

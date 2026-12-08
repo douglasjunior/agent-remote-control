@@ -57,6 +57,8 @@ export interface IAppWindow {
   url(): string;
   /** Sends a message to the preload script of the page. */
   send(channel: string, payload: unknown): void;
+  /** The window is about to close; its page is still there. */
+  onClose(listener: () => void): void;
   onClosed(listener: () => void): void;
 }
 
@@ -73,9 +75,13 @@ export type MainWindowOptions = {
   platform: string;
 };
 
-/** The window of the renderer. Closing it leaves the server running; showing it again makes a new one. */
+/**
+ * The window of the renderer. Closing it leaves the server running; showing it again makes a new one, on the page the
+ * closed one showed.
+ */
 export class MainWindow {
   private window?: IAppWindow;
+  private lastPath?: string;
   private loading: Promise<void> = Promise.resolve();
   private folder?: string;
   private pageTitle = 'ARC';
@@ -103,7 +109,7 @@ export class MainWindow {
     window.show();
     window.focus();
     if (!existing) {
-      this.loading = window.loadURL(new URL(safePath ?? '/', this.options.appUrl).href);
+      this.loading = window.loadURL(new URL(safePath ?? this.lastPath ?? '/', this.options.appUrl).href);
     }
     await this.loading;
     if (existing && safePath !== undefined) {
@@ -164,6 +170,15 @@ export class MainWindow {
     }
   }
 
+  /** The path of an address of the app, without its query (a one-time action such as `?share=1`); undefined for any other address. */
+  private pageOf(url: string): string | undefined {
+    if (!URL.canParse(url) || originOf(url) !== originOf(this.options.appUrl)) {
+      return undefined;
+    }
+    const { pathname, hash } = new URL(url);
+    return isAppPath(pathname, this.options.appUrl) ? pathname + hash : undefined;
+  }
+
   private create(): IAppWindow {
     const window = this.createWindow();
     this.guard.attach(window.contents);
@@ -174,6 +189,9 @@ export class MainWindow {
       this.retitle(window);
     });
     this.retitle(window);
+    window.onClose(() => {
+      this.lastPath = this.pageOf(window.url());
+    });
     window.onClosed(() => {
       this.window = undefined;
       this.options.onClosed?.();

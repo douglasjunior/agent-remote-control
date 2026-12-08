@@ -1,8 +1,8 @@
 import type { DesktopStartupAction } from '@agent-remote-control/protocol/desktop-api';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { DesktopStartupScreen, type StartupScreenState } from './desktop-startup-screen.js';
+import { DesktopStartupScreen, SLOW_START_MS, type StartupScreenState } from './desktop-startup-screen.js';
 
 
 function show(state: StartupScreenState, connecting = false) {
@@ -17,6 +17,21 @@ describe('DesktopStartupScreen', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Starting ARC');
     expect(screen.getByRole('status')).toHaveTextContent('Starting the server…');
+  });
+
+  it('should say why the start takes long once it does', () => {
+    rs.useFakeTimers();
+    try {
+      show({ kind: 'starting' });
+      act(() => rs.advanceTimersByTime(SLOW_START_MS - 1));
+      expect(screen.queryByText(/can take a minute or two/)).not.toBeInTheDocument();
+
+      act(() => rs.advanceTimersByTime(1));
+
+      expect(screen.getByRole('status')).toHaveTextContent('The first start after installing or updating can take a minute or two while the system checks ARC\'s files.');
+    } finally {
+      rs.useRealTimers();
+    }
   });
 
   it('should say the page is connecting once the server runs', () => {

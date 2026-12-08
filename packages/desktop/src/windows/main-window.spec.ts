@@ -194,6 +194,39 @@ describe('MainWindow', () => {
     expect(closed).toEqual(['closed']);
   });
 
+  it('should open a new window on the page the closed one showed, without its query', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = `app://arc/c/42?share=1#end`;
+
+    windows[0].close();
+    await mainWindow.show();
+
+    expect(windows[1].loaded).toEqual([`app://arc/c/42#end`]);
+  });
+
+  it('should open a new window on the path it is given rather than the last page', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = `app://arc/c/42`;
+
+    windows[0].close();
+    await mainWindow.show('/c/7');
+
+    expect(windows[1].loaded).toEqual([`app://arc/c/7`]);
+  });
+
+  it.each(['https://example.com/c/42', 'not an address', ''])('should open the home page after a window that showed %j', async (url) => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = url;
+
+    windows[0].close();
+    await mainWindow.show();
+
+    expect(windows[1].loaded).toEqual([`app://arc/`]);
+  });
+
   it('should keep the window on the renderer origin and send other addresses to the browser', async () => {
     const { mainWindow, windows, opened } = create();
     await mainWindow.show();

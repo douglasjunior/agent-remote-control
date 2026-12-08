@@ -7,6 +7,8 @@ export class FakeAppUpdate implements IAppUpdatePort {
   checkError?: Error;
   downloadError?: Error;
   installError?: Error;
+  /** The version a check finds: `available` is emitted before `check()` resolves, as electron-updater does. */
+  found?: string;
   private listeners: ((event: AppUpdateEvent) => void)[] = [];
 
   constructor(readonly delivery: AppUpdateDelivery = 'download') {}
@@ -23,6 +25,9 @@ export class FakeAppUpdate implements IAppUpdatePort {
     this.calls.push('check');
     if (this.checkError) {
       throw this.checkError;
+    }
+    if (this.found) {
+      this.emit({ kind: 'available', version: this.found });
     }
   }
 

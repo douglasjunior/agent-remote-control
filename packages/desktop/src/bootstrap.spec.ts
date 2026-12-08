@@ -170,6 +170,17 @@ describe('Bootstrap startup', () => {
     expect(calls).toEqual(['start']);
   });
 
+  it('should start in the tray without the window when opened at sign-in', async () => {
+    const { bootstrap, fileSystem, calls, shown, logged } = create({ projectsFolder: '/projects' });
+    fileSystem.directories.add('/projects');
+
+    await bootstrap.run({ inTray: true });
+
+    expect(shown).toEqual([]);
+    expect(calls).toEqual(['start']);
+    expect(logged).toEqual(['Opened at login, in the tray', 'Starting the server']);
+  });
+
   it('should load the page again when a later start picks another port, for the policy that names the port, and not when the port is the same', async () => {
     const { bootstrap, emit, fileSystem, reloads, portsAre } = create({ projectsFolder: '/projects' });
     fileSystem.directories.add('/projects');
