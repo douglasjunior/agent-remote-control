@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,8 +10,6 @@ import { AppController } from '../../app.controller.js';
 
 import { WebAppModule } from './web-app.module.js';
 
-
-const THEME = 'document.documentElement.classList.add("dark");';
 
 @Module({ imports: [WebAppModule], controllers: [AppController] })
 class TestAppModule {}
@@ -29,7 +26,7 @@ describe('WebAppModule', () => {
 
   beforeEach(() => {
     webDir = mkdtempSync(join(tmpdir(), 'p2p-web-'));
-    writeFileSync(join(webDir, 'index.html'), `<html>arc<script>${THEME}</script><script type="module" src="/assets/app.js"></script></html>`);
+    writeFileSync(join(webDir, 'index.html'), '<html>arc<script src="/theme-init.js"></script><script type="module" src="/assets/app.js"></script></html>');
     mkdirSync(join(webDir, 'assets'));
     writeFileSync(join(webDir, 'assets', 'app.js'), 'export {};');
   });
@@ -56,14 +53,13 @@ describe('WebAppModule', () => {
     expect((await request(server).get('/')).status).toBe(404);
   });
 
-  it('should send the security headers, allowing only the inline scripts of the index page', async () => {
+  it('should send the security headers, allowing only the scripts of its own origin', async () => {
     rs.stubEnv('P2P_WEB_DIR', webDir);
     const server = await startApp();
     const page = await request(server).get('/i/0123456789abcdef0123');
     const asset = await request(server).get('/assets/app.js');
-    const hash = createHash('sha256').update(THEME).digest('base64');
 
-    expect(page.headers['content-security-policy']).toContain(`script-src 'self' 'sha256-${hash}'`);
+    expect(page.headers['content-security-policy']).toContain('script-src \'self\';');
     expect(page.headers['content-security-policy']).toContain('frame-ancestors \'none\'');
     expect(page.headers['content-security-policy']).toContain('manifest-src \'self\'');
     expect(page.headers['content-security-policy']).toContain('worker-src \'self\'');

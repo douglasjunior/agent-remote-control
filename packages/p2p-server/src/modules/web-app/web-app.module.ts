@@ -3,9 +3,7 @@ import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common
 import { ServeStaticModule } from '@nestjs/serve-static';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 
 import { previewOrigin } from './preview-config.js';
 
@@ -20,17 +18,6 @@ const PERMISSIONS_POLICY = 'camera=(), geolocation=(), microphone=(self), paymen
 function webDirectory(): string | undefined {
   const directory = process.env.P2P_WEB_DIR?.trim();
   return directory ? resolve(directory) : undefined;
-}
-
-/** CSP hashes of the inline scripts of the served `index.html`, such as the one that applies the theme before paint. */
-function inlineScriptHashes(directory: string | undefined): string[] {
-  const index = directory && join(directory, 'index.html');
-  if (!index || !existsSync(index)) {
-    return [];
-  }
-  const html = readFileSync(index, 'utf8');
-  return Array.from(html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi), ([, body]) =>
-    `'sha256-${createHash('sha256').update(body).digest('base64')}'`);
 }
 
 /**
@@ -75,7 +62,7 @@ export class WebAppModule implements NestModule {
         useDefaults: false,
         directives: {
           defaultSrc: ['\'self\''],
-          scriptSrc: ['\'self\'', ...inlineScriptHashes(webDirectory())],
+          scriptSrc: ['\'self\''],
           styleSrc: ['\'self\'', '\'unsafe-inline\''],
           imgSrc: ['\'self\'', 'data:', 'blob:'],
           mediaSrc: ['\'self\'', 'blob:'],

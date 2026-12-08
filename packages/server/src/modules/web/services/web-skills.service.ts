@@ -1,3 +1,4 @@
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import type { SkillDetail, SkillSummary } from '@agent-remote-control/protocol/skill';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -26,9 +27,9 @@ export class WebSkillsService {
   }
 
   /** Deletes a user skill and tells every connection; the result is for the requester. */
-  async delete(name: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  async delete(name: string): Promise<{ ok: true } | Refused> {
     if (!await this.skills.deleteUserSkill(name)) {
-      return { ok: false, error: `No custom skill is named "${name}".` };
+      return { ok: false, ...failureOf('skill.notCustom', { name }) };
     }
     this.logger.log(`[Skill Deleted] ${name}`);
     this.registry.broadcast({ type: 'skill.deleted', name });

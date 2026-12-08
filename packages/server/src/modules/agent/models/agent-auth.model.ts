@@ -1,3 +1,6 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+
+
 export type AgentAuthStatus = 'authenticated' | 'unauthenticated' | 'unknown';
 
 export type AgentAuthInfo = {
@@ -16,7 +19,7 @@ export type AgentLoginEvent =
   | { readonly kind: 'url'; readonly url: string; readonly code?: string }
   | { readonly kind: 'prompt'; readonly hint: string }
   | { readonly kind: 'completed' }
-  | { readonly kind: 'failed'; readonly reason: string }
+  | ({ readonly kind: 'failed'; readonly reason: string } & CodedFields)
   | { readonly kind: 'cancelled' };
 
 export type AgentLoginListener = (event: AgentLoginEvent) => void;

@@ -17,7 +17,7 @@ const MAX_PAYLOAD_BYTES = 256 * 1024;
 class WsClientConnection implements IClientConnection {
   readonly id = randomUUID();
 
-  constructor(private readonly socket: WebSocket) {}
+  constructor(private readonly socket: WebSocket, readonly crossOrigin: string | undefined, readonly fromNetwork: boolean) {}
 
   send(event: ServerEvent): void {
     if (this.socket.readyState === WebSocket.OPEN) {
@@ -79,18 +79,23 @@ export class WsClientTransportAdapter implements IClientTransportPort, OnModuleI
       return;
     }
     const { origin, host } = request.headers;
-    if (!this.isOriginAllowed(origin, host)) {
+    const sameOrigin = this.isSameOrigin(origin, host);
+    if (!sameOrigin && !(origin && this.allowedOrigins().has(origin))) {
       this.logger.warn(`ws_origin_rejected: origin=${origin ?? '(none)'}`);
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
     }
     this.server.handleUpgrade(request, socket, head, (webSocket) => {
-      const connection = new WsClientConnection(webSocket);
+      const connection = new WsClientConnection(webSocket, sameOrigin ? undefined : origin, !this.isLoopback(request.socket.remoteAddress));
       for (const listener of this.listeners) {
         listener(connection);
       }
     });
+  }
+
+  private isLoopback(address: string | undefined): boolean {
+    return address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
   }
 
   /** Read on every upgrade, so a changed `WEB_ALLOWED_ORIGINS` applies to the next connection. */
@@ -103,15 +108,12 @@ export class WsClientTransportAdapter implements IClientTransportPort, OnModuleI
   }
 
   /** An absent or malformed `Origin` is rejected: browsers always send it on a WebSocket upgrade. */
-  private isOriginAllowed(origin: string | undefined, host: string | undefined): boolean {
-    if (!origin) {
+  private isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
+    if (!origin || host === undefined) {
       return false;
     }
-    if (this.allowedOrigins().has(origin)) {
-      return true;
-    }
     try {
-      return host !== undefined && new URL(origin).host === host;
+      return new URL(origin).host === host;
     } catch {
       return false;
     }

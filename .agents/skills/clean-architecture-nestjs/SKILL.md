@@ -220,6 +220,14 @@ export class AgentModule {}
 3. **No barrel exports**: Do not create `index.ts` files. Always import from the
    original file. A package exposes files to other packages through subpath exports in
    its `package.json`, never through an `index.ts`.
+   `pnpm lint` enforces these boundaries (`import/no-restricted-paths` in `eslint.config.js`): a use case never imports
+   an `adapters/` folder, a module never imports another module's `adapters/` (it depends on that module's port, and
+   only the owning `*.module.ts` binds the adapter; a module that must share an adapter's instance exports a port
+   symbol bound with `useExisting`, as `RemoteModule` does with `IRemoteClientTransportPort`), `ports/` and `models/`
+   never import `adapters/`, `use-cases/`, `handlers/` or `services/`, and production code never imports `testing/`
+   folders, `test/` folders or specs. A package
+   never imports across the client/server line (`web-app`, `web` and `desktop` never import `server`; `server` never
+   imports them; `protocol` imports no other package), and `index.ts` files fail the lint.
 4. **One use case per file**: Each Use Case class lives in its own `*.use-case.ts` file,
    with its corresponding test `*.use-case.spec.ts`.
 5. **Mandatory lint and test validation**: Every code change requires running

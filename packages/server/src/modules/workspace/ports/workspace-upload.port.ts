@@ -11,6 +11,8 @@ export interface IWorkspaceUploadPort {
   begin(directory: string, name: string): Promise<UploadWriter>;
   /** The size in bytes of the file at `relativePath`, or `null` when it is not an existing file inside the workspace base directory. */
   fileSize(relativePath: string): Promise<number | null>;
+  /** Deletes `directory`, relative to the workspace base directory, with everything in it; a missing one is not an error. */
+  removeDirectory(directory: string): Promise<void>;
 }
 
 export const IWorkspaceUploadPort = Symbol('IWorkspaceUploadPort');

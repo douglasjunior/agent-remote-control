@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AgentModule } from '../agent/agent.module.js';
 import { AgentDefinitionsModule } from '../agent-definitions/agent-definitions.module.js';
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { LoggingModule } from '../logging/logging.module.js';
 import { PathsModule } from '../paths/paths.module.js';
@@ -26,6 +27,7 @@ import { IOpenWorkStorePort } from './ports/open-work-store.port.js';
 import { IPreferencesStorePort } from './ports/preferences-store.port.js';
 import { ISessionStorePort } from './ports/session-store.port.js';
 import { ISquadStorePort } from './ports/squad-store.port.js';
+import { ITurnActivityPort } from './ports/turn-activity.port.js';
 import { ITurnRetryPort } from './ports/turn-retry.port.js';
 import { IUserQuestionPort } from './ports/user-question.port.js';
 import { AgentCapabilitiesService } from './services/agent-capabilities.service.js';
@@ -88,6 +90,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     AgentModule,
     AgentDefinitionsModule,
     ArtifactsModule,
+    ChildProcessesModule,
     DatabaseModule,
     LoggingModule,
     PathsModule,
@@ -170,6 +173,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     { provide: IUserQuestionPort, useClass: UserQuestionService },
     { provide: ITurnRetryPort, useExisting: TurnRetryService },
     { provide: IAgentToolsPort, useClass: AgentToolsService },
+    { provide: ITurnActivityPort, useExisting: ConversationRuntimeService },
   ],
   exports: [
     IAgentTurnPort,
@@ -177,6 +181,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     IAgentConfigurationPort,
     IUserQuestionPort,
     ITurnRetryPort,
+    ITurnActivityPort,
   ],
 })
 export class OrchestratorModule {}

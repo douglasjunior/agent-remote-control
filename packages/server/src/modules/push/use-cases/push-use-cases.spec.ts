@@ -49,7 +49,7 @@ describe('push use cases', () => {
     it('should refuse the subscription while push is off', async () => {
       settings.set('PUSH_ENABLED', false);
 
-      await expect(new RegisterPushSubscriptionUseCase(store, settings).execute(phone)).resolves.toEqual({
+      await expect(new RegisterPushSubscriptionUseCase(store, settings).execute(phone)).resolves.toMatchObject({
         ok: false,
         error: 'Push notifications are turned off on this host',
       });

@@ -31,7 +31,7 @@ describe('CancelAgentTurnUseCase', () => {
   beforeEach(() => {
     agentPort = new StubAgentPort();
     const factory = new StubAgentPortFactory(() => agentPort);
-    runtime = new ConversationRuntimeService(factory, new AgentToolSessionsService(new AgentToolsConfigService()), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
+    runtime = new ConversationRuntimeService(factory, new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     questionQueue = new UserQuestionQueueService(new QuestionTimeoutConfigService(new StubRuntimeSettings(() => ({ QUESTION_TIMEOUT_MS: 0 }))));
     turnRetry = new TurnRetryService();
     shellRunning = false;

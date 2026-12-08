@@ -36,13 +36,13 @@ describe('RestDiscordConnectionTesterAdapter', () => {
   it('should say the token is refused when Discord answers 401', async () => {
     get.mockRejectedValueOnce(refusal(401));
 
-    await expect(tester.test('token')).resolves.toEqual({ ok: false, error: 'Discord refused the token: it is not a bot token, or it was reset.' });
+    await expect(tester.test('token')).resolves.toMatchObject({ ok: false, error: 'Discord refused the token: it is not a bot token, or it was reset.' });
   });
 
   it.each([403, 404])('should say the bot is not in the server when Discord answers %d', async (status) => {
     get.mockResolvedValueOnce({ id: '1', username: 'arc-bot' }).mockRejectedValueOnce(refusal(status));
 
-    await expect(tester.test('token', '123')).resolves.toEqual({ ok: false, error: 'arc-bot is not in the server 123, or the server ID is wrong.' });
+    await expect(tester.test('token', '123')).resolves.toMatchObject({ ok: false, error: 'arc-bot is not in the server 123, or the server ID is wrong.' });
   });
 
   it.each([
@@ -52,6 +52,6 @@ describe('RestDiscordConnectionTesterAdapter', () => {
   ])('should report any other failure as it came', async (failure, message) => {
     get.mockRejectedValueOnce(failure);
 
-    await expect(tester.test('token')).resolves.toEqual({ ok: false, error: `Discord could not be reached: ${message}` });
+    await expect(tester.test('token')).resolves.toMatchObject({ ok: false, error: `Discord could not be reached: ${message}` });
   });
 });

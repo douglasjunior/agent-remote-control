@@ -8,8 +8,7 @@ import type { DataSource } from 'typeorm';
 import { LegacyJsonFilesService } from '../../database/services/legacy-json-files.service.js';
 import { createInMemoryDataSource } from '../../database/testing/in-memory-data-source.js';
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
-import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { createNodeFileLock, createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 
 import { JsonConversationsImporterAdapter } from './json-conversations-importer.adapter.js';
 import { SqliteConversationStoreAdapter } from './sqlite-conversation-store.adapter.js';
@@ -35,11 +34,20 @@ describe('JsonConversationsImporterAdapter', () => {
     return legacy;
   };
   const store = () => new SqliteConversationStoreAdapter(dataSource);
+  /** The list the web shows once every imported conversation has a message. */
+  const listed = async () => {
+    const imported = store();
+    const rows: { id: string }[] = await dataSource.query('SELECT "id" FROM "conversation"');
+    for (const { id } of rows) {
+      await imported.upsertEntry(id, { id: 'm', at: '2026-01-01T00:00:00.000Z', type: 'user_message', text: 'hi' });
+    }
+    return imported.list();
+  };
 
   beforeEach(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'conversations-importer-'));
     dataSource = await createInMemoryDataSource();
-    const lock = new NodeFileLockAdapter();
+    const lock = createNodeFileLock();
     importer = new JsonConversationsImporterAdapter(new LegacyJsonFilesService(dataDirectoryAt(dataDir), lock, createNodeLockedFiles(lock)));
   });
 
@@ -57,7 +65,7 @@ describe('JsonConversationsImporterAdapter', () => {
     expect(importer.name).toBe('web-conversations');
     expect(legacy.counts).toEqual({ conversations: 2 });
     expect(legacy.files).toEqual([join('web', 'conversations.json')]);
-    expect(await store().list()).toEqual([
+    expect(await listed()).toEqual([
       summary(second, { updatedAt: '2026-01-04T00:00:00.000Z' }),
       summary(first, { archivedAt: '2026-01-03T00:00:00.000Z' }),
     ]);
@@ -69,14 +77,14 @@ describe('JsonConversationsImporterAdapter', () => {
     const legacy = await importAll();
 
     expect(legacy.counts).toEqual({ conversations: 1 });
-    expect(await store().list()).toEqual([summary(first, { title: 'Latest' })]);
+    expect(await listed()).toEqual([summary(first, { title: 'Latest' })]);
   });
 
   it('should import nothing when there are no files', async () => {
     const legacy = await importAll();
 
     expect(legacy).toMatchObject({ files: [], counts: { conversations: 0 } });
-    expect(await store().list()).toEqual([]);
+    expect(await listed()).toEqual([]);
   });
 
   it('should skip ids that are not file names', async () => {
@@ -104,6 +112,6 @@ describe('JsonConversationsImporterAdapter', () => {
 
     await importAll();
 
-    expect(await store().list()).toHaveLength(1_234);
+    expect(await listed()).toHaveLength(1_234);
   });
 });

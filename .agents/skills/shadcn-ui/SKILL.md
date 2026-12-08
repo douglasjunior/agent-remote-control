@@ -1,7 +1,7 @@
 ---
 name: shadcn-ui
 description: >
-  How to use the shadcn CLI in packages/web: searching and installing components, the preset
+  How to use the shadcn CLI in packages/web-app: searching and installing components, the preset
   and style in components.json, the vendored components/ui folder, and the rule to look for a
   shadcn component before writing one. Covers keeping relative imports instead of the @/* alias
   after every CLI run. Use when adding, updating or searching UI components, buttons, dialogs,
@@ -23,7 +23,7 @@ has no suitable one, and then compose it from shadcn primitives (`Button`, `Card
 dropdown, tooltip, skeleton, ...).
 
 ```bash
-cd packages/web
+cd packages/web-app
 npx shadcn@latest search @shadcn -q button   # search the registry (the @shadcn namespace is required)
 npx shadcn@latest view card             # show a component's source and dependencies before installing
 ```
@@ -51,7 +51,7 @@ while it is enabled. Buttons with visible text do not need one.
 ## Installing and updating components
 
 ```bash
-cd packages/web
+cd packages/web-app
 pnpm ui:add <component> [<component> ...]     # = npx shadcn add; add --overwrite to update one
 pnpm ui:relativize                             # mandatory right after every CLI run
 pnpm lint:fix                                  # from the repository root: formats the generated code
@@ -80,7 +80,7 @@ because the generated file reads it from `next-themes`, which the app does not u
 `ui/combobox.tsx` renders the chip remove button as an `IconButton` named by the `removeLabel` prop of `ComboboxChip`, so the icon-only button has a name and a tooltip. Re-apply that after `--overwrite` of `combobox`.
 
 An `@/` import left in `src/` is a defect: it type-checks through `paths` but breaks the convention.
-Check with `grep -rn "from [\"']@/" packages/web/src`.
+Check with `grep -rn "from [\"']@/" packages/web-app/src`.
 
 ## Checklist for a new UI piece
 

@@ -13,6 +13,6 @@ export class ArchiveConversationUseCase {
   ) {}
 
   async execute(conversationId: string, archived: boolean): Promise<void> {
-    this.events.publishConversation(await this.store.archive(conversationId, archived));
+    await this.events.publishConversation(await this.store.archive(conversationId, archived));
   }
 }

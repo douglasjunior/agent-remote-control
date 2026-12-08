@@ -1,13 +1,17 @@
+import { CodedError, messageOf, reasonOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { delimiter } from 'node:path';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import {
   AGENT_AUTH_PROVIDERS,
   type AgentAuthProvider,
   type AgentStatusParse,
 } from '../constants/agent-auth-providers.constant.js';
+import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import type {
   AgentAuthInfo,
   AgentAuthStatus,
@@ -18,10 +22,7 @@ import type {
 import { IAgentAuthPort } from '../ports/agent-auth.port.js';
 import { IAgentPortFactory } from '../ports/agent-port-factory.port.js';
 import { AgentAuthRequiredError, type IAgentPort } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 import { AgentAuthConfigService } from '../services/agent-auth-config.service.js';
-import { buildAgentProcessEnv } from '../utils/agent-env.util.js';
 import { LoginOutputParser } from '../utils/login-output-parser.util.js';
 
 
@@ -126,7 +127,7 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
 
   startLogin(agentId: string, listener: AgentLoginListener): AgentLoginSubscription {
     if (!this.isEnabled()) {
-      throw new Error('Agent authentication is disabled.');
+      throw new CodedError(messageOf('agentAuth.disabled'));
     }
     const existing = this.logins.get(agentId);
     if (existing) {
@@ -134,11 +135,11 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
     }
     const provider = this.findProvider(agentId);
     if (!provider) {
-      throw new Error(`Agent "${agentId}" has no CLI login.`);
+      throw new CodedError(messageOf('agentAuth.noLogin', { agentId }));
     }
     const binary = provider.login.binaries.find(candidate => this.fileSystem.isInPath(candidate));
     if (!binary) {
-      throw new Error(`The ${agentId} CLI was not found in PATH.`);
+      throw new CodedError(messageOf('agentAuth.cliNotFound', { agentId }));
     }
 
     const login: ActiveLogin = {
@@ -218,7 +219,7 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
         outcome = await this.waitForExit(agentId, login, child);
       }
     } catch (error) {
-      outcome = { kind: 'failed', reason: `Could not start the ${agentId} login.` };
+      outcome = { kind: 'failed', ...reasonOf('agentAuth.loginNotStarted', { agentId }) };
       this.logger.warn(`login_failed: agent=${agentId} reason=${String(error)}`);
     } finally {
       clearTimeout(timer);
@@ -235,14 +236,16 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
 
   private spawnLogin(binary: string, login: AgentAuthProvider['login'], openers: string): ChildProcess {
     const cwd = tmpdir();
-    const env = buildAgentProcessEnv(cwd);
-    env.PATH = [openers, env.PATH].filter(Boolean).join(delimiter);
-    env.BROWSER = this.fileSystem.joinPath(openers, 'xdg-open');
-    env.NO_OPEN_BROWSER = '1';
+    const env = {
+      // eslint-disable-next-line no-restricted-properties -- the PATH the CLI runs with, not a setting
+      PATH: [openers, process.env.PATH].filter(Boolean).join(delimiter),
+      BROWSER: this.fileSystem.joinPath(openers, 'xdg-open'),
+      NO_OPEN_BROWSER: '1',
+    };
     const [command, args] = login.terminal && this.fileSystem.isInPath(TERMINAL_WRAPPER)
       ? this.inTerminal(binary, login.args)
       : [binary, login.args];
-    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
+    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS });
   }
 
   /**
@@ -284,7 +287,7 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
       child.stderr?.on('data', onOutput);
       child.once('error', (error) => {
         this.logger.warn(`login_spawn_error: agent=${agentId} reason=${error.message}`);
-        resolve({ kind: 'failed', reason: `Could not start the ${agentId} CLI.` });
+        resolve({ kind: 'failed', ...reasonOf('agentAuth.cliNotStarted', { agentId }) });
       });
       child.once('close', (code) => {
         void this.settle(agentId, login, code).then(resolve);
@@ -305,15 +308,15 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
       return { kind: 'cancelled' };
     }
     if (login.timedOut) {
-      return { kind: 'failed', reason: 'The login timed out.' };
+      return { kind: 'failed', ...reasonOf('agentAuth.timedOut') };
     }
     if (code !== 0) {
       const message = login.parser.lastMessage()?.slice(0, MAX_REASON_CHARS);
-      return { kind: 'failed', reason: message ?? `The login exited with code ${String(code)}.` };
+      return { kind: 'failed', ...(message === undefined ? reasonOf('agentAuth.exited', { code: String(code) }) : { reason: message }) };
     }
     const info = await this.getStatus(agentId);
     return info?.status === 'unauthenticated'
-      ? { kind: 'failed', reason: 'The login finished but the CLI still reports no login.' }
+      ? { kind: 'failed', ...reasonOf('agentAuth.stillLoggedOut') }
       : { kind: 'completed' };
   }
 

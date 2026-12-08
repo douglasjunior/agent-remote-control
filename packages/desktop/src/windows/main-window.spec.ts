@@ -1,0 +1,273 @@
+import { mainWindowOptions, MainWindow } from './main-window.js';
+import { FakeAppWindow } from './testing/fake-app-window.js';
+
+
+function create(appUrl = 'app://arc', loadGate?: Promise<void>, platform = 'darwin') {
+  const windows: FakeAppWindow[] = [];
+  const opened: string[] = [];
+  const closed: string[] = [];
+  const mainWindow = new MainWindow(() => {
+    const window = new FakeAppWindow(loadGate);
+    windows.push(window);
+    return window;
+  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', share: { channel: 'share', path: '/?share=1' }, home: '/Users/ana', platform, onClosed: () => closed.push('closed') });
+  return { mainWindow, windows, opened, closed };
+}
+
+describe('MainWindow', () => {
+  it('should run the page isolated and sandboxed, with the preload script as its only bridge', () => {
+    expect(mainWindowOptions('/app/preload.cjs', false).webPreferences).toEqual({
+      preload: '/app/preload.cjs',
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    });
+  });
+
+  it('should paint the window in the color of the theme before the page loads', () => {
+    expect(mainWindowOptions('/app/preload.cjs', false).backgroundColor).toBe('#ffffff');
+    expect(mainWindowOptions('/app/preload.cjs', true).backgroundColor).toBe('#0c0e0f');
+  });
+
+  describe('title', () => {
+    it('should add the projects folder to the title of the page, from the home folder, and follow the page', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder('/Users/ana/ARC Projects');
+      await mainWindow.show();
+
+      expect(windows[0].titles).toEqual(['ARC — ~/ARC Projects']);
+      expect(windows[0].represented).toEqual(['/Users/ana/ARC Projects']);
+      expect(windows[0].retitle('Agent Remote Control')).toBe(true);
+
+      expect(windows[0].titles.at(-1)).toBe('Agent Remote Control — ~/ARC Projects');
+    });
+
+    it('should change the title of the open window when the folder changes', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder('/Users/ana/A');
+      await mainWindow.show();
+
+      mainWindow.setFolder('/mnt/drive/B');
+
+      expect(windows[0].titles.at(-1)).toBe('ARC — /mnt/drive/B');
+      expect(windows[0].represented.at(-1)).toBe('/mnt/drive/B');
+    });
+
+    it('should keep the plain title while there is no folder, and set a folder before any window exists', async () => {
+      const { mainWindow, windows } = create();
+      mainWindow.setFolder(undefined);
+      await mainWindow.show();
+
+      expect(windows[0].titles).toEqual(['ARC']);
+      expect(windows[0].represented).toEqual([]);
+    });
+
+    it('should set the proxy icon of the title on macOS only', async () => {
+      const { mainWindow, windows } = create('app://arc', undefined, 'linux');
+      mainWindow.setFolder('/home/ana/p');
+      await mainWindow.show();
+
+      expect(windows[0].represented).toEqual([]);
+    });
+  });
+
+  it('should load the renderer and show the window', async () => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.show();
+
+    expect(windows[0].loaded).toEqual(['app://arc/']);
+    expect(windows[0].actions).toEqual(['show', 'focus']);
+  });
+
+  it('should load the open page again, and do nothing without a window', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.reload();
+    await mainWindow.show('/?share=1');
+
+    await mainWindow.reload();
+
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1', 'app://arc/?share=1']);
+  });
+
+  it('should load a path of the app, such as the share dialog', async () => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.show('/?share=1');
+
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
+  });
+
+  it('should open the share dialog over the home page of a new window', async () => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.share();
+
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
+    expect(windows[0].sent).toEqual([]);
+  });
+
+  it('should ask the open page to show the share dialog over what it shows, once it loaded', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show('/c/1');
+
+    await mainWindow.share();
+
+    expect(windows[0].loaded).toEqual(['app://arc/c/1']);
+    expect(windows[0].actions).toEqual(['show', 'focus', 'show', 'focus']);
+    expect(windows[0].sent).toEqual([{ channel: 'share', payload: null }]);
+  });
+
+  it.each(['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'c/1', '', '/\t/evil.example', '/\n/evil.example', '/\r\\evil.example', '/a\u0000b'])('should open the root instead of the path %j', async (path) => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.show(path);
+
+    expect(windows[0].loaded).toEqual(['app://arc/']);
+  });
+
+  it('should not ask an open window to move to a path outside the app', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+
+    await mainWindow.show('//evil.example/x');
+
+    expect(windows[0].sent).toEqual([]);
+  });
+
+  it('should tell whether a web contents is the page of its window', async () => {
+    const { mainWindow, windows } = create();
+    expect(mainWindow.owns(11)).toBe(false);
+
+    await mainWindow.show();
+
+    expect(mainWindow.owns(windows[0].contentsId)).toBe(true);
+    expect(mainWindow.owns(12)).toBe(false);
+  });
+
+  it('should load the development server while developing', async () => {
+    const { mainWindow, windows } = create('http://localhost:5174');
+
+    await mainWindow.show('/c/1');
+
+    expect(windows[0].loaded).toEqual(['http://localhost:5174/c/1']);
+  });
+
+  it('should reuse the open window, restore it when minimized and ask the renderer to move to the path', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].minimized = true;
+
+    await mainWindow.show('/c/1');
+    await mainWindow.show();
+
+    expect(windows).toHaveLength(1);
+    expect(windows[0].loaded).toHaveLength(1);
+    expect(windows[0].actions).toEqual(['show', 'focus', 'restore', 'show', 'focus', 'show', 'focus']);
+    expect(windows[0].sent).toEqual([{ channel: 'navigate', payload: '/c/1' }]);
+  });
+
+  it('should wait for the page to load before asking it to move', async () => {
+    let finish: () => void = () => undefined;
+    const { mainWindow, windows } = create('app://arc', new Promise<void>((resolve) => {
+      finish = resolve;
+    }));
+    const first = mainWindow.show();
+
+    const second = mainWindow.show('/c/2');
+    await Promise.resolve();
+    expect(windows[0].sent).toEqual([]);
+    finish();
+    await Promise.all([first, second]);
+
+    expect(windows[0].sent).toEqual([{ channel: 'navigate', payload: '/c/2' }]);
+  });
+
+  it('should make a new window after the last one closed, and tell it closed', async () => {
+    const { mainWindow, windows, closed } = create();
+    await mainWindow.show();
+
+    windows[0].close();
+    await mainWindow.show();
+
+    expect(windows).toHaveLength(2);
+    expect(closed).toEqual(['closed']);
+  });
+
+  it('should keep the window on the renderer origin and send other addresses to the browser', async () => {
+    const { mainWindow, windows, opened } = create();
+    await mainWindow.show();
+
+    windows[0].contents.navigate('app://arc/c/2');
+    windows[0].contents.navigate('https://example.com');
+    windows[0].open('https://claude.ai/login');
+
+    expect(windows[0].contents.preventedNavigations).toEqual(['https://example.com']);
+    expect(opened).toEqual(['https://example.com', 'https://claude.ai/login']);
+  });
+
+  it('should send a message to the page only while there is a window', async () => {
+    const { mainWindow, windows } = create();
+    mainWindow.send('desktop:address', null);
+    await mainWindow.show();
+
+    mainWindow.send('desktop:address', { url: 'ws://127.0.0.1:1', token: 't' });
+
+    expect(windows[0].sent).toEqual([{ channel: 'desktop:address', payload: { url: 'ws://127.0.0.1:1', token: 't' } }]);
+  });
+});
+
+describe('MainWindow.showsConversation', () => {
+  const OPEN = 'app://arc/c/c%201';
+
+  async function shown(configure: (window: FakeAppWindow) => void) {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    configure(windows[0]);
+    return mainWindow;
+  }
+
+  it('should say no before a window exists', () => {
+    expect(create().mainWindow.showsConversation('c1')).toBe(false);
+  });
+
+  it('should say yes for the focused window on that conversation', async () => {
+    const mainWindow = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = OPEN;
+    });
+
+    expect(mainWindow.showsConversation('c 1')).toBe(true);
+    expect(mainWindow.showsConversation('c2')).toBe(false);
+  });
+
+  it('should say yes for a sub-path of the conversation and no for a longer id', async () => {
+    const mainWindow = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = 'app://arc/c/c1/files';
+    });
+
+    expect(mainWindow.showsConversation('c1')).toBe(true);
+    expect(mainWindow.showsConversation('c')).toBe(false);
+  });
+
+  it('should say no when the window is not focused, is minimized or shows another page', async () => {
+    const unfocused = await shown((window) => {
+      window.currentUrl = OPEN;
+    });
+    const minimized = await shown((window) => {
+      window.focused = true;
+      window.minimized = true;
+      window.currentUrl = OPEN;
+    });
+    const home = await shown((window) => {
+      window.focused = true;
+    });
+    const blank = await shown((window) => {
+      window.focused = true;
+      window.currentUrl = 'not a url';
+    });
+
+    expect([unfocused, minimized, home, blank].map(mainWindow => mainWindow.showsConversation('c 1'))).toEqual([false, false, false, false]);
+  });
+});

@@ -1,5 +1,6 @@
 import type { ConversationState } from '@agent-remote-control/protocol/conversation';
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -150,16 +151,16 @@ export class WebConversationTurnsService {
 
   /** What was assumed on the user's behalf, then the round that follows. */
   private timedOutEntries({ asker, answered, timeoutMs, next }: QuestionTimedOut): ConversationEntry[] {
-    const project = asker.projectName ? ` (${asker.projectName})` : '';
+    const who = asker.projectName ? `${asker.roleName} (${asker.projectName})` : asker.roleName;
     const minutes = Math.max(1, Math.round(timeoutMs / 60_000));
     const assumed = answered.filter(({ optionNumber }) => optionNumber !== undefined).length;
     const outcome = assumed === 0
-      ? 'no answer assumed, the agent decides how to proceed'
+      ? messageOf('notice.noReplyDecides')
       : assumed === answered.length
-        ? `assumed the recommended answer${assumed > 1 ? 's' : ''}`
-        : `assumed the recommended answer for ${assumed} of ${answered.length} questions, the agent decides the rest`;
+        ? messageOf(assumed > 1 ? 'notice.noReplyAssumedAll' : 'notice.noReplyAssumedOne')
+        : messageOf('notice.noReplyAssumedSome', { assumed, total: answered.length });
     return [
-      this.entries.notice('warning', `No reply in ${minutes} min, ${asker.roleName}${project}: ${outcome}.`),
+      this.entries.notice('warning', messageOf('notice.noReply', { minutes, who, detail: outcome.text, detailCode: outcome.code, ...outcome.params })),
       ...(next ?? []).map(prompt => this.entries.question(prompt)),
     ];
   }

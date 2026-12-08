@@ -1,1 +1,0 @@
-{"name":"spike-ios-safari","private":true,"type":"module","dependencies":{"node-datachannel":"0.33.6","ws":"^8.18.0","web-push":"^4.0.0"},"devDependencies":{"vite":"^5.4.0","@vitejs/plugin-react":"^4.3.0","react":"^18.3.1","react-dom":"^18.3.1"}}

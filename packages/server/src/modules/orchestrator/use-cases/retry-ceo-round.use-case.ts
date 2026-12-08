@@ -1,3 +1,5 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { codedFieldsOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { RetryBudget } from '../models/retry-budget.model.js';
@@ -6,6 +8,7 @@ import type { RetryMessage, RetryNote } from '../models/turn-retry.model.js';
 import { IAgentRegistryPort } from '../ports/agent-registry.port.js';
 import { TurnRetryConfigService } from '../services/turn-retry-config.service.js';
 import { TurnRetryService } from '../services/turn-retry.service.js';
+import { isPermanentFailure } from '../utils/permanent-failure.util.js';
 import { isPromptCancellation } from '../utils/prompt-cancellation.util.js';
 
 
@@ -29,7 +32,7 @@ export class RetryCeoRoundUseCase {
 
   /**
    * `run` sends the prompt, with the note of the failure it follows on a retry. A thrown error is retried; a
-   * cancellation never is.
+   * cancellation never is, nor a failure that declares itself permanent (the agent CLI is missing or needs a login).
    */
   async execute<T>(
     request: TurnRequest,
@@ -42,10 +45,10 @@ export class RetryCeoRoundUseCase {
       try {
         return await run(retry);
       } catch (error) {
-        if (isPromptCancellation(error)) {
+        if (isPromptCancellation(error) || isPermanentFailure(error)) {
           throw error;
         }
-        retry = await this.pause(request, error instanceof Error ? error.message : String(error), budget, prepareMessage);
+        retry = await this.pause(request, error instanceof Error ? error.message : String(error), budget, prepareMessage, codedFieldsOf(error));
         if (!retry) {
           throw error;
         }
@@ -63,6 +66,7 @@ export class RetryCeoRoundUseCase {
     errorMessage: string,
     budget: RetryBudget,
     prepareMessage: PrepareRetryMessage,
+    coded: CodedFields = {},
   ): Promise<RetryNote | undefined> {
     const next = budget.next(this.retryConfig.getPolicy());
     if (!next) {
@@ -74,7 +78,7 @@ export class RetryCeoRoundUseCase {
     request.onDraft?.('');
     const decision = await this.turnRetry.wait(
       request.conversationId,
-      { roleName, errorMessage, attempt: next.attempt },
+      { roleName, errorMessage, ...(coded.code && { errorCode: coded.code }), ...(coded.params && { errorParams: coded.params }), attempt: next.attempt },
       next.delayMs,
       {
         scheduled: prompt => request.onRetry?.({ kind: 'scheduled', prompt }),

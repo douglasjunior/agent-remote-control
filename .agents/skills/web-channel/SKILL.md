@@ -24,7 +24,7 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
 ## Transport port
 
 - `IClientTransportPort` (`onConnection`) and `IClientConnection` (`send`, `onMessage`, `onClose`,
-  `close`) hide the technology. `WebModule` binds the port to `CombinedClientTransportAdapter`, which hands the
+  `close`, and what the settings checks read: `crossOrigin`, `fromNetwork`, `viaRemote`) hide the technology. `WebModule` binds the port to `CombinedClientTransportAdapter`, which hands the
   connections of `WsClientTransportAdapter` (local) and of the remote module's WebRTC data channels alike, so every
   rule below applies to both.
 - `onMessage` delivers parsed JSON, or the raw value when the payload is not JSON (`parseJsonMessage`). The transport
@@ -40,7 +40,9 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   in the `WEB_ALLOWED_ORIGINS` setting (comma-separated, compared without a trailing slash, set only by its environment
   variable), read on every upgrade.
 - A missing or malformed `Origin` is rejected. Rejection answers `403` and destroys the socket.
-- When the web app reaches the server directly (no proxy), its origin goes in `WEB_ALLOWED_ORIGINS`.
+- When the web app reaches the server directly (no proxy), its origin goes in `WEB_ALLOWED_ORIGINS`. The desktop app's
+  renderer is one: the app passes `app://arc` (and the dev server's origin in development) through the variable. The
+  setting takes `scheme://host` origins of any scheme, and a change from a page whose origin is one of them must keep it.
 
 ## Access token and auth gate
 
@@ -49,13 +51,15 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   `randomBytes(24).toString('base64url')` and file mode `0o600` under the file's lock, so hosts that start together on
   one `DATA_DIR` share one token. `token()` returns it and throws before the module starts; `verify` compares with
   `timingSafeEqual` and returns false on a length mismatch.
-- The token is shown to the operator only by the startup banner (`startup-banner` module: `StartupBannerService`), never logged.
+- The token reaches the operator only through the terminal banner of the way in (`way-in` module: `WayInService`), the `ready` message to the app that supervises the server (`HostSupervisorService`), the links of remote access, and the LAN links of `lan.access`, answered only to a connection on the server's machine. It is never logged.
 - `WebConnectionHandler` waits at most 5 s for an `auth` command on each connection. A wrong token, any
   other first command or a timeout sends `auth.failed` and closes with code `4401`. Commands from a
   connection that has not authenticated are never routed.
 - A correct token sends `auth.ok`, then `upload.limits { maxBytes, maxAttachments }` (`WebUploadLimitsService`, from
   `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`, broadcast again whenever either changes), and registers the connection
-  in `WebConnectionRegistryService`, which removes it on close and offers `broadcast(event)`.
+  in `WebConnectionRegistryService`, which removes it on close and offers `broadcast(event)`. It also sends `speech.status`
+  (see the `speech-to-text` skill: the setup, the device, the CUDA offer and the platform), and `WebSpeechService`
+  broadcasts it again on each change of the speech setup.
 - Invalid commands from an authenticated connection answer an `error` event.
 - `ping` from an authenticated connection answers `pong`; the web app drops a connection that stops answering.
 
@@ -65,7 +69,22 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   channel owns its history through `IConversationStorePort`; Discord keeps its own.
 - `WebConnectionHandler` routes authenticated commands. `conversation.list`, `conversation.history` and
   `conversation.entries` answer the requester only; `conversation.create` answers the requester with `conversation.created` and
-  broadcasts `conversation.updated` to the other connections.
+  tells no one else.
+- A draft is a conversation flagged `draft` (the `conversation.draft` column): only `conversation.create { requestId, draft: true }`,
+  which the home screen sends for the attachments of a first message and for the conversation its first message creates (so a message held back and then abandoned leaves nothing listed), sets it. `IConversationStorePort.list` leaves a
+  flagged draft out and `WebConversationEventsService.publishConversation` (async, awaited by its callers) broadcasts
+  nothing for it, so every device shows the same list. A conversation made without the flag, as the "New conversation"
+  button does, is listed at once, with or without a message. `SendConversationMessageUseCase` clears the flag
+  (`clearDraft`, one atomic statement) once the conversation is configured and before it reads the uploads, so the first
+  message's `conversation.updated` makes the conversation appear everywhere; a conversation `clearDraft` no longer finds
+  gets an error notice.
+  `conversation.discard { conversationId }` (`DiscardDraftConversationUseCase.execute`, handled before the
+  unknown-conversation check, no event answers) deletes a draft only for the connection that created it
+  (`WebDraftOwnersService`, in memory, released when the connection closes) with its `.arc-uploads/<id>` directory
+  (`IWorkspaceUploadPort.removeDirectory`; a failure is logged and the discard goes on). `deleteDraft` is one statement
+  that deletes only a flagged row with no `agent_settings`, `session`, `artifact` or `open_work` rows, so a discard and
+  a first message racing end with exactly one winner. `SweepAbandonedDraftsUseCase` calls `discard` at start for the
+  drafts `draftsCreatedBefore` finds among those created more than 24 hours ago, and goes on when one fails.
 - `conversation.rename { conversationId, title }` (`RenameConversationUseCase`, title trimmed, up to
   `MAX_CONVERSATION_TITLE_LENGTH`) and `conversation.archive { conversationId, archived }`
   (`ArchiveConversationUseCase`, stamping or clearing `archivedAt`) publish `conversation.updated` to every
@@ -75,7 +94,10 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
 - `message.send` returns immediately while the turn streams: `SendConversationMessageUseCase` never rejects,
   records the `user_message` and runs the turn as the CEO only when the conversation is configured. A message sent
   while a turn runs joins it in the orchestrator: its `user_message` shows how it reached the CEO (`delivery`) and it
-  gets no `agent_response` of its own.
+  gets no `agent_response` of its own. When the conversation is not configured the message is recorded nowhere: a `notice`
+  warning with the fixed id `not-configured` (`NOT_CONFIGURED_NOTICE_ID`, one entry however many messages) is published, and the web hides it once the
+  conversation is configured. The web holds a first message back until `profiles` says `configured`, so it does not reach this refusal.
+  `upload.start` accepts any conversation id, so a conversation that has no messages yet (the home screen's draft) can receive uploads.
 - Turn callbacks become entries with stable ids (`thought:<turnId>:<role>:<id>`, `tool:<turnId>:<role>:<toolCallId>`,
   `delegation:<delegationId>:<phase>`, `delegation:<delegationId>:steered:<uuid>` for each new instruction) so the store and the client upsert by id. `ConversationEntryService` builds
   every entry and owns the clock and the random ids.
@@ -121,11 +143,13 @@ Read [references/turns-and-entries.md](references/turns-and-entries.md) before c
 
 Each area has a reference with the exact commands, events, limits and edge cases. Read it before changing that area.
 
+The language of the interface is a choice of each device and is never part of a command or an event. The `error`, `reason`, `message` and `summary` strings of results and events are English prose that also carry an optional `code` and `params` (`codedFieldsShape` in `packages/protocol/src/message-text.ts`); the web app translates the code and shows the English text when it is absent or unknown (see the [i18n](../i18n/SKILL.md) skill).
+
 - **Retries of a failed turn**: `retry` entries (one card per failure, `closed: true` once its wait ends), the `retry.now` and `retry.stop` commands, and a `message.send` while a retry waits, which retries now with the message instead of starting a turn. Read [references/retries.md](references/retries.md).
 - **Questions**: `question.answer` with an option or a text (with attachments), the server closing questions
   (`closed: true`), and restoring questions and interrupted work after a restart (`work.resume`,
   `conversation.interrupted`). Read [references/questions.md](references/questions.md).
-- **Projects and previews**: `project.create` (`WebProjectsService`), which makes a project from a template and replies with `project.result` while `WebProjectsService` broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification (the `projects` skill); and `preview.open` (the server starts a set-up preview that is stopped), `preview.retry`, `preview.rebuild`, `preview.targets` (answered on request and broadcast whenever a task folder is created or released, from `ITaskFoldersChangeNotifierPort`), `preview.ticket` (`{ project, task?, host }`, the proxy answering only that hostname), `preview.focus` and `preview.reload` broadcasts, which run the dev server (with an authenticated reverse proxy) or the build of a project or of one of its task folders (the `preview` skill).
+- **Projects and previews**: `WebProjectsService`, which broadcasts `projects.list` on every `IProjectsChangeNotifierPort` notification (the `projects` skill); and `preview.open` (the server starts a set-up preview that is stopped), `preview.retry`, `preview.rebuild`, `preview.targets` (answered on request and broadcast whenever a task folder is created or released, from `ITaskFoldersChangeNotifierPort`), `preview.ticket` (`{ requestId, project, task?, host }`, answered with a `preview.ticket` event, or a `preview.refused` event, that echoes the `requestId`, the proxy answering only that hostname and choosing its cookie from the request), `preview.focus` and `preview.reload` broadcasts, which run the dev server (with an authenticated reverse proxy) or the build of a project or of one of its task folders (the `preview` skill).
 - **Board**: the `artifacts.*`/`artifact.*` commands over `IArtifactsPort` acting as the web user, the
   `artifact.result` answers, the `artifact.updated`/`artifact.deleted` broadcasts and `projects.list`. Read
   [references/board.md](references/board.md).
@@ -133,13 +157,28 @@ Each area has a reference with the exact commands, events, limits and edge cases
   Read [references/skills.md](references/skills.md).
 - **Agents**: the stateless configuration API (`agents.list`, `models.list`, `efforts.list`, `profiles.get`,
   `profiles.set`, `squads.list`, `squads.save`, `squads.delete`, `squads.apply`), the cached `quota.get` and `auth.status` queries that answer `quota.failed`/`auth.status.failed`
-  (never `error`), and the CLI login (`auth.login`, `auth.input`, `auth.cancel`) broadcast to every connection.
+  (never `error`), the CLI login (`auth.login`, `auth.input`, `auth.cancel`) broadcast to every connection, and the
+  agent detection (`WebAgentAvailabilityService`, over `ListAgentAvailabilityUseCase`): `agents.availability { refresh? }`
+  answers the requester with `agents.availability { agents }` (`agentId`, `displayName`, `installed`, `instructionsUrl`;
+  the CLI's path stays on the server), and `refresh` reads the `PATH` and broadcasts `auth.status` again.
+  The first run checks the machine (`WebRequirementsService`, answering the requester only): `requirements.get {
+  refresh? }` answers `requirements { git: { ok, hint?, code?, params? }, installable }` (`CheckRequirementsUseCase`:
+  `git` on the `PATH`; `installable` lists `xcode-clt` on macOS while git is missing), and `requirements.install {
+  name: 'xcode-clt' }` runs `xcode-select --install` (`InstallRequirementUseCase`, on the platforms that have an
+  installer) and answers `requirements.install` `started` or `failed` with `error`. The service passes
+  `onServerMachine` (neither `viaRemote` nor `fromNetwork`) to both use cases, which offer and start no installer for
+  a page on another device (`requirement.notOnThisMachine`). `requirements.install` is logged by type.
   Read [references/agents.md](references/agents.md).
+- **Speech setup** (`WebSpeechService`, read the `speech-to-text` skill): `speech.install { model?, cuda? }` saves
+  `STT_MODEL` when another offered model is named and runs the setup, with the NVIDIA GPU backend when `cuda` is set
+  (an unknown model answers `error`), `speech.cancel` stops it
+  and `speech.remove` deletes what it downloaded; every connection follows through `speech.status`. The three are logged
+  by type.
 - **Pending questions**: `questions.pending` answers the requester with `questions.pending { questions }`, every open
   question of every conversation (`ListPendingQuestionsUseCase` over `WebConversationEventsService.pendingQuestions()`
   and the conversation titles), the oldest first. The hosts home of the web app gathers them across hosts.
 - **Settings**: `settings.get`, `settings.set`, `settings.reset` over the runtime settings and the user language,
-  the `remote.link.get` query, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
+  the `remote.link.get` and `lan.access.get` queries, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
   `{ set }`. Read [references/settings.md](references/settings.md).
 - **Push**: `push.key`, `push.subscribe` and `push.unsubscribe` through `WebPushService`, answered with `push.key` and `push.result`; `subscribe` is logged by type only (the subscription holds the device's keys). Read the [push-notifications](../push-notifications/SKILL.md) skill.
 - **Composer**: `prompts.history`, the per-connection `files.search` session for `@` mentions and the framed
@@ -165,5 +204,5 @@ a proxy in front of both makes the upgrade same-origin.
 ## Environment
 
 `WEB_ENABLED` (default `true`; `false` leaves `WebModule` out of `AppModule`, remote access included), `WEB_ACCESS_TOKEN`,
-`WEB_ALLOWED_ORIGINS` (a setting only its variable sets, shown read-only on the settings page), `WEB_STATIC_DIR`, and `REMOTE_ENABLED` and `REMOTE_URL` of the remote module that `WebModule` imports. The agent login commands follow `AGENT_AUTH_ENABLED`, `AGENT_AUTH_LOGIN_TIMEOUT_MS` and
+`WEB_ALLOWED_ORIGINS` (live, refused when it would leave out the origin of the page that changes it), `WEB_STATIC_DIR`, and `REMOTE_ENABLED` and `REMOTE_URL` of the remote module that `WebModule` imports. The agent login commands follow `AGENT_AUTH_ENABLED`, `AGENT_AUTH_LOGIN_TIMEOUT_MS` and
 `AGENT_AUTH_STATUS_TIMEOUT_MS`.

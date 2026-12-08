@@ -1,0 +1,214 @@
+{
+  "agentAvailability": {
+    "label": "Agentes",
+    "looking": "Procurando os agentes…",
+    "installed": "Instalado",
+    "notInstalled": "Não instalado",
+    "howToInstallLabel": "Como instalar {{agent}}",
+    "howToInstall": "Como instalar",
+    "checkAgain": "Verificar de novo"
+  },
+  "agentLoginCard": {
+    "openLoginPage": "Abrir a página de login",
+    "copyCode": "Copiar código",
+    "copyFailed": "Não foi possível copiar. Selecione o código e copie manualmente.",
+    "label": "Login do {{agent}}",
+    "starting": "Iniciando o login…",
+    "oneTimeCode": "Código de uso único",
+    "waiting": "Aguardando você concluir no navegador…",
+    "verifying": "Verificando o código…",
+    "rejected": "Esse código não foi aceito. Cole-o novamente.",
+    "pasteCode": "Cole o código que o navegador mostra",
+    "send": "Enviar"
+  },
+  "agentLogins": {
+    "checking": "Verificando o login…",
+    "loggedIn": "Conectado",
+    "notLoggedIn": "Não conectado",
+    "unknown": "Desconhecido",
+    "reauthenticateLabel": "Autenticar {{agent}} de novo",
+    "authenticateLabel": "Autenticar {{agent}}",
+    "reauthenticate": "Autenticar de novo",
+    "authenticate": "Autenticar"
+  },
+  "agentAuth": {
+    "loggedIn": "{{name}} está conectado",
+    "notLoggedIn": "{{name}} não está conectado",
+    "authenticate": "Autenticar",
+    "starting": "Iniciando o login do {{name}}…",
+    "logIn": "Faça login no {{name}}",
+    "checkingCode": "Verificando o código…",
+    "finishing": "Concluindo o login do {{name}}.",
+    "pasteCode": "Cole o código que o navegador mostra.",
+    "enterCode": "Informar código",
+    "failed": "O login do {{name}} falhou"
+  },
+  "startup": {
+    "connecting": "Conectando…",
+    "startingServer": "Iniciando o servidor…",
+    "startingTitle": "Iniciando o ARC",
+    "chooseFolder": {
+      "title": "Onde o ARC deve guardar seus projetos?",
+      "body": "Cada projeto que você criar fica em uma pasta própria aqui. Você pode mudar a pasta depois pelo menu da bandeja.",
+      "useSuggested": "Usar esta pasta"
+    },
+    "chooseAnotherFolder": "Escolher outra pasta…",
+    "openLogs": "Abrir a pasta de logs",
+    "quit": "Sair",
+    "missingFolder": {
+      "title": "A pasta dos seus projetos não foi encontrada",
+      "body": "O ARC guarda seus projetos nesta pasta, que não foi encontrada. Se ela está em um disco ou compartilhamento de rede, reconecte-o e tente de novo."
+    },
+    "error": {
+      "title": "O ARC não conseguiu iniciar",
+      "body": "O servidor parou várias vezes seguidas. As últimas linhas da saída dele podem explicar o motivo.",
+      "output": "Saída do servidor"
+    },
+    "notes": {
+      "restarting": "Reiniciando…",
+      "stopped": "O ARC parou inesperadamente. Reiniciando…"
+    },
+    "folderProblems": {
+      "notAbsolute": "Escolha uma pasta pelo caminho completo.",
+      "systemFolder": "Esta é uma pasta do sistema. Escolha uma pasta sua, como uma dentro da sua pasta pessoal.",
+      "insideApp": "Esta pasta pertence ao próprio ARC e pode ser substituída quando o ARC for atualizado. Escolha outra.",
+      "notWritable": "O ARC não consegue gravar nesta pasta. Escolha outra."
+    }
+  },
+  "updateNotice": {
+    "move": "Mover para Aplicativos para atualizar",
+    "restart": "Reiniciar para atualizar ({{version}})",
+    "short": "Atualizar"
+  },
+  "firstRun": {
+    "agentStep": {
+      "hint": "Instale pelo menos um agente seguindo as instruções, escolha Verificar de novo e depois faça login nele. Você pode adicionar os outros depois, em Configurações."
+    },
+    "requirements": {
+      "title": "Requisitos",
+      "description": "O que este computador precisa para os agentes funcionarem.",
+      "descriptionElsewhere": "O que o computador que roda o ARC precisa para os agentes funcionarem."
+    },
+    "agent": {
+      "title": "Agente",
+      "description": "Escolha um agente para fazer o trabalho e faça login nele."
+    },
+    "phone": {
+      "title": "Celular",
+      "description": "Abra o ARC no seu celular, de qualquer lugar."
+    },
+    "start": {
+      "title": "Comece uma conversa",
+      "description": "O CEO monta o trabalho da equipe a partir de um pedido simples, inclusive criar um novo app. Escolha uma primeira mensagem para começar, depois edite ou envie como está.",
+      "suggestions": {
+        "shoppingList": "Crie um app web de lista de compras",
+        "capabilities": "O que você e sua equipe sabem fazer?",
+        "landingPage": "Crie uma landing page para a minha padaria"
+      }
+    },
+    "step": "Etapa {{current}} de {{total}}",
+    "skip": "Pular configuração",
+    "next": "Próximo",
+    "requirementsStep": {
+      "checking": "Verificando este computador…",
+      "checkingElsewhere": "Verificando o computador que roda o ARC…",
+      "git": "Git",
+      "gitInstalled": "Instalado. Os agentes o usam para manter cada tarefa em uma pasta própria.",
+      "gitMissing": "Ausente. Os agentes o usam para manter cada tarefa em uma pasta própria.",
+      "finishInstaller": "Conclua a janela do instalador que abriu neste computador e depois escolha Verificar de novo.",
+      "installTools": "Instalar as Command Line Tools",
+      "checkAgain": "Verificar de novo"
+    },
+    "installFailed": "A instalação falhou."
+  },
+  "recentConversations": {
+    "title": "Conversas recentes",
+    "seeAll": "Ver todas"
+  },
+  "squadPicker": {
+    "defaultSquad": "{{name}} (padrão)",
+    "custom": "Personalizado (herdar)",
+    "label": "Squad"
+  },
+  "qrCodeLink": {
+    "show": "Mostrar QR code",
+    "hide": "Ocultar QR code"
+  },
+  "copyLink": {
+    "copy": "Copiar link",
+    "failed": "Não foi possível copiar. Selecione o link e copie manualmente."
+  },
+  "shareDialog": {
+    "qrLabel": "QR code com o link deste servidor",
+    "title": "Abrir em outro dispositivo",
+    "description": "Escaneie o código com a câmera do celular para continuar por lá.",
+    "descriptionOff": "Ative o acesso remoto para abrir o ARC no seu celular, de qualquer lugar.",
+    "loading": "Carregando o link…",
+    "warning": "Quem escanear este código pode controlar seus agentes, então mostre-o só para você."
+  },
+  "hostCard": {
+    "nameOf": "Nome de {{name}}",
+    "open": "Abrir {{name}}",
+    "rename": "Renomear {{name}}",
+    "remove": "Remover {{name}}",
+    "removeTitle": "Remover {{name}}?",
+    "removeDescription": "Este navegador esquece o computador e o token de acesso dele. O computador em si não é alterado; abra o link dele de novo para adicioná-lo outra vez.",
+    "keep": "Manter"
+  },
+  "needsYou": {
+    "title": "Precisa de você",
+    "titleWithCount": "Precisa de você ({{count}})",
+    "empty": "Nada está esperando por você.",
+    "asks": "{{role}} pergunta"
+  },
+  "hostState": {
+    "signIn": {
+      "label": "Precisa de login",
+      "note": "Abra-o para informar o token de acesso de novo."
+    },
+    "starting": {
+      "label": "Iniciando…"
+    },
+    "connecting": {
+      "label": "Conectando…"
+    },
+    "relay": {
+      "label": "Online, por um relay",
+      "note": "Não há caminho direto daqui, então um relay transporta as mensagens. Elas continuam criptografadas."
+    },
+    "online": {
+      "label": "Online"
+    },
+    "offline": {
+      "label": "Offline",
+      "note": "Ele não está respondendo. Verifique se o computador está ligado e se o Agent Remote Control está em execução."
+    },
+    "incompatible": {
+      "label": "Precisa de atualização",
+      "note": "Ele executa uma versão com a qual esta página não consegue conversar. Atualize o Agent Remote Control naquele computador."
+    },
+    "untrusted": {
+      "label": "Não confiável",
+      "note": "Ele apresentou um certificado diferente do que está no seu link, então esta página o recusou. Abra o link dele de novo."
+    }
+  },
+  "hostsHome": {
+    "computers": "Seus computadores",
+    "empty": "Este navegador ainda não abriu nenhum computador. Em um computador que roda o ARC, escolha \"Abrir em outro dispositivo\" e escaneie o QR code, e ele aparece aqui."
+  },
+  "missingToken": {
+    "title": "Token de acesso",
+    "description": "Informe o token de acesso que o servidor imprimiu ao iniciar, em \"Access token\". Abrir o ARC de novo pelo link ou QR code de \"Abrir em outro dispositivo\" entra sozinho.",
+    "connect": "Conectar"
+  },
+  "remoteLinkMissing": {
+    "title": "Abra o link do seu servidor",
+    "description": "Esta página alcança um computador que roda o Agent Remote Control, de qualquer lugar. Nesse computador, escolha \"Abrir em outro dispositivo\" no ARC e escaneie o QR code, ou abra o link remoto que o servidor imprimiu ao iniciar."
+  },
+  "home": {
+    "heading": "O que seu squad deve construir hoje?",
+    "messageLabel": "Mensagem",
+    "placeholder": "Diga ao CEO o que você precisa…",
+    "startConversation": "Iniciar conversa"
+  }
+}

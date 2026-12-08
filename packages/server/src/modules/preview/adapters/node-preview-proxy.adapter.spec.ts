@@ -1,5 +1,5 @@
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+import { createServer as createNetServer, Server as NetServer, type AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
@@ -83,44 +83,56 @@ describe('NodePreviewProxyAdapter', () => {
 
   it('should bind a preferred port when free and fall back to port 0 when occupied', async () => {
     const blocker = createNetServer();
-    await new Promise<void>(resolve => blocker.listen(0, resolve));
+    await new Promise<void>(resolve => blocker.listen(0, LOOPBACK, resolve));
     const busyPort = (blocker.address() as AddressInfo).port;
     cleanups.push(() => new Promise<void>(resolve => blocker.close(() => resolve())));
 
-    const fallback = await adapter.start({ targetPort: 9999, preferredPort: busyPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const fallback = await adapter.start({ host: LOOPBACK, targetPort: 9999, preferredPort: busyPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => fallback.close());
 
     expect(fallback.port).toBeGreaterThan(0);
     expect(fallback.port).not.toBe(busyPort);
 
     const free = createNetServer();
-    await new Promise<void>(resolve => free.listen(0, resolve));
+    await new Promise<void>(resolve => free.listen(0, LOOPBACK, resolve));
     const freePort = (free.address() as AddressInfo).port;
     await new Promise<void>(resolve => free.close(() => resolve()));
 
-    const preferred = await adapter.start({ targetPort: 9999, preferredPort: freePort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const preferred = await adapter.start({ host: LOOPBACK, targetPort: 9999, preferredPort: freePort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => preferred.close());
 
     expect(preferred.port).toBe(freePort);
   });
 
+  it('should listen on the host it is given and on no other interface', async () => {
+    const listen = rs.spyOn(NetServer.prototype, 'listen');
+    try {
+      const proxy = await adapter.start({ host: LOOPBACK, targetPort: 9999, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+      cleanups.push(() => proxy.close());
+
+      expect(listen).toHaveBeenCalledWith(0, LOOPBACK);
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
   it('should exchange a single-use ticket for an HttpOnly cookie, proxy HTTP requests and reject unauthenticated ones', async () => {
     const upstream = await startUpstream();
     const onActivity = rs.fn();
-    const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity });
     cleanups.push(() => proxy.close());
 
     const unauthorized = await httpGet(proxy.port, '/');
     expect(unauthorized.status).toBe(401);
 
     const ticket = proxy.issueTicket(LOOPBACK);
-    const exchange = await httpGet(proxy.port, `/app?foo=bar&__arc_ticket=${encodeURIComponent(ticket)}`);
+    const exchange = await httpGet(proxy.port, `/app?foo=bar&__arc_ticket=${encodeURIComponent(ticket)}`, { 'Sec-Fetch-Site': 'cross-site' });
     expect(exchange.status).toBe(302);
     expect(exchange.headers.location).toBe('/app?foo=bar');
     expect(exchange.headers['cache-control']).toBe('no-store');
     const setCookie = exchange.headers['set-cookie']?.[0] ?? '';
     expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('SameSite=None; Secure; Partitioned');
     expect(setCookie).toContain('Max-Age=120');
     const cookiePair = setCookie.split(';')[0]!;
 
@@ -134,6 +146,7 @@ describe('NodePreviewProxyAdapter', () => {
     expect(proxied.status).toBe(200);
     expect(proxied.body).toBe('ok:/hello?x=1:ping');
     expect(proxied.headers['set-cookie']?.[0]).toContain('Max-Age=120');
+    expect(proxied.headers['set-cookie']?.[0]).toContain('SameSite=None; Secure; Partitioned');
     expect(upstream.requests[0]!.headers.host).toBe(`127.0.0.1:${upstream.port}`);
     expect(upstream.requests[0]!.headers.cookie).toBe('other=val');
 
@@ -155,10 +168,24 @@ describe('NodePreviewProxyAdapter', () => {
     expect(onActivity).toHaveBeenCalled();
   });
 
+  it.each([['same-site'], ['same-origin'], ['none'], [undefined]])('should set a Lax cookie for a request with Sec-Fetch-Site %s, and keep it on proxied responses', async (fetchSite) => {
+    const upstream = await startUpstream();
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`, fetchSite === undefined ? {} : { 'Sec-Fetch-Site': fetchSite });
+    const setCookie = exchange.headers['set-cookie']![0]!;
+    const proxied = await httpGet(proxy.port, '/hello', { Cookie: setCookie.split(';')[0]! });
+
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).not.toMatch(/Secure|Partitioned/);
+    expect(proxied.headers['set-cookie']?.[0]).toContain('SameSite=Lax');
+  });
+
   it('should expire tickets after their TTL and cap pending tickets', async () => {
     rs.useFakeTimers({ toFake: ['Date'] });
     try {
-      const proxy = await adapter.start({ targetPort: 9999, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+      const proxy = await adapter.start({ host: LOOPBACK, targetPort: 9999, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
       cleanups.push(() => proxy.close());
 
       const first = proxy.issueTicket(LOOPBACK);
@@ -185,7 +212,7 @@ describe('NodePreviewProxyAdapter', () => {
     const deadPort = (dead.address() as AddressInfo).port;
     await new Promise<void>(resolve => dead.close(() => resolve()));
 
-    const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
 
     const ticket = proxy.issueTicket(LOOPBACK);
@@ -210,7 +237,7 @@ describe('NodePreviewProxyAdapter', () => {
     const deadPort = (dead.address() as AddressInfo).port;
     await new Promise<void>(resolve => dead.close(() => resolve()));
 
-    const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
@@ -225,7 +252,7 @@ describe('NodePreviewProxyAdapter', () => {
 
   it('should cut the response when the upstream dies after it started answering', async () => {
     const upstream = await startUpstream();
-    const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
     const setCookie = exchange.headers['set-cookie']![0]!;
@@ -248,7 +275,7 @@ describe('NodePreviewProxyAdapter', () => {
     await new Promise<void>(resolve => dead.listen(0, '127.0.0.1', resolve));
     const deadPort = (dead.address() as AddressInfo).port;
     await new Promise<void>(resolve => dead.close(() => resolve()));
-    const proxy = await adapter.start({ targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: deadPort, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
 
@@ -263,7 +290,7 @@ describe('NodePreviewProxyAdapter', () => {
 
   it('should proxy authenticated WebSocket upgrades and reject unauthenticated upgrades', async () => {
     const upstream = await startUpstream();
-    const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
 
     const rejected = new WebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
@@ -295,7 +322,7 @@ describe('NodePreviewProxyAdapter', () => {
 
   it('should serve only requests addressed to the hostname of the ticket', async () => {
     const upstream = await startUpstream();
-    const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
     cleanups.push(() => proxy.close());
 
     const foreign = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`, { Host: `evil.example:${proxy.port}` });
@@ -303,6 +330,8 @@ describe('NodePreviewProxyAdapter', () => {
 
     const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket('Arc.Local'))}`, { Host: `arc.local:${proxy.port}` });
     expect(exchange.status).toBe(302);
+    expect(exchange.headers['set-cookie']![0]).toContain('SameSite=Lax');
+    expect(exchange.headers['set-cookie']![0]).not.toContain('Secure');
     const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
 
     const rebound = await httpGet(proxy.port, '/', { Cookie: cookiePair, Host: `evil.example:${proxy.port}` });
@@ -323,7 +352,7 @@ describe('NodePreviewProxyAdapter', () => {
     rs.useFakeTimers({ toFake: ['Date'] });
     try {
       const upstream = await startUpstream();
-      const proxy = await adapter.start({ targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+      const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
       cleanups.push(() => proxy.close());
       const open = async () => {
         const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);

@@ -13,7 +13,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever the commands, the payload, the triggers, the pruning rule, the files or the page flow
-> change. The design and its spike evidence live in `docs/hosts-push-and-preview.md`.
+> change.
 
 Each host sends Web Push itself, with its own VAPID keys, straight to the push service of the user's browser. No
 server of the project takes part. The push service sees metadata only: a payload carries a type and a conversation id.
@@ -29,7 +29,13 @@ server of the project takes part. The push service sees metadata only: a payload
 - `SqlitePushSubscriptionStoreAdapter` (`IPushSubscriptionStorePort`) keeps the `push_subscription` table: one row per
   endpoint (one per device), `failure_count` and `failing_since`. `save` upserts and clears the failures;
   `recordFailure` counts in one `SqliteTransactionService.run`.
-- `PushNotifierService` (`IPushNotifierPort`) sends to every subscription when `PUSH_ENABLED` is on. A question, a
+- `IPushNotifierPort` is `NotifiersService`, which sends nothing while `PUSH_ENABLED` is off (the setting, labeled
+  "Notifications", governs every notification the server sends). Otherwise it hands each notification to
+  `PushNotifierService` and, while an app supervises the server (`ISupervisorPort.attached`), sends the supervisor
+  message `notify { kind, title, body, conversationId }` with the English texts of `NOTIFICATION_TEXTS`, whatever the
+  subscriptions; the desktop app shows it as a native notification (`notifications.ts`), writing the text of the `kind` in the language of the app (the `title` and `body` are for a kind it does not know): not while its window is focused
+  on that conversation, and a click sends the renderer the path `/c/<conversation id>` through the preload bridge, which navigates with its router.
+- `PushNotifierService` sends to every subscription. A question, a
   `setup`, a `login` and a `quota` are `urgency: high` with a TTL of 4 hours, a finished turn and a `failed` are `normal` with 1 hour; the `topic` is the first 32
   characters of the base64url SHA-256 of `<type>:<conversation id>`, so repeats collapse at the push service. A `2xx`
   clears the failures; `404`/`410` count one failure and the subscription is removed once it has `PRUNE_AFTER_FAILURES`
@@ -51,7 +57,7 @@ server of the project takes part. The push service sees metadata only: a payload
 `toJSON()`) and `push.unsubscribe` (`requestId`, `endpoint`) answer `push.result`. The payload of a push is
 `{ type: 'question' | 'turn', conversationId }` (`pushPayloadSchema`).
 
-## Page (`packages/web`)
+## Page (`packages/web-app`, worker in `packages/web/public`)
 
 - `public/manifest.webmanifest` (`id`, `scope` and `start_url` at `/`, `display: standalone`, icons of 192 and 512 px
   and a maskable one of 512 px) is linked from `index.html`; the CSP of the p2p-server allows `manifest-src` and `worker-src` from `'self'`.
@@ -61,12 +67,25 @@ server of the project takes part. The push service sees metadata only: a payload
 - `public/push-sw.js` is one script registered once per host with the scope `/push/<instance id>/` (`/push/local/` for
   a build that serves the page itself). The servers answer it with `Service-Worker-Allowed: /push/`, so the scope can
   be wider than the script's directory. Each host has its own registration because a registration holds one
-  subscription bound to one key.
+  subscription bound to one key. The worker writes the three languages of the push texts (the `TEXTS` table) and reads
+  the language of the interface from the `arc-language` cache that the pages keep (see the [i18n](../i18n/SKILL.md) skill),
+  falling back to the browser's language and to English.
 - The page waits on `registration.active`: `navigator.serviceWorker.ready` never resolves for a scope that controls no
-  page. It subscribes only after a click ("Notify me on this device"), sends `push.subscribe` over the connection every
+  page. It subscribes only after a click ("Notify me on this device", hidden where the host shows notifications
+  itself: `nativeNotifications` of the desktop app's host), sends `push.subscribe` over the connection every
   time it opens, and the worker re-subscribes on `pushsubscriptionchange`.
 - The worker shows the notification from the type (the title and body are English, like the rest of the interface), and
   a click opens `/i/<instance id>/c/<conversation id>` (`/c/<conversation id>` without an instance).
+
+## Limits of the push services
+
+- A payload holds at most 3993 bytes (one more answers `400` on Chromium and `413` on Firefox); the urgency stays within
+  `high`, `normal` and `low`, since Chromium answers `400` to `very-low`.
+- A subscription of a registration is bound to one key, so each host needs its own registration. A fresh FCM
+  subscription can answer `410` for a few seconds, hence the grace period before pruning.
+- Delivery takes about 1 s on Chromium and 0.4 s on Firefox, and a push to a closed browser arrives when it starts again.
+- Safari on iOS delivers Web Push only to a web app added to the Home Screen, with a manifest of `display: standalone`
+  and a permission request from a user gesture.
 
 ## Testing
 

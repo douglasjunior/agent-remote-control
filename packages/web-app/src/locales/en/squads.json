@@ -1,0 +1,55 @@
+{
+  "squadPanel": {
+    "title": "Your squad",
+    "settings": "Agent settings",
+    "working_one": "{{count}} working",
+    "working_other": "{{count}} working",
+    "needsAnswer": "needs your answer",
+    "stopped_one": "{{count}} stopped",
+    "stopped_other": "{{count}} stopped",
+    "failed": "Something failed",
+    "delivered": "Answer delivered",
+    "ready": "Ready"
+  },
+  "station": {
+    "starting": "Starting",
+    "thinking": "Thinking",
+    "askingYou": "Asking you",
+    "answerDelivered": "Answer delivered",
+    "hitProblem": "Hit a problem",
+    "coordinating": "Coordinating the squad",
+    "waitingOnSquad": "Waiting on the squad",
+    "notInstalled": "not installed",
+    "waitingForAnswer": "Waiting for your answer",
+    "failed": "Failed",
+    "responsibility": "Responsibility",
+    "interrupted": "Interrupted unexpectedly",
+    "continueLabel": "Continue {{name}}",
+    "continue": "Continue"
+  },
+  "squadList": {
+    "empty": "No squad yet. Create one, or save the setup of a conversation as a squad from its settings.",
+    "default": "Default",
+    "sets": "Sets"
+  },
+  "squadEditor": {
+    "deleteTitle": "Delete the squad {{name}}?",
+    "deleteDescription": "Conversations that applied it keep their agents, models and efforts.",
+    "keepIt": "Keep it",
+    "newSquad": "New squad",
+    "default": "Default",
+    "name": "Name",
+    "description": "Description",
+    "descriptionPlaceholder": "What this squad is good for",
+    "defaultTitle": "Default for new conversations",
+    "defaultHint": "Applied to every conversation that starts without settings. Only one squad is the default.",
+    "roles": "Roles",
+    "notInSquad": "Not in this squad: a conversation keeps its own setup for this role.",
+    "leaveOutLabel": "Leave {{name}} out",
+    "leaveOut": "Leave out",
+    "addLabel": "Add {{name}}",
+    "pickAll": "Pick the agent, model and effort of every role in the squad.",
+    "save": "Save squad",
+    "create": "Create squad"
+  }
+}

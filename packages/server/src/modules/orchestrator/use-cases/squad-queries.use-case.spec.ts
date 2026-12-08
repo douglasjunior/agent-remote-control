@@ -64,7 +64,7 @@ describe('squad use cases', () => {
     const apply = new ApplySquadToConversationUseCase(squads, profiles);
 
     await expect(apply.execute('conv', 's1')).resolves.toEqual({ ok: true });
-    await expect(apply.execute('conv', 'ghost')).resolves.toEqual({ ok: false, error: 'Unknown squad' });
+    await expect(apply.execute('conv', 'ghost')).resolves.toMatchObject({ ok: false, error: 'Unknown squad' });
 
     await expect(store.load('conv')).resolves.toMatchObject({
       profiles: { DEVELOPER: { agentId: 'gone' } },

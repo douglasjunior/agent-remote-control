@@ -1,3 +1,5 @@
+import type { Refused } from '@agent-remote-control/protocol/server-message';
+
 import type { PreviewState } from './preview-state.model.js';
 
 
@@ -8,4 +10,4 @@ export type PreviewView = PreviewState & {
 
 export type PreviewOutcome =
   | { readonly ok: true; readonly view: PreviewView }
-  | { readonly ok: false; readonly error: string };
+  | Refused;

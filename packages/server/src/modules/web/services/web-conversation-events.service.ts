@@ -187,7 +187,11 @@ export class WebConversationEventsService implements OnModuleDestroy {
     this.registry.broadcast({ type: 'conversation.interrupted', conversationId, interrupted: [...interrupted] });
   }
 
-  publishConversation(conversation: ConversationSummary, exceptConnectionId?: string): void {
+  /** A flagged draft is not in the lists, so its changes reach no one. */
+  async publishConversation(conversation: ConversationSummary, exceptConnectionId?: string): Promise<void> {
+    if (await this.store.isDraft(conversation.id)) {
+      return;
+    }
     this.registry.broadcast({ type: 'conversation.updated', conversation }, exceptConnectionId);
   }
 

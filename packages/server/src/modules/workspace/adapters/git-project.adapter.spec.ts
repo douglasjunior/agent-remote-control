@@ -4,8 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
+import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 
 import { GitProjectAdapter } from './git-project.adapter.js';
@@ -38,6 +41,8 @@ function commitFile(cwd: string, name: string, content = name): string {
   return git(cwd, 'rev-parse', 'HEAD').trim();
 }
 
+const registry = new StubChildProcessRegistry();
+
 describe('GitProjectAdapter', () => {
   let root: string;
   let adapter: GitProjectAdapter;
@@ -46,8 +51,8 @@ describe('GitProjectAdapter', () => {
     root = mkdtempSync(join(tmpdir(), 'arc-project-git-'));
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
-      new NodeWorkspaceCommandAdapter(),
-      new NodeFileLockAdapter(),
+      new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry),
+      createNodeFileLock(),
     );
   });
 
@@ -238,10 +243,10 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, new NodeFileLockAdapter());
+    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, createNodeFileLock());
     mkdirSync(join(root, 'app', '.git'), { recursive: true });
     expect(await stubAdapter.inspect('app')).toMatchObject({ kind: 'ready', defaultBranch: null });
-    expect(await stubAdapter.revertCommits('app', ['abc'])).toEqual({ ok: false, error: 'git revert failed' });
+    expect(await stubAdapter.revertCommits('app', ['abc'])).toMatchObject({ ok: false, error: 'git revert failed' });
     await expect(stubAdapter.listCommitsSince('app', 'abc')).rejects.toThrow('git rev-list failed: exit code 1');
     await expect(stubAdapter.isAncestor('app', 'abc')).rejects.toThrow('git merge-base failed: exit code 2');
     await expect(stubAdapter.isReverted('app', 'abc')).rejects.toThrow('git log failed: exit code 1');
@@ -258,7 +263,7 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, new NodeFileLockAdapter());
+    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, createNodeFileLock());
     await expect(listFailAdapter.stashDrop('app', 'abc1234')).rejects.toThrow('git stash list failed: list failed');
   });
 });

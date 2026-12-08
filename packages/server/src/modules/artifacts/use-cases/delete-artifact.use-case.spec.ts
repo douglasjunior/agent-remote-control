@@ -47,7 +47,7 @@ describe('DeleteArtifactUseCase', () => {
   ])('should refuse to delete %s', async (id, error) => {
     const { useCase, published, store } = setup();
 
-    expect(await useCase.execute('c1', id, user)).toEqual({ ok: false, error });
+    expect(await useCase.execute('c1', id, user)).toMatchObject({ ok: false, error });
     expect(published).toEqual([]);
     expect(store.artifactsOf().size).toBe(10);
   });

@@ -82,8 +82,8 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   Sessions without a `setupCommand` or in `bundled` mode skip watching; the watcher unsubscribes on stop, failure, idle
   stop, shutdown and watcher error.
 - Dev: `starting` while the port is probed every 500 ms (`isListening`) for up to 60 s, then starts an authenticated
-  HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the same interfaces as the main
-  server, preferring `port + 1` for project previews and falling back to port `0`), then `running` with `proxyPort`.
+  HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the `HOST` the main
+  server was started with, so a loopback-only server, as the desktop app's, has a loopback-only proxy; preferring `port + 1` for project previews and falling back to port `0`), then `running` with `proxyPort`.
 - Bundled: `starting` while the build runs (up to `BUILD_TIMEOUT_MS`, 10 minutes), `running` when it exits 0 and
   `IPreviewBundlePort.hasEntry` finds `index.html` in the output folder, with `revision` one higher than before and no
   `proxyPort`. A failing build, a missing `index.html` and a timeout fail it.
@@ -109,19 +109,20 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   after a restart, or that hears `stopped`, opens the preview again. `onModuleDestroy` sets `isClosing` first, so no
   preview starts during shutdown whatever the module destroy order: `PreviewSessionsService.start` starts nothing and
   `StartPreviewUseCase` (so `preview.open` and `preview.retry`) refuses with "The server is shutting down."
-- `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell as the leader of its own process
-  group (`detached`), so `SIGTERM` to the negative pid reaches the package manager and the bundler under it, then
-  `SIGKILL` after 5 s. Every signal also goes to the groups its descendants started, read from `ps`: pnpm 12 runs its
-  script in a group of its own, so the bundler would outlive a package manager killed with `SIGKILL`. A `process.once('exit')` handler sends `SIGKILL` to the group when the server dies without
-  running its shutdown hooks. Without process groups (Windows) it signals the child only. A build runs through it too,
-  with `port: 0`, which it ignores.
+- `ShellPreviewProcessAdapter` (`IPreviewProcessPort`) runs the command through a shell with `IChildSpawnerPort` (the leader of
+  its own process group, registered with `IChildProcessRegistryPort`; `child-processes` skill), whose `terminate` ends it
+  on `stop`: `SIGTERM` to the negative pid and to every descendant read from `ps` (pnpm 12 runs its script in a group of
+  its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
+  (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,
+  and when the server exits without running its shutdown hooks. A build runs through it too, with `port: 0`, which it
+  ignores.
 
 ## Web channel
 
 - Commands: `preview.open`, `preview.retry`, each `{ project, task?, mode? }`, `preview.rebuild { project, task? }`,
-  `preview.targets { conversationId }` and `preview.ticket { project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
+  `preview.targets { conversationId }` and `preview.ticket { requestId, project, task?, host }` (`host` is the hostname the page used to reach the server, with brackets for IPv6).
   They answer the requester with `preview.state`, `preview.refused { project, task?, mode?, reason }`,
-  `preview.targets { conversationId, taskIds }` or `preview.ticket { project, task?, port, ticket }`. `WebPreviewService` also broadcasts `preview.state { project, task?,
+  `preview.targets { conversationId, taskIds }` or `preview.ticket { requestId, project, task?, port, ticket }` (the answer echoes the command's `requestId`). `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, revision, configured, status }` plus the fields of the status (a union on `status`: `stopped` has `reason`, `starting` has `phase`,
   `running` an optional `proxyPort`, `failed` has `phase`, `error`, `logs` and `logsCut`) to every connection on each
   change, so a second browser and the idle stop stay in sync; `configured` is decided by the server from the recorded
@@ -130,11 +131,11 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   broadcasts `preview.commands { project }` whenever an agent or a template records the commands of a project (a save of
   the preview port does not count), so open panels of that project, its task folders included, open it again at once.
 - `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the running dev preview's
-  proxy, bound to the `host` of the command. The proxy exchanges `__arc_ticket` once for an `HttpOnly` cookie named
+  proxy, bound to the `host` of the command. The proxy exchanges the `__arc_ticket` query parameter once (`PREVIEW_TICKET_QUERY_PARAM` and `previewTicketUrl` in `packages/protocol/src/preview.ts`, used by the proxy and the web app alike) for an `HttpOnly` cookie named
   `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
   It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
   cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle
-  timeout (a day when the idle stop is off), slides on every authenticated response, and a proxy keeps at most 32
+  timeout (a day when the idle stop is off), is chosen from the request that redeems the ticket, never from the client: `Sec-Fetch-Site: cross-site` (the iframe of the desktop app's `app://arc` page, whose cookies `Lax` would withhold) gives `SameSite=None; Secure; Partitioned` (the desktop host is `127.0.0.1`, where Chromium accepts `Secure` over plain HTTP; `Partitioned` keys the cookie to the top-level site `app://arc`), and any other value or no header, a top-level navigation included, gives `SameSite=Lax`. The session keeps its attributes when the cookie is re-issued. The cookie slides on every authenticated response, and a proxy keeps at most 32
   sessions, dropping the oldest. A request or upgrade without a valid cookie receives `401`.
 
 ## Web app
@@ -164,10 +165,13 @@ show it in a browser beside the chat. The folder is a project folder, or the tas
   error, the whole log in a collapsible block with "Copy the log", "Try again" and "Request a fix", which hands
   `fixPreviewPrompt` to the composer: the project and task folder, the step, the error and the last 150 lines in a fenced
   block). A `refusal` shows above them as "The preview can't be shown right now." with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
-- Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` with
+- Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and
-  remounts the iframe) and an "Open preview in a new tab" link, which on a phone is the way to see the app full screen. The tunnel has no such link: its frame is relayed by the page, so the full-height Preview section is its full-screen view.
+  remounts the iframe) and an "Open preview in a new tab" button (disabled only while its own opening is in flight), which on a phone is the way to see the app full screen.
+  The ticket of the frame comes from `usePreviewTicket({ target, host, port, refresh, active })`, which asks again when the target, the proxy port or `refresh` (the reload count and the `preview.reload` count) changes, drops the ticket while the preview does not run, and returns `{ ticket, error, retry }`. A refusal or a timeout is `error`, which the panel shows as the refusal alert with "Try again" (`retry` asks again); an answer for an earlier target is ignored because each answer is keyed by the request it belongs to.
+  `requestPreviewTicket` (`src/preview/request-preview-ticket.ts`, beside the tunnel client) sends the `preview.ticket` command with its own `requestId` and takes the answer that echoes it, so two callers never share a ticket; it gives up after 10 s, within the 60 s ticket life, or when its `AbortSignal` aborts. A refusal is answered at once: the `preview.refused` of a ticket request carries the command's `requestId` and the call rejects with `PreviewTicketRefusedError` holding the translated reason; a missing answer rejects with `PreviewTicketTimeoutError`, translated too.
+  The new-tab button calls `openPreviewInNewTab` (`src/preview/open-preview-in-new-tab.ts`): it opens a blank window synchronously in the click (what popup blockers allow), asks for a fresh single-use ticket, and sets the window to the ticket address, so the opening browser redeems the ticket and gets its own session cookie (`Lax`, a top-level navigation). On a failure it closes the blank window and rejects, and the panel shows the reason as a toast. The desktop app denies the blank window (`window.open` returns `null`), so the helper opens the ticket address on its own and the navigation guard sends it to the system browser, which redeems it the same way. The access token is never in the address. The tunnel has no such button: its frame is relayed by the page, so the full-height Preview section is its full-screen view.
 - The panel picks strictly by connection transport: `websocket` shows `ProxyPreview` (authenticated proxy iframe);
   `webrtc` shows `TunnelPreview`; `turn` shows "Preview needs a direct connection" and opens no preview channel.
 - The proxy is plain HTTP, and a browser blocks an http iframe inside a page served over https (mixed content). Only for
@@ -234,7 +238,11 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
   address stays relative. The tunnel upstream serves only a session of the data channel and has no ticket or cookie.
   The WebSocket transport does not use it: `IPreviewProxyPort` (`NodePreviewProxyAdapter`, started by
   `PreviewSessionsService` when the dev server answers) listens on a port of its own and pipes bytes to the dev server,
-  upgrades included.
+  upgrades included. The adapter only forwards HTTP and WebSocket traffic and answers the restarting page; who may use
+  the proxy is `PreviewProxyAccess` (`services/preview-proxy-access.ts`, one per proxy, tested without sockets): it
+  issues tickets and redeems them into sessions (`redeem`), authenticates a request by its cookie and `Host`
+  (`authenticate`) and formats the cookie, over two `CappedExpiringStore`s (`services/capped-expiring-store.ts`: a lifetime
+  per value and a capacity that drops the expired, then the oldest).
 - A page the dev server cannot serve (a restart of Vite, for one) never ends on a bare error. Both the proxy and the
   tunnel session answer a document request (`isDocumentRequest`: `Sec-Fetch-Dest` `document`, `iframe` or `frame`, else
   `Accept` with `text/html`, `GET` only; the service worker cannot read `Sec-Fetch-Dest`) with `503` and
@@ -247,3 +255,14 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
 - Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),
   at most 16 per connection; at most 64 requests at once, request bodies up to 8 MiB.
 - Every request counts as someone looking (`PreviewSessionsService.touch`), so a preview in use never stops as idle.
+
+## Measured limits of the remote preview
+
+- Over a direct connection a cold load of the bundled mode takes 0.3 s on good Wi-Fi (20 ms, 50 Mbit/s) and 1.3 s on 4G
+  with gzip; the dev mode takes 0.5 s and 7 s with gzip, and 36 s without it on 4G, hence bundled as the default for
+  remote devices. Hot reload takes about 80 ms on good Wi-Fi and 255 ms on 4G.
+- Packet loss and reordering drive the slow cases, not bandwidth, since SCTP takes reordered packets for lost ones.
+- Through the TURN relay (`TURN_MAX_BPS` 256 KiB/s) a dev load takes about 10 s raw, saturates the link and delays every
+  message of the conversation by seconds, so the preview is off over the relay.
+- `RTCDataChannel` messages up to 262 144 bytes work in Chromium and WebKit; a transfer paced only by `bufferedAmount`
+  raises the ping of the shared connection from under 1 ms to about 25 ms, which the application window keeps small.

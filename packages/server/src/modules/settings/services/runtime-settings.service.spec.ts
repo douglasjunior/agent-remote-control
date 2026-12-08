@@ -33,15 +33,28 @@ describe('RuntimeSettingsService', () => {
     expect(settings.get('QUESTION_TIMEOUT_MS')).toBe(0);
   });
 
-  it.each(['SHELL_COMMAND_ENABLED', 'REMOTE_URL', 'WEB_ALLOWED_ORIGINS', 'STT_WHISPER_BIN', 'STT_FFMPEG_BIN'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
-    settings.replaceSaved({ SHELL_COMMAND_ENABLED: true, REMOTE_URL: 'https://arc.example.com', WEB_ALLOWED_ORIGINS: 'https://a.example.com', STT_WHISPER_BIN: '/bin/saved', STT_FFMPEG_BIN: '/bin/saved' });
+  it.each(['DATA_DIR', 'ARC_ENV_FILE', 'ARC_TOOLCHAIN_DIR', 'WEB_STATIC_DIR'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
+    settings.replaceSaved({ [key]: '/saved' });
     rs.stubEnv(key, undefined);
 
     expect(settings.resolve(key)).toMatchObject({ source: 'default' });
 
-    rs.stubEnv('SHELL_COMMAND_ENABLED', 'false');
-    expect(settings.resolve('SHELL_COMMAND_ENABLED')).toEqual({ value: false, source: 'env' });
+    rs.stubEnv(key, '/from/env');
+    expect(settings.resolve(key)).toEqual({ value: '/from/env', source: 'env' });
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('should take the variable of a setting the app that runs the server manages, whatever was saved, and say the app sets it', () => {
+    settings.replaceSaved({ PORT: 4318, WORKSPACE_DIR: '/saved', QUESTION_TIMEOUT_MS: 0, DATA_DIR: '/saved' });
+    rs.stubEnv('ARC_APP_MANAGED_SETTINGS', 'PORT, WORKSPACE_DIR,DATA_DIR,UNKNOWN');
+    rs.stubEnv('PORT', '51234');
+    rs.stubEnv('WORKSPACE_DIR', undefined);
+    rs.stubEnv('DATA_DIR', '/data');
+
+    expect(settings.resolve('PORT')).toEqual({ value: 51234, source: 'app' });
+    expect(settings.resolve('WORKSPACE_DIR')).toEqual({ value: '', source: 'app' });
+    expect(settings.resolve('DATA_DIR')).toEqual({ value: '/data', source: 'env' });
+    expect(settings.resolve('QUESTION_TIMEOUT_MS')).toEqual({ value: 0, source: 'saved' });
   });
 
   it('should read an empty variable as a value for a text or a secret, and as unset for any other kind', () => {
@@ -103,5 +116,34 @@ describe('RuntimeSettingsService', () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith('setting_invalid: the saved QUESTION_TIMEOUT_MS is not valid; ignored');
+  });
+
+  it('should resolve without the saved value as the fallback a reset would apply', () => {
+    rs.stubEnv('QUESTION_TIMEOUT_MS', '1500');
+    settings.replaceSaved({ QUESTION_TIMEOUT_MS: 0 });
+
+    expect(settings.fallback('QUESTION_TIMEOUT_MS')).toEqual({ value: 1500, source: 'env' });
+  });
+
+  it('should list the restart settings whose value changed since the server started', () => {
+    rs.stubEnv('PORT', '4317');
+    settings.markStarted();
+    expect(settings.pendingRestart()).toEqual([]);
+
+    settings.replaceSaved({ PORT: 4318, QUESTION_TIMEOUT_MS: 0 });
+    expect(settings.pendingRestart()).toEqual(['PORT']);
+
+    settings.replaceSaved({ PORT: 4317 });
+    expect(settings.pendingRestart()).toEqual([]);
+  });
+
+  it('should keep the value a restart setting started with, and read any other setting as it is now', () => {
+    rs.stubEnv('PORT', '4317');
+    settings.markStarted();
+    settings.replaceSaved({ PORT: 4318, QUESTION_TIMEOUT_MS: 0 });
+
+    expect(settings.started('PORT')).toBe(4317);
+    expect(settings.get('PORT')).toBe(4318);
+    expect(settings.started('QUESTION_TIMEOUT_MS')).toBe(0);
   });
 });

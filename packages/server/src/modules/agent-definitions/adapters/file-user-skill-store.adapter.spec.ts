@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
-import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
+import { createNodeFileLock, createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { skillContext } from '../testing/skill-context.fixture.js';
 
 import { FileUserSkillStoreAdapter } from './file-user-skill-store.adapter.js';
@@ -15,7 +14,7 @@ describe('FileUserSkillStoreAdapter', () => {
   let dataDir: string;
   let store: FileUserSkillStoreAdapter;
   const createStore = () => {
-    const lock = new NodeFileLockAdapter();
+    const lock = createNodeFileLock();
     return new FileUserSkillStoreAdapter(dataDirectoryAt(dataDir), createNodeLockedFiles(lock), lock);
   };
 

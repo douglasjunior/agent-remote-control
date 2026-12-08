@@ -1,0 +1,93 @@
+{
+  "attachmentChip": {
+    "uploading": "Uploading",
+    "remove": "Remove {{name}}"
+  },
+  "fileMentionPopup": {
+    "files": "Files",
+    "searching": "Searching…"
+  },
+  "promptInput": {
+    "attach": "Attach",
+    "discardRecording": "Discard recording",
+    "attachRecording": "Attach recording",
+    "recordAudio": "Record audio",
+    "chooseMicrophone": "Choose microphone",
+    "microphone": "Microphone",
+    "systemDefault": "System default",
+    "recording": "Recording",
+    "dropFiles": "Drop files to attach them",
+    "history": "History {{position}}/{{total}}",
+    "attachments": "Attachments",
+    "attachFiles": "Attach files"
+  },
+  "microphones": {
+    "fallback": "Microphone {{number}}"
+  },
+  "voiceRecorder": {
+    "denied": "Microphone access was denied",
+    "unavailable": "The selected microphone is not available",
+    "failed": "Could not start the recording"
+  },
+  "attachments": {
+    "readFailed": "Could not read the file",
+    "connectionLost": "Connection lost",
+    "uploadFailed": "Upload failed",
+    "tooLarge": "File is larger than {{mb}} MB"
+  },
+  "usageWindow": {
+    "week": "Week",
+    "month": "Month"
+  },
+  "usageIndicator": {
+    "label": "Agent usage",
+    "labelHighest": "Agent usage, highest {{percent}}% used"
+  },
+  "usagePanel": {
+    "resetsSoon": "resets in under a minute",
+    "resets": "resets {{when}}",
+    "used": "used",
+    "readFailed": "Could not read usage",
+    "noData": "No usage data",
+    "title": "Agent usage",
+    "refreshFailed": "Could not refresh",
+    "updated": "Updated {{when}}",
+    "refresh": "Refresh usage",
+    "limit": "Limit",
+    "usedColumn": "Used",
+    "resetsColumn": "Resets",
+    "reading": "Reading the limits…",
+    "noCli": "No agent CLI was found in the PATH."
+  },
+  "agentMark": {
+    "idle": "idle",
+    "working": "working",
+    "waiting": "waiting for you",
+    "done": "done",
+    "failed": "failed",
+    "label": "{{role}}, {{state}}"
+  },
+  "skillRoles": {
+    "readBy": "Read by"
+  },
+  "skillDetail": {
+    "deleteTitle": "Delete the skill {{name}}?",
+    "deleteDescription": "It is removed from the server for good, and the agents that read it stop seeing it from their next session.",
+    "keepIt": "Keep it",
+    "builtIn": "Built-in",
+    "custom": "Custom",
+    "builtInNote": "Built-in skills ship with the server and are read-only. To teach the agents something else, ask the CEO for a custom skill.",
+    "customNote": "Want it to say something else? The CEO rewrites it for you.",
+    "askCeo": "Ask the CEO"
+  },
+  "skillList": {
+    "search": "Search skills",
+    "filterByRole": "Filter by role",
+    "everyRole": "Every role",
+    "noMatch": "No skill matches.",
+    "custom": "Custom",
+    "customHint": "yours to change",
+    "builtIn": "Built-in",
+    "builtInHint": "ships with the server"
+  }
+}

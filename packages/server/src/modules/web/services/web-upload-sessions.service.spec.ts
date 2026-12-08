@@ -66,7 +66,7 @@ describe('WebUploadSessionsService', () => {
 
     await start('u1', MAX_BYTES + 1);
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'File is larger than 2 MB' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'File is larger than 2 MB' });
     expect(files.writers).toHaveLength(0);
 
     settings.set('WEB_UPLOAD_MAX_MB', 3);
@@ -81,7 +81,7 @@ describe('WebUploadSessionsService', () => {
 
     await start();
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload id already in use' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload id already in use' });
     expect(files.writers[0].aborted).toBe(false);
   });
 
@@ -92,7 +92,7 @@ describe('WebUploadSessionsService', () => {
     }
 
     await start('extra');
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'extra', reason: 'Too many uploads in progress' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'extra', reason: 'Too many uploads in progress' });
 
     const other = new FakeClientConnection('c2');
     await service.start(other, { uploadId: 'extra', conversationId: 'web-1', name: 'a', size: 1 });
@@ -106,7 +106,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.chunk(connection, { uploadId: 'u1', index: 1, dataBase64: base64('x') });
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk out of order' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk out of order' });
     expect(files.writers[0].aborted).toBe(true);
   });
 
@@ -116,7 +116,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.chunk(connection, { uploadId: 'u1', index: 0, dataBase64: base64('x'.repeat(12)) });
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk exceeds the announced size' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk exceeds the announced size' });
     expect(files.writers[0].aborted).toBe(true);
   });
 
@@ -126,7 +126,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.chunk(connection, { uploadId: 'u1', index: 0, dataBase64: base64('x'.repeat(UPLOAD_CHUNK_BYTES + 1)) });
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk exceeds the announced size' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Chunk exceeds the announced size' });
   });
 
   it('should refuse to finish an incomplete file and discard it', async () => {
@@ -136,7 +136,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.finish(connection, 'u1');
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'File is incomplete' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'File is incomplete' });
     expect(files.writers[0].aborted).toBe(true);
     expect(files.writers[0].committed).toBe(false);
   });
@@ -145,10 +145,10 @@ describe('WebUploadSessionsService', () => {
     const { service, connection, last } = setup();
 
     await service.chunk(connection, { uploadId: 'ghost', index: 0, dataBase64: '' });
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'ghost', reason: 'Unknown upload' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'ghost', reason: 'Unknown upload' });
 
     await service.finish(connection, 'ghost');
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'ghost', reason: 'Unknown upload' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'ghost', reason: 'Unknown upload' });
   });
 
   it('should report a write failure and discard the upload', async () => {
@@ -158,7 +158,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.chunk(connection, { uploadId: 'u1', index: 0, dataBase64: base64('data') });
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'disk full' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'disk full' });
     expect(files.writers[0].aborted).toBe(true);
   });
 
@@ -169,7 +169,7 @@ describe('WebUploadSessionsService', () => {
 
     await service.chunk(connection, { uploadId: 'u1', index: 0, dataBase64: base64('data') });
 
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload failed' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload failed' });
   });
 
   it('should discard the partial file on abort, and ignore an unknown id', async () => {
@@ -205,7 +205,7 @@ describe('WebUploadSessionsService', () => {
 
     await rs.advanceTimersByTimeAsync(1);
     expect(files.writers[0].aborted).toBe(true);
-    expect(last()).toEqual({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload timed out' });
+    expect(last()).toMatchObject({ type: 'upload.failed', uploadId: 'u1', reason: 'Upload timed out' });
   });
 
   it('should not time out an upload that finished', async () => {

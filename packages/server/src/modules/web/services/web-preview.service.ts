@@ -1,5 +1,6 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
+import { type Failure, reasonFrom } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import type { PreviewState } from '../../preview/models/preview-state.model.js';
@@ -72,12 +73,12 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     if (command.type === 'preview.ticket') {
       const outcome = await this.issueTicket.execute(command);
       connection.send(outcome.ok
-        ? { type: 'preview.ticket', project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
-        : { type: 'preview.refused', project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', reason: outcome.error });
+        ? { type: 'preview.ticket', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
+        : { type: 'preview.refused', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', ...reasonFrom(outcome) });
       return;
     }
     const outcome = await this.outcome(command);
-    connection.send(outcome.ok ? toEvent(outcome.view) : refusal(command, outcome.error));
+    connection.send(outcome.ok ? toEvent(outcome.view) : refusal(command, outcome));
   }
 
   private outcome(command: TargetCommand): Promise<PreviewOutcome> {
@@ -124,14 +125,14 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-function refusal(command: TargetCommand, reason: string): ServerEvent {
+function refusal(command: TargetCommand, failure: Failure): ServerEvent {
   const mode = command.type === 'preview.rebuild' ? 'bundled' : command.mode;
   return {
     type: 'preview.refused',
     project: command.project,
     ...(command.task !== undefined && { task: command.task }),
     ...(mode !== undefined && { mode }),
-    reason,
+    ...reasonFrom(failure),
   };
 }
 
@@ -152,6 +153,6 @@ function toEvent(view: PreviewView): ServerEvent {
     case 'running':
       return { ...base, status: 'running', ...(view.proxyPort !== undefined && { proxyPort: view.proxyPort }) };
     case 'failed':
-      return { ...base, status: 'failed', phase: view.phase, error: view.error, logs: [...view.logs], logsCut: view.logsCut };
+      return { ...base, status: 'failed', phase: view.phase, error: view.error, ...(view.code !== undefined && { code: view.code }), ...(view.params !== undefined && { params: view.params }), logs: [...view.logs], logsCut: view.logsCut };
   }
 }

@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
-import type {
-  IProcessRunnerPort,
-  ProcessRunResult,
-  ProcessSpawnOptions,
-} from '../../agent/ports/process-runner.port.js';
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
+import type { IProcessRunnerPort, ProcessRunResult } from '../../child-processes/ports/process-runner.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import type { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { ShellCommandDisabledError } from '../models/shell-command-disabled.error.js';
@@ -16,13 +13,13 @@ import { RunShellCommandUseCase } from './run-shell-command.use-case.js';
 type RunCall = {
   readonly command: string;
   readonly args: readonly string[];
-  readonly options?: Pick<ProcessSpawnOptions, 'signal' | 'cwd'>;
+  readonly options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>;
 };
 
 function buildRunner(handler: (call: RunCall) => Promise<ProcessRunResult>) {
   const calls: RunCall[] = [];
   const runner = {
-    run: (command: string, args: readonly string[], options?: Pick<ProcessSpawnOptions, 'signal' | 'cwd'>) => {
+    run: (command: string, args: readonly string[], options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>) => {
       const call = { command, args, options };
       calls.push(call);
       return handler(call);

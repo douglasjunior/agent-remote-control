@@ -5,8 +5,10 @@ import { createHash } from 'node:crypto';
 
 import {
   AgentAuthRequiredError,
+  AgentCliMissingError,
   PromptCancelledError,
   type AgentActivity,
+  type AgentConfig,
   type AgentUpdate,
   type AgentUsage,
 } from '../ports/agent.port.js';
@@ -24,6 +26,7 @@ import {
   spawnFakeProcess,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import {
   AbstractAcpAdapter,
@@ -39,6 +42,10 @@ rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 class TestAcpAdapter extends AbstractAcpAdapter {
   readonly agentName = 'test';
 
+  constructor(config: AgentConfig = {}) {
+    super(new StubAgentCliResolver(), config);
+  }
+
   protected spawnAgentProcess(): ChildProcess {
     return spawnFakeProcess();
   }
@@ -46,6 +53,10 @@ class TestAcpAdapter extends AbstractAcpAdapter {
 
 class PresetAcpAdapter extends AbstractAcpAdapter {
   readonly agentName = 'preset';
+
+  constructor(config: AgentConfig = {}) {
+    super(new StubAgentCliResolver(), config);
+  }
 
   protected spawnAgentProcess(): ChildProcess {
     return spawnFakeProcess();
@@ -58,6 +69,10 @@ class PresetAcpAdapter extends AbstractAcpAdapter {
 
 class ExtensionAcpAdapter extends AbstractAcpAdapter {
   readonly agentName = 'extension';
+
+  constructor(config: AgentConfig = {}) {
+    super(new StubAgentCliResolver(), config);
+  }
 
   protected spawnAgentProcess(): ChildProcess {
     return spawnFakeProcess();
@@ -76,6 +91,11 @@ class ExtensionAcpAdapter extends AbstractAcpAdapter {
 
 class FallbackAcpAdapter extends AbstractAcpAdapter {
   readonly agentName = 'fallback';
+
+  constructor(config: AgentConfig = {}) {
+    super(new StubAgentCliResolver(), config);
+  }
+
   fallbackResult: AgentUsage | undefined = undefined;
   fallbackError: Error | undefined = undefined;
   readonly collectFallbackCalls: string[] = [];
@@ -206,6 +226,10 @@ describe('AbstractAcpAdapter', () => {
       class NoStdioAdapter extends AbstractAcpAdapter {
         readonly agentName = 'test';
 
+        constructor(config: AgentConfig = {}) {
+          super(new StubAgentCliResolver(), config);
+        }
+
         protected spawnAgentProcess(): ChildProcess {
           return {
             stdin: null,
@@ -234,6 +258,28 @@ describe('AbstractAcpAdapter', () => {
 
       expect(failure?.message).toBe('The test agent CLI was not found in PATH (spawn test-agent ENOENT).');
       expect(failure?.cause).toBe(enoent);
+    });
+
+    it('should pass on unchanged the error of an agent CLI that is not installed, spawning nothing', async () => {
+      class ClaudeLikeAdapter extends AbstractAcpAdapter {
+        readonly agentName = 'claude';
+
+        constructor(resolver: StubAgentCliResolver) {
+          super(resolver);
+        }
+
+        protected spawnAgentProcess(): ChildProcess {
+          this.requireCli();
+          return spawnFakeProcess();
+        }
+      }
+
+      const failure = await new ClaudeLikeAdapter(new StubAgentCliResolver()).connect().then(() => undefined, (error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(AgentCliMissingError);
+      expect((failure as Error).message).toBe('Claude Code is not installed on this computer. Install it, then press Check again in Settings › Agents.');
+      expect(acpHarness.spawnedProcs).toHaveLength(0);
+      await expect(new ClaudeLikeAdapter(new StubAgentCliResolver({ claude: '/bin/claude' })).connect()).resolves.toBeUndefined();
     });
 
     it('should keep the transport error for process errors other than a missing binary', async () => {

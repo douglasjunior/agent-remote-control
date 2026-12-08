@@ -4,8 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
+import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
-import { NodeFileLockAdapter } from '../../storage/adapters/node-file-lock.adapter.js';
+import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
 import { TaskFoldersChangeNotifierService } from '../services/task-folders-change-notifier.service.js';
@@ -50,6 +53,8 @@ function addRemote(clone: string, bare: string): void {
   git(clone, 'fetch', '-q', 'origin');
 }
 
+const registry = new StubChildProcessRegistry();
+
 /** Runs the real commands, except that the set-up commands are recorded and not run. */
 class RecordingCommands implements IWorkspaceCommandPort {
   readonly shell: { cwd: string; command: string }[] = [];
@@ -57,7 +62,7 @@ class RecordingCommands implements IWorkspaceCommandPort {
   /** Git commands, by their first arguments, that fail instead of running. */
   failing: string[] = [];
   onRun?: (cwd: string, command: string, args: readonly string[]) => WorkspaceCommandResult | undefined;
-  private readonly real = new NodeWorkspaceCommandAdapter();
+  private readonly real = new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry);
 
   async run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
     const intercepted = this.onRun?.(cwd, command, args);
@@ -99,7 +104,7 @@ describe('GitTaskFoldersAdapter', () => {
     const notifier = new TaskFoldersChangeNotifierService();
     changes = [];
     notifier.onChange(change => void changes.push(change));
-    adapter = new GitTaskFoldersAdapter(workspace, commands, new NodeFileLockAdapter(), new ProjectTaskFolderConfigService(), notifier);
+    adapter = new GitTaskFoldersAdapter(workspace, commands, createNodeFileLock(), new ProjectTaskFolderConfigService(), notifier);
   });
 
   afterEach(() => {

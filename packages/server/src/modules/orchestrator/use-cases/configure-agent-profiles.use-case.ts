@@ -1,3 +1,4 @@
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 
 import type { ConfigureProfilesInput, ConfigureProfilesResult } from '../models/configure-profiles.model.js';
@@ -16,11 +17,11 @@ export class ConfigureAgentProfilesUseCase {
 
   async execute(input: ConfigureProfilesInput): Promise<ConfigureProfilesResult> {
     if (!this.capabilities.listAgentOptions().some(option => option.id === input.agentId)) {
-      return { ok: false, error: 'Unknown agent' };
+      return { ok: false, ...failureOf('profile.unknownAgent') };
     }
     const knownRoles = new Set(this.profiles.listRoles().map(({ role }) => role));
     if (input.roles?.some(role => !knownRoles.has(role))) {
-      return { ok: false, error: 'Unknown role' };
+      return { ok: false, ...failureOf('squad.unknownRole') };
     }
     const resolution = await this.resolver.resolve(input);
     if (!resolution.ok) {

@@ -29,7 +29,7 @@ export class OpenPreviewUseCase {
     }
     const { target } = resolved;
     if (this.sessions.isReleasing(target.folder)) {
-      return { ok: false, error: PREVIEW_RELEASING_ERROR };
+      return { ok: false, ...PREVIEW_RELEASING_ERROR };
     }
     const mode = input.mode ?? 'dev';
     const configured = isPreviewConfigured(target, mode);

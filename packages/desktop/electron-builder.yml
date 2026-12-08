@@ -1,0 +1,99 @@
+# Packages the app for the machine that runs electron-builder. `pnpm package:desktop` fetches the toolchain and stages
+# the server and the web app into build/resources first (scripts/fetch-toolchain.mjs, scripts/stage-resources.mjs).
+# Signing and notarization are read from the environment alone: CSC_LINK and CSC_KEY_PASSWORD, APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID on macOS, WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD on Windows. Without them
+# the installers are unsigned; on a Mac whose keychain holds a Developer ID Application identity, it signs with that one.
+appId: work.douglasjunior.arc
+productName: ARC
+# `name` names the install folder and the Linux executable; `productName` is the `app.name` of the packaged app.
+extraMetadata:
+  name: arc-desktop
+  productName: ARC
+artifactName: ARC-${arch}.${ext}
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+asar: true
+# The server, the web app and the toolchain are run and loaded by path, so they stay outside the asar archive. They are
+# copied as one tree because electron-builder drops a node_modules folder at the root of a copied folder, never a nested one.
+extraResources:
+  - from: build/resources
+    to: .
+    filter:
+      - '**/*'
+# The desktop package has no native modules; the server's are built for the toolchain's Node.js, not for Electron.
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableCookieEncryption: true
+# The Chromium locale files the app keeps: the languages of the interface.
+electronLanguages:
+  - en-US
+  - pt-BR
+  - es
+mac:
+  # The languages macOS offers the app, which the system's own dialogs and menus follow.
+  extendInfo:
+    CFBundleDevelopmentRegion: en
+    CFBundleLocalizations:
+      - en
+      - pt_BR
+      - es
+  category: public.app-category.developer-tools
+  icon: build/icon-mac.png
+  target:
+    - dmg
+    - zip
+  hardenedRuntime: true
+  # The bundled node runs under the hardened runtime: V8 needs JIT and unsigned executable memory, and the server loads
+  # native modules (.node files) that library validation would refuse.
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+  notarize: true
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: x64
+# The Microsoft Store package (MSIX), built apart from the NSIS installer: `electron-builder --win appx --x64`, on Windows
+# only. The values are the product identity of Partner Center (public); the Store signs the package, so it is built
+# unsigned. The manifest version is <major>.<minor>.<patch>.0 and the runFullTrust capability is always added.
+appx:
+  identityName: DouglasNassif.AgentRemoteControl
+  publisher: CN=9D5DF781-5AEA-4A83-82B8-8E478A742303
+  publisherDisplayName: Douglas Nassif
+  displayName: Agent Remote Control
+  applicationId: AgentRemoteControl
+  # Neutral languages, so each Store listing covers its language in every country.
+  languages:
+    - en
+    - pt
+    - es
+  backgroundColor: transparent
+  artifactName: ARC-${version}-${arch}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+linux:
+  category: Development
+  icon: build/icon.png
+  target:
+    - target: AppImage
+      arch: x64
+# This toolset's static AppImage runtime carries its own FUSE 3 and mounts with fusermount3, so the AppImage runs where
+# libfuse2 is missing (Ubuntu 22.04 and later); the default toolset (0.0.0) needs libfuse2.
+toolsets:
+  appimage: "1.0.3"
+publish:
+  provider: github
+  owner: douglasjunior
+  repo: agent-remote-control

@@ -40,6 +40,6 @@ describe('AgentProfileResolverService', () => {
     ['an effort without a model', { agentId: 'stub', effortId: 'high' }, 'An effort needs a model'],
     ['an unknown effort', { agentId: 'stub', modelId: 'fast', effortId: 'ghost' }, 'Unknown effort'],
   ])('should refuse %s', async (_label, choice, error) => {
-    await expect(resolver.resolve(choice)).resolves.toEqual({ ok: false, error });
+    await expect(resolver.resolve(choice)).resolves.toMatchObject({ ok: false, error });
   });
 });

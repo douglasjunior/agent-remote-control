@@ -22,7 +22,7 @@ describe('WebPushService', () => {
   it('should refuse a subscription while push is off', async () => {
     const { service } = createWebPush(new StubRuntimeSettings({ PUSH_ENABLED: false }));
 
-    await expect(service.subscribe('r1', phone)).resolves.toEqual({
+    await expect(service.subscribe('r1', phone)).resolves.toMatchObject({
       type: 'push.result',
       requestId: 'r1',
       ok: false,

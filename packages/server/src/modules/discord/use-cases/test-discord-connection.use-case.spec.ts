@@ -44,15 +44,15 @@ describe('TestDiscordConnectionUseCase', () => {
   it('should log a failed test', async () => {
     tester.result = { ok: false, error: 'Discord refused the token.' };
 
-    await expect(useCase.execute({})).resolves.toEqual({ ok: false, error: 'Discord refused the token.' });
+    await expect(useCase.execute({})).resolves.toMatchObject({ ok: false, error: 'Discord refused the token.' });
     expect(log).toHaveBeenCalledWith('[Discord Test Failed] Discord refused the token.');
   });
 
   it('should refuse to test without any token, or with a server id that is not one', async () => {
     settings.set('DISCORD_BOT_TOKEN', '');
-    await expect(useCase.execute({})).resolves.toEqual({ ok: false, error: 'There is no bot token to test: type one, or save one first.' });
+    await expect(useCase.execute({})).resolves.toMatchObject({ ok: false, error: 'There is no bot token to test: type one, or save one first.' });
 
-    await expect(useCase.execute({ token: 'typed', guildId: 'home' })).resolves.toEqual({ ok: false, error: 'A server ID is a number of 17 to 20 digits' });
+    await expect(useCase.execute({ token: 'typed', guildId: 'home' })).resolves.toMatchObject({ ok: false, error: 'A server ID is a number of 17 to 20 digits' });
     expect(tester.tests).toEqual([]);
   });
 });

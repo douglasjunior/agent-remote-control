@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import { type IAgentPort, PromptCancelledError } from '../../agent/ports/agent.port.js';
@@ -250,6 +251,94 @@ describe('ConversationRuntimeService', () => {
     expect(ports.every(port => !port.connected)).toBe(true);
     await rs.advanceTimersByTimeAsync(IDLE_MS);
     expect(ports.every(port => port.closeSessionCalls === 0)).toBe(true);
+  });
+
+  describe('running turns', () => {
+    const recordChanges = () => {
+      const changes: number[] = [];
+      const unsubscribe = runtime.onRunningTurnsChange(count => changes.push(count));
+      return { changes, unsubscribe };
+    };
+
+    it('should count one turn per conversation from its start to its end', () => {
+      const { changes } = recordChanges();
+      expect(runtime.runningTurns()).toBe(0);
+
+      const a = runtime.admit('a');
+      runtime.admit('a');
+      const b = runtime.admit('b');
+      expect(runtime.runningTurns()).toBe(2);
+
+      runtime.endTurn('a', a.turn);
+      runtime.endTurn('b', b.turn);
+
+      expect(runtime.runningTurns()).toBe(0);
+      expect(changes).toEqual([1, 2, 1, 0]);
+    });
+
+    it('should keep counting a conversation whose turn hands over to the next message or to work waiting to resume', async () => {
+      const { turn } = runtime.admit('a');
+      turn.enqueue(message('next').pending);
+      const { changes } = recordChanges();
+
+      runtime.endTurn('a', turn);
+      const { turn: handedOver } = runtime.admit('a');
+      const resumption = runtime.acquire('a');
+      runtime.endTurn('a', handedOver);
+      const resumed = await resumption;
+
+      expect(runtime.runningTurns()).toBe(1);
+      expect(changes).toEqual([]);
+      runtime.endTurn('a', resumed!);
+      expect(changes).toEqual([0]);
+    });
+
+    it('should count a cancelled turn until it ends', async () => {
+      const { turn } = runtime.admit('a');
+
+      await runtime.cancel('a');
+      expect(runtime.runningTurns()).toBe(1);
+
+      runtime.endTurn('a', turn);
+      expect(runtime.runningTurns()).toBe(0);
+    });
+
+    it('should report no running turn on application shutdown', async () => {
+      runtime.admit('a');
+      const { changes } = recordChanges();
+
+      await runtime.onApplicationShutdown();
+
+      expect(runtime.runningTurns()).toBe(0);
+      expect(changes).toEqual([0]);
+    });
+
+    it('should stop telling a listener that unsubscribed', () => {
+      const { changes, unsubscribe } = recordChanges();
+
+      unsubscribe();
+      runtime.admit('a');
+
+      expect(changes).toEqual([]);
+    });
+
+    it('should log a listener that throws and still start the turn and tell the other listeners', () => {
+      const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      runtime.onRunningTurnsChange(() => {
+        throw new Error('listener down');
+      });
+      runtime.onRunningTurnsChange(() => {
+        throw 'not an error';
+      });
+      const { changes } = recordChanges();
+
+      expect(runtime.admit('a').kind).toBe('drive');
+
+      expect(changes).toEqual([1]);
+      expect(error).toHaveBeenCalledWith('turn_activity_listener_failed: listener down');
+      expect(error).toHaveBeenCalledWith('turn_activity_listener_failed: not an error');
+      error.mockRestore();
+    });
   });
 
   describe('tool sessions', () => {

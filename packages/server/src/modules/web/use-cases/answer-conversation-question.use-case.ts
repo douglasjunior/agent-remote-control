@@ -1,4 +1,5 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { TurnAttachment } from '../../orchestrator/models/turn-attachment.model.js';
@@ -10,8 +11,6 @@ import { WebConversationUploadsService } from '../services/web-conversation-uplo
 
 import { ResumeConversationWorkUseCase } from './resume-conversation-work.use-case.js';
 
-
-const INVALID_ATTACHMENT_NOTICE = 'An attached file is missing. Attach it again and resend the answer.';
 
 type QuestionAnswer = Extract<ClientCommand, { type: 'question.answer' }>['answer'];
 
@@ -37,7 +36,7 @@ export class AnswerConversationQuestionUseCase {
     const attachments = answer.kind === 'text' ? answer.attachments ?? [] : [];
     const files = await this.uploads.resolve(conversationId, attachments);
     if (!files) {
-      await this.events.publishEntry(conversationId, this.entries.notice('error', INVALID_ATTACHMENT_NOTICE));
+      await this.events.publishEntry(conversationId, this.entries.notice('error', messageOf('notice.attachmentMissingAnswer')));
       return true;
     }
     const open = this.events.openQuestion(conversationId, questionId);

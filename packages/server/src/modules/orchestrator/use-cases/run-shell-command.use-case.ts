@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
-import { IProcessRunnerPort } from '../../agent/ports/process-runner.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { ShellCommandDisabledError } from '../models/shell-command-disabled.error.js';
 import type { ShellCommandResult } from '../models/shell-command-result.model.js';

@@ -1,0 +1,247 @@
+{
+  "language": {
+    "label": "Interface language",
+    "description": "The language of menus, buttons and messages on this device.",
+    "alignAgents": "Write to me in {{language}} too",
+    "alignAgentsHint": "Agents currently write to you in {{current}}."
+  },
+  "actions": {
+    "add": "Add",
+    "back": "Back",
+    "cancel": "Cancel",
+    "clear": "Clear",
+    "close": "Close",
+    "confirm": "Confirm",
+    "copy": "Copy",
+    "copied": "Copied",
+    "delete": "Delete",
+    "done": "Done",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "no": "No",
+    "open": "Open",
+    "remove": "Remove",
+    "retry": "Try again",
+    "save": "Save",
+    "saving": "Saving…",
+    "search": "Search",
+    "yes": "Yes"
+  },
+  "agents": {
+    "ceo": {
+      "label": "CEO",
+      "tagline": "Leads the team and talks to you",
+      "stage": "Leads",
+      "responsibility": "Understands what you want, picks who does what, and checks every result before it reaches you.",
+      "example": "What can you do for this project?"
+    },
+    "productOwner": {
+      "label": "Product Owner",
+      "tagline": "Figures out what to build",
+      "stage": "Idea",
+      "responsibility": "Turns your idea into clear requirements and asks you what only you can decide.",
+      "example": "Help me define a new feature"
+    },
+    "uxDesigner": {
+      "label": "UX Designer",
+      "tagline": "Designs how it looks and feels",
+      "stage": "Design",
+      "responsibility": "Designs the screens and every state they go through, and builds a working prototype for you to try before any code is written.",
+      "example": "Design the onboarding screens"
+    },
+    "techLead": {
+      "label": "Tech Lead",
+      "tagline": "Plans how to build it",
+      "stage": "Plan",
+      "responsibility": "Chooses the technical approach and splits the work into steps a developer can follow.",
+      "example": "Plan how to add a login screen"
+    },
+    "developer": {
+      "label": "Developer",
+      "tagline": "Writes the code",
+      "stage": "Build",
+      "responsibility": "Builds the plan, writes the tests, and fixes what the review finds.",
+      "example": "Fix the failing tests"
+    },
+    "codeReviewer": {
+      "label": "Reviewer",
+      "tagline": "Checks quality and safety",
+      "stage": "Review",
+      "responsibility": "Inspects the work with fresh eyes and sends it back when something is wrong.",
+      "example": "Review my latest changes"
+    },
+    "qa": {
+      "label": "QA",
+      "tagline": "Tests the app in practice",
+      "stage": "Test",
+      "responsibility": "Runs the app and goes through it like a user, in the browser, the API or a phone, and reports whether it passed or failed.",
+      "example": "Test the checkout flow"
+    },
+    "gitOps": {
+      "label": "Git Ops",
+      "tagline": "Syncs and delivers the code",
+      "stage": "Ship",
+      "responsibility": "Prepares the repository and opens the pull request that delivers the work.",
+      "example": "Clone a repository for me"
+    },
+    "itSupport": {
+      "label": "IT Support",
+      "tagline": "Sets up and fixes the machine",
+      "stage": "Environment",
+      "responsibility": "Installs programs, changes system settings and fixes the environment, after you approve a plain-language plan.",
+      "example": "Install Docker for me"
+    },
+    "generic": {
+      "tagline": "Helps the team",
+      "stage": "Helps",
+      "responsibility": "Takes on the work the CEO hands over and reports back.",
+      "example": "Ask for help"
+    }
+  },
+  "appLayout": {
+    "hideConversations": "Hide conversations",
+    "showConversations": "Show conversations",
+    "newConversation": "New conversation",
+    "settings": "Settings",
+    "settingsLoginNeeded": "Settings, agent login needed",
+    "conversations": "Conversations",
+    "pickConversation": "Pick a conversation."
+  },
+  "composer": {
+    "message": "Message",
+    "placeholder": "Message the agents…",
+    "send": "Send",
+    "stop": "Stop"
+  },
+  "heldMessage": {
+    "title": "Waiting for the agents to be configured",
+    "attachments": "{{count}} attached file(s)",
+    "note": "Your message is sent as soon as they are."
+  },
+  "teamIntro": {
+    "title": "Meet your team",
+    "subtitle": "Tell the CEO what you need. It brings in whoever is best for the job."
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "connectionBadge": {
+    "label": "{{status}} over {{transport}}",
+    "status": {
+      "starting": "Starting",
+      "connecting": "Connecting",
+      "open": "Connected",
+      "unauthorized": "Unauthorized",
+      "closed": "Disconnected",
+      "incompatible": "Incompatible",
+      "untrusted": "Untrusted"
+    },
+    "transport": {
+      "websocket": {
+        "title": "WebSocket",
+        "description": "This page talks to the server that serves it over a WebSocket, on this machine or on its network.",
+        "descriptionDesktop": "This window talks over a WebSocket to the ARC server that runs on this computer."
+      },
+      "webrtc": {
+        "title": "WebRTC, direct",
+        "description": "Your browser and your server talk directly, peer to peer, encrypted end to end. The signaling server only introduced them and carries none of the messages."
+      },
+      "turn": {
+        "title": "WebRTC through a TURN relay",
+        "description": "No direct path exists between this network and your server's, so a TURN relay forwards the messages. They stay encrypted end to end and the relay cannot read them, but each one takes a longer way."
+      }
+    },
+    "note": {
+      "incompatible": "Your server runs a version of Agent Remote Control this page cannot talk to. Update the server to connect.",
+      "untrusted": "The server that answered presented a certificate other than the one in your link, so this page refused it. Open the link your server printed again."
+    },
+    "allComputers": "All your computers"
+  },
+  "conversationList": {
+    "title": "Conversation title",
+    "running": "Running",
+    "actionsFor": "Actions for {{title}}",
+    "rename": "Rename",
+    "unarchive": "Unarchive",
+    "archive": "Archive",
+    "conversations": "Conversations",
+    "archivedCount": "Archived ({{count}})",
+    "archivedConversations": "Archived conversations"
+  },
+  "conversationNav": {
+    "label": "Conversation",
+    "chat": "Chat",
+    "tasks": "Tasks",
+    "preview": "Preview",
+    "squad": "Squad",
+    "openTasks_one": "{{count}} open",
+    "openTasks_other": "{{count}} open"
+  },
+  "conversationView": {
+    "untitled": "Conversation",
+    "titleLabel": "Conversation title",
+    "rename": "Rename conversation",
+    "focusShowEveryone": "{{label}} only, show everyone",
+    "focusOnly": "{{label}} only",
+    "hidePreview": "Hide preview",
+    "showPreview": "Show preview",
+    "hideSquad": "Hide squad panel",
+    "showSquad": "Show squad panel",
+    "showSquadWithStatus": "Show squad panel ({{status}})"
+  },
+  "settingsSheet": {
+    "title": "Settings",
+    "description": "The coding agent, model and effort each role runs on in this conversation.",
+    "saved": "{{label}} saved",
+    "squadApplied": "Squad {{name}} applied",
+    "squad": "Squad",
+    "current": "Now: ",
+    "custom": "Custom",
+    "squadName": "Squad {{name}}",
+    "squadCustomized": "Squad {{name}} · customized",
+    "manageSquads": "Manage squads",
+    "applySquad": "Apply squad",
+    "noSquad": "No squad yet",
+    "applyPlaceholder": "Apply a squad…",
+    "saveAsSquad": "Save as squad",
+    "everyRole": "Every role",
+    "firstSetup": "Choose what the team runs on to start this conversation.",
+    "oneForAll": "One agent, model and effort for all {{count}} roles.",
+    "setForEveryRole": "Set for every role",
+    "applyToAll": "Apply to all {{count}} roles",
+    "roles": "Roles",
+    "notInstalled": "not installed",
+    "change": "Change {{role}}",
+    "changeShort": "Change"
+  },
+  "toolLabel": {
+    "tests": "Running tests",
+    "git": "Working with Git",
+    "search": "Searching the project",
+    "edit": "Editing code",
+    "read": "Reading files",
+    "project": "Running project commands",
+    "online": "Looking something up online",
+    "command": "Running a command",
+    "skillRead": "Reading a skill",
+    "skillWrite": "Writing a skill",
+    "thinking": "Thinking"
+  },
+  "roleProfile": {
+    "notConfigured": "Not configured"
+  },
+  "time": {
+    "justNow": "just now"
+  },
+  "effort": {
+    "minimal": "Minimal",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Extra high",
+    "max": "Max"
+  }
+}

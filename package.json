@@ -34,6 +34,8 @@
     "dev:server": "pnpm --filter @agent-remote-control/server dev",
     "dev:web": "pnpm --filter @agent-remote-control/web dev",
     "dev:web:p2p": "pnpm --filter @agent-remote-control/web dev:p2p",
+    "dev:desktop": "pnpm --filter @agent-remote-control/desktop dev",
+    "package:desktop": "pnpm --filter @agent-remote-control/desktop package",
     "dev:p2p-server": "pnpm --filter @agent-remote-control/p2p-server dev",
     "preview:web": "pnpm --filter @agent-remote-control/web preview",
     "start": "pnpm --filter @agent-remote-control/server start",

@@ -126,7 +126,7 @@ describe('WebAgentAuthService', () => {
       agentAuth.emit('claude', { kind: 'failed', reason: 'Invalid code.' });
       await rs.advanceTimersByTimeAsync(0);
 
-      expect(requester.sent).toEqual([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'Invalid code.' } }]);
+      expect(requester.sent).toMatchObject([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'Invalid code.' } }]);
     });
 
     it('should keep quiet about a state that cannot be read after a completed login', async () => {
@@ -161,7 +161,7 @@ describe('WebAgentAuthService', () => {
 
       service.login(requester, 'claude');
 
-      expect(requester.sent).toEqual([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'The login could not start.' } }]);
+      expect(requester.sent).toMatchObject([{ type: 'auth.login', agentId: 'claude', event: { kind: 'failed', reason: 'The login could not start.' } }]);
     });
   });
 

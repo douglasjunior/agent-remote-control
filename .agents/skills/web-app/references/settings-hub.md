@@ -1,7 +1,7 @@
 # Settings hub
 
-Every configuration screen is a section of one hub at `/settings`: General, Agents, Squads, Skills, Discord and
-Advanced, in that order. The pieces live in `components/settings-hub/`; the squad and skill components they render
+Every configuration screen is a section of one hub at `/settings`: General, Agents, Squads, Skills, Network, Discord
+and Advanced, in that order. The pieces live in `components/settings-hub/`; the squad and skill components they render
 stay in `components/squads/` and `components/skills/`, the server settings fields in `components/server-settings/`,
 the agent logins in `components/auth/`, and `components/settings/` holds the agent pickers of the conversation
 settings sheet and the squad editor, which are another thing.
@@ -49,30 +49,54 @@ settings sheet and the squad editor, which are another thing.
 
 ## Server settings sections
 
-`ServerSettingsProvider` (in the layout) sends `settings.get` on every `open` and keeps the `settings` it receives,
-the drafts, the saving state and the Discord test above the sections, so a draft survives switching sections.
+`ServerSettingsProvider` (in the layout) reads the settings through `useSettingViews` (components/server-settings: `SettingsViewsProvider`, mounted once in
+`AppLayout`, sends `settings.get` on every `open` and keeps the `settings` it receives; anything else reads that same copy,
+with `useSettingView(key)`), saves through `useSaveSettings`, and keeps the drafts and the Discord test above the sections,
+so a draft survives switching sections.
 `useServerSettings` reads it; `ServerSettingsSection` shows the groups of its section.
 
-- `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`), then `GROUP_SECTIONS` (`discord`, `agents`), and
+- `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
+  `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network, `speech` in Speech), and
   anything else, including a group a newer server adds, goes to `advanced`.
-  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then the language and `PUSH_ENABLED`.
-  - **Agents**: the logins of the agent CLIs (see [agent-logins.md](agent-logins.md)) as a "Logins" block above the
-    "Agent login" group with its two timeouts.
+  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off; left out where the host shows notifications itself, `nativeNotifications`), then `UiLanguageField` (the language of the interface on this device, with the offer to set the agents' language to match), then the agents' language (`USER_LANGUAGE`, labeled "Agent language"), `PUSH_ENABLED` (labeled "Notifications": it governs push and the desktop app's native notifications alike) and the projects folder.
+  - **Agents**: `AgentAvailability`, one row per agent with its install state and, once installed, its sign-in (see
+    [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
-  - **Advanced**: allowed origins, remote access (with `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from `remote.link.get`), session idle timeout, question timeout and log retention (the
-    "Sessions and logs" group), shell commands, turn retry delays and delegation limits, speech-to-text.
+  - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins), with
+    `LanAccessPanel` right below the listen address (`HOST`), and remote
+    access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them, and on a page whose `transport` is `webrtc` or `turn`, with a note that remote access cannot be turned off or moved to another server through itself), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
+  - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
+    Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
+    field), then the other `speech` settings, `STT_DEVICE` among them.
+  - **Advanced**: attachments, session idle timeout, question timeout and log retention (the "Sessions and logs"
+    group), shell commands, turn retry delays and delegation limits, and the read-only "Set at start"
+    group (`system`).
 - One centered column (`max-w-3xl`), one `section` per group in the order its first setting arrives, titled from
   `groupTitle` (`GROUP_TITLES`; the `general` group reads "Sessions and logs" in Advanced); a group or a key the app does
   not know shows by its name, so a newer server still renders. A closing line says a saved value takes the place of its
   environment variable. The loading status shows inside each section until the first `settings`.
+- The rows of Settings are fields saved together, except remote access: `RemoteAccessForm` saves a switch and a radio choice at once, the same in Settings, the share dialog and the wizard. No text the user reads names an environment variable; the monospace key caption of a row, and the note of a form the environment locks, are the exceptions.
 - Each `SettingField` is a `group` named by its label (`SETTING_TEXTS`): the label, a source badge (`Saved`,
-  `Environment`, `Default`), `Unsaved` while changed, the variable name in mono (none for the language), the
+  `Environment`, `Default`, `App`), `Unsaved` while changed, the variable name in mono (none for the language), the
   description, and for an `apply: 'restart'` setting "Applies when the server restarts.". The control sits beside the
   text from `sm` and below it on a phone.
-- A setting with `envOnly` shows its value read-only (`Enabled`/`Disabled`, the text or `Not set`) in an `output`,
-  with its source badge, no input and no reset. A `CircleHelp` button ("Where this value is set", reachable by keyboard)
-  beside the label opens the tooltip "This value can only be set with the environment variable <NAME>." (`view.env`,
-  the key when absent).
+- A setting with `envOnly`, or whose source is `app` (the app that runs the server manages it), shows its value read-only
+  (`Enabled`/`Disabled`, the text or `Not set`) in an `output`, with its source badge, no input and no reset. A
+  `CircleHelp` button ("Where this value is set", reachable by keyboard) beside the label opens the tooltip "This value
+  can only be set with the environment variable <NAME>." (`view.env`, the key when absent), or for source `app` "The ARC
+  app that runs this server sets this value…". In the desktop app a setting of source `app` that the app changes itself
+  (`DESKTOP_CHANGEABLE_SETTINGS`, offered by the host's `settingChange(key)`: the projects folder) has a "Change…"
+  button beside the value that calls the bridge's `changeSetting(key)`; the app runs its own flow (folder dialog, check,
+  restart) and nothing is drafted or sent from the page.
+- `LanAccessPanel` renders only where `useHost().onServerMachine` (the desktop app, a browser on a loopback address),
+  so no other page asks; `useLanAccess` sends `lan.access.get` at each mount and each `open` and keeps the last
+  `lan.access`. For `network` it says devices on the same network open ARC with the link (or one of the links, one per
+  network) already signed in and that the link carries the token, so keep it private, then one row per link named by
+  its address and port (`aria-label`; the token shows nowhere): `QrCodeLink` ("Show QR code"/"Hide QR code"
+  and "Copy link", shared with `RemotePairing`); with no link, that the computer has no network address. With `HOST` in
+  `restart.pending` (passed as `pending`), `network` adds that after the restart the server listens on this computer
+  only, and `loopback` says devices of the network can open ARC after the restart; `loopback` without it and
+  `withheld` show nothing. It follows the address in effect, never a draft or a saved value alone.
 - Controls by kind: `Switch` (boolean), `Input` with `inputMode="numeric"` and a unit hint (days, characters) for an
   integer, `Input` for text, `ChoiceSelect` for a choice.
 - A duration (an integer whose key ends in `_MS`) is edited in `minutes`, or in `seconds` when its default is under a
@@ -87,7 +111,7 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   protocol and the environment variables stay in milliseconds.
 - A secret is write-only: `Set` or `Not set`, then "Set"/"Replace" opens a password field ("Cancel" closes it) and
   "Clear" saves it empty ("Cleared when you save", "Undo"). The saved value never reaches the browser.
-- "Reset to default" shows only on a saved value and sends `settings.reset` at once; the value of the environment
+- "Remove saved value" shows only on a saved value and sends `settings.reset` at once; the value of the environment
   variable, or the default, applies again.
 
 ### Changing and saving
@@ -97,12 +121,15 @@ the drafts, the saving state and the Discord test above the sections, so a draft
   (`userLanguageSchema` for the language), the schemas the server checks with, and shows the message under the field; an
   invalid draft disables saving. An integer must be digits, a duration a plain number (no sign, comma or exponent).
 - Saving sends one `settings.set` with every changed value and a new `requestId`, and waits ("Saving…", fields
-  disabled) for the `settings.result` of that `requestId`: `ok: true` drops the saved drafts, toasts "Settings saved"
-  and, when a saved key applies on restart, shows the notice "Restart the server to apply <labels>." above the section
-  until the hub closes; `ok: false` shows its `error` in the bar and keeps the drafts. A connection that leaves `open`
+  disabled) for the `settings.result` of that `requestId`: `ok: true` drops the saved drafts, toasts "Settings saved"; `ok:
+  false` shows its `error` in the bar and keeps the drafts. A connection that leaves `open`
   before the answer ends the wait with "The connection closed before the server confirmed the change. Check the values
   and try again.", keeping the drafts. `settings.reset` waits the same way. Every `settings` broadcast refreshes the
   values, keeping the drafts.
+- While `restart.pending` of the last `settings` holds keys, a notice above the section reads "Restart the server to
+  apply <labels>.", with a "Restart now" button when `restart.available`. It sends `server.restart { requestId }` and
+  shows "Restarting…" until the connection opens again; a `settings.result` refusal for that `requestId` shows its
+  `error` in the save bar.
 - The Discord group ends with "Test connection": it sends `settings.discord.test` with the token typed in the form
   (none, to test the saved one) and the server ID of the form, and shows "Connected as <bot> in <server>." or the
   error inline ("Testing…" meanwhile). Nothing is saved.

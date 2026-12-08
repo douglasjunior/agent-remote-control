@@ -25,7 +25,7 @@ export class TurnRetryService implements ITurnRetryPort {
   /** Resolves once the wait ends. `listener.scheduled` shows it, with the time the retry happens at. */
   wait(
     conversationKey: string,
-    { roleName, errorMessage, attempt }: Omit<RetryPrompt, 'timeout'>,
+    { roleName, errorMessage, errorCode, errorParams, attempt }: Omit<RetryPrompt, 'timeout'>,
     delayMs: number,
     listener: RetryListener,
   ): Promise<RetryDecision> {
@@ -36,7 +36,7 @@ export class TurnRetryService implements ITurnRetryPort {
       this.pending.set(conversationKey, waiting);
       const timeout = retry.countdown.start(delayMs, () => this.end(conversationKey, retry, 'elapsed', () => resolve({ kind: 'retry' })));
       this.logger.log(`[Retry Waiting] Conversation=${conversationKey}, Role=${roleName}, Attempt=${attempt}, DelayMs=${delayMs}`);
-      listener.scheduled({ roleName, errorMessage, attempt, timeout });
+      listener.scheduled({ roleName, errorMessage, ...(errorCode && { errorCode }), ...(errorParams && { errorParams }), attempt, timeout });
     });
   }
 

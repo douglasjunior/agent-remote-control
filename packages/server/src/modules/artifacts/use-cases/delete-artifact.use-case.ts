@@ -1,3 +1,4 @@
+import { failureOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Artifact, ArtifactActor, ArtifactChangeEvent, ArtifactRemoval } from '../models/artifact.model.js';
@@ -24,14 +25,14 @@ export class DeleteArtifactUseCase {
     const outcome = await this.store.transaction(conversationId, (transaction): ArtifactRemoval & { readonly events?: readonly ArtifactChangeEvent[] } => {
       const current = transaction.find(id);
       if (!current) {
-        return { ok: false, error: `Unknown artifact "${id}".` };
+        return { ok: false, ...failureOf('artifact.unknown', { id }) };
       }
       const children = transaction.list().filter(artifact => artifact.parentId === id);
       if (children.length > 0) {
-        return { ok: false, error: `${id} still has ${children.map(child => child.id).join(', ')} under it: move or delete them first.` };
+        return { ok: false, ...failureOf('artifact.deleteHasChildren', { id, children: children.map(child => child.id).join(', ') }) };
       }
       if (current.assignee) {
-        return { ok: false, error: `${id} is with ${current.assignee.roleName}; wait until it is released.` };
+        return { ok: false, ...failureOf('artifact.deleteHeld', { id, roleName: current.assignee.roleName }) };
       }
       transaction.remove(id);
       const dependents = transaction.list()
@@ -42,7 +43,7 @@ export class DeleteArtifactUseCase {
           updatedAt: this.history.now(),
           history: [
             ...artifact.history,
-            this.history.event(actor, 'updated', `Dependency on ${id} removed: it was deleted`, {
+            this.history.event(actor, 'updated', messageOf('artifact.history.dependencyRemoved', { id }), {
               changes: [{ field: 'depends_on', from: artifact.dependsOn.join(', '), to: artifact.dependsOn.filter(dependency => dependency !== id).join(', ') || 'none' }],
             }),
           ],

@@ -97,7 +97,7 @@ describe('WebArtifactsService', () => {
     expect(await service.update('web-1', 'r', 'F-1', { title: 'Checkout', sections: { overview: '', scope: 'All' } })).toMatchObject({ ok: true, id: 'F-1' });
     expect(await service.update('web-1', 'r', 'F-1', { status: 'in_progress' })).toMatchObject({ ok: true });
     expect(await service.comment('web-1', 'r', 'F-1', 'Nice')).toMatchObject({ ok: true, id: 'F-1' });
-    expect(await service.remove('web-1', 'r', 'F-1')).toEqual({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'F-1 still has T-1 under it: move or delete them first.' });
+    expect(await service.remove('web-1', 'r', 'F-1')).toMatchObject({ type: 'artifact.result', conversationId: 'web-1', requestId: 'r', ok: false, error: 'F-1 still has T-1 under it: move or delete them first.' });
     expect(await service.remove('web-1', 'r', 'T-1')).toMatchObject({ ok: true, id: 'T-1' });
     expect(await service.comment('web-1', 'r', 'T-1', 'Gone?')).toMatchObject({ ok: false });
 

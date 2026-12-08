@@ -25,6 +25,8 @@ export default defineConfig(({ envMode }) => {
   return {
     plugins: [pluginReact(), pluginTailwindcss()],
     source: {
+      // The app is a workspace package outside this one, which Rsbuild compiles only when it is listed.
+      include: [/web-app[\\/]src/],
       entry: { index: './src/main.tsx' },
       define: { 'import.meta.env.ARC_TARGET': JSON.stringify(p2p ? 'p2p' : 'server') },
     },
@@ -32,8 +34,15 @@ export default defineConfig(({ envMode }) => {
       conditionNames: ['source', '...'],
     },
     html: { template: './index.html' },
-    // The dev and preview servers answer the push worker like the production servers do.
-    server: { port: 5173, allowedHosts: ['.devtunnels.ms'], proxy, headers: { 'Service-Worker-Allowed': '/push/' } },
+    // The dev and preview servers answer the push worker like the production servers do. The web app's own public
+    // files (the theme script) are shared with the desktop renderer.
+    server: {
+      port: 5173,
+      allowedHosts: ['.devtunnels.ms'],
+      proxy,
+      headers: { 'Service-Worker-Allowed': '/push/' },
+      publicDir: [{ name: 'public' }, { name: '../web-app/public' }],
+    },
     output: { distPath: { root: p2p ? 'dist-p2p' : 'dist' } },
   };
 });

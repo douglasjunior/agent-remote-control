@@ -1,2 +1,0 @@
-{"name":"preview-netem-spike","private":true,"type":"module","scripts":{"spike":"node run.mjs"},
-"dependencies":{"node-datachannel":"0.33.6","playwright":"1.65.2","ws":"^8.18.0"}}

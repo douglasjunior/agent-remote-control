@@ -83,7 +83,7 @@ describe('SaveSquadUseCase', () => {
     ['an unknown effort', input({ profiles: { QA: { agentId: 'stub', modelId: 'fast', effortId: 'ghost' } } }), `${registry.getDisplayName('QA')}: Unknown effort`],
     ['an unknown squad', input({ id: 'ghost' }), 'Unknown squad'],
   ])('should refuse %s without saving anything', async (_label, squad, error) => {
-    await expect(useCase.execute(squad)).resolves.toEqual({ ok: false, error });
+    await expect(useCase.execute(squad)).resolves.toMatchObject({ ok: false, error });
 
     await expect(squads.list()).resolves.toEqual([]);
   });
@@ -91,7 +91,7 @@ describe('SaveSquadUseCase', () => {
   it('should refuse a name another squad has in any letter case', async () => {
     await useCase.execute(input());
 
-    await expect(useCase.execute(input({ name: 'BACKEND TEAM' }))).resolves.toEqual({ ok: false, error: 'Another squad is named "BACKEND TEAM"' });
+    await expect(useCase.execute(input({ name: 'BACKEND TEAM' }))).resolves.toMatchObject({ ok: false, error: 'Another squad is named "BACKEND TEAM"' });
   });
 
   it('should probe distinct agents in parallel while probing a shared agent once', async () => {

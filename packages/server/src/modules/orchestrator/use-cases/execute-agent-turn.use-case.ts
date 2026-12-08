@@ -1,3 +1,5 @@
+import type { CodedFields } from '@agent-remote-control/protocol/message-text';
+import { codedFieldsOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
@@ -5,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { IAgentPortFactory } from '../../agent/ports/agent-port-factory.port.js';
 import type { IAgentPort } from '../../agent/ports/agent.port.js';
-import { IFileSystemPort } from '../../agent/ports/file-system.port.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { ATTACHMENTS_ONLY_PROMPT } from '../constants/attachments-only-prompt.constant.js';
 import type { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentReceipt } from '../models/agent-receipt.model.js';
@@ -118,7 +120,8 @@ export class ExecuteAgentTurnUseCase {
   }
 
   private noWork(workId: string): Promise<TurnResult> {
-    return Promise.resolve({ response: '', status: 'failed', errorMessage: `No interrupted work: ${workId}` });
+    const missing = messageOf('agent.noInterruptedWork', { workId });
+    return Promise.resolve({ response: '', status: 'failed', errorMessage: missing.text, errorCode: missing.code, errorParams: missing.params });
   }
 
   /** A message starts the conversation's turn, or joins the one running and, when it ends unread, starts the next. */
@@ -268,7 +271,7 @@ export class ExecuteAgentTurnUseCase {
     let ceoPort: IAgentPort | undefined;
     let agentId: string | undefined;
     const currentCeoPort = () => ceoPort ?? this.conversationRuntime.getCeoPort(conversationKey);
-    const finish = (status: TurnStatus, response: string, errorMessage?: string, attachments: readonly string[] = []) => {
+    const finish = (status: TurnStatus, response: string, errorMessage?: string, attachments: readonly string[] = [], coded: CodedFields = {}) => {
       const read = turn.read.length > 0 ? ` ${describeReadMessages(turn.read)}` : '';
       if (status === 'cancelled') {
         this.conversationRuntime.addCeoNotice(conversationKey, `Your previous turn was cancelled.${read}`);
@@ -282,6 +285,7 @@ export class ExecuteAgentTurnUseCase {
         status,
         response,
         errorMessage,
+        coded,
         attachments,
         workspacePath: request.workspacePath,
         conversationId: request.conversationId,
@@ -315,7 +319,7 @@ export class ExecuteAgentTurnUseCase {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.error(`[Turn Failed] Conversation=${conversationLabel}: ${errorMessage}`);
 
-      return finish('failed', this.agentProtocol.finalResponse(currentCeoPort()?.lastAgentMessage ?? ''), errorMessage);
+      return finish('failed', this.agentProtocol.finalResponse(currentCeoPort()?.lastAgentMessage ?? ''), errorMessage, [], codedFieldsOf(error));
     }
   }
 
@@ -323,7 +327,7 @@ export class ExecuteAgentTurnUseCase {
     turn: ConversationTurn,
     agentId: string,
     request: TurnRequest,
-    finish: (status: TurnStatus, response: string, errorMessage?: string, attachments?: readonly string[]) => Promise<TurnResult>,
+    finish: (status: TurnStatus, response: string, errorMessage?: string, attachments?: readonly string[], coded?: CodedFields) => Promise<TurnResult>,
     observers: {
       readonly onSessionResolved: (session: SessionContext) => void;
       readonly onCeoPort: (ceoPort: IAgentPort) => void;
@@ -670,6 +674,7 @@ export class ExecuteAgentTurnUseCase {
     status: TurnStatus;
     response: string;
     errorMessage?: string;
+    coded?: CodedFields;
     attachments: readonly string[];
     workspacePath: string;
     conversationId: string;
@@ -679,6 +684,8 @@ export class ExecuteAgentTurnUseCase {
       response: input.response,
       status: input.status,
       errorMessage: input.errorMessage,
+      ...(input.coded?.code && { errorCode: input.coded.code }),
+      ...(input.coded?.params && { errorParams: input.coded.params }),
       agentInfo: input.ceoPort
         ? await this.agentRound.buildAgentInfo(input.ceoPort, input.role, input.conversationId)
         : { roleName: this.agentRegistry.getDisplayName(input.role), agentName: input.agentId },

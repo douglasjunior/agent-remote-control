@@ -38,7 +38,7 @@ describe('AssignArtifactUseCase', () => {
 
     const outcome = await useCase.execute('c1', 'T-3', developer);
 
-    expect(outcome).toEqual({ ok: false, error: 'T-3 is frozen: it went through too many delegations without being finished. Only the user takes it out of frozen; tell the user what is going wrong with it.' });
+    expect(outcome).toMatchObject({ ok: false, error: 'T-3 is frozen: it went through too many delegations without being finished. Only the user takes it out of frozen; tell the user what is going wrong with it.' });
     expect(store.artifactsOf().get('T-3')).toMatchObject({
       status: 'frozen',
       assignee: null,
@@ -94,6 +94,6 @@ describe('AssignArtifactUseCase', () => {
   ])('should refuse %s', async (id, assignee, error) => {
     const { useCase } = setup();
 
-    expect(await useCase.execute('c1', id, assignee)).toEqual({ ok: false, error });
+    expect(await useCase.execute('c1', id, assignee)).toMatchObject({ ok: false, error });
   });
 });

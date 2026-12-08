@@ -1,3 +1,6 @@
+import { CodedError, messageOf } from '@agent-remote-control/protocol/server-message';
+
+
 export type AgentUpdate = { readonly kind: 'text'; readonly text: string };
 
 export type AgentToolStatus = 'pending' | 'in_progress' | 'completed' | 'failed';
@@ -104,13 +107,24 @@ export class PromptCancelledError extends Error {
   }
 }
 
+/** A failure that waiting cannot fix: the person has to act first, so a turn that hits it is not retried. */
+export abstract class PermanentAgentError extends CodedError {
+  readonly permanent = true;
+}
+
 /** `session/new` was refused because the agent CLI has no valid login. */
-export class AgentAuthRequiredError extends Error {
+export class AgentAuthRequiredError extends PermanentAgentError {
   constructor(readonly agentId: string, detail: string) {
-    super(
-      `The ${agentId} agent is not logged in. Authenticate it from the web interface or with /agent-auth in Discord.\n${detail}`,
-    );
+    super(messageOf('agent.authRequired', { agentId, detail }));
     this.name = 'AgentAuthRequiredError';
+  }
+}
+
+/** The agent's CLI does not resolve on this machine, so nothing was spawned. */
+export class AgentCliMissingError extends PermanentAgentError {
+  constructor(displayName: string) {
+    super(messageOf('agent.cliMissing', { name: displayName }));
+    this.name = 'AgentCliMissingError';
   }
 }
 

@@ -33,7 +33,7 @@ Two pieces run on a machine with a public address:
 
 ## Push notifications
 
-A host with push on (`PUSH_ENABLED`, the default) sends a notification to the devices that subscribed when an agent
+A host with notifications on (`PUSH_ENABLED`, the default) sends a notification to the devices that subscribed when an agent
 asks a question, a turn ends or an agent stops (a CLI that cannot start, a lost login, a usage limit, an error), even while no page is open. The host calls the push service of the user's browser
 itself, outbound over HTTPS, signed with its own VAPID keys (`DATA_DIR/push/vapid.json`); neither the signaling
 server nor any server of the project takes part. A host that sends push reaches, by the browser the device uses:
@@ -95,7 +95,7 @@ Locally, `pnpm dev:p2p-server` starts it on port 3100 and `pnpm dev:web:p2p` ser
 ## Remote preview
 
 A remote browser shows the preview of a project through an `arc-preview` data channel on the same direct WebRTC peer
-connection to the host (see [the design](hosts-push-and-preview.md#3-live-preview)). The page of the preview runs code
+connection to the host. The page of the preview runs code
 the agents wrote, so it loads from a dedicated fixed origin (for example `https://arc-preview.arc.douglasjunior.work`),
 served by its own minimal static container (`Dockerfile.preview` / `captain-definition-preview`):
 
@@ -133,8 +133,7 @@ lives in the browser, so the signaling server learns nothing about it.
 ## Pairing a phone
 
 With remote access on, the **Open on another device** button in the top bar of the web app, on any connection (local,
-LAN, direct or through a relay), opens a dialog with the QR code and the link, and **Settings > Advanced > Remote
-access** has a "Show QR code" button. The code holds the remote link, drawn by the web app in the page, so the link and
+LAN, direct or through a relay), opens a dialog with the QR code and the link, and **Settings › Network** has a "Show QR code" button. The code holds the remote link, drawn by the web app in the page, so the link and
 the access token it carries reach no other service. Scanning it with the phone's camera opens the link, which signs the
 phone in and pins the host. From a conversation, the dialog's link opens that same conversation on the phone. With
 remote access off, the dialog says how to turn it on.

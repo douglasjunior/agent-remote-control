@@ -1,5 +1,7 @@
 import type { Attachment } from '@agent-remote-control/protocol/attachment';
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -27,14 +29,16 @@ export class ConversationEntryService {
     };
   }
 
-  notice(level: NoticeLevel, text: string): ConversationEntry {
-    return { id: randomUUID(), ...this.stamp(), type: 'notice', level, text };
+  /** A notice the server wrote carries its code and parameters, so the web app shows it in its own language. */
+  notice(level: NoticeLevel, message: string | CodedText<MessageCode>): ConversationEntry {
+    const coded = typeof message === 'string' ? { text: message } : { text: message.text, code: message.code, ...(message.params && { params: message.params }) };
+    return { id: randomUUID(), ...this.stamp(), type: 'notice', level, ...coded };
   }
 
   /** Keyed by the question, so concurrent history requests closing it record a single notice. */
   abandonedQuestionNotice(questionId: string): ConversationEntry {
     return {
-      ...this.notice('warning', 'The agent is no longer waiting for this answer. Send a message to continue.'),
+      ...this.notice('warning', messageOf('notice.questionClosed')),
       id: `question-abandoned:${questionId}`,
     };
   }
@@ -105,7 +109,7 @@ export class ConversationEntryService {
       return base;
     }
     if (event.phase === 'failed') {
-      return { ...base, errorMessage: event.errorMessage, durationMs: event.durationMs };
+      return { ...base, errorMessage: event.errorMessage, ...(event.errorCode && { errorCode: event.errorCode }), ...(event.errorParams && { errorParams: event.errorParams }), durationMs: event.durationMs };
     }
     if (event.phase === 'cancelled') {
       return { ...base, durationMs: event.durationMs };
@@ -149,13 +153,15 @@ export class ConversationEntryService {
     };
   }
 
-  retry({ roleName, errorMessage, attempt, timeout }: RetryPrompt): ConversationEntry {
+  retry({ roleName, errorMessage, errorCode, errorParams, attempt, timeout }: RetryPrompt): ConversationEntry {
     return {
       id: randomUUID(),
       ...this.stamp(),
       type: 'retry',
       roleName,
       errorMessage,
+      ...(errorCode && { errorCode }),
+      ...(errorParams && { errorParams }),
       attempt,
       timeout: { ...timeout },
       closed: false,
@@ -171,13 +177,16 @@ export class ConversationEntryService {
       status: result.status,
       response: result.response,
       ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}),
+      ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+      ...(result.errorParams ? { errorParams: result.errorParams } : {}),
       ...(result.agentInfo ? { agentInfo: { ...result.agentInfo } } : {}),
     };
   }
 
   private answersSentNotice(asker: QuestionAsker): ConversationEntry {
-    const project = asker.projectName ? ` (${asker.projectName})` : '';
-    return this.notice('info', `Answers sent to ${asker.roleName}${project}.`);
+    return this.notice('info', asker.projectName
+      ? messageOf('notice.answersSentProject', { roleName: asker.roleName, project: asker.projectName })
+      : messageOf('notice.answersSent', { roleName: asker.roleName }));
   }
 
   /** Entries that follow an answer to a question: a retry notice, or the confirmation and the next agent's round. */
@@ -186,7 +195,7 @@ export class ConversationEntryService {
       case 'recorded':
         return [];
       case 'invalid':
-        return [this.notice('warning', `Invalid option. Pick a number from 1 to ${submission.prompt.question.options.length} or write another answer.`)];
+        return [this.notice('warning', messageOf('notice.invalidOption', { max: submission.prompt.question.options.length }))];
       case 'answered':
         return [this.answersSentNotice(submission.asker), ...(submission.next ?? []).map(prompt => this.question(prompt))];
     }

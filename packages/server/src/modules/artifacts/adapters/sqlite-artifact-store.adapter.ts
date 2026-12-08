@@ -28,7 +28,7 @@ const SELECT = {
   projects: 'SELECT "artifact_id" AS "artifactId", "project_name" AS "projectName" FROM "artifact_project"',
   pullRequests: 'SELECT "artifact_id" AS "artifactId", "url", "title", "repository", "state", "added_at" AS "addedAt" FROM "artifact_pull_request"',
   history: `SELECT "artifact_id" AS "artifactId", "position", "event_id" AS "eventId", "at", "actor_kind" AS "actorKind",
-    "actor_role" AS "actorRole", "actor_role_name" AS "actorRoleName", "actor_channel" AS "actorChannel", "kind", "summary", "text"
+    "actor_role" AS "actorRole", "actor_role_name" AS "actorRoleName", "actor_channel" AS "actorChannel", "kind", "summary", "summary_code" AS "summaryCode", "summary_params" AS "summaryParams", "text"
     FROM "artifact_history"`,
   changes: `SELECT "artifact_id" AS "artifactId", "event_position" AS "eventPosition", "field", "from_value" AS "fromValue",
     "to_value" AS "toValue" FROM "artifact_history_change"`,
@@ -65,7 +65,7 @@ const INSERT_PROJECT = 'INSERT INTO "artifact_project" ("conversation_id", "arti
 const INSERT_PULL_REQUEST = `INSERT INTO "artifact_pull_request" ("conversation_id", "artifact_id", "position", "url", "title", "repository", "state", "added_at")
   VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
 const INSERT_HISTORY = `INSERT INTO "artifact_history" ("conversation_id", "artifact_id", "position", "event_id", "at", "actor_kind", "actor_role",
-    "actor_role_name", "actor_channel", "kind", "summary", "text") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    "actor_role_name", "actor_channel", "kind", "summary", "summary_code", "summary_params", "text") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 const INSERT_CHANGE = `INSERT INTO "artifact_history_change" ("conversation_id", "artifact_id", "event_position", "position", "field", "from_value",
     "to_value") VALUES (?, ?, ?, ?, ?, ?, ?)`;
 const DELETE_HISTORY_FROM = 'DELETE FROM "artifact_history" WHERE "conversation_id" = ? AND "artifact_id" = ? AND "position" >= ?';
@@ -280,6 +280,8 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
       event.actorChannel,
       event.kind,
       event.summary,
+      event.summaryCode,
+      event.summaryParams,
       event.text,
     );
     for (const change of changes) {
@@ -389,6 +391,7 @@ export class SqliteArtifactStoreAdapter implements IArtifactStorePort {
         : event.actorKind === 'user' ? { kind: 'user', channel: event.actorChannel } : { kind: event.actorKind },
       kind: event.kind,
       summary: event.summary,
+      ...(event.summaryCode !== null && { code: event.summaryCode, ...(event.summaryParams !== null && { params: JSON.parse(event.summaryParams) as unknown }) }),
       ...(changes.length > 0 && {
         changes: changes.map(change => ({
           field: change.field,

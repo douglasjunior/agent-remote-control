@@ -11,6 +11,10 @@ describe('DataChannelClientConnection', () => {
     rs.restoreAllMocks();
   });
 
+  it('should say the browser reaches the server over remote access', () => {
+    expect(new DataChannelClientConnection(new FakeRemoteChannel()).viaRemote).toBe(true);
+  });
+
   it('should send each event in frames', () => {
     const channel = new FakeRemoteChannel();
     new DataChannelClientConnection(channel).send({ type: 'auth.ok' });

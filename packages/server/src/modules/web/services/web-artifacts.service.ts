@@ -5,6 +5,7 @@ import type {
   ArtifactUpdateInput,
 } from '@agent-remote-control/protocol/artifact';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
+import type { Failure } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { REFINEMENT_KINDS } from '../../artifacts/constants/artifact-catalog.constant.js';
@@ -109,10 +110,10 @@ export class WebArtifactsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private result(conversationId: string, requestId: string, outcome: { readonly id: string } | { readonly error: string }): ArtifactResult {
+  private result(conversationId: string, requestId: string, outcome: { readonly id: string } | Failure): ArtifactResult {
     return 'id' in outcome
       ? { type: 'artifact.result', conversationId, requestId, ok: true, id: outcome.id }
-      : { type: 'artifact.result', conversationId, requestId, ok: false, error: outcome.error };
+      : { type: 'artifact.result', conversationId, requestId, ok: false, ...outcome };
   }
 
   private async toSummary(conversationId: string, artifact: Artifact): Promise<ArtifactSummary> {

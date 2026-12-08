@@ -1,7 +1,6 @@
 import { sdpFingerprint } from '@agent-remote-control/protocol/fingerprint';
 import { PREVIEW_CHANNEL_LABEL } from '@agent-remote-control/protocol/preview-frames';
 import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-version';
-import { buildRemoteLink } from '@agent-remote-control/protocol/remote-link';
 import { sessionProofMessage } from '@agent-remote-control/protocol/session-proof';
 import { DATA_CHANNEL_LABEL, MAX_CANDIDATES_PER_SESSION, type ToHostSignal } from '@agent-remote-control/protocol/signaling';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
@@ -10,13 +9,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import type { IPreviewConnection } from '../../preview/ports/preview-transport.port.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
-import { StartupBannerService } from '../../startup-banner/services/startup-banner.service.js';
 import type { IClientConnection, IClientTransportPort } from '../../web/ports/client-transport.port.js';
-import { MIN_REMOTE_TOKEN_LENGTH } from '../constants/remote-token.constant.js';
+import { REMOTE_ACCESS_SETTING_KEYS } from '../constants/remote-access-settings.constant.js';
 import type { RemoteIdentity } from '../models/remote-identity.model.js';
 import { type IRemotePeer, IRemotePeerFactoryPort } from '../ports/remote-peer.port.js';
 import { ISignalingClientPort } from '../ports/signaling-client.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
+import { RemoteLinkService } from '../services/remote-link.service.js';
 
 import { DataChannelClientConnection } from './data-channel-client-connection.js';
 import { DataChannelPreviewConnection } from './data-channel-preview-connection.js';
@@ -69,7 +68,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
   constructor(
     private readonly remoteIdentity: RemoteIdentityService,
     private readonly accessToken: AccessTokenService,
-    private readonly banner: StartupBannerService,
+    private readonly remoteLink: RemoteLinkService,
     @Inject(ISignalingClientPort) private readonly signaling: ISignalingClientPort,
     @Inject(IRemotePeerFactoryPort) private readonly peers: IRemotePeerFactoryPort,
     @Inject(ISettingsChangeNotifierPort) private readonly settingsChanges: ISettingsChangeNotifierPort,
@@ -90,7 +89,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
 
   async onApplicationBootstrap(): Promise<void> {
     this.unsubscribe = this.settingsChanges.onChange((keys) => {
-      if (keys.includes('REMOTE_ENABLED')) {
+      if (keys.some(key => REMOTE_ACCESS_SETTING_KEYS.includes(key))) {
         return this.restart();
       }
     });
@@ -107,35 +106,41 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
    * from the settings page drops the browsers it let in.
    */
   restart(): Promise<void> {
-    this.restarts = this.restarts.catch(() => undefined).then(async () => {
+    const run = async () => {
       this.stop();
       await this.start();
-    });
+    };
+    this.restarts = this.restarts.then(run, run);
     return this.restarts;
   }
 
-  /** Starts remote access when it is on and valid, then shows the banner with its link, or the local one when it is off. */
+  /**
+   * Starts remote access when it is on and valid, then announces its link, or null when it is off. A failure to open
+   * it (the identity on disk cannot be read, say) leaves it off and the server running.
+   */
   private async start(): Promise<void> {
-    await this.banner.show(await this.open());
+    let link: string | null = null;
+    try {
+      link = await this.open();
+    } catch (error) {
+      this.signaling.stop();
+      this.logger.error(`Remote access off: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    await this.remoteLink.publish(link);
   }
 
-  /** The remote link, or null when remote access stays off. */
+  /** The remote link the settings of now give, or null when remote access stays off. */
   private async open(): Promise<string | null> {
-    if (!this.remoteIdentity.isEnabled()) {
+    const resolution = await this.remoteLink.resolve();
+    if (resolution.state === 'off') {
+      if (resolution.problem) {
+        this.logger.error(`Remote access off: ${resolution.problem}`);
+      }
       return null;
     }
-    if (this.accessToken.token().length < MIN_REMOTE_TOKEN_LENGTH) {
-      this.logger.error(`Remote access off: the access token must hold at least ${MIN_REMOTE_TOKEN_LENGTH} characters; leave WEB_ACCESS_TOKEN empty to generate one`);
-      return null;
-    }
-    const baseUrl = this.remoteIdentity.baseUrl();
-    if (!baseUrl) {
-      this.logger.error('Remote access off: REMOTE_URL must hold the HTTPS URL of a signaling server you trust (HTTP only for localhost)');
-      return null;
-    }
-    const identity = await this.remoteIdentity.identity();
+    const { baseUrl, link, identity } = resolution;
     this.identity = identity;
-    const { instanceId, certificate, fingerprint } = identity;
+    const { instanceId, certificate } = identity;
     this.signaling.start({
       url: this.remoteIdentity.signalingUrl(baseUrl),
       register: async nonce => ({
@@ -148,7 +153,7 @@ export class RemoteClientTransportAdapter implements IClientTransportPort, OnApp
       onSignal: signal => this.handleSignal(signal),
     });
     this.running = true;
-    return buildRemoteLink(baseUrl, instanceId, fingerprint, this.accessToken.token());
+    return link;
   }
 
   private stop(): void {

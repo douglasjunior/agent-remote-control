@@ -1,0 +1,450 @@
+{
+  "hub": {
+    "title": "Configurações",
+    "close": "Fechar configurações",
+    "restartNeeded": "Reinicie o servidor para aplicar {{settings}}.",
+    "restartNow": "Reiniciar agora",
+    "restarting": "Reiniciando…",
+    "loading": "Carregando configurações…",
+    "overrideNote": "Um valor salvo aqui substitui a variável de ambiente correspondente; remova-o para voltar a usar a variável ou o padrão."
+  },
+  "nav": {
+    "sections": "Seções das configurações",
+    "invalid": "(tem um valor inválido)",
+    "unsaved": "(tem alterações não salvas)"
+  },
+  "saveBar": {
+    "unsaved_one": "{{count}} alteração não salva",
+    "unsaved_other": "{{count}} alterações não salvas",
+    "discard": "Descartar",
+    "save": "Salvar alterações"
+  },
+  "provider": {
+    "saved": "Configurações salvas",
+    "connectionClosed": "A conexão foi encerrada antes de o servidor confirmar a alteração. Confira os valores e tente de novo."
+  },
+  "skills": {
+    "deleted": "{{name}} excluída",
+    "pick": "Escolha uma skill",
+    "pickHint": "Skills são o que os agentes leem sob demanda. As personalizadas são suas: peça ao CEO para criá-las ou alterá-las.",
+    "notFound": "Nenhuma skill se chama \"{{name}}\".",
+    "askCeo": "Peça uma nova skill ao CEO",
+    "new": "Nova skill",
+    "list": "Skills",
+    "loading": "Carregando skills…",
+    "detail": "Skill"
+  },
+  "squads": {
+    "saved": "{{name}} salvo",
+    "deleted": "{{name}} excluído",
+    "pick": "Escolha um squad",
+    "pickHint": "Um squad define o agente, o modelo e o esforço de vários papéis de uma vez. Aplique um nas configurações de uma conversa.",
+    "missing": "Este squad não existe mais.",
+    "new": "Novo squad",
+    "list": "Squads",
+    "loading": "Carregando squads…",
+    "detail": "Squad"
+  },
+  "sections": {
+    "general": {
+      "label": "Geral",
+      "description": "Como os agentes falam com você."
+    },
+    "agents": {
+      "label": "Agentes",
+      "description": "Faça login nas CLIs dos agentes e ajuste a verificação de login."
+    },
+    "squads": {
+      "label": "Squads",
+      "description": "Quem executa cada papel, definido de uma vez."
+    },
+    "skills": {
+      "label": "Skills",
+      "description": "O que os agentes leem sob demanda."
+    },
+    "network": {
+      "label": "Rede",
+      "description": "A porta, quem pode acessar este servidor e o acesso remoto."
+    },
+    "discord": {
+      "label": "Discord",
+      "description": "O bot que leva as conversas para o Discord."
+    },
+    "speech": {
+      "label": "Fala",
+      "description": "Entenda mensagens de voz: baixe o reconhecimento de fala e escolha o modelo."
+    },
+    "advanced": {
+      "label": "Avançado",
+      "description": "Anexos, sessões, comandos de shell, novas tentativas e as pastas definidas na inicialização."
+    }
+  },
+  "groups": {
+    "general": "Geral",
+    "network": "Servidor",
+    "discord": "Discord",
+    "web": "Interface web",
+    "remote": "Acesso remoto",
+    "agents": "Login dos agentes",
+    "shell": "Comandos de shell",
+    "turns": "Turnos e delegações",
+    "speech": "Fala para texto",
+    "system": "Definidos na inicialização",
+    "sessionsAndLogs": "Sessões e logs"
+  },
+  "settingUnits": {
+    "days": "dias",
+    "characters": "caracteres",
+    "MB": "MB",
+    "files": "arquivos"
+  },
+  "settingTexts": {
+    "USER_LANGUAGE": {
+      "label": "Idioma dos agentes",
+      "description": "O idioma em que os agentes escrevem para você, não o da interface. Restaure-o e o CEO o toma da sua próxima mensagem."
+    },
+    "WORKSPACE_DIR": {
+      "label": "Pasta de projetos",
+      "description": "A pasta que guarda seus projetos. Deixe vazio para usar a pasta workspaces do servidor."
+    },
+    "PORT": {
+      "label": "Porta",
+      "description": "A porta em que o servidor escuta, para a interface web e as ferramentas dos agentes."
+    },
+    "HOST": {
+      "label": "Escutar em",
+      "description": "0.0.0.0 permite que outros dispositivos da sua rede abram a interface web; 127.0.0.1 a mantém só nesta máquina."
+    },
+    "WEB_ENABLED": {
+      "label": "Interface web",
+      "description": "Serve a interface web. Desligada, sobra só o Discord, então o bot do Discord precisa estar configurado."
+    },
+    "WEB_ACCESS_TOKEN": {
+      "label": "Token de acesso",
+      "description": "O token com que um navegador entra. Deixe vazio para usar o gerado na primeira inicialização. O acesso remoto exige pelo menos 32 caracteres."
+    },
+    "DISCORD_ENABLED": {
+      "label": "Bot do Discord",
+      "description": "Conecta o bot enquanto houver um token. Desligue para guardar o token sem conectar."
+    },
+    "DISCORD_BOT_TOKEN": {
+      "label": "Token do bot",
+      "description": "Da aba Bot do Discord Developer Portal. Depois de salvo, nunca é mostrado de novo."
+    },
+    "DISCORD_GUILD_ID": {
+      "label": "ID do servidor",
+      "description": "Registra os comandos de barra só neste servidor. Deixe vazio para registrá-los globalmente."
+    },
+    "WEB_ALLOWED_ORIGINS": {
+      "label": "Origens permitidas",
+      "description": "Outras origens de navegador que podem abrir o WebSocket, separadas por vírgulas. A origem da própria página sempre pode."
+    },
+    "WEB_UPLOAD_MAX_MB": {
+      "label": "Maior anexo",
+      "description": "O maior arquivo que uma mensagem da web pode anexar, até 1024 MB."
+    },
+    "WEB_MAX_ATTACHMENTS": {
+      "label": "Anexos por mensagem",
+      "description": "Quantos arquivos uma mensagem da web pode anexar, até 100."
+    },
+    "PUSH_ENABLED": {
+      "label": "Notificações",
+      "description": "Avisa quando um agente faz uma pergunta, um turno termina ou um agente para: por push nos dispositivos inscritos e no próprio computador quando o app desktop do ARC roda este servidor. Desligada, não envia nenhuma delas."
+    },
+    "REMOTE_ENABLED": {
+      "label": "Acesso remoto",
+      "description": "Acesse este servidor de qualquer lugar pelo servidor de sinalização abaixo. Desligado, derruba os navegadores remotos."
+    },
+    "REMOTE_URL": {
+      "label": "Servidor de sinalização",
+      "description": "Endereço do servidor que conecta seus dispositivos. Ele serve a página que lê o seu token de acesso, então use um de sua confiança."
+    },
+    "SESSION_IDLE_TIMEOUT_MS": {
+      "label": "Tempo ocioso da sessão",
+      "description": "Por quanto tempo uma conversa parada mantém seus agentes em execução."
+    },
+    "QUESTION_TIMEOUT_MS": {
+      "label": "Tempo limite da pergunta",
+      "description": "Quanto tempo uma pergunta espera por você antes de a resposta recomendada ser adotada. 0 espera para sempre."
+    },
+    "PREVIEW_IDLE_TIMEOUT_MS": {
+      "label": "Tempo ocioso da prévia",
+      "description": "Por quanto tempo a prévia de um projeto continua rodando depois que ninguém a mantém aberta. 0 a mantém até você parar."
+    },
+    "LOG_RETENTION_DAYS": {
+      "label": "Retenção de logs",
+      "description": "Por quanto tempo os arquivos de log são mantidos."
+    },
+    "AGENT_AUTH_ENABLED": {
+      "label": "Login dos agentes",
+      "description": "Faça o login das CLIs dos agentes por esta interface e com /agent-auth no Discord."
+    },
+    "AGENT_AUTH_LOGIN_TIMEOUT_MS": {
+      "label": "Tempo limite do login",
+      "description": "Quanto tempo um login espera ser concluído no navegador."
+    },
+    "AGENT_AUTH_STATUS_TIMEOUT_MS": {
+      "label": "Tempo limite da verificação de login",
+      "description": "Quanto tempo pode levar uma verificação do estado do login."
+    },
+    "SHELL_COMMAND_ENABLED": {
+      "label": "Comandos de shell",
+      "description": "Execute comandos no host com /shell no Discord. Quem alcançar o bot poderá então executar qualquer comando."
+    },
+    "SHELL_COMMAND_TIMEOUT_MS": {
+      "label": "Tempo limite do comando",
+      "description": "Quando um comando de shell é interrompido."
+    },
+    "SHELL_COMMAND_MAX_OUTPUT_CHARS": {
+      "label": "Limite de saída",
+      "description": "Quanto da saída de um comando é mantido, contando do fim."
+    },
+    "TURN_RETRY_BASE_DELAY_MS": {
+      "label": "Primeira nova tentativa após",
+      "description": "A espera antes de um turno que falhou ser tentado de novo; cada tentativa espera o dobro. 0 desliga as novas tentativas."
+    },
+    "TURN_RETRY_MAX_DELAY_MS": {
+      "label": "Maior espera",
+      "description": "O máximo que uma única espera antes de uma nova tentativa pode chegar."
+    },
+    "TURN_RETRY_MAX_TOTAL_MS": {
+      "label": "Tentar por",
+      "description": "Por quanto tempo depois da primeira falha as novas tentativas continuam."
+    },
+    "ARTIFACT_MAX_DELEGATIONS": {
+      "label": "Delegações antes de congelar",
+      "description": "Uma tarefa que passou por tantas delegações congela até você tirá-la. 0 desliga."
+    },
+    "DELEGATION_SPEC_MAX_CHARS": {
+      "label": "Limite da especificação",
+      "description": "A maior especificação que o CEO pode escrever para uma tarefa do quadro. 0 desliga."
+    },
+    "AGENT_RESULT_MAX_CHARS": {
+      "label": "Limite do resultado",
+      "description": "O maior resultado que chega inteiro ao CEO depois que a tarefa seguiu adiante. 0 desliga o corte."
+    },
+    "PARALLEL_DEVELOPERS": {
+      "label": "Vários desenvolvedores ao mesmo tempo",
+      "description": "Permite que o CEO coloque um desenvolvedor em cada uma de várias tarefas ao mesmo tempo, cada um na sua pasta de tarefa. Cada desenvolvedor extra gasta tokens e pode conflitar com os outros no merge, por isso vem desligado."
+    },
+    "STT_PROVIDER": {
+      "label": "Provedor",
+      "description": "whisper-cpp transcreve o áudio neste computador; none entrega o áudio ao agente como arquivo."
+    },
+    "STT_MODEL": {
+      "label": "Modelo",
+      "description": "O modelo do whisper.cpp, lido como ggml-<nome>.bin da pasta models do DATA_DIR."
+    },
+    "STT_DEVICE": {
+      "label": "Dispositivo de fala",
+      "description": "auto usa o melhor dispositivo que funcionar, gpu falha quando nenhuma GPU funciona e cpu nunca usa GPU."
+    },
+    "STT_MODEL_PATH": {
+      "label": "Arquivo do modelo",
+      "description": "Um arquivo de modelo seu; ele substitui o nome do modelo."
+    },
+    "STT_LANGUAGE": {
+      "label": "Idioma da fala",
+      "description": "auto o detecta, ou um código de duas letras como pt."
+    },
+    "STT_THREADS": {
+      "label": "Threads de CPU",
+      "description": "0 usa todas as CPUs."
+    },
+    "STT_TIMEOUT_MS": {
+      "label": "Tempo limite por etapa",
+      "description": "O máximo que cada etapa da transcrição pode levar."
+    },
+    "STT_WHISPER_BIN": {
+      "label": "Executável do whisper-cli",
+      "description": "Seu nome no PATH, ou seu caminho."
+    },
+    "STT_FFMPEG_BIN": {
+      "label": "Executável do ffmpeg",
+      "description": "Seu nome no PATH, ou seu caminho."
+    },
+    "AGENT_MCP_ENABLED": {
+      "label": "Ferramentas dos agentes via MCP",
+      "description": "Dá aos agentes que aceitam servidores MCP as ferramentas do quadro e das skills. Desligado, cada agente escreve seus pedidos como tags."
+    },
+    "AGENT_CLI_CREDENTIAL_STORE": {
+      "label": "Armazenamento de credenciais",
+      "description": "Onde as CLIs de agentes que suportam isso guardam o login, como file ou keychain. Vazio deixa cada CLI escolher."
+    },
+    "CODEX_PATH": {
+      "label": "Executável do Codex",
+      "description": "O caminho do adaptador ACP do Codex. Vazio o procura no PATH."
+    },
+    "CODEX_CONFIG": {
+      "label": "Configuração do Codex",
+      "description": "Um objeto JSON com opções do Codex passado a toda sessão do Codex."
+    },
+    "CURSOR_API_ENDPOINT": {
+      "label": "Endpoint da API do Cursor",
+      "description": "A API do Cursor que o agente Cursor chama. Vazio usa a do próprio Cursor."
+    },
+    "CURSOR_AUTH_TOKEN": {
+      "label": "Token do Cursor",
+      "description": "Um token do Cursor usado no lugar do login da CLI do Cursor."
+    },
+    "DATA_DIR": {
+      "label": "Pasta de dados",
+      "description": "Onde ficam o banco de dados, os logs, as skills e as chaves deste servidor."
+    },
+    "ARC_ENV_FILE": {
+      "label": "Arquivo de ambiente",
+      "description": "O arquivo .env lido na inicialização; vazio não lê nenhum."
+    },
+    "ARC_TOOLCHAIN_DIR": {
+      "label": "Ferramentas incluídas",
+      "description": "O Node.js e o Git que o app desktop traz, colocados primeiro no PATH."
+    },
+    "WEB_STATIC_DIR": {
+      "label": "Pasta do app web",
+      "description": "O app web compilado que o servidor serve."
+    },
+    "ARC_APP_MANAGED_SETTINGS": {
+      "label": "Configurações que o app gerencia",
+      "description": "As configurações que o app desktop define para o servidor que ele executa, fora do alcance desta página."
+    }
+  },
+  "timeUnits": {
+    "minutesName": "minutos",
+    "secondsName": "segundos",
+    "minutes_one": "{{text}} minuto",
+    "minutes_other": "{{text}} minutos",
+    "seconds_one": "{{text}} segundo",
+    "seconds_other": "{{text}} segundos"
+  },
+  "drafts": {
+    "wholeNumber": "Use um número inteiro",
+    "durationFormat": "Use um número de {{unit}}, como 1.5",
+    "durationTooLarge": "São mais {{unit}} do que é possível salvar"
+  },
+  "discordTest": {
+    "hint": "Verifica o token do formulário, ou o salvo, e o ID do servidor, sem salvá-los.",
+    "testing": "Testando…",
+    "test": "Testar conexão",
+    "connected": "Conectado como <strong>{{bot}}</strong>.",
+    "connectedInGuild": "Conectado como <strong>{{bot}}</strong> em <strong>{{guild}}</strong>."
+  },
+  "remoteAccess": {
+    "label": "Acesso remoto",
+    "serverGroup": "Servidor",
+    "publicTitle": "Servidor público do ARC",
+    "recommended": "Recomendado",
+    "publicDescription": "Grátis. Ele só conecta seu celular a este computador; suas mensagens continuam criptografadas de ponta a ponta.",
+    "ownTitle": "Meu próprio servidor",
+    "address": "Endereço do servidor",
+    "enterAddress": "Informe o endereço do seu servidor.",
+    "trust": "O servidor que você escolher mostra a página que pede o seu token de acesso.",
+    "learnMore": "Saiba mais",
+    "unsaved": "Ainda não salvo. Pressione Enter ou saia do campo para salvar.",
+    "envLocked": "O acesso remoto é definido pelas variáveis de ambiente REMOTE_ENABLED e REMOTE_URL; altere-as onde o servidor é iniciado.",
+    "remoteLocked": "Você acessa este computador pelo acesso remoto, então ele não pode ser desligado nem movido para outro servidor daqui. Altere-o no computador que executa o ARC."
+  },
+  "remotePairing": {
+    "unavailable": "Para abrir este servidor pelo celular, ative o acesso remoto e escolha um servidor de sinalização acima. Um QR code aparece aqui quando os dois estiverem definidos.",
+    "hint": "Pareie um celular: escaneie o código com a câmera e a página abre já autenticada. Quem escanear pode controlar seus agentes, então mostre-o só para você."
+  },
+  "lanAccess": {
+    "hint_one": "Dispositivos na mesma rede deste computador abrem o ARC com este link, já autenticados. Ele carrega o token de acesso, então mantenha-o privado: quem o tiver pode controlar seus agentes.",
+    "hint_other": "Dispositivos na mesma rede deste computador abrem o ARC com um destes links, um para cada rede em que ele está, já autenticados. Eles carregam o token de acesso, então mantenha-os privados: quem tiver um deles pode controlar seus agentes.",
+    "noAddress": "O servidor escuta em todas as redes, mas este computador está sem endereço de rede agora, então nenhum outro dispositivo consegue alcançá-lo. Conecte-o a uma rede Wi-Fi ou cabeada e abra esta seção de novo.",
+    "opensAfterRestart": "Depois de reiniciar, dispositivos na mesma rede podem abrir o ARC, e o link que eles abrem aparece aqui.",
+    "closesAfterRestart": "Depois de reiniciar, o servidor escuta só neste computador e nenhum outro dispositivo consegue alcançá-lo."
+  },
+  "field": {
+    "sourceSaved": "Salvo",
+    "sourceEnv": "Ambiente",
+    "sourceDefault": "Padrão",
+    "sourceApp": "App",
+    "unsaved": "Não salvo",
+    "appliesOnRestart": "Vale quando o servidor reiniciar.",
+    "reset": "Remover valor salvo",
+    "whereSet": "Onde este valor é definido",
+    "envOnly": "Este valor só pode ser definido pela variável de ambiente <code>{{name}}</code>.",
+    "appManaged": "O app ARC que executa este servidor define este valor, porque a janela dele depende dele ou porque o próprio app o altera.",
+    "enabled": "Ativado",
+    "disabled": "Desativado",
+    "set": "Definido",
+    "notSet": "Não definido",
+    "offSuffix": " · desligado",
+    "off": "desligado",
+    "changeInApp": "Alterar…",
+    "clearedOnSave": "Removido ao salvar",
+    "undo": "Desfazer",
+    "pasteValue": "Cole o novo valor",
+    "replace": "Substituir",
+    "setValue": "Definir",
+    "clear": "Limpar"
+  },
+  "roleEditor": {
+    "thisAgent": "Este agente",
+    "agent": "Agente",
+    "chooseAgent": "Escolha um agente",
+    "noAgent": "Nenhum agente está instalado.",
+    "model": "Modelo",
+    "chooseModel": "Escolha um modelo",
+    "pickAgentFirst": "Escolha um agente antes",
+    "defaultModel": "{{agent}} roda no modelo padrão.",
+    "effort": "Esforço",
+    "chooseEffort": "Escolha um esforço",
+    "pickModelFirst": "Escolha um modelo antes",
+    "noEffort": "Nenhum esforço para escolher."
+  },
+  "speech": {
+    "sizeGb": "cerca de {{size}} GB",
+    "sizeMb": "cerca de {{size}} MB",
+    "step": {
+      "warmupMac": "Preparando o reconhecimento de fala para este Mac",
+      "warmup": "Testando o reconhecimento de fala",
+      "tools": "Baixando as ferramentas de fala",
+      "model": "Baixando o modelo de fala",
+      "encoder": "Baixando o modelo do Apple Neural Engine",
+      "cuda": "Baixando os arquivos da GPU NVIDIA"
+    },
+    "device": {
+      "cpu": "na CPU",
+      "vulkan": "na GPU, {{name}} (Vulkan)",
+      "cuda": "na GPU NVIDIA, {{name}}",
+      "metal": "na GPU (Metal)",
+      "coreml": "no Apple Neural Engine (Core ML)"
+    },
+    "installing": "Instalando o reconhecimento de fala",
+    "unavailableMac": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, execute brew install whisper-cpp ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz chegam aos agentes como arquivos de áudio.",
+    "unavailable": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, instale o whisper-cli e o ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz chegam aos agentes como arquivos de áudio.",
+    "summaryReady": "O reconhecimento de fala está instalado neste computador.",
+    "summaryDisabled": "A conversão de fala em texto está desligada, então as mensagens de voz chegam aos agentes como arquivos de áudio.",
+    "summaryMissing": "Não instalado. O ARC o baixa para este computador uma vez ({{size}}).",
+    "checking": "Verificando o reconhecimento de fala…",
+    "modelOption": "{{name}} ({{size}})",
+    "modelRecommended": "{{name}} ({{size}}), recomendado",
+    "title": "Reconhecimento de fala",
+    "status": "Status",
+    "badge": {
+      "installing": "Instalando",
+      "missing": "Não instalado",
+      "ready": "Pronto",
+      "failed": "Falhou",
+      "off": "Desligado"
+    },
+    "runsOn": "Executa {{device}}.",
+    "gpuUnusable": "{{gpu}} não funcionou, então o reconhecimento de fala roda na CPU até o driver mudar.",
+    "install": "Instalar",
+    "cudaFound": "Uma GPU NVIDIA foi encontrada. Os arquivos dela deixam a transcrição mais rápida.",
+    "useCuda": "Usar a GPU NVIDIA (baixar {{size}})",
+    "model": "Modelo",
+    "chooseModel": "Escolha um modelo",
+    "modelHint": "Um modelo maior entende mais e demora mais. Escolher outro modelo o baixa."
+  },
+  "speechDialog": {
+    "title": "Reconhecimento de fala",
+    "install": "Para entender sua voz, o ARC baixa o reconhecimento de fala para este computador uma vez ({{size}}). Instalar agora?",
+    "notNow": "Agora não",
+    "installButton": "Instalar",
+    "installingTitle": "Instalando o reconhecimento de fala",
+    "installingHint": "Você pode fechar isto e continuar trabalhando. O download continua.",
+    "failedTitle": "O reconhecimento de fala não foi instalado"
+  }
+}

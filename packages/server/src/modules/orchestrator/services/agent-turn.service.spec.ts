@@ -38,7 +38,7 @@ describe('AgentTurnService', () => {
 
     expect(service.listInterruptedWork('c')).toEqual([{ id: 'w' }]);
     await expect(service.resumeWork('w', request)).resolves.toEqual({ status: 'completed' });
-    await expect(service.deliverAnswers({ workId: 'w', answers: [] }, request)).resolves.toEqual({ status: 'failed' });
+    await expect(service.deliverAnswers({ workId: 'w', answers: [] }, request)).resolves.toMatchObject({ status: 'failed' });
   });
 
   it('should delegate executeTurn to ExecuteAgentTurnUseCase', async () => {

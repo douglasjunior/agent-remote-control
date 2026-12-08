@@ -26,7 +26,7 @@ describe('CommentOnArtifactUseCase', () => {
     const harness = createArtifactHarness([buildArtifact({ id: 'T-1' })]);
     const useCase = new CommentOnArtifactUseCase(harness.store, harness.history, harness.events);
 
-    expect(await useCase.execute('c1', id, text, actor)).toEqual({ ok: false, error });
+    expect(await useCase.execute('c1', id, text, actor)).toMatchObject({ ok: false, error });
     expect(harness.published).toEqual([]);
   });
 });

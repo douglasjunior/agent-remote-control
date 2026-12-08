@@ -1,4 +1,5 @@
 import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { Injectable } from '@nestjs/common';
 import { join } from 'node:path';
 
@@ -17,11 +18,11 @@ export type StartPreviewInput = {
   readonly rebuild?: boolean;
 };
 
-export const PREVIEW_CLOSING_ERROR = 'The server is shutting down.';
+export const PREVIEW_CLOSING_ERROR = failureOf('preview.closing');
 
-export const PREVIEW_RELEASING_ERROR = 'This task folder is being released.';
+export const PREVIEW_RELEASING_ERROR = failureOf('preview.releasing');
 
-export const PREVIEW_NOT_CONFIGURED_ERROR = 'This app isn\'t ready to preview yet. Ask in the chat to set up the preview.';
+export const PREVIEW_NOT_CONFIGURED_ERROR = failureOf('preview.notConfigured');
 
 /**
  * Starts the preview of a project folder or of a task folder with the commands the project has recorded: a template's,
@@ -37,7 +38,7 @@ export class StartPreviewUseCase {
 
   async execute(input: StartPreviewInput): Promise<PreviewOutcome> {
     if (this.sessions.isClosing) {
-      return { ok: false, error: PREVIEW_CLOSING_ERROR };
+      return { ok: false, ...PREVIEW_CLOSING_ERROR };
     }
     const resolved = await this.targets.resolve(input.project, input.task);
     if (!resolved.ok) {
@@ -45,13 +46,13 @@ export class StartPreviewUseCase {
     }
     const { target } = resolved;
     if (this.sessions.isReleasing(target.folder)) {
-      return { ok: false, error: PREVIEW_RELEASING_ERROR };
+      return { ok: false, ...PREVIEW_RELEASING_ERROR };
     }
     const mode = input.mode ?? 'dev';
     const { setupCommand, buildCommand, outputDir, workingDir } = target;
     const command = mode === 'dev' ? target.devCommand : buildCommand;
     if (command === null) {
-      return { ok: false, error: PREVIEW_NOT_CONFIGURED_ERROR };
+      return { ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR };
     }
     const runFolder = workingDir ? join(target.folder, workingDir) : target.folder;
     const isProjectDev = mode === 'dev' && target.task === undefined;

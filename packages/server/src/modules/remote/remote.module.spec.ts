@@ -4,6 +4,7 @@ import { createTestingModule } from '../../../test/testing-module.js';
 import { NodeDataChannelPeerAdapter } from './adapters/node-datachannel-peer.adapter.js';
 import { RemoteClientTransportAdapter } from './adapters/remote-client-transport.adapter.js';
 import { WsSignalingClientAdapter } from './adapters/ws-signaling-client.adapter.js';
+import { IRemoteClientTransportPort } from './ports/remote-client-transport.port.js';
 import { IRemotePeerFactoryPort } from './ports/remote-peer.port.js';
 import { ISignalingClientPort } from './ports/signaling-client.port.js';
 import { RemoteModule } from './remote.module.js';
@@ -17,7 +18,7 @@ describe('RemoteModule', () => {
 
     expect(module.get(IRemotePeerFactoryPort)).toBeInstanceOf(NodeDataChannelPeerAdapter);
     expect(module.get(ISignalingClientPort)).toBeInstanceOf(WsSignalingClientAdapter);
-    expect(module.get(RemoteClientTransportAdapter)).toBeInstanceOf(RemoteClientTransportAdapter);
+    expect(module.get(IRemoteClientTransportPort)).toBeInstanceOf(RemoteClientTransportAdapter);
     await module.close();
   });
 });

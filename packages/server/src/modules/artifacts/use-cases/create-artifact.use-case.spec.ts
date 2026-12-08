@@ -86,14 +86,14 @@ describe('CreateArtifactUseCase', () => {
     const { useCase } = setup([buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['shop', 'web'] })]);
 
     expect(await useCase.execute('c1', { type: 'task', title: 'Screen', parentId: 'F-1', projectName: 'web' }, user)).toMatchObject({ ok: true, artifact: { projectName: 'web', projectNames: ['web'] } });
-    expect(await useCase.execute('c1', { type: 'task', title: 'Cart', parentId: 'F-1' }, user)).toEqual({ ok: false, error: 'F-1 links the projects "shop", "web": name the one this task works in.' });
+    expect(await useCase.execute('c1', { type: 'task', title: 'Cart', parentId: 'F-1' }, user)).toMatchObject({ ok: false, error: 'F-1 links the projects "shop", "web": name the one this task works in.' });
   });
 
   it('should refuse a task in a project its feature does not link', async () => {
     const { useCase } = setup();
 
     expect(await useCase.execute('c1', { type: 'task', title: 'Screen', parentId: 'F-1', projectName: 'web' }, user))
-      .toEqual({ ok: false, error: '"web" is not one of the projects of F-1 ("shop"): a task works in one of them. Add the project to F-1 first.' });
+      .toMatchObject({ ok: false, error: '"web" is not one of the projects of F-1 ("shop"): a task works in one of them. Add the project to F-1 first.' });
   });
 
   it.each([
@@ -109,7 +109,7 @@ describe('CreateArtifactUseCase', () => {
   ] as const)('should refuse an invalid artifact %#', async (input, error) => {
     const { useCase, published, store } = setup();
 
-    expect(await useCase.execute('c1', input, user)).toEqual({ ok: false, error });
+    expect(await useCase.execute('c1', input, user)).toMatchObject({ ok: false, error });
     expect(published).toEqual([]);
     expect(store.artifactsOf().size).toBe(1);
   });

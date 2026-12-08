@@ -1,0 +1,113 @@
+# Microsoft Partner Center (Microsoft Store) - textos de la ficha
+# Idioma: Español (es), la ficha en español neutro que cubre todos los países
+# Pega cada bloque tal cual, sin la línea de encabezado "====" y sin las líneas que empiezan por "#".
+
+==== Descripción (límite: 10000 caracteres | usado: 3452) ====
+ARC (Agent Remote Control) es una aplicación de escritorio que reúne los agentes de programación con IA que ya usas en una interfaz sencilla y los organiza en un equipo de agentes especializados. Describe lo que quieres y el equipo define el alcance, planifica, escribe el código, lo revisa y abre la pull request, en tu ordenador, con tus repositorios y tus inicios de sesión.
+
+ARC no sustituye a tu agente. Ejecuta las herramientas de línea de comandos instaladas en tu PC (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity y OpenCode) y les ofrece una estructura de equipo y un tablero de trabajo.
+
+UN EQUIPO, NO UN AGENTE SOLO
+Un agente CEO habla contigo y delega en un Product Owner, un UX/UI Designer, un Tech Lead, un Desarrollador, un Revisor de código, un agente de QA y un agente de Git Ops. Cada uno tiene su propio rol y su propia sesión.
+
+UN TABLERO PARA CADA CONVERSACIÓN
+Las funcionalidades y las tareas pasan por sus estados, del backlog a hecho, mientras tú lo ves. Los propios agentes leen y escriben en el tablero, y se conserva todo el historial.
+
+TÚ SIGUES AL MANDO
+• Cuando un agente necesita una decisión, te pregunta en el chat en lugar de adivinar.
+• Sigue el razonamiento y las llamadas a herramientas en directo.
+• Envía un mensaje mientras el agente trabaja o detén el turno en cualquier momento.
+
+PENSADO PARA PROYECTOS REALES
+• Crea un proyecto a partir de una plantilla y míralo funcionando en una vista previa en vivo junto al chat.
+• Elige el agente, el modelo y el esfuerzo para todo el equipo o para cada rol, y guarda las elecciones como un escuadrón.
+• Adjunta archivos e imágenes o graba un mensaje de voz.
+• Añade tus propias skills: guías cortas que los agentes leen cuando una tarea lo requiere.
+• Experiencia de aplicación nativa: menú en la bandeja y actualizaciones automáticas a través de Microsoft Store.
+
+ÚSALO DESDE EL MÓVIL
+Activa el acceso remoto, escanea un código QR y abre ARC en el móvil o en cualquier navegador. Los mensajes viajan cifrados de extremo a extremo entre el dispositivo y tu PC, y puedes recibir notificaciones cuando un agente tiene una pregunta o termina un turno. En la misma red Wi-Fi, el código QR funciona sin acceso remoto. ARC también puede responder a través de un bot de Discord.
+
+TU MÁQUINA, TUS CREDENCIALES
+ARC es de código abierto (licencia MIT) y funciona en local. Tus repositorios, claves SSH e inicios de sesión de los agentes se quedan en tu ordenador, y ARC aprovecha las suscripciones que ya tienes: no proporciona ni cobra el uso de IA. El autor no recopila tus datos. Consulta la directiva de privacidad para más detalles.
+
+IMPORTANTE: los agentes se ejecutan con autonomía total en tu ordenador, con los mismos permisos de tu cuenta de usuario. Mantén en privado el token de acceso, no compartas enlaces que lo incluyan y considera una máquina dedicada o una máquina virtual para cualquier cosa sensible.
+
+REQUISITOS
+• Al menos una herramienta de línea de comandos de agente compatible instalada en tu PC, con tu propia cuenta o clave de API. ARC muestra las que encuentra en el primer inicio y enlaza a la página de instalación de las que faltan; puedes iniciar sesión desde el propio ARC. OpenCode funciona con sus modelos gratuitos y locales sin iniciar sesión.
+• Git, que se comprueba en el primer inicio.
+
+Los nombres de productos de terceros son marcas comerciales de sus respectivos propietarios y se mencionan solo para indicar compatibilidad.
+
+==== Novedades de esta versión (límite: 1500 caracteres | usado: 0) ====
+# Déjalo vacío en el primer envío (indicación de Partner Center). Texto sugerido para la primera actualización:
+# ARC para Windows ya está disponible: un equipo de agentes de IA que trabaja en tu ordenador con los agentes de programación que ya usas, con un tablero para cada conversación, vista previa en vivo y acceso remoto desde el móvil.
+
+==== Características del producto (12 hasta 20 elementos; cada uno con un límite de 200 caracteres) ====
+---- Característica 1 (límite: 200 caracteres | usado: 147) ----
+Un equipo de agentes especializados: un CEO que delega en Product Owner, UX/UI Designer, Tech Lead, Desarrollador, Revisor de código, QA y Git Ops.
+---- Característica 2 (límite: 200 caracteres | usado: 135) ----
+Funciona con las herramientas de agente instaladas en tu PC: Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity y OpenCode.
+---- Característica 3 (límite: 200 caracteres | usado: 110) ----
+Un tablero de funcionalidades y tareas para cada conversación, actualizado por los agentes mientras tú lo ves.
+---- Característica 4 (límite: 200 caracteres | usado: 82) ----
+Los agentes preguntan cuando algo es ambiguo, de una en una, en lugar de adivinar.
+---- Característica 5 (límite: 200 caracteres | usado: 119) ----
+Sigue el razonamiento y las llamadas a herramientas en directo. Envía un mensaje o detén un turno en cualquier momento.
+---- Característica 6 (límite: 200 caracteres | usado: 106) ----
+Crea un proyecto a partir de una plantilla y míralo funcionando en una vista previa en vivo junto al chat.
+---- Característica 7 (límite: 200 caracteres | usado: 105) ----
+Elige agente, modelo y esfuerzo para todo el equipo o por rol, y guarda las elecciones como un escuadrón.
+---- Característica 8 (límite: 200 caracteres | usado: 98) ----
+Abre ARC en el móvil con un código QR, con conexión cifrada de extremo a extremo y notificaciones.
+---- Característica 9 (límite: 200 caracteres | usado: 78) ----
+Adjunta archivos e imágenes o graba un mensaje de voz en el cuadro de mensaje.
+---- Característica 10 (límite: 200 caracteres | usado: 88) ----
+Crea tus propias skills: guías cortas que los agentes leen cuando una tarea lo requiere.
+---- Característica 11 (límite: 200 caracteres | usado: 72) ----
+Menú en la bandeja y actualizaciones automáticas a través de Microsoft Store.
+---- Característica 12 (límite: 200 caracteres | usado: 80) ----
+Código abierto (MIT). Tus repositorios y credenciales se quedan en tu ordenador.
+
+==== Título corto (límite: 50 caracteres | usado: 29) ====
+ARC - AI Agent Remote Control
+
+==== Título de voz (límite: 255 caracteres | usado: 86) ====
+ARC, Agent Remote Control: un equipo de agentes de programación con IA en tu ordenador
+
+==== Descripción breve (límite: 270 caracteres | usado: 199) ====
+Un equipo de agentes de programación con IA en tu propio PC. Describe lo que quieres y planifica, programa, revisa y abre la pull request, con las CLI de agente que ya tienes. Síguelo desde el móvil.
+
+==== Términos de búsqueda (7 elementos, cada uno con un límite de 40 caracteres; palabras: 14 / 21) ====
+---- Término de búsqueda 1 (límite: 40 caracteres | usado: 13) ----
+agentes de IA
+---- Término de búsqueda 2 (límite: 40 caracteres | usado: 11) ----
+Claude Code
+---- Término de búsqueda 3 (límite: 40 caracteres | usado: 5) ----
+Codex
+---- Término de búsqueda 4 (límite: 40 caracteres | usado: 14) ----
+GitHub Copilot
+---- Término de búsqueda 5 (límite: 40 caracteres | usado: 14) ----
+control remoto
+---- Término de búsqueda 6 (límite: 40 caracteres | usado: 12) ----
+pull request
+---- Término de búsqueda 7 (límite: 40 caracteres | usado: 16) ----
+herramientas dev
+
+==== Información de copyright y marca comercial (límite: 200 caracteres | usado: 114) ====
+© 2026 Douglas Nassif Roma Junior. Los nombres de terceros son marcas comerciales de sus respectivos propietarios.
+
+==== Términos de licencia adicionales (límite: 10000 caracteres | usado: 163) ====
+ARC es software de código abierto publicado bajo la licencia MIT. El texto completo está en https://github.com/douglasjunior/agent-remote-control/blob/main/LICENSE
+
+==== Desarrollado por ====
+Douglas Nassif
+
+==== URL de la directiva de privacidad ====
+https://github.com/douglasjunior/agent-remote-control/blob/main/PRIVACY.md
+
+==== Sitio web ====
+https://github.com/douglasjunior/agent-remote-control
+
+==== Información de contacto de soporte ====
+https://github.com/douglasjunior/agent-remote-control/issues

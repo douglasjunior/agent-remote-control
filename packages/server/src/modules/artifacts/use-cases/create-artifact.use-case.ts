@@ -1,3 +1,4 @@
+import { type Failure, failureOf, messageOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
@@ -40,12 +41,12 @@ export class CreateArtifactUseCase {
       const parentId = input.parentId ?? null;
       const dependsOn = [...new Set(input.dependsOn ?? [])];
       const projectNames = this.projectNames(transaction, input, parentId);
-      const error = this.rules.checkTitle(title)
+      const failure = this.rules.checkTitle(title)
         ?? this.rules.checkParent(transaction, input.type, parentId)
         ?? this.checkProjects(transaction, input, parentId, projectNames, folders)
         ?? this.rules.checkDependencies(transaction, { type: input.type, parentId }, dependsOn);
-      if (error) {
-        return { ok: false, error };
+      if (failure) {
+        return { ok: false, ...failure };
       }
 
       const refinement = Object.fromEntries(
@@ -69,7 +70,7 @@ export class CreateArtifactUseCase {
         directCommits: [],
         pullRequests: [],
         sections: this.cleanSections(input.sections),
-        history: [this.history.event(actor, 'created', `Created ${input.type} "${title}"`)],
+        history: [this.history.event(actor, 'created', messageOf('artifact.history.created', { type: input.type, title }))],
         createdAt: now,
         updatedAt: now,
       };
@@ -98,13 +99,13 @@ export class CreateArtifactUseCase {
     parentId: string | null,
     projectNames: readonly string[],
     folders: readonly string[],
-  ): string | undefined {
+  ): Failure | undefined {
     if (input.type === 'feature') {
       return this.rules.checkProjects(projectNames, folders);
     }
     return input.projectNames === undefined
       ? this.rules.checkTaskProject(transaction, parentId, projectNames[0]!, folders)
-      : 'A task works in one project: give its project, not a list of projects.';
+      : failureOf('artifact.taskGivenProjects');
   }
 
   private cleanSections(sections: ArtifactSections = {}): ArtifactSections {

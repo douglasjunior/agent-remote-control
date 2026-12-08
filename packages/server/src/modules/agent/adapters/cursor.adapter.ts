@@ -4,18 +4,17 @@ import type { ChildProcess } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { z } from 'zod';
 
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
+import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
+import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
+import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentModelInfo, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
-import { IFileSystemPort } from '../ports/file-system.port.js';
-import { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 import {
   AbstractAcpAdapter,
   type AgentExtensionRequest,
 } from './abstract-acp.adapter.js';
 
-
-/** Older installations only ship `cursor-agent`; the generic `agent` comes last because it may belong to another tool. */
-export const CURSOR_BINARIES = ['cursor-agent', 'agent'] as const;
 
 /**
  * Global flags, so they come before the `acp` subcommand. A remote session has no one to answer
@@ -72,12 +71,14 @@ export class CursorAdapter extends AbstractAcpAdapter {
   readonly agentName = 'cursor';
 
   constructor(
+    @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
+    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
-    super(preferredConfig ?? {});
+    super(cliResolver, preferredConfig ?? {});
   }
 
   /**
@@ -90,7 +91,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
       if (!token || this.isExpired(token)) {
         return undefined;
       }
-      const endpoint = (process.env.CURSOR_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
+      const endpoint = (this.settings.get('CURSOR_API_ENDPOINT') || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
       const response = await fetch(`${endpoint}${USAGE_PATH}`, {
         method: 'POST',
         headers: {
@@ -117,11 +118,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
 
   protected spawnAgentProcess(): ChildProcess {
     const cwd = tmpdir();
-    return this.processRunner.spawn(this.resolveBinary(), CURSOR_ARGS, {
-      cwd,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: this.buildAgentEnv(cwd),
-    });
+    return this.processRunner.spawn(this.requireCli(), CURSOR_ARGS, this.agentSpawnOptions(cwd));
   }
 
   /**
@@ -165,11 +162,11 @@ export class CursorAdapter extends AbstractAcpAdapter {
   }
 
   private async resolveAccessToken(): Promise<string | undefined> {
-    const fromEnv = process.env.CURSOR_AUTH_TOKEN?.trim();
-    if (fromEnv) {
-      return fromEnv;
+    const configured = this.settings.get('CURSOR_AUTH_TOKEN').trim();
+    if (configured) {
+      return configured;
     }
-    const store = process.env.AGENT_CLI_CREDENTIAL_STORE ?? '';
+    const store = this.settings.get('AGENT_CLI_CREDENTIAL_STORE');
     if (process.platform === 'darwin' && !NON_KEYCHAIN_STORES.has(store)) {
       const { exitCode, output } = await this.processRunner.run(KEYCHAIN_COMMAND, KEYCHAIN_ARGS);
       return exitCode === 0 ? output.trim() || undefined : undefined;
@@ -182,11 +179,13 @@ export class CursorAdapter extends AbstractAcpAdapter {
   private authFilePath(store: string): string | undefined {
     const home = homedir();
     if (process.platform === 'win32') {
+      // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
       return this.fileSystem.joinPath(process.env.APPDATA || this.fileSystem.joinPath(home, 'AppData', 'Roaming'), 'Cursor', 'auth.json');
     }
     if (process.platform === 'darwin') {
       return store === 'file' ? this.fileSystem.joinPath(home, '.cursor', 'auth.json') : undefined;
     }
+    // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
     return this.fileSystem.joinPath(process.env.XDG_CONFIG_HOME || this.fileSystem.joinPath(home, '.config'), 'cursor', 'auth.json');
   }
 
@@ -266,10 +265,6 @@ export class CursorAdapter extends AbstractAcpAdapter {
       return totalPercentUsed;
     }
     return limit && includedSpend !== undefined ? (includedSpend / limit) * 100 : 0;
-  }
-
-  private resolveBinary(): string {
-    return CURSOR_BINARIES.find(binary => this.fileSystem.resolveInPath(binary)) ?? CURSOR_BINARIES[0];
   }
 
   private parseModelParams(modelId: string): Map<string, string> {

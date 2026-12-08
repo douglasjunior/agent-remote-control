@@ -1,4 +1,5 @@
 import type { PreviewTask } from '@agent-remote-control/protocol/preview';
+import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
@@ -22,9 +23,9 @@ export type PreviewTarget = {
 
 export type PreviewTargetOutcome =
   | { readonly ok: true; readonly target: PreviewTarget }
-  | { readonly ok: false; readonly error: string };
+  | Refused;
 
-type FolderOutcome = { readonly ok: true; readonly folder: string } | { readonly ok: false; readonly error: string };
+type FolderOutcome = { readonly ok: true; readonly folder: string } | Refused;
 
 /**
  * The folder and commands a preview is asked for. A client names a project and, for a task folder, the conversation and
@@ -41,7 +42,7 @@ export class PreviewTargetService {
 
   async resolve(project: string, task?: PreviewTask): Promise<PreviewTargetOutcome> {
     if (!(await this.workspace.listProjectFolders()).includes(project)) {
-      return { ok: false, error: `Unknown project "${project}"` };
+      return { ok: false, ...failureOf('preview.unknownProject', { project }) };
     }
     const folder: FolderOutcome = task === undefined
       ? { ok: true, folder: this.workspace.resolveRepositoryPath(project) }
@@ -60,7 +61,7 @@ export class PreviewTargetService {
   async resolveTask(conversationId: string, taskId: string): Promise<PreviewTargetOutcome> {
     const artifact = await this.artifacts.get(conversationId, taskId);
     if (artifact?.type !== 'task' || artifact.projectName === null) {
-      return { ok: false, error: `Unknown task "${taskId}"` };
+      return { ok: false, ...failureOf('preview.unknownTask', { taskId }) };
     }
     return this.resolve(artifact.projectName, { conversationId, taskId });
   }
@@ -83,10 +84,10 @@ export class PreviewTargetService {
   private async resolveTaskFolder(project: string, task: PreviewTask): Promise<FolderOutcome> {
     const artifact = await this.artifacts.get(task.conversationId, task.taskId);
     if (artifact?.type !== 'task' || artifact.projectName !== project) {
-      return { ok: false, error: `Unknown task "${task.taskId}" of project "${project}"` };
+      return { ok: false, ...failureOf('preview.unknownTaskOfProject', { taskId: task.taskId, project }) };
     }
     if (!(await this.hasFolder(task.conversationId, task.taskId))) {
-      return { ok: false, error: `Task "${task.taskId}" has no folder yet: an agent creates it when it starts working on the task` };
+      return { ok: false, ...failureOf('preview.taskWithoutFolder', { taskId: task.taskId }) };
     }
     return { ok: true, folder: this.taskFolders.resolvePath(task.conversationId, task.taskId) };
   }

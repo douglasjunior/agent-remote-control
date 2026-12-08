@@ -154,7 +154,7 @@ describe('AgentSkillsService', () => {
   ])('should refuse a skill written by %s: %s', async (role, skill, error) => {
     const { service, userSkills } = setup();
 
-    expect(await service.write(role, skill)).toEqual({ ok: false, error });
+    expect(await service.write(role, skill)).toMatchObject({ ok: false, error });
     expect(userSkills.written).toEqual([]);
   });
 });

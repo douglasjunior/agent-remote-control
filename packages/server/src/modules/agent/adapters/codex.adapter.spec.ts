@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
+import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -12,7 +14,7 @@ import {
   resetAcpHarness,
   streamMockModule,
 } from '../testing/acp-adapter-test-harness.js';
-import { StubFileSystem } from '../testing/stub-file-system.port.js';
+import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
 import { CodexAdapter } from './codex.adapter.js';
 
@@ -20,17 +22,13 @@ import { CodexAdapter } from './codex.adapter.js';
 rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
-function fileSystemStub(binaryPath: string | null = null): StubFileSystem {
-  const fileSystem = new StubFileSystem();
-  if (binaryPath) {
-    fileSystem.addBinary('codex', binaryPath);
-  }
-  return fileSystem;
+function resolverStub(binaryPath: string | null = '/usr/local/bin/codex'): StubAgentCliResolver {
+  return new StubAgentCliResolver({ codex: binaryPath });
 }
 
-function buildAdapter(fileSystem: StubFileSystem = fileSystemStub()) {
+function buildAdapter(resolver: StubAgentCliResolver = resolverStub(), codexConfig = '') {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CodexAdapter(fileSystem, runner), spawn, runner };
+  return { adapter: new CodexAdapter(resolver, runner, new StubRuntimeSettings({ CODEX_CONFIG: codexConfig })), spawn, runner };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -38,7 +36,7 @@ function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
   return {
     command,
     args: args as readonly string[],
-    options: options as { cwd?: string; env?: NodeJS.ProcessEnv },
+    options: options as ChildSpawnOptions,
   };
 }
 
@@ -60,22 +58,8 @@ describe('CodexAdapter', () => {
     await expectHttpMcpServerAttached(buildAdapter().adapter);
   });
 
-  const originalEnv = { CODEX_PATH: process.env.CODEX_PATH, CODEX_CONFIG: process.env.CODEX_CONFIG };
-
   beforeEach(() => {
     resetAcpHarness();
-    delete process.env.CODEX_PATH;
-    delete process.env.CODEX_CONFIG;
-  });
-
-  afterEach(() => {
-    for (const [key, value] of Object.entries(originalEnv)) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
   });
 
   it('should identify itself as the codex agent', () => {
@@ -95,43 +79,32 @@ describe('CodexAdapter', () => {
       expect(existsSync(args[0]!)).toBe(true);
     });
 
-    it('should run outside the host application directory without host credentials', async () => {
-      process.env.DISCORD_BOT_TOKEN = 'bot-token';
+    it('should run outside the host application directory and ask for the settings the CLI reads', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       const { options } = spawnCall(spawn);
-      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
-      expect(options.env?.DISCORD_BOT_TOKEN).toBeUndefined();
-      delete process.env.DISCORD_BOT_TOKEN;
+      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], settings: ['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT'] });
     });
   });
 
   describe('Codex executable', () => {
-    it('should point the bridge at the codex CLI found in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/codex'));
+    it('should point the bridge at the codex CLI the resolver found', async () => {
+      const { adapter, spawn } = buildAdapter(resolverStub('/usr/local/bin/codex'));
 
       await adapter.connect();
 
       expect(spawnCall(spawn).options.env?.CODEX_PATH).toBe('/usr/local/bin/codex');
     });
 
-    it('should keep an executable the user already set', async () => {
-      process.env.CODEX_PATH = '/opt/codex';
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/local/bin/codex'));
+    it('should not start the bridge, which would run its bundled binary, when codex is not installed', async () => {
+      const { adapter, spawn } = buildAdapter(resolverStub(null));
 
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CODEX_PATH).toBe('/opt/codex');
-    });
-
-    it('should let the bridge use its bundled binary when codex is not in PATH', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub(null));
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.env?.CODEX_PATH).toBeUndefined();
+      await expect(adapter.connect()).rejects.toThrow(
+        'OpenAI Codex is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+      );
+      expect(spawn).not.toHaveBeenCalled();
     });
   });
 
@@ -148,8 +121,7 @@ describe('CodexAdapter', () => {
     });
 
     it('should merge the user config over the budget', async () => {
-      process.env.CODEX_CONFIG = JSON.stringify({ 'skills.max_context_tokens': 4000, model: 'gpt-5' });
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(resolverStub(), JSON.stringify({ 'skills.max_context_tokens': 4000, model: 'gpt-5' }));
 
       await adapter.connect();
 
@@ -157,8 +129,7 @@ describe('CodexAdapter', () => {
     });
 
     it.each([['not json'], ['[1, 2]'], ['null']])('should ignore a user config that is not a JSON object: %s', async (config) => {
-      process.env.CODEX_CONFIG = config;
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(resolverStub(), config);
 
       await adapter.connect();
 
@@ -220,7 +191,7 @@ describe('CodexAdapter', () => {
     };
 
     it('should read the rate limits from codex app-server', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+      const { adapter, spawn } = buildAdapter(resolverStub('/usr/bin/codex'));
       const proc = fakeAppServer(respond({ result: rateLimits }));
       spawn.mockReturnValueOnce(proc as never);
 
@@ -239,7 +210,7 @@ describe('CodexAdapter', () => {
 
     describe('rate limits', () => {
       const quotaOf = async (result: unknown) => {
-        const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+        const { adapter, spawn } = buildAdapter(resolverStub('/usr/bin/codex'));
         spawn.mockReturnValueOnce(fakeAppServer(respond({ result })) as never);
         return adapter.getQuota();
       };
@@ -303,28 +274,24 @@ describe('CodexAdapter', () => {
       });
     });
 
-    it('should prefer CODEX_PATH over the PATH lookup', async () => {
-      rs.stubEnv('CODEX_PATH', '/opt/codex');
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+    it('should run the codex the resolver found', async () => {
+      const { adapter, spawn } = buildAdapter(resolverStub('/opt/codex'));
       spawn.mockReturnValueOnce(fakeAppServer(respond({ result: rateLimits })) as never);
 
       await adapter.getQuota();
 
       expect(spawn.mock.calls[0]?.[0]).toBe('/opt/codex');
-      rs.unstubAllEnvs();
     });
 
     it('should return undefined when codex is not installed', async () => {
-      rs.stubEnv('CODEX_PATH', '');
-      const { adapter, spawn } = buildAdapter();
+      const { adapter, spawn } = buildAdapter(resolverStub(null));
 
       expect(await adapter.getQuota()).toBeUndefined();
       expect(spawn).not.toHaveBeenCalled();
-      rs.unstubAllEnvs();
     });
 
     it('should return undefined when the server answers with an error', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+      const { adapter, spawn } = buildAdapter(resolverStub('/usr/bin/codex'));
       const proc = fakeAppServer(respond({ error: { message: 'no auth' } }));
       spawn.mockReturnValueOnce(proc as never);
 
@@ -333,7 +300,7 @@ describe('CodexAdapter', () => {
     });
 
     it('should return undefined when the server exits or fails to start', async () => {
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+      const { adapter, spawn } = buildAdapter(resolverStub('/usr/bin/codex'));
       const exiting = fakeAppServer(() => undefined);
       spawn.mockReturnValueOnce(exiting as never);
       const pending = adapter.getQuota();
@@ -354,7 +321,7 @@ describe('CodexAdapter', () => {
 
     it('should give up when the server does not answer in time', async () => {
       rs.useFakeTimers();
-      const { adapter, spawn } = buildAdapter(fileSystemStub('/usr/bin/codex'));
+      const { adapter, spawn } = buildAdapter(resolverStub('/usr/bin/codex'));
       const proc = fakeAppServer(() => undefined);
       spawn.mockReturnValueOnce(proc as never);
 

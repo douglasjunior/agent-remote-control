@@ -19,8 +19,8 @@ description: >
 Anyone who reaches the web channel of a host runs agents on it with full autonomy. The signaling server and the TURN
 relay are not trusted with that: they introduce and relay, and every rule below keeps them unable to read the messages,
 to stand in for a host or to learn the access token. They do serve the web app, though, so whoever operates them could
-serve a page that reads the token: remote access is off unless `REMOTE_ENABLED=true`, a choice of trust in the operator
-of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
+serve a page that reads the token: remote access is off unless the `REMOTE_ENABLED` setting is on, a choice of trust in the operator
+of `REMOTE_URL` (the project's server is only suggested in the interface, never a default), documented in `README.md`, `docs/WEB.md` and `docs/remote-access.md`.
 
 ## Protocol (`packages/protocol`)
 
@@ -88,8 +88,8 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   credential expires at the end of the window after its own, so every peer of an instance gets the same credential
   within a window and coturn's quota per user counts per instance.
 - `WebAppModule` serves `P2P_WEB_DIR` (the `p2p` build of `packages/web`) with the index fallback; `/health`,
-  `/signal/host` and `/signal/client` stay excluded. Every response goes through `helmet` with a CSP of `'self'` (plus
-  the hashes of the inline scripts of the served `index.html`, inline styles, `data:`/`blob:` images and media),
+  `/signal/host` and `/signal/client` stay excluded. Every response goes through `helmet` with a CSP of `'self'` (no
+  inline script: the theme script is a file; plus inline styles, `data:`/`blob:` images and media),
   `frame-ancestors 'none'` and a `Permissions-Policy` that keeps only the microphone; `index.html` is `no-store`. HSTS
   belongs to the proxy that terminates TLS. State lives in memory only; `PORT` defaults to `3100`.
 - Preview configuration (`preview-config.ts`): `P2P_PREVIEW_ORIGIN` sets the dedicated static preview origin. The app's
@@ -105,8 +105,9 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 
 ## Host (`packages/server/src/modules/remote`)
 
-- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting, which only its
-  environment variable sets, through `trustedSignalingBaseUrl` of the protocol's `remote-link`, with no default since choosing it is trusting its
+- `RemoteIdentityService`: `isEnabled()` (the `REMOTE_ENABLED` setting), `baseUrl()` (the `REMOTE_URL` setting: the value saved through
+  `settings.set` by Settings › Network, the first-run wizard and the share dialog, else its environment variable, through
+  `trustedSignalingBaseUrl` of the protocol's `remote-link`, with no default since choosing it is trusting its
   operator; null unless HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`), both read from `IRuntimeSettingsPort`
   on every call,
   `signalingUrl(baseUrl)`, `identity()`, created once in `<DATA_DIR>/remote`
@@ -114,9 +115,14 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
   instance id, and `signChallenge(nonce)`. The pair is created under the key's lock (`storage` module), so hosts that
   start together on one `DATA_DIR` create one, and again when either file is missing. The link stays the same across
   restarts.
-- `RemoteLinkService.current()` builds the remote link from the identity, `REMOTE_URL` and the access token, and is `null`
-  under the same conditions that keep the transport off (`MIN_REMOTE_TOKEN_LENGTH`). The `remote.link.get` command of
-  the web channel answers it, so the settings page shows the link as a QR code.
+- `RemoteLinkService` is the one owner of the remote link. `resolve()` decides from the settings of now whether remote
+  access is on (`REMOTE_ENABLED`, a trusted `REMOTE_URL`, an access token of at least `MIN_REMOTE_TOKEN_LENGTH`
+  characters) and returns the link with the identity to register, or the `problem` that keeps it off (null while it is
+  simply disabled). The transport registers under what `resolve()` returned and then calls `publish(link | null)`, which
+  records it, hands it to `WayInService.setRemoteLink` and tells the `onChange` listeners when it differs from the one
+  before. `current()` is that published link, so what the web channel shows is what the running transport registered.
+  `WebRemoteLinkService` (web module) answers `remote.link.get` with `current()` and broadcasts `remote.link` to every
+  authenticated web connection on each change, so the clients only subscribe.
 - `ISignalingClientPort` → `WsSignalingClientAdapter`: answers each `host.challenge` with the registration the
   `register` option builds, reconnects with backoff from 1 s to 60 s, warns once while unreachable, drops a socket
   quiet for 70 s and stops for good on `4400`, `4403` or `4409`. A failing registration or signal handler is logged,
@@ -124,35 +130,59 @@ of `REMOTE_URL`, documented in the README and in `docs/remote-access.md`.
 - `IRemotePeerFactoryPort` → `NodeDataChannelPeerAdapter` (`node-datachannel`, an external SDK): every peer uses the
   identity's certificate files, so the answer carries the pinned fingerprint. TURN URLs become libdatachannel server
   objects, since a username holds a colon. A channel closes only after its buffered messages leave.
-- `RemoteClientTransportAdapter` implements `IClientTransportPort`. On bootstrap it stays off when remote access is off,
-  the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors), and
-  otherwise hands its link to `StartupBannerService.show(link)`; when it stays off it shows the banner with the local web URL (`show(null)`). The banner (`startup-banner` module) writes straight to the terminal through `ITerminalPort`, never to the logger: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of `os.networkInterfaces()`, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a LAN address. The port is `ServerEnvironmentService.port()` (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the web app, and the web dev server's `5173` otherwise; `show` only records the value: `main.ts` calls `announce()` after `app.listen`, once Nest has flushed its buffered startup logs, and the banner prints then (a link that arrives later prints at once). An identical value is never printed twice, a new one is. A change of `REMOTE_ENABLED`
-  (`ISettingsChangeNotifierPort`) restarts it live: it stops the signaling client, ends every remote
+- `RemoteClientTransportAdapter` implements `IClientTransportPort` and is exported to the web module as `IRemoteClientTransportPort` (`useExisting`). On bootstrap it stays off when remote access is off,
+  the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors,
+  from `RemoteLinkService.resolve()`), and otherwise publishes its link through `RemoteLinkService.publish(link)`, or
+  `null` when it stays off, which reaches `WayInService.setRemoteLink`. The `way-in` module works out
+  the way in (`WayIn`: port, token, the local URL, the LAN URLs and the remote link) and hands it to every
+  `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server (its window
+  shows the remote link through `remote.link`, see the `host-supervisor` skill). The banner writes straight to the terminal through `ITerminalPort`, never to the logger, so `docker logs`
+  shows it: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only
+  on a TTY without `NO_COLOR`. With remote access off, the QR holds the first LAN URL
+  `http://<LAN address>:<port>/#token=…` and the banner lists every LAN URL (`WayInLinksService.lanUrls()`, one per
+  address of `ILanAddressPort` → `OsLanAddressAdapter`: every external IPv4 address of `os.networkInterfaces()`, once
+  each, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a LAN URL. There is
+  no LAN URL while the server listens on loopback only (`HOST=127.0.0.1`, `ServerEnvironmentService.loopbackOnly()`,
+  where `lanUrls()` is null) or without a LAN address. The port is `ServerEnvironmentService.port()`
+  (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the
+  web app, and the web dev server's `5173` otherwise. `WayInLinksService` builds every link (`localUrl()`, `lanUrls()`,
+  the addresses read at each call); `GetLanAccessUseCase` hands the LAN URLs to the web channel's `lan.access.get` (the
+  `host-supervisor` skill). `setRemoteLink` only records the value until `main.ts` calls
+  `announce()` after `app.listen`, once Nest has flushed its buffered startup logs (a link that arrives later is
+  announced at once). Identical URLs are never announced twice in a row, new ones are. A change of any key in
+  `REMOTE_ACCESS_SETTING_KEYS` (`REMOTE_ENABLED`, `REMOTE_URL`; `WEB_ACCESS_TOKEN` applies only when the whole server
+  restarts) through `ISettingsChangeNotifierPort` restarts it live, so a new `REMOTE_URL` registers the host at the new
+  signaling server: it stops the signaling client, ends every remote
   session and its peer, so turning remote access off drops the browsers it let in, and starts again with the settings
-  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. On `session.request` it
+  of now. Restarts run one after the other, so two quick changes never leave two signaling sockets open. A failure to open remote access (an unreadable identity, say) is logged as `Remote access off: <reason>`, announces no remote link and leaves the server running; the next change of those settings tries again. On `session.request` it
   checks the proof with `timingSafeEqual` before spending anything: a valid one is `host.accept`, a wrong one
   `host.reject`, after which requests get `host.close` unchecked for 1 s, doubled per rejection in a row up to 30 s. The
   backoff counts per `source`, so whoever guesses never locks out other addresses; the host remembers the 1 024 sources
   rejected last. It refuses more than 16 negotiating sessions, answers only the offer announcing the proof's
   fingerprint, adds at most 32 candidates, gives up a session without a channel 30 s after accepting it, keeps only one
-  channel labeled `arc` and hands it to the web channel as a `DataChannelClientConnection`, which frames events and
-  refuses commands over 256 KiB. libdatachannel queues what it cannot send yet, so the connection sends every frame
+  channel labeled `arc` and hands it to the web channel as a `DataChannelClientConnection` (`viaRemote: true`), which frames
+  events and refuses commands over 256 KiB. A change of the settings from it may not turn remote access off or move it
+  to another `REMOTE_URL` (`settings.keepRemote`), since the restart would drop it at once; the remote access form
+  (`RemoteAccessForm`) is locked and says why on a page whose transport is `webrtc` or `turn`. libdatachannel queues what it cannot send yet, so the connection sends every frame
   at once; the web channel keeps each event small by paging conversation histories. A signal that throws (a candidate or ICE server libdatachannel refuses) gives up its
   session only. The web channel authenticates the channel with the access token like any other connection.
 
 ## Browser (`packages/web`)
 
-- The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createAppConnection` reads the link:
+- The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createHostedApp` reads the link:
   routes live under `/i/<instance id>`, the token and the fingerprint are kept per instance, a fingerprint that does
   not derive the instance id is ignored, and a page without them shows `RemoteLinkMissingPage`.
 - `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from
   `arc.accessToken.<id>`, `arc.remote.<id>.fingerprint` and the name in `arc.remote.<id>.name`), one `WebRtcServerConnection`
   per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
-- `useRemoteLink` (components/share) is the one owner of `remote.link.get`/`remote.link`; `RemoteQrCode` and `CopyLinkButton`
-  draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Advanced, group `remote`) shows
-  them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
+- `RemoteLinkProvider` (components/share, mounted in `AppLayout`) is the one owner of `remote.link.get`/`remote.link`: it asks once
+  when the connection opens and follows the `remote.link` the host broadcasts on every change, and `useRemoteLink()` reads it, so a save
+  never makes anything ask again. `LinkQrCode` and `CopyLinkButton`
+  draw and copy the link, so it goes to no external service. `QrCodeLink` puts the copy button and a "Show QR code" toggle beside
+  what describes a link; `RemotePairing` (Settings > Network, group `remote`) shows the remote link through it, as
+  `LanAccessPanel` shows each LAN link; `ShareDialog`, the "Open on another device" button of the top bar on every
   connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
-  path so the phone opens the same conversation, or a pointer to Settings > Advanced while the link is null.
+  path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step: a switch, then a radio choice between ARC's public server, `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link`, preselected while no other address is saved, and the user's own server, whose address field shows only when chosen; the switch saves `REMOTE_ENABLED` with the chosen `REMOTE_URL` at once).
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),

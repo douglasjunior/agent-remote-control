@@ -64,7 +64,7 @@ describe('WebPreviewService', () => {
     kit.processes.started[0].exit(2);
     await rs.waitFor(() => expect(other.sent).toHaveLength(2));
 
-    expect(other.sent[1]).toEqual({
+    expect(other.sent[1]).toMatchObject({
       type: 'preview.state',
       project: 'shop',
       status: 'failed',
@@ -128,7 +128,7 @@ describe('WebPreviewService', () => {
   it('should refuse a command for an unknown project, to the requester only', async () => {
     await service.handle(requester, { type: 'preview.open', project: 'missing' });
 
-    expect(requester.sent).toEqual([{ type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' }]);
+    expect(requester.sent).toMatchObject([{ type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' }]);
     expect(other.sent).toEqual([]);
   });
 
@@ -155,7 +155,7 @@ describe('WebPreviewService', () => {
     await service.handle(requester, { type: 'preview.retry', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev' });
 
     expect(requester.sent[0]).toMatchObject({ type: 'preview.state', project: 'shop', task, status: 'starting' });
-    expect(requester.sent.at(-1)).toEqual({ type: 'preview.refused', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev', reason: expect.stringContaining('no folder yet') });
+    expect(requester.sent.at(-1)).toMatchObject({ type: 'preview.refused', project: 'shop', task: { ...task, taskId: 'T-2' }, mode: 'dev', reason: expect.stringContaining('no folder yet') });
   });
 
   it('should build a bundled preview on a rebuild, and refuse a rebuild with no build command', async () => {
@@ -174,15 +174,15 @@ describe('WebPreviewService', () => {
   });
 
   it('should issue a preview ticket to the requester only and refuse when not running', async () => {
-    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
-    expect(requester.sent[0]).toEqual({ type: 'preview.refused', project: 'shop', mode: 'dev', reason: 'This preview is not running' });
+    await service.handle(requester, { type: 'preview.ticket', requestId: 'req-1', project: 'shop', host: 'arc.local' });
+    expect(requester.sent[0]).toMatchObject({ type: 'preview.refused', requestId: 'req-1', project: 'shop', mode: 'dev', reason: 'This preview is not running' });
 
     kit.network.listening.add(5200);
     await service.handle(requester, { type: 'preview.retry', project: 'shop' });
     await rs.waitFor(() => expect(other.sent.map(event => event.type === 'preview.state' && event.status)).toEqual(['starting', 'running']));
 
-    await service.handle(requester, { type: 'preview.ticket', project: 'shop', host: 'arc.local' });
-    expect(requester.sent.at(-1)).toEqual({ type: 'preview.ticket', project: 'shop', port: 5201, ticket: 'ticket-5201-1' });
+    await service.handle(requester, { type: 'preview.ticket', requestId: 'req-1', project: 'shop', host: 'arc.local' });
+    expect(requester.sent.at(-1)).toEqual({ type: 'preview.ticket', requestId: 'req-1', project: 'shop', port: 5201, ticket: 'ticket-5201-1' });
     expect(other.sent.some(event => event.type === 'preview.ticket')).toBe(false);
   });
 

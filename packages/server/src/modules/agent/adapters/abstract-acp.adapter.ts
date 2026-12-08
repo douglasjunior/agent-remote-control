@@ -1,3 +1,4 @@
+import { CodedError, messageOf } from '@agent-remote-control/protocol/server-message';
 import {
   client,
   ndJsonStream,
@@ -18,9 +19,14 @@ import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
 
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
+import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
+import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AgentStreamDemux } from '../demux/agent-stream-demux.js';
+import type { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import {
   AgentAuthRequiredError,
+  AgentCliMissingError,
   PromptCancelledError,
   type AgentActivity,
   type AgentConfig,
@@ -35,7 +41,6 @@ import {
   type IAgentPort,
   type SteeringOutcome,
 } from '../ports/agent.port.js';
-import { buildAgentProcessEnv } from '../utils/agent-env.util.js';
 
 import { ResumedSession, type SessionHandle } from './resumed-session.js';
 
@@ -110,8 +115,20 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
 
   readonly keepsSessionDirectory: boolean = false;
 
-  constructor(preferredConfig: AgentConfig = {}) {
+  constructor(
+    protected readonly cliResolver: IAgentCliResolverPort,
+    preferredConfig: AgentConfig = {},
+  ) {
     this.preferredConfig = preferredConfig;
+  }
+
+  /** The path of this agent's CLI; without one nothing is spawned. */
+  protected requireCli(): string {
+    const path = this.cliResolver.resolve(this.agentName);
+    if (!path) {
+      throw new AgentCliMissingError(AGENT_CLIS[this.agentName]!.displayName);
+    }
+    return path;
   }
 
   async getLastRoundUsage(): Promise<AgentUsage | undefined> {
@@ -150,12 +167,9 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
     };
   }
 
-  /**
-   * Environment for the agent subprocess without the host application's credentials and
-   * directory, with `PWD` pointing at the subprocess `cwd`.
-   */
-  protected buildAgentEnv(cwd: string): NodeJS.ProcessEnv {
-    return buildAgentProcessEnv(cwd);
+  /** The agent runs in `cwd` with piped stdio, the settings its CLI reads from the environment and `env` on top. */
+  protected agentSpawnOptions(cwd: string, env?: NodeJS.ProcessEnv): ChildSpawnOptions {
+    return { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS };
   }
 
   protected async collectFallbackUsage(
@@ -248,6 +262,10 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       );
       this.connection = connection;
     } catch (err) {
+      if (err instanceof AgentCliMissingError) {
+        this.releaseTransport();
+        throw err;
+      }
       const error = this.missingBinaryError
         ? this.buildMissingBinaryError(this.missingBinaryError)
         : this.buildTransportError(err, 'connect');
@@ -264,8 +282,8 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
 
   private buildMissingBinaryError(spawnError: Error): Error {
     this.logger.error(`transport_error (connect): ${spawnError.message}`);
-    return new Error(
-      `The ${this.agentName} agent CLI was not found in PATH (${spawnError.message}).`,
+    return new CodedError(
+      messageOf('agent.binaryNotFound', { agentId: this.agentName, detail: spawnError.message }),
       { cause: spawnError },
     );
   }

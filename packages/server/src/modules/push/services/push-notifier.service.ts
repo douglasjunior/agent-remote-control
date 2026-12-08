@@ -2,7 +2,6 @@ import type { PushPayload, PushSubscriptionJson } from '@agent-remote-control/pr
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
-import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { PRUNE_AFTER_FAILURES, PRUNE_GRACE_MS, QUESTION_PUSH_TTL_SECONDS, TURN_PUSH_TTL_SECONDS } from '../constants/push.constant.js';
 import type { IPushNotifierPort } from '../ports/push-notifier.port.js';
 import { IPushSenderPort, type PushSendOptions } from '../ports/push-sender.port.js';
@@ -23,7 +22,6 @@ export class PushNotifierService implements IPushNotifierPort {
   constructor(
     @Inject(IPushSubscriptionStorePort) private readonly store: IPushSubscriptionStorePort,
     @Inject(IPushSenderPort) private readonly sender: IPushSenderPort,
-    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
   ) {}
 
   notify(notification: PushPayload): void {
@@ -33,9 +31,6 @@ export class PushNotifierService implements IPushNotifierPort {
   }
 
   private async deliver(notification: PushPayload): Promise<void> {
-    if (!this.settings.get('PUSH_ENABLED')) {
-      return;
-    }
     const payload = JSON.stringify(notification);
     const options = this.optionsFor(notification);
     await Promise.all((await this.store.list()).map(subscription => this.sendTo(subscription, payload, options)));

@@ -8,6 +8,7 @@ import { ConversationEntryService } from '../services/conversation-entry.service
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebConversationTurnsService } from '../services/web-conversation-turns.service.js';
+import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 
 import { FakeClientConnection } from './fake-client-connection.js';
 import { FakeConversationStore } from './fake-conversation-store.js';
@@ -31,7 +32,8 @@ export function createWebHarness() {
   const promptHistory = new FakePromptHistory();
   const fileSearch = new FakeWorkspaceFileSearch();
   const uploads = new FakeWorkspaceUpload();
+  const draftOwners = new WebDraftOwnersService();
   const observer = new FakeClientConnection('observer');
   registry.register(observer);
-  return { store, registry, events, push, turns, agentTurn, configuration, questions, turnRetry, workspace, promptHistory, fileSearch, uploads, observer };
+  return { store, registry, events, push, turns, agentTurn, configuration, questions, turnRetry, workspace, promptHistory, fileSearch, uploads, draftOwners, observer };
 }

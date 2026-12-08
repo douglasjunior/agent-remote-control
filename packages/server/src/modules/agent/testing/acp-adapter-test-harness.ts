@@ -2,8 +2,8 @@ import { expect, rs, type Mock } from '@rstest/core';
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 
+import type { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import type { AgentMcpServer, IAgentPort } from '../ports/agent.port.js';
-import type { IProcessRunnerPort } from '../ports/process-runner.port.js';
 
 
 export type ChildProcessLike = EventEmitter & {
@@ -103,7 +103,6 @@ export function createProcessRunnerMock(): {
     run: rs.fn(),
     runInteractive: rs.fn(),
     spawn,
-    reexec: rs.fn(),
   } as unknown as IProcessRunnerPort;
   return { runner, spawn };
 }

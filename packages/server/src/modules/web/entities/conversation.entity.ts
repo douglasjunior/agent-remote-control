@@ -18,4 +18,8 @@ export class ConversationEntity {
 
   @Column({ name: 'archived_at', type: 'text', nullable: true })
   archivedAt: string | null;
+
+  /** Made for the attachments of a first message that is not sent yet: no list shows it, and discarding or the sweep may delete it. */
+  @Column({ type: 'boolean', default: false })
+  draft: boolean;
 }

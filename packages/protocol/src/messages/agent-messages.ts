@@ -1,0 +1,23 @@
+/** Why an agent could not start or stopped, how the login of an agent CLI failed and what a missing requirement and its install report. */
+export const AGENT_MESSAGES = {
+  'agent.cliMissing': '{{name}} is not installed on this computer. Install it, then press Check again in Settings › Agents.',
+  'agent.authRequired': 'The {{agentId}} agent is not logged in. Authenticate it from the web interface or with /agent-auth in Discord.\n{{detail}}',
+  'agent.binaryNotFound': 'The {{agentId}} agent CLI was not found in PATH ({{detail}}).',
+  'agent.noInterruptedWork': 'No interrupted work: {{workId}}',
+  'agentAuth.disabled': 'Agent authentication is disabled.',
+  'agentAuth.noLogin': 'Agent "{{agentId}}" has no CLI login.',
+  'agentAuth.cliNotFound': 'The {{agentId}} CLI was not found in PATH.',
+  'agentAuth.startFailed': 'The login could not start.',
+  'agentAuth.loginNotStarted': 'Could not start the {{agentId}} login.',
+  'agentAuth.cliNotStarted': 'Could not start the {{agentId}} CLI.',
+  'agentAuth.noCodeWaiting': 'No login is waiting for a code.',
+  'agentAuth.timedOut': 'The login timed out.',
+  'agentAuth.exited': 'The login exited with code {{code}}.',
+  'agentAuth.stillLoggedOut': 'The login finished but the CLI still reports no login.',
+  'requirement.unavailable': 'This install is not available on this system.',
+  'requirement.gitWithXcode': 'Git comes with the Xcode Command Line Tools.',
+  'requirement.gitForWindows': 'Install Git for Windows from {{url}}, then check again.',
+  'requirement.gitWithPackageManager': 'Install git with your system package manager, then check again.',
+  'requirement.installerStopped': 'The installer stopped with code {{code}}.',
+  'requirement.notOnThisMachine': 'An installer opens on the computer that runs ARC: start it from there.',
+} as const;
