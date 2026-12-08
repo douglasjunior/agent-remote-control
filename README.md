@@ -1,6 +1,8 @@
 <p align="center">
-  <img src=".github/assets/banner.svg" alt="Agent Remote Control: your AI dev team, one message away. The CEO agent delegates to the Product Owner, Tech Lead, Developer, Code Reviewer and Git Ops agents while a Discord thread shows each step finishing, up to an opened pull request." width="100%">
+  <img src=".github/assets/banner.svg" alt="ARC, Agent Remote Control. Send a message. Get a pull request. A team of coding agents on your machine, with the CLIs you already use: your message travels from your phone through the CEO, Product Owner, Tech Lead, Developer, Code Reviewer and Git Ops agents to an opened pull request." width="100%">
 </p>
+
+<h1 align="center">ARC</h1>
 
 <p align="center">
   Send a message from anywhere and a team of specialized AI coding agents, running on <em>your</em> machine with the CLIs <em>you</em> already use, scopes the request, plans it, writes the code, reviews it and opens the pull request.
