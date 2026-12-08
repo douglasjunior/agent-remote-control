@@ -6,7 +6,7 @@
     "restartNow": "Restart now",
     "restarting": "Restarting…",
     "loading": "Loading settings…",
-    "overrideNote": "A value saved here takes the place of its environment variable; reset it to use the variable or the default again."
+    "overrideNote": "A value saved here takes the place of its environment variable; remove it to use the variable or the default again."
   },
   "nav": {
     "sections": "Settings sections",

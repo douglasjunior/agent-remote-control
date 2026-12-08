@@ -259,6 +259,7 @@ describe('ServerSettingsSection', () => {
 
       expect(within(field('Port')).getByText('51234')).toBeInTheDocument();
       expect(within(field('Port')).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
+      expect(within(field('Port')).queryByText('Applies when the server restarts.')).not.toBeInTheDocument();
     });
   });
 

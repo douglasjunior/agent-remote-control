@@ -64,7 +64,7 @@ export function SettingField({ view, draft, error, disabled, onDraft, onReset }:
         </div>
         {view.key !== USER_LANGUAGE_KEY && <code className="font-mono text-[11px] break-all text-muted-foreground">{view.key}</code>}
         <p id={`${id}-description`} className="text-[13px] leading-snug text-muted-foreground">{text.description}</p>
-        {view.apply === 'restart' && (
+        {view.apply === 'restart' && view.source !== 'app' && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <RotateCw aria-hidden className="size-3" />
             {t('field.appliesOnRestart')}

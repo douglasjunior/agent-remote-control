@@ -6,7 +6,7 @@
     "restartNow": "Reiniciar ahora",
     "restarting": "Reiniciando…",
     "loading": "Cargando ajustes…",
-    "overrideNote": "Un valor guardado aquí sustituye a su variable de entorno; restáuralo para volver a usar la variable o el valor predeterminado."
+    "overrideNote": "Un valor guardado aquí sustituye a su variable de entorno; quítalo para volver a usar la variable o el valor predeterminado."
   },
   "nav": {
     "sections": "Secciones de los ajustes",

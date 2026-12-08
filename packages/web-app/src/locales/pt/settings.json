@@ -6,7 +6,7 @@
     "restartNow": "Reiniciar agora",
     "restarting": "Reiniciando…",
     "loading": "Carregando configurações…",
-    "overrideNote": "Um valor salvo aqui substitui a variável de ambiente correspondente; restaure-o para voltar a usar a variável ou o padrão."
+    "overrideNote": "Um valor salvo aqui substitui a variável de ambiente correspondente; remova-o para voltar a usar a variável ou o padrão."
   },
   "nav": {
     "sections": "Seções das configurações",
