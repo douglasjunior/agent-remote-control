@@ -137,7 +137,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, platform: win32 }
+          # CUDA 12.6 integrates with Visual Studio 2022, which windows-latest no longer carries.
+          - { runner: windows-2022, platform: win32 }
           - { runner: ubuntu-22.04, platform: linux }
     defaults:
       run:
@@ -150,7 +151,9 @@ jobs:
         with:
           cuda: 12.6.3
           method: network
-          sub-packages: ${{ matrix.platform == 'win32' && '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "thrust"]' || '["nvcc", "cudart", "cublas", "cublas-dev"]' }}
+          sub-packages: ${{ matrix.platform == 'win32' && '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "thrust"]' || '["nvcc", "cudart"]' }}
+          # The Linux packages of cuBLAS have no cuda- prefix (libcublas-12-6).
+          non-cuda-sub-packages: ${{ matrix.platform == 'linux' && '["libcublas", "libcublas-dev"]' || '[]' }}
 
       - name: Build the CUDA backend
         run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" x64 cuda build/cuda
@@ -164,9 +167,11 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # A run started from another branch builds the archives only.
   release:
     name: Publish the release
     needs: [build, build-cuda]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:
       contents: write

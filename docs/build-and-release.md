@@ -416,7 +416,9 @@ To bump a version:
    its signature on ffmpeg.org), in `scripts/speech-tools/versions.env`, and raise `SPEECH_TOOLS_VERSION`: the builds stop
    while a pin is empty or does not match, and an existing `speech-tools-<version>` release is never replaced.
 2. Merge into `main`. The workflow runs on a change to that file or to `scripts/speech-tools/`, and can also be started
-   from the Actions tab (`gh workflow run speech-tools.yml`).
+   from the Actions tab (`gh workflow run speech-tools.yml`). Started on another branch
+   (`gh workflow run speech-tools.yml --ref <branch>`), it builds the archives as workflow artifacts and publishes
+   nothing.
 3. Download `speech-tools-manifest.json` from the new release and copy each archive's `url`, `sha256` and `size` into the
    speech downloads constant in `packages/server/src/modules/speech-to-text/constants/`.
 
