@@ -12,11 +12,8 @@ export class StubSpeechSetup implements ISpeechSetupPort {
     return this.current;
   }
 
-  readonly installs: ({ readonly cuda?: boolean } | undefined)[] = [];
-
-  async install(options?: { readonly cuda?: boolean }): Promise<void> {
+  async install(): Promise<void> {
     this.calls.push('install');
-    this.installs.push(options);
   }
 
   cancel(): void {

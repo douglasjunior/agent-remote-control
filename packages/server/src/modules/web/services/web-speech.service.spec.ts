@@ -42,7 +42,7 @@ describe('WebSpeechService', () => {
     expect(status.models.filter(model => model.recommended)).toHaveLength(1);
   });
 
-  it('should report the device, the GPU given up on, the CUDA offer and the platform, and recommend a model for the device', async () => {
+  it('should report the device, the GPU given up on and the platform, and recommend a model for the device', async () => {
     await devices.devices.recordRun(WHISPER_OUTPUT_CUDA);
     expect(service.status()).toMatchObject({ device: { kind: 'cuda', name: 'NVIDIA GeForce RTX 3060' } });
     await devices.devices.markGpuUnusable(WHISPER_OUTPUT_CUDA);
@@ -50,7 +50,6 @@ describe('WebSpeechService', () => {
     expect(service.status()).toMatchObject({
       device: { kind: 'cpu' },
       unusableGpu: 'NVIDIA GeForce RTX 3060',
-      cuda: { state: 'unavailable', bytes: 0 },
       platform: process.platform,
     });
   });
@@ -71,14 +70,7 @@ describe('WebSpeechService', () => {
     await service.install(requester, 'small');
 
     expect(setup.calls).toEqual(['install', 'install']);
-    expect(setup.installs).toEqual([{ cuda: undefined }, { cuda: undefined }]);
     expect(settings.store.saved).toEqual({});
-  });
-
-  it('should ask for the NVIDIA GPU files when the command does', async () => {
-    await service.install(requester, undefined, true);
-
-    expect(setup.installs).toEqual([{ cuda: true }]);
   });
 
   it('should save the model it is asked to install and then install', async () => {

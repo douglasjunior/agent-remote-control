@@ -4,12 +4,7 @@ import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
-import type { ISpeechFilesPort } from '../ports/speech-files.port.js';
-import type { SpeechCatalogService } from '../services/speech-catalog.service.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';
-
-import { speechCatalogOf } from './speech-catalog.fixture.js';
-import { StubSpeechFiles } from './stub-speech-files.js';
 
 
 /** The device records live in `/data/speech/device.json`. */
@@ -19,7 +14,6 @@ export type SpeechDeviceHarness = {
   readonly devices: SpeechDeviceService;
   readonly lockedFiles: InMemoryLockedFilesFake;
   readonly settings: StubRuntimeSettings;
-  readonly files: StubSpeechFiles;
   readonly runner: StubProcessRunner;
 };
 
@@ -32,13 +26,10 @@ export function speechDevicesOf(options: {
   /** Shared with the parts service of a spec that also reads `STT_MODEL`. */
   readonly settings?: StubRuntimeSettings;
   readonly nvidia?: string;
-  readonly catalog?: SpeechCatalogService;
-  readonly files?: ISpeechFilesPort & StubSpeechFiles;
   readonly runner?: IProcessRunnerPort & StubProcessRunner;
 } = {}): SpeechDeviceHarness {
   const lockedFiles = new InMemoryLockedFilesFake();
   const settings = options.settings ?? new StubRuntimeSettings({ STT_DEVICE: options.device ?? 'auto' });
-  const files = options.files ?? new StubSpeechFiles();
   const runner = options.runner ?? new StubProcessRunner();
   if (!options.runner) {
     runner.runResult = async command => (
@@ -52,9 +43,7 @@ export function speechDevicesOf(options: {
     new StubFileSystem(),
     runner,
     settings,
-    files,
     dataDirectoryAt('/data'),
-    options.catalog ?? speechCatalogOf(),
   );
-  return { devices, lockedFiles, settings, files, runner };
+  return { devices, lockedFiles, settings, runner };
 }

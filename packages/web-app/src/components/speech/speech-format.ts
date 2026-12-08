@@ -26,8 +26,6 @@ export function stepLabel(step: SpeechStep, platform: string): string {
       return i18n.t('speech.step.model', ns);
     case 'encoder':
       return i18n.t('speech.step.encoder', ns);
-    case 'cuda':
-      return i18n.t('speech.step.cuda', ns);
   }
 }
 

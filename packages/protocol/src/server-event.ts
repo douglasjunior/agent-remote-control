@@ -16,7 +16,7 @@ import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, preview
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
-import { speechCudaSchema, speechDeviceSchema, speechModelOptionSchema, speechSetupStateSchema } from './speech.js';
+import { speechDeviceSchema, speechModelOptionSchema, speechSetupStateSchema } from './speech.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
 
 
@@ -244,7 +244,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     device: speechDeviceSchema.nullable(),
     /** The name of a GPU that failed and is not used until a driver change; `null` when none did. */
     unusableGpu: z.string().nullable(),
-    cuda: speechCudaSchema,
     /** `process.platform` of the host, for the wording of the steps. */
     platform: z.string(),
   }),

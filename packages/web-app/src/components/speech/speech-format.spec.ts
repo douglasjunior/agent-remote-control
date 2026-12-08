@@ -9,7 +9,6 @@ describe('speech format', () => {
     expect(deviceLabel({ kind: 'metal' })).toBe('the GPU (Metal)');
     expect(deviceLabel({ kind: 'coreml' })).toBe('the Apple Neural Engine (Core ML)');
     expect(deviceLabel({ kind: 'cuda', name: 'RTX' })).toBe('the NVIDIA GPU, RTX');
-    expect(stepLabel('cuda', 'linux')).toBe('Downloading the NVIDIA GPU files');
     expect(stepLabel('tools', 'linux')).toBe('Downloading the speech tools');
   });
 

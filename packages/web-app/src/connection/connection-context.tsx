@@ -45,7 +45,6 @@ export function ConnectionProvider({ connection, children }: {
         models: event.models,
         device: event.device,
         unusableGpu: event.unusableGpu,
-        cuda: event.cuda,
         platform: event.platform,
       });
     }

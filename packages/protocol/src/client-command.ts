@@ -139,11 +139,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('requirements.get'), refresh: z.boolean().optional() }),
   /** Starts the install of a missing requirement; only macOS has one (`xcode-clt`). */
   z.object({ type: z.literal('requirements.install'), name: requirementInstallNameSchema }),
-  /**
-   * Downloads speech recognition, with `model` as the model to use from now on and, with `cuda`, the NVIDIA GPU backend
-   * too; every connection follows it with `speech.status`.
-   */
-  z.object({ type: z.literal('speech.install'), model: z.string().regex(/^[\w.-]+$/).optional(), cuda: z.boolean().optional() }),
+  /** Downloads speech recognition, with `model` as the model to use from now on; every connection follows it with `speech.status`. */
+  z.object({ type: z.literal('speech.install'), model: z.string().regex(/^[\w.-]+$/).optional() }),
   z.object({ type: z.literal('speech.cancel') }),
   /** Deletes what the setup downloaded. */
   z.object({ type: z.literal('speech.remove') }),

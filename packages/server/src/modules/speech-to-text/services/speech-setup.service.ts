@@ -92,12 +92,12 @@ export class SpeechSetupService implements ISpeechSetupPort, OnModuleInit, OnMod
       : { state: 'missing', parts: missing, bytes: missing.reduce((sum, item) => sum + item.bytes, 0) };
   }
 
-  async install(options?: { readonly cuda?: boolean }): Promise<void> {
+  async install(): Promise<void> {
     if (this.settings.get('STT_PROVIDER') === 'none') {
       return;
     }
     this.failure = undefined;
-    const outcome = await this.installation.execute(options);
+    const outcome = await this.installation.execute();
     if (!outcome.ok && !outcome.cancelled) {
       this.failure = { reason: outcome.reason, ...(outcome.code && { code: outcome.code }), ...(outcome.params && { params: outcome.params }), fromWarmUp: outcome.stage === 'warmup' };
     }

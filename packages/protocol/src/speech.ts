@@ -5,9 +5,9 @@ import { codedFieldsShape } from './message-text.js';
 
 /**
  * What speech recognition is made of: the whisper.cpp and ffmpeg executables, the model and, on Apple Silicon, the
- * model's Core ML encoder. `cuda` is the optional NVIDIA GPU backend, installed only when asked for.
+ * model's Core ML encoder.
  */
-export const speechPartSchema = z.enum(['tools', 'model', 'encoder', 'cuda']);
+export const speechPartSchema = z.enum(['tools', 'model', 'encoder']);
 export type SpeechPart = z.infer<typeof speechPartSchema>;
 
 /** A part being installed, or the warm-up transcription that ends the setup. */
@@ -50,10 +50,3 @@ export const speechDeviceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('coreml') }),
 ]);
 export type SpeechDevice = z.infer<typeof speechDeviceSchema>;
-
-/** The NVIDIA GPU backend: `offered` while an NVIDIA GPU is there and the backend is not, with its download size. */
-export const speechCudaSchema = z.object({
-  state: z.enum(['unavailable', 'offered', 'installed']),
-  bytes: z.number().int().nonnegative(),
-});
-export type SpeechCuda = z.infer<typeof speechCudaSchema>;

@@ -1,4 +1,4 @@
-import type { SpeechCuda, SpeechDevice, SpeechSetupState } from '@agent-remote-control/protocol/speech';
+import type { SpeechDevice, SpeechSetupState } from '@agent-remote-control/protocol/speech';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -20,7 +20,7 @@ describe('the Speech section of the settings', () => {
   };
   const speak = (
     setup: SpeechSetupState,
-    host: { device?: SpeechDevice; unusableGpu?: string; cuda?: SpeechCuda; platform?: string } = {},
+    host: { device?: SpeechDevice; unusableGpu?: string; platform?: string } = {},
   ) => act(() => app.connection.emitEvent({
     type: 'speech.status',
     setup,
@@ -28,7 +28,6 @@ describe('the Speech section of the settings', () => {
     models: MODELS,
     device: host.device ?? null,
     unusableGpu: host.unusableGpu ?? null,
-    cuda: host.cuda ?? { state: 'unavailable', bytes: 0 },
     platform: host.platform ?? 'linux',
   }));
 
@@ -98,19 +97,9 @@ describe('the Speech section of the settings', () => {
     expect(screen.getByText('Intel UHD Graphics did not work, so speech recognition runs on the CPU until its driver changes.')).toBeInTheDocument();
   });
 
-  it('should offer the NVIDIA GPU files with their size, and install them', async () => {
-    const user = userEvent.setup();
-    speak({ state: 'ready' }, { device: { kind: 'cpu' }, cuda: { state: 'offered', bytes: 600_000_000 } });
+  it('should name the NVIDIA GPU of a whisper-cli built with CUDA', () => {
+    speak({ state: 'ready' }, { device: { kind: 'cuda', name: 'NVIDIA GeForce RTX 3060' } });
 
-    await user.click(screen.getByRole('button', { name: 'Use the NVIDIA GPU (download about 600 MB)' }));
-
-    expect(app.connection.sent).toContainEqual({ type: 'speech.install', cuda: true });
-  });
-
-  it('should not offer the NVIDIA GPU files once they are installed', () => {
-    speak({ state: 'ready' }, { device: { kind: 'cuda', name: 'NVIDIA GeForce RTX 3060' }, cuda: { state: 'installed', bytes: 0 } });
-
-    expect(screen.queryByRole('button', { name: /Use the NVIDIA GPU/ })).not.toBeInTheDocument();
     expect(screen.getByText('Runs on the NVIDIA GPU, NVIDIA GeForce RTX 3060.')).toBeInTheDocument();
   });
 

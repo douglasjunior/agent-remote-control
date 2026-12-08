@@ -9,7 +9,6 @@ export class StubSpeechFiles implements ISpeechFilesPort {
   readonly renames: { from: string; to: string }[] = [];
   readonly directories: string[] = [];
   readonly written: { path: string; content: Uint8Array }[] = [];
-  readonly moves: { from: string; to: string }[] = [];
   /** Size of a path that holds a part file, for `size`; `1` for any other path that exists. */
   readonly sizes = new Map<string, number>();
   /** Volume by folder; folders not listed share volume `1`. */
@@ -58,10 +57,6 @@ export class StubSpeechFiles implements ISpeechFilesPort {
   async writeFile(path: string, content: Uint8Array): Promise<void> {
     this.written.push({ path, content });
     this.present.add(path);
-  }
-
-  async moveContents(from: string, to: string): Promise<void> {
-    this.moves.push({ from, to });
   }
 
   async sha256(path: string): Promise<string> {

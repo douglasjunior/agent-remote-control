@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it } from '@rstest/core';
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { encoderUrl, modelUrl } from '../constants/speech-downloads.constant.js';
-import { CUDA_ARCHIVE, speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
-import { DEVICE_RECORD_PATH } from '../testing/speech-device.fixture.js';
+import { speechCatalogOf, TOOLS_ARCHIVE } from '../testing/speech-catalog.fixture.js';
 import { type SpeechInstallKit, speechInstallOf } from '../testing/speech-install.fixture.js';
 import { StubSpeechDownloader } from '../testing/stub-speech-downloader.js';
 import { StubSpeechFiles } from '../testing/stub-speech-files.js';
@@ -54,11 +53,10 @@ describe('InstallSpeechToolsUseCase', () => {
       if (command === 'tar' && args[0] === '-xf' && args[3]!.includes('.unpack-')) {
         files.present.add('/data/speech/bin/whisper-cli');
         files.present.add('/data/speech/bin/ffmpeg');
-        files.present.add(`${args[3]}/bin/libggml-cuda.so`);
       }
       return { exitCode: 0, output: '' };
     };
-    serve({ [TOOLS_ARCHIVE.url]: TOOLS_ARCHIVE.sha256, [CUDA_ARCHIVE.url]: CUDA_ARCHIVE.sha256, [modelUrl('small')]: MODEL_SHA, [modelUrl('base')]: MODEL_SHA, [encoderUrl('small')]: ENCODER_SHA });
+    serve({ [TOOLS_ARCHIVE.url]: TOOLS_ARCHIVE.sha256, [modelUrl('small')]: MODEL_SHA, [modelUrl('base')]: MODEL_SHA, [encoderUrl('small')]: ENCODER_SHA });
   });
 
   it('should install the tools and then the model, and end with the warm-up, reporting the progress of the whole setup', async () => {
@@ -90,7 +88,7 @@ describe('InstallSpeechToolsUseCase', () => {
     const reachedDownload = holdDownloads();
 
     const first = install.execute();
-    const second = install.execute({ cuda: true });
+    const second = install.execute();
     await reachedDownload;
     kit.runs.cancel();
 
@@ -188,64 +186,6 @@ describe('InstallSpeechToolsUseCase', () => {
 
     await expect(run).resolves.toEqual({ ok: true });
     expect(downloader.downloads).toHaveLength(2);
-  });
-
-  describe('the NVIDIA GPU backend', () => {
-    const offerCuda = async () => {
-      kit.harness.lockedFiles.contents.set(DEVICE_RECORD_PATH, JSON.stringify({ fingerprint: 'x', device: { kind: 'cpu' }, nvidia: 'NVIDIA GeForce RTX 3060', unusableGpu: null }));
-      await kit.harness.devices.load();
-      files.present.add('/data/speech/bin');
-    };
-
-    it('should install it after the other parts when asked and offered, and run the warm-up', async () => {
-      completeInstall();
-      const install = useCase(speechCatalogOf({ cuda: CUDA_ARCHIVE }));
-      await offerCuda();
-      const unpack = runner.runResult;
-      runner.runResult = async (command, args) => {
-        if (args[0] === '-xf') {
-          files.present.add('/data/speech/bin/libggml-cuda.so');
-        }
-        return unpack(command, args);
-      };
-      const seen: unknown[] = [];
-      kit.runs.onChange(() => seen.push(kit.runs.progress()));
-
-      await expect(install.execute({ cuda: true })).resolves.toEqual({ ok: true });
-
-      expect(downloader.downloads.map(download => download.url)).toEqual([CUDA_ARCHIVE.url]);
-      expect(seen).toContainEqual({ part: 'cuda', progress: 0 });
-      expect(whisperRuns()).toHaveLength(1);
-    });
-
-    it('should not install it when it is not asked for', async () => {
-      completeInstall();
-      const install = useCase(speechCatalogOf({ cuda: CUDA_ARCHIVE }));
-      await offerCuda();
-
-      await expect(install.execute()).resolves.toEqual({ ok: true });
-
-      expect(downloader.downloads).toEqual([]);
-    });
-
-    it('should not install it when it is not offered', async () => {
-      completeInstall();
-      const install = useCase(speechCatalogOf({ cuda: CUDA_ARCHIVE }));
-
-      await expect(install.execute({ cuda: true })).resolves.toEqual({ ok: true });
-
-      expect(downloader.downloads).toEqual([]);
-    });
-
-    it('should not install it where no archive is published', async () => {
-      completeInstall();
-      const install = useCase();
-      await offerCuda();
-
-      await expect(install.execute({ cuda: true })).resolves.toEqual({ ok: true });
-
-      expect(downloader.downloads).toEqual([]);
-    });
   });
 
   it('should fail visibly, with its stage, when speech recognition does not run after the setup', async () => {

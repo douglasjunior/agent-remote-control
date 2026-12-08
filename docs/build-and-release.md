@@ -405,8 +405,9 @@ GitHub secrets are write-only: the workflows read them, `gh` and the web page ne
 ## Speech tools
 
 `speech-tools.yml` builds `whisper-cli` and a minimal LGPL `ffmpeg` and publishes them as the release
-`speech-tools-<version>`, with one archive per platform (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows), the CUDA
-archives (`speech-tools-cuda-<os>-x64`) and `speech-tools-manifest.json`. The versions are pinned in
+`speech-tools-<version>`, with one archive per platform (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows) and
+`speech-tools-manifest.json`. The Windows and Linux archives use the GPU of any vendor through Vulkan, and the Mac ones
+Metal and Core ML on Apple Silicon; every archive falls back to the CPU. The versions are pinned in
 `scripts/speech-tools/versions.env`.
 
 To bump a version:
@@ -416,7 +417,9 @@ To bump a version:
    its signature on ffmpeg.org), in `scripts/speech-tools/versions.env`, and raise `SPEECH_TOOLS_VERSION`: the builds stop
    while a pin is empty or does not match, and an existing `speech-tools-<version>` release is never replaced.
 2. Merge into `main`. The workflow runs on a change to that file or to `scripts/speech-tools/`, and can also be started
-   from the Actions tab (`gh workflow run speech-tools.yml`).
+   from the Actions tab (`gh workflow run speech-tools.yml`). Started on another branch
+   (`gh workflow run speech-tools.yml --ref <branch>`), it builds the archives as workflow artifacts and publishes
+   nothing.
 3. Download `speech-tools-manifest.json` from the new release and copy each archive's `url`, `sha256` and `size` into the
    speech downloads constant in `packages/server/src/modules/speech-to-text/constants/`.
 

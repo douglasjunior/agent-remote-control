@@ -15,20 +15,11 @@ export type SpeechToolsArchive = {
 
 /**
  * The tools archive of each `<os>-<arch>` (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows): `whisper-cli`,
- * `ffmpeg` and the libraries they load, in a `bin/` folder at the root of the archive. A system without an entry has no
+ * `ffmpeg` and the libraries they load, in a `bin/` folder at the root of the archive. whisper.cpp runs on the GPU of any
+ * vendor there (Vulkan on Windows and Linux, Metal and Core ML on Apple Silicon) and on the CPU without one. A system without an entry has no
  * downloadable tools part; `STT_WHISPER_BIN`, `STT_FFMPEG_BIN` or binaries on the `PATH` still make it ready.
  */
 export const SPEECH_TOOLS: Readonly<Record<string, SpeechToolsArchive>> = {};
-
-/**
- * The NVIDIA GPU backend of each `<os>-x64` (`speech-tools-cuda-<os>-x64.tar.gz`, `.zip` on Windows): the ggml CUDA
- * library and the CUDA runtime, in a `bin/` folder whose files are unpacked beside the ones of {@link SPEECH_TOOLS}.
- * Empty until the release publishes them; the checksum rule of {@link SPEECH_TOOLS} applies.
- */
-export const SPEECH_CUDA_TOOLS: Readonly<Record<string, SpeechToolsArchive>> = {};
-
-/** The file that tells the CUDA backend is installed in `bin/`, by `process.platform`. */
-export const CUDA_BACKEND_FILES: Readonly<Record<string, string>> = { win32: 'ggml-cuda.dll', linux: 'libggml-cuda.so' };
 
 /** Memory a GPU needs to run `large-v3-turbo` comfortably. */
 export const GPU_MODEL_MEMORY_MB = 4096;
@@ -90,8 +81,9 @@ export const encoderUrl = (name: string): string => `${MODELS_BASE_URL}/ggml-${n
 export const platformKey = (platform: string, arch: string): string => `${platform}-${arch}`;
 
 /**
- * `large-v3-turbo` on Apple Silicon, whose Neural Engine and GPU run it fast, and on a Vulkan or CUDA GPU with at least
- * {@link GPU_MODEL_MEMORY_MB}; `small` elsewhere, which keeps a CPU responsive.
+ * `large-v3-turbo` on Apple Silicon, whose Neural Engine and GPU run it fast, and on a Vulkan GPU, or the CUDA GPU of a
+ * `whisper-cli` the user provides, with at least {@link GPU_MODEL_MEMORY_MB}; `small` elsewhere, which keeps a CPU
+ * responsive.
  */
 export function recommendedModel(key: string, device: SpeechDevice | null): string {
   const gpu = device?.kind === 'vulkan' || device?.kind === 'cuda';

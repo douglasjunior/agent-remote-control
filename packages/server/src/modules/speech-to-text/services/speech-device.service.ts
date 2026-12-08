@@ -1,4 +1,4 @@
-import { type SpeechCuda, type SpeechDevice, speechDeviceSchema } from '@agent-remote-control/protocol/speech';
+import { type SpeechDevice, speechDeviceSchema } from '@agent-remote-control/protocol/speech';
 import { Inject, Injectable } from '@nestjs/common';
 import { release } from 'node:os';
 
@@ -7,9 +7,6 @@ import { DataDirectoryService } from '../../paths/services/data-directory.servic
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { ILockedFilesPort, type LockedFile } from '../../storage/ports/locked-files.port.js';
-import { ISpeechFilesPort } from '../ports/speech-files.port.js';
-
-import { SpeechCatalogService } from './speech-catalog.service.js';
 
 
 type DeviceRecord = {
@@ -17,7 +14,6 @@ type DeviceRecord = {
   readonly fingerprint: string;
   /** The device of the last warm-up; `null` until one has run. */
   readonly device: SpeechDevice | null;
-  readonly nvidia: string | null;
   /** The GPU that failed; it is not used until the fingerprint changes. */
   readonly unusableGpu: string | null;
 };
@@ -30,7 +26,7 @@ type NvidiaProbe = { readonly gpus: readonly [NvidiaGpu, ...NvidiaGpu[]]; readon
 /** `nvidia-smi` answers at once; a driver that hangs must not hold the setup. */
 const NVIDIA_SMI_TIMEOUT_MS = 10_000;
 
-const EMPTY_RECORD: DeviceRecord = { fingerprint: '', device: null, nvidia: null, unusableGpu: null };
+const EMPTY_RECORD: DeviceRecord = { fingerprint: '', device: null, unusableGpu: null };
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
@@ -43,16 +39,14 @@ function parseRecord(content: unknown): DeviceRecord {
   return {
     fingerprint: textOrNull(record['fingerprint']) ?? '',
     device: device.success ? device.data : null,
-    nvidia: textOrNull(record['nvidia']),
     unusableGpu: textOrNull(record['unusableGpu']),
   };
 }
 
 /**
- * The device whisper.cpp runs on, read from the output of the warm-up transcription, and the GPU records that follow:
- * the NVIDIA GPU that makes the CUDA backend worth offering and the GPU that failed, kept in `DATA_DIR/speech` until the
- * driver changes. The driver is identified by what `nvidia-smi` reports and by the operating system release, so a driver
- * of another vendor is noticed only through an operating system update.
+ * The device whisper.cpp runs on, read from the output of the warm-up transcription, and the GPU that failed, kept in
+ * `DATA_DIR/speech` until the driver changes. The driver is identified by what `nvidia-smi` reports and by the operating
+ * system release, so a driver of another vendor is noticed only through an operating system update.
  */
 @Injectable()
 export class SpeechDeviceService {
@@ -65,9 +59,7 @@ export class SpeechDeviceService {
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort) private readonly processRunner: IProcessRunnerPort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
-    @Inject(ISpeechFilesPort) private readonly files: ISpeechFilesPort,
     private readonly dataDirectory: DataDirectoryService,
-    private readonly catalog: SpeechCatalogService,
   ) {}
 
   /** Reads the records saved by an earlier run. */
@@ -83,19 +75,6 @@ export class SpeechDeviceService {
   /** The GPU that failed and is not used until the driver changes. */
   unusableGpu(): string | null {
     return this.record.unusableGpu;
-  }
-
-  /** Whether the CUDA backend is installed, can be offered or has no place on this system. */
-  cuda(): SpeechCuda {
-    const archive = this.catalog.cudaArchive();
-    const backend = this.catalog.cudaBackendFile();
-    const bin = this.fileSystem.joinPath(this.dataDirectory.resolve(), 'speech', 'bin');
-    if (backend !== undefined && this.files.exists(this.fileSystem.joinPath(bin, backend))) {
-      return { state: 'installed', bytes: 0 };
-    }
-    return archive !== undefined && this.record.nvidia !== null && this.files.exists(bin)
-      ? { state: 'offered', bytes: archive.size }
-      : { state: 'unavailable', bytes: 0 };
   }
 
   /** Whether `whisper-cli` is told to stay off the GPU: the setting says so, or the GPU failed and the setting is `auto`. */
@@ -124,14 +103,8 @@ export class SpeechDeviceService {
 
   /** Reads the device from the output of a warm-up that ran and keeps it. */
   async recordRun(output: string): Promise<SpeechDevice> {
-    const nvidia = this.probe;
-    const names = this.gpuNames(output);
-    const device = this.deviceOf(output, names, nvidia);
-    await this.save({
-      ...this.record,
-      device,
-      nvidia: nvidia?.gpus[0].name ?? names.cuda.concat(names.vulkan).find(name => /nvidia/i.test(name)) ?? null,
-    });
+    const device = this.deviceOf(output, this.gpuNames(output), this.probe);
+    await this.save({ ...this.record, device });
     return device;
   }
 
@@ -149,7 +122,7 @@ export class SpeechDeviceService {
     this.notify();
   }
 
-  /** Called when the device, the unusable GPU or the CUDA offer may have changed. */
+  /** Called when the device or the unusable GPU may have changed. */
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

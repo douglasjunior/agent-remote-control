@@ -25,7 +25,7 @@ describe('WarmUpSpeechUseCase', () => {
 
   const warmUp = () => {
     const parts = new SpeechPartsService(files, new StubFileSystem(), settings, dataDirectoryAt('/data'), speechCatalogOf());
-    harness = speechDevicesOf({ files, runner, settings });
+    harness = speechDevicesOf({ runner, settings });
     return new WarmUpSpeechUseCase(parts, harness.devices, settings, files, new StubFileSystem(), runner);
   };
 

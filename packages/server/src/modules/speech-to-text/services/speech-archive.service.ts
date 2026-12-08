@@ -19,7 +19,7 @@ const isUnsafeEntry = (entry: string): boolean =>
   /^([\\/]|[A-Za-z]:)/.test(entry) || entry.split(/[\\/]/).includes('..');
 
 /**
- * Downloads the tools and CUDA archives to `DATA_DIR/speech/downloads`, and unpacks and swaps in any archive of the
+ * Downloads the tools archive to `DATA_DIR/speech/downloads`, and unpacks and swaps in any archive of the
  * setup. What an archive holds is unpacked into a temporary folder and only then moved into place, so a half-done
  * setup is never used.
  */
@@ -37,12 +37,12 @@ export class SpeechArchiveService {
     private readonly environment: ServerEnvironmentService,
   ) {}
 
-  /** The `.part` file a tools or CUDA archive downloads to. */
+  /** The `.part` file a tools archive downloads to. */
   downloadPath(archive: SpeechToolsArchive): string {
     return this.fileSystem.joinPath(this.downloadsDirectory(), `${archive.url.split('/').pop()}.part`);
   }
 
-  /** Downloads a tools or CUDA archive to its `.part` file and verifies it. */
+  /** Downloads a tools archive to its `.part` file and verifies it. */
   async download(archive: SpeechToolsArchive, signal: AbortSignal, onFraction: (fraction: number) => void): Promise<void> {
     await this.files.ensureDirectory(this.downloadsDirectory());
     await this.downloads.fetchVerified(archive.url, archive.sha256, this.downloadPath(archive), signal, onFraction);

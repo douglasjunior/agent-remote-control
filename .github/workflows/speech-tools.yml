@@ -80,7 +80,7 @@ jobs:
             mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
 
       - name: Build whisper-cli
-        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" "${{ matrix.arch }}" default build/whisper
+        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" "${{ matrix.arch }}" build/whisper
 
       - name: Build ffmpeg
         if: matrix.platform != 'win32'
@@ -130,43 +130,11 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  build-cuda:
-    name: Build CUDA ${{ matrix.platform }}-x64
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: windows-latest, platform: win32 }
-          - { runner: ubuntu-22.04, platform: linux }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install the CUDA toolkit
-        uses: Jimver/cuda-toolkit@v0.2.36
-        with:
-          cuda: 12.6.3
-          method: network
-          sub-packages: ${{ matrix.platform == 'win32' && '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "thrust"]' || '["nvcc", "cudart", "cublas", "cublas-dev"]' }}
-
-      - name: Build the CUDA backend
-        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" x64 cuda build/cuda
-
-      - name: Package
-        run: scripts/speech-tools/package.sh "speech-tools-cuda-${{ matrix.platform }}-x64" "${{ matrix.platform }}" dist build/cuda
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: speech-tools-cuda-${{ matrix.platform }}-x64
-          path: dist/*
-          if-no-files-found: error
-
+  # A run started from another branch builds the archives only.
   release:
     name: Publish the release
-    needs: [build, build-cuda]
+    needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -191,7 +159,9 @@ jobs:
             echo "::notice::speech-tools-$SPEECH_TOOLS_VERSION exists already; raise SPEECH_TOOLS_VERSION to publish a new build"
             exit 0
           fi
+          # Never the latest release: the app's updates and the README's download links follow that one.
           gh release create "speech-tools-$SPEECH_TOOLS_VERSION" dist/* \
+            --latest=false \
             --target "$GITHUB_SHA" \
             --title "Speech tools $SPEECH_TOOLS_VERSION" \
             --notes "whisper.cpp $WHISPER_CPP_TAG and FFmpeg $FFMPEG_VERSION (LGPL), built by speech-tools.yml."

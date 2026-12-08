@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Builds whisper-cli and its ggml backends from the pinned whisper.cpp tag.
-# Usage: build-whisper.sh <platform> <arch> <variant> <output-dir>
+# Usage: build-whisper.sh <platform> <arch> <output-dir>
 #   platform: darwin | linux | win32
 #   arch:     arm64 | x64
-#   variant:  default | cuda
 # The output directory receives the files that belong in bin/ of the archive.
 set -euo pipefail
 
 platform="$1"
 arch="$2"
-variant="$3"
-out="$4"
+out="$3"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=versions.env
@@ -31,21 +29,20 @@ flags=(-DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAM
 # The libraries and the ggml backends land beside whisper-cli, which the copy below takes as one folder.
 flags+=("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$work/build/bin" "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$work/build/bin")
 
-case "$platform-$arch-$variant" in
-  darwin-arm64-default)
+case "$platform-$arch" in
+  darwin-arm64)
     flags+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DWHISPER_COREML=ON -DWHISPER_COREML_ALLOW_FALLBACK=ON -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=arm64)
     ;;
-  darwin-x64-default)
+  darwin-x64)
     flags+=(-DGGML_METAL=OFF -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=Apple -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64)
     ;;
-  linux-x64-default | win32-x64-default)
+  # Vulkan runs on the GPU of any vendor; without one, or without its driver, the backend does not load and the CPU
+  # variant that suits the processor runs.
+  linux-x64 | win32-x64)
     flags+=(-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DGGML_VULKAN=ON)
     ;;
-  linux-x64-cuda | win32-x64-cuda)
-    flags+=(-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DGGML_CUDA=ON)
-    ;;
   *)
-    echo "Unsupported target: $platform-$arch-$variant" >&2
+    echo "Unsupported target: $platform-$arch" >&2
     exit 1
     ;;
 esac
@@ -64,19 +61,21 @@ cmake --build "$work/build" --config Release -j "$(nproc 2>/dev/null || sysctl -
 bindir="$work/build/bin"
 [ -d "$bindir/Release" ] && bindir="$bindir/Release"
 
-if [ "$variant" = "cuda" ]; then
-  # The CUDA archive carries the backend and the CUDA runtime, to unpack beside the default archive's files.
-  find "$bindir" -maxdepth 1 \( -name 'ggml-cuda*' -o -name 'libggml-cuda*' \) -exec cp -P {} "$out/" \;
-  cuda_root="${CUDA_PATH:-/usr/local/cuda}"
-  if [ "$platform" = "win32" ]; then
-    find "$cuda_root/bin" -maxdepth 2 \( -name 'cudart64_*.dll' -o -name 'cublas64_*.dll' -o -name 'cublasLt64_*.dll' \) -exec cp {} "$out/" \;
-  else
-    find "$cuda_root/lib64" -maxdepth 1 \( -name 'libcudart.so*' -o -name 'libcublas.so*' -o -name 'libcublasLt.so*' \) -exec cp -P {} "$out/" \;
+find "$bindir" -maxdepth 1 \( -name 'whisper-cli' -o -name 'whisper-cli.exe' \) -exec cp -P {} "$out/" \;
+# The shared libraries land beside their targets (src/, ggml/src/) or in bin/, depending on the platform.
+find "$work/build" -not -path '*/CMakeFiles/*' \( -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -exec cp -P {} "$out/" \;
+
+# A backend that failed to build would only show as a slower CPU run on the user's machine, so it fails the build here.
+case "$platform" in
+  win32) required=('whisper-cli.exe' 'ggml-vulkan.dll') ;;
+  linux) required=('whisper-cli' 'libggml-vulkan.so') ;;
+  *) required=('whisper-cli') ;;
+esac
+for file in "${required[@]}"; do
+  if [ ! -e "$out/$file" ]; then
+    echo "The build lacks $file" >&2
+    exit 1
   fi
-else
-  find "$bindir" -maxdepth 1 \( -name 'whisper-cli' -o -name 'whisper-cli.exe' \) -exec cp -P {} "$out/" \;
-  # The shared libraries land beside their targets (src/, ggml/src/) or in bin/, depending on the platform.
-  find "$work/build" -not -path '*/CMakeFiles/*' \( -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -exec cp -P {} "$out/" \;
-fi
+done
 
 rm -rf "$work"

@@ -223,7 +223,6 @@
     "downloadInsecure": "El servidor de descarga apuntó a una dirección que no es segura, así que no se descargó nada.",
     "noDiskSpace": "No hay suficiente espacio libre en disco: se necesitan unos {{megabytes}} MB.",
     "toolsIncomplete": "Las herramientas de voz descargadas estaban incompletas. Inténtalo de nuevo.",
-    "gpuFilesIncomplete": "Los archivos de la GPU NVIDIA descargados estaban incompletos. Inténtalo de nuevo.",
     "checksumMismatch": "Un archivo descargado no coincidía con lo esperado, así que se descartó. Inténtalo de nuevo.",
     "unpackFailed": "No se pudieron descomprimir los archivos descargados.",
     "archiveEscapes": "Un paquete descargado contenía archivos fuera de su propia carpeta, así que se descartó.",

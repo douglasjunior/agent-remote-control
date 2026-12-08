@@ -16,7 +16,6 @@ export const SPEECH_TEXTS: Readonly<Record<keyof typeof SPEECH_MESSAGES, (params
   'speech.downloadInsecure': params => i18n.t('speech.downloadInsecure', { ...params, ns: 'messages' }),
   'speech.noDiskSpace': params => i18n.t('speech.noDiskSpace', { ...params, ns: 'messages' }),
   'speech.toolsIncomplete': params => i18n.t('speech.toolsIncomplete', { ...params, ns: 'messages' }),
-  'speech.gpuFilesIncomplete': params => i18n.t('speech.gpuFilesIncomplete', { ...params, ns: 'messages' }),
   'speech.checksumMismatch': params => i18n.t('speech.checksumMismatch', { ...params, ns: 'messages' }),
   'speech.unpackFailed': params => i18n.t('speech.unpackFailed', { ...params, ns: 'messages' }),
   'speech.archiveEscapes': params => i18n.t('speech.archiveEscapes', { ...params, ns: 'messages' }),

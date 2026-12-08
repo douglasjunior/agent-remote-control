@@ -56,21 +56,10 @@ describe('NodeSpeechFilesAdapter', () => {
     await expect(adapter.sha256(join(root, 'file.bin'), AbortSignal.abort())).rejects.toThrow();
   });
 
-  it('should write a file, identify the volume of a path and move the contents of a folder over existing entries', async () => {
+  it('should write a file and identify the volume of a path', async () => {
     await adapter.writeFile(join(root, 'sample.bin'), new Uint8Array([1, 2, 3]));
     expect(readFileSync(join(root, 'sample.bin'))).toEqual(Buffer.from([1, 2, 3]));
     await expect(adapter.volumeOf(root)).resolves.toMatch(/^\d+$/);
-
-    await adapter.ensureDirectory(join(root, 'from'));
-    await adapter.ensureDirectory(join(root, 'to'));
-    writeFileSync(join(root, 'from', 'new.txt'), 'new');
-    writeFileSync(join(root, 'from', 'same.txt'), 'fresh');
-    writeFileSync(join(root, 'to', 'same.txt'), 'stale');
-    await adapter.moveContents(join(root, 'from'), join(root, 'to'));
-
-    expect(readFileSync(join(root, 'to', 'same.txt'), 'utf8')).toBe('fresh');
-    expect(readFileSync(join(root, 'to', 'new.txt'), 'utf8')).toBe('new');
-    expect(adapter.exists(join(root, 'from', 'new.txt'))).toBe(false);
   });
 
   it('should report the free space of the disk that holds a folder', async () => {

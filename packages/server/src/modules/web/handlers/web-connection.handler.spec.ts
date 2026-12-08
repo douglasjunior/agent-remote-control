@@ -78,7 +78,6 @@ const SPEECH_STATUS = {
   models: expect.arrayContaining([{ name: 'small', bytes: expect.any(Number), recommended: expect.any(Boolean) }]),
   device: null,
   unusableGpu: null,
-  cuda: { state: 'unavailable', bytes: 0 },
   platform: process.platform,
 };
 const UPLOAD_LIMITS = { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 };
@@ -446,13 +445,11 @@ describe('WebConnectionHandler', () => {
       const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
       connection.receive({ type: 'speech.install' });
-      connection.receive({ type: 'speech.install', cuda: true });
       connection.receive({ type: 'speech.cancel' });
       connection.receive({ type: 'speech.remove' });
       await settle();
 
-      expect(speechSetup.calls).toEqual(['install', 'install', 'cancel', 'remove']);
-      expect(speechSetup.installs).toEqual([{ cuda: undefined }, { cuda: true }]);
+      expect(speechSetup.calls).toEqual(['install', 'cancel', 'remove']);
       expect(log).toHaveBeenCalledWith('[Command] speech.install');
       log.mockRestore();
     });

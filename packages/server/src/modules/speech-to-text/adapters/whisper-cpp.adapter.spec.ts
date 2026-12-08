@@ -48,7 +48,7 @@ describe('WhisperCppAdapter', () => {
       },
     } as unknown as IProcessRunnerPort;
     const parts = new SpeechPartsService(speechFiles, fileSystem, settings, dataDirectoryAt('/data'), speechCatalogOf());
-    harness = speechDevicesOf({ settings, files: speechFiles });
+    harness = speechDevicesOf({ settings });
     adapter = new WhisperCppAdapter(runner, fileSystem, parts, setup, settings, harness.devices);
   });
 

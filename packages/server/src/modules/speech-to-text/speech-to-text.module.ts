@@ -16,7 +16,6 @@ import { ISpeechSetupPort } from './ports/speech-setup.port.js';
 import { ISpeechToTextPort } from './ports/speech-to-text.port.js';
 import { SpeechArchiveService } from './services/speech-archive.service.js';
 import { SpeechCatalogService } from './services/speech-catalog.service.js';
-import { SpeechCudaInstallService } from './services/speech-cuda-install.service.js';
 import { SpeechDeviceService } from './services/speech-device.service.js';
 import { SpeechDiskSpaceService } from './services/speech-disk-space.service.js';
 import { SpeechDownloadService } from './services/speech-download.service.js';
@@ -60,7 +59,6 @@ export function selectSpeechToTextProvider(providers: Readonly<Record<string, IS
     SpeechToolsInstallService,
     SpeechModelInstallService,
     SpeechEncoderInstallService,
-    SpeechCudaInstallService,
     WarmUpSpeechUseCase,
     InstallSpeechToolsUseCase,
     RemoveSpeechToolsUseCase,

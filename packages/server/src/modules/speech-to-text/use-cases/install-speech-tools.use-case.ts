@@ -5,8 +5,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { SpeechDownload, SpeechInstallOutcome, SpeechInstallReport, SpeechPartInstaller } from '../models/speech-install.model.js';
 import { SpeechSetupError } from '../models/speech-setup.error.js';
 import { SpeechWarmUpError } from '../models/speech-warm-up.error.js';
-import { SpeechCatalogService } from '../services/speech-catalog.service.js';
-import { SpeechCudaInstallService } from '../services/speech-cuda-install.service.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';
 import { SpeechDiskSpaceService } from '../services/speech-disk-space.service.js';
 import { SpeechEncoderInstallService } from '../services/speech-encoder-install.service.js';
@@ -17,11 +15,6 @@ import { SpeechToolsInstallService } from '../services/speech-tools-install.serv
 
 import { WarmUpSpeechUseCase } from './warm-up-speech.use-case.js';
 
-
-export type SpeechInstallOptions = {
-  /** Also installs the NVIDIA GPU backend, when it is offered. */
-  readonly cuda?: boolean;
-};
 
 /**
  * Downloads what speech recognition lacks, part by part, and ends with a warm-up transcription. Every file goes to a
@@ -34,7 +27,6 @@ export class InstallSpeechToolsUseCase {
 
   constructor(
     private readonly parts: SpeechPartsService,
-    private readonly catalog: SpeechCatalogService,
     private readonly devices: SpeechDeviceService,
     private readonly runs: SpeechInstallRunService,
     private readonly diskSpace: SpeechDiskSpaceService,
@@ -42,28 +34,25 @@ export class InstallSpeechToolsUseCase {
     tools: SpeechToolsInstallService,
     model: SpeechModelInstallService,
     encoder: SpeechEncoderInstallService,
-    cuda: SpeechCudaInstallService,
   ) {
-    this.installers = { tools, model, encoder, cuda };
+    this.installers = { tools, model, encoder };
   }
 
-  /** Never rejects; a call while a run is going gets that run's outcome, whatever options it brings. */
-  execute(options: SpeechInstallOptions = {}): Promise<SpeechInstallOutcome> {
-    return this.runs.start((signal, report) => this.attempt(signal, options.cuda === true, report));
+  /** Never rejects; a call while a run is going gets that run's outcome. */
+  execute(): Promise<SpeechInstallOutcome> {
+    return this.runs.start((signal, report) => this.attempt(signal, report));
   }
 
   /** Runs again when `STT_MODEL` changed meanwhile, so the run ends with the model the settings name now. */
-  private async attempt(signal: AbortSignal, cuda: boolean, report: SpeechInstallReport): Promise<SpeechInstallOutcome> {
+  private async attempt(signal: AbortSignal, report: SpeechInstallReport): Promise<SpeechInstallOutcome> {
     try {
       let model: string;
-      let withCuda = cuda;
       do {
         model = this.parts.modelName();
-        const outcome = await this.pass(model, withCuda, signal, report);
+        const outcome = await this.pass(model, signal, report);
         if (!outcome.ok) {
           return outcome;
         }
-        withCuda = false;
       } while (this.parts.modelName() !== model);
       return { ok: true };
     } catch (error) {
@@ -81,13 +70,9 @@ export class InstallSpeechToolsUseCase {
     }
   }
 
-  private async pass(model: string, cuda: boolean, signal: AbortSignal, report: SpeechInstallReport): Promise<SpeechInstallOutcome> {
+  private async pass(model: string, signal: AbortSignal, report: SpeechInstallReport): Promise<SpeechInstallOutcome> {
     const missing = this.parts.missing(model);
     const downloads = missing.filter(item => item.available).map(item => this.downloadOf(item.part, item.bytes, model));
-    const cudaArchive = this.catalog.cudaArchive();
-    if (cuda && cudaArchive !== undefined && this.devices.cuda().state === 'offered') {
-      downloads.push(this.downloadOf('cuda', cudaArchive.size, model));
-    }
     if (downloads.length === 0 && missing.length > 0) {
       return { ok: false, cancelled: false, ...reasonOf('speech.notOffered') };
     }
