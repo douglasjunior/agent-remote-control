@@ -10,11 +10,14 @@ const port = serverPort({ env: process.env, readFile: path => readFileSync(path,
 const healthUrl = `http://localhost:${port}/health`;
 const children = new Set();
 let shuttingDown = false;
+// The children print to pipes this script reads, so they color their output only when told that it reaches a terminal.
+const env = process.stdout.isTTY && !process.env.NO_COLOR ? { ...process.env, FORCE_COLOR: '1' } : process.env;
 
 function start(name, args, { longRunning = true } = {}) {
   const pnpm = pnpmInvocation(args);
   const child = spawn(pnpm.command, pnpm.args, {
     stdio: ['inherit', 'pipe', 'pipe'],
+    env,
     detached: process.platform !== 'win32',
     shell: pnpm.shell,
   });

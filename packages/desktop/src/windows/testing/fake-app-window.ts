@@ -11,6 +11,7 @@ export class FakeAppWindow implements IAppWindow {
   currentUrl = '';
   readonly contentsId = 11;
   readonly contents: IGuardedContents & { preventedNavigations: string[]; navigate(url: string): void };
+  private closeListener: () => void = () => undefined;
   private closedListener: () => void = () => undefined;
   titles: string[] = [];
   represented: string[] = [];
@@ -84,11 +85,16 @@ export class FakeAppWindow implements IAppWindow {
     return this.minimized;
   }
 
+  onClose(listener: () => void) {
+    this.closeListener = listener;
+  }
+
   onClosed(listener: () => void) {
     this.closedListener = listener;
   }
 
   close() {
+    this.closeListener();
     this.closedListener();
   }
 

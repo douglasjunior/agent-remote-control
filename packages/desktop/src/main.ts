@@ -30,7 +30,7 @@ import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
 import { Translator } from './i18n/translator.js';
-import { LoginItem } from './login-item.js';
+import { LoginItem, openedAtLogin } from './login-item.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
 import { Notifications } from './notifications.js';
@@ -171,6 +171,7 @@ function start() {
     home: homedir(),
     platform,
     onClosed: () => trayNotice.windowClosed(),
+    onLoadFailed: error => log(`The window's page failed to load: ${error instanceof Error ? error.message : String(error)}`),
   });
   const bridge = new DesktopBridge({
     origins: rendererOrigins,
@@ -195,7 +196,7 @@ function start() {
     platform,
     isPackaged: app.isPackaged,
     windowsStore: process.windowsStore,
-    setSystemLoginItem: enabled => app.setLoginItemSettings({ openAtLogin: enabled }),
+    setSystemLoginItem: (enabled, args) => app.setLoginItemSettings({ openAtLogin: enabled, args }),
     autostartFolder: join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'autostart'),
     files: new NodeAutostartFiles(),
     executable: process.env.APPIMAGE ?? process.execPath,
@@ -217,7 +218,7 @@ function start() {
     startup,
     mainWindow,
     bridge,
-    dialogs: createDialogs(),
+    dialogs: createDialogs(mainWindow),
     notifications: new Notifications({
       isSupported: () => Notification.isSupported(),
       create: (title, body) => {
@@ -238,6 +239,7 @@ function start() {
     logsDir,
     log,
     reportFatal: error => reporter.report(error),
+    openedAtLogin: () => openedAtLogin(platform, process.argv, () => app.getLoginItemSettings().wasOpenedAtLogin),
   });
 
   const senderOf = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => ({ pageUrl: event.senderFrame?.url ?? '', contentsId: event.sender.id });
@@ -273,13 +275,14 @@ function start() {
         deadline: ms => AbortSignal.timeout(ms),
         openExternal: url => shell.openExternal(url),
       },
+      log,
     }),
     timers,
     log,
     runningTurns: () => supervisor.runningTurns,
     confirmRestart: async (version, runningTurns) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({
+      const { response } = await showMessageBox(mainWindow, {
         type: 'question',
         message: t('dialogs.restartToUpdate', { version }),
         detail: t('dialogs.restartToUpdateDetail', { count: runningTurns }),
@@ -380,10 +383,14 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
   }, { startAtLogin, startAtLoginAvailable }, translator.t);
 }
 
-function createMainBrowserWindow(): IAppWindow {
+/** The main window with its Electron window, which the dialogs take as their parent. */
+type BrowserAppWindow = IAppWindow & { readonly browserWindow: BrowserWindow };
+
+function createMainBrowserWindow(): BrowserAppWindow {
   const options = mainWindowOptions(join(import.meta.dirname, 'windows', 'main', 'preload.cjs'), nativeTheme.shouldUseDarkColors);
   const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
   return {
+    browserWindow: window,
     contents: window.webContents,
     contentsId: window.webContents.id,
     setTitle: title => window.setTitle(title),
@@ -396,27 +403,37 @@ function createMainBrowserWindow(): IAppWindow {
     isFocused: () => window.isFocused(),
     url: () => window.webContents.getURL(),
     send: (channel, payload) => window.webContents.send(channel, payload),
+    onClose: listener => window.on('close', listener),
     onClosed: listener => window.on('closed', listener),
   };
 }
 
-function createDialogs(): IDesktopDialogs {
+// Every dialog opens over the main window and modal to it; the window comes in front first, so the dialog is seen.
+function showMessageBox(mainWindow: MainWindow<BrowserAppWindow>, options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
+  return dialog.showMessageBox(mainWindow.dialogOwner().browserWindow, options);
+}
+
+function showOpenDialog(mainWindow: MainWindow<BrowserAppWindow>, options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
+  return dialog.showOpenDialog(mainWindow.dialogOwner().browserWindow, options);
+}
+
+function createDialogs(mainWindow: MainWindow<BrowserAppWindow>): IDesktopDialogs {
   return {
     pickDirectory: async (defaultPath) => {
-      const { canceled, filePaths } = await dialog.showOpenDialog({ defaultPath, properties: ['openDirectory', 'createDirectory'] });
+      const { canceled, filePaths } = await showOpenDialog(mainWindow, { defaultPath, properties: ['openDirectory', 'createDirectory'] });
       return canceled ? undefined : filePaths[0];
     },
     confirmWarning: async (warning) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({ type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
+      const { response } = await showMessageBox(mainWindow, { type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
       return response === 0;
     },
     showProblem: async (problem) => {
-      await dialog.showMessageBox({ type: 'error', message: folderProblemText(problem, translator.t) });
+      await showMessageBox(mainWindow, { type: 'error', message: folderProblemText(problem, translator.t) });
     },
     announceFolderChange: async (oldFolder) => {
       const { t } = translator;
-      const { response } = await dialog.showMessageBox({
+      const { response } = await showMessageBox(mainWindow, {
         type: 'info',
         message: t('dialogs.folderChanged'),
         detail: t('dialogs.folderChangedDetail', { folder: oldFolder }),

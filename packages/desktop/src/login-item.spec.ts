@@ -1,4 +1,4 @@
-import { IAutostartFiles, LoginItem, LoginItemDependencies } from './login-item.js';
+import { IAutostartFiles, LoginItem, LoginItemDependencies, openedAtLogin } from './login-item.js';
 
 
 class MemoryFiles implements IAutostartFiles {
@@ -16,12 +16,12 @@ class MemoryFiles implements IAutostartFiles {
 
 function create(overrides: Partial<LoginItemDependencies> = {}) {
   const files = new MemoryFiles();
-  const system: boolean[] = [];
+  const system: unknown[] = [];
   const logged: string[] = [];
   const item = new LoginItem({
     platform: 'darwin',
     isPackaged: true,
-    setSystemLoginItem: enabled => system.push(enabled),
+    setSystemLoginItem: (enabled, args) => system.push({ enabled, args }),
     autostartFolder: '/home/ana/.config/autostart',
     files,
     executable: '/home/ana/Apps/ARC-x64.AppImage',
@@ -65,7 +65,7 @@ describe('LoginItem', () => {
     item.apply(true);
     item.apply(false);
 
-    expect(system).toEqual([true, false]);
+    expect(system).toEqual([{ enabled: true, args: ['--opened-at-login'] }, { enabled: false, args: ['--opened-at-login'] }]);
     expect(files.written.size).toBe(0);
   });
 
@@ -80,7 +80,7 @@ describe('LoginItem', () => {
       'Type=Application',
       'Name=ARC',
       'Comment=Agent Remote Control',
-      'Exec="/home/ana/Apps/ARC-x64.AppImage"',
+      'Exec="/home/ana/Apps/ARC-x64.AppImage" --opened-at-login',
       'Terminal=false',
       'X-GNOME-Autostart-enabled=true',
       '',
@@ -112,5 +112,17 @@ describe('LoginItem', () => {
 
     expect(item.available).toBe(false);
     expect(system).toEqual([]);
+  });
+});
+
+describe('openedAtLogin', () => {
+  it.each(['win32', 'linux'] as const)('should tell a start at sign-in by its argument on %s', (platform) => {
+    expect(openedAtLogin(platform, ['ARC.exe', '--opened-at-login'], () => false)).toBe(true);
+    expect(openedAtLogin(platform, ['ARC.exe'], () => true)).toBe(false);
+  });
+
+  it('should ask the system on macOS, whose login items start with no arguments', () => {
+    expect(openedAtLogin('darwin', ['ARC'], () => true)).toBe(true);
+    expect(openedAtLogin('darwin', ['ARC', '--opened-at-login'], () => false)).toBe(false);
   });
 });

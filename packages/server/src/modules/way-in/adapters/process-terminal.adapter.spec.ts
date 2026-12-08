@@ -19,11 +19,11 @@ describe('ProcessTerminalAdapter', () => {
   });
 
   it.each([
-    ['a TTY without NO_COLOR', true, '', true],
-    ['a TTY with NO_COLOR', true, '1', false],
-    ['no TTY', false, '', false],
-  ])('should report colors for %s', (_name, isTTY, noColor, expected) => {
-    rs.stubEnv('NO_COLOR', noColor);
+    ['a TTY', true, true],
+    ['no TTY', false, false],
+  ])('should report the console colors for %s', (_name, isTTY, expected) => {
+    rs.stubEnv('NO_COLOR', undefined);
+    rs.stubEnv('FORCE_COLOR', undefined);
     process.stdout.isTTY = isTTY;
 
     expect(new ProcessTerminalAdapter().colors).toBe(expected);

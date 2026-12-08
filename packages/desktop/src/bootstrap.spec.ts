@@ -50,7 +50,7 @@ class FakeDialogs implements IDesktopDialogs {
   }
 }
 
-function create(preferences: { projectsFolder?: string } = {}) {
+function create(preferences: { projectsFolder?: string } = {}, openedAtLogin = false) {
   const files = {
     text: JSON.stringify(preferences),
     read() {
@@ -139,6 +139,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
     logsDir: '/data/logs',
     log: text => logged.push(text),
     reportFatal: error => fatal.push(error),
+    openedAtLogin: () => openedAtLogin,
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
@@ -167,6 +168,28 @@ describe('Bootstrap startup', () => {
     expect(shown).toEqual([undefined]);
     expect(states).toEqual([{ kind: 'starting' }]);
     expect(picks()).toBe(1);
+    expect(calls).toEqual(['start']);
+  });
+
+  it('should start in the tray without the window when opened at sign-in', async () => {
+    const { bootstrap, fileSystem, calls, shown, logged } = create({ projectsFolder: '/projects' }, true);
+    fileSystem.directories.add('/projects');
+
+    await bootstrap.run();
+
+    expect(shown).toEqual([]);
+    expect(calls).toEqual(['start']);
+    expect(logged).toEqual(['Opened at login, in the tray', 'Starting the server']);
+  });
+
+  it('should ask for a missing projects folder through the startup screen when opened at sign-in, without showing the window itself', async () => {
+    const { bootstrap, answers, states, shown, calls } = create({}, true);
+    answers.push('use-suggested');
+
+    await bootstrap.run();
+
+    expect(shown).toEqual([]);
+    expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', problem: undefined });
     expect(calls).toEqual(['start']);
   });
 
@@ -449,7 +472,7 @@ describe('Bootstrap window and tray actions', () => {
     await emit(READY);
     bootstrap.rendererConnected();
 
-    expect(logged).toEqual(['Window loaded', 'Starting the server', 'Server ready on port 4317', 'Renderer connected to the server']);
+    expect(logged).toEqual(['Window shown', 'Starting the server', 'Server ready on port 4317', 'Renderer connected to the server']);
     expect(logged.join()).not.toContain('tok');
   });
 

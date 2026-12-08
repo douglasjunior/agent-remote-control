@@ -36,6 +36,8 @@ export type BootstrapDependencies = {
   /** Appends a line to the desktop log, with its timestamp. */
   log(text: string): void;
   reportFatal(error: unknown): void;
+  /** Whether the system opened the app at sign-in, so it starts in the tray. Read by `run`: macOS knows only once the app is ready. */
+  openedAtLogin(): boolean;
 };
 
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
@@ -50,14 +52,19 @@ export class Bootstrap {
 
   /**
    * Picks the port, shows the window, whose screens follow the startup, asks for the projects folder when there is none,
-   * and starts the server.
+   * and starts the server. Opened at sign-in, the app starts in the tray: the window opens only for a question or an
+   * error of the startup, which the startup screen brings forward, or when the person opens it.
    */
   async run(): Promise<void> {
     await this.guard(async () => {
       this.deps.mainWindow.setFolder(this.deps.preferences.get().projectsFolder);
       await this.usePort(await this.deps.ports.pick());
-      await this.deps.mainWindow.show();
-      this.deps.log('Window loaded');
+      if (this.deps.openedAtLogin()) {
+        this.deps.log('Opened at login, in the tray');
+      } else {
+        await this.deps.mainWindow.show();
+        this.deps.log('Window shown');
+      }
       await this.resolveProjectsFolder();
       await this.deps.startup.show({ kind: 'starting' });
       this.deps.log('Starting the server');

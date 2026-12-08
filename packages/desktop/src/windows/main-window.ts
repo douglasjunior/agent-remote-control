@@ -57,6 +57,8 @@ export interface IAppWindow {
   url(): string;
   /** Sends a message to the preload script of the page. */
   send(channel: string, payload: unknown): void;
+  /** The window is about to close; its page is still there. */
+  onClose(listener: () => void): void;
   onClosed(listener: () => void): void;
 }
 
@@ -65,6 +67,8 @@ export type MainWindowOptions = {
   appUrl: string;
   /** The window closed, for any reason. */
   onClosed?: () => void;
+  /** The current page of the window failed to load; the window stays, blank. A load that a newer one replaced is not a failure. */
+  onLoadFailed: (error: unknown) => void;
   /** The channel that asks the renderer to show a path of the app. */
   navigateChannel: string;
   /** How the window shows the share dialog: the channel that asks the open page, and the path a new window loads. */
@@ -73,16 +77,20 @@ export type MainWindowOptions = {
   platform: string;
 };
 
-/** The window of the renderer. Closing it leaves the server running; showing it again makes a new one. */
-export class MainWindow {
-  private window?: IAppWindow;
+/**
+ * The window of the renderer. Closing it leaves the server running; showing it again makes a new one, on the page the
+ * closed one showed.
+ */
+export class MainWindow<W extends IAppWindow = IAppWindow> {
+  private window?: W;
+  private lastPath?: string;
   private loading: Promise<void> = Promise.resolve();
   private folder?: string;
   private pageTitle = 'ARC';
   private readonly guard: NavigationGuard;
 
   constructor(
-    private readonly createWindow: () => IAppWindow,
+    private readonly createWindow: () => W,
     openExternal: (url: string) => void,
     private readonly options: MainWindowOptions,
   ) {
@@ -96,6 +104,24 @@ export class MainWindow {
   async show(path?: string): Promise<void> {
     const safePath = path !== undefined && isAppPath(path, this.options.appUrl) ? path : undefined;
     const existing = this.window;
+    const window = this.reveal(safePath);
+    await this.loaded();
+    if (existing && safePath !== undefined) {
+      window.send(this.options.navigateChannel, safePath);
+    }
+  }
+
+  /**
+   * The window the app's dialogs open over, modal to it: shown, restored and in front, so the dialog is seen. A native
+   * dialog needs the window and not its page, so it waits for no load.
+   */
+  dialogOwner(): W {
+    return this.reveal();
+  }
+
+  /** Brings the window in front, making one on `path` (else the last page) when there is none. */
+  private reveal(path?: string): W {
+    const existing = this.window;
     const window = existing ?? this.create();
     if (window.isMinimized()) {
       window.restore();
@@ -103,12 +129,9 @@ export class MainWindow {
     window.show();
     window.focus();
     if (!existing) {
-      this.loading = window.loadURL(new URL(safePath ?? '/', this.options.appUrl).href);
+      this.load(window, new URL(path ?? this.lastPath ?? '/', this.options.appUrl).href);
     }
-    await this.loading;
-    if (existing && safePath !== undefined) {
-      window.send(this.options.navigateChannel, safePath);
-    }
+    return window;
   }
 
   /** Shows the window with the share dialog over the page it shows; a new window opens the dialog over the home page. */
@@ -122,8 +145,8 @@ export class MainWindow {
   async reload(): Promise<void> {
     const window = this.window;
     if (window) {
-      this.loading = window.loadURL(window.url());
-      await this.loading;
+      this.load(window, window.url());
+      await this.loaded();
     }
   }
 
@@ -164,7 +187,39 @@ export class MainWindow {
     }
   }
 
-  private create(): IAppWindow {
+  /** The path, query and hash of an address of the app; undefined for any other address. */
+  private pageOf(url: string): string | undefined {
+    if (!URL.canParse(url) || originOf(url) !== originOf(this.options.appUrl)) {
+      return undefined;
+    }
+    const { pathname, search, hash } = new URL(url);
+    const page = pathname + search + hash;
+    return isAppPath(page, this.options.appUrl) ? page : undefined;
+  }
+
+  /**
+   * Reports a failed load once, where it happens, whether or not anything waits for the page. A load that a newer one
+   * replaced, or whose window closed, rejects with `ERR_ABORTED` and is not reported.
+   */
+  private load(window: W, url: string): void {
+    const loading: Promise<void> = window.loadURL(url).catch((error: unknown) => {
+      if (this.window === window && this.loading === loading) {
+        this.options.onLoadFailed(error);
+      }
+    });
+    this.loading = loading;
+  }
+
+  /** Waits for the window's latest load, also when a newer one started meanwhile. */
+  private async loaded(): Promise<void> {
+    let current: Promise<void>;
+    do {
+      current = this.loading;
+      await current;
+    } while (current !== this.loading);
+  }
+
+  private create(): W {
     const window = this.createWindow();
     this.guard.attach(window.contents);
     // The page's own titles stay; the folder is added to each.
@@ -174,6 +229,9 @@ export class MainWindow {
       this.retitle(window);
     });
     this.retitle(window);
+    window.onClose(() => {
+      this.lastPath = this.pageOf(window.url());
+    });
     window.onClosed(() => {
       this.window = undefined;
       this.options.onClosed?.();

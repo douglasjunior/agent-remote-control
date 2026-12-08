@@ -6,12 +6,13 @@ function create(appUrl = 'app://arc', loadGate?: Promise<void>, platform = 'darw
   const windows: FakeAppWindow[] = [];
   const opened: string[] = [];
   const closed: string[] = [];
+  const loadFailures: unknown[] = [];
   const mainWindow = new MainWindow(() => {
     const window = new FakeAppWindow(loadGate);
     windows.push(window);
     return window;
-  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', share: { channel: 'share', path: '/?share=1' }, home: '/Users/ana', platform, onClosed: () => closed.push('closed') });
-  return { mainWindow, windows, opened, closed };
+  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', share: { channel: 'share', path: '/?share=1' }, home: '/Users/ana', platform, onClosed: () => closed.push('closed'), onLoadFailed: error => loadFailures.push(error) });
+  return { mainWindow, windows, opened, closed, loadFailures };
 }
 
 describe('MainWindow', () => {
@@ -192,6 +193,152 @@ describe('MainWindow', () => {
 
     expect(windows).toHaveLength(2);
     expect(closed).toEqual(['closed']);
+  });
+
+  it('should open a new window on the page the closed one showed, with its query and hash', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = `app://arc/settings?returnTo=%2Fc%2F42#network`;
+
+    windows[0].close();
+    await mainWindow.show();
+
+    expect(windows[1].loaded).toEqual([`app://arc/settings?returnTo=%2Fc%2F42#network`]);
+  });
+
+  it('should open a new window on the home page when the closed one had not loaded a page yet', async () => {
+    let finish!: () => void;
+    const { mainWindow, windows } = create('app://arc', new Promise<void>(resolve => (finish = resolve)));
+    const first = mainWindow.show();
+
+    windows[0].close();
+    finish();
+    await first;
+    await mainWindow.show();
+
+    expect(windows[1].loaded).toEqual(['app://arc/']);
+  });
+
+  it('should give the dialogs a window in front of the person at once, making one when there is none', () => {
+    const { mainWindow, windows } = create('app://arc', new Promise<void>(() => undefined));
+
+    const owner = mainWindow.dialogOwner();
+
+    expect(owner).toBe(windows[0]);
+    expect(windows[0].actions).toEqual(['show', 'focus']);
+  });
+
+  it('should report a page that failed to load once, also for a window made for a dialog alone', async () => {
+    const failure = new Error('ERR_FAILED');
+    const { mainWindow, windows, loadFailures } = create('app://arc', Promise.reject(failure));
+
+    expect(mainWindow.dialogOwner()).toBe(windows[0]);
+    await rs.waitFor(() => expect(loadFailures).toEqual([failure]));
+    expect(mainWindow.dialogOwner()).toBe(windows[0]);
+    await mainWindow.show();
+
+    expect(loadFailures).toEqual([failure]);
+  });
+
+  describe('page loads', () => {
+    type PendingLoad = { url: string; resolve: () => void; reject: (error: Error) => void };
+
+    /** A window whose every load waits until the test settles it. */
+    function createWithPendingLoads() {
+      const loads: PendingLoad[] = [];
+      const windows: FakeAppWindow[] = [];
+      const loadFailures: unknown[] = [];
+      const mainWindow = new MainWindow(() => {
+        const window = new FakeAppWindow();
+        window.loadURL = url => new Promise<void>((resolve, reject) => {
+          loads.push({ url, resolve, reject });
+          window.currentUrl = url;
+        });
+        windows.push(window);
+        return window;
+      }, () => undefined, { appUrl: 'app://arc', navigateChannel: 'navigate', share: { channel: 'share', path: '/?share=1' }, home: '/', platform: 'linux', onLoadFailed: error => loadFailures.push(error) });
+      return { mainWindow, windows, loads, loadFailures };
+    }
+
+    it('should report a reload that failed and keep the window', async () => {
+      const { mainWindow, windows, loads, loadFailures } = createWithPendingLoads();
+      const shown = mainWindow.show();
+      loads[0].resolve();
+      await shown;
+      const failure = new Error('ERR_CONNECTION_REFUSED');
+
+      const reloaded = mainWindow.reload();
+      loads[1].reject(failure);
+      await reloaded;
+
+      expect(loadFailures).toEqual([failure]);
+      expect(mainWindow.dialogOwner()).toBe(windows[0]);
+    });
+
+    it('should not report a load that a newer one replaced, and wait for the newer one', async () => {
+      const { mainWindow, loads, loadFailures } = createWithPendingLoads();
+      let shownDone = false;
+      const shown = mainWindow.show().then(() => {
+        shownDone = true;
+      });
+
+      const reloaded = mainWindow.reload();
+      loads[0].reject(new Error('ERR_ABORTED'));
+      rs.useFakeTimers({ toFake: ['setTimeout'] });
+      await rs.advanceTimersByTimeAsync(0);
+      rs.useRealTimers();
+      expect(shownDone).toBe(false);
+      loads[1].resolve();
+      await Promise.all([shown, reloaded]);
+
+      expect(loadFailures).toEqual([]);
+    });
+
+    it('should not report the load of a window that closed while it loaded', async () => {
+      const { mainWindow, windows, loads, loadFailures } = createWithPendingLoads();
+      const shown = mainWindow.show();
+
+      windows[0].close();
+      loads[0].reject(new Error('ERR_ABORTED'));
+      await shown;
+
+      expect(loadFailures).toEqual([]);
+    });
+  });
+
+  it('should restore a minimized window before a dialog opens over it', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].minimized = true;
+    windows[0].actions = [];
+
+    const owner = mainWindow.dialogOwner();
+
+    expect(owner).toBe(windows[0]);
+    expect(windows[0].actions).toEqual(['restore', 'show', 'focus']);
+    expect(windows).toHaveLength(1);
+  });
+
+  it('should open a new window on the path it is given rather than the last page', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = `app://arc/c/42`;
+
+    windows[0].close();
+    await mainWindow.show('/c/7');
+
+    expect(windows[1].loaded).toEqual([`app://arc/c/7`]);
+  });
+
+  it.each(['https://example.com/c/42', 'not an address', ''])('should open the home page after a window that showed %j', async (url) => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show();
+    windows[0].currentUrl = url;
+
+    windows[0].close();
+    await mainWindow.show();
+
+    expect(windows[1].loaded).toEqual([`app://arc/`]);
   });
 
   it('should keep the window on the renderer origin and send other addresses to the browser', async () => {

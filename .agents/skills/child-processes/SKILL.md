@@ -29,8 +29,9 @@ environment of one child:
 
 1. The server's `process.env`, without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
    everything else the server reads for itself) and without `PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD` and the `npm_*`
-   variables that the shell and the package manager that started the server exported. A secret or a setting added to
-   the catalog is held back with no further step.
+   variables that the shell and the package manager that started the server exported, nor `FORCE_COLOR`, which
+   `pnpm dev` sets for the server's own output (a child's output reaches the server through a pipe). A secret or a
+   setting added to the catalog is held back with no further step.
 2. `settings`: the catalog settings the child needs, passed under the name of their variable, with the value the
    server started with (`IRuntimeSettingsPort.started`). An empty value and a secret are never passed.
 3. `cwd` becomes `PWD`.

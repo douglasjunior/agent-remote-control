@@ -71,7 +71,7 @@ export function useVoiceRecorder() {
     setError(null);
     setStatus('starting');
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { exact: deviceId } } : true });
+      const media = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { ideal: deviceId } } : true });
       const format = pickFormat();
       const instance = new MediaRecorder(media, format ? { mimeType: format.mimeType } : undefined);
       stream.current = media;

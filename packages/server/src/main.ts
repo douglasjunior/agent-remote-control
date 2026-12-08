@@ -1,15 +1,18 @@
-import { Logger } from '@nestjs/common';
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { loadEnvironment } from './env-config.js';
 import { HostSupervisorService } from './modules/host-supervisor/services/host-supervisor.service.js';
 import { IAppLoggerPort } from './modules/logging/ports/app-logger.port.js';
+import { consoleColors } from './modules/logging/utils/console-colors.util.js';
 import { IUserPathPort } from './modules/paths/ports/user-path.port.js';
 import { ServerEnvironmentService } from './modules/paths/services/server-environment.service.js';
 import { WayInService } from './modules/way-in/services/way-in.service.js';
 
 
 async function bootstrap() {
+  // What is logged before the app's logger takes over, a failed boot included, follows the same color rule.
+  Logger.overrideLogger(new ConsoleLogger({ colors: consoleColors() }));
   const logger = new Logger('Process');
   process.on('unhandledRejection', (reason) => {
     const message = reason instanceof Error ? reason.stack ?? reason.message : String(reason);

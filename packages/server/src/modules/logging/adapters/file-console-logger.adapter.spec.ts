@@ -40,6 +40,36 @@ describe('FileConsoleLoggerAdapter', () => {
     expect(statSync(file()).mode & 0o777).toBe(0o600);
   });
 
+  describe('console colors', () => {
+    const originalIsTTY = process.stdout.isTTY;
+
+    afterEach(() => {
+      process.stdout.isTTY = originalIsTTY;
+      rs.unstubAllEnvs();
+    });
+
+    function printed(isTTY: boolean): string {
+      process.stdout.isTTY = isTTY;
+      rs.stubEnv('NO_COLOR', undefined);
+      rs.stubEnv('FORCE_COLOR', undefined);
+      const write = rs.mocked(process.stdout.write);
+      write.mockClear();
+      new FileConsoleLoggerAdapter(directory, new StubRuntimeSettings(), logContext).log('hello', 'Context');
+      return write.mock.calls.map(([text]) => String(text)).join('');
+    }
+
+    it('should color the console lines on a terminal', () => {
+      expect(printed(true)).toContain('\u001b[');
+    });
+
+    it('should print plain console lines to a pipe', () => {
+      const text = printed(false);
+
+      expect(text).toContain('hello');
+      expect(text).not.toContain('\u001b[');
+    });
+  });
+
   it('should record the conversation the message was logged in', () => {
     logContext.run('web-1', () => logger.warn('careful', 'Context'));
 

@@ -34,7 +34,7 @@ export function usePromptInput({ conversationId, createConversation, initialText
   const recorder = useVoiceRecorder();
   const microphones = useMicrophones();
   const { start: startRecording } = recorder;
-  const { selectedId: microphoneId } = microphones;
+  const { preferredId: microphoneId } = microphones;
   const speech = useSpeechGate(useCallback(() => void startRecording(microphoneId), [startRecording, microphoneId]));
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const registerField = useCallback((field: HTMLTextAreaElement | null) => {
