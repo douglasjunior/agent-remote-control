@@ -690,7 +690,7 @@ describe('ConversationView', () => {
           return key === 'arc.microphone' ? 'b' : read.call(this, key);
         });
         const user = userEvent.setup();
-        openConversation();
+        openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
         await screen.findByRole('status', { name: 'Recording' });
