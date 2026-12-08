@@ -54,6 +54,20 @@ The icons are PNGs committed in `packages/desktop/build/`; after changing `packa
 `node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
 only the AppImage, which updates itself.
 
+The AppImage is also updatable by AppImageUpdate and the tools built on it (Gear Lever, AppManager). The
+`artifactBuildCompleted` hook of `electron-builder.yml` (`scripts/prepare-appimage-updates.mjs`) writes the
+[update information](https://docs.appimage.org/packaging-guide/optional/updates.html)
+`gh-releases-zsync|<owner>|<repo>|latest|ARC-x86_64.AppImage.zsync` into the `.upd_info` section of the AppImage runtime,
+with the owner and repo of the `publish` feed, replaces the block map electron-builder appended to the file (so
+`latest-linux.yml` gets the SHA-512, size and block map size of the final file, and the in-app updates keep working),
+and runs `zsyncmake` to write `ARC-x86_64.AppImage.zsync` next to it. The Linux job installs `zsync` first and, after
+packaging, runs `scripts/verify-appimage.mjs`, which fails the job unless the AppImage prints that update information
+(`--appimage-updateinformation`), `latest-linux.yml` matches the file and the `.zsync` header has its length, SHA-1 and
+name. The `.zsync` is uploaded to the release with the AppImage. The file name carries no version, since the update
+information names the same file in every release. The block map comes from an internal module of electron-builder
+(`scripts/lib/electron-builder-blockmap.mjs`); its spec runs it, so an electron-builder update that moves it or changes
+its layout fails the tests.
+
 A push to any branch other than `main` that changes `packages/desktop`, `web-app`, `web`, `server`, `protocol`,
 `pnpm-lock.yaml`, the workflow or `.github/actions/desktop-prepare` builds every installer, the Store package included, as
 workflow artifacts and publishes nothing; the Mac builds are signed and notarized with the repository's secrets, so a
@@ -75,7 +89,8 @@ pnpm package:desktop    # toolchain, staging, build and electron-builder for thi
 against the SHA-256 digest that its GitHub release publishes. `stage-resources.mjs` installs the server's production
 dependencies with the downloaded Node.js first on the `PATH`, so `better-sqlite3` matches the runtime that loads it, and
 removes the platform packages of the agent CLIs that the ACP bridges carry (`claude-agent-sdk-*`, `codex-*`), since the app runs the CLI the person installed. A guard fails the build if one is left, and the staged server's size is printed.
-Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app.
+Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app. Building the AppImage on
+Linux needs `zsyncmake` (`sudo apt-get install zsync`).
 
 An unsigned build on macOS is quarantined when downloaded: remove the flag with `xattr -dr com.apple.quarantine ARC.app`
 to open it. Set `CSC_IDENTITY_AUTO_DISCOVERY=false` to skip looking for a certificate in the keychain. On Apple Silicon

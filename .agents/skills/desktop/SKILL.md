@@ -284,6 +284,24 @@ a restart) or `store` (the Microsoft Store installs it).
   dialog is open or the restart is under way does nothing. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".
+- The AppImage also carries update information for AppImageUpdate, Gear Lever and AppManager. The
+  `artifactBuildCompleted` hook of `electron-builder.yml` is `scripts/prepare-appimage-updates.mjs` (logic in
+  `scripts/lib/appimage-updates.mjs`, file reads and writes, the block map and the process runner injected); it acts
+  on the `appImage` target only. It writes `gh-releases-zsync|<owner>|<repo>|latest|<file>.zsync` (the first feed of
+  `appImage.publish`, else `linux.publish`, else `publish`, which must be GitHub; a file name holding the version is
+  refused) NUL-padded into the `.upd_info` section of the runtime, found through the ELF section headers (little-endian,
+  32 or 64 bits), and fails when the section is missing or too small. It then cuts the block map electron-builder
+  appended (it covers the bytes before the write), appends a new one and puts its update info in `event.updateInfo`:
+  electron-builder emits `artifactCreated` with the same event after the hook, and `latest-linux.yml` is written from
+  it. Last, `zsyncmake -u <file>` writes `<file>.zsync` next to the AppImage, so building the AppImage needs zsync.
+  The block map comes from electron-builder's internal `app-builder-lib/out/targets/differentialUpdateInfoBuilder.js`,
+  loaded from electron-builder's own copy, in `scripts/lib/electron-builder-blockmap.mjs` only (the layout: deflated
+  map, then its length as a big-endian 32-bit integer); its spec runs the real one on a temporary file. On Linux,
+  `desktop.yml` installs `zsync`, runs `scripts/verify-appimage.mjs` after packaging and uploads the `.zsync` with the
+  AppImage. The check (`scripts/lib/appimage-verification.mjs`) compares the runtime's `--appimage-updateinformation`
+  (printed without FUSE; with `APPIMAGE_EXTRACT_AND_RUN` set the runtime runs the app instead) with what
+  `electron-builder.yml` gives, the size, SHA-512 and `blockMapSize` of `latest-linux.yml` with the file, and the
+  `Length`, `SHA-1` and `URL` of the `.zsync` header with the file.
 - A build without `app-update.yml` (electron-builder writes it only for dmg and zip on macOS, NSIS and AppImage targets,
   not for `--dir`) reports `ENOENT ... app-update.yml`; the workflow logs that once as "Updates are off: this build has no
   app-update.yml (a development or unpacked build)".

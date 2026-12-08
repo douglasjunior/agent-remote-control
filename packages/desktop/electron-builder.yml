@@ -93,6 +93,9 @@ linux:
 # libfuse2 is missing (Ubuntu 22.04 and later); the default toolset (0.0.0) needs libfuse2.
 toolsets:
   appimage: "1.0.3"
+# Writes the update information into the AppImage and its .zsync next to it, so AppImageUpdate and the tools built on it
+# update the AppImage from the GitHub releases too; the AppImage build needs zsyncmake. Other artifacts pass through.
+artifactBuildCompleted: ./scripts/prepare-appimage-updates.mjs
 publish:
   provider: github
   owner: douglasjunior

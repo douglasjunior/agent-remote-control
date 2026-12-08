@@ -1,8 +1,9 @@
 # Builds the desktop app installers on a native runner of each platform and architecture.
 #
-# - On a published release a job uploads the installers and their latest*.yml update feeds to the release, which is
-#   where the app looks for updates. The feeds of the two Mac builds become one latest-mac.yml listing both. A last job
-#   adds .github/release-downloads.md to the release notes and, when the installers are unsigned, a notice.
+# - On a published release a job uploads the installers, their latest*.yml update feeds and the AppImage's .zsync to
+#   the release, which is where the app and the AppImage updaters look for updates. The feeds of the two Mac builds
+#   become one latest-mac.yml listing both. A last job adds .github/release-downloads.md to the release notes and, when
+#   the installers are unsigned, a notice.
 # - From the Actions tab (workflow_dispatch), and on a push to any branch but main that touches the app or what it
 #   packages, every installer is built and kept as workflow artifacts, for testing; nothing is published.
 # - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`. The Store
@@ -77,6 +78,10 @@ jobs:
         with:
           tag: ${{ github.event.release.tag_name }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      # zsyncmake writes the .zsync that AppImageUpdate and the tools built on it download the AppImage through.
+      - name: Install zsync
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes zsync
       # The signing secrets reach this step only, never the dependency installs and the downloads before it.
       - name: Package
         shell: bash
@@ -99,6 +104,10 @@ jobs:
           fi
           pnpm --filter @agent-remote-control/desktop exec electron-builder ${{ matrix.args }} --publish never \
             --config.extraMetadata.version="$VERSION" "${force[@]}"
+      - name: Check the AppImage update information, feed and .zsync
+        if: runner.os == 'Linux'
+        working-directory: packages/desktop
+        run: node scripts/verify-appimage.mjs release/ARC-x86_64.AppImage release/latest-linux.yml
       - uses: actions/upload-artifact@v7
         with:
           name: arc-${{ matrix.runner }}
@@ -107,6 +116,7 @@ jobs:
             packages/desktop/release/*.zip
             packages/desktop/release/*.exe
             packages/desktop/release/*.AppImage
+            packages/desktop/release/*.zsync
             packages/desktop/release/*.blockmap
             packages/desktop/release/latest*.yml
           if-no-files-found: error
