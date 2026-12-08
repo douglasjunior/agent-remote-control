@@ -105,7 +105,7 @@ describe('SpeechDeviceService', () => {
 
   describe('a GPU that failed', () => {
     it('should record it, use the CPU from then on in auto mode and keep the record across restarts', async () => {
-      const { devices, lockedFiles, files, settings } = speechDevicesOf({ nvidia: RTX });
+      const { devices, lockedFiles, settings } = speechDevicesOf({ nvidia: RTX });
       await devices.prepare();
       expect(devices.cpuOnly()).toBe(false);
 
@@ -116,7 +116,7 @@ describe('SpeechDeviceService', () => {
       settings.set('STT_DEVICE', 'gpu');
       expect(devices.cpuOnly()).toBe(false);
 
-      const restarted = speechDevicesOf({ nvidia: RTX, files });
+      const restarted = speechDevicesOf({ nvidia: RTX });
       restarted.lockedFiles.contents.set(DEVICE_RECORD_PATH, lockedFiles.contents.get(DEVICE_RECORD_PATH)!);
       await restarted.devices.load();
       expect(restarted.devices.unusableGpu()).toBe('NVIDIA GeForce RTX 3060');
@@ -201,7 +201,7 @@ describe('SpeechDeviceService', () => {
       expect(devices.unusableGpu()).toBeNull();
     });
 
-    it('should read what an earlier run saved', async () => {
+    it('should read what an earlier run saved, ignoring the key of the NVIDIA GPU that offered CUDA', async () => {
       const { devices, lockedFiles } = speechDevicesOf();
       lockedFiles.contents.set(DEVICE_RECORD_PATH, JSON.stringify({ fingerprint: 'f', device: { kind: 'metal' }, nvidia: 'NVIDIA', unusableGpu: 'GPU' }));
 

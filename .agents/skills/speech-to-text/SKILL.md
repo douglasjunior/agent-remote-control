@@ -71,7 +71,7 @@ a larger model.
   a `bin/` folder holding `whisper-cli`, `ffmpeg` (`.exe` on Windows) and the libraries they load
   (`scripts/speech-tools/package.sh`). The setup unpacks it into a temporary folder and renames its `bin/` to
   `DATA_DIR/speech/bin`. The Windows and Linux builds hold the Vulkan backend (`ggml-vulkan.dll`, `libggml-vulkan.so`)
-  and one CPU library per processor generation; `build-whisper.sh` fails when a backend is missing.
+  and one CPU library per processor generation; `build-whisper.sh` fails when `whisper-cli` or the Vulkan backend is missing.
 - **Model and encoder checksums are pinned** in `SPEECH_MODELS` (`sha256`, `bytes`, `encoderSha256`, `encoderBytes`),
   taken from the `lfs.oid` and `size` of `https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main`, so the
   download is trusted for no more than the bytes it must match. Adding a model means adding its four values from that

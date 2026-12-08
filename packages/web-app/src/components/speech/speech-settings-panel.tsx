@@ -91,7 +91,7 @@ export function SpeechSettingsPanel() {
             <span id="speech-model-label" className="text-xs font-medium text-muted-foreground">{t('speech.model')}</span>
             <Select
               value={model}
-              onValueChange={next => typeof next === 'string' && next !== model && install({ model: next })}
+              onValueChange={next => typeof next === 'string' && next !== model && install(next)}
               items={items}
               disabled={setup.state === 'installing' || setup.state === 'disabled'}
             >

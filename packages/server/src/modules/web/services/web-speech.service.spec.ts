@@ -42,7 +42,7 @@ describe('WebSpeechService', () => {
     expect(status.models.filter(model => model.recommended)).toHaveLength(1);
   });
 
-  it('should report the device, the GPU given up on, the CUDA offer and the platform, and recommend a model for the device', async () => {
+  it('should report the device, the GPU given up on and the platform, and recommend a model for the device', async () => {
     await devices.devices.recordRun(WHISPER_OUTPUT_CUDA);
     expect(service.status()).toMatchObject({ device: { kind: 'cuda', name: 'NVIDIA GeForce RTX 3060' } });
     await devices.devices.markGpuUnusable(WHISPER_OUTPUT_CUDA);

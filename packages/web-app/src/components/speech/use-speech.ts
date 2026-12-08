@@ -7,8 +7,7 @@ import { useConnection } from '../../connection/connection-context.js';
 export function useSpeech() {
   const { connection, speech } = useConnection();
   const install = useCallback(
-    (options: { readonly model?: string } = {}) =>
-      connection.send({ type: 'speech.install', ...(options.model !== undefined && { model: options.model }) }),
+    (model?: string) => connection.send({ type: 'speech.install', ...(model !== undefined && { model }) }),
     [connection],
   );
   const cancel = useCallback(() => connection.send({ type: 'speech.cancel' }), [connection]);

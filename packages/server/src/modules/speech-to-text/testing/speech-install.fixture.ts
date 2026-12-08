@@ -50,7 +50,7 @@ export function speechInstallOf(options: {
   const catalog = options.catalog ?? speechCatalogOf();
   const settings = options.settings ?? new StubRuntimeSettings({ STT_MODEL: 'small' });
   const fileSystem = new StubFileSystem();
-  const harness = speechDevicesOf({ files, runner, settings });
+  const harness = speechDevicesOf({ runner, settings });
   const parts = new SpeechPartsService(files, fileSystem, settings, dataDirectoryAt('/data'), catalog);
   const lock = new SpeechToolsLockService(runner, catalog);
   const runs = new SpeechInstallRunService();
