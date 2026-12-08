@@ -130,6 +130,10 @@
     "custom": "Personalizado (heredar)",
     "label": "Squad"
   },
+  "qrCodeLink": {
+    "show": "Mostrar código QR",
+    "hide": "Ocultar código QR"
+  },
   "copyLink": {
     "copy": "Copiar enlace",
     "failed": "No se pudo copiar. Selecciona el enlace y cópialo a mano."

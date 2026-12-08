@@ -39,7 +39,7 @@ import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { RENDERER_SCHEME, resolveRendererFile } from './renderer-files.js';
 import { ForkServerLauncher } from './server/fork-server-launcher.js';
-import { findFreePort, PortPicker } from './server/port-picker.js';
+import { PortPicker, probePort } from './server/port-picker.js';
 import { killProcessTree } from './server/process-tree.js';
 import { RotatingLogFile } from './server/rotating-log-file.js';
 import { buildServerLaunch } from './server/server-launch.js';
@@ -126,7 +126,7 @@ if (claimSingleInstance({
 function start() {
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
-  const ports = new PortPicker(findFreePort);
+  const ports = new PortPicker(probePort, preferences);
   const supervisor = new ServerSupervisor({
     launcher: new ForkServerLauncher(spawn, process.env, platform),
     launch: () => {

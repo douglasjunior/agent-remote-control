@@ -22,7 +22,7 @@ export interface IDesktopDialogs {
 export type BootstrapDependencies = {
   preferences: Preferences;
   folders: ProjectsFolder;
-  ports: Pick<PortPicker, 'pick'>;
+  ports: Pick<PortPicker, 'pick' | 'pickNew'>;
   supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'subscribe'>;
   startup: Pick<StartupScreen, 'ask' | 'show' | 'hide'>;
   mainWindow: Pick<MainWindow, 'show' | 'share' | 'setFolder' | 'reload'>;
@@ -41,6 +41,8 @@ export type BootstrapDependencies = {
 /** The order of the startup, and what the app does when the server speaks or the tray asks. */
 export class Bootstrap {
   private port?: number;
+  /** Whether the server started last reported `ready`, so the port it was given was one it could listen on. */
+  private listened = false;
 
   constructor(private readonly deps: BootstrapDependencies) {
     deps.supervisor.subscribe(event => this.guard(() => this.handle(event)));
@@ -53,7 +55,7 @@ export class Bootstrap {
   async run(): Promise<void> {
     await this.guard(async () => {
       this.deps.mainWindow.setFolder(this.deps.preferences.get().projectsFolder);
-      await this.pickPort();
+      await this.usePort(await this.deps.ports.pick());
       await this.deps.mainWindow.show();
       this.deps.log('Window loaded');
       await this.resolveProjectsFolder();
@@ -125,8 +127,7 @@ export class Bootstrap {
    * The renderer's Content-Security-Policy names the server's port, so the page is served after the first pick and
    * loaded again when a later start picks another port.
    */
-  private async pickPort(): Promise<void> {
-    const port = await this.deps.ports.pick();
+  private async usePort(port: number): Promise<void> {
     const changed = this.port !== undefined && this.port !== port;
     this.port = port;
     if (changed) {
@@ -188,6 +189,7 @@ export class Bootstrap {
         this.deps.notifications.notify(event);
         return;
       case 'stopping':
+        this.listened = false;
         this.deps.log('Server restarting');
         this.deps.bridge.setAddress(null);
         await this.deps.startup.show({ kind: 'starting', note: 'restarting' });
@@ -203,6 +205,7 @@ export class Bootstrap {
 
   /** The renderer follows each new address the bridge gives it, after a restart too. */
   private handleReady(port: number, token: string): void {
+    this.listened = true;
     this.deps.log(`Server ready on port ${port}`);
     this.deps.bridge.setAddress({ url: `ws://127.0.0.1:${port}`, token });
     this.deps.startup.hide();
@@ -212,7 +215,7 @@ export class Bootstrap {
   private async handleDown(): Promise<void> {
     this.deps.log('Server stopped unexpectedly');
     this.deps.bridge.setAddress(null);
-    await this.pickPort();
+    await this.pickPortAfterExit();
     await this.deps.startup.show({ kind: 'starting', note: 'stopped' });
   }
 
@@ -224,7 +227,7 @@ export class Bootstrap {
         if (action === 'choose-folder') {
           await this.askForFolder();
         }
-        await this.pickPort();
+        await this.pickPortAfterExit();
         await startup.show({ kind: 'starting' });
         supervisor.retry();
         return;
@@ -233,6 +236,16 @@ export class Bootstrap {
         openPath(logsDir);
       }
     }
+  }
+
+  /**
+   * A server that exited before `ready` may have failed to listen on its port, taken on another address it listens on,
+   * so the next start takes a new one; one that exited after `ready` keeps its port.
+   */
+  private async pickPortAfterExit(): Promise<void> {
+    const { ports } = this.deps;
+    await this.usePort(await (this.listened ? ports.pick() : ports.pickNew()));
+    this.listened = false;
   }
 
   private async guard(work: () => Promise<void>): Promise<void> {

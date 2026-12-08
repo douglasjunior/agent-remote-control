@@ -6,8 +6,7 @@ import { RuntimeSettingsService } from '../../settings/services/runtime-settings
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
-import { WayInService } from '../../way-in/services/way-in.service.js';
-import { lanAddressAt } from '../../way-in/testing/fixed-lan-address.js';
+import { wayInServiceOf } from '../../way-in/testing/way-in.fixture.js';
 import { WebConnectionRegistryService } from '../services/web-connection-registry.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 
@@ -16,7 +15,7 @@ import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 export function createRemoteLink(registry = new WebConnectionRegistryService()) {
   const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
   const identity = new RemoteIdentityService(dataDirectoryAt('/unused'), createNodeLockedFiles(), new StubRuntimeSettings({}));
-  const wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt(null), []);
+  const wayIn = wayInServiceOf({ accessToken, environment: serverEnvironmentOf(3000) });
   const link = new RemoteLinkService(identity, accessToken, wayIn);
   const web = new WebRemoteLinkService(link, registry);
   return { link, web, registry };

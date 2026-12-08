@@ -17,6 +17,7 @@ import { IRemoteClientTransportPort } from '../remote/ports/remote-client-transp
 import { RemoteModule } from '../remote/remote.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
+import { WayInModule } from '../way-in/way-in.module.js';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
 
 import { CombinedClientTransportAdapter } from './adapters/combined-client-transport.adapter.js';
@@ -90,6 +91,7 @@ import { WebStaticModule } from './web-static.module.js';
     RemoteModule,
     SettingsModule,
     SpeechToTextModule,
+    WayInModule,
     WebStaticModule,
     WorkspaceModule,
   ],

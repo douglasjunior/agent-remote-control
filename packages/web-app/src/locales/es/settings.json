@@ -345,9 +345,14 @@
   },
   "remotePairing": {
     "unavailable": "Para abrir este servidor desde un teléfono, activa el acceso remoto y elige un servidor de señalización arriba. Aquí aparecerá un código QR cuando ambos estén definidos.",
-    "hint": "Vincula un teléfono: escanea el código con su cámara y la página se abre con la sesión ya iniciada. Quien lo escanee puede controlar tus agentes, así que muéstralo solo a ti.",
-    "hide": "Ocultar código QR",
-    "show": "Mostrar código QR"
+    "hint": "Vincula un teléfono: escanea el código con su cámara y la página se abre con la sesión ya iniciada. Quien lo escanee puede controlar tus agentes, así que muéstralo solo a ti."
+  },
+  "lanAccess": {
+    "hint_one": "Los dispositivos en la misma red que este equipo abren ARC con este enlace, con la sesión ya iniciada. Lleva el token de acceso, así que mantenlo en privado: quien lo tenga puede controlar tus agentes.",
+    "hint_other": "Los dispositivos en la misma red que este equipo abren ARC con uno de estos enlaces, uno por cada red en la que está, con la sesión ya iniciada. Llevan el token de acceso, así que mantenlos en privado: quien tenga uno puede controlar tus agentes.",
+    "noAddress": "El servidor escucha en todas las redes, pero este equipo no tiene dirección de red ahora, así que ningún otro dispositivo puede alcanzarlo. Conéctalo a una red Wi-Fi o por cable y vuelve a abrir esta sección.",
+    "opensAfterRestart": "Después del reinicio, los dispositivos en la misma red pueden abrir ARC, y el enlace que abren aparece aquí.",
+    "closesAfterRestart": "Después del reinicio, el servidor escucha solo en este equipo y ningún otro dispositivo puede alcanzarlo."
   },
   "field": {
     "sourceSaved": "Guardado",

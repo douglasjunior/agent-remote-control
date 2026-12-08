@@ -48,8 +48,9 @@ export class TerminalWayInPresenterAdapter implements IWayInPresenterPort {
     };
   }
 
-  /** With no LAN URL, only this machine reaches the page. */
-  private localLines({ localUrl, lanUrl }: WayIn): BannerLines {
+  /** With no LAN URL, only this machine reaches the page. The code holds the first LAN URL, the one of a private range when there is one. */
+  private localLines({ localUrl, lanUrls }: WayIn): BannerLines {
+    const [lanUrl] = lanUrls;
     if (!lanUrl) {
       return {
         qrUrl: localUrl,
@@ -64,8 +65,8 @@ export class TerminalWayInPresenterAdapter implements IWayInPresenterPort {
       qrUrl: lanUrl,
       lines: [
         { text: 'Scan the code with a phone on the same Wi-Fi to open Agent Remote Control, already signed in. Turn remote access on in the settings to reach it from anywhere.' },
-        { text: `Or open this link on any device on your network. ${TOKEN_CAUTION}` },
-        { url: lanUrl },
+        { text: `Or open ${lanUrls.length > 1 ? 'one of these links' : 'this link'} on any device on your network. ${TOKEN_CAUTION}` },
+        ...lanUrls.map(url => ({ url })),
         { text: 'On this machine:' },
         { url: localUrl },
       ],

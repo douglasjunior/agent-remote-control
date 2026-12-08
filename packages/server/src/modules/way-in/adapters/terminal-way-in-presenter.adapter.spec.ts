@@ -12,7 +12,7 @@ const LOCAL_URL = 'http://localhost:5173/#token=a-secret%2Ftoken';
 const LAN_URL = 'http://192.168.1.20:5173/#token=a-secret%2Ftoken';
 const ESCAPE = String.fromCharCode(27);
 
-const wayIn = (overrides: Partial<WayIn> = {}): WayIn => ({ port: 3000, token: TOKEN, localUrl: LOCAL_URL, lanUrl: null, remoteLink: null, ...overrides });
+const wayIn = (overrides: Partial<WayIn> = {}): WayIn => ({ port: 3000, token: TOKEN, localUrl: LOCAL_URL, lanUrls: [], remoteLink: null, ...overrides });
 
 describe('TerminalWayInPresenterAdapter', () => {
   let terminal: RecordingTerminal;
@@ -25,7 +25,7 @@ describe('TerminalWayInPresenterAdapter', () => {
   const lines = () => terminal.writes[0].split('\n');
 
   it('should show the title, the QR code of the remote link, the link and the token, each explained', async () => {
-    const text = await present(wayIn({ remoteLink: REMOTE_LINK, lanUrl: LAN_URL }));
+    const text = await present(wayIn({ remoteLink: REMOTE_LINK, lanUrls: [LAN_URL] }));
 
     const qr = (await qrToString(REMOTE_LINK, { type: 'utf8' })).trimEnd();
     expect(terminal.writes).toHaveLength(1);
@@ -40,13 +40,24 @@ describe('TerminalWayInPresenterAdapter', () => {
   });
 
   it('should show the LAN URL for the QR code and the local one for this machine when remote access is off', async () => {
-    const text = await present(wayIn({ lanUrl: LAN_URL }));
+    const text = await present(wayIn({ lanUrls: [LAN_URL] }));
 
     expect(lines()).toContain(LAN_URL);
     expect(lines()).toContain(LOCAL_URL);
     expect(text).toContain('phone on the same Wi-Fi');
     expect(text).toContain((await qrToString(LAN_URL, { type: 'utf8' })).trimEnd());
     expect(text).not.toContain('phone camera');
+    expect(text).toContain('Or open this link on any device on your network.');
+  });
+
+  it('should list every LAN URL and draw the code of the first', async () => {
+    const otherLanUrl = 'http://10.0.0.5:5173/#token=a-secret%2Ftoken';
+    const text = await present(wayIn({ lanUrls: [LAN_URL, otherLanUrl] }));
+
+    expect(lines()).toContain(LAN_URL);
+    expect(lines()).toContain(otherLanUrl);
+    expect(text).toContain('Or open one of these links on any device on your network.');
+    expect(text).toContain((await qrToString(LAN_URL, { type: 'utf8' })).trimEnd());
   });
 
   it('should show only the local URL without a LAN URL', async () => {

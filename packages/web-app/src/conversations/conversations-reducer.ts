@@ -183,6 +183,7 @@ export function conversationsReducer(state: ConversationsState, event: ServerEve
     case 'efforts.list':
     case 'preview.ticket':
     case 'remote.link':
+    case 'lan.access':
     case 'questions.pending':
     case 'quota.report':
     case 'push.key':

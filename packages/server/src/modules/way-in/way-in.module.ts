@@ -11,7 +11,9 @@ import { TerminalWayInPresenterAdapter } from './adapters/terminal-way-in-presen
 import { ILanAddressPort } from './ports/lan-address.port.js';
 import { ITerminalPort } from './ports/terminal.port.js';
 import { IWayInPresenterPort } from './ports/way-in-presenter.port.js';
+import { WayInLinksService } from './services/way-in-links.service.js';
 import { WayInService } from './services/way-in.service.js';
+import { GetLanAccessUseCase } from './use-cases/get-lan-access.use-case.js';
 
 
 /**
@@ -30,8 +32,10 @@ import { WayInService } from './services/way-in.service.js';
       inject: [ISupervisorPort, TerminalWayInPresenterAdapter],
       useFactory: (supervisor: ISupervisorPort, terminal: IWayInPresenterPort): IWayInPresenterPort[] => (supervisor.attached ? [] : [terminal]),
     },
+    WayInLinksService,
     WayInService,
+    GetLanAccessUseCase,
   ],
-  exports: [WayInService],
+  exports: [WayInService, GetLanAccessUseCase],
 })
 export class WayInModule {}

@@ -1,10 +1,12 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useHost } from '../../host/host-context.js';
 import { AgentAvailability } from '../auth/agent-availability.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
+import { LanAccessPanel } from '../server-settings/lan-access-panel.js';
 import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { RemotePairing } from '../server-settings/remote-pairing.js';
 import { SettingField } from '../server-settings/setting-field.js';
@@ -23,6 +25,9 @@ const MODEL_KEY = 'STT_MODEL';
 /** The two settings of the `remote` group that `RemoteAccessForm` shows and saves, in place of a field each. */
 const REMOTE_ACCESS_KEYS: readonly string[] = ['REMOTE_ENABLED', 'REMOTE_URL'];
 
+/** The listen address, which the links of the local network follow right below it. */
+const LISTEN_ADDRESS_KEY = 'HOST';
+
 /** The groups in the order their first setting comes from the server. */
 function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
   const groups = new Map<string, SettingView[]>();
@@ -38,7 +43,7 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
  * shows notifications itself (the desktop app) has no push control.
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
-  const { views, drafts, checks, saving, saves, discordTest, draft, reset, testDiscord } = useServerSettings();
+  const { views, drafts, checks, saving, saves, restart, discordTest, draft, reset, testDiscord } = useServerSettings();
   const { t } = useTranslation('settings');
   const { nativeNotifications } = useHost();
   const { label, description } = sectionTexts(section);
@@ -67,15 +72,17 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
                 {members.filter(view => !REMOTE_ACCESS_KEYS.includes(view.key)).map((view) => {
                   const check = checks.get(view.key);
                   return (
-                    <SettingField
-                      key={view.kind === 'secret' ? `${view.key}:${saves}` : view.key}
-                      view={view}
-                      draft={drafts[view.key]}
-                      error={check && !check.ok ? check.error : undefined}
-                      disabled={saving}
-                      onDraft={value => draft(view.key, value)}
-                      onReset={() => reset(view.key)}
-                    />
+                    <Fragment key={view.kind === 'secret' ? `${view.key}:${saves}` : view.key}>
+                      <SettingField
+                        view={view}
+                        draft={drafts[view.key]}
+                        error={check && !check.ok ? check.error : undefined}
+                        disabled={saving}
+                        onDraft={value => draft(view.key, value)}
+                        onReset={() => reset(view.key)}
+                      />
+                      {view.key === LISTEN_ADDRESS_KEY && <LanAccessPanel pending={restart.pending.includes(view.key)} />}
+                    </Fragment>
                   );
                 })}
                 {group === 'discord' && <DiscordConnectionTest state={discordTest} onTest={testDiscord} />}

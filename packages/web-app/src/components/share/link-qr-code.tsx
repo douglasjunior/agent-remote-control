@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 
 /** The link drawn in the page, so the access token it holds goes to no external service. */
-export function RemoteQrCode({ link }: { readonly link: string }) {
+export function LinkQrCode({ link }: { readonly link: string }) {
   const { t } = useTranslation('access');
   return (
     <div className="self-center rounded-xl bg-white p-3">

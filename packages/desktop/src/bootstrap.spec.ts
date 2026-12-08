@@ -74,7 +74,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
   const logged: string[] = [];
   const notified: unknown[] = [];
   const fatal: unknown[] = [];
-  let picks = 0;
+  const portRequests: ('pick' | 'pickNew')[] = [];
   let portOf = (count: number) => 4300 + count;
   const reloads: string[] = [];
   let asked = 0;
@@ -85,8 +85,12 @@ function create(preferences: { projectsFolder?: string } = {}) {
     folders,
     ports: {
       pick: async () => {
-        picks++;
-        return portOf(picks);
+        portRequests.push('pick');
+        return portOf(portRequests.length);
+      },
+      pickNew: async () => {
+        portRequests.push('pickNew');
+        return portOf(portRequests.length);
       },
     },
     supervisor: {
@@ -138,7 +142,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
-    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, logged, titleFolders, notified, fatal, reloads, picks: () => picks,
+    bootstrap, dependencies, prefs, fileSystem, dialogs, answers, states, calls, shown, addresses, opened, logged, titleFolders, notified, fatal, reloads, picks: () => portRequests.length, portRequests,
     portsAre: (next: (count: number) => number) => {
       portOf = next;
     },
@@ -269,6 +273,7 @@ describe('Bootstrap startup', () => {
       pick: async () => {
         throw error;
       },
+      pickNew: async () => 1,
     };
 
     await bootstrap.run();
@@ -306,14 +311,14 @@ describe('Bootstrap server events', () => {
     expect(addresses).toEqual([{ url: 'ws://127.0.0.1:4317', token: 'tok' }, { url: 'ws://127.0.0.1:4500', token: 't2' }]);
   });
 
-  it('should take the address from the renderer, pick another port and show the starting screen when the server crashes', async () => {
-    const { emit, states, addresses, picks } = create();
+  it('should take the address from the renderer, pick the port again and show the starting screen when the server crashes', async () => {
+    const { emit, states, addresses, portRequests } = create();
     await emit(READY);
 
     await emit({ type: 'down' });
 
     expect(addresses.at(-1)).toBeNull();
-    expect(picks()).toBe(1);
+    expect(portRequests).toEqual(['pick']);
     expect(states).toEqual([{ kind: 'starting', note: 'stopped' }]);
     await emit({ ...READY, port: 4500 });
     expect(addresses.at(-1)).toEqual({ url: 'ws://127.0.0.1:4500', token: 'tok' });
@@ -330,7 +335,7 @@ describe('Bootstrap server events', () => {
   });
 
   it('should show the last output when the server keeps failing, open the logs and try again on a fresh port', async () => {
-    const { emit, answers, states, opened, calls, picks } = create();
+    const { emit, answers, states, opened, calls, portRequests } = create();
     answers.push('open-logs', 'use-suggested', 'try-again');
 
     await emit({ type: 'failed' });
@@ -343,7 +348,28 @@ describe('Bootstrap server events', () => {
     ]);
     expect(states.at(-1)).toEqual({ kind: 'starting' });
     expect(opened).toEqual(['/data/logs']);
-    expect(picks()).toBe(1);
+    expect(portRequests).toEqual(['pickNew']);
+  });
+
+  it('should take a new port when the server exits before it listens, since its port may be taken on another address', async () => {
+    const { emit, portRequests } = create();
+
+    await emit({ type: 'down' });
+    await emit(READY);
+    await emit({ type: 'down' });
+    await emit({ type: 'down' });
+
+    expect(portRequests).toEqual(['pickNew', 'pick', 'pickNew']);
+  });
+
+  it('should take a new port when the server restarted for its settings exits before it listens again', async () => {
+    const { emit, portRequests } = create();
+    await emit(READY);
+
+    await emit({ type: 'stopping' });
+    await emit({ type: 'down' });
+
+    expect(portRequests).toEqual(['pickNew']);
   });
 
   it('should let the person choose another folder after the server keeps failing, then try again on it', async () => {

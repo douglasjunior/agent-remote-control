@@ -49,7 +49,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `STT_TIMEOUT_MS` | Maximum time (ms) of each transcription step | Local machine configuration | `300000` (5 min) | Yes |
 | `STT_WHISPER_BIN` / `STT_FFMPEG_BIN` | Executables used by the `whisper-cpp` provider; empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the Docker image sets them) | Local machine configuration | *(Optional)* | Yes |
 | `PORT` | Port for the NestJS HTTP server | Local machine configuration | `3000` | Yes (on restart) |
-| `HOST` | Address the server listens on: `0.0.0.0` (every interface) or `127.0.0.1` (this machine only, with no LAN link in the banner) | Local machine configuration | `0.0.0.0` | Yes (on restart) |
+| `HOST` | Address the server listens on: `0.0.0.0` (every interface; the banner and, on the server's machine, Settings › Network show the LAN links) or `127.0.0.1` (this machine only, with no LAN link) | Local machine configuration | `0.0.0.0` | Yes (on restart) |
 | `ARC_ENV_FILE` | The env file the server reads: unset, the repository root's `.env`; empty, none; a path, that file | Local machine configuration | *(the root `.env`)* | Read-only |
 | `ARC_APP_MANAGED_SETTINGS` | Settings the app that runs the server sets through their variables, comma-separated; the server takes those values whatever was saved and the page shows them read-only. The desktop app sets it | Local machine configuration | *(none)* | Read-only |
 | `ARC_TOOLCHAIN_DIR` | Folder whose `bin/` the server puts first on its `PATH` and on the `PATH` of every process it starts; the desktop app sets it to its bundled Node.js | Local machine configuration | *(unset)* | Read-only |

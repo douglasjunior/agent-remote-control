@@ -121,6 +121,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('questions.pending') }),
   /** Asks for the remote link of this host; `remote.link` answers. */
   z.object({ type: z.literal('remote.link.get') }),
+  /** Asks for the links devices of the local network open; `lan.access` answers the requester only. */
+  z.object({ type: z.literal('lan.access.get') }),
   /** Asks for the VAPID public key a device subscribes to push with, and whether the host sends push at all. */
   z.object({ type: z.literal('push.key') }),
   /** Registers the device's push subscription, replacing the one it had; the page sends it on every connection. */

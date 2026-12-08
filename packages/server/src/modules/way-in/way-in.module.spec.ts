@@ -9,6 +9,7 @@ import { TerminalWayInPresenterAdapter } from './adapters/terminal-way-in-presen
 import { ILanAddressPort } from './ports/lan-address.port.js';
 import { ITerminalPort } from './ports/terminal.port.js';
 import { IWayInPresenterPort } from './ports/way-in-presenter.port.js';
+import { GetLanAccessUseCase } from './use-cases/get-lan-access.use-case.js';
 import { WayInModule } from './way-in.module.js';
 
 
@@ -25,6 +26,7 @@ describe('WayInModule', () => {
     expect(module.get(ITerminalPort)).toBeInstanceOf(ProcessTerminalAdapter);
     expect(module.get(ILanAddressPort)).toBeInstanceOf(OsLanAddressAdapter);
     expect(module.get(IWayInPresenterPort)).toEqual([expect.any(TerminalWayInPresenterAdapter)]);
+    expect(module.get(GetLanAccessUseCase)).toBeInstanceOf(GetLanAccessUseCase);
     await module.close();
   });
 

@@ -345,9 +345,14 @@
   },
   "remotePairing": {
     "unavailable": "To open this server from a phone, turn remote access on and choose a signaling server above. A QR code appears here once both are set.",
-    "hint": "Pair a phone: scan the code with its camera and the page opens already signed in. Anyone who scans it can control your agents, so show it only to yourself.",
-    "hide": "Hide QR code",
-    "show": "Show QR code"
+    "hint": "Pair a phone: scan the code with its camera and the page opens already signed in. Anyone who scans it can control your agents, so show it only to yourself."
+  },
+  "lanAccess": {
+    "hint_one": "Devices on the same network as this computer open ARC with this link, already signed in. It carries the access token, so keep it private: anyone who has it can control your agents.",
+    "hint_other": "Devices on the same network as this computer open ARC with one of these links, one for each network it is on, already signed in. They carry the access token, so keep them private: anyone who has one can control your agents.",
+    "noAddress": "The server listens on every network, but this computer has no network address right now, so no other device can reach it. Connect it to a Wi-Fi or wired network and open this section again.",
+    "opensAfterRestart": "After the restart, devices on the same network can open ARC, and the link they open shows here.",
+    "closesAfterRestart": "After the restart, the server listens on this computer only and no other device can reach it."
   },
   "field": {
     "sourceSaved": "Saved",

@@ -51,7 +51,7 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   `randomBytes(24).toString('base64url')` and file mode `0o600` under the file's lock, so hosts that start together on
   one `DATA_DIR` share one token. `token()` returns it and throws before the module starts; `verify` compares with
   `timingSafeEqual` and returns false on a length mismatch.
-- The token reaches the operator only through the terminal banner of the way in (`way-in` module: `WayInService`) or the `ready` message to the app that supervises the server (`HostSupervisorService`). It is never logged.
+- The token reaches the operator only through the terminal banner of the way in (`way-in` module: `WayInService`), the `ready` message to the app that supervises the server (`HostSupervisorService`), the links of remote access, and the LAN links of `lan.access`, answered only to a connection on the server's machine. It is never logged.
 - `WebConnectionHandler` waits at most 5 s for an `auth` command on each connection. A wrong token, any
   other first command or a timeout sends `auth.failed` and closes with code `4401`. Commands from a
   connection that has not authenticated are never routed.
@@ -178,7 +178,7 @@ The language of the interface is a choice of each device and is never part of a 
   question of every conversation (`ListPendingQuestionsUseCase` over `WebConversationEventsService.pendingQuestions()`
   and the conversation titles), the oldest first. The hosts home of the web app gathers them across hosts.
 - **Settings**: `settings.get`, `settings.set`, `settings.reset` over the runtime settings and the user language,
-  the `remote.link.get` query, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
+  the `remote.link.get` and `lan.access.get` queries, the `settings` broadcast after a change, the `settings.result` of each change for its requester, and `settings.discord.test`. Secrets travel only as
   `{ set }`. Read [references/settings.md](references/settings.md).
 - **Push**: `push.key`, `push.subscribe` and `push.unsubscribe` through `WebPushService`, answered with `push.key` and `push.result`; `subscribe` is logged by type only (the subscription holds the device's keys). Read the [push-notifications](../push-notifications/SKILL.md) skill.
 - **Composer**: `prompts.history`, the per-connection `files.search` session for `@` mentions and the framed

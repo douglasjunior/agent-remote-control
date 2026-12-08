@@ -10,6 +10,8 @@ const preferencesSchema = z.object({
   trayNoticeShown: z.boolean().default(false),
   /** The language the person chose for the interface; absent while the system's language applies. */
   language: z.enum(SUPPORTED_LANGUAGES).optional().catch(undefined),
+  /** The port the server was given last, which the next start tries first. */
+  serverPort: z.number().int().min(1).max(65_535).optional().catch(undefined),
 });
 
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;

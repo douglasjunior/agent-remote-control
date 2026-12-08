@@ -9,6 +9,7 @@ import { artifactDetailSchema, artifactSummarySchema } from './artifact.js';
 import { attachmentSchema } from './attachment.js';
 import { conversationEntrySchema } from './conversation-entry.js';
 import { conversationStateSchema, conversationSummarySchema } from './conversation.js';
+import { lanAccessSchema } from './lan-access.js';
 import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
 import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
@@ -201,6 +202,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('questions.pending'), questions: z.array(pendingQuestionSchema) }),
   /** Answers `remote.link.get` and follows every change: the link a phone opens to reach this host, `null` while remote access is off or misconfigured. */
   z.object({ type: z.literal('remote.link'), link: z.string().nullable() }),
+  /** Answers `lan.access.get`, to the requester only, since the links carry the access token. */
+  z.object({ type: z.literal('lan.access'), access: lanAccessSchema }),
   /** Answers `push.key`; the key is empty while push is off, since the host sends nothing then. */
   z.object({ type: z.literal('push.key'), enabled: z.boolean(), publicKey: z.string() }),
   /** Answers the requester of `push.subscribe` and `push.unsubscribe`. */

@@ -1,7 +1,7 @@
 export const ILanAddressPort = Symbol('ILanAddressPort');
 
-/** The address other devices on the local network reach this machine at. */
+/** The addresses other devices on the local network reach this machine at. */
 export interface ILanAddressPort {
-  /** Null when the machine has no network address besides its own loopback. */
-  current(): string | null;
+  /** Every external IPv4 address, the private ranges a router hands out first; empty when the machine has only its loopback. */
+  addresses(): readonly string[];
 }

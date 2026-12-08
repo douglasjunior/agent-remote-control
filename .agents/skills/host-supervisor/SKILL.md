@@ -4,7 +4,7 @@ description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
   the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
   notify, activity, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
-  token and links on the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
+  token and links on the terminal and gives the LAN links to a page on the server's machine, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
 
@@ -60,9 +60,10 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
 
 ## Port and restart
 
-- The app picks a free port at every start and passes it as `PORT`. When `app.listen` fails, with `EADDRINUSE` or any
-  other error, the process ends with the error: under an app that is a crash, and the app picks another port before it
-  starts the server again. The server tells the app nothing about it.
+- The app passes the port as `PORT`: the one it used last while it is free, so the LAN links survive restarts (the
+  `desktop` skill). When `app.listen` fails, with `EADDRINUSE` or any other error, the process ends with the error:
+  under an app that is a crash before `ready`, and the app picks a new port before it starts the server again. The
+  server tells the app nothing about it.
 - The app passes the origins of its renderer in `WEB_ALLOWED_ORIGINS` (`app://arc`, and the dev server's origin in
   development): the renderer is not served by the server, so its WebSocket is cross-origin. The setting accepts
   `scheme://host` origins that `new URL` has no origin for.
@@ -77,9 +78,10 @@ throws. Windows cannot deliver a signal a child process handles, so the app ends
 
 ## The way in
 
-`WayInService` (`way-in` module) owns the token and the links shown to a person. `RemoteLinkService.publish(link | null)` calls
+`WayInService` (`way-in` module) owns the token and the links shown to a person, built by `WayInLinksService`.
+`RemoteLinkService.publish(link | null)` calls
 `setRemoteLink(link | null)`; `main.ts` calls `announce()` after `app.listen`. It announces `WayIn` (port, token, local
-URL, LAN URL, remote link) to every `IWayInPresenterPort` as soon as the server listens, without waiting for remote
+URL, LAN URLs, remote link) to every `IWayInPresenterPort` as soon as the server listens, without waiting for remote
 access, and again on each change, never the same URLs twice in a row, and nothing while the web channel is off. The
 remote link is null until remote access reports one, so a failed or slow remote start never delays the banner, which
 is written again when the link arrives after it.
@@ -87,6 +89,11 @@ is written again when the link arrives after it.
 - Unsupervised, the presenter is `TerminalWayInPresenterAdapter`, the banner written through `ITerminalPort`.
 - Supervised, there is none: the app captures the server's output into a log file that must not hold the token, and
   its window signs in by itself and shows the remote link (the share dialog over `remote.link`).
+- `GetLanAccessUseCase` (exported to the web channel, `lan.access.get`) answers `LanAccess` of
+  `@agent-remote-control/protocol/lan-access` to the page that asks, supervised or not: `network` with
+  `WayInLinksService.lanUrls()` (one link per LAN address, an empty list when the machine has none), `loopback` while the
+  server listens on loopback only, and `withheld` to a page that is not on the server's machine (`onServerMachine`
+  false), since every link carries the token. The answer is the `HOST` the server started with, not a saved one.
 
 ## Start
 
@@ -109,4 +116,5 @@ is written again when the link arrives after it.
 - `host-supervisor/testing/stub-server-restart.ts`: `StubServerRestart` with `available` and the `restarts` count.
 - `orchestrator/testing/stub-turn-activity.port.ts`: `StubTurnActivityPort` plays the running turns with `set`.
 - `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
+- `way-in/testing/way-in.fixture.ts`: `wayInServiceOf` and `wayInLinksOf` over fixed LAN addresses (`lanAddressesAt`).
 - `paths/testing/stub-user-path.ts`: `StubUserPath` counts refreshes; `StubUserPathSource` answers reads in order.

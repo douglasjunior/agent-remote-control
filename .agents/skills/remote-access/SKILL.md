@@ -134,17 +134,20 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   the access token holds fewer than 32 characters or `REMOTE_URL` is missing or untrusted (both logged as errors,
   from `RemoteLinkService.resolve()`), and otherwise publishes its link through `RemoteLinkService.publish(link)`, or
   `null` when it stays off, which reaches `WayInService.setRemoteLink`. The `way-in` module works out
-  the way in (`WayIn`: port, token, the local URL, the LAN URL and the remote link) and hands it to every
+  the way in (`WayIn`: port, token, the local URL, the LAN URLs and the remote link) and hands it to every
   `IWayInPresenterPort`: `TerminalWayInPresenterAdapter`, the banner, unless an app supervises the server (its window
   shows the remote link through `remote.link`, see the `host-supervisor` skill). The banner writes straight to the terminal through `ITerminalPort`, never to the logger, so `docker logs`
   shows it: a title, the QR code, the URL and the access token, each explained, in colors (`node:util` `styleText`) only
-  on a TTY without `NO_COLOR`. With remote access off, the QR and the URL are the LAN URL
-  `http://<LAN address>:<port>/#token=…` (`ILanAddressPort` → `OsLanAddressAdapter`: the first external IPv4 address of
-  `os.networkInterfaces()`, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a
-  LAN URL. There is no LAN URL while the server listens on loopback only (`HOST=127.0.0.1`,
-  `ServerEnvironmentService.loopbackOnly()`) or without a LAN address. The port is `ServerEnvironmentService.port()`
+  on a TTY without `NO_COLOR`. With remote access off, the QR holds the first LAN URL
+  `http://<LAN address>:<port>/#token=…` and the banner lists every LAN URL (`WayInLinksService.lanUrls()`, one per
+  address of `ILanAddressPort` → `OsLanAddressAdapter`: every external IPv4 address of `os.networkInterfaces()`, once
+  each, private ranges first) with a `localhost` line for this machine, or `localhost` alone without a LAN URL. There is
+  no LAN URL while the server listens on loopback only (`HOST=127.0.0.1`, `ServerEnvironmentService.loopbackOnly()`,
+  where `lanUrls()` is null) or without a LAN address. The port is `ServerEnvironmentService.port()`
   (`PORT`) when `ServerEnvironmentService.staticDirectory()` (`WEB_STATIC_DIR`) is set, since the server then serves the
-  web app, and the web dev server's `5173` otherwise. `setRemoteLink` only records the value until `main.ts` calls
+  web app, and the web dev server's `5173` otherwise. `WayInLinksService` builds every link (`localUrl()`, `lanUrls()`,
+  the addresses read at each call); `GetLanAccessUseCase` hands the LAN URLs to the web channel's `lan.access.get` (the
+  `host-supervisor` skill). `setRemoteLink` only records the value until `main.ts` calls
   `announce()` after `app.listen`, once Nest has flushed its buffered startup logs (a link that arrives later is
   announced at once). Identical URLs are never announced twice in a row, new ones are. A change of any key in
   `REMOTE_ACCESS_SETTING_KEYS` (`REMOTE_ENABLED`, `REMOTE_URL`; `WEB_ACCESS_TOKEN` applies only when the whole server
@@ -174,9 +177,10 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   per host, and an inbox of the `questions.pending` of every host. The signaling server does not know it exists.
 - `RemoteLinkProvider` (components/share, mounted in `AppLayout`) is the one owner of `remote.link.get`/`remote.link`: it asks once
   when the connection opens and follows the `remote.link` the host broadcasts on every change, and `useRemoteLink()` reads it, so a save
-  never makes anything ask again. `RemoteQrCode` and `CopyLinkButton`
-  draw and copy the link, so it goes to no external service. `RemotePairing` (Settings > Network, group `remote`) shows
-  them behind a "Show QR code" button; `ShareDialog`, the "Open on another device" button of the top bar on every
+  never makes anything ask again. `LinkQrCode` and `CopyLinkButton`
+  draw and copy the link, so it goes to no external service. `QrCodeLink` puts the copy button and a "Show QR code" toggle beside
+  what describes a link; `RemotePairing` (Settings > Network, group `remote`) shows the remote link through it, as
+  `LanAccessPanel` shows each LAN link; `ShareDialog`, the "Open on another device" button of the top bar on every
   connection type, shows them in a dialog, with the route of the open conversation (`/c/<id>`) added after the instance
   path so the phone opens the same conversation, or, while the link is null, `RemoteAccessForm` to turn remote access on (the same form as the first-run Phone step: a switch, then a radio choice between ARC's public server, `SUGGESTED_SIGNALING_URL` of the protocol's `remote-link`, preselected while no other address is saved, and the user's own server, whose address field shows only when chosen; the switch saves `REMOTE_ENABLED` with the chosen `REMOTE_URL` at once).
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per

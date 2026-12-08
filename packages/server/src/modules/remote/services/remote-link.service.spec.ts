@@ -8,9 +8,8 @@ import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
-import { WayInService } from '../../way-in/services/way-in.service.js';
-import { lanAddressAt } from '../../way-in/testing/fixed-lan-address.js';
 import { RecordingWayInPresenter } from '../../way-in/testing/recording-way-in-presenter.js';
+import { wayInServiceOf } from '../../way-in/testing/way-in.fixture.js';
 
 import { RemoteIdentityService } from './remote-identity.service.js';
 import { RemoteLinkService } from './remote-link.service.js';
@@ -33,7 +32,7 @@ describe('RemoteLinkService', () => {
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), files, settings);
     const accessToken = new AccessTokenService(dataDirectoryAt(dataDir), files, new RuntimeSettingsService());
     presenter = new RecordingWayInPresenter();
-    const wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt(null), [presenter]);
+    const wayIn = wayInServiceOf({ accessToken, environment: serverEnvironmentOf(3000), presenters: [presenter] });
     await wayIn.announce();
     link = new RemoteLinkService(identity, accessToken, wayIn);
   });

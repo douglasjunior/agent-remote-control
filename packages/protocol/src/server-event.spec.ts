@@ -130,6 +130,10 @@ describe('parseServerEvent', () => {
     { type: 'auth.status.failed' },
     { type: 'remote.link', link: 'https://p2p.example.com/i/abc#fp=x&token=y' },
     { type: 'remote.link', link: null },
+    { type: 'lan.access', access: { state: 'network', links: ['http://192.168.1.20:3000/#token=t', 'http://10.0.0.5:3000/#token=t'] } },
+    { type: 'lan.access', access: { state: 'network', links: [] } },
+    { type: 'lan.access', access: { state: 'loopback' } },
+    { type: 'lan.access', access: { state: 'withheld' } },
     { type: 'questions.pending', questions: [] },
     {
       type: 'questions.pending',

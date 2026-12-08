@@ -5,6 +5,7 @@ import type { RequirementRequester } from '../../agent/models/requirement-reques
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
+import { isOnServerMachine } from '../utils/server-machine.util.js';
 
 
 /** What the first run checks on the machine, and the install it offers for it; both answer the asking connection only. */
@@ -31,6 +32,6 @@ export class WebRequirementsService {
   }
 
   private requester(connection: IClientConnection): RequirementRequester {
-    return { onServerMachine: !connection.viaRemote && !connection.fromNetwork };
+    return { onServerMachine: isOnServerMachine(connection) };
   }
 }

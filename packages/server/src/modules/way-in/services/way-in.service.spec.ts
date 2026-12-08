@@ -4,10 +4,8 @@ import { AccessTokenService } from '../../access-token/services/access-token.ser
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
-import { lanAddressAt } from '../testing/fixed-lan-address.js';
 import { RecordingWayInPresenter } from '../testing/recording-way-in-presenter.js';
-
-import { WayInService } from './way-in.service.js';
+import { wayInServiceOf } from '../testing/way-in.fixture.js';
 
 
 const TOKEN = 'a-secret/token';
@@ -16,10 +14,10 @@ const REMOTE_LINK = 'https://arc.example.com/i/abc#fp=def&token=a-secret%2Ftoken
 describe('WayInService', () => {
   let presenters: RecordingWayInPresenter[];
 
-  const create = (lan: string | null = null, environment = serverEnvironmentOf(3000)) => {
+  const create = (addresses: readonly string[] = [], environment = serverEnvironmentOf(3000)) => {
     presenters = [new RecordingWayInPresenter(), new RecordingWayInPresenter()];
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
-    return new WayInService(accessToken, environment, lanAddressAt(lan), presenters);
+    return wayInServiceOf({ accessToken, environment, presenters, addresses });
   };
   const presented = () => presenters[0].presented;
 
@@ -34,7 +32,7 @@ describe('WayInService', () => {
   });
 
   it('should announce the URLs of the web app\'s dev server, with the token, to every presenter', async () => {
-    const service = create('192.168.1.20');
+    const service = create(['192.168.1.20', '10.0.0.5']);
 
     await service.announce();
     await service.setRemoteLink(REMOTE_LINK);
@@ -43,7 +41,7 @@ describe('WayInService', () => {
       port: 3000,
       token: TOKEN,
       localUrl: 'http://localhost:5173/#token=a-secret%2Ftoken',
-      lanUrl: 'http://192.168.1.20:5173/#token=a-secret%2Ftoken',
+      lanUrls: ['http://192.168.1.20:5173/#token=a-secret%2Ftoken', 'http://10.0.0.5:5173/#token=a-secret%2Ftoken'],
       remoteLink: REMOTE_LINK,
     };
     expect(presenters[0].presented).toEqual([{ ...expected, remoteLink: null }, expected]);
@@ -51,24 +49,24 @@ describe('WayInService', () => {
   });
 
   it('should use the server port when the server serves the web app', async () => {
-    const service = create('10.0.0.5', serverEnvironmentOf(4000, '/app/web'));
+    const service = create(['10.0.0.5'], serverEnvironmentOf(4000, '/app/web'));
 
     await service.setRemoteLink(null);
     await service.announce();
 
-    expect(presented()[0]).toMatchObject({ localUrl: 'http://localhost:4000/#token=a-secret%2Ftoken', lanUrl: 'http://10.0.0.5:4000/#token=a-secret%2Ftoken' });
+    expect(presented()[0]).toMatchObject({ localUrl: 'http://localhost:4000/#token=a-secret%2Ftoken', lanUrls: ['http://10.0.0.5:4000/#token=a-secret%2Ftoken'] });
   });
 
-  it('should leave the LAN URL out while the server listens on loopback only or the machine has no LAN address', async () => {
-    const loopback = create('10.0.0.5', serverEnvironmentOf(4000, '/app/web', true, '127.0.0.1'));
+  it('should leave the LAN URLs out while the server listens on loopback only or the machine has no LAN address', async () => {
+    const loopback = create(['10.0.0.5'], serverEnvironmentOf(4000, '/app/web', true, '127.0.0.1'));
     await loopback.setRemoteLink(null);
     await loopback.announce();
-    expect(presented()[0].lanUrl).toBeNull();
+    expect(presented()[0].lanUrls).toEqual([]);
 
-    const offline = create(null);
+    const offline = create();
     await offline.setRemoteLink(null);
     await offline.announce();
-    expect(presented()[0].lanUrl).toBeNull();
+    expect(presented()[0].lanUrls).toEqual([]);
   });
 
   it('should announce again when the link changes and not for the same link', async () => {
@@ -109,7 +107,7 @@ describe('WayInService', () => {
   });
 
   it('should stay silent when the web channel is off', async () => {
-    const service = create(null, serverEnvironmentOf(3000, undefined, false));
+    const service = create([], serverEnvironmentOf(3000, undefined, false));
 
     await service.setRemoteLink(REMOTE_LINK);
     await service.announce();

@@ -9,9 +9,9 @@ import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { CopyLinkButton } from './copy-link-button.js';
+import { LinkQrCode } from './link-qr-code.js';
 import { remoteLinkForConversation } from './remote-link-for-conversation.js';
 import { useRemoteLink } from './remote-link-provider.js';
-import { RemoteQrCode } from './remote-qr-code.js';
 
 
 /**
@@ -66,7 +66,7 @@ function ShareDialogContent() {
       {link === null && <RemoteAccessForm id="share-remote-access" />}
       {typeof link === 'string' && (
         <div className="flex min-w-0 flex-col gap-3">
-          <RemoteQrCode link={link} />
+          <LinkQrCode link={link} />
           <p className="max-h-16 overflow-y-auto text-xs break-all text-muted-foreground">{link}</p>
           <CopyLinkButton link={link} />
           <p className="text-[13px] leading-snug text-muted-foreground">{t('shareDialog.warning')}</p>

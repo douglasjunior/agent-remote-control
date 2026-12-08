@@ -35,7 +35,7 @@ To run the desktop app (an Electron window and tray around the same server, rend
 pnpm dev:desktop
 ```
 
-The window is a renderer that reaches the server over a WebSocket at an address the app hands it, so the server listens on a free port picked at every start. The View menu has "Toggle React Grab" in development. The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`Agent Remote Control Dev` under `~/.config`, `~/Library/Application Support` or `%APPDATA%`).
+The window is a renderer that reaches the server over a WebSocket at an address the app hands it, so the server listens on the port it used last, or on a free one when another program holds it. The View menu has "Toggle React Grab" in development. The first launch asks where to keep your projects. The server runs as a child process with its data in the app's user data folder (`Agent Remote Control Dev` under `~/.config`, `~/Library/Application Support` or `%APPDATA%`).
 
 To build an installer of the desktop app for this machine (downloads the pinned Node.js, so it needs internet access), see [Build and release](build-and-release.md):
 

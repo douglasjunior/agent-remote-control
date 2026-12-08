@@ -16,8 +16,8 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { createNodeLockedFiles } from '../../storage/testing/node-locked-files.js';
 import { WayInService } from '../../way-in/services/way-in.service.js';
-import { lanAddressAt } from '../../way-in/testing/fixed-lan-address.js';
 import { RecordingWayInPresenter } from '../../way-in/testing/recording-way-in-presenter.js';
+import { wayInServiceOf } from '../../way-in/testing/way-in.fixture.js';
 import type { IClientConnection } from '../../web/ports/client-transport.port.js';
 import { RemoteIdentityService } from '../services/remote-identity.service.js';
 import { RemoteLinkService } from '../services/remote-link.service.js';
@@ -74,7 +74,7 @@ describe('RemoteClientTransportAdapter', () => {
     identity = new RemoteIdentityService(dataDirectoryAt(dataDir), createNodeLockedFiles(), settings);
     accessToken = new AccessTokenService(dataDirectoryAt(dataDir), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     presenter = new RecordingWayInPresenter();
-    wayIn = new WayInService(accessToken, serverEnvironmentOf(3000), lanAddressAt('192.168.1.20'), [presenter]);
+    wayIn = wayInServiceOf({ accessToken, environment: serverEnvironmentOf(3000), presenters: [presenter], addresses: ['192.168.1.20'] });
     await wayIn.announce();
     remoteLink = new RemoteLinkService(identity, accessToken, wayIn);
     signaling = new FakeSignalingClient();

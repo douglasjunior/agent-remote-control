@@ -345,9 +345,14 @@
   },
   "remotePairing": {
     "unavailable": "Para abrir este servidor pelo celular, ative o acesso remoto e escolha um servidor de sinalização acima. Um QR code aparece aqui quando os dois estiverem definidos.",
-    "hint": "Pareie um celular: escaneie o código com a câmera e a página abre já autenticada. Quem escanear pode controlar seus agentes, então mostre-o só para você.",
-    "hide": "Ocultar QR code",
-    "show": "Mostrar QR code"
+    "hint": "Pareie um celular: escaneie o código com a câmera e a página abre já autenticada. Quem escanear pode controlar seus agentes, então mostre-o só para você."
+  },
+  "lanAccess": {
+    "hint_one": "Dispositivos na mesma rede deste computador abrem o ARC com este link, já autenticados. Ele carrega o token de acesso, então mantenha-o privado: quem o tiver pode controlar seus agentes.",
+    "hint_other": "Dispositivos na mesma rede deste computador abrem o ARC com um destes links, um para cada rede em que ele está, já autenticados. Eles carregam o token de acesso, então mantenha-os privados: quem tiver um deles pode controlar seus agentes.",
+    "noAddress": "O servidor escuta em todas as redes, mas este computador está sem endereço de rede agora, então nenhum outro dispositivo consegue alcançá-lo. Conecte-o a uma rede Wi-Fi ou cabeada e abra esta seção de novo.",
+    "opensAfterRestart": "Depois de reiniciar, dispositivos na mesma rede podem abrir o ARC, e o link que eles abrem aparece aqui.",
+    "closesAfterRestart": "Depois de reiniciar, o servidor escuta só neste computador e nenhum outro dispositivo consegue alcançá-lo."
   },
   "field": {
     "sourceSaved": "Salvo",

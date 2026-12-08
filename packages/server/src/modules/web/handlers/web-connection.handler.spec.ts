@@ -14,7 +14,7 @@ import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
-import { dataDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
@@ -24,6 +24,8 @@ import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixt
 import { StubSpeechSetup } from '../../speech-to-text/testing/stub-speech-setup.js';
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
+import { wayInLinksOf } from '../../way-in/testing/way-in.fixture.js';
+import { GetLanAccessUseCase } from '../../way-in/use-cases/get-lan-access.use-case.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { ConversationEntryService } from '../services/conversation-entry.service.js';
@@ -164,6 +166,7 @@ describe('WebConnectionHandler', () => {
       new WebSquadsService(configuration, harness.registry),
       new ApplyConversationSquadUseCase(configuration, getProfiles, events),
       remoteLink.web,
+      new GetLanAccessUseCase(wayInLinksOf({ accessToken, environment: serverEnvironmentOf(3000, '/app/web'), addresses: ['192.168.1.20'] })),
       new ListPendingQuestionsUseCase(events, store),
       push.service,
       previews,
@@ -293,6 +296,23 @@ describe('WebConnectionHandler', () => {
       connection.receive({ type: 'remote.link.get' });
 
       await rs.waitFor(() => expect(sent().at(-1)).toEqual({ type: 'remote.link', link: 'https://arc.example.com/i/abc#fp=x&token=y' }));
+    });
+
+    it('should answer lan.access.get on the server\'s machine with the LAN links, which carry the token', async () => {
+      connection.receive({ type: 'lan.access.get' });
+      await settle();
+
+      expect(sent()).toEqual([{ type: 'lan.access', access: { state: 'network', links: ['http://192.168.1.20:3000/#token=secret'] } }]);
+    });
+
+    it.each([{ viaRemote: true }, { fromNetwork: true }])('should withhold the LAN links from a page on another device (%o)', async (traits) => {
+      const elsewhere = Object.assign(new FakeClientConnection('elsewhere'), traits);
+      transport.connect(elsewhere);
+      elsewhere.receive({ type: 'auth', token: 'secret' });
+      elsewhere.receive({ type: 'lan.access.get' });
+      await settle();
+
+      expect(elsewhere.sent.slice(3)).toEqual([{ type: 'lan.access', access: { state: 'withheld' } }]);
     });
 
     it('should answer quota.get to the requester with the reports and their time', async () => {

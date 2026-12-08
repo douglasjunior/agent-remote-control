@@ -130,6 +130,10 @@
     "custom": "Custom (inherit)",
     "label": "Squad"
   },
+  "qrCodeLink": {
+    "show": "Show QR code",
+    "hide": "Hide QR code"
+  },
   "copyLink": {
     "copy": "Copy link",
     "failed": "Could not copy. Select the link and copy it by hand."

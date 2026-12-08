@@ -62,7 +62,7 @@ packages/web-app/src/
 │   ├── squads/              # SquadList, SquadEditor, useSquads and the roles a squad can set
 │   ├── settings/            # RoleEditor (agent, model and effort), RoleForm and the option lists, shared by the settings sheet and the squad editor
 │   ├── settings-hub/        # the hub: layout, section nav, server settings provider and sections, squads and skills sections, the path helpers, the old-address redirect
-│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test, `SettingsViewsProvider` with `useSettingViews`/`useSettingView` (the one copy per connection of `settings.get`/`settings`, mounted in `AppLayout`), `useSaveSettings` (the `settings.set`/`settings.reset` request and `settings.result` correlation every save uses) and `RemoteAccessForm` (the remote access switch and server choice, shown by the wizard, the share dialog and Settings › Network)
+│   ├── server-settings/     # the fields of the server settings: SettingField, drafts and their checks, duration units, texts, the Discord connection test, `SettingsViewsProvider` with `useSettingViews`/`useSettingView` (the one copy per connection of `settings.get`/`settings`, mounted in `AppLayout`), `useSaveSettings` (the `settings.set`/`settings.reset` request and `settings.result` correlation every save uses), `LanAccessPanel` with `useLanAccess` (the LAN links below the listen address) and `RemoteAccessForm` (the remote access switch and server choice, shown by the wizard, the share dialog and Settings › Network)
 │   ├── prompt-input/        # PromptInput and its hooks: history, file mentions, attachments, voice
 │   └── entries/             # feed rows: handoff rows, activity groups, messages, questions, retries
 └── lib/                     # cn(), agent-identity (mark, color, stage, responsibility per role), tool-label, formatting, clocks, media query, useStoredFlag, randomId, copyText and useCopyText
@@ -148,7 +148,7 @@ packages/web-app/src/
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
-  `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The dialog is
+  `useRemoteLink`, built on the shared `LinkQrCode` and `CopyLinkButton` (see the remote-access skill). The dialog is
   open while the address carries `?share=1` (the button and the desktop app's share request set it on the page shown,
   closing removes it, other parameters stay); a new desktop window loads `/?share=1`. On a conversation the dialog
   shares that conversation's link. While the link is

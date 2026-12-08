@@ -42,6 +42,11 @@ describe('Preferences', () => {
     expect(new Preferences(file).get().projectsFolder).toBe('/projects');
   });
 
+  it('should keep the port the server listened on last and drop one that is not a port', () => {
+    expect(new Preferences(new MemoryFile('{"serverPort":4321}')).get().serverPort).toBe(4321);
+    expect(new Preferences(new MemoryFile('{"serverPort":70000,"projectsFolder":"/p"}')).get()).toMatchObject({ projectsFolder: '/p', serverPort: undefined });
+  });
+
   it('should keep the language the person chose and drop one the app is not translated into', () => {
     expect(new Preferences(new MemoryFile('{"language":"pt"}')).get().language).toBe('pt');
     expect(new Preferences(new MemoryFile('{"language":"fr","projectsFolder":"/p"}')).get()).toMatchObject({ projectsFolder: '/p', language: undefined });

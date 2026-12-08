@@ -62,7 +62,8 @@ so a draft survives switching sections.
   - **Agents**: `AgentAvailability`, one row per agent with its install state and, once installed, its sign-in (see
     [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
-  - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins) and remote
+  - **Network**: the "Server" group (port, listen address, web interface, access token, allowed origins), with
+    `LanAccessPanel` right below the listen address (`HOST`), and remote
     access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them, and on a page whose `transport` is `webrtc` or `turn`, with a note that remote access cannot be turned off or moved to another server through itself), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
   - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
     Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
@@ -87,6 +88,15 @@ so a draft survives switching sections.
   (`DESKTOP_CHANGEABLE_SETTINGS`, offered by the host's `settingChange(key)`: the projects folder) has a "Change…"
   button beside the value that calls the bridge's `changeSetting(key)`; the app runs its own flow (folder dialog, check,
   restart) and nothing is drafted or sent from the page.
+- `LanAccessPanel` renders only where `useHost().onServerMachine` (the desktop app, a browser on a loopback address),
+  so no other page asks; `useLanAccess` sends `lan.access.get` at each mount and each `open` and keeps the last
+  `lan.access`. For `network` it says devices on the same network open ARC with the link (or one of the links, one per
+  network) already signed in and that the link carries the token, so keep it private, then one row per link named by
+  its address and port (`aria-label`; the token shows nowhere): `QrCodeLink` ("Show QR code"/"Hide QR code"
+  and "Copy link", shared with `RemotePairing`); with no link, that the computer has no network address. With `HOST` in
+  `restart.pending` (passed as `pending`), `network` adds that after the restart the server listens on this computer
+  only, and `loopback` says devices of the network can open ARC after the restart; `loopback` without it and
+  `withheld` show nothing. It follows the address in effect, never a draft or a saved value alone.
 - Controls by kind: `Switch` (boolean), `Input` with `inputMode="numeric"` and a unit hint (days, characters) for an
   integer, `Input` for text, `ChoiceSelect` for a choice.
 - A duration (an integer whose key ends in `_MS`) is edited in `minutes`, or in `seconds` when its default is under a

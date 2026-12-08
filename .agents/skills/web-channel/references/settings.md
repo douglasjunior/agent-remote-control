@@ -15,6 +15,11 @@ language.
   of the remote module): the link remote access runs under, or `null` while it is off (disabled, `REMOTE_URL` missing or
   untrusted, or an access token under 32 characters). Whenever that link changes, `WebRemoteLinkService` broadcasts
   `remote.link` to every authenticated connection, so a client asks once and then only listens.
+- `lan.access.get` answers the requester alone with `lan.access { access }` (`GetLanAccessUseCase` of the way-in
+  module, the `host-supervisor` skill): `network { links }` (one link per LAN address of the machine, each carrying the
+  token; empty without one), `loopback` while the server listens on loopback only, or `withheld` for a connection that
+  is not on the server's machine (`isOnServerMachine` of `utils/server-machine.util.ts`: neither `viaRemote` nor
+  `fromNetwork`, the rule `WebRequirementsService` follows too). It is never broadcast and never logged.
 - `settings.set { requestId, changes }` takes the values by key, `USER_LANGUAGE` included. The language is checked with
   `userLanguageSchema` and every other value by `ChangeSettingsUseCase` against the catalog before anything is saved;
   then the settings are saved and the language stored (`setLanguage`). `settings.reset { requestId, keys }` removes the saved

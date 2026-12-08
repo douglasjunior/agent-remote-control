@@ -6,6 +6,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
+import { GetLanAccessUseCase } from '../../way-in/use-cases/get-lan-access.use-case.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { type IClientConnection, IClientTransportPort } from '../ports/client-transport.port.js';
 import { IConversationStorePort } from '../ports/conversation-store.port.js';
@@ -45,6 +46,7 @@ import { ResumeConversationWorkUseCase } from '../use-cases/resume-conversation-
 import { RetryConversationTurnUseCase } from '../use-cases/retry-conversation-turn.use-case.js';
 import { SendConversationMessageUseCase } from '../use-cases/send-conversation-message.use-case.js';
 import { SetConversationProfilesUseCase } from '../use-cases/set-conversation-profiles.use-case.js';
+import { isOnServerMachine } from '../utils/server-machine.util.js';
 
 
 export const AUTH_TIMEOUT_MS = 5_000;
@@ -117,6 +119,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly squads: WebSquadsService,
     private readonly applySquad: ApplyConversationSquadUseCase,
     private readonly remoteLinks: WebRemoteLinkService,
+    private readonly lanAccess: GetLanAccessUseCase,
     private readonly pendingQuestions: ListPendingQuestionsUseCase,
     private readonly push: WebPushService,
     private readonly previews: WebPreviewService,
@@ -274,6 +277,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       case 'remote.link.get':
         connection.send(this.remoteLinks.event());
+        return;
+      case 'lan.access.get':
+        connection.send({ type: 'lan.access', access: this.lanAccess.execute({ onServerMachine: isOnServerMachine(connection) }) });
         return;
       case 'push.key':
         connection.send(await this.push.key());

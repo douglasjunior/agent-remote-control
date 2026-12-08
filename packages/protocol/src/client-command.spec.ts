@@ -56,6 +56,7 @@ describe('parseClientCommand', () => {
     { type: 'artifact.delete', conversationId: 'c', requestId: 'r', id: 'T-1' },
     { type: 'questions.pending' },
     { type: 'remote.link.get' },
+    { type: 'lan.access.get' },
     { type: 'push.key' },
     { type: 'speech.install' },
     { type: 'speech.install', model: 'large-v3-turbo' },

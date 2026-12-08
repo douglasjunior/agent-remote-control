@@ -2,8 +2,8 @@
 name: desktop
 description: >
   The Electron desktop app in packages/desktop: the main process that supervises the server as a child process (fork,
-  restart with backoff, shutdown with a deadline, process tree kill), the server output log, the free port picked at every
-  start, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
+  restart with backoff, shutdown with a deadline, process tree kill), the server output log, the port kept between
+  starts, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
   protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main window and its startup screens, the navigation guard, the renderer's Content-Security-Policy,
   the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
   the packaging (toolchain download, staging, electron-builder, fuses), the Microsoft Store package and its submission
@@ -99,15 +99,19 @@ a WebSocket at the address the main process gives it through the preload script.
   `Bootstrap.changeProjectsFolder()`, the tray's "Change…" and Settings › General's "Change…" (`changeSetting('WORKSPACE_DIR')`
   of the bridge, through `Bootstrap.changeSetting`), runs the same check, restarts the server and says the old projects stay.
   The preference is the one owner of the folder: the server takes it as `WORKSPACE_DIR`, which the app manages.
-- Port: nothing saves it. `PortPicker.pick()` asks `findFreePort` for a free port on `127.0.0.1` (`SERVER_LOOPBACK`, the
-  address the renderer reaches) before the first start, after a crash (`down`) and before
-  "Try again"; `launch` passes `PortPicker.current` as `PORT`. The renderer's origin is `app://arc`, which does not depend on
-  the port, and each `ready` sends the renderer the new address, so the port may differ at every start. A port taken
-  between the pick and the listen, or taken on another address the server listens on, makes the server exit, which is a
-  crash that picks again. The renderer's policy names
+- Port: `PortPicker` probes with `probePort` (bind and release) on `127.0.0.1` (`SERVER_LOOPBACK`, the address the
+  renderer reaches) and keeps every port it picks as `serverPort` in the preferences. `pick()` returns that port while
+  it is free and a free port the system chooses otherwise (first launch, or another program took it), so the LAN links
+  of Settings › Network and their QR codes survive restarts; `pickNew()` always takes a free one. `Bootstrap` calls
+  `pick()` before the first start and `pickNew()` or `pick()` after a crash (`down`) and before "Try again": a server
+  that exited before `ready` may have failed to listen on a port taken on another address it listens on (Settings ›
+  Network opens it to the network), which the loopback probe cannot see, so it gets a new port; one that exited after
+  its `ready` keeps its port. A restart (`stopping`) counts the next server as not ready yet. `launch` passes `PortPicker.current`
+  as `PORT`. The renderer's origin is `app://arc`, which does not depend on the port, and each `ready` sends the
+  renderer the address. The renderer's policy names
   the port (below), so the first pick comes before the window loads, and a later pick that differs from the previous one
   loads the page again (`MainWindow.reload`).
-- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `startAtLogin`, `trayNoticeShown`, `language` (`en`, `pt` or `es`; absent until the person chooses one). An unreadable file means the defaults; unknown keys and an unsupported language are dropped.
+- `preferences.json` in the user data folder (`Preferences` over `JsonPreferencesFile`): `projectsFolder`, `startAtLogin`, `trayNoticeShown`, `language` (`en`, `pt` or `es`; absent until the person chooses one), `serverPort` (the port the server was given last). An unreadable file means the defaults; unknown keys, an unsupported language and a `serverPort` that is not a port are dropped.
 
 ## Window and renderer
 
