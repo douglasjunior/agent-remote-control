@@ -1,10 +1,7 @@
 import type { SpeechDevice } from '@agent-remote-control/protocol/speech';
 
-/**
- * The tag of the `speech-tools.yml` release that carries the archives below, `speech-tools-<version>`. It is empty
- * until the workflow publishes one.
- */
-export const SPEECH_TOOLS_VERSION = '';
+/** The tag of the `speech-tools.yml` release that carries the archives below, `speech-tools-<version>`. */
+export const SPEECH_TOOLS_VERSION = '1';
 
 export type SpeechToolsArchive = {
   readonly url: string;
@@ -16,10 +13,32 @@ export type SpeechToolsArchive = {
 /**
  * The tools archive of each `<os>-<arch>` (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows): `whisper-cli`,
  * `ffmpeg` and the libraries they load, in a `bin/` folder at the root of the archive. whisper.cpp runs on the GPU of any
- * vendor there (Vulkan on Windows and Linux, Metal and Core ML on Apple Silicon) and on the CPU without one. A system without an entry has no
- * downloadable tools part; `STT_WHISPER_BIN`, `STT_FFMPEG_BIN` or binaries on the `PATH` still make it ready.
+ * vendor there (Vulkan on Windows and Linux, Metal and Core ML on Apple Silicon) and on the CPU without one. A system
+ * without an entry has no downloadable tools part; `STT_WHISPER_BIN`, `STT_FFMPEG_BIN` or binaries on the `PATH` still
+ * make it ready.
  */
-export const SPEECH_TOOLS: Readonly<Record<string, SpeechToolsArchive>> = {};
+export const SPEECH_TOOLS: Readonly<Record<string, SpeechToolsArchive>> = {
+  'darwin-arm64': {
+    url: 'https://github.com/douglasjunior/agent-remote-control/releases/download/speech-tools-1/speech-tools-darwin-arm64.tar.gz',
+    sha256: '90ca5af55bb144caf12d82d37c94a544e28aed1bb14f3687c6b85583f4da0564',
+    size: 2213625,
+  },
+  'darwin-x64': {
+    url: 'https://github.com/douglasjunior/agent-remote-control/releases/download/speech-tools-1/speech-tools-darwin-x64.tar.gz',
+    sha256: '32cd714dbae2eba61da0baef3ff8b7d812e6260cc500ebb6e1e33a6b41a036fb',
+    size: 2350651,
+  },
+  'linux-x64': {
+    url: 'https://github.com/douglasjunior/agent-remote-control/releases/download/speech-tools-1/speech-tools-linux-x64.tar.gz',
+    sha256: '1363e7424a9eb3251b41acb42d5198416eab6c795dd3578c53fcc08103fe7478',
+    size: 18376522,
+  },
+  'win32-x64': {
+    url: 'https://github.com/douglasjunior/agent-remote-control/releases/download/speech-tools-1/speech-tools-win32-x64.zip',
+    sha256: '81d112aea05a31b1e590c4a6b6b73562679aa33f1200d995b22f4fb314f7ba43',
+    size: 16283858,
+  },
+};
 
 /** Memory a GPU needs to run `large-v3-turbo` comfortably. */
 export const GPU_MODEL_MEMORY_MB = 4096;

@@ -64,9 +64,9 @@ to the device the run used by name (a CUDA device with no name match takes the `
 An AMD or Intel Vulkan device has unknown memory, so it keeps the recommendation `small`; the user can still choose
 a larger model.
 
-- **Never write a checksum that was not computed from the published file.** `SPEECH_TOOLS` stays empty until the
-  `speech-tools.yml` release of that version exists; the spec checks that every entry has a real SHA-256 and the
-  release URL (`speech-tools-<os>-<arch>`).
+- **Never write a checksum that was not computed from the published file.** An entry of `SPEECH_TOOLS` comes only from
+  the manifest of a published `speech-tools-<version>` release, checked against the downloaded archive; the spec checks
+  that every entry has a real SHA-256 and the release URL (`speech-tools-<os>-<arch>`).
 - **Archive layout** (the contract of `speech-tools.yml`): `speech-tools-<os>-<arch>.tar.gz` (`.zip` on Windows) with
   a `bin/` folder holding `whisper-cli`, `ffmpeg` (`.exe` on Windows) and the libraries they load
   (`scripts/speech-tools/package.sh`). The setup unpacks it into a temporary folder and renames its `bin/` to

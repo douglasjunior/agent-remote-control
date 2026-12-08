@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { SPEECH_MODELS } from '../constants/speech-downloads.constant.js';
+import { platformKey, SPEECH_MODELS, SPEECH_TOOLS } from '../constants/speech-downloads.constant.js';
 
 import { SpeechCatalogService } from './speech-catalog.service.js';
 
@@ -25,7 +25,7 @@ describe('SpeechCatalogService', () => {
     expect(catalog.recommendedModel({ kind: 'cpu' })).toBe(process.platform === 'darwin' && process.arch === 'arm64' ? 'large-v3-turbo' : 'small');
   });
 
-  it('should have no tools archive until a release publishes one', () => {
-    expect(catalog.toolsArchive()).toBeUndefined();
+  it('should offer the tools archive of the system it runs on', () => {
+    expect(catalog.toolsArchive()).toBe(SPEECH_TOOLS[platformKey(process.platform, process.arch)]);
   });
 });
