@@ -25,6 +25,13 @@ describe('Translator', () => {
     expect(new Translator('es').t('tray.restartToUpdate', { version: '1.2.0' })).toBe('Reiniciar para actualizar (1.2.0)');
   });
 
+  it('should write the plural a count asks for', () => {
+    const translator = new Translator('pt');
+
+    expect(translator.t('dialogs.restartToUpdateDetail', { count: 1 })).toMatch(/^Há agentes trabalhando em 1 conversa,/);
+    expect(translator.t('dialogs.restartToUpdateDetail', { count: 2 })).toMatch(/^Há agentes trabalhando em 2 conversas,/);
+  });
+
   it('should switch language and tell the listeners', () => {
     const translator = new Translator('en');
     const changes: string[] = [];

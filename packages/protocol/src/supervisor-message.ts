@@ -20,6 +20,11 @@ export const serverToAppMessageSchema = z.discriminatedUnion('type', [
    * of its menus; `title` and `body` are the English text the app shows when `kind` is absent or one it does not know.
    */
   z.object({ type: z.literal('notify'), kind: pushPayloadSchema.shape.type.optional().catch(undefined), title: z.string(), body: z.string(), conversationId: z.string() }),
+  /**
+   * How many conversations have an agent turn running, whatever channel started it: the agent work stopping the server
+   * interrupts. Sent once the server starts and again on every change.
+   */
+  z.object({ type: z.literal('activity'), runningTurns: z.number().int().min(0) }),
 ]);
 export type ServerToAppMessage = z.infer<typeof serverToAppMessageSchema>;
 

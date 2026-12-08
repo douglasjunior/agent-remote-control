@@ -6,6 +6,7 @@ describe('serverToAppMessageSchema', () => {
     { type: 'ready', port: 4317, token: 'secret' },
     { type: 'restart' },
     { type: 'notify', kind: 'question', title: 'ARC', body: 'A question waits', conversationId: 'c1' },
+    { type: 'activity', runningTurns: 2 },
   ])('should accept $type', (message) => {
     expect(serverToAppMessageSchema.parse(message)).toEqual(message);
   });
@@ -15,6 +16,11 @@ describe('serverToAppMessageSchema', () => {
 
     expect(serverToAppMessageSchema.parse(base)).toEqual(base);
     expect(serverToAppMessageSchema.parse({ ...base, kind: 'newer' })).toEqual(base);
+  });
+
+  it('should refuse a count of running turns that is negative or not whole', () => {
+    expect(serverToAppMessageSchema.safeParse({ type: 'activity', runningTurns: -1 }).success).toBe(false);
+    expect(serverToAppMessageSchema.safeParse({ type: 'activity', runningTurns: 1.5 }).success).toBe(false);
   });
 
   it('should refuse a port out of range and an unknown type', () => {

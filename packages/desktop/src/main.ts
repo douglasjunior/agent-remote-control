@@ -270,12 +270,13 @@ function start() {
     }),
     timers,
     log,
-    confirmRestart: async (version) => {
+    runningTurns: () => supervisor.runningTurns,
+    confirmRestart: async (version, runningTurns) => {
       const { t } = translator;
       const { response } = await dialog.showMessageBox({
         type: 'question',
         message: t('dialogs.restartToUpdate', { version }),
-        detail: t('dialogs.restartToUpdateDetail'),
+        detail: t('dialogs.restartToUpdateDetail', { count: runningTurns }),
         buttons: [t('dialogs.restartNow'), t('dialogs.later')],
         defaultId: 0,
         cancelId: 1,

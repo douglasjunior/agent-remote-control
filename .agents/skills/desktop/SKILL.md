@@ -77,7 +77,8 @@ a WebSocket at the address the main process gives it through the preload script.
   - `ready` tells `ServerOutput` to hide the token and starts a 60 s timer; the failure count resets only when the
     timer ends with the server still up, so a server that crashes soon after `ready` keeps counting. `notify` reaches
     the subscribers. `restart` stops the server and starts it again with the configuration as
-    it is then.
+    it is then. `activity` sets `runningTurns`, the turns the current server runs (0 until it reports, and again once
+    it is being stopped or crashed); it reaches no subscriber.
   - A crash emits `down` and restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
   - `close()` sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
     off Windows, `taskkill /PID <pid> /T /F` on Windows). A server that missed the deadline is killed while alive on
@@ -255,8 +256,11 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   are offered, also to an app installed from a pre-release.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
   then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`, and
-  only after the person confirms the native dialog (`confirmRestart`: "Restart now" or "Later", one dialog at a time),
-  which says that the agents working stop and that their squad offers to continue the interrupted work. `prepareInstall` releases the single-instance lock and closes the
+  only after the person confirms the native dialog when turns are running (`runningTurns`, read from
+  `ServerSupervisor.runningTurns` at the click; `confirmRestart(version, runningTurns)`: "Restart now" or "Later"), which
+  says in how many conversations agents are working (a plural of the count), that they stop and that their squad offers to
+  continue the interrupted work. With no turn running it restarts at once. One install at a time: a click while the
+  dialog is open or the restart is under way does nothing. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".
 - A build without `app-update.yml` (electron-builder writes it only for dmg and zip on macOS, NSIS and AppImage targets,

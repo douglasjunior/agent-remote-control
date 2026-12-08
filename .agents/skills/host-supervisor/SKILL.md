@@ -3,7 +3,7 @@ name: host-supervisor
 description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
   the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
-  notify, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
+  notify, activity, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
   token and links on the terminal, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
@@ -36,9 +36,20 @@ The desktop app starts the server with `child_process.fork`, which opens an IPC 
 | Server → app | `ready { port, token }` | `HostSupervisorService.reportListening()`, which `main.ts` calls right after `app.listen`, whatever the settings leave on (the web channel included) |
 | Server → app | `restart` | `HostSupervisorService`, for "Restart now" |
 | Server → app | `notify { kind, title, body, conversationId }` | Native notifications; the app writes the text of `kind` in its own language |
+| Server → app | `activity { runningTurns }` | `TurnActivityReporterService`, see "Running turns" |
 | App → server | `shutdown` | Handled by `HostSupervisorService.bindLifecycle` |
 
 - The token travels over the channel only, never on a command line or in a log.
+
+## Running turns
+
+The app asks before a restart to update only while turns run (the `desktop` skill), so the server reports them.
+`TurnActivityReporterService` reads the orchestrator's `ITurnActivityPort` (what counts as a running turn is in the
+`orchestrator` skill) and, supervised, sends `activity` with the count once the application starts
+(`onApplicationBootstrap`, before `ready`) and on every change, with no polling; unsupervised it subscribes to nothing.
+It lives in `TurnActivityReportModule` (`turn-activity-report.module.ts`, imported by `AppModule`), apart from
+`HostSupervisorModule`: the orchestrator reaches `HostSupervisorModule` through the preview, remote and way-in modules, so
+that module importing the orchestrator would be a cycle.
 
 ## Shutdown
 
@@ -96,5 +107,6 @@ is written again when the link arrives after it.
 
 - `host-supervisor/testing/fake-supervisor.ts`: `FakeSupervisor` records `sent` and plays the app with `receive`.
 - `host-supervisor/testing/stub-server-restart.ts`: `StubServerRestart` with `available` and the `restarts` count.
+- `orchestrator/testing/stub-turn-activity.port.ts`: `StubTurnActivityPort` plays the running turns with `set`.
 - `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
 - `paths/testing/stub-user-path.ts`: `StubUserPath` counts refreshes; `StubUserPathSource` answers reads in order.

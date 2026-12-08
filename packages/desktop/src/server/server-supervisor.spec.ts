@@ -64,6 +64,37 @@ describe('ServerSupervisor', () => {
     expect(events).toEqual([message]);
   });
 
+  it('should keep the running turns the server reports, without telling the subscribers', () => {
+    const { launcher, supervisor, events } = create();
+    expect(supervisor.runningTurns).toBe(0);
+    supervisor.start();
+
+    launcher.current.receive({ type: 'activity', runningTurns: 2 });
+
+    expect(supervisor.runningTurns).toBe(2);
+    expect(events).toEqual([]);
+  });
+
+  it('should forget the running turns once the server is stopped to start again', async () => {
+    const { launcher, supervisor } = create();
+    supervisor.start();
+    launcher.current.receive({ type: 'activity', runningTurns: 2 });
+
+    await supervisor.restart();
+
+    expect(supervisor.runningTurns).toBe(0);
+  });
+
+  it('should forget the running turns of a server that crashed', () => {
+    const { launcher, supervisor } = create();
+    supervisor.start();
+    launcher.current.receive({ type: 'activity', runningTurns: 1 });
+
+    launcher.current.exit(1);
+
+    expect(supervisor.runningTurns).toBe(0);
+  });
+
   it('should drop a message that does not parse', () => {
     const { launcher, supervisor, events } = create();
     supervisor.start();

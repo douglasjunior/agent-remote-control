@@ -27,6 +27,7 @@ import { IOpenWorkStorePort } from './ports/open-work-store.port.js';
 import { IPreferencesStorePort } from './ports/preferences-store.port.js';
 import { ISessionStorePort } from './ports/session-store.port.js';
 import { ISquadStorePort } from './ports/squad-store.port.js';
+import { ITurnActivityPort } from './ports/turn-activity.port.js';
 import { ITurnRetryPort } from './ports/turn-retry.port.js';
 import { IUserQuestionPort } from './ports/user-question.port.js';
 import { AgentCapabilitiesService } from './services/agent-capabilities.service.js';
@@ -172,6 +173,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     { provide: IUserQuestionPort, useClass: UserQuestionService },
     { provide: ITurnRetryPort, useExisting: TurnRetryService },
     { provide: IAgentToolsPort, useClass: AgentToolsService },
+    { provide: ITurnActivityPort, useExisting: ConversationRuntimeService },
   ],
   exports: [
     IAgentTurnPort,
@@ -179,6 +181,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     IAgentConfigurationPort,
     IUserQuestionPort,
     ITurnRetryPort,
+    ITurnActivityPort,
   ],
 })
 export class OrchestratorModule {}

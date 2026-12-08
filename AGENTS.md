@@ -31,7 +31,7 @@ agent-remote-control/
 │       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for), the one way to start a child with its platform policy (IChildSpawnerPort), the runner the other modules start their commands with (IProcessRunnerPort) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the contract of the legacy JSON importers
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
-│       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, restart, notify, shutdown
+│       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, restart, notify, activity (the running turns), shutdown
 │       │   │   ├── legacy-import/          # The one-time import of the legacy JSON files of DATA_DIR, composed from the importers each owner module binds, finished before any module starts
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs

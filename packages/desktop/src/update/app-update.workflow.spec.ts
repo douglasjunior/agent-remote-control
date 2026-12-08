@@ -4,7 +4,7 @@ import { AppUpdateWorkflow, UpdateState } from './app-update.workflow.js';
 import { FakeAppUpdate } from './testing/fake-app-update.js';
 
 
-function create(options: { supported?: boolean; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean } = {}) {
+function create(options: { supported?: boolean; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean; runningTurns?: number } = {}) {
   const port = new FakeAppUpdate(options.supported);
   const timers = new ManualTimers();
   const log: string[] = [];
@@ -13,8 +13,9 @@ function create(options: { supported?: boolean; mustMove?: boolean; prepareError
     port,
     timers,
     log: text => log.push(text),
-    confirmRestart: async (version) => {
-      calls.push(`confirm ${version}`);
+    runningTurns: () => options.runningTurns ?? 1,
+    confirmRestart: async (version, runningTurns) => {
+      calls.push(`confirm ${version} (${runningTurns})`);
       return !options.declineRestart;
     },
     prepareInstall: async () => {
@@ -196,7 +197,7 @@ describe('AppUpdateWorkflow', () => {
 
     await workflow.install();
 
-    expect(calls).toEqual(['confirm 1.2.0', 'prepare']);
+    expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare']);
     expect(port.calls.at(-1)).toBe('install');
   });
 
@@ -208,7 +209,30 @@ describe('AppUpdateWorkflow', () => {
 
     await Promise.all([workflow.install(), workflow.install()]);
 
-    expect(calls).toEqual(['confirm 1.2.0', 'prepare']);
+    expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare']);
+  });
+
+  it('should restart without asking when no turn is running', async () => {
+    const { port, calls, workflow } = create({ runningTurns: 0 });
+    workflow.start();
+    await settle(workflow);
+    port.emit({ kind: 'downloaded', version: '1.2.0' });
+
+    await Promise.all([workflow.install(), workflow.install()]);
+
+    expect(calls).toEqual(['prepare']);
+    expect(port.calls.filter(call => call === 'install')).toHaveLength(1);
+  });
+
+  it('should tell the person how many turns the restart ends', async () => {
+    const { port, calls, workflow } = create({ runningTurns: 3 });
+    workflow.start();
+    await settle(workflow);
+    port.emit({ kind: 'downloaded', version: '1.2.0' });
+
+    await workflow.install();
+
+    expect(calls).toEqual(['confirm 1.2.0 (3)', 'prepare']);
   });
 
   it('should keep the app running when the person does not confirm the restart', async () => {
@@ -219,7 +243,7 @@ describe('AppUpdateWorkflow', () => {
 
     await workflow.install();
 
-    expect(calls).toEqual(['confirm 1.2.0']);
+    expect(calls).toEqual(['confirm 1.2.0 (1)']);
     expect(port.calls).not.toContain('install');
     expect(workflow.state).toEqual({ kind: 'ready', version: '1.2.0', action: 'restart' });
   });
@@ -242,7 +266,7 @@ describe('AppUpdateWorkflow', () => {
 
     await workflow.install();
 
-    expect(calls).toEqual(['confirm 1.2.0', 'prepare', 'recover', 'release page']);
+    expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare', 'recover', 'release page']);
     expect(log).toEqual(['Update install failed: no permission']);
   });
 
@@ -254,7 +278,7 @@ describe('AppUpdateWorkflow', () => {
 
     await workflow.install();
 
-    expect(calls).toEqual(['confirm 1.2.0', 'prepare', 'recover', 'release page']);
+    expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare', 'recover', 'release page']);
     expect(port.calls).not.toContain('install');
   });
 

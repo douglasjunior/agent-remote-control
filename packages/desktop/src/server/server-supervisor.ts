@@ -18,7 +18,7 @@ export interface IServerOutputSink {
  * What the supervisor tells the app: the server's messages the app acts on, that the server is being stopped to start again
  * (`stopping`), that it crashed (`down`, a restart is scheduled) and that it keeps failing (`failed`).
  */
-export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' }> | { type: 'stopping' } | { type: 'down' } | { type: 'failed' };
+export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' | 'activity' }> | { type: 'stopping' } | { type: 'down' } | { type: 'failed' };
 
 export type ServerSupervisorOptions = {
   launcher: IServerLauncher;
@@ -60,12 +60,18 @@ export class ServerSupervisor {
   private stableTimer?: unknown;
   private failures = 0;
   private closed = false;
+  private reportedTurns = 0;
 
   constructor(private readonly options: ServerSupervisorOptions) {
     this.backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
     this.shutdownDeadlineMs = options.shutdownDeadlineMs ?? DEFAULT_SHUTDOWN_DEADLINE_MS;
     this.stableAfterMs = options.stableAfterMs ?? DEFAULT_STABLE_AFTER_MS;
     this.killsAfterExit = options.killsAfterExit ?? true;
+  }
+
+  /** The turns the running server reported, which stopping it interrupts; 0 while no server runs. */
+  get runningTurns(): number {
+    return this.reportedTurns;
   }
 
   subscribe(listener: Listener): void {
@@ -121,6 +127,7 @@ export class ServerSupervisor {
 
   private async shutDown(child: IServerProcess): Promise<void> {
     this.shuttingDown = true;
+    this.reportedTurns = 0;
     const exited = new Promise<void>((resolve) => {
       this.resolveExit = resolve;
     });
@@ -160,6 +167,10 @@ export class ServerSupervisor {
       void this.restart();
       return;
     }
+    if (message.type === 'activity') {
+      this.reportedTurns = message.runningTurns;
+      return;
+    }
     if (message.type === 'ready') {
       this.clearStableTimer();
       this.stableTimer = this.options.timers.set(() => {
@@ -180,6 +191,7 @@ export class ServerSupervisor {
       return;
     }
     this.child = undefined;
+    this.reportedTurns = 0;
     this.clearStableTimer();
     if (this.killsAfterExit) {
       void this.killTree(child);

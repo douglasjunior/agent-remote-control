@@ -12,6 +12,7 @@ import type { ActiveDelegation } from '../models/active-delegation.model.js';
 import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentReceipt } from '../models/agent-receipt.model.js';
 import { ConversationTurn } from '../models/conversation-turn.model.js';
+import type { ITurnActivityPort } from '../ports/turn-activity.port.js';
 
 import { AgentToolSessionsService } from './agent-tool-sessions.service.js';
 
@@ -30,7 +31,7 @@ type ConversationRuntime = {
 export type TurnAdmission = { readonly kind: 'drive' | 'join'; readonly turn: ConversationTurn };
 
 @Injectable()
-export class ConversationRuntimeService implements OnApplicationShutdown {
+export class ConversationRuntimeService implements ITurnActivityPort, OnApplicationShutdown {
   private readonly logger = new Logger(ConversationRuntimeService.name);
   private readonly runtimes = new Map<string, ConversationRuntime>();
   /** Outlive the runtime, which expires while the conversation is idle and the notices wait for its next message. */
@@ -38,6 +39,8 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
   /** `<agent_result>` receipts that wait for the CEO's next prompt, since they start no round of their own. */
   private readonly agentReceipts = new Map<string, AgentReceipt[]>();
   private receiptsAdded = 0;
+  private readonly runningTurnsListeners = new Set<(runningTurns: number) => void>();
+  private reportedRunningTurns = 0;
 
   constructor(
     @Inject(IAgentPortFactory)
@@ -52,8 +55,10 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
     if (runtime.turn) {
       return { kind: 'join', turn: runtime.turn };
     }
-    runtime.turn = new ConversationTurn();
-    return { kind: 'drive', turn: runtime.turn };
+    const turn = new ConversationTurn();
+    runtime.turn = turn;
+    this.reportRunningTurns();
+    return { kind: 'drive', turn };
   }
 
   /** The turn of work a restart interrupted, once the running turn ends; `undefined` when a stop cancels the wait. */
@@ -89,7 +94,19 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
       return;
     }
     runtime.turn = null;
+    this.reportRunningTurns();
     this.expireWhenIdle(conversationKey, runtime);
+  }
+
+  runningTurns(): number {
+    return Array.from(this.runtimes.values()).filter(runtime => runtime.turn).length;
+  }
+
+  onRunningTurnsChange(listener: (runningTurns: number) => void): () => void {
+    this.runningTurnsListeners.add(listener);
+    return () => {
+      this.runningTurnsListeners.delete(listener);
+    };
   }
 
   /**
@@ -250,6 +267,7 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     const runtimes = Array.from(this.runtimes.values());
     this.runtimes.clear();
+    this.reportRunningTurns();
     await Promise.all(runtimes.map(async (runtime) => {
       this.clearIdleTimer(runtime);
       for (const delegation of runtime.activeDelegations.values()) {
@@ -260,6 +278,22 @@ export class ConversationRuntimeService implements OnApplicationShutdown {
       this.closeToolSession(runtime.agentPort);
       await runtime.agentPort?.disconnect().catch(() => undefined);
     }));
+  }
+
+  /** A listener that throws is logged: the turn that changed the count goes on. */
+  private reportRunningTurns(): void {
+    const runningTurns = this.runningTurns();
+    if (runningTurns === this.reportedRunningTurns) {
+      return;
+    }
+    this.reportedRunningTurns = runningTurns;
+    for (const listener of this.runningTurnsListeners) {
+      try {
+        listener(runningTurns);
+      } catch (error) {
+        this.logger.error(`turn_activity_listener_failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }
 
   private closeToolSession(agentPort: IAgentPort | null): void {
