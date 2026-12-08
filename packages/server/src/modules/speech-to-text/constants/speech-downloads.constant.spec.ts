@@ -44,6 +44,11 @@ describe('speech downloads', () => {
     expect(recommendedModel('linux-x64', { kind: 'cpu' })).toBe('small');
   });
 
+  it('should offer the tools of every system the release builds, keyed as platformKey names them', () => {
+    expect(Object.keys(SPEECH_TOOLS)).toEqual(['darwin-arm64', 'darwin-x64', 'linux-x64', 'win32-x64']);
+    expect(SPEECH_TOOLS[platformKey('linux', 'x64')]).toBe(SPEECH_TOOLS['linux-x64']);
+  });
+
   it('should hold only real checksums: a SHA-256 for each archive of a published release', () => {
     for (const [key, archive] of Object.entries(SPEECH_TOOLS)) {
       expect(SPEECH_TOOLS_VERSION, key).not.toBe('');
