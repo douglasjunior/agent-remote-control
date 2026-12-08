@@ -42,7 +42,7 @@ afterEach(() => {
 describe('HomePage', () => {
   it('should greet the user and offer a composer with attachments and audio', () => {
     const app = renderApp();
-    emit(app, { type: 'speech.status', setup: { state: 'ready' }, model: 'small', models: [], device: null, unusableGpu: null, cuda: { state: 'unavailable', bytes: 0 }, platform: 'linux' });
+    emit(app, { type: 'speech.status', setup: { state: 'ready' }, model: 'small', models: [], device: null, unusableGpu: null, platform: 'linux' });
 
     expect(screen.getByRole('heading', { name: 'What should your squad build today?' })).toBeInTheDocument();
     expect(field()).toBeEnabled();

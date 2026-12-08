@@ -616,7 +616,6 @@ describe('ConversationView', () => {
           models: [],
           device: null,
           unusableGpu: null,
-          cuda: { state: 'unavailable', bytes: 0 },
           platform: 'linux',
         }));
         return harness;
