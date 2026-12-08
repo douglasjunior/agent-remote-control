@@ -49,6 +49,7 @@ export const pt: DesktopTexts = {
     quit: 'Encerrar o ARC',
     restartToUpdate: 'Reiniciar para atualizar ({{version}})',
     moveToApplications: 'Mover para Aplicativos para atualizar',
+    updateInStore: 'Atualizar na Microsoft Store ({{version}})',
   },
   dialogs: {
     useFolderAnyway: 'Usar esta pasta mesmo assim',

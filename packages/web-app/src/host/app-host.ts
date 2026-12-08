@@ -30,8 +30,8 @@ export type AppHost = {
   serverHostname(): string;
   /** The app's own flow to change a setting it manages for the server; `undefined` for any other setting. */
   settingChange(key: string): (() => void) | undefined;
-  /** The update the app downloaded and offers to install; `null` where the page has no update of its own. */
-  readonly updates: Pick<IArcDesktopApi, 'updateState' | 'onUpdateState' | 'restartToUpdate'> | null;
+  /** The newer version the app offers and the action that installs it; `null` where the page has no update of its own. */
+  readonly updates: Pick<IArcDesktopApi, 'updateState' | 'onUpdateState' | 'installUpdate'> | null;
   /** What the app asks the page to show: a path (a clicked notification) or the share dialog (the tray); `null` elsewhere. */
   readonly requests: Pick<IArcDesktopApi, 'onNavigate' | 'onShare'> | null;
 };

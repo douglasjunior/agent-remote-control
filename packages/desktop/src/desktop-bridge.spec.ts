@@ -15,7 +15,7 @@ function create(language: UiLanguage = 'en') {
     changeSetting: key => calls.push(`change ${key}`),
     startupAction: action => calls.push(`action ${String(action)}`),
     send: (channel, payload) => sent.push({ channel, payload }),
-    restartToUpdate: () => calls.push('restart'),
+    installUpdate: () => calls.push('install'),
     language: () => language,
     setLanguage: next => calls.push(`language ${next}`),
   });
@@ -76,7 +76,7 @@ describe('DesktopBridge', () => {
 
     expect(bridge.init({ pageUrl: 'http://127.0.0.1:4317/preview', contentsId: 7 })).toBeNull();
     expect(bridge.init({ pageUrl: '', contentsId: 7 })).toBeNull();
-    bridge.restartToUpdate({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 });
+    bridge.installUpdate({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 });
 
     expect(calls).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe('DesktopBridge', () => {
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
 
     expect(bridge.init(other)).toBeNull();
-    bridge.restartToUpdate(other);
+    bridge.installUpdate(other);
     bridge.connected(other);
     bridge.startupAction(other, 'quit');
 
@@ -132,10 +132,10 @@ describe('DesktopBridge', () => {
   it('should install the update only when one is ready', () => {
     const { bridge, calls } = create();
 
-    bridge.restartToUpdate(PAGE);
+    bridge.installUpdate(PAGE);
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
-    bridge.restartToUpdate(PAGE);
+    bridge.installUpdate(PAGE);
 
-    expect(calls).toEqual(['restart']);
+    expect(calls).toEqual(['install']);
   });
 });

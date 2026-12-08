@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from '@agent-remote-control/protocol/desktop-api';
+import type { DesktopUpdateAction, DesktopUpdateState } from '@agent-remote-control/protocol/desktop-api';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,8 @@ import { Button } from '../ui/button.js';
 
 
 /**
- * In the desktop app, the offer to install the update it downloaded; nothing elsewhere or while there is no update. The
- * app asks the person to confirm the restart, which ends the turns in progress.
+ * In the desktop app, the offer of a newer version; nothing elsewhere or while there is no update. The app asks the
+ * person to confirm a restart that ends turns in progress.
  */
 export function DesktopUpdateNotice() {
   const { t } = useTranslation('access');
@@ -21,12 +21,15 @@ export function DesktopUpdateNotice() {
   if (!updates || state.kind !== 'ready') {
     return null;
   }
+  const labels: Record<DesktopUpdateAction, string> = {
+    restart: t('updateNotice.restart', { version: state.version }),
+    move: t('updateNotice.move'),
+    store: t('updateNotice.store', { version: state.version }),
+  };
   return (
-    <Button size="sm" variant="outline" className="shrink-0" onClick={() => updates.restartToUpdate()}>
+    <Button size="sm" variant="outline" className="shrink-0" onClick={() => updates.installUpdate()}>
       <Download />
-      <span className="hidden sm:inline">
-        {state.action === 'move' ? t('updateNotice.move') : t('updateNotice.restart', { version: state.version })}
-      </span>
+      <span className="hidden sm:inline">{labels[state.action]}</span>
       <span className="sm:hidden">{t('updateNotice.short')}</span>
     </Button>
   );

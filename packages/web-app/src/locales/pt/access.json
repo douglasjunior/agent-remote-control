@@ -78,7 +78,8 @@
   "updateNotice": {
     "move": "Mover para Aplicativos para atualizar",
     "restart": "Reiniciar para atualizar ({{version}})",
-    "short": "Atualizar"
+    "short": "Atualizar",
+    "store": "Atualizar na Microsoft Store ({{version}})"
   },
   "firstRun": {
     "agentStep": {

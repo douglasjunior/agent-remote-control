@@ -189,8 +189,10 @@ The tiles come from `packages/desktop/build/appx/` (`StoreLogo`, `Square44x44Log
 **Signing.** The Store signs the package, so it is built unsigned and the `store` job passes no `WIN_CSC_*` variable. Do
 not upload a package signed with another certificate.
 
-**Behavior of the Store install.** The Store updates the app, so `process.windowsStore` selects
-`UnsupportedAppUpdateAdapter` and the tray offers no update. "Start at login" is shown unavailable: inside an MSIX
+**Behavior of the Store install.** The Store installs the updates, so `process.windowsStore` selects
+`MicrosoftStoreAppUpdateAdapter`: the app reads the public Store catalog at launch, every 4 hours and on resume, and when
+the Store lists a version above the running one the window and the tray offer "Update in the Microsoft Store", which
+opens the app's Store page (the Store can take a while to update the app by itself). "Start at login" is shown unavailable: inside an MSIX
 package `app.setLoginItemSettings` has no effect, and the appx `StartupTask` extension (`addAutoLaunchExtension`) needs
 a WinRT call of the app to turn it on.
 

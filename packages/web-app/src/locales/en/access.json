@@ -78,7 +78,8 @@
   "updateNotice": {
     "move": "Move to Applications to update",
     "restart": "Restart to update ({{version}})",
-    "short": "Update"
+    "short": "Update",
+    "store": "Update in the Microsoft Store ({{version}})"
   },
   "firstRun": {
     "agentStep": {

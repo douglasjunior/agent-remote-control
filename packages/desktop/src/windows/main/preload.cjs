@@ -47,7 +47,7 @@ if (init) {
     startupState: () => startup,
     onStartupState: listener => subscribe('desktop:startup', listener),
     startupAction: action => ipcRenderer.send('desktop:startup-action', action),
-    restartToUpdate: () => ipcRenderer.send('desktop:restart-to-update'),
+    installUpdate: () => ipcRenderer.send('desktop:install-update'),
     changeSetting: key => ipcRenderer.send('desktop:change-setting', key),
     reportConnected: () => ipcRenderer.send('desktop:connected'),
     language: () => language,

@@ -16,7 +16,7 @@ export interface IAutoUpdater {
 
 /** The release feed of GitHub, through electron-updater: `zip` on macOS, NSIS on Windows and the AppImage on Linux. */
 export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
-  readonly supported = true;
+  readonly delivery = 'download';
   private readonly listeners: ((event: AppUpdateEvent) => void)[] = [];
 
   /**
@@ -45,7 +45,7 @@ export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
     await this.updater.downloadUpdate();
   }
 
-  install(): void {
+  async install(): Promise<void> {
     // Not silent, and the app opens again afterwards.
     this.updater.quitAndInstall(false, true);
   }

@@ -60,7 +60,7 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
 
     await adapter.check();
     await adapter.download();
-    adapter.install();
+    await adapter.install();
 
     expect(calls).toEqual(['check', 'download', 'install false true']);
   });
@@ -73,8 +73,8 @@ describe('UnsupportedAppUpdateAdapter', () => {
     adapter.onEvent();
     await adapter.check();
     await adapter.download();
-    adapter.install();
+    await adapter.install();
 
-    expect(adapter.supported).toBe(false);
+    expect(adapter.delivery).toBe('none');
   });
 });

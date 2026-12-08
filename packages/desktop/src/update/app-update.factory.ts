@@ -1,5 +1,6 @@
 import { IAppUpdatePort } from './app-update.port.js';
 import { ElectronUpdaterAppUpdateAdapter, IAutoUpdater } from './electron-updater-app-update.adapter.js';
+import { MicrosoftStoreAppUpdateAdapter, MicrosoftStoreAppUpdateDependencies } from './microsoft-store-app-update.adapter.js';
 import { UnsupportedAppUpdateAdapter } from './unsupported-app-update.adapter.js';
 
 
@@ -10,17 +11,24 @@ export type AppUpdateInputs = {
   appImage?: string;
   /** `process.windowsStore`: the app runs from a Microsoft Store (MSIX) package, which the Store updates. */
   windowsStore?: boolean;
-  /** Called only for an installation that updates: electron-updater reads the install's metadata when it loads. */
+  /** Called only for an installation that updates itself: electron-updater reads the install's metadata when it loads. */
   createUpdater: () => IAutoUpdater;
+  store: MicrosoftStoreAppUpdateDependencies;
 };
 
 /**
- * Updates need an installation that can replace itself: the app run from source cannot, and on Linux only an
- * AppImage can.
+ * The app run from source gets no update. A Microsoft Store package gets the versions of the Store. Otherwise updates
+ * need an installation that can replace itself, which on Linux only an AppImage can.
  */
 export function createAppUpdate(inputs: AppUpdateInputs): IAppUpdatePort {
-  const replaceable = inputs.isPackaged && !inputs.windowsStore && (inputs.platform !== 'linux' || Boolean(inputs.appImage));
-  return replaceable
-    ? new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater())
-    : new UnsupportedAppUpdateAdapter();
+  if (!inputs.isPackaged) {
+    return new UnsupportedAppUpdateAdapter();
+  }
+  if (inputs.windowsStore) {
+    return new MicrosoftStoreAppUpdateAdapter(inputs.store);
+  }
+  if (inputs.platform === 'linux' && !inputs.appImage) {
+    return new UnsupportedAppUpdateAdapter();
+  }
+  return new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater());
 }

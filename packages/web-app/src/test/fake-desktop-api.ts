@@ -9,7 +9,7 @@ import type {
 
 
 export type FakeDesktopApi = IArcDesktopApi & {
-  readonly restarted: number;
+  readonly installs: number;
   readonly connected: number;
   readonly actions: DesktopStartupAction[];
   /** The languages saved through `setLanguage`. */
@@ -39,7 +39,7 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     return () => void listeners.delete(listener);
   };
   const api = {
-    restarted: 0,
+    installs: 0,
     connected: 0,
     actions: [] as DesktopStartupAction[],
     languages: [] as string[],
@@ -67,8 +67,8 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     onShare: (listener: () => void) => subscribe(shareListeners, listener),
     updateState: () => update,
     onUpdateState: (listener: (state: DesktopUpdateState) => void) => subscribe(updateListeners, listener),
-    restartToUpdate: () => {
-      api.restarted++;
+    installUpdate: () => {
+      api.installs++;
     },
     reportConnected: () => {
       api.connected++;

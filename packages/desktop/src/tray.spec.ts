@@ -83,6 +83,14 @@ describe('createTray', () => {
     expect(created.menu[0].label).toBe('Move to Applications to update');
   });
 
+  it('should send the person to the Microsoft Store when the Store installs the update', () => {
+    const created = create();
+
+    created.controller.setUpdateOffer({ action: 'store', version: '1.2.0', click: () => undefined });
+
+    expect(created.menu[0].label).toBe('Update in the Microsoft Store (1.2.0)');
+  });
+
   it('should write the menu again in the language in use when asked to refresh', () => {
     const translator = new Translator('en');
     const created = create(false, translator);
