@@ -25,11 +25,6 @@ describe('SpeechCatalogService', () => {
     expect(catalog.recommendedModel({ kind: 'cpu' })).toBe(process.platform === 'darwin' && process.arch === 'arm64' ? 'large-v3-turbo' : 'small');
   });
 
-  it('should have no CUDA archive until a release publishes one, and name the backend file where CUDA runs', () => {
-    expect(catalog.cudaArchive()).toBeUndefined();
-    expect(catalog.cudaBackendFile()).toBe({ win32: 'ggml-cuda.dll', linux: 'libggml-cuda.so' }[process.platform as string]);
-  });
-
   it('should have no tools archive until a release publishes one', () => {
     expect(catalog.toolsArchive()).toBeUndefined();
   });

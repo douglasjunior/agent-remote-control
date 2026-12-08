@@ -15,8 +15,6 @@ export interface ISpeechFilesPort {
   /** SHA-256 of the file, in lowercase hexadecimal; rejects when the signal aborts. */
   sha256(path: string, signal: AbortSignal): Promise<string>;
   writeFile(path: string, content: Uint8Array): Promise<void>;
-  /** Moves every entry of `from` into `to`, replacing entries of the same name. */
-  moveContents(from: string, to: string): Promise<void>;
 }
 
 export const ISpeechFilesPort = Symbol('ISpeechFilesPort');

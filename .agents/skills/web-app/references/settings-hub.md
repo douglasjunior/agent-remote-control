@@ -66,7 +66,7 @@ so a draft survives switching sections.
     `LanAccessPanel` right below the listen address (`HOST`), and remote
     access: `RemoteAccessForm` in place of the `REMOTE_ENABLED` and `REMOTE_URL` fields (its changes save at once and never become drafts; both locked, with a note, when the environment sets them, and on a page whose `transport` is `webrtc` or `turn`, with a note that remote access cannot be turned off or moved to another server through itself), then `RemotePairing`: the "Show QR code" and "Copy link" buttons that pair a phone, from the link the host sends.
   - **Speech**: `SpeechSettingsPanel` (the state of speech recognition on the host with the device it runs on, Install,
-    Remove, Cancel, the NVIDIA GPU offer and the model select, from `speech.status`; `STT_MODEL` is not shown as a
+    Remove, Cancel and the model select, from `speech.status`; `STT_MODEL` is not shown as a
     field), then the other `speech` settings, `STT_DEVICE` among them.
   - **Advanced**: attachments, session idle timeout, question timeout and log retention (the "Sessions and logs"
     group), shell commands, turn retry delays and delegation limits, and the read-only "Set at start"

@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { CUDA_ARCHIVE, speechCatalogOf } from '../testing/speech-catalog.fixture.js';
 import { DEVICE_RECORD_PATH, speechDevicesOf } from '../testing/speech-device.fixture.js';
 import {
   WHISPER_OUTPUT_COREML,
@@ -33,7 +32,6 @@ describe('SpeechDeviceService', () => {
       const { devices } = speechDevicesOf();
 
       await expect(devices.recordRun(WHISPER_OUTPUT_VULKAN)).resolves.toEqual({ kind: 'vulkan', name: 'NVIDIA GeForce RTX 3060' });
-      expect(devices.cuda()).toEqual({ state: 'unavailable', bytes: 0 });
     });
 
     it('should name the CUDA GPU', async () => {
@@ -93,60 +91,7 @@ describe('SpeechDeviceService', () => {
     });
   });
 
-  describe('the NVIDIA GPU and the CUDA offer', () => {
-    it('should offer CUDA when an NVIDIA GPU is there, an archive is published and the tools are installed', async () => {
-      const catalog = speechCatalogOf({ cuda: CUDA_ARCHIVE });
-      const { devices, files } = speechDevicesOf({ nvidia: RTX, catalog });
-      files.present.add('/data/speech/bin');
-      await devices.prepare();
-      await devices.recordRun(WHISPER_OUTPUT_CPU);
-
-      expect(devices.cuda()).toEqual({ state: 'offered', bytes: CUDA_ARCHIVE.size });
-
-      files.present.add('/data/speech/bin/libggml-cuda.so');
-      expect(devices.cuda()).toEqual({ state: 'installed', bytes: 0 });
-    });
-
-    it.each([
-      ['no archive is published', speechCatalogOf(), RTX],
-      ['no NVIDIA GPU is found', speechCatalogOf({ cuda: CUDA_ARCHIVE }), undefined],
-    ])('should not offer CUDA when %s', async (_name, catalog, nvidia) => {
-      const { devices, files } = speechDevicesOf({ nvidia, catalog });
-      files.present.add('/data/speech/bin');
-      await devices.prepare();
-      await devices.recordRun(WHISPER_OUTPUT_CPU);
-
-      expect(devices.cuda()).toEqual({ state: 'unavailable', bytes: 0 });
-    });
-
-    it('should not offer CUDA when the tools are not installed in the data folder', async () => {
-      const { devices } = speechDevicesOf({ nvidia: RTX, catalog: speechCatalogOf({ cuda: CUDA_ARCHIVE }) });
-      await devices.prepare();
-      await devices.recordRun(WHISPER_OUTPUT_CPU);
-
-      expect(devices.cuda().state).toBe('unavailable');
-    });
-
-    it('should find an NVIDIA GPU in the output when nvidia-smi is not there', async () => {
-      const { devices, files, lockedFiles } = speechDevicesOf({ catalog: speechCatalogOf({ cuda: CUDA_ARCHIVE }) });
-      files.present.add('/data/speech/bin');
-
-      await devices.recordRun(WHISPER_OUTPUT_VULKAN);
-
-      expect(JSON.parse(lockedFiles.contents.get(DEVICE_RECORD_PATH)!).nvidia).toBe('NVIDIA GeForce RTX 3060');
-      expect(devices.cuda().state).toBe('offered');
-    });
-
-    it('should not call the backend installed where the system has no backend file to look for', async () => {
-      const catalog = speechCatalogOf({ cuda: CUDA_ARCHIVE, cudaBackend: false });
-      const { devices, files } = speechDevicesOf({ nvidia: RTX, catalog });
-      files.present.add('/data/speech/bin');
-      await devices.prepare();
-      await devices.recordRun(WHISPER_OUTPUT_CPU);
-
-      expect(devices.cuda().state).toBe('offered');
-    });
-
+  describe('nvidia-smi', () => {
     it('should read a nvidia-smi line without a memory figure or a driver', async () => {
       const { devices } = speechDevicesOf({ nvidia: 'NVIDIA Tesla, [N/A], 535.1' });
       await devices.prepare();

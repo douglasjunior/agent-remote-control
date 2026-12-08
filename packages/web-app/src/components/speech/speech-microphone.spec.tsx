@@ -44,7 +44,6 @@ describe('the microphone and speech recognition', () => {
     models: MODELS,
     device: null,
     unusableGpu: null,
-    cuda: { state: 'unavailable', bytes: 0 },
     platform,
   }));
   const dialog = () => screen.getByRole('dialog');

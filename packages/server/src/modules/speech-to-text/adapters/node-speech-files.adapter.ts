@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 
 import type { ISpeechFilesPort } from '../ports/speech-files.port.js';
 
@@ -44,13 +43,6 @@ export class NodeSpeechFilesAdapter implements ISpeechFilesPort {
 
   async writeFile(path: string, content: Uint8Array): Promise<void> {
     await writeFile(path, content);
-  }
-
-  async moveContents(from: string, to: string): Promise<void> {
-    await mkdir(to, { recursive: true });
-    for (const name of await readdir(from)) {
-      await rename(join(from, name), join(to, name));
-    }
   }
 
   async sha256(path: string, signal: AbortSignal): Promise<string> {

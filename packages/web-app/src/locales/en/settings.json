@@ -401,8 +401,7 @@
       "warmup": "Testing speech recognition",
       "tools": "Downloading the speech tools",
       "model": "Downloading the speech model",
-      "encoder": "Downloading the Apple Neural Engine model",
-      "cuda": "Downloading the NVIDIA GPU files"
+      "encoder": "Downloading the Apple Neural Engine model"
     },
     "device": {
       "cpu": "the CPU",
@@ -432,8 +431,6 @@
     "runsOn": "Runs on {{device}}.",
     "gpuUnusable": "{{gpu}} did not work, so speech recognition runs on the CPU until its driver changes.",
     "install": "Install",
-    "cudaFound": "An NVIDIA GPU was found. Its own files make transcription faster.",
-    "useCuda": "Use the NVIDIA GPU (download {{size}})",
     "model": "Model",
     "chooseModel": "Choose a model",
     "modelHint": "A larger model understands more and takes longer. Choosing another model downloads it."

@@ -50,13 +50,12 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
       models: this.catalog.models().map(({ name, bytes }) => ({ name, bytes, recommended: name === recommended })),
       device,
       unusableGpu: this.devices.unusableGpu(),
-      cuda: this.devices.cuda(),
       platform: this.catalog.platform(),
     };
   }
 
   /** Resolves when the setup ends. */
-  async install(connection: IClientConnection, model?: string, cuda?: boolean): Promise<void> {
+  async install(connection: IClientConnection, model?: string): Promise<void> {
     if (model !== undefined && model !== this.runtime.get('STT_MODEL')) {
       if (!this.catalog.models().some(offer => offer.name === model)) {
         connection.send({ type: 'error', ...noteOf('speech.modelNotOffered', { model }) });
@@ -68,7 +67,7 @@ export class WebSpeechService implements OnModuleInit, OnModuleDestroy {
         return;
       }
     }
-    await this.setup.install({ cuda });
+    await this.setup.install();
   }
 
   cancel(): void {

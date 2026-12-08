@@ -5,10 +5,8 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { InMemoryLockedFilesFake } from '../../storage/testing/in-memory-locked-files.fake.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import type { ISpeechFilesPort } from '../ports/speech-files.port.js';
-import type { SpeechCatalogService } from '../services/speech-catalog.service.js';
 import { SpeechDeviceService } from '../services/speech-device.service.js';
 
-import { speechCatalogOf } from './speech-catalog.fixture.js';
 import { StubSpeechFiles } from './stub-speech-files.js';
 
 
@@ -32,7 +30,6 @@ export function speechDevicesOf(options: {
   /** Shared with the parts service of a spec that also reads `STT_MODEL`. */
   readonly settings?: StubRuntimeSettings;
   readonly nvidia?: string;
-  readonly catalog?: SpeechCatalogService;
   readonly files?: ISpeechFilesPort & StubSpeechFiles;
   readonly runner?: IProcessRunnerPort & StubProcessRunner;
 } = {}): SpeechDeviceHarness {
@@ -52,9 +49,7 @@ export function speechDevicesOf(options: {
     new StubFileSystem(),
     runner,
     settings,
-    files,
     dataDirectoryAt('/data'),
-    options.catalog ?? speechCatalogOf(),
   );
   return { devices, lockedFiles, settings, files, runner };
 }

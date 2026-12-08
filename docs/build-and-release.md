@@ -405,8 +405,9 @@ GitHub secrets are write-only: the workflows read them, `gh` and the web page ne
 ## Speech tools
 
 `speech-tools.yml` builds `whisper-cli` and a minimal LGPL `ffmpeg` and publishes them as the release
-`speech-tools-<version>`, with one archive per platform (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows), the CUDA
-archives (`speech-tools-cuda-<os>-x64`) and `speech-tools-manifest.json`. The versions are pinned in
+`speech-tools-<version>`, with one archive per platform (`speech-tools-<os>-<arch>.tar.gz`, `.zip` on Windows) and
+`speech-tools-manifest.json`. The Windows and Linux archives use the GPU of any vendor through Vulkan, and the Mac ones
+Metal and Core ML on Apple Silicon; every archive falls back to the CPU. The versions are pinned in
 `scripts/speech-tools/versions.env`.
 
 To bump a version:

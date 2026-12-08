@@ -316,7 +316,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'requirements.install':
         return this.requirements.install(connection, command.name);
       case 'speech.install':
-        return this.speech.install(connection, command.model, command.cuda);
+        return this.speech.install(connection, command.model);
       case 'speech.cancel':
         this.speech.cancel();
         return;

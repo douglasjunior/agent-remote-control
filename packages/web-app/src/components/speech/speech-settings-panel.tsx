@@ -44,7 +44,7 @@ export function SpeechSettingsPanel() {
   if (speech === null) {
     return <p role="status" className="text-sm text-muted-foreground">{t('speech.checking')}</p>;
   }
-  const { setup, model, models, device, unusableGpu, cuda, platform } = speech;
+  const { setup, model, models, device, unusableGpu, platform } = speech;
   const items = models.map(option => ({
     value: option.name,
     label: option.recommended
@@ -85,14 +85,6 @@ export function SpeechSettingsPanel() {
             <ProgressLabel>{stepLabel(setup.part, platform)}</ProgressLabel>
             <ProgressValue />
           </Progress>
-        )}
-        {cuda.state === 'offered' && setup.state === 'ready' && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] leading-snug text-muted-foreground">{t('speech.cudaFound')}</p>
-            <Button variant="outline" onClick={() => install({ cuda: true })}>
-              {t('speech.useCuda', { size: formatDownloadSize(cuda.bytes) })}
-            </Button>
-          </div>
         )}
         {(setup.state !== 'missing' || isInstallable(setup)) && (
           <div className="flex flex-col gap-1.5">

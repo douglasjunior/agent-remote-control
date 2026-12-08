@@ -401,8 +401,7 @@
       "warmup": "Probando el reconocimiento de voz",
       "tools": "Descargando las herramientas de voz",
       "model": "Descargando el modelo de voz",
-      "encoder": "Descargando el modelo del Apple Neural Engine",
-      "cuda": "Descargando los archivos de la GPU NVIDIA"
+      "encoder": "Descargando el modelo del Apple Neural Engine"
     },
     "device": {
       "cpu": "la CPU",
@@ -432,8 +431,6 @@
     "runsOn": "Se ejecuta en {{device}}.",
     "gpuUnusable": "{{gpu}} no funcionó, así que el reconocimiento de voz se ejecuta en la CPU hasta que cambie su controlador.",
     "install": "Instalar",
-    "cudaFound": "Se encontró una GPU NVIDIA. Sus propios archivos aceleran la transcripción.",
-    "useCuda": "Usar la GPU NVIDIA (descargar {{size}})",
     "model": "Modelo",
     "chooseModel": "Elige un modelo",
     "modelHint": "Un modelo más grande entiende más y tarda más. Elegir otro modelo lo descarga."

@@ -401,8 +401,7 @@
       "warmup": "Testando o reconhecimento de fala",
       "tools": "Baixando as ferramentas de fala",
       "model": "Baixando o modelo de fala",
-      "encoder": "Baixando o modelo do Apple Neural Engine",
-      "cuda": "Baixando os arquivos da GPU NVIDIA"
+      "encoder": "Baixando o modelo do Apple Neural Engine"
     },
     "device": {
       "cpu": "na CPU",
@@ -432,8 +431,6 @@
     "runsOn": "Executa {{device}}.",
     "gpuUnusable": "{{gpu}} não funcionou, então o reconhecimento de fala roda na CPU até o driver mudar.",
     "install": "Instalar",
-    "cudaFound": "Uma GPU NVIDIA foi encontrada. Os arquivos dela deixam a transcrição mais rápida.",
-    "useCuda": "Usar a GPU NVIDIA (baixar {{size}})",
     "model": "Modelo",
     "chooseModel": "Escolha um modelo",
     "modelHint": "Um modelo maior entende mais e demora mais. Escolher outro modelo o baixa."

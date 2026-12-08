@@ -138,14 +138,6 @@ describe('SpeechSetupService', () => {
     expect(harness.devices.current()).toEqual({ kind: 'metal' });
   });
 
-  it('should pass the options of the install on', async () => {
-    completeInstall();
-
-    await service.install({ cuda: true });
-
-    expect(whisperRuns()).toHaveLength(1);
-  });
-
   it('should fail with the reason, keep it until the next install and clear it when the model setting changes', async () => {
     files.free = 1;
 

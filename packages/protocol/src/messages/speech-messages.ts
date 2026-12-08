@@ -10,7 +10,6 @@ export const SPEECH_MESSAGES = {
   'speech.downloadInsecure': 'The download server pointed to an address that is not secure, so nothing was downloaded.',
   'speech.noDiskSpace': 'There is not enough free disk space: about {{megabytes}} MB are needed.',
   'speech.toolsIncomplete': 'The downloaded speech tools were incomplete. Try again.',
-  'speech.gpuFilesIncomplete': 'The downloaded NVIDIA GPU files were incomplete. Try again.',
   'speech.checksumMismatch': 'A downloaded file did not match what was expected, so it was discarded. Try again.',
   'speech.unpackFailed': 'The downloaded files could not be unpacked.',
   'speech.archiveEscapes': 'A downloaded archive held files outside its own folder, so it was discarded.',

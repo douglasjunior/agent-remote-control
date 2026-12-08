@@ -80,7 +80,7 @@ jobs:
             mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
 
       - name: Build whisper-cli
-        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" "${{ matrix.arch }}" default build/whisper
+        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" "${{ matrix.arch }}" build/whisper
 
       - name: Build ffmpeg
         if: matrix.platform != 'win32'
@@ -130,47 +130,10 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  build-cuda:
-    name: Build CUDA ${{ matrix.platform }}-x64
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # CUDA 12.6 integrates with Visual Studio 2022, which windows-latest no longer carries.
-          - { runner: windows-2022, platform: win32 }
-          - { runner: ubuntu-22.04, platform: linux }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install the CUDA toolkit
-        uses: Jimver/cuda-toolkit@v0.2.36
-        with:
-          cuda: 12.6.3
-          method: network
-          sub-packages: ${{ matrix.platform == 'win32' && '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "thrust"]' || '["nvcc", "cudart"]' }}
-          # The Linux packages of cuBLAS have no cuda- prefix (libcublas-12-6).
-          non-cuda-sub-packages: ${{ matrix.platform == 'linux' && '["libcublas", "libcublas-dev"]' || '[]' }}
-
-      - name: Build the CUDA backend
-        run: scripts/speech-tools/build-whisper.sh "${{ matrix.platform }}" x64 cuda build/cuda
-
-      - name: Package
-        run: scripts/speech-tools/package.sh "speech-tools-cuda-${{ matrix.platform }}-x64" "${{ matrix.platform }}" dist build/cuda
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: speech-tools-cuda-${{ matrix.platform }}-x64
-          path: dist/*
-          if-no-files-found: error
-
   # A run started from another branch builds the archives only.
   release:
     name: Publish the release
-    needs: [build, build-cuda]
+    needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:

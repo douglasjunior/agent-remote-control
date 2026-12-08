@@ -58,7 +58,7 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
 - A correct token sends `auth.ok`, then `upload.limits { maxBytes, maxAttachments }` (`WebUploadLimitsService`, from
   `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`, broadcast again whenever either changes), and registers the connection
   in `WebConnectionRegistryService`, which removes it on close and offers `broadcast(event)`. It also sends `speech.status`
-  (see the `speech-to-text` skill: the setup, the device, the CUDA offer and the platform), and `WebSpeechService`
+  (see the `speech-to-text` skill: the setup, the device and the platform), and `WebSpeechService`
   broadcasts it again on each change of the speech setup.
 - Invalid commands from an authenticated connection answer an `error` event.
 - `ping` from an authenticated connection answers `pong`; the web app drops a connection that stops answering.
@@ -169,9 +169,8 @@ The language of the interface is a choice of each device and is never part of a 
   `onServerMachine` (neither `viaRemote` nor `fromNetwork`) to both use cases, which offer and start no installer for
   a page on another device (`requirement.notOnThisMachine`). `requirements.install` is logged by type.
   Read [references/agents.md](references/agents.md).
-- **Speech setup** (`WebSpeechService`, read the `speech-to-text` skill): `speech.install { model?, cuda? }` saves
-  `STT_MODEL` when another offered model is named and runs the setup, with the NVIDIA GPU backend when `cuda` is set
-  (an unknown model answers `error`), `speech.cancel` stops it
+- **Speech setup** (`WebSpeechService`, read the `speech-to-text` skill): `speech.install { model? }` saves
+  `STT_MODEL` when another offered model is named and runs the setup (an unknown model answers `error`), `speech.cancel` stops it
   and `speech.remove` deletes what it downloaded; every connection follows through `speech.status`. The three are logged
   by type.
 - **Pending questions**: `questions.pending` answers the requester with `questions.pending { questions }`, every open
