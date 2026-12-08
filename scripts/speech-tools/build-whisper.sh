@@ -70,9 +70,19 @@ if [ "$variant" = "cuda" ]; then
   cuda_root="${CUDA_PATH:-/usr/local/cuda}"
   if [ "$platform" = "win32" ]; then
     find "$cuda_root/bin" -maxdepth 2 \( -name 'cudart64_*.dll' -o -name 'cublas64_*.dll' -o -name 'cublasLt64_*.dll' \) -exec cp {} "$out/" \;
+    required=('ggml-cuda.dll' 'cudart64_*.dll' 'cublas64_*.dll' 'cublasLt64_*.dll')
   else
-    find "$cuda_root/lib64" -maxdepth 1 \( -name 'libcudart.so*' -o -name 'libcublas.so*' -o -name 'libcublasLt.so*' \) -exec cp -P {} "$out/" \;
+    # lib64 is a link to targets/x86_64-linux/lib, which -H follows.
+    find -H "$cuda_root/lib64" -maxdepth 1 \( -name 'libcudart.so*' -o -name 'libcublas.so*' -o -name 'libcublasLt.so*' \) -exec cp -P {} "$out/" \;
+    required=('libggml-cuda.so' 'libcudart.so.*' 'libcublas.so.*' 'libcublasLt.so.*')
   fi
+  # A missing runtime library would only show on a machine without the CUDA toolkit, so it fails the build here.
+  for pattern in "${required[@]}"; do
+    if ! compgen -G "$out/$pattern" > /dev/null; then
+      echo "The CUDA archive lacks $pattern" >&2
+      exit 1
+    fi
+  done
 else
   find "$bindir" -maxdepth 1 \( -name 'whisper-cli' -o -name 'whisper-cli.exe' \) -exec cp -P {} "$out/" \;
   # The shared libraries land beside their targets (src/, ggml/src/) or in bin/, depending on the platform.

@@ -196,7 +196,9 @@ jobs:
             echo "::notice::speech-tools-$SPEECH_TOOLS_VERSION exists already; raise SPEECH_TOOLS_VERSION to publish a new build"
             exit 0
           fi
+          # Never the latest release: the app's updates and the README's download links follow that one.
           gh release create "speech-tools-$SPEECH_TOOLS_VERSION" dist/* \
+            --latest=false \
             --target "$GITHUB_SHA" \
             --title "Speech tools $SPEECH_TOOLS_VERSION" \
             --notes "whisper.cpp $WHISPER_CPP_TAG and FFmpeg $FFMPEG_VERSION (LGPL), built by speech-tools.yml."
