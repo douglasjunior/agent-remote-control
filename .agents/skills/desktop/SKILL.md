@@ -126,7 +126,7 @@ a WebSocket at the address the main process gives it through the preload script.
   `changeProjectsFolder`) updates the title too.
 - The renderer page has a `Content-Security-Policy` (`rendererContentSecurityPolicy`): sent as a header by the `app://`
   handler and by the Rsbuild dev server (`server.headers`); `script-src 'self'`, so the theme script is the file
-  `public/theme-init.js`; connections and images only to the server's port on the loopback address (`rendererContentSecurityPolicy(development, port)`,
+  `packages/web-app/public/theme-init.js` (the `server.publicDir` of `rsbuild.config.ts`, shared with the browser entry); connections and images only to the server's port on the loopback address (`rendererContentSecurityPolicy(development, port)`,
   built at each request from `PortPicker.current`; the Rsbuild dev server, which starts before any port is picked, allows
   any loopback port) and `frame-src http://127.0.0.1:*` for the preview iframe (the desktop connection is a WebSocket, so previews are the proxy's, never the remote preview origin). The
   development policy also lets react-grab reach its version check and font. `ARC_DEV_RENDERER_URL` is read only when the
@@ -136,13 +136,15 @@ a WebSocket at the address the main process gives it through the preload script.
   `dist/renderer` inside the asar (served with `net.fetch` of the `file:` URL), `index.html` for an address with no file
   extension (the router takes over), 404 for a missing asset, and 404 for a path that leaves the folder (`..`, encoded
   separators, a NUL, an absolute Windows path) or another host.
-- `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `version`, `address()` (`{ url:
-  'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `updateState()`,
-  `onUpdateState`, `restartToUpdate()`, `openExternal(url)`, `startupState()`, `onStartupState`, `startupAction(action)`,
+- `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `address()` (`{ url:
+  'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `onShare`, `updateState()`,
+  `onUpdateState`, `restartToUpdate()`, `startupState()`, `onStartupState`, `startupAction(action)`,
   `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
-  (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`), and opens only
-  `http` and `https` addresses.
+  (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`). The bridge opens
+  no address for the page: a page that renders agent markdown gets no way to start the system browser beyond the
+  navigation guard's. `preload.spec.ts` checks that the preload names exactly the `DESKTOP_*_CHANNEL` channels of the
+  protocol, since the sandboxed preload cannot import them.
   The token travels only through this bridge: no URL, no `localStorage`, no log.
 - `Bootstrap` gives the bridge the address at every `ready` (the renderer follows a restart by itself) and `null` on
   `stopping` (a restart the server or the tray asked for), `down` and `failed`, since another program may take the port; the
@@ -150,18 +152,21 @@ a WebSocket at the address the main process gives it through the preload script.
   "Try again", "Choose another folder…", "Open the log folder" and "Quit". `desktop.log` records, with timestamps, `Window
   loaded`, `Starting the server`, `Server ready on port N` and `Renderer connected to the server` (the renderer calls
   `reportConnected()` at its first authenticated connection), so the time to connect reads off the log.
-- Notification clicks and "Open on another device" call `openWindow(path)`: a new window loads `<app url><path>` (also while the server is down: the startup screen covers it), an open one
-  receives `desktop:navigate` and the renderer navigates with its router (`useDesktopNavigation`). No script is executed in
+- Notification clicks call `openWindow(path)`: a new window loads `<app url><path>` (also while the server is down: the startup screen covers it), an open one
+  receives `desktop:navigate` and the renderer navigates with its router (`useHostNavigation`). The tray's "Open on
+  another device" calls `openShare()` (`MainWindow.share`): a new window loads `/?share=1`, an open one receives
+  `desktop:share` and the share dialog opens over the page it shows, sharing the conversation it shows. No script is executed in
   the page.
 - `NavigationGuard` listens to `will-frame-navigate` and `will-redirect` and acts on the main frame only: it stops any origin but `app://arc` (and the dev server's) and opens it in the browser. Subframes are governed by the Content-Security-Policy: the renderer's `frame-src` holds its own iframes to the preview proxy's loopback address, and the frames nested in the user's preview app (a video or map embed) belong to that app and load freely. It also
-  denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `main.ts` hands every address (the window's guard, the bridge's `openExternal` and the release page of the update workflow) to one function, `openInSystemBrowser`, which logs a failure to `desktop.log` without the address, since a preview address carries a ticket.
+  denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `main.ts` hands every address (the window's guard and the release page of the update workflow) to one function, `openInSystemBrowser`, which logs a failure to `desktop.log` without the address, since a preview address carries a ticket.
   `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
   `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is
   `null` for `app://`.
-- The renderer detects the desktop app by `window.arcDesktop` (`lib/desktop-app.ts` in `web-app`): "Notify me on this
-  device" is hidden, the connection is `DesktopServerConnection`, previews reach the server's host, and the header shows
-  the update offer.
+- The renderer's entry builds its host with `createDesktopApp(window.arcDesktop)` (`web-app`'s `host/desktop-host.ts`;
+  `src/renderer/env.d.ts` declares the bridge): the components read it through `useHost` (see the web-app skill), so
+  "Notify me on this device" is hidden, the connection is `DesktopServerConnection` (which never asks for a token: a
+  refused one waits for the next address), previews reach the server's host, and the header shows the update offer.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
   `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
   `app.setAppUserModelId('work.douglasjunior.arc')`.
@@ -171,7 +176,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - Language: the main process translates its own texts (menu, tray, dialogs, tray notice, fatal error box, native notifications) with `src/i18n/translator.ts`, in the language of the `language` preference or the first supported system language. The renderer chooses it (`setLanguage`), the main process saves it and rebuilds the menu and the tray. States that name a reason reach the renderer as codes (`DesktopStartingNote`, `DesktopFolderProblem`) and each side writes the text. The [i18n](../i18n/SKILL.md) skill holds the rules.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
 - `MainWindow.show(path)` takes only an app path: one slash that no second slash or backslash follows, no control characters (URL parsing strips tabs and newlines, so `/\t/host` would become `//host`), and an address that resolves to the app's own origin; anything else opens the root.
-- The tray offers Open ARC, Open on another device (opens `/?share=1`), Projects folder (Open, Change…), Start at login
+- The tray offers Open ARC, Open on another device (the share dialog over the open page), Projects folder (Open, Change…), Start at login
   (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`).
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
   registers itself, and not one from the Microsoft Store (`process.windowsStore`: `app.setLoginItemSettings` has no effect in
@@ -249,8 +254,9 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
 - The adapter turns `autoDownload`, `autoInstallOnAppQuit`, `allowDowngrade` and `allowPrerelease` off: only releases
   are offered, also to an app installed from a pre-release.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep, downloads a newer version by itself and
-  then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`: a restart ends
-  the turns in progress, so it is the person's choice. `prepareInstall` releases the single-instance lock and closes the
+  then reports `ready` (the bridge and the tray show the offer). It installs only when `install()` is called from the tray's "Restart to update" or the renderer's `restartToUpdate()`, and
+  only after the person confirms the native dialog (`confirmRestart`: "Restart now" or "Later", one dialog at a time),
+  which says that the agents working stop and that their squad offers to continue the interrupted work. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".
 - A build without `app-update.yml` (electron-builder writes it only for dmg and zip on macOS, NSIS and AppImage targets,

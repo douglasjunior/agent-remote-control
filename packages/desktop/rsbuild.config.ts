@@ -28,6 +28,8 @@ export default defineConfig({
     port: DEV_RENDERER_PORT,
     strictPort: true,
     headers: { 'Content-Security-Policy': rendererContentSecurityPolicy(true) },
+    // The web app's public files: the theme script, a file since the policy allows no inline script.
+    publicDir: { name: '../web-app/public' },
   },
   output: { distPath: { root: 'dist/renderer' } },
 });

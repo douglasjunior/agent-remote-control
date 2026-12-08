@@ -57,6 +57,10 @@ export const es: DesktopTexts = {
     folderChangedDetail: 'Los proyectos de {{folder}} se quedan donde están. Las conversaciones sobre ellos muestran el proyecto como ausente.',
     ok: 'Aceptar',
     openOldFolder: 'Abrir la carpeta anterior',
+    restartToUpdate: '¿Reiniciar ARC para instalar la versión {{version}}?',
+    restartToUpdateDetail: 'Reiniciar detiene a los agentes que están trabajando ahora. Cuando ARC vuelva, su squad ofrece continuar el trabajo interrumpido.',
+    restartNow: 'Reiniciar ahora',
+    later: 'Más tarde',
   },
   folderProblems: {
     notAbsolute: 'Elige una carpeta con su ruta completa.',

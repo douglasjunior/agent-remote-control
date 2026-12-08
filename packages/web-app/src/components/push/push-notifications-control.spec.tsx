@@ -96,7 +96,7 @@ describe('PushNotificationsControl', () => {
 
     await mount();
 
-    expect(await screen.findByText(/This host does not send push notifications/)).toBeInTheDocument();
+    expect(await screen.findByText(/This host does not send notifications/)).toBeInTheDocument();
     expect(screen.getByRole('button', ENABLE)).toBeDisabled();
   });
 
@@ -170,7 +170,7 @@ describe('PushNotificationsControl', () => {
 
     await user.click(screen.getByRole('button', ENABLE));
 
-    expect(await screen.findByText(/This host does not send push notifications/)).toBeInTheDocument();
+    expect(await screen.findByText(/This host does not send notifications/)).toBeInTheDocument();
   });
 
   it('should send the subscription again every time the connection opens', async () => {

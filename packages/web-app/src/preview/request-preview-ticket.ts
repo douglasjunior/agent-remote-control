@@ -57,7 +57,7 @@ export function requestPreviewTicket(
   });
 }
 
-/** The proxy is plain HTTP on a port of the host the page was opened from, which a page served over https cannot frame. */
+/** The proxy is plain HTTP on a port of the server's host (`AppHost.serverHostname`), which a page served over https cannot frame. */
 export function previewProxyOrigin(host: string, port: number): string {
   return `http://${host}:${port}`;
 }

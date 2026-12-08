@@ -6,7 +6,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ArtifactsProvider } from '../artifacts/artifacts-context.js';
 import { useConnection } from '../connection/connection-context.js';
 import { ConversationsProvider, useConversations } from '../conversations/conversations-context.js';
-import { useDesktopNavigation } from '../lib/use-desktop-navigation.js';
+import { useHostNavigation } from '../host/use-host-navigation.js';
 import { useMediaQuery } from '../lib/use-media-query.js';
 import { useStoredFlag } from '../lib/use-stored-flag.js';
 import { cn } from '../lib/utils.js';
@@ -68,7 +68,7 @@ function AppShell() {
   const { needsLogin } = useAgentAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  useDesktopNavigation();
+  useHostNavigation();
   const { createConversation } = useConversations();
   const docked = useMediaQuery(DOCKED_QUERY);
   const [dockOpen, setDockOpen] = useStoredFlag('arc.conversationListOpen', false);

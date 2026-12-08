@@ -5,6 +5,7 @@ import { emitAvailability, emitLogin, emitStatus, sentOfType } from '../../test/
 import type { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { remoteSettingViews } from '../../test/remote-settings.js';
 import { renderApp } from '../../test/render-app.js';
+import { hostedHost } from '../../test/test-host.js';
 
 
 const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] } as const;
@@ -70,6 +71,21 @@ describe('FirstRun', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('arc.firstRunDismissed')).toBe('true');
+  });
+
+  it('should leave the Phone step out on a page away from the computer that runs ARC, and say which computer it checks', async () => {
+    const { connection } = renderApp('/', { firstRun: true, host: hostedHost() });
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Step 1 of 3')).toBeInTheDocument();
+    expect(dialog.getByText('What the computer that runs ARC needs for the agents to work.')).toBeInTheDocument();
+    expect(dialog.getByRole('status')).toHaveTextContent('Checking the computer that runs ARC…');
+    await user.click(dialog.getByRole('button', { name: 'Next' }));
+    await user.click(dialog.getByRole('button', { name: 'Next' }));
+
+    expect(dialog.getByRole('heading', { name: 'Start a conversation' })).toBeInTheDocument();
   });
 
   it('should stay open when the agent signs in during the wizard', async () => {

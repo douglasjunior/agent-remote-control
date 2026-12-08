@@ -142,7 +142,8 @@
     "transport": {
       "websocket": {
         "title": "WebSocket",
-        "description": "Esta página habla por WebSocket con el servidor que la sirve, en esta máquina o en su red."
+        "description": "Esta página habla por WebSocket con el servidor que la sirve, en esta máquina o en su red.",
+        "descriptionDesktop": "Esta ventana habla por WebSocket con el servidor de ARC que se ejecuta en este equipo."
       },
       "webrtc": {
         "title": "WebRTC, directo",

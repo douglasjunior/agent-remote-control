@@ -22,7 +22,8 @@
     "gitWithXcode": "Git viene con las herramientas de línea de comandos de Xcode.",
     "gitForWindows": "Instala Git para Windows desde {{url}} y vuelve a comprobar.",
     "gitWithPackageManager": "Instala git con el gestor de paquetes de tu sistema y vuelve a comprobar.",
-    "installerStopped": "El instalador se detuvo con el código {{code}}."
+    "installerStopped": "El instalador se detuvo con el código {{code}}.",
+    "notOnThisMachine": "Un instalador se abre en el equipo que ejecuta ARC: inícialo desde allí."
   },
   "artifact": {
     "unknown": "Artefacto \"{{id}}\" desconocido.",

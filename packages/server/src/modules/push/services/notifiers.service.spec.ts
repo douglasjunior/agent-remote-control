@@ -12,13 +12,15 @@ import { PushNotifierService } from './push-notifier.service.js';
 describe('NotifiersService', () => {
   let store: FakePushSubscriptionStore;
   let sender: FakePushSender;
+  let settings: StubRuntimeSettings;
 
-  const create = (supervisor: FakeSupervisor) => new NotifiersService(new PushNotifierService(store, sender, new StubRuntimeSettings()), supervisor);
+  const create = (supervisor: FakeSupervisor) => new NotifiersService(new PushNotifierService(store, sender), supervisor, settings);
 
   beforeEach(async () => {
     rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     store = new FakePushSubscriptionStore();
     sender = new FakePushSender();
+    settings = new StubRuntimeSettings();
     await store.save({ endpoint: 'https://fcm.googleapis.com/fcm/send/phone', keys: { p256dh: 'p', auth: 'a' } });
   });
 
@@ -42,5 +44,18 @@ describe('NotifiersService', () => {
 
     expect(supervisor.sent).toEqual([]);
     await rs.waitFor(() => expect(sender.sent).toHaveLength(1));
+  });
+
+  it('should send neither a push nor a native notification while notifications are turned off', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout'] });
+    const supervisor = new FakeSupervisor();
+    settings.set('PUSH_ENABLED', false);
+
+    create(supervisor).notify({ type: 'question', conversationId: 'web-1' });
+    await rs.advanceTimersByTimeAsync(0);
+
+    expect(supervisor.sent).toEqual([]);
+    expect(sender.sent).toEqual([]);
+    rs.useRealTimers();
   });
 });

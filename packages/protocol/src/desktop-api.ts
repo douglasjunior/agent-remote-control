@@ -3,7 +3,8 @@ import type { SettingKey } from './settings.js';
 
 /**
  * What the desktop app's preload script exposes to the renderer as `window.arcDesktop`, and the IPC channels behind it.
- * The preload script cannot import this file (a sandboxed preload loads no module of the app), so it repeats the channel names.
+ * The preload script cannot import this file (a sandboxed preload loads no module of the app), so it repeats the channel
+ * names, and a spec of the desktop package checks that both name the same channels.
  */
 
 /** The origin of the renderer in the packaged app. */
@@ -13,13 +14,14 @@ export const DESKTOP_INIT_CHANNEL = 'desktop:init';
 export const DESKTOP_ADDRESS_CHANNEL = 'desktop:address';
 export const DESKTOP_UPDATE_CHANNEL = 'desktop:update';
 export const DESKTOP_NAVIGATE_CHANNEL = 'desktop:navigate';
+/** Sent by the app (the tray) for the window to show the share dialog over the page it shows. */
+export const DESKTOP_SHARE_CHANNEL = 'desktop:share';
 export const DESKTOP_RESTART_TO_UPDATE_CHANNEL = 'desktop:restart-to-update';
-export const DESKTOP_OPEN_EXTERNAL_CHANNEL = 'desktop:open-external';
-/** Sent by the renderer when its connection to the server is authenticated. */
 export const DESKTOP_STARTUP_CHANNEL = 'desktop:startup';
 export const DESKTOP_STARTUP_ACTION_CHANNEL = 'desktop:startup-action';
 /** Sent by the renderer: the person asks to change a setting the app manages (`DESKTOP_CHANGEABLE_SETTINGS`). */
 export const DESKTOP_CHANGE_SETTING_CHANNEL = 'desktop:change-setting';
+/** Sent by the renderer when its connection to the server is authenticated. */
 export const DESKTOP_CONNECTED_CHANNEL = 'desktop:connected';
 /** Sent by the renderer when the person chooses the language of the interface. */
 export const DESKTOP_LANGUAGE_CHANNEL = 'desktop:language';
@@ -72,7 +74,6 @@ export type DesktopStartupAction = (typeof DESKTOP_STARTUP_ACTIONS)[number];
 
 /** What the renderer gets when it starts. */
 export type DesktopInit = {
-  readonly version: string;
   /** `null` while the server is not running. */
   readonly address: DesktopAddress | null;
   readonly update: DesktopUpdateState;
@@ -82,19 +83,18 @@ export type DesktopInit = {
 };
 
 export interface IArcDesktopApi {
-  readonly version: string;
   /** The server's address now; `null` while it is not running. */
   address(): DesktopAddress | null;
   /** Called with the new address when the server restarts, and with `null` while it is down. Returns the unsubscribe function. */
   onAddressChange(listener: (address: DesktopAddress | null) => void): () => void;
   /** Called with a path of the app that the window must show (a notification was clicked). */
   onNavigate(listener: (path: string) => void): () => void;
+  /** Called when the person asks the app (its tray) to open ARC on another device. */
+  onShare(listener: () => void): () => void;
   updateState(): DesktopUpdateState;
   onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
-  /** Installs the update that is `ready`. */
+  /** Asks the app to install the update that is `ready`; it confirms with the person first, since a restart ends the turns in progress. */
   restartToUpdate(): void;
-  /** Opens an http or https address in the system browser. */
-  openExternal(url: string): void;
   startupState(): DesktopStartupState;
   onStartupState(listener: (state: DesktopStartupState) => void): () => void;
   /** Answers the question of a startup screen. */

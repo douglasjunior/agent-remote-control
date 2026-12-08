@@ -2,7 +2,8 @@ import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, type UiLanguage } from '@agent-r
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { resolveActiveLanguage, storeLanguage } from './language.js';
+import type { ILanguageStore } from '../host/app-host.js';
+
 import { rememberLanguageForPush } from './push-language.js';
 import { BUNDLED_RESOURCES } from './resources.js';
 
@@ -11,7 +12,7 @@ import { BUNDLED_RESOURCES } from './resources.js';
  * Starts the one i18next instance of the page, synchronously, because every text is bundled: the interface renders
  * translated from its first paint. Calling it again only changes the language.
  */
-export function initializeI18n(language: UiLanguage = resolveActiveLanguage()) {
+export function initializeI18n(language: UiLanguage) {
   if (i18n.isInitialized) {
     void i18n.changeLanguage(language);
   } else {
@@ -32,9 +33,9 @@ export function initializeI18n(language: UiLanguage = resolveActiveLanguage()) {
   return i18n;
 }
 
-/** Changes the language of the interface and keeps the choice on this device. */
-export function setUiLanguage(language: UiLanguage): void {
-  storeLanguage(language);
+/** Changes the language of the interface and keeps the choice where this device keeps it. */
+export function setUiLanguage(language: UiLanguage, store: ILanguageStore): void {
+  store.store(language);
   initializeI18n(language);
 }
 

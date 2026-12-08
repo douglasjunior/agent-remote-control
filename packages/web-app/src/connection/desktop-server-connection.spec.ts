@@ -131,19 +131,16 @@ describe('DesktopServerConnection', () => {
     expect(sockets()).toHaveLength(1);
   });
 
-  it('should forget the token the server refused and ask for one', () => {
-    const { connection } = create();
+  it('should never ask the person for a token, and sign in with the next one the app gives after a refusal', () => {
+    const { api, connection } = create();
     connection.connect();
 
     latest().onclose?.({ code: 4401 });
-
     expect(statuses.at(-1)).toBe('unauthorized');
-    expect(connection.hasAccessToken()).toBe(false);
-  });
-
-  it('should hold the token it is given and the one it loads', () => {
-    const { connection } = create(fakeDesktopApi({ address: null }));
-    connection.setAccessToken('typed');
     expect(connection.hasAccessToken()).toBe(true);
+    api.changeAddress({ url: 'ws://127.0.0.1:4400', token: 'next-token' });
+    latest().onopen?.();
+
+    expect(latest().sent).toEqual([{ type: 'auth', token: 'next-token' }]);
   });
 });

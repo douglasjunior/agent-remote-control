@@ -58,7 +58,7 @@ so a draft survives switching sections.
 - `sectionOf` places each setting: `KEY_SECTIONS` (`USER_LANGUAGE`, `PUSH_ENABLED`, `WORKSPACE_DIR`), then
   `GROUP_SECTIONS` (`discord`, `agents`, `network` and `remote` in Network, `speech` in Speech), and
   anything else, including a group a newer server adds, goes to `advanced`.
-  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off), then `UiLanguageField` (the language of the interface on this device, with the offer to set the agents' language to match), then the agents' language (`USER_LANGUAGE`, labeled "Agent language"), `PUSH_ENABLED` and the projects folder.
+  - **General**: `PushNotificationsControl` (the "Notify me on this device" button, with the note for an unsupported browser, a blocked permission or a host with push off; left out where the host shows notifications itself, `nativeNotifications`), then `UiLanguageField` (the language of the interface on this device, with the offer to set the agents' language to match), then the agents' language (`USER_LANGUAGE`, labeled "Agent language"), `PUSH_ENABLED` (labeled "Notifications": it governs push and the desktop app's native notifications alike) and the projects folder.
   - **Agents**: `AgentAvailability`, one row per agent with its install state and, once installed, its sign-in (see
     [agent-logins.md](agent-logins.md)), above the "Agent login" group with its two timeouts.
   - **Discord**: the bot, its token and server, and "Test connection".
@@ -84,7 +84,7 @@ so a draft survives switching sections.
   `CircleHelp` button ("Where this value is set", reachable by keyboard) beside the label opens the tooltip "This value
   can only be set with the environment variable <NAME>." (`view.env`, the key when absent), or for source `app` "The ARC
   app that runs this server sets this value…". In the desktop app a setting of source `app` that the app changes itself
-  (`DESKTOP_CHANGEABLE_SETTINGS`, `desktopSettingChange` in `lib/desktop-app.ts`: the projects folder) has a "Change…"
+  (`DESKTOP_CHANGEABLE_SETTINGS`, offered by the host's `settingChange(key)`: the projects folder) has a "Change…"
   button beside the value that calls the bridge's `changeSetting(key)`; the app runs its own flow (folder dialog, check,
   restart) and nothing is drafted or sent from the page.
 - Controls by kind: `Switch` (boolean), `Input` with `inputMode="numeric"` and a unit hint (days, characters) for an
@@ -101,7 +101,7 @@ so a draft survives switching sections.
   protocol and the environment variables stay in milliseconds.
 - A secret is write-only: `Set` or `Not set`, then "Set"/"Replace" opens a password field ("Cancel" closes it) and
   "Clear" saves it empty ("Cleared when you save", "Undo"). The saved value never reaches the browser.
-- "Reset to default" shows only on a saved value and sends `settings.reset` at once; the value of the environment
+- "Remove saved value" shows only on a saved value and sends `settings.reset` at once; the value of the environment
   variable, or the default, applies again.
 
 ### Changing and saving

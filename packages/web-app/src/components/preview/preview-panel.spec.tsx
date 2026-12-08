@@ -3,11 +3,13 @@ import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import type { AppHost } from '../../host/app-host.js';
 import { summary } from '../../test/artifact-fixtures.js';
 import { stubClipboard } from '../../test/clipboard.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { ticketAnswer } from '../../test/preview-ticket.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
+import { desktopHost } from '../../test/test-host.js';
 
 import { PREVIEW_POLL_MS } from './use-preview.js';
 
@@ -30,9 +32,9 @@ function state(change: Record<string, unknown> = {}): ServerEvent {
   } as ServerEvent;
 }
 
-async function openPanel(projects: string[] = ['shop', 'blog'], withBoard = projects.length > 0) {
+async function openPanel(projects: string[] = ['shop', 'blog'], withBoard = projects.length > 0, host?: AppHost) {
   const user = userEvent.setup();
-  const app = openConversation();
+  const app = openConversation({ host });
   act(() => {
     app.connection.emitEvent({ type: 'projects.list', projects });
     if (withBoard) {
@@ -141,16 +143,12 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
   });
 
-  it('should reach the proxy on the host of the server address in the desktop app', async () => {
-    window.arcDesktop = fakeDesktopApi({ address: { url: 'ws://127.0.0.1:4317', token: 't' } });
-    try {
-      const { app } = await openPanel();
-      act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
+  it('should reach the proxy on the host of the server address in the desktop app, and open it in the browser', async () => {
+    const { app, panel } = await openPanel(['shop'], true, desktopHost(fakeDesktopApi({ address: { url: 'ws://127.0.0.1:4317', token: 't' } })));
+    act(() => app.connection.emitEvent(state({ status: 'running', proxyPort: PROXY_PORT })));
 
-      expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', host: '127.0.0.1' }]);
-    } finally {
-      delete window.arcDesktop;
-    }
+    expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', host: '127.0.0.1' }]);
+    expect(within(panel).getByRole('button', { name: 'Open preview in your browser' })).toBeInTheDocument();
   });
 
   it('should show the running dev server in a sandboxed frame via a proxy ticket and reload it', async () => {

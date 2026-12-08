@@ -2,6 +2,7 @@ import { USER_LANGUAGE_KEY } from '@agent-remote-control/protocol/settings';
 import { SUPPORTED_LANGUAGES, supportedLanguageOf, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 import { useTranslation } from 'react-i18next';
 
+import { useHost } from '../../host/host-context.js';
 import { setUiLanguage } from '../../i18n/i18n.js';
 import { LANGUAGE_NATIVE_NAMES, localizedLanguageName } from '../../i18n/language.js';
 import { Button } from '../ui/button.js';
@@ -20,6 +21,7 @@ const ITEMS = SUPPORTED_LANGUAGES.map(language => ({ value: language, label: LAN
 export function UiLanguageField() {
   const { t, i18n } = useTranslation();
   const { views, drafts, draft } = useServerSettings();
+  const host = useHost();
   const language = supportedLanguageOf(i18n.language) ?? 'en';
   const agentLanguage = views?.find(view => view.key === USER_LANGUAGE_KEY);
   const current = String(drafts[USER_LANGUAGE_KEY] ?? agentLanguage?.value ?? '').trim();
@@ -35,7 +37,7 @@ export function UiLanguageField() {
         </div>
         <Select
           value={language}
-          onValueChange={next => setUiLanguage(next as UiLanguage)}
+          onValueChange={next => setUiLanguage(next as UiLanguage, host.language)}
           items={ITEMS}
         >
           <SelectTrigger aria-label={t('language.label')} className="w-48">

@@ -47,6 +47,7 @@
   "proxy": {
     "reload": "Reload preview",
     "openInNewTab": "Open preview in a new tab",
+    "openInBrowser": "Open preview in your browser",
     "loading": "Loading preview…",
     "ticketTimeout": "The preview did not answer. Try again."
   },
@@ -63,7 +64,7 @@
   "push": {
     "unsupported": "This browser cannot show push notifications. On an iPhone or iPad, add the app to the Home Screen and open it from there.",
     "blocked": "The browser blocks notifications for this site. Allow them in the site settings, then try again.",
-    "hostOff": "This host does not send push notifications. Turn on \"Push notifications\" below.",
+    "hostOff": "This host does not send notifications. Turn on \"Notifications\" below.",
     "title": "Notifications on this device",
     "description": "Get a notification when an agent asks you a question or the agents finish, even with this page closed.",
     "enable": "Notify me on this device",

@@ -88,8 +88,8 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   credential expires at the end of the window after its own, so every peer of an instance gets the same credential
   within a window and coturn's quota per user counts per instance.
 - `WebAppModule` serves `P2P_WEB_DIR` (the `p2p` build of `packages/web`) with the index fallback; `/health`,
-  `/signal/host` and `/signal/client` stay excluded. Every response goes through `helmet` with a CSP of `'self'` (plus
-  the hashes of the inline scripts of the served `index.html`, inline styles, `data:`/`blob:` images and media),
+  `/signal/host` and `/signal/client` stay excluded. Every response goes through `helmet` with a CSP of `'self'` (no
+  inline script: the theme script is a file; plus inline styles, `data:`/`blob:` images and media),
   `frame-ancestors 'none'` and a `Permissions-Policy` that keeps only the microphone; `index.html` is `no-store`. HSTS
   belongs to the proxy that terminates TLS. State lives in memory only; `PORT` defaults to `3100`.
 - Preview configuration (`preview-config.ts`): `P2P_PREVIEW_ORIGIN` sets the dedicated static preview origin. The app's
@@ -166,7 +166,7 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 
 ## Browser (`packages/web`)
 
-- The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createAppConnection` reads the link:
+- The `p2p` env mode of Rsbuild (`build:p2p`, `dev:p2p`) builds `dist-p2p`, where `createHostedApp` reads the link:
   routes live under `/i/<instance id>`, the token and the fingerprint are kept per instance, a fingerprint that does
   not derive the instance id is ignored, and a page without them shows `RemoteLinkMissingPage`.
 - `HostsHomePage` is the `p2p` build at any path outside `/i/<instance id>`: the hosts this browser opened (from

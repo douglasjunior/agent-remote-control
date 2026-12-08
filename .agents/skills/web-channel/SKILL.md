@@ -165,7 +165,9 @@ The language of the interface is a choice of each device and is never part of a 
   answers `requirements { git: { ok, hint?, code?, params? }, installable }` (`CheckRequirementsUseCase`: `git` on the `PATH`;
   `installable` lists `xcode-clt` on macOS while git is missing), and `requirements.install { name: 'xcode-clt' }` runs
   `xcode-select --install` (`InstallRequirementUseCase`, on the platforms that have an installer) and answers `requirements.install` `started` or
-  `failed` with `error`. `requirements.install` is logged by type.
+  `failed` with `error`. An installer opens its window on the server's machine, so a connection from another device
+  (`viaRemote` or `fromNetwork`) gets an empty `installable` and its `requirements.install` fails with
+  `requirement.notOnThisMachine`. `requirements.install` is logged by type.
   Read [references/agents.md](references/agents.md).
 - **Speech setup** (`WebSpeechService`, read the `speech-to-text` skill): `speech.install { model?, cuda? }` saves
   `STT_MODEL` when another offered model is named and runs the setup, with the NVIDIA GPU backend when `cuda` is set

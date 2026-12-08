@@ -86,7 +86,8 @@
     },
     "requirements": {
       "title": "Requirements",
-      "description": "What this computer needs for the agents to work."
+      "description": "What this computer needs for the agents to work.",
+      "descriptionElsewhere": "What the computer that runs ARC needs for the agents to work."
     },
     "agent": {
       "title": "Agent",
@@ -110,6 +111,7 @@
     "next": "Next",
     "requirementsStep": {
       "checking": "Checking this computer…",
+      "checkingElsewhere": "Checking the computer that runs ARC…",
       "git": "Git",
       "gitInstalled": "Installed. The agents use it to keep each task in its own folder.",
       "gitMissing": "Missing. The agents use it to keep each task in its own folder.",
@@ -188,16 +190,16 @@
   },
   "hostsHome": {
     "computers": "Your computers",
-    "empty": "This browser has not opened a computer yet. Open the link your server prints at startup, or scan its QR code from Settings, Network, Remote access, and it appears here."
+    "empty": "This browser has not opened a computer yet. On a computer that runs ARC, choose \"Open on another device\" and scan its QR code, and it appears here."
   },
   "missingToken": {
     "title": "Access token",
-    "description": "Enter the token printed in the server log (\"Web interface access token\").",
+    "description": "Enter the access token the server printed when it started, under \"Access token\". Opening ARC again from the link or QR code of \"Open on another device\" signs in by itself.",
     "connect": "Connect"
   },
   "remoteLinkMissing": {
     "title": "Open your server's link",
-    "description": "This page reaches an Agent Remote Control server from anywhere. Open the link your server printed in its log at startup (\"Remote access link\")."
+    "description": "This page reaches a computer that runs Agent Remote Control, from anywhere. On that computer, choose \"Open on another device\" in ARC and scan its QR code, or open the remote link the server printed when it started."
   },
   "home": {
     "heading": "What should your squad build today?",

@@ -25,7 +25,7 @@ export type BootstrapDependencies = {
   ports: Pick<PortPicker, 'pick'>;
   supervisor: Pick<ServerSupervisor, 'start' | 'retry' | 'restart' | 'subscribe'>;
   startup: Pick<StartupScreen, 'ask' | 'show' | 'hide'>;
-  mainWindow: Pick<MainWindow, 'show' | 'setFolder' | 'reload'>;
+  mainWindow: Pick<MainWindow, 'show' | 'share' | 'setFolder' | 'reload'>;
   bridge: Pick<DesktopBridge, 'setAddress'>;
   dialogs: IDesktopDialogs;
   notifications: Pick<Notifications, 'notify'>;
@@ -66,6 +66,11 @@ export class Bootstrap {
   /** Shows the window, on `path` of the web app when given; while the server is not running it shows the startup screen. */
   async openWindow(path?: string): Promise<void> {
     await this.guard(() => this.deps.mainWindow.show(path));
+  }
+
+  /** The tray's "Open on another device": the share dialog over the page the window shows. */
+  async openShare(): Promise<void> {
+    await this.guard(() => this.deps.mainWindow.share());
   }
 
   /** The renderer reported an authenticated connection to the server. */

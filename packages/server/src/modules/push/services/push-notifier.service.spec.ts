@@ -1,6 +1,5 @@
 import { Logger } from '@nestjs/common';
 
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { PRUNE_GRACE_MS, QUESTION_PUSH_TTL_SECONDS, TURN_PUSH_TTL_SECONDS } from '../constants/push.constant.js';
 import { FakePushSender } from '../testing/fake-push-sender.js';
 import { FakePushSubscriptionStore } from '../testing/fake-push-subscription-store.js';
@@ -14,7 +13,6 @@ const laptop = { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/l
 describe('PushNotifierService', () => {
   let store: FakePushSubscriptionStore;
   let sender: FakePushSender;
-  let settings: StubRuntimeSettings;
   let notifier: PushNotifierService;
   let warn: ReturnType<typeof rs.spyOn>;
   let error: ReturnType<typeof rs.spyOn>;
@@ -22,8 +20,7 @@ describe('PushNotifierService', () => {
   beforeEach(async () => {
     store = new FakePushSubscriptionStore();
     sender = new FakePushSender();
-    settings = new StubRuntimeSettings();
-    notifier = new PushNotifierService(store, sender, settings);
+    notifier = new PushNotifierService(store, sender);
     warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
@@ -74,16 +71,6 @@ describe('PushNotifierService', () => {
     await rs.waitFor(() => expect(sender.sent).toHaveLength(4));
 
     expect(sender.sent[0].options.topic).toBe(sender.sent[2].options.topic);
-  });
-
-  it('should send nothing while push is turned off', async () => {
-    settings.set('PUSH_ENABLED', false);
-    notifier.notify({ type: 'question', conversationId: 'while-off' });
-    settings.set('PUSH_ENABLED', true);
-    notifier.notify({ type: 'question', conversationId: 'while-on' });
-    await rs.waitFor(() => expect(sender.sent).toHaveLength(2));
-
-    expect(sender.sent.map(({ payload }) => JSON.parse(payload).conversationId)).toEqual(['while-on', 'while-on']);
   });
 
   it('should clear the failures of a device the push service accepts', async () => {

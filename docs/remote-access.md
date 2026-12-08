@@ -33,7 +33,7 @@ Two pieces run on a machine with a public address:
 
 ## Push notifications
 
-A host with push on (`PUSH_ENABLED`, the default) sends a notification to the devices that subscribed when an agent
+A host with notifications on (`PUSH_ENABLED`, the default) sends a notification to the devices that subscribed when an agent
 asks a question, a turn ends or an agent stops (a CLI that cannot start, a lost login, a usage limit, an error), even while no page is open. The host calls the push service of the user's browser
 itself, outbound over HTTPS, signed with its own VAPID keys (`DATA_DIR/push/vapid.json`); neither the signaling
 server nor any server of the project takes part. A host that sends push reaches, by the browser the device uses:

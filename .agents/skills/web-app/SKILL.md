@@ -33,13 +33,14 @@ through `@agent-remote-control/protocol`, over a WebSocket or WebRTC.
 packages/web/
 ├── index.html, public/      # the page, the manifest, icons, the push worker and the preview origin scripts
 ├── rsbuild.config.ts        # the `server` and `p2p` builds, the dev proxy
-└── src/main.tsx             # bootstrap: ConnectionProvider + RouterProvider over `createAppConnection`
+└── src/main.tsx             # bootstrap: HostProvider + ConnectionProvider + RouterProvider over `createBrowserApp` or `createHostedApp`
 
 packages/web-app/src/
 ├── index.css                # Tailwind and the theme variables, imported by each entry
 ├── router.tsx               # route table (`routes`)
 ├── i18n/                    # the i18next instance, language detection and choice, the bundled locale resources, the push worker's copy of the language
 ├── locales/                 # `<language>/<namespace>.json`: en, pt and es, one namespace per area of the app
+├── host/                    # AppHost (what the page can do where it runs), HostProvider/useHost, the browser, hosted and desktop factories, useHostNavigation
 ├── connection/              # IServerConnection, ChannelServerConnection and its WebSocket and WebRTC transports, remote link, the known hosts of the p2p home, AccessTokenStore, context
 ├── conversations/           # reducer, context, entry grouping, open question, team state, presence, conversation paths
 ├── artifacts/               # the mission board of each conversation: reducer, context, useBoard, tree helpers, labels, paths
@@ -83,18 +84,34 @@ packages/web-app/src/
   'incompatible' | 'untrusted'`; transport is `'websocket' | 'webrtc' | 'turn'`. The `on*` methods return an unsubscribe function.
   `hasAccessToken()` says whether a token is at hand (in storage or in a link the page was opened with)
   and `setAccessToken(token)` keeps the one the user typed.
-- `createAppConnection` picks the connection: `DesktopServerConnection` when `window.arcDesktop` exists (the desktop
-  renderer, `lib/desktop-app.ts`), which opens a WebSocket at `<address.url>/ws` with the token of the bridge, moves to
-  the new address on `onAddressChange` and attempts nothing while the address is `null`, where its status is `starting` (not `closed`) and `hasAccessToken()` is true since the token is still to come; it calls `reportConnected()` at every `open`; the hosted app's WebRTC
-  connection for the `p2p` target with a remote link; the relative `/ws` WebSocket otherwise.
-- In the desktop app `isDesktopApp()` hides "Notify me on this device", `useDesktopNavigation` turns the bridge's
-  `onNavigate` (a clicked notification) into router navigation, `DesktopUpdateNotice` offers the update that is ready and
-  `serverHostname()` gives previews the server's host. `DesktopStartupGate` (wrapping the router in the desktop entry)
-  covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start error, all strings
-  English, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in ("Connecting…");
-  the app stays mounted underneath, `inert`. A setting the desktop app manages (source `app`) is read-only, and the projects
-  folder offers "Change…", which asks the app to run its own folder flow (`desktopSettingChange`, the bridge's
-  `changeSetting`). `test/fake-desktop-api.ts` is the bridge for specs.
+- The host: each entry builds a `HostApp` (`host/app-host.ts`: the `AppHost`, the connection and the router basename)
+  and renders `HostProvider` around `ConnectionProvider`; components read what the page can do with `useHost()` and
+  never detect it (no `window.arcDesktop`, no transport test to tell the host apart). `AppHost` holds `kind` (`browser`, the page a server
+  serves; `hosted`, the `p2p` build; `desktop`, the desktop window), `remote` (the page reaches its server over remote
+  access), `onServerMachine` (the page runs on the server's computer: always in the desktop app, never in the hosted
+  app, and in a browser when the page was opened on a loopback address), `nativeNotifications`, `language` (the
+  `ILanguageStore` of the interface language), `serverHostname()`, `settingChange(key)`, `updates` and `requests` (the
+  bridge's update offer and its navigate and share requests; `null` outside the desktop app). Specs build hosts with
+  `test/test-host.ts` (`browserHost`, `hostedHost`, `desktopHost`) and `renderApp(path, { host })`.
+- `createBrowserApp()` (`host/browser-host.ts`) is the relative `/ws` WebSocket; `createHostedApp()` the hosted app's
+  WebRTC connection under `/i/<instance id>`, `null` without a remote link. `createDesktopApp(api)` (`host/desktop-host.ts`,
+  called by the desktop entry with `window.arcDesktop`, which `src/renderer/env.d.ts` declares there only) returns the
+  host, the startup capability and a `DesktopServerConnection`, which opens a WebSocket at `<address.url>/ws` with the
+  token of the bridge, moves to the new address on `onAddressChange` and attempts nothing while the address is `null`,
+  where its status is `starting` (not `closed`). Its `hasAccessToken()` is always true: the token comes from the app
+  with every address, so a refused token (`unauthorized`) waits for the next address instead of asking the person. It
+  calls `reportConnected()` at every `open`.
+- Host-specific behavior reads the host: `nativeNotifications` hides "Notify me on this device", `useHostNavigation`
+  turns `requests.onNavigate` (a clicked notification) into router navigation, `ShareDialog` opens on `requests.onShare`,
+  `DesktopUpdateNotice` offers `updates` (the app confirms the restart), `serverHostname()` gives previews the server's
+  host, `kind` picks the wording that depends on the window (the WebSocket badge text, "Open preview in your browser",
+  the computers link of the hosted app's badge), `remote` locks `RemoteAccessForm` and `onServerMachine` words the
+  first-run requirements and leaves its Phone step out. `DesktopStartupGate` (wrapping the router in the desktop entry,
+  given `startup`) covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start
+  error, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in
+  ("Connecting…"); the app stays mounted underneath, `inert`. A setting the desktop app manages (source `app`) is
+  read-only, and the projects folder offers "Change…" (`settingChange`, the bridge's `changeSetting`).
+  `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
   reports through `ChannelHandlers` (`onOpen`, `onMessage` with one whole JSON text, `onClose` with a reason, `onTransport`).
@@ -115,8 +132,8 @@ packages/web-app/src/
   connection); from then on, for the life of the page, they take the relay.
   It refuses an answer whose certificate fingerprint is not the pinned one (`untrusted`) and a host of another
   `PROTOCOL_VERSION` (`incompatible`), and turns its transport to `turn` when the selected candidate pair is relayed.
-- `createAppConnection(import.meta.env.ARC_TARGET)` picks the transport in `main.tsx`: the `p2p` target (`--env-mode p2p`,
-  `build:p2p` into `dist-p2p`) is the hosted web app, which reads the remote link (`readRemoteLink`: instance id from
+- `main.tsx` picks the host from `import.meta.env.ARC_TARGET`: the `p2p` target (`--env-mode p2p`,
+  `build:p2p` into `dist-p2p`) is the hosted web app (`createHostedApp`), which reads the remote link (`readRemoteLink`: instance id from
   `/i/<instance id>`, fingerprint from the `fp` fragment parameter, kept as `arc.remote.<id>.fingerprint`, and ignored,
   from the link or from storage, unless it derives the instance id), uses the
   router basename `/i/<instance id>` and a token store per instance, and renders `RemoteLinkMissingPage` without a link.
@@ -125,15 +142,16 @@ packages/web-app/src/
   `import.meta.env.ARC_TARGET` from the env mode, because `--env-mode` leaves `import.meta.env.MODE` untouched.
 - `ConnectionProvider` owns the token state and the connection lifecycle: it asks the connection for the token
   (`hasAccessToken`, `setAccessToken`), connects when one exists and
-  exposes `status`, `transport`, `hasToken`, `uploadLimits` (the last `upload.limits`, `null` until the server sends it), `speech` (the last `speech.status`, `null` until it arrives; read the `speech-to-text` skill) and
-  `submitToken` through `useConnection()`. Without a token (or after
-  `unauthorized`) `AppLayout` renders `MissingTokenPage`.
+  exposes `status`, `transport`, `hasToken` (read again from `hasAccessToken()` on `unauthorized`), `uploadLimits` (the last `upload.limits`, `null` until the server sends it), `speech` (the last `speech.status`, `null` until it arrives; read the `speech-to-text` skill) and
+  `submitToken` through `useConnection()`. Without a token (never in the desktop app)
+  `AppLayout` renders `MissingTokenPage`.
 - `ConnectionBadge` shows the status with an icon of the transport (`Cable`, `ArrowLeftRight`, `Waypoints`); its
   popover, opened on hover or click, explains the transport and why an `incompatible` or `untrusted` host was refused.
 - `ShareDialog` (components/share) is the top bar button "Open on another device": a dialog with the QR code and link of
   `useRemoteLink`, built on the shared `RemoteQrCode` and `CopyLinkButton` (see the remote-access skill). The dialog is
-  open while the address carries `?share=1` (the button sets it, closing removes it, other parameters stay), so the
-  desktop app's tray shows it by loading or navigating to `/?share=1`. While the link is
+  open while the address carries `?share=1` (the button and the desktop app's share request set it on the page shown,
+  closing removes it, other parameters stay); a new desktop window loads `/?share=1`. On a conversation the dialog
+  shares that conversation's link. While the link is
   null the subtitle reads "Turn on remote access to open ARC on your phone, from anywhere." and the dialog shows
   `RemoteAccessForm`, the switch and server choice that turn remote access on (also the first-run Phone step).
 - `AccessTokenStore` (`connection/access-token-store.ts`) keeps the token in `localStorage` under its key (`arc.accessToken`,
@@ -199,8 +217,9 @@ packages/web-app/src/
 ## Theme and motion
 
 - `ThemeProvider` keeps the choice (`'light' | 'dark' | 'system'`, default `'system'`) in `localStorage`
-  (`arc.theme`) and toggles the `dark` class on `<html>`; `system` follows `prefers-color-scheme` live. An inline
-  script in `index.html` applies the class before the first paint. `ThemeToggle` (a shadcn dropdown menu) sits in
+  (`arc.theme`) and toggles the `dark` class on `<html>`; `system` follows `prefers-color-scheme` live.
+  `packages/web-app/public/theme-init.js`, loaded by both entries' `index.html` (each Rsbuild config adds that folder to
+  `server.publicDir`), applies the class before the first paint. `ThemeToggle` (a shadcn dropdown menu) sits in
   the header. Style through the theme tokens so both modes work.
 - Scrollbars are styled once, in the base layer of `index.css`, for every scrolling element: a thin floating thumb on a transparent track, from `--scrollbar-thumb` and `--scrollbar-thumb-hover`. A component adds no scrollbar styling of its own; `scrollbar-width` or `scrollbar-color` on an element turn the `::-webkit-scrollbar` rules off in Chromium, so those properties apply only where the pseudo-elements do not exist.
 - Every animation sits behind `motion-safe:` or a `prefers-reduced-motion: no-preference` query; `index.css` holds the keyframes.

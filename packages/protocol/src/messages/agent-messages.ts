@@ -19,4 +19,5 @@ export const AGENT_MESSAGES = {
   'requirement.gitForWindows': 'Install Git for Windows from {{url}}, then check again.',
   'requirement.gitWithPackageManager': 'Install git with your system package manager, then check again.',
   'requirement.installerStopped': 'The installer stopped with code {{code}}.',
+  'requirement.notOnThisMachine': 'An installer opens on the computer that runs ARC: start it from there.',
 } as const;

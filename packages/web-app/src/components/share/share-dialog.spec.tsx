@@ -2,8 +2,10 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { stubClipboard } from '../../test/clipboard.js';
+import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { remoteSettingViews } from '../../test/remote-settings.js';
 import { openConversation, renderApp } from '../../test/render-app.js';
+import { desktopHost } from '../../test/test-host.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
 
@@ -34,6 +36,19 @@ describe('ShareDialog', () => {
     await act(() => router.navigate('/?share=1'));
 
     expect(screen.getByRole('dialog', { name: 'Open on another device' })).toBeInTheDocument();
+  });
+
+  it('should open over the conversation it shows when the desktop app asks, and share that conversation', async () => {
+    const api = fakeDesktopApi();
+    const { router, connection } = openConversation({ host: desktopHost(api) });
+    act(() => connection.emitEvent({ type: 'remote.link', link: LINK }));
+
+    act(() => api.share());
+
+    expect(router.state.location.pathname).toBe('/c/c1');
+    expect(router.state.location.search).toBe('?share=1');
+    expect(screen.getByRole('dialog', { name: 'Open on another device' })).toBeInTheDocument();
+    expect(screen.getByText('https://arc.example.com/i/0123456789abcdef0123/c/c1#fp=AAAA&token=secret')).toBeInTheDocument();
   });
 
   it('should ask for the link once connected and show nothing until the host answers', async () => {

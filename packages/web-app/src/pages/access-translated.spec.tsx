@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 
 import { DesktopStartupScreen } from '../components/desktop/desktop-startup-screen.js';
 import { hostState } from '../components/hosts/host-state.js';
@@ -26,12 +26,14 @@ describe('access screens in other languages', () => {
     expect(hostState({ hasToken: false }, undefined).label).toBe('Requiere iniciar sesión');
   });
 
-  it('should keep the product names and log titles of the token pages untranslated', () => {
+  it('should keep the product name and the banner title of the token pages untranslated', () => {
     initializeI18n('pt');
     render(<RemoteLinkMissingPage />);
-
-    expect(screen.getByText(/Remote access link/)).toBeInTheDocument();
     expect(screen.getByText(/Agent Remote Control/)).toBeInTheDocument();
+    cleanup();
+
+    render(<ConnectionProvider connection={new FakeServerConnection()}><MissingTokenPage /></ConnectionProvider>);
+    expect(screen.getByText(/"Access token"/)).toBeInTheDocument();
   });
 
   it('should ask for the access token in Spanish', () => {

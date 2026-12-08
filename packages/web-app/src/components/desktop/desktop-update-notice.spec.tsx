@@ -1,31 +1,32 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import type { AppHost } from '../../host/app-host.js';
+import { HostProvider } from '../../host/host-context.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
+import { browserHost, desktopHost } from '../../test/test-host.js';
 
 import { DesktopUpdateNotice } from './desktop-update-notice.js';
 
 
-describe('DesktopUpdateNotice', () => {
-  afterEach(() => {
-    delete window.arcDesktop;
-  });
+function mount(host: AppHost) {
+  return render(<HostProvider host={host}><DesktopUpdateNotice /></HostProvider>);
+}
 
+describe('DesktopUpdateNotice', () => {
   it('should render nothing in a browser', () => {
-    const { container } = render(<DesktopUpdateNotice />);
+    const { container } = mount(browserHost());
     expect(container).toBeEmptyDOMElement();
   });
 
   it('should render nothing while the desktop app has no update ready', () => {
-    window.arcDesktop = fakeDesktopApi();
-    const { container } = render(<DesktopUpdateNotice />);
+    const { container } = mount(desktopHost(fakeDesktopApi()));
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('should offer the restart that installs the update when one is ready', async () => {
+  it('should ask the app for the restart that installs the update when one is ready', async () => {
     const api = fakeDesktopApi();
-    window.arcDesktop = api;
-    render(<DesktopUpdateNotice />);
+    mount(desktopHost(api));
 
     act(() => api.changeUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' }));
     await userEvent.setup().click(screen.getByRole('button', { name: /Restart to update \(2\.0\.0\)/ }));
@@ -34,8 +35,7 @@ describe('DesktopUpdateNotice', () => {
   });
 
   it('should offer to move the app to Applications when it cannot replace itself', () => {
-    window.arcDesktop = fakeDesktopApi({ update: { kind: 'ready', version: '2.0.0', action: 'move' } });
-    render(<DesktopUpdateNotice />);
+    mount(desktopHost(fakeDesktopApi({ update: { kind: 'ready', version: '2.0.0', action: 'move' } })));
 
     expect(screen.getByRole('button', { name: /Move to Applications to update/ })).toBeInTheDocument();
   });

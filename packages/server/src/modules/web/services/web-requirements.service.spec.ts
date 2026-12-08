@@ -50,4 +50,17 @@ describe('WebRequirementsService', () => {
       { type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: 'no luck' },
     ]);
   });
+
+  it.each([{ viaRemote: true }, { fromNetwork: true }])('should offer and start no installer for a page on another device (%o)', async (traits) => {
+    const remote = Object.assign(new FakeClientConnection('phone'), traits);
+
+    await service.get(remote);
+    await service.install(remote, 'xcode-clt');
+
+    expect(remote.sent).toEqual([
+      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: [] },
+      { type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: expect.any(String), code: 'requirement.notOnThisMachine' },
+    ]);
+    expect(runner.runs).toEqual([]);
+  });
 });

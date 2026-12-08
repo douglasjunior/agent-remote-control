@@ -1,5 +1,6 @@
 // The renderer's only bridge to the app. A sandboxed preload loads no module of the app, so the channel names of
-// `@agent-remote-control/protocol/desktop-api` are repeated here; `IArcDesktopApi` there describes what is exposed.
+// `@agent-remote-control/protocol/desktop-api` are repeated here (`preload.spec.ts` checks they match); `IArcDesktopApi`
+// there describes what is exposed.
 const { contextBridge, ipcRenderer } = require('electron');
 
 
@@ -37,17 +38,16 @@ if (init) {
   });
 
   contextBridge.exposeInMainWorld('arcDesktop', {
-    version: init.version,
     address: () => address,
     onAddressChange: listener => subscribe('desktop:address', listener),
     onNavigate: listener => subscribe('desktop:navigate', listener),
+    onShare: listener => subscribe('desktop:share', listener),
     updateState: () => update,
     onUpdateState: listener => subscribe('desktop:update', listener),
     startupState: () => startup,
     onStartupState: listener => subscribe('desktop:startup', listener),
     startupAction: action => ipcRenderer.send('desktop:startup-action', action),
     restartToUpdate: () => ipcRenderer.send('desktop:restart-to-update'),
-    openExternal: url => ipcRenderer.send('desktop:open-external', url),
     changeSetting: key => ipcRenderer.send('desktop:change-setting', key),
     reportConnected: () => ipcRenderer.send('desktop:connected'),
     language: () => language,

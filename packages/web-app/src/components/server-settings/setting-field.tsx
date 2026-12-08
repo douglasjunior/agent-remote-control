@@ -3,7 +3,7 @@ import { CircleHelp, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { desktopSettingChange } from '../../lib/desktop-app.js';
+import { useHost } from '../../host/host-context.js';
 import { formatDuration } from '../../lib/format.js';
 import { ChoiceSelect } from '../artifacts/choice-select.js';
 import { Badge } from '../ui/badge.js';
@@ -110,7 +110,8 @@ function ReadOnlyHint({ view }: { readonly view: SettingView }) {
 
 function ReadOnlyValue({ id, describedBy, view, disabled }: { readonly id: string; readonly describedBy: string; readonly view: SettingView; readonly disabled?: boolean }) {
   const { t } = useTranslation('settings');
-  const change = view.source === 'app' ? desktopSettingChange(view.key) : undefined;
+  const host = useHost();
+  const change = view.source === 'app' ? host.settingChange(view.key) : undefined;
   const readOnlyText = (): string => {
     switch (view.kind) {
       case 'boolean':

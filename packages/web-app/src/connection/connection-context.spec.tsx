@@ -76,12 +76,21 @@ describe('ConnectionProvider', () => {
     expect(screen.getByTestId('token')).toHaveTextContent('true');
   });
 
-  it('should drop the token flag when the connection is unauthorized', () => {
+  it('should drop the token flag when the connection is unauthorized and forgot its token', () => {
+    const connection = new FakeServerConnection();
+    render(<ConnectionProvider connection={connection}><Probe /></ConnectionProvider>);
+
+    connection.accessToken = null;
+    act(() => connection.emitStatus('unauthorized'));
+    expect(screen.getByTestId('token')).toHaveTextContent('false');
+  });
+
+  it('should keep the token flag when the connection still has a token to come after unauthorized', () => {
     const connection = new FakeServerConnection();
     render(<ConnectionProvider connection={connection}><Probe /></ConnectionProvider>);
 
     act(() => connection.emitStatus('unauthorized'));
-    expect(screen.getByTestId('token')).toHaveTextContent('false');
+    expect(screen.getByTestId('token')).toHaveTextContent('true');
   });
 
   it('should throw outside the provider', () => {

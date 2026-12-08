@@ -86,7 +86,8 @@
     },
     "requirements": {
       "title": "Requisitos",
-      "description": "O que este computador precisa para os agentes funcionarem."
+      "description": "O que este computador precisa para os agentes funcionarem.",
+      "descriptionElsewhere": "O que o computador que roda o ARC precisa para os agentes funcionarem."
     },
     "agent": {
       "title": "Agente",
@@ -110,6 +111,7 @@
     "next": "Próximo",
     "requirementsStep": {
       "checking": "Verificando este computador…",
+      "checkingElsewhere": "Verificando o computador que roda o ARC…",
       "git": "Git",
       "gitInstalled": "Instalado. Os agentes o usam para manter cada tarefa em uma pasta própria.",
       "gitMissing": "Ausente. Os agentes o usam para manter cada tarefa em uma pasta própria.",
@@ -188,16 +190,16 @@
   },
   "hostsHome": {
     "computers": "Seus computadores",
-    "empty": "Este navegador ainda não abriu nenhum computador. Abra o link que o servidor imprime ao iniciar, ou escaneie o QR code em Configurações, Rede, Acesso remoto, e ele aparece aqui."
+    "empty": "Este navegador ainda não abriu nenhum computador. Em um computador que roda o ARC, escolha \"Abrir em outro dispositivo\" e escaneie o QR code, e ele aparece aqui."
   },
   "missingToken": {
     "title": "Token de acesso",
-    "description": "Informe o token impresso no log do servidor (\"Web interface access token\").",
+    "description": "Informe o token de acesso que o servidor imprimiu ao iniciar, em \"Access token\". Abrir o ARC de novo pelo link ou QR code de \"Abrir em outro dispositivo\" entra sozinho.",
     "connect": "Conectar"
   },
   "remoteLinkMissing": {
     "title": "Abra o link do seu servidor",
-    "description": "Esta página alcança um servidor Agent Remote Control de qualquer lugar. Abra o link que o servidor imprimiu no log ao iniciar (\"Remote access link\")."
+    "description": "Esta página alcança um computador que roda o Agent Remote Control, de qualquer lugar. Nesse computador, escolha \"Abrir em outro dispositivo\" no ARC e escaneie o QR code, ou abra o link remoto que o servidor imprimiu ao iniciar."
   },
   "home": {
     "heading": "O que seu squad deve construir hoje?",

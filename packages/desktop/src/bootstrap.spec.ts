@@ -119,6 +119,9 @@ function create(preferences: { projectsFolder?: string } = {}) {
       show: async (path) => {
         shown.push(path);
       },
+      share: async () => {
+        shown.push('share');
+      },
       setFolder: folder => titleFolders.push(folder),
       reload: async () => {
         reloads.push('reload');
@@ -389,10 +392,17 @@ describe('Bootstrap window and tray actions', () => {
 
     await bootstrap.openWindow('/c/1');
     await emit(READY);
-    await bootstrap.openWindow('/?share=1');
     await bootstrap.openWindow();
 
-    expect(shown).toEqual(['/c/1', '/?share=1', undefined]);
+    expect(shown).toEqual(['/c/1', undefined]);
+  });
+
+  it('should show the share dialog over the page of the window', async () => {
+    const { bootstrap, shown } = create();
+
+    await bootstrap.openShare();
+
+    expect(shown).toEqual(['share']);
   });
 
   it('should forget the address and show the starting screen while the server restarts on request', async () => {

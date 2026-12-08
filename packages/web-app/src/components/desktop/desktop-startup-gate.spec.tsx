@@ -8,31 +8,17 @@ import { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { DesktopStartupGate } from './desktop-startup-gate.js';
 
 
-function mount(api?: FakeDesktopApi) {
-  if (api) {
-    window.arcDesktop = api;
-  }
+function mount(api: FakeDesktopApi) {
   const connection = new FakeServerConnection();
   render(
     <ConnectionProvider connection={connection}>
-      <DesktopStartupGate><button type="button">The app</button></DesktopStartupGate>
+      <DesktopStartupGate startup={api}><button type="button">The app</button></DesktopStartupGate>
     </ConnectionProvider>,
   );
   return connection;
 }
 
 describe('DesktopStartupGate', () => {
-  afterEach(() => {
-    delete window.arcDesktop;
-  });
-
-  it('should show the app alone in a browser', () => {
-    mount();
-
-    expect(screen.getByRole('button', { name: 'The app' })).toBeEnabled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
   it('should cover the app with the screen of the startup state and report the answer', async () => {
     const api = fakeDesktopApi({ startup: { kind: 'missing-folder', folder: '/gone' } });
     mount(api);

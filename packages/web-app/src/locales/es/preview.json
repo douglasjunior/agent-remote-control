@@ -47,6 +47,7 @@
   "proxy": {
     "reload": "Recargar vista previa",
     "openInNewTab": "Abrir vista previa en una pestaña nueva",
+    "openInBrowser": "Abrir vista previa en el navegador",
     "loading": "Cargando vista previa…",
     "ticketTimeout": "La vista previa no respondió. Inténtalo de nuevo."
   },
@@ -63,7 +64,7 @@
   "push": {
     "unsupported": "Este navegador no puede mostrar notificaciones push. En un iPhone o iPad, añade la app a la pantalla de inicio y ábrela desde allí.",
     "blocked": "El navegador bloquea las notificaciones de este sitio. Permítelas en los ajustes del sitio y vuelve a intentarlo.",
-    "hostOff": "Este host no envía notificaciones push. Activa \"Notificaciones push\" abajo.",
+    "hostOff": "Este host no envía notificaciones. Activa \"Notificaciones\" abajo.",
     "title": "Notificaciones en este dispositivo",
     "description": "Recibe una notificación cuando un agente te haga una pregunta o los agentes terminen, aunque esta página esté cerrada.",
     "enable": "Notificarme en este dispositivo",

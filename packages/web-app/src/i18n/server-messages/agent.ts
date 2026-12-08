@@ -25,4 +25,5 @@ export const AGENT_TEXTS: Readonly<Record<keyof typeof AGENT_MESSAGES, (params: 
   'requirement.gitForWindows': params => i18n.t('requirement.gitForWindows', { ...params, ns: 'messages' }),
   'requirement.gitWithPackageManager': params => i18n.t('requirement.gitWithPackageManager', { ...params, ns: 'messages' }),
   'requirement.installerStopped': params => i18n.t('requirement.installerStopped', { ...params, ns: 'messages' }),
+  'requirement.notOnThisMachine': params => i18n.t('requirement.notOnThisMachine', { ...params, ns: 'messages' }),
 };

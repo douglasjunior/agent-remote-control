@@ -10,7 +10,6 @@ import type {
 
 export type FakeDesktopApi = IArcDesktopApi & {
   readonly restarted: number;
-  readonly opened: string[];
   readonly connected: number;
   readonly actions: DesktopStartupAction[];
   /** The languages saved through `setLanguage`. */
@@ -20,6 +19,7 @@ export type FakeDesktopApi = IArcDesktopApi & {
   changeStartup(state: DesktopStartupState): void;
   changeAddress(address: DesktopAddress | null): void;
   navigate(path: string): void;
+  share(): void;
   changeUpdate(state: DesktopUpdateState): void;
 };
 
@@ -32,15 +32,14 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
   const startupListeners = new Set<(state: DesktopStartupState) => void>();
   const addressListeners = new Set<(address: DesktopAddress | null) => void>();
   const navigateListeners = new Set<(path: string) => void>();
+  const shareListeners = new Set<() => void>();
   const updateListeners = new Set<(state: DesktopUpdateState) => void>();
   const subscribe = <T>(listeners: Set<(value: T) => void>, listener: (value: T) => void) => {
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
   const api = {
-    version: '1.2.3',
     restarted: 0,
-    opened: [] as string[],
     connected: 0,
     actions: [] as DesktopStartupAction[],
     languages: [] as string[],
@@ -65,13 +64,11 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     address: () => address,
     onAddressChange: (listener: (address: DesktopAddress | null) => void) => subscribe(addressListeners, listener),
     onNavigate: (listener: (path: string) => void) => subscribe(navigateListeners, listener),
+    onShare: (listener: () => void) => subscribe(shareListeners, listener),
     updateState: () => update,
     onUpdateState: (listener: (state: DesktopUpdateState) => void) => subscribe(updateListeners, listener),
     restartToUpdate: () => {
       api.restarted++;
-    },
-    openExternal: (url: string) => {
-      api.opened.push(url);
     },
     reportConnected: () => {
       api.connected++;
@@ -81,6 +78,7 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
       addressListeners.forEach(listener => listener(next));
     },
     navigate: (path: string) => navigateListeners.forEach(listener => listener(path)),
+    share: () => shareListeners.forEach(listener => listener()),
     changeUpdate: (next: DesktopUpdateState) => {
       update = next;
       updateListeners.forEach(listener => listener(next));

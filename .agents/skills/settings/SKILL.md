@@ -43,8 +43,9 @@ Every module that reads a setting imports `SettingsModule`.
   (`APP_MANAGED_SETTINGS` in `packages/desktop/src/server/server-launch.ts`): its window reaches the server through the
   web channel, on the port it picked and from the renderer's origins, and it changes the projects folder through its own
   flow. A named setting resolves like an `envOnly` one with source `app`; an `envOnly` or unknown key in the list is
-  ignored. `PUSH_ENABLED` (group `web`, shown in General, default on) turns off
-  sending and registering push; `PushNotifierService` and the push use cases read it on every use.
+  ignored. `PUSH_ENABLED` (group `web`, shown in General as "Notifications", default on) turns off every notification
+  the server sends (push and the desktop app's native ones) and registering push; `NotifiersService` and the push use
+  cases read it on every use.
 - `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)
   stay out of the catalog.
 - Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN`, `DISCORD_BOT_TOKEN` and `CURSOR_AUTH_TOKEN`. No child process receives a

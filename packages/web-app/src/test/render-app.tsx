@@ -4,10 +4,13 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { VirtuosoMockContext } from 'react-virtuoso';
 
 import { ConnectionProvider } from '../connection/connection-context.js';
+import type { AppHost } from '../host/app-host.js';
+import { HostProvider } from '../host/host-context.js';
 import { routes } from '../router.js';
 import { ThemeProvider } from '../theme/theme-provider.js';
 
 import { FakeServerConnection } from './fake-server-connection.js';
+import { browserHost } from './test-host.js';
 
 
 export type AppHarness = {
@@ -26,8 +29,8 @@ export function userEntry(id: string, text = id): ConversationEntry {
   return { id, at: AT, type: 'user_message', text };
 }
 
-/** The first run wizard stays out of the way unless a spec asks for it with `firstRun`. */
-export function renderApp(path = '/', { firstRun = false }: { firstRun?: boolean } = {}): AppHarness {
+/** The first run wizard stays out of the way unless a spec asks for it with `firstRun`; the page is a browser's unless `host` says otherwise. */
+export function renderApp(path = '/', { firstRun = false, host = browserHost() }: { firstRun?: boolean; host?: AppHost } = {}): AppHarness {
   localStorage.clear();
   if (!firstRun) {
     localStorage.setItem('arc.firstRunDismissed', 'true');
@@ -37,9 +40,11 @@ export function renderApp(path = '/', { firstRun = false }: { firstRun?: boolean
   render(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 100_000, itemHeight: 100 }}>
       <ThemeProvider>
-        <ConnectionProvider connection={connection}>
-          <RouterProvider router={router} />
-        </ConnectionProvider>
+        <HostProvider host={host}>
+          <ConnectionProvider connection={connection}>
+            <RouterProvider router={router} />
+          </ConnectionProvider>
+        </HostProvider>
       </ThemeProvider>
     </VirtuosoMockContext.Provider>,
   );
@@ -47,8 +52,8 @@ export function renderApp(path = '/', { firstRun = false }: { firstRun?: boolean
   return { connection, router };
 }
 
-export function openConversation(options: { configured?: boolean; entries?: ConversationEntry[]; start?: number } = {}): AppHarness {
-  const app = renderApp('/c/c1');
+export function openConversation(options: { configured?: boolean; entries?: ConversationEntry[]; start?: number; host?: AppHost } = {}): AppHarness {
+  const app = renderApp('/c/c1', { host: options.host });
   act(() => {
     app.connection.emitEvent({
       type: 'conversation.list',

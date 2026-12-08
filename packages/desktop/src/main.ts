@@ -6,8 +6,8 @@ import {
   DESKTOP_INIT_CHANNEL,
   DESKTOP_LANGUAGE_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
-  DESKTOP_OPEN_EXTERNAL_CHANNEL,
   DESKTOP_RESTART_TO_UPDATE_CHANNEL,
+  DESKTOP_SHARE_CHANNEL,
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
 import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control/protocol/ui-language';
@@ -167,12 +167,12 @@ function start() {
   const mainWindow = new MainWindow(createMainBrowserWindow, openInSystemBrowser, {
     appUrl,
     navigateChannel: DESKTOP_NAVIGATE_CHANNEL,
+    share: { channel: DESKTOP_SHARE_CHANNEL, path: '/?share=1' },
     home: homedir(),
     platform,
     onClosed: () => trayNotice.windowClosed(),
   });
   const bridge = new DesktopBridge({
-    version: app.getVersion(),
     origins: rendererOrigins,
     changeSetting: key => void bootstrap?.changeSetting(key),
     startupAction: action => startup.handleAction(action),
@@ -180,7 +180,6 @@ function start() {
     connected: () => bootstrap?.rendererConnected(),
     send: (channel, payload) => mainWindow.send(channel, payload),
     restartToUpdate: () => void updates.install(),
-    openExternal: openInSystemBrowser,
     language: () => translator.language,
     setLanguage: (language) => {
       preferences.update({ language });
@@ -246,7 +245,6 @@ function start() {
     event.returnValue = bridge.init(senderOf(event));
   });
   ipcMain.on(DESKTOP_RESTART_TO_UPDATE_CHANNEL, event => bridge.restartToUpdate(senderOf(event)));
-  ipcMain.on(DESKTOP_OPEN_EXTERNAL_CHANNEL, (event, url) => bridge.openExternal(senderOf(event), url));
   ipcMain.on(DESKTOP_STARTUP_ACTION_CHANNEL, (event, action) => bridge.startupAction(senderOf(event), action));
   ipcMain.on(DESKTOP_CHANGE_SETTING_CHANNEL, (event, key) => bridge.changeSetting(senderOf(event), key));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
@@ -272,6 +270,18 @@ function start() {
     }),
     timers,
     log,
+    confirmRestart: async (version) => {
+      const { t } = translator;
+      const { response } = await dialog.showMessageBox({
+        type: 'question',
+        message: t('dialogs.restartToUpdate', { version }),
+        detail: t('dialogs.restartToUpdateDetail'),
+        buttons: [t('dialogs.restartNow'), t('dialogs.later')],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      return response === 0;
+    },
     prepareInstall: async () => {
       // On Linux the new AppImage opens while this one is still quitting, so it must find the lock free.
       app.releaseSingleInstanceLock();
@@ -355,7 +365,7 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
     onClick: listener => tray.on('click', listener),
   }, {
     open: () => void bootstrap?.openWindow(),
-    openOnAnotherDevice: () => void bootstrap?.openWindow('/?share=1'),
+    openOnAnotherDevice: () => void bootstrap?.openShare(),
     openProjectsFolder: () => bootstrap?.openProjectsFolder(),
     changeProjectsFolder: () => void bootstrap?.changeProjectsFolder(),
     setStartAtLogin,

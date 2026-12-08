@@ -1,7 +1,7 @@
 import type { SettingView } from '@agent-remote-control/protocol/settings';
 import { useTranslation } from 'react-i18next';
 
-import { isDesktopApp } from '../../lib/desktop-app.js';
+import { useHost } from '../../host/host-context.js';
 import { AgentAvailability } from '../auth/agent-availability.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
@@ -34,12 +34,13 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
 
 /**
  * The settings of one section, by group: each field shows where its value comes from, and a setting that applies on
- * restart says so. The Agents section starts with one row per agent CLI: installed or not, and its sign-in. The desktop app's
- * window has no push control: the app shows native notifications itself.
+ * restart says so. The Agents section starts with one row per agent CLI: installed or not, and its sign-in. A host that
+ * shows notifications itself (the desktop app) has no push control.
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
   const { views, drafts, checks, saving, saves, discordTest, draft, reset, testDiscord } = useServerSettings();
   const { t } = useTranslation('settings');
+  const { nativeNotifications } = useHost();
   const { label, description } = sectionTexts(section);
 
   return (
@@ -48,7 +49,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
         <SettingsSectionHeader title={label} description={description} />
         {section === 'agents' && <AgentAvailability />}
         {section === 'general' && <UiLanguageField />}
-        {section === 'general' && !isDesktopApp() && <PushNotificationsControl />}
+        {section === 'general' && !nativeNotifications && <PushNotificationsControl />}
         {section === 'speech' && <SpeechSettingsPanel />}
         {views === null
           ? <p role="status" className="text-sm text-muted-foreground">{t('hub.loading')}</p>

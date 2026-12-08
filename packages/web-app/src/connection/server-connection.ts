@@ -33,7 +33,10 @@ export interface IServerConnection {
   connect(): void;
   disconnect(): void;
   send(command: ClientCommand): void;
-  /** Whether an access token is at hand, in storage or in a `#token=` link the page was opened with. */
+  /**
+   * Whether the page has an access token without asking the person: in storage, in a `#token=` link the page was opened
+   * with, or from the desktop app, which gives one with every address. `false` shows the page that asks for one.
+   */
   hasAccessToken(): boolean;
   setAccessToken(token: string): void;
   onEvent(listener: (event: ServerEvent) => void): () => void;

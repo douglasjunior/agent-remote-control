@@ -3,7 +3,10 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ConnectionProvider } from '../../connection/connection-context.js';
+import type { AppHost } from '../../host/app-host.js';
+import { HostProvider } from '../../host/host-context.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
+import { browserHost, hostedHost } from '../../test/test-host.js';
 
 import { RemoteAccessForm } from './remote-access-form.js';
 import { SettingsViewsProvider } from './settings-views-provider.js';
@@ -16,14 +19,16 @@ const urlView = (value: string, envOnly = false): SettingView => ({ key: 'REMOTE
 
 type Saved = { requestId: string; changes: Record<string, unknown> };
 
-function renderForm(settings: readonly SettingView[] | null = [enabledView(false), urlView('')]) {
+function renderForm(settings: readonly SettingView[] | null = [enabledView(false), urlView('')], host: AppHost = browserHost()) {
   const connection = new FakeServerConnection();
   render(
-    <ConnectionProvider connection={connection}>
-      <SettingsViewsProvider>
-        <RemoteAccessForm id="form" />
-      </SettingsViewsProvider>
-    </ConnectionProvider>,
+    <HostProvider host={host}>
+      <ConnectionProvider connection={connection}>
+        <SettingsViewsProvider>
+          <RemoteAccessForm id="form" />
+        </SettingsViewsProvider>
+      </ConnectionProvider>
+    </HostProvider>,
   );
   act(() => connection.emitStatus('open'));
   if (settings !== null) {
@@ -308,10 +313,8 @@ describe('RemoteAccessForm', () => {
     expect(screen.queryByText(/Not saved yet/)).not.toBeInTheDocument();
   });
 
-  it.each(['webrtc', 'turn'] as const)('should lock the form and say why on a page that reaches the server over remote access (%s)', (transport) => {
-    const { connection } = renderForm([enabledView(true), urlView(ARC)]);
-
-    act(() => connection.emitTransport(transport));
+  it('should lock the form and say why on a page that reaches the server over remote access', () => {
+    renderForm([enabledView(true), urlView(ARC)], hostedHost());
 
     expect(remoteSwitch()).toHaveAttribute('aria-disabled', 'true');
     expect(publicServer()).toHaveAttribute('aria-disabled', 'true');

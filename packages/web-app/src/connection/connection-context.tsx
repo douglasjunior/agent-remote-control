@@ -55,7 +55,7 @@ export function ConnectionProvider({ connection, children }: {
     const unsubscribe = connection.onStatus((next) => {
       setStatus(next);
       if (next === 'unauthorized') {
-        setHasToken(false);
+        setHasToken(connection.hasAccessToken());
       }
     });
     if (hasToken) {

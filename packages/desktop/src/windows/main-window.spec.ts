@@ -10,7 +10,7 @@ function create(appUrl = 'app://arc', loadGate?: Promise<void>, platform = 'darw
     const window = new FakeAppWindow(loadGate);
     windows.push(window);
     return window;
-  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', home: '/Users/ana', platform, onClosed: () => closed.push('closed') });
+  }, url => opened.push(url), { appUrl, navigateChannel: 'navigate', share: { channel: 'share', path: '/?share=1' }, home: '/Users/ana', platform, onClosed: () => closed.push('closed') });
   return { mainWindow, windows, opened, closed };
 }
 
@@ -96,6 +96,26 @@ describe('MainWindow', () => {
     await mainWindow.show('/?share=1');
 
     expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
+  });
+
+  it('should open the share dialog over the home page of a new window', async () => {
+    const { mainWindow, windows } = create();
+
+    await mainWindow.share();
+
+    expect(windows[0].loaded).toEqual(['app://arc/?share=1']);
+    expect(windows[0].sent).toEqual([]);
+  });
+
+  it('should ask the open page to show the share dialog over what it shows, once it loaded', async () => {
+    const { mainWindow, windows } = create();
+    await mainWindow.show('/c/1');
+
+    await mainWindow.share();
+
+    expect(windows[0].loaded).toEqual(['app://arc/c/1']);
+    expect(windows[0].actions).toEqual(['show', 'focus', 'show', 'focus']);
+    expect(windows[0].sent).toEqual([{ channel: 'share', payload: null }]);
   });
 
   it.each(['//evil.example/x', '/\\evil.example', 'https://evil.example/', 'c/1', '', '/\t/evil.example', '/\n/evil.example', '/\r\\evil.example', '/a\u0000b'])('should open the root instead of the path %j', async (path) => {

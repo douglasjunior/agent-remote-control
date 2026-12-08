@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
-import { fakeDesktopApi } from '../test/fake-desktop-api.js';
-
-import { LANGUAGE_STORAGE_KEY, localeOf, localizedLanguageName, readStoredLanguage, resolveActiveLanguage, storeLanguage } from './language.js';
+import { browserLanguageStore, LANGUAGE_STORAGE_KEY, localeOf, localizedLanguageName, resolveActiveLanguage } from './language.js';
 
 
 describe('language', () => {
@@ -20,7 +18,6 @@ describe('language', () => {
 
   afterEach(() => {
     localStorage.clear();
-    delete window.arcDesktop;
   });
 
   it('should follow the first supported language of the browser when nothing is saved', () => {
@@ -37,19 +34,17 @@ describe('language', () => {
     expect(resolveActiveLanguage('es', ['pt-BR'])).toBe('es');
   });
 
-  it('should read the browser languages and the saved choice by default', () => {
-    expect(resolveActiveLanguage()).toBe('en');
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'pt');
-    expect(resolveActiveLanguage()).toBe('pt');
+  it('should read the languages of the browser by default', () => {
+    expect(resolveActiveLanguage(null)).toBe('en');
   });
 
   it('should keep the choice in localStorage in a browser and ignore an unknown value', () => {
-    expect(readStoredLanguage()).toBeNull();
-    storeLanguage('es');
+    expect(browserLanguageStore.read()).toBeNull();
+    browserLanguageStore.store('es');
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es');
-    expect(readStoredLanguage()).toBe('es');
+    expect(browserLanguageStore.read()).toBe('es');
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
-    expect(readStoredLanguage()).toBeNull();
+    expect(browserLanguageStore.read()).toBeNull();
   });
 
   it('should carry on when the browser blocks its storage', () => {
@@ -60,18 +55,9 @@ describe('language', () => {
       throw new Error('blocked');
     });
 
-    expect(readStoredLanguage()).toBeNull();
-    expect(() => storeLanguage('pt')).not.toThrow();
+    expect(browserLanguageStore.read()).toBeNull();
+    expect(() => browserLanguageStore.store('pt')).not.toThrow();
     rs.restoreAllMocks();
-  });
-
-  it('should keep the choice in the desktop app through its bridge', () => {
-    const desktop = fakeDesktopApi({ language: 'pt' });
-    window.arcDesktop = desktop;
-    expect(readStoredLanguage()).toBe('pt');
-    storeLanguage('es');
-    expect(desktop.languages).toEqual(['es']);
-    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull();
   });
 
   it('should format with the regional locale of the language', () => {

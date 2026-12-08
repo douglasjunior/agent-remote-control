@@ -62,7 +62,7 @@ ARC runs on macOS (Apple Silicon or Intel), Windows and Linux (x64). **[Download
 - **Windows:** install it from the Microsoft Store, which also updates it, or run the `.exe` installer. Windows SmartScreen shows "Windows protected your PC" until the app builds reputation: click **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable (`chmod +x ARC-*.AppImage`) and run it.
 
-ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu.
+ARC checks for updates on its own, downloads them in the background and offers **Restart to update** in the tray menu and the window. It asks before restarting, since a restart stops the agents that are working.
 
 **Other ways to run it:** [Docker](docs/DOCKER.md) for a server or a headless machine, or [from source](docs/DEVELOPMENT.md) if you want to hack on it.
 
@@ -173,7 +173,7 @@ In the app's data folder: `~/Library/Application Support/Agent Remote Control` o
 <details>
 <summary><b>How do I update or uninstall?</b></summary>
 
-Updates download in the background, and **Restart to update** in the tray menu installs them. To uninstall, remove the app as usual: move it to the Trash on macOS, use **Apps** in the Windows settings, or delete the AppImage on Linux. Delete the data folder above to remove its data too.
+Updates download in the background, and **Restart to update** in the tray menu or the window installs them once you confirm the restart. To uninstall, remove the app as usual: move it to the Trash on macOS, use **Apps** in the Windows settings, or delete the AppImage on Linux. Delete the data folder above to remove its data too.
 
 </details>
 

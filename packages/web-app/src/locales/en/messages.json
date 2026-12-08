@@ -22,7 +22,8 @@
     "gitWithXcode": "Git comes with the Xcode Command Line Tools.",
     "gitForWindows": "Install Git for Windows from {{url}}, then check again.",
     "gitWithPackageManager": "Install git with your system package manager, then check again.",
-    "installerStopped": "The installer stopped with code {{code}}."
+    "installerStopped": "The installer stopped with code {{code}}.",
+    "notOnThisMachine": "An installer opens on the computer that runs ARC: start it from there."
   },
   "artifact": {
     "unknown": "Unknown artifact \"{{id}}\".",

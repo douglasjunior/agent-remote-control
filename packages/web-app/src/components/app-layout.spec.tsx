@@ -6,8 +6,9 @@ import { AT, renderApp } from '../test/render-app.js';
 
 
 describe('AppLayout', () => {
-  it('should ask for the token when none is stored', async () => {
+  it('should ask for the token once the server refused the stored one', async () => {
     const { connection } = renderApp();
+    connection.accessToken = null;
     act(() => connection.emitStatus('unauthorized'));
     expect(screen.getByLabelText('Access token')).toBeInTheDocument();
   });

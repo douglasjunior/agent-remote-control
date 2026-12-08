@@ -67,6 +67,8 @@ export type MainWindowOptions = {
   onClosed?: () => void;
   /** The channel that asks the renderer to show a path of the app. */
   navigateChannel: string;
+  /** How the window shows the share dialog: the channel that asks the open page, and the path a new window loads. */
+  share: { channel: string; path: string };
   home: string;
   platform: string;
 };
@@ -107,6 +109,13 @@ export class MainWindow {
     if (existing && safePath !== undefined) {
       window.send(this.options.navigateChannel, safePath);
     }
+  }
+
+  /** Shows the window with the share dialog over the page it shows; a new window opens the dialog over the home page. */
+  async share(): Promise<void> {
+    const existing = this.window;
+    await this.show(existing ? undefined : this.options.share.path);
+    existing?.send(this.options.share.channel, null);
   }
 
   /** Loads the page of the open window again, so the policy it was served under follows the server's port. */

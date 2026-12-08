@@ -287,18 +287,20 @@ export function authStatus() {
   ];
 }
 
+/** The settings of the desktop app's server: the app manages the projects folder and the port (source `app`) and starts it on loopback. */
 export function settings() {
   const base = { apply: 'live', source: 'default', envOnly: false };
   const bool = (key, group, value) => ({ ...base, key, group, kind: 'boolean', value, defaultValue: value });
   const int = (key, group, value) => ({ ...base, key, group, kind: 'integer', value, defaultValue: value });
   const text = (key, group, value) => ({ ...base, key, group, kind: 'text', value, defaultValue: value });
+  const appManaged = view => ({ ...view, source: 'app', apply: 'restart' });
   return [
-    text('WORKSPACE_DIR', 'general', ''),
+    appManaged(text('WORKSPACE_DIR', 'general', 'C:\\Users\\Ana\\ARC Projects')),
     int('SESSION_IDLE_TIMEOUT_MS', 'general', 1_800_000),
     int('QUESTION_TIMEOUT_MS', 'general', 300_000),
     int('LOG_RETENTION_DAYS', 'general', 14),
-    int('PORT', 'network', 3000),
-    { ...base, key: 'HOST', group: 'network', kind: 'choice', value: '0.0.0.0', defaultValue: '0.0.0.0', options: ['0.0.0.0', '127.0.0.1'], apply: 'restart' },
+    appManaged(int('PORT', 'network', 51_234)),
+    { ...base, key: 'HOST', group: 'network', kind: 'choice', source: 'env', value: '127.0.0.1', defaultValue: '0.0.0.0', options: ['0.0.0.0', '127.0.0.1'], apply: 'restart' },
     { ...base, key: 'WEB_ACCESS_TOKEN', group: 'network', kind: 'secret', value: { set: true }, apply: 'restart' },
     bool('REMOTE_ENABLED', 'remote', true),
     text('REMOTE_URL', 'remote', ''),

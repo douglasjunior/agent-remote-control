@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
-import { serverHostname } from '../../lib/desktop-app.js';
+import { useHost } from '../../host/host-context.js';
 import { openPreviewInNewTab } from '../../preview/open-preview-in-new-tab.js';
 import { previewTicketAddress } from '../../preview/request-preview-ticket.js';
 import { IconButton } from '../icon-button.js';
@@ -39,6 +39,7 @@ export function ProxyPreview(props: ProxyPreviewProps) {
 
 function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: ProxyPreviewProps) {
   const { t } = useTranslation('preview');
+  const { kind, serverHostname } = useHost();
   const host = serverHostname();
   const { connection } = useConnection();
   const [frame, setFrame] = useState(0);
@@ -78,7 +79,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
               <IconButton
                 variant="ghost"
                 size="icon"
-                label={t('proxy.openInNewTab')}
+                label={kind === 'desktop' ? t('proxy.openInBrowser') : t('proxy.openInNewTab')}
                 disabled={opening}
                 onClick={() => void openInNewTab(choice.target)}
               >

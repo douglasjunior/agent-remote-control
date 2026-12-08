@@ -41,17 +41,18 @@ the language each code is written in and the `Intl` locale of each live in `pack
 
 ## Where the language comes from
 
-`resolveActiveLanguage` picks, in this order: the choice saved on this device, the first language of
+`resolveActiveLanguage(stored)` picks, in this order: the choice saved on this device, the first language of
 `navigator.languages` that ARC is translated into, then `en`. A tag is reduced to its code (`pt-BR`, `es_MX` and
 `en_US.UTF-8` become `pt`, `es`, `en`), so any Portuguese or Spanish variant is accepted.
 
-- The choice is made in Settings › General (the language select, `UiLanguageField`), which calls `setUiLanguage`: it
-  saves the choice, switches i18next and sets `<html lang>`. The page is not reloaded.
-- A browser keeps the choice in `localStorage` (`arc.language`), per origin. The desktop renderer asks the main
-  process (`window.arcDesktop.language()` and `setLanguage()`), which keeps it in `preferences.json`, so the two
-  processes read one value.
-- `initializeI18n()` runs once in each entry (`packages/web/src/main.tsx`, `packages/desktop/src/renderer/main.tsx`)
-  before the first render. It is synchronous because every locale file is bundled; a page therefore never paints
+- The choice is made in Settings › General (the language select, `UiLanguageField`), which calls
+  `setUiLanguage(language, host.language)`: it saves the choice in the host's `ILanguageStore`, switches i18next and
+  sets `<html lang>`. The page is not reloaded.
+- A browser keeps the choice in `localStorage` (`arc.language`), per origin (`browserLanguageStore`). The desktop
+  host's store asks the main process (the bridge's `language()` and `setLanguage()`), which keeps it in
+  `preferences.json`, so the two processes read one value.
+- `initializeI18n(resolveActiveLanguage(store.read()))` runs once in each entry (`packages/web/src/main.tsx`,
+  `packages/desktop/src/renderer/main.tsx`) before the first render. It is synchronous because every locale file is bundled; a page therefore never paints
   untranslated text.
 
 ### The interface language and `USER_LANGUAGE`

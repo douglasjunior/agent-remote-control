@@ -1,19 +1,28 @@
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { useHost } from '../../host/host-context.js';
 import { serverText } from '../../i18n/server-message.js';
 import { Button } from '../ui/button.js';
 
 import { useRequirements } from './use-requirements.js';
 
 
-/** What the server needs from its machine, in plain words; on macOS the missing tools can be installed from here. */
+/**
+ * What the server needs from its machine, in plain words. On macOS the missing tools can be installed from a page on
+ * that machine; the server offers the install to no other device, since the installer opens its window there.
+ */
 export function RequirementsStep() {
   const { t } = useTranslation('access');
+  const { onServerMachine } = useHost();
   const { report, install, startInstall, checkAgain } = useRequirements(true);
 
   if (report === null) {
-    return <p role="status" className="text-sm text-muted-foreground">{t('firstRun.requirementsStep.checking')}</p>;
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {onServerMachine ? t('firstRun.requirementsStep.checking') : t('firstRun.requirementsStep.checkingElsewhere')}
+      </p>
+    );
   }
 
   return (

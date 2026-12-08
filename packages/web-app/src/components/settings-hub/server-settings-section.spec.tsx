@@ -3,9 +3,11 @@ import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
+import type { AppHost } from '../../host/app-host.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { remoteSettingViews } from '../../test/remote-settings.js';
 import { renderApp } from '../../test/render-app.js';
+import { browserHost, desktopHost } from '../../test/test-host.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
 
@@ -24,8 +26,8 @@ const SETTINGS: SettingView[] = [
 const withSetting = (key: string, changes: Partial<SettingView>): SettingView[] =>
   SETTINGS.map(view => (view.key === key ? { ...view, ...changes } as SettingView : view));
 
-function openSettings(settings = SETTINGS, section = 'general') {
-  const app = renderApp(`/settings/${section}`);
+function openSettings(settings = SETTINGS, section = 'general', host: AppHost = browserHost()) {
+  const app = renderApp(`/settings/${section}`, { host });
   act(() => app.connection.emitEvent({ type: 'settings', settings }));
   return app;
 }
@@ -53,10 +55,8 @@ describe('ServerSettingsSection', () => {
     expect(screen.getByRole('group', { name: 'Notifications on this device' })).toBeInTheDocument();
     cleanup();
 
-    window.arcDesktop = fakeDesktopApi();
-    openSettings();
+    openSettings(SETTINGS, 'general', desktopHost(fakeDesktopApi()));
     expect(screen.queryByRole('group', { name: 'Notifications on this device' })).not.toBeInTheDocument();
-    delete window.arcDesktop;
   });
 
   it('should ask for the settings once connected and show them by section and group, with where each value comes from', async () => {
@@ -157,7 +157,7 @@ describe('ServerSettingsSection', () => {
     expect(within(shell).getByText('Enabled')).toBeInTheDocument();
     expect(within(shell).getByText('Environment')).toBeInTheDocument();
     expect(within(shell).queryByRole('switch')).not.toBeInTheDocument();
-    expect(within(shell).queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
+    expect(within(shell).queryByRole('button', { name: 'Remove saved value' })).not.toBeInTheDocument();
     expect(within(field('Data folder')).getByText('Not set')).toBeInTheDocument();
     expect(within(field('Data folder')).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(field('ffmpeg executable')).getByText('ffmpeg')).toBeInTheDocument();
@@ -217,10 +217,6 @@ describe('ServerSettingsSection', () => {
     const FOLDER: SettingView = { key: 'WORKSPACE_DIR', group: 'general', apply: 'restart', envOnly: false, source: 'env', kind: 'text', value: '/home/ana/ARC Projects', defaultValue: '' };
     const APP_FOLDER: SettingView = { ...FOLDER, source: 'app' };
 
-    afterEach(() => {
-      delete window.arcDesktop;
-    });
-
     it('should be typed in a browser', async () => {
       const user = userEvent.setup();
       openSettings([...SETTINGS, FOLDER]);
@@ -240,7 +236,7 @@ describe('ServerSettingsSection', () => {
       expect(within(folder).getByText('/home/ana/ARC Projects')).toBeInTheDocument();
       expect(within(folder).getByText('App')).toBeInTheDocument();
       expect(within(folder).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
-      expect(within(folder).queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
+      expect(within(folder).queryByRole('button', { name: 'Remove saved value' })).not.toBeInTheDocument();
       await user.hover(within(folder).getByRole('button', { name: 'Where this value is set' }));
       expect(await screen.findByText(/The ARC app that runs this server sets this value/)).toBeInTheDocument();
     });
@@ -248,8 +244,7 @@ describe('ServerSettingsSection', () => {
     it('should be changed through the desktop app, which runs its own folder flow', async () => {
       const user = userEvent.setup();
       const api = fakeDesktopApi();
-      window.arcDesktop = api;
-      const { connection } = openSettings([...SETTINGS, APP_FOLDER]);
+      const { connection } = openSettings([...SETTINGS, APP_FOLDER], 'general', desktopHost(api));
       const sent = connection.sent.length;
 
       await user.click(within(field('Projects folder')).getByRole('button', { name: 'Change…' }));
@@ -260,8 +255,7 @@ describe('ServerSettingsSection', () => {
     });
 
     it('should offer no change in the desktop app for a setting the app does not change itself', () => {
-      window.arcDesktop = fakeDesktopApi();
-      openSettings([...SETTINGS, { key: 'PORT', group: 'network', apply: 'restart', envOnly: false, source: 'app', kind: 'integer', value: 51234, defaultValue: 3000 }], 'network');
+      openSettings([...SETTINGS, { key: 'PORT', group: 'network', apply: 'restart', envOnly: false, source: 'app', kind: 'integer', value: 51234, defaultValue: 3000 }], 'network', desktopHost(fakeDesktopApi()));
 
       expect(within(field('Port')).getByText('51234')).toBeInTheDocument();
       expect(within(field('Port')).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
@@ -388,9 +382,9 @@ describe('ServerSettingsSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(within(field('Log retention')).getByRole('textbox')).toHaveValue('14');
-    expect(within(field('Log retention')).queryByRole('button', { name: 'Reset to default' })).not.toBeInTheDocument();
+    expect(within(field('Log retention')).queryByRole('button', { name: 'Remove saved value' })).not.toBeInTheDocument();
 
-    await user.click(within(field('Question timeout')).getByRole('button', { name: 'Reset to default' }));
+    await user.click(within(field('Question timeout')).getByRole('button', { name: 'Remove saved value' }));
 
     expect(lastSent(connection)).toEqual({ type: 'settings.reset', requestId: expect.any(String), keys: ['QUESTION_TIMEOUT_MS'] });
   });

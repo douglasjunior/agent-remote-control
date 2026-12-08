@@ -148,8 +148,8 @@
       "description": "Quantos arquivos uma mensagem da web pode anexar, até 100."
     },
     "PUSH_ENABLED": {
-      "label": "Notificações push",
-      "description": "Envia uma notificação aos dispositivos inscritos quando um agente faz uma pergunta ou um turno termina. Desligada, não envia nada."
+      "label": "Notificações",
+      "description": "Avisa quando um agente faz uma pergunta, um turno termina ou um agente para: por push nos dispositivos inscritos e no próprio computador quando o app desktop do ARC roda este servidor. Desligada, não envia nenhuma delas."
     },
     "REMOTE_ENABLED": {
       "label": "Acesso remoto",
@@ -356,7 +356,7 @@
     "sourceApp": "App",
     "unsaved": "Não salvo",
     "appliesOnRestart": "Vale quando o servidor reiniciar.",
-    "reset": "Restaurar o padrão",
+    "reset": "Remover valor salvo",
     "whereSet": "Onde este valor é definido",
     "envOnly": "Este valor só pode ser definido pela variável de ambiente <code>{{name}}</code>.",
     "appManaged": "O app ARC que executa este servidor define este valor, porque a janela dele depende dele ou porque o próprio app o altera.",

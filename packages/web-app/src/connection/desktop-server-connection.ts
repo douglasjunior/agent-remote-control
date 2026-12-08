@@ -17,9 +17,8 @@ class AddressTokenStore implements TokenSource {
     return this.token;
   }
 
-  load(): string | null {
-    return this.token;
-  }
+  /** No link brings this token: loading it is reading it. */
+  readonly load = this.read;
 
   store(token: string): void {
     this.token = token;
@@ -56,9 +55,12 @@ export class DesktopServerConnection extends ChannelServerConnection {
     }
   }
 
-  /** Without an address the token is still to come from the main process, so the page waits instead of asking for one. */
+  /**
+   * The token comes from the main process alone, with every address, so the page never asks the person for one: after
+   * an `unauthorized` it waits for the next address.
+   */
   override hasAccessToken(): boolean {
-    return this.address === null || super.hasAccessToken();
+    return true;
   }
 
   override disconnect(): void {

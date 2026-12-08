@@ -21,7 +21,6 @@ export type DesktopSender = {
 };
 
 export type DesktopBridgeDependencies = {
-  version: string;
   /** The origins of the renderer: only a page there is answered. */
   origins: readonly string[];
   /** Whether the web contents with that id is the main window's. */
@@ -34,8 +33,8 @@ export type DesktopBridgeDependencies = {
   connected(): void;
   /** Sends a message to the renderer's preload script. */
   send(channel: string, payload: unknown): void;
+  /** Installs the update on offer once the person confirms. */
   restartToUpdate(): void;
-  openExternal(url: string): void;
   /** The language in use: the person's choice, else the system's. */
   language(): UiLanguage;
   /** Saves the language the person chose in the interface. */
@@ -44,7 +43,7 @@ export type DesktopBridgeDependencies = {
 
 /**
  * What the renderer may ask of the main process, and what the main process tells it: the server's address, the update
- * on offer, the links to open. Every request names the page and the web contents it comes from; it is answered only when
+ * on offer, the startup screens. Every request names the page and the web contents it comes from; it is answered only when
  * the contents is the main window's and the page is on the renderer's origins, so the preview's frames and an address the
  * window was sent to get nothing.
  */
@@ -75,20 +74,13 @@ export class DesktopBridge {
   /** What a renderer reads when it starts; `null` for a page that is not the renderer. */
   init(sender: DesktopSender): DesktopInit | null {
     return this.trusts(sender)
-      ? { version: this.deps.version, address: this.address, update: this.update, startup: this.startup, language: this.deps.language() }
+      ? { address: this.address, update: this.update, startup: this.startup, language: this.deps.language() }
       : null;
   }
 
   restartToUpdate(sender: DesktopSender): void {
     if (this.trusts(sender) && this.update.kind === 'ready') {
       this.deps.restartToUpdate();
-    }
-  }
-
-  /** Opens an http or https address in the system browser, and nothing else. */
-  openExternal(sender: DesktopSender, url: unknown): void {
-    if (this.trusts(sender) && typeof url === 'string' && URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
-      this.deps.openExternal(url);
     }
   }
 

@@ -1,7 +1,9 @@
 import { Smartphone } from 'lucide-react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMatch, useSearchParams } from 'react-router';
 
+import { useHost } from '../../host/host-context.js';
 import { IconButton } from '../icon-button.js';
 import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog.js';
@@ -14,13 +16,15 @@ import { RemoteQrCode } from './remote-qr-code.js';
 
 /**
  * The top bar button that opens the current page on another device, such as a phone, through the remote link. The
- * dialog is open while the URL carries `share=1`, so the desktop app shows it by loading or navigating to `/?share=1`.
+ * dialog is open while the URL carries `share=1`: a new window of the desktop app loads `/?share=1`, and an open one
+ * gets the app's share request, which opens the dialog over the page it shows.
  */
 export function ShareDialog() {
   const { t } = useTranslation('access');
+  const { requests } = useHost();
   const [searchParams, setSearchParams] = useSearchParams();
   const open = searchParams.get('share') === '1';
-  const setOpen = (next: boolean) => setSearchParams((current) => {
+  const setOpen = useCallback((next: boolean) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
     if (next) {
       params.set('share', '1');
@@ -28,7 +32,9 @@ export function ShareDialog() {
       params.delete('share');
     }
     return params;
-  }, { replace: true });
+  }, { replace: true }), [setSearchParams]);
+
+  useEffect(() => requests?.onShare(() => setOpen(true)), [requests, setOpen]);
 
   return (
     <>

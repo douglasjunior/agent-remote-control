@@ -14,6 +14,8 @@ export type AppUpdateWorkflowOptions = {
   port: IAppUpdatePort;
   timers: ITimers;
   log: (text: string) => void;
+  /** Asks the person to restart now, since the restart ends the turns in progress; true when they agree. */
+  confirmRestart: (version: string) => Promise<boolean>;
   /** Stops what must not outlive the app (the server) and lets a new instance start while this one quits. */
   prepareInstall: () => Promise<void>;
   /** The installation failed after `prepareInstall`: the app opens again. */
@@ -36,13 +38,15 @@ type Listener = (state: UpdateState) => void;
 /**
  * Looks for updates at launch, every few hours and when the computer wakes, and downloads a newer version by itself.
  * Installing needs the person's choice, since restarting ends the turns in progress: the workflow only reports that
- * a version is `ready`, and `install()` runs when the person asks for it.
+ * a version is `ready`, and `install()` runs when the person asks for it and confirms the restart.
  */
 export class AppUpdateWorkflow {
   private current: UpdateState = { kind: 'idle' };
   private readonly listeners = new Set<Listener>();
   /** The updater reports a failed check twice, as an event and as a rejection; one line is enough. */
   private warnedInCheck = false;
+  /** One confirmation at a time: a second click while it is open asks nothing more. */
+  private confirming = false;
 
   constructor(private readonly options: AppUpdateWorkflowOptions) {}
 
@@ -81,7 +85,7 @@ export class AppUpdateWorkflow {
     }
   }
 
-  /** The person chose the offer: restart into the new version, or move the app to Applications. */
+  /** The person chose the offer: restart into the new version once they confirm, or move the app to Applications. */
   async install(): Promise<void> {
     const state = this.current;
     if (state.kind !== 'ready') {
@@ -89,6 +93,16 @@ export class AppUpdateWorkflow {
     }
     if (state.action === 'move') {
       this.options.moveToApplications();
+      return;
+    }
+    if (this.confirming) {
+      return;
+    }
+    this.confirming = true;
+    const confirmed = await this.options.confirmRestart(state.version).finally(() => {
+      this.confirming = false;
+    });
+    if (!confirmed) {
       return;
     }
     try {

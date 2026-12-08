@@ -9,7 +9,6 @@ function create(language: UiLanguage = 'en') {
   const sent: { channel: string; payload: unknown }[] = [];
   const calls: string[] = [];
   const bridge = new DesktopBridge({
-    version: '1.2.3',
     origins: ['app://arc'],
     isWindowContents: contentsId => contentsId === 7,
     connected: () => calls.push('connected'),
@@ -17,7 +16,6 @@ function create(language: UiLanguage = 'en') {
     startupAction: action => calls.push(`action ${String(action)}`),
     send: (channel, payload) => sent.push({ channel, payload }),
     restartToUpdate: () => calls.push('restart'),
-    openExternal: url => calls.push(`open ${url}`),
     language: () => language,
     setLanguage: next => calls.push(`language ${next}`),
   });
@@ -40,16 +38,15 @@ describe('DesktopBridge', () => {
     expect(calls).toEqual(['language es']);
   });
 
-  it('should give a starting renderer the version, the address and the update', () => {
+  it('should give a starting renderer the address, the update and the startup state', () => {
     const { bridge } = create();
-    expect(bridge.init(PAGE)).toEqual({ version: '1.2.3', address: null, update: { kind: 'none' }, startup: { kind: 'starting' }, language: 'en' });
+    expect(bridge.init(PAGE)).toEqual({ address: null, update: { kind: 'none' }, startup: { kind: 'starting' }, language: 'en' });
 
     bridge.setAddress({ url: 'ws://127.0.0.1:4317', token: 't' });
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
     bridge.setStartup({ kind: 'ready' });
 
     expect(bridge.init(PAGE)).toEqual({
-      version: '1.2.3',
       address: { url: 'ws://127.0.0.1:4317', token: 't' },
       update: { kind: 'ready', version: '2.0.0', action: 'restart' },
       startup: { kind: 'ready' },
@@ -80,7 +77,6 @@ describe('DesktopBridge', () => {
     expect(bridge.init({ pageUrl: 'http://127.0.0.1:4317/preview', contentsId: 7 })).toBeNull();
     expect(bridge.init({ pageUrl: '', contentsId: 7 })).toBeNull();
     bridge.restartToUpdate({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 });
-    bridge.openExternal({ pageUrl: 'http://127.0.0.1:4317/', contentsId: 7 }, 'https://example.com');
 
     expect(calls).toEqual([]);
   });
@@ -92,7 +88,6 @@ describe('DesktopBridge', () => {
 
     expect(bridge.init(other)).toBeNull();
     bridge.restartToUpdate(other);
-    bridge.openExternal(other, 'https://example.com');
     bridge.connected(other);
     bridge.startupAction(other, 'quit');
 
@@ -142,18 +137,5 @@ describe('DesktopBridge', () => {
     bridge.restartToUpdate(PAGE);
 
     expect(calls).toEqual(['restart']);
-  });
-
-  it('should open web addresses in the browser and refuse anything else', () => {
-    const { bridge, calls } = create();
-
-    bridge.openExternal(PAGE, 'https://example.com/docs');
-    bridge.openExternal(PAGE, 'http://localhost:3000');
-    bridge.openExternal(PAGE, 'file:///etc/passwd');
-    bridge.openExternal(PAGE, 'javascript:alert(1)');
-    bridge.openExternal(PAGE, 'not a url');
-    bridge.openExternal(PAGE, 42);
-
-    expect(calls).toEqual(['open https://example.com/docs', 'open http://localhost:3000']);
   });
 });

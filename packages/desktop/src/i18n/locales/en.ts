@@ -54,6 +54,10 @@ export const en = {
     folderChangedDetail: 'The projects in {{folder}} stay where they are. Conversations about them show the project as missing.',
     ok: 'OK',
     openOldFolder: 'Open the old folder',
+    restartToUpdate: 'Restart ARC to install version {{version}}?',
+    restartToUpdateDetail: 'Restarting stops the agents that are working now. Once ARC is back, their squad offers to continue the interrupted work.',
+    restartNow: 'Restart now',
+    later: 'Later',
   },
   folderProblems: {
     notAbsolute: 'Choose a folder by its full path.',
