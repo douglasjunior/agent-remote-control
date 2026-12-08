@@ -43,13 +43,25 @@ describe('TranscribeAudioAttachmentsUseCase', () => {
     expect(speechToText.calls).toEqual([]);
   });
 
-  it('should keep audio as an attachment when speech-to-text is disabled', async () => {
+  it('should keep audio as an attachment and warn when speech recognition is not ready', async () => {
     speechToText.enabled = false;
     const audio = attachment('voice.ogg', 'audio/ogg');
+    const image = attachment('diagram.png', 'image/png');
 
-    const result = await useCase.execute({ prompt: '', attachments: [audio] });
+    const result = await useCase.execute({ prompt: 'listen', attachments: [audio, image] });
 
-    expect(result.attachments).toEqual([audio]);
+    expect(result).toEqual({
+      prompt: 'listen',
+      attachments: [audio, image],
+      transcripts: [],
+      warnings: [
+        {
+          text: 'Speech recognition is not ready on the computer running ARC, so "voice.ogg" was sent to the agent as an audio file.',
+          code: 'notice.speechNotReady',
+          params: { name: 'voice.ogg' },
+        },
+      ],
+    });
     expect(speechToText.calls).toEqual([]);
   });
 
@@ -124,7 +136,13 @@ describe('TranscribeAudioAttachmentsUseCase', () => {
     expect(result.prompt).toBe('typed');
     expect(result.attachments).toEqual([audio]);
     expect(result.transcripts).toEqual([]);
-    expect(result.warnings).toEqual(['⚠️ No speech was detected in "silence.ogg"; it was sent to the agent as an attachment.']);
+    expect(result.warnings).toEqual([
+      {
+        text: 'No speech was detected in "silence.ogg", so it was sent to the agent as an audio file.',
+        code: 'notice.noSpeechHeard',
+        params: { name: 'silence.ogg' },
+      },
+    ]);
     expect(fileSystem.deletedFiles).toEqual([]);
   });
 
@@ -137,7 +155,13 @@ describe('TranscribeAudioAttachmentsUseCase', () => {
 
     expect(result.prompt).toBe('hello');
     expect(result.attachments).toEqual([bad]);
-    expect(result.warnings).toEqual(['⚠️ Could not transcribe "bad.ogg" (ffmpeg failed); it was sent to the agent as an attachment.']);
+    expect(result.warnings).toEqual([
+      {
+        text: 'Could not transcribe "bad.ogg" (ffmpeg failed), so it was sent to the agent as an audio file.',
+        code: 'notice.transcriptionFailed',
+        params: { name: 'bad.ogg', reason: 'ffmpeg failed' },
+      },
+    ]);
   });
 
   it('should describe non-Error failures', async () => {
@@ -147,6 +171,6 @@ describe('TranscribeAudioAttachmentsUseCase', () => {
 
     const result = await useCase.execute({ prompt: '', attachments: [attachment('x.ogg', 'audio/ogg')] });
 
-    expect(result.warnings[0]).toContain('(boom)');
+    expect(result.warnings[0]?.params).toEqual({ name: 'x.ogg', reason: 'boom' });
   });
 });

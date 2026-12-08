@@ -131,7 +131,10 @@
     "noReplyDecides": "nenhuma resposta assumida, o agente decide como prosseguir",
     "noReplyAssumedOne": "assumida a resposta recomendada",
     "noReplyAssumedAll": "assumidas as respostas recomendadas",
-    "noReplyAssumedSome": "assumida a resposta recomendada em {{assumed}} de {{total}} perguntas, o agente decide o resto"
+    "noReplyAssumedSome": "assumida a resposta recomendada em {{assumed}} de {{total}} perguntas, o agente decide o resto",
+    "speechNotReady": "O reconhecimento de fala não está pronto no computador que roda o ARC, então \"{{name}}\" foi enviado ao agente como arquivo de áudio.",
+    "noSpeechHeard": "Nenhuma fala foi detectada em \"{{name}}\", então ele foi enviado ao agente como arquivo de áudio.",
+    "transcriptionFailed": "Não foi possível transcrever \"{{name}}\" ({{reason}}), então ele foi enviado ao agente como arquivo de áudio."
   },
   "preview": {
     "closing": "O servidor está sendo encerrado.",

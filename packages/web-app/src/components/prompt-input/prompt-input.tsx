@@ -68,7 +68,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
             variant="ghost"
             label={t('promptInput.recordAudio')}
             className={cn('rounded-r-none', toolClass)}
-            disabled={disabled || recorder.status === 'starting'}
+            disabled={disabled || !speech.available || recorder.status === 'starting'}
             onClick={speech.press}
           >
             <Mic />
@@ -215,7 +215,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
         platform={speech.platform}
         onInstall={speech.install}
         onCancel={speech.cancel}
-        onNotNow={speech.notNow}
+        onOpenSettings={speech.openSettings}
         onClose={speech.close}
       />
     </div>

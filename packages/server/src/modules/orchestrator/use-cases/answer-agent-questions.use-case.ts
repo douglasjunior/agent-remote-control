@@ -1,3 +1,5 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
@@ -111,7 +113,7 @@ export class AnswerAgentQuestionsUseCase {
     answers: readonly AnsweredQuestion[],
   ): Promise<readonly AnsweredQuestion[]> {
     const transcripts: AudioTranscript[] = [];
-    const warnings: string[] = [];
+    const warnings: CodedText<MessageCode>[] = [];
     const transcribed: AnsweredQuestion[] = [];
     for (const { attachments, ...answered } of answers) {
       const result = await this.audioTranscription.execute({ prompt: answered.answer, attachments });

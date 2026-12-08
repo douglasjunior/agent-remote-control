@@ -1,4 +1,5 @@
 import type { ConversationEntry } from '@agent-remote-control/protocol/conversation-entry';
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Logger } from '@nestjs/common';
 import { rs } from '@rstest/core';
 
@@ -149,13 +150,19 @@ describe('SendConversationMessageUseCase', () => {
       uploads.files.set('.arc-uploads/web-1/voice.ogg', 10);
       agentTurn.turnBehavior = request => request.onTranscription?.({
         transcripts: [{ name: 'voice.ogg', text: 'build a page' }],
-        warnings: ['⚠️ No speech was detected in "other.ogg"'],
+        warnings: [messageOf('notice.noSpeechHeard', { name: 'other.ogg' })],
       });
 
       await useCase.execute('web-1', '', [{ path: '.arc-uploads/web-1/voice.ogg', name: 'voice.ogg' }]);
 
       expect(entries()).toEqual(expect.arrayContaining([
-        expect.objectContaining({ type: 'notice', level: 'warning', text: '⚠️ No speech was detected in "other.ogg"' }),
+        expect.objectContaining({
+          type: 'notice',
+          level: 'warning',
+          text: 'No speech was detected in "other.ogg", so it was sent to the agent as an audio file.',
+          code: 'notice.noSpeechHeard',
+          params: { name: 'other.ogg' },
+        }),
         expect.objectContaining({ type: 'notice', level: 'info', text: '🎙️ voice.ogg: build a page' }),
       ]));
     });

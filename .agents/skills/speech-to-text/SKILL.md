@@ -38,8 +38,9 @@ microphone.
 - **Finding the device without a setup.** `onModuleInit` loads the device records in the background (a read that fails is logged, listeners are told once it ends) and does not hold the server's listen. On start (when nothing is missing and the driver changed or no device is
   known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress
   step, so voice messages are transcribed meanwhile. A `SpeechSetupError` from it becomes a `failed` state.
-- **`isEnabled()`** of `WhisperCppAdapter` is true only while the state is `ready`; callers then keep the audio as an
-  attachment.
+- **`isEnabled()`** of `WhisperCppAdapter` is true only while the state is `ready`. Otherwise
+  `TranscribeAudioAttachmentsUseCase` keeps each audio as an attachment and warns the user that speech recognition is
+  not ready (no agent hears audio), as it does when nothing was heard or the transcription failed.
 - **Binary resolution** (`SpeechPartsService.whisperBin()` and `ffmpegBin()`): `STT_WHISPER_BIN` / `STT_FFMPEG_BIN` when
   set (empty by default; the Docker image sets them), then `DATA_DIR/speech/bin`, then the `PATH`.
 - **Device and GPU records** (`SpeechDeviceService`, `DATA_DIR/speech/device.json` through `ILockedFilesPort`): the
@@ -140,11 +141,14 @@ calls `node /app/packages/server/dist/install-speech.js` when `STT_PROVIDER` is 
 ## Web (`packages/web-app/src/components/speech/`)
 
 - `ConnectionProvider` keeps the last `speech.status` as `speech`; `useSpeech()` sends the commands.
-- `useSpeechGate` (prompt input) sends the microphone button to `SpeechInstallDialog` while the state needs a setup
-  (`missing` with something to download, `installing`, `failed`); otherwise it records at once. When the state becomes
-  `ready` with the dialog open, the dialog closes and recording starts. "Not now" records anyway. A closed dialog leaves
-  a `SpeechRing` on the button while installing.
-- Settings › Speech (`SpeechSettingsPanel`): while no part is available it says speech recognition is not offered for this system yet and how to provide the tools (`brew install whisper-cpp ffmpeg` on `darwin`, else install `whisper-cli` and `ffmpeg`, or set `STT_WHISPER_BIN` and `STT_FFMPEG_BIN`) and offers no Install; the microphone then records and attaches the audio at once. State, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
+- `useSpeechGate` (prompt input) records only while the state is `ready`, since a voice message that is not
+  transcribed reaches no agent as speech. Otherwise the microphone button opens `SpeechInstallDialog`: the install offer
+  (`missing` with something to download), the progress (`installing`), the failure with "Try again" (`failed`), or, while
+  there is nothing to install (`disabled`, or `missing` with nothing to download, `unavailable()`), why and "Open
+  Settings" (Settings › Speech). When the state becomes `ready` with the dialog open, the dialog closes and recording
+  starts. "Not now" and "Close" close it without recording. The button is unavailable until the first `speech.status`. A
+  closed dialog leaves a `SpeechRing` on the button while installing.
+- Settings › Speech (`SpeechSettingsPanel`): while no part is available it says speech recognition is not offered for this system yet and how to provide the tools (`brew install whisper-cpp ffmpeg` on `darwin`, else install `whisper-cli` and `ffmpeg`, or set `STT_WHISPER_BIN` and `STT_FFMPEG_BIN`) and offers no Install; the microphone then opens the dialog that says so. State, "Runs on <device>", the GPU given up on, Install, Remove, Cancel,
   "Use the NVIDIA GPU (download about 600 MB)" while `cuda.state` is `offered` (sends `speech.install { cuda: true }`)
   and the model select (hidden while no part is available, since nothing downloads), whose choice sends `speech.install { model }`. `STT_MODEL` is hidden from the generic fields of
   the section. `stepLabel(step, platform)` words the progress ("Preparing speech recognition for this Mac" for the

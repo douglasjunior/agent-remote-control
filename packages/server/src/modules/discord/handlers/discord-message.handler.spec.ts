@@ -1,3 +1,4 @@
+import { messageOf } from '@agent-remote-control/protocol/server-message';
 import { Logger } from '@nestjs/common';
 import { type TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -2924,18 +2925,18 @@ describe('DiscordMessageHandler', () => {
       const { message, mockThread } = createThreadMessageWithAttachments('Context:', [createAttachment('voice.ogg', 'audio/ogg')]);
       agentTurn.transcription = {
         transcripts: [{ name: 'voice.ogg', text: 'run the tests' }],
-        warnings: ['⚠️ No speech was detected in "other.ogg"; it was sent to the agent as an attachment.'],
+        warnings: [messageOf('notice.noSpeechHeard', { name: 'other.ogg' })],
       };
 
       await handler.handleMessage(message);
 
-      expect(mockThread.send).toHaveBeenCalledWith('⚠️ No speech was detected in "other.ogg"; it was sent to the agent as an attachment.');
+      expect(mockThread.send).toHaveBeenCalledWith('⚠️ No speech was detected in "other.ogg", so it was sent to the agent as an audio file.');
       expect(mockThread.send).toHaveBeenCalledWith('🎙️ **voice.ogg**\n> run the tests');
     });
 
     it('should keep running the turn when the transcription cannot be shown', async () => {
       const { message, mockThread } = createThreadMessageWithAttachments('', [createAttachment('voice.ogg', 'audio/ogg')]);
-      agentTurn.transcription = { transcripts: [], warnings: ['⚠️ model missing'] };
+      agentTurn.transcription = { transcripts: [], warnings: [messageOf('notice.transcriptionFailed', { name: 'voice.ogg', reason: 'model missing' })] };
       const progressMessage = { edit: rs.fn().mockResolvedValue(undefined), delete: rs.fn().mockResolvedValue(undefined) };
       rs.mocked(mockThread.send).mockImplementation(async (content) => {
         if (typeof content === 'string' && content.includes('model missing')) {

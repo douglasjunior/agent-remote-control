@@ -229,7 +229,7 @@
     },
     "STT_PROVIDER": {
       "label": "Provedor",
-      "description": "whisper-cpp transcreve o áudio neste computador; none entrega o áudio ao agente como arquivo."
+      "description": "whisper-cpp transcreve o áudio neste computador. Com none, o microfone não grava, e um arquivo de áudio chega ao agente como arquivo, com um aviso."
     },
     "STT_MODEL": {
       "label": "Modelo",
@@ -412,10 +412,10 @@
       "coreml": "no Apple Neural Engine (Core ML)"
     },
     "installing": "Instalando o reconhecimento de fala",
-    "unavailableMac": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, execute brew install whisper-cpp ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz chegam aos agentes como arquivos de áudio.",
-    "unavailable": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, instale o whisper-cli e o ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz chegam aos agentes como arquivos de áudio.",
+    "unavailableMac": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, execute brew install whisper-cpp ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz não podem ser convertidas em texto.",
+    "unavailable": "O reconhecimento de fala ainda não é oferecido para este sistema. Para usá-lo, instale o whisper-cli e o ffmpeg no host, ou defina os caminhos abaixo (STT_WHISPER_BIN e STT_FFMPEG_BIN). Até lá, as mensagens de voz não podem ser convertidas em texto.",
     "summaryReady": "O reconhecimento de fala está instalado neste computador.",
-    "summaryDisabled": "A conversão de fala em texto está desligada, então as mensagens de voz chegam aos agentes como arquivos de áudio.",
+    "summaryDisabled": "A conversão de fala em texto está desligada, então as mensagens de voz não são convertidas em texto.",
     "summaryMissing": "Não instalado. O ARC o baixa para este computador uma vez ({{size}}).",
     "checking": "Verificando o reconhecimento de fala…",
     "modelOption": "{{name}} ({{size}})",
@@ -445,6 +445,10 @@
     "installButton": "Instalar",
     "installingTitle": "Instalando o reconhecimento de fala",
     "installingHint": "Você pode fechar isto e continuar trabalhando. O download continua.",
-    "failedTitle": "O reconhecimento de fala não foi instalado"
+    "failedTitle": "O reconhecimento de fala não foi instalado",
+    "unavailableTitle": "Mensagens de voz precisam do reconhecimento de fala",
+    "disabled": "Os agentes leem texto, então o ARC converte sua voz em texto neste computador, mas o reconhecimento de fala está desligado. Ligue-o em {{place}}.",
+    "notOffered": "Os agentes leem texto, então o ARC converte sua voz em texto neste computador, mas ainda não há reconhecimento de fala para baixar neste sistema. {{place}} explica como adicioná-lo.",
+    "openSettings": "Abrir Configurações"
   }
 }

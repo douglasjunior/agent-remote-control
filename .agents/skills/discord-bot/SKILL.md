@@ -156,7 +156,7 @@ While the turn runs, the handler posts what the `TurnRequest` callbacks report, 
   it also posts the delegate's response with its footer.
 - `onInterimMessage`: the CEO's interim text, in the same queue as the delegation announcements, so it appears before
   the notice that the agent took over.
-- `onTranscription`: each warning as is and the transcripts, also for audio sent as the answer to a question.
+- `onTranscription`: the English `text` of each warning after `⚠️ ` and the transcripts, also for audio sent as the answer to a question.
 - `onQuestion` and `onRetry` post their messages the same way. The callbacks that send a message share `announce`, which keeps the typing going, clears the initial progress message and chains the send after the pending ones.
 - A failure to send one of these messages is logged and the flow proceeds.
 

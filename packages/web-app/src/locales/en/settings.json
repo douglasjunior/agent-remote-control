@@ -229,7 +229,7 @@
     },
     "STT_PROVIDER": {
       "label": "Provider",
-      "description": "whisper-cpp transcribes audio on this computer; none hands the audio to the agent as a file."
+      "description": "whisper-cpp transcribes audio on this computer. With none, the microphone does not record, and an audio file reaches the agent as a file, with a warning."
     },
     "STT_MODEL": {
       "label": "Model",
@@ -412,10 +412,10 @@
       "coreml": "the Apple Neural Engine (Core ML)"
     },
     "installing": "Installing speech recognition",
-    "unavailableMac": "Speech recognition is not offered for this system yet. To use it, run brew install whisper-cpp ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages reach the agents as audio files.",
-    "unavailable": "Speech recognition is not offered for this system yet. To use it, install whisper-cli and ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages reach the agents as audio files.",
+    "unavailableMac": "Speech recognition is not offered for this system yet. To use it, run brew install whisper-cpp ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages cannot be turned into text.",
+    "unavailable": "Speech recognition is not offered for this system yet. To use it, install whisper-cli and ffmpeg on the host, or set the paths below (STT_WHISPER_BIN and STT_FFMPEG_BIN). Until then voice messages cannot be turned into text.",
     "summaryReady": "Speech recognition is installed on this computer.",
-    "summaryDisabled": "Speech-to-text is turned off, so voice messages reach the agents as audio files.",
+    "summaryDisabled": "Speech-to-text is turned off, so voice messages are not turned into text.",
     "summaryMissing": "Not installed. ARC downloads it to this computer once ({{size}}).",
     "checking": "Checking speech recognition…",
     "modelOption": "{{name}} ({{size}})",
@@ -445,6 +445,10 @@
     "installButton": "Install",
     "installingTitle": "Installing speech recognition",
     "installingHint": "You can close this and keep working. The download goes on.",
-    "failedTitle": "Speech recognition did not install"
+    "failedTitle": "Speech recognition did not install",
+    "unavailableTitle": "Voice messages need speech recognition",
+    "disabled": "The agents read text, so ARC turns your voice into text on this computer, but speech recognition is turned off. Turn it on in {{place}}.",
+    "notOffered": "The agents read text, so ARC turns your voice into text on this computer, but there is no speech recognition to download for this system yet. {{place}} says how to add it.",
+    "openSettings": "Open Settings"
   }
 }

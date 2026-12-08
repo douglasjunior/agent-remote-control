@@ -62,21 +62,52 @@ describe('the microphone and speech recognition', () => {
     FakeMediaDevices.uninstall();
   });
 
-  it.each([
-    ['before the host says anything', undefined],
-    ['when speech recognition is ready', { state: 'ready' } as const],
-    ['when it is turned off', { state: 'disabled' } as const],
-    ['when nothing is offered for this system', { state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 } as const],
-  ])('should record at once %s', async (_name, setup) => {
+  it('should keep the microphone unavailable before the host says anything about speech recognition', () => {
+    expect(screen.getByRole('button', { name: 'Record audio' })).toBeDisabled();
+  });
+
+  it('should record at once when speech recognition is ready', async () => {
     const user = userEvent.setup();
-    if (setup) {
-      speak(setup);
-    }
+    speak({ state: 'ready' });
 
     await user.click(screen.getByRole('button', { name: 'Record audio' }));
 
     expect(await screen.findByRole('status', { name: 'Recording' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['turned off', { state: 'disabled' } as const, /speech recognition is turned off\. Turn it on in Settings › Speech\./],
+    ['not offered for this system', { state: 'missing', parts: [{ part: 'tools', bytes: 0, available: false }], bytes: 0 } as const, /there is no speech recognition to download for this system yet\. Settings › Speech says how to add it\./],
+  ])('should say why there is no voice message when speech recognition is %s, without recording', async (_name, setup, text) => {
+    const user = userEvent.setup();
+    speak(setup);
+
+    await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+    expect(within(dialog()).getByText('Voice messages need speech recognition')).toBeInTheDocument();
+    expect(within(dialog()).getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Recording' })).not.toBeInTheDocument();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
+
+    const conversation = app.router.state.location.pathname;
+    await user.click(within(dialog()).getByRole('button', { name: 'Open Settings' }));
+
+    expect(app.router.state.location.pathname).toBe('/settings/speech');
+    expect(screen.queryByRole('dialog', { name: 'Voice messages need speech recognition' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+    expect(app.router.state.location.pathname).toBe(conversation);
+  });
+
+  it('should close the explanation without recording', async () => {
+    const user = userEvent.setup();
+    speak({ state: 'disabled' });
+    await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Not now' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Recording' })).not.toBeInTheDocument();
   });
 
   it('should ask to install first, naming the size, and install on "Install"', async () => {
@@ -108,15 +139,16 @@ describe('the microphone and speech recognition', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('should record anyway on "Not now", so the audio goes to the agent as an attachment', async () => {
+  it('should close without recording on "Not now", since an audio without its text reaches no agent', async () => {
     const user = userEvent.setup();
     speak(MISSING);
     await user.click(screen.getByRole('button', { name: 'Record audio' }));
 
     await user.click(within(dialog()).getByRole('button', { name: 'Not now' }));
 
-    expect(await screen.findByRole('status', { name: 'Recording' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Recording' })).not.toBeInTheDocument();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
   });
 
   it('should say the Mac is being prepared while the warm-up transcription runs', async () => {
@@ -164,14 +196,14 @@ describe('the microphone and speech recognition', () => {
     expect(app.connection.sent).toContainEqual({ type: 'speech.install' });
   });
 
-  it('should close the dialog without recording when the setup stops being needed', async () => {
+  it('should say so in the open dialog when speech recognition is turned off meanwhile, without recording', async () => {
     const user = userEvent.setup();
     speak(MISSING);
     await user.click(screen.getByRole('button', { name: 'Record audio' }));
 
     speak({ state: 'disabled' });
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(dialog()).getByText('Voice messages need speech recognition')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Recording' })).not.toBeInTheDocument();
   });
 });

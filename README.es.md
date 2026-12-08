@@ -108,14 +108,14 @@ ARC también necesita [Git](https://git-scm.com/downloads); el primer inicio com
 
 ## 🚀 Primer inicio
 
-El primer inicio pregunta **dónde guardar tus proyectos** (la carpeta donde ARC crea los repositorios; la Configuración y el menú de la bandeja la cambian después) y luego abre un asistente corto:
+El primer inicio pregunta **dónde guardar tus proyectos** (la carpeta donde ARC crea los repositorios; los Ajustes y el menú de la bandeja la cambian después) y luego abre un asistente corto:
 
 1. **Git.** ARC comprueba que `git` esté instalado.
 2. **Agentes.** Lista las CLI de agentes que encontró, enlaza la página de instalación de las que faltan e inicia sesión en una.
 3. **Acceso remoto** (opcional). Actívalo para obtener el código QR que vincula tu teléfono.
 4. **Empieza una conversación.** Elige un primer mensaje sugerido para el CEO, como crear una app nueva, o sáltalo y escribe el tuyo.
 
-Puedes saltarte el asistente; la elección se recuerda, y la Configuración tiene las mismas opciones cuando las necesites.
+Puedes saltarte el asistente; la elección se recuerda, y los Ajustes tienen las mismas opciones cuando las necesites.
 
 ## 🧭 Cómo usar ARC
 
@@ -124,18 +124,18 @@ Puedes saltarte el asistente; la elección se recuerda, y la Configuración tien
 - **El tablero.** Cada conversación guarda funcionalidades y tareas como árbol o como kanban. Los agentes leen y escriben sus propias tareas; tú puedes crear tareas y enviar una sencilla directo a desarrollo.
 - **Preguntas.** Un agente que necesita una decisión te pregunta en el chat. Una pregunta sin respuesta vence a los cinco minutos y se asume la respuesta recomendada.
 - **Proyectos y vista previa.** Pide al CEO que cree un proyecto y crea un repositorio desde una plantilla (hoy, una app web en React). El ícono de monitor del encabezado abre una vista previa en vivo junto al chat, con recargar y abrir en una pestaña nueva.
-- **Squads.** En la **Configuración** de una conversación, elige el agente, el modelo y el esfuerzo de cada rol. **Guardar como squad** guarda la elección, **Aplicar squad** la reutiliza, y un squad puede ser el predeterminado de las conversaciones nuevas.
+- **Squads.** En los **Ajustes** de una conversación, elige el agente, el modelo y el esfuerzo de cada rol. **Guardar como squad** guarda la elección, **Aplicar squad** la reutiliza, y un squad puede ser el predeterminado de las conversaciones nuevas.
 - **Redirigir o detener.** Envía un mensaje mientras un agente trabaja, o cancela el turno.
 - **Skills.** Los agentes leen guías cortas llamadas skills cuando una tarea lo requiere. El ícono de libro del encabezado las lista. Pide al CEO que cree una, por ejemplo "una skill que enseñe a QA a probar nuestra app de Electron".
-- **Configuración.** El ícono de engranaje abre todas las opciones: agentes, squads, skills, red, Discord, voz y el resto. [Configuration](docs/CONFIGURATION.md) las lista (en inglés).
+- **Ajustes.** El ícono de engranaje abre todas las opciones: agentes, squads, skills, red, Discord, voz y el resto. [Configuration](docs/CONFIGURATION.md) las lista (en inglés).
 
 ## 📱 Úsalo desde tu teléfono
 
-1. Abre ARC y activa el **acceso remoto** (en el asistente o en la Configuración).
+1. Abre ARC y activa el **acceso remoto** (en el asistente o en los Ajustes).
 2. Haz clic en **Abrir en otro dispositivo** en la barra superior y escanea el código QR con la cámara del teléfono. La página se abre con la sesión iniciada y, desde una conversación, abre esa misma conversación.
-3. Activa **Notificarme en este dispositivo** en Configuración › General para recibir un aviso cuando un agente haga una pregunta, termine un turno o se detenga.
+3. Activa **Notificarme en este dispositivo** en Ajustes › General para recibir un aviso cuando un agente haga una pregunta, termine un turno o se detenga.
 
-Un teléfono en la misma red Wi-Fi también puede abrir ARC sin acceso remoto: en Configuración › Red, cambia **Escuchar en** a `0.0.0.0` y, después del reinicio, el código QR y el enlace de cada dirección de red de tu computadora aparecen justo debajo, solo en esa computadora. La app de escritorio mantiene el mismo puerto de un inicio a otro, así que el enlace no cambia. Un servidor iniciado desde una terminal o con Docker también muestra un código QR de su dirección de red local al arrancar.
+Un teléfono en la misma red Wi-Fi también puede abrir ARC sin acceso remoto: en Ajustes › Red, cambia **Escuchar en** a `0.0.0.0` y, después del reinicio, el código QR y el enlace de cada dirección de red de tu computadora aparecen justo debajo, solo en esa computadora. La app de escritorio mantiene el mismo puerto de un inicio a otro, así que el enlace no cambia. Un servidor iniciado desde una terminal o con Docker también muestra un código QR de su dirección de red local al arrancar.
 
 > [!IMPORTANT]
 > El acceso remoto carga la página desde un **servidor de señalización** que solo presenta tu teléfono a tu computadora; tus mensajes viajan cifrados de extremo a extremo y nunca pasan por él. Aun así, quien opera ese servidor podría entregar una página que lea tu token de acceso, así que usa uno en el que confíes, o [aloja el tuyo](docs/remote-access.md). [Interfaz web y acceso remoto](docs/WEB.md) explica los detalles y el servidor público que ofrece el autor, bajo tu propio riesgo (en inglés).
@@ -149,7 +149,7 @@ ARC también funciona como bot de Discord: invítalo a un servidor privado, menc
 <details>
 <summary><b>Un agente aparece como "No instalado"</b></summary>
 
-Instala la CLI con las instrucciones del fabricante (la tabla de agentes de arriba, o el enlace en Configuración › Agentes) y haz clic en **Comprobar de nuevo**. Una app de escritorio no siempre ve el mismo `PATH` que tu terminal: ARC suma el `PATH` de tu shell de inicio de sesión al suyo, así que, si la CLI funciona en una terminal pero no en ARC, comprueba que su carpeta esté en el perfil de tu shell (`.zshrc`, `.bashrc`, ...) y reinicia ARC.
+Instala la CLI con las instrucciones del fabricante (la tabla de agentes de arriba, o el enlace en Ajustes › Agentes) y haz clic en **Comprobar de nuevo**. Una app de escritorio no siempre ve el mismo `PATH` que tu terminal: ARC suma el `PATH` de tu shell de inicio de sesión al suyo, así que, si la CLI funciona en una terminal pero no en ARC, comprueba que su carpeta esté en el perfil de tu shell (`.zshrc`, `.bashrc`, ...) y reinicia ARC.
 
 </details>
 
@@ -184,7 +184,7 @@ La pantalla de inicio ofrece **Reintentar** y **Abrir la carpeta de registros**.
 <details>
 <summary><b>El micrófono pide descargar algo</b></summary>
 
-Los mensajes de voz se transcriben en tu computadora. La primera vez, ARC ofrece descargar `whisper-cli`, `ffmpeg` y un modelo de voz en su carpeta de datos. Elige el modelo y el dispositivo en Configuración › Voz, o desactívalo.
+Los mensajes de voz se transcriben en tu computadora. La primera vez, ARC ofrece descargar `whisper-cli`, `ffmpeg` y un modelo de voz en su carpeta de datos. Elige el modelo y el dispositivo en Ajustes › Voz, o desactívalo.
 
 </details>
 

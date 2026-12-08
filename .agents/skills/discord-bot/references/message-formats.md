@@ -37,7 +37,7 @@ response footer and each turn outcome.
   `📝 **<ROLE>** created|updated the skill \`<name>\``, or
   `⚠️ **<ROLE>** could not read|write the skill \`<name>\` — <error>` (the error cut at 200 characters).
 - **Transcripts**: `formatTranscripts` echoes each audio transcript as `🎙️ **<file>**` followed by the quoted text;
-  transcription warnings are sent as they are.
+  each transcription warning is sent as `⚠️ <its English text>`.
 
 ## Delegation and interim messages
 
