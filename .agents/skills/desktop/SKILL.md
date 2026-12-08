@@ -86,16 +86,17 @@ a WebSocket at the address the main process gives it through the preload script.
     Windows): `taskkill /T` needs the live parent, and its pid may belong to another process by then, so what a server
     leaves behind after exiting on its own survives on Windows.
 - `ServerOutput` keeps the last 200 lines for the error screen and appends every line to `<DATA_DIR>/logs/server-output.log`
-  (rotating at 5 MB to `.log.1`), without the terminal codes (`stripVTControlCharacters`: Nest colors its lines). The
-  output must not hold the token.
+  (rotating at 5 MB to `.log.1`). The output must not hold the token. It holds no terminal colors: the server's logger
+  colors only a terminal (see the logging skill).
 - `Shutdown` handles `before-quit` once: it prevents the quit, runs `supervisor.close()`, then `app.exit(0)`. Closing the
   last window does not quit; the tray keeps the app alive.
 
 ## First launch, port and folders
 
 - `Bootstrap.run` order: port, the main window (it shows the startup screens), projects folder, "starting" state, `supervisor.start()`.
-  Opened at sign-in (`run({ inTray: true })`, from `openedAtLogin`) it skips the window: the app starts in the tray, and
-  the window opens only when the startup asks a question or fails, or when the person opens it.
+  Opened at sign-in (the `openedAtLogin` dependency, read in `run` since macOS knows it only once the app is ready) it
+  skips the window: the app starts in the tray, and the window opens only when the startup asks a question or fails
+  (`StartupScreen` brings it forward), or when the person opens it.
 - Projects folder: asked on a startup screen of the renderer (suggested `~/ARC Projects`, "Choose another folder…" opens the directory
   dialog) until `ProjectsFolder.check` returns no `problem`; a `warning` (cloud-synced folder, long Windows path) needs the
   person's confirmation. A saved folder that no longer exists is reported on the "missing folder" screen before the server starts.
@@ -127,8 +128,7 @@ a WebSocket at the address the main process gives it through the preload script.
   output lines, `ready`), publishes it through `DesktopBridge.setStartup` and `ask` resolves with the action the person
   presses (`use-suggested`, `choose-folder`, `try-again`, `open-logs`; `quit` calls `app.quit` itself; anything else is
   dropped). A question or an error brings the window forward; `hide()` publishes `ready`. The screens are in `web-app`
-  (`DesktopStartupScreen`); after `SLOW_START_MS` (15 s) on the "starting" screen it adds that the first start after an
-  install or update can take a minute or two (the antivirus scans the server's files).
+  (`DesktopStartupScreen`).
 - The title bar reads `<page title> — <projects folder>` (`windowTitle`: the home folder as `~`, the full path on Windows).
   `MainWindow` stops the default `page-title-updated`, keeps the page's title and sets the combined one; on macOS it also
   sets `setRepresentedFilename(folder)`. Saving the folder (the first-launch choice and
@@ -188,16 +188,24 @@ a WebSocket at the address the main process gives it through the preload script.
 - The tray offers Open ARC, Open on another device (the share dialog over the open page), Projects folder (Open, Change…), Start at login
   (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`;
   one label per `DesktopUpdateAction`).
-- Dialogs (`showMessageBox`, `showOpenDialog` in `main.ts`) open over the main window and modal to it while there is one,
-  else on their own.
-- Closing the window keeps the path (and hash) of the page it showed (`IAppWindow.onClose`, before the page goes); the next
-  window opens there unless `show(path)` names another. The query is dropped, so `?share=1` does not open the dialog again.
+- Every dialog of the app (`createDialogs` and the restart confirmation in `main.ts`) opens over the main window and modal
+  to it: `MainWindow.dialogOwner()` shows the window (making one when it is closed), restores and focuses it, and returns
+  it at once, without waiting for its page (a native dialog needs the window only, and a page that failed to load must
+  not stop the dialogs), so a question from the tray is seen too. Every load of the window (a new window, `reload`)
+  reports its failure once, where it happens, through `onLoadFailed` (`desktop.log` in `main.ts`): the window stays,
+  blank, and nothing that waits for the page receives the error. A load that a newer one replaced (a `reload` for a new
+  port) or whose window closed rejects with `ERR_ABORTED` and is not reported; `show` and `reload` wait for the latest
+  load. `MainWindow` is generic over its window, so `main.ts`
+  gets the `BrowserWindow` back without a second owner of the window.
+- Closing the window keeps the page it showed, path, query and hash (`IAppWindow.onClose`, before the page goes); the
+  next window opens there unless `show(path)` names another.
 - Start at login: `LoginItem.apply(preference)` runs at every launch and when the tray switch changes; only a packaged app
   registers itself, and not one from the Microsoft Store (`process.windowsStore`: `app.setLoginItemSettings` has no effect in
   MSIX), whose switch is unavailable. macOS and Windows use `app.setLoginItemSettings({ openAtLogin, args: [LOGIN_ARGUMENT] })`
   (`--opened-at-login`; macOS ignores `args`); Linux writes or removes `$XDG_CONFIG_HOME/autostart/arc.desktop` (default
   `~/.config/autostart`) that starts `$APPIMAGE` or the executable with `LOGIN_ARGUMENT`. `openedAtLogin` reads that
-  argument on Windows and Linux and `app.getLoginItemSettings().wasOpenedAtLogin` on macOS.
+  argument on Windows and Linux and `app.getLoginItemSettings().wasOpenedAtLogin` on macOS (set from the launch event
+  of a login item; verify it by hand on a recent macOS when the login item changes).
 - Linux: the first time the window closes (not while quitting) `TrayNotice` shows a notification that ARC keeps running in
   the tray, once (`trayNoticeShown`).
 - A second launch shows the window of the running app (`claimSingleInstance`). A fatal error is logged to
@@ -240,8 +248,8 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
   each platform and the GitHub `publish` feed. Windows lists the NSIS install under Installed apps as `ARC`
-  (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Signing comes only from environment variables: `CSC_LINK` and
-  `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+  (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Signing comes only from
+  environment variables: `CSC_LINK` and `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
   executable memory, no library validation), for the bundled Node.js and the server's native modules.
 - Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
@@ -285,7 +293,9 @@ a restart) or `store` (the Microsoft Store installs it).
   are offered, also to an app installed from a pre-release.
 - `AppUpdateWorkflow` logs each step to `desktop.log`: `Checking for updates`, then `No update available`, `Update <v>
   found, downloading` (`available in the Microsoft Store` for the `store` delivery) and `Update <v> downloaded`, a failure
-  as one line, and `Restarting to install update <v>`.
+  as one line, and `Restarting to install update <v>`. An installation with the `none` delivery logs `Updates are off:
+  <offReason>` once (`IAppUpdatePort` requires the reason on the `none` delivery only). The electron-updater adapter sets the updater's
+  `logger` to `desktop.log` (`electron-updater: …`): its default is the console, which a packaged app shows to no one.
 - `AppUpdateWorkflow` checks at launch, every 4 hours and on resume from sleep (every delivery but `none`), downloads a
   newer version by itself and then reports `ready` with the action `restart` (the bridge and the tray show the offer). For
   the `store` delivery a version found is `ready` at once with the action `store`: nothing downloads, and `install()` opens

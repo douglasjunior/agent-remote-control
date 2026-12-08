@@ -22,7 +22,7 @@ description: >
 
 ## Files
 
-`FileConsoleLoggerAdapter` prints like Nest's console logger and appends to `DATA_DIR/logs/server-YYYY-MM-DD.jsonl` (UTC day, mode `0600`), written synchronously so a killed process loses nothing. Files older than the `LOG_RETENTION_DAYS` setting (default 14), read from `IRuntimeSettingsPort` each time, are removed when a new day's file opens. Each line is:
+`FileConsoleLoggerAdapter` prints like Nest's console logger, with colors only when `consoleColors()` (`utils/console-colors.util.ts`) says so: stdout is a terminal and `NO_COLOR` is unset. Nest alone colors a pipe too, which would put escape codes in the desktop app's `server-output.log` and in Docker logs, so `main.ts` also gives Nest's default logger the same rule before the app starts, for what is logged before `useLogger` (a failed boot included); the terminal banner of `way-in` follows it as well. It appends to `DATA_DIR/logs/server-YYYY-MM-DD.jsonl` (UTC day, mode `0600`), written synchronously so a killed process loses nothing. Files older than the `LOG_RETENTION_DAYS` setting (default 14), read from `IRuntimeSettingsPort` each time, are removed when a new day's file opens. Each line is:
 
 ```json
 {"at":"2026-03-10T12:00:00.000Z","level":"log","context":"UserQuestionQueueService","conversationId":"web-1","message":"[Questions Discarded] ...","stack":"only on errors"}

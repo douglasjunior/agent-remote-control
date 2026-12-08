@@ -1,6 +1,3 @@
-import { stripVTControlCharacters } from 'node:util';
-
-
 export interface IOutputLogFile {
   size(): number;
   append(text: string): void;
@@ -16,8 +13,7 @@ export type OutputSource = 'stdout' | 'stderr';
 /**
  * What the server prints: the last lines in memory for the error screen, and every line in a log file that rotates.
  * The server's terminal banner stays off under the app, so the access token is not in the output; a secret the app
- * knows is still replaced before anything is kept. The colors and other terminal codes of the output are dropped, so the
- * log reads as text in an editor and on the error screen.
+ * knows is still replaced before anything is kept.
  */
 export class ServerOutput {
   private readonly lines: string[] = [];
@@ -46,8 +42,7 @@ export class ServerOutput {
   }
 
   private keep(source: OutputSource, text: string): void {
-    const plain = stripVTControlCharacters(text);
-    const line = this.secret ? plain.replaceAll(this.secret, '***') : plain;
+    const line = this.secret ? text.replaceAll(this.secret, '***') : text;
     this.lines.push(line);
     if (this.lines.length > MAX_KEPT_LINES) {
       this.lines.shift();

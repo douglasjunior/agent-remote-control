@@ -50,7 +50,7 @@ class FakeDialogs implements IDesktopDialogs {
   }
 }
 
-function create(preferences: { projectsFolder?: string } = {}) {
+function create(preferences: { projectsFolder?: string } = {}, openedAtLogin = false) {
   const files = {
     text: JSON.stringify(preferences),
     read() {
@@ -139,6 +139,7 @@ function create(preferences: { projectsFolder?: string } = {}) {
     logsDir: '/data/logs',
     log: text => logged.push(text),
     reportFatal: error => fatal.push(error),
+    openedAtLogin: () => openedAtLogin,
   };
   const bootstrap = new Bootstrap(dependencies);
   return {
@@ -171,14 +172,25 @@ describe('Bootstrap startup', () => {
   });
 
   it('should start in the tray without the window when opened at sign-in', async () => {
-    const { bootstrap, fileSystem, calls, shown, logged } = create({ projectsFolder: '/projects' });
+    const { bootstrap, fileSystem, calls, shown, logged } = create({ projectsFolder: '/projects' }, true);
     fileSystem.directories.add('/projects');
 
-    await bootstrap.run({ inTray: true });
+    await bootstrap.run();
 
     expect(shown).toEqual([]);
     expect(calls).toEqual(['start']);
     expect(logged).toEqual(['Opened at login, in the tray', 'Starting the server']);
+  });
+
+  it('should still ask for a missing projects folder when opened at sign-in, through the startup screen that shows the window', async () => {
+    const { bootstrap, answers, states, shown, calls } = create({}, true);
+    answers.push('use-suggested');
+
+    await bootstrap.run();
+
+    expect(shown).toEqual([]);
+    expect(states[0]).toEqual({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects', problem: undefined });
+    expect(calls).toEqual(['start']);
   });
 
   it('should load the page again when a later start picks another port, for the policy that names the port, and not when the port is the same', async () => {

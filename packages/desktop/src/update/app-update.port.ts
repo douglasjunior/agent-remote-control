@@ -10,9 +10,8 @@ export type AppUpdateEvent =
  */
 export type AppUpdateDelivery = 'none' | 'download' | 'store';
 
-/** A newer version of the installed app: found, then installed the way its delivery allows. */
-export interface IAppUpdatePort {
-  readonly delivery: AppUpdateDelivery;
+/** What every update adapter does, whatever its delivery. */
+export interface IAppUpdateOperations {
   onEvent(listener: (event: AppUpdateEvent) => void): void;
   /** Looks for a newer version. An `available` event follows when there is one. */
   check(): Promise<void>;
@@ -21,3 +20,12 @@ export interface IAppUpdatePort {
   /** `download`: quits the app and installs the downloaded version. `store`: opens the app's page in the Store. */
   install(): Promise<void>;
 }
+
+/**
+ * A newer version of the installed app: found, then installed the way its delivery allows. An installation that gets
+ * none says why, for the log.
+ */
+export type IAppUpdatePort = IAppUpdateOperations & (
+  | { readonly delivery: 'none'; readonly offReason: string }
+  | { readonly delivery: Exclude<AppUpdateDelivery, 'none'> }
+);

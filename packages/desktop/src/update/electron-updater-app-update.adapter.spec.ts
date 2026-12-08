@@ -7,6 +7,7 @@ function createUpdater() {
   const handlers = new Map<string, (payload: never) => void>();
   const calls: string[] = [];
   const updater: IAutoUpdater = {
+    logger: null,
     autoDownload: true,
     autoInstallOnAppQuit: true,
     allowDowngrade: true,
@@ -32,14 +33,30 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
   it('should leave every download and install to the app', () => {
     const { updater } = createUpdater();
 
-    new ElectronUpdaterAppUpdateAdapter(updater);
+    new ElectronUpdaterAppUpdateAdapter(updater, () => undefined);
 
     expect(updater).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: false, allowDowngrade: false, allowPrerelease: false });
   });
 
+  it('should write the updater\'s own log to the desktop log', () => {
+    const { updater } = createUpdater();
+    const logged: string[] = [];
+
+    new ElectronUpdaterAppUpdateAdapter(updater, text => logged.push(text));
+    updater.logger!.info('Checking for update');
+    updater.logger!.warn(42);
+    updater.logger!.error(new Error('Cannot download'));
+
+    expect(logged).toEqual([
+      'electron-updater: Checking for update',
+      'electron-updater warning: 42',
+      'electron-updater error: Cannot download',
+    ]);
+  });
+
   it('should turn the updater events into update events', () => {
     const { updater, handlers } = createUpdater();
-    const adapter = new ElectronUpdaterAppUpdateAdapter(updater);
+    const adapter = new ElectronUpdaterAppUpdateAdapter(updater, () => undefined);
     const events: AppUpdateEvent[] = [];
     adapter.onEvent(event => events.push(event));
 
@@ -56,7 +73,7 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
 
   it('should check, download and install through the updater, opening the app again afterwards', async () => {
     const { updater, calls } = createUpdater();
-    const adapter = new ElectronUpdaterAppUpdateAdapter(updater);
+    const adapter = new ElectronUpdaterAppUpdateAdapter(updater, () => undefined);
 
     await adapter.check();
     await adapter.download();
@@ -68,7 +85,7 @@ describe('ElectronUpdaterAppUpdateAdapter', () => {
 
 describe('UnsupportedAppUpdateAdapter', () => {
   it('should report no updates and install nothing', async () => {
-    const adapter = new UnsupportedAppUpdateAdapter();
+    const adapter = new UnsupportedAppUpdateAdapter('the app runs from source');
 
     adapter.onEvent();
     await adapter.check();
@@ -76,5 +93,6 @@ describe('UnsupportedAppUpdateAdapter', () => {
     await adapter.install();
 
     expect(adapter.delivery).toBe('none');
+    expect(adapter.offReason).toBe('the app runs from source');
   });
 });

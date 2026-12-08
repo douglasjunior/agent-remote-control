@@ -5,8 +5,8 @@ import { AppUpdateWorkflow, UpdateState } from './app-update.workflow.js';
 import { FakeAppUpdate } from './testing/fake-app-update.js';
 
 
-function create(options: { delivery?: AppUpdateDelivery; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean; runningTurns?: number } = {}) {
-  const port = new FakeAppUpdate(options.delivery);
+function create(options: { delivery?: AppUpdateDelivery; offReason?: string; mustMove?: boolean; prepareError?: Error; declineRestart?: boolean; runningTurns?: number } = {}) {
+  const port = new FakeAppUpdate(options.delivery, options.offReason);
   const timers = new ManualTimers();
   const log: string[] = [];
   const calls: string[] = [];
@@ -52,11 +52,12 @@ describe('AppUpdateWorkflow', () => {
   });
 
   it('should do nothing when the installation does not update', async () => {
-    const { port, timers, workflow } = create({ delivery: 'none' });
+    const { port, timers, log, workflow } = create({ delivery: 'none', offReason: 'the app runs from source' });
 
     workflow.start();
     await workflow.check();
 
+    expect(log).toEqual(['Updates are off: the app runs from source']);
     expect(port.calls).toEqual([]);
     expect(timers.pending.size).toBe(0);
   });

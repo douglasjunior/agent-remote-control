@@ -42,15 +42,6 @@ describe('ServerOutput', () => {
     expect(output.last()).toEqual(['first', 'second', 'oops']);
   });
 
-  it('should drop the terminal colors from the log and the kept lines', () => {
-    const { file, output } = create();
-
-    output.write('stdout', '\u001b[32m[Nest] 42  - \u001b[39m\u001b[32mLOG\u001b[39m \u001b[33m[App]\u001b[39m ready\n');
-
-    expect(file.text).toBe('2026-01-02T03:04:05.000Z [stdout] [Nest] 42  - LOG [App] ready\n');
-    expect(output.last()).toEqual(['[Nest] 42  - LOG [App] ready']);
-  });
-
   it('should keep the last 200 lines only', () => {
     const { output } = create();
 

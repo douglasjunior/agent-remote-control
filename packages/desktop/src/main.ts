@@ -171,6 +171,7 @@ function start() {
     home: homedir(),
     platform,
     onClosed: () => trayNotice.windowClosed(),
+    onLoadFailed: error => log(`The window's page failed to load: ${error instanceof Error ? error.message : String(error)}`),
   });
   const bridge = new DesktopBridge({
     origins: rendererOrigins,
@@ -217,7 +218,7 @@ function start() {
     startup,
     mainWindow,
     bridge,
-    dialogs: createDialogs(),
+    dialogs: createDialogs(mainWindow),
     notifications: new Notifications({
       isSupported: () => Notification.isSupported(),
       create: (title, body) => {
@@ -238,6 +239,7 @@ function start() {
     logsDir,
     log,
     reportFatal: error => reporter.report(error),
+    openedAtLogin: () => openedAtLogin(platform, process.argv, () => app.getLoginItemSettings().wasOpenedAtLogin),
   });
 
   const senderOf = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => ({ pageUrl: event.senderFrame?.url ?? '', contentsId: event.sender.id });
@@ -273,13 +275,14 @@ function start() {
         deadline: ms => AbortSignal.timeout(ms),
         openExternal: url => shell.openExternal(url),
       },
+      log,
     }),
     timers,
     log,
     runningTurns: () => supervisor.runningTurns,
     confirmRestart: async (version, runningTurns) => {
       const { t } = translator;
-      const { response } = await showMessageBox({
+      const { response } = await showMessageBox(mainWindow, {
         type: 'question',
         message: t('dialogs.restartToUpdate', { version }),
         detail: t('dialogs.restartToUpdateDetail', { count: runningTurns }),
@@ -347,7 +350,7 @@ function start() {
     });
     updates.start();
     powerMonitor.on('resume', () => void updates.check());
-    await bootstrap!.run({ inTray: openedAtLogin(platform, process.argv, () => app.getLoginItemSettings().wasOpenedAtLogin) });
+    await bootstrap!.run();
   }).catch(error => reporter.report(error));
 }
 
@@ -357,27 +360,6 @@ function isFile(path: string): boolean {
   } catch {
     return false;
   }
-}
-
-let mainBrowserWindow: BrowserWindow | undefined;
-
-/**
- * The main window owns the dialogs while the person sees it, so they open over it and modal to it. A minimized or
- * hidden window would hide a dialog it owns, so then the dialog opens on its own.
- */
-function dialogParent(): BrowserWindow | undefined {
-  const window = mainBrowserWindow;
-  return window && window.isVisible() && !window.isMinimized() ? window : undefined;
-}
-
-function showMessageBox(options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
-  const parent = dialogParent();
-  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
-}
-
-function showOpenDialog(options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
-  const parent = dialogParent();
-  return parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options);
 }
 
 // The Electron tray vanishes from the menu bar once it is garbage collected, so the app keeps it for its whole life.
@@ -401,16 +383,14 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
   }, { startAtLogin, startAtLoginAvailable }, translator.t);
 }
 
-function createMainBrowserWindow(): IAppWindow {
+/** The main window with its Electron window, which the dialogs take as their parent. */
+type BrowserAppWindow = IAppWindow & { readonly browserWindow: BrowserWindow };
+
+function createMainBrowserWindow(): BrowserAppWindow {
   const options = mainWindowOptions(join(import.meta.dirname, 'windows', 'main', 'preload.cjs'), nativeTheme.shouldUseDarkColors);
   const window = new BrowserWindow({ ...options, webPreferences: { ...options.webPreferences } });
-  mainBrowserWindow = window;
-  window.on('closed', () => {
-    if (mainBrowserWindow === window) {
-      mainBrowserWindow = undefined;
-    }
-  });
   return {
+    browserWindow: window,
     contents: window.webContents,
     contentsId: window.webContents.id,
     setTitle: title => window.setTitle(title),
@@ -428,23 +408,32 @@ function createMainBrowserWindow(): IAppWindow {
   };
 }
 
-function createDialogs(): IDesktopDialogs {
+// Every dialog opens over the main window and modal to it; the window comes in front first, so the dialog is seen.
+function showMessageBox(mainWindow: MainWindow<BrowserAppWindow>, options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
+  return dialog.showMessageBox(mainWindow.dialogOwner().browserWindow, options);
+}
+
+function showOpenDialog(mainWindow: MainWindow<BrowserAppWindow>, options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
+  return dialog.showOpenDialog(mainWindow.dialogOwner().browserWindow, options);
+}
+
+function createDialogs(mainWindow: MainWindow<BrowserAppWindow>): IDesktopDialogs {
   return {
     pickDirectory: async (defaultPath) => {
-      const { canceled, filePaths } = await showOpenDialog({ defaultPath, properties: ['openDirectory', 'createDirectory'] });
+      const { canceled, filePaths } = await showOpenDialog(mainWindow, { defaultPath, properties: ['openDirectory', 'createDirectory'] });
       return canceled ? undefined : filePaths[0];
     },
     confirmWarning: async (warning) => {
       const { t } = translator;
-      const { response } = await showMessageBox({ type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
+      const { response } = await showMessageBox(mainWindow, { type: 'warning', message: folderWarningText(warning, t), buttons: [t('dialogs.useFolderAnyway'), t('dialogs.chooseAnotherFolder')], defaultId: 1, cancelId: 1 });
       return response === 0;
     },
     showProblem: async (problem) => {
-      await showMessageBox({ type: 'error', message: folderProblemText(problem, translator.t) });
+      await showMessageBox(mainWindow, { type: 'error', message: folderProblemText(problem, translator.t) });
     },
     announceFolderChange: async (oldFolder) => {
       const { t } = translator;
-      const { response } = await showMessageBox({
+      const { response } = await showMessageBox(mainWindow, {
         type: 'info',
         message: t('dialogs.folderChanged'),
         detail: t('dialogs.folderChangedDetail', { folder: oldFolder }),

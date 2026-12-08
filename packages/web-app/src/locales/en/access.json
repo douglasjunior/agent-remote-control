@@ -64,7 +64,6 @@
       "body": "The server stopped several times in a row. The last lines of its output may say why.",
       "output": "Server output"
     },
-    "slowStart": "The first start after installing or updating can take a minute or two while the system checks ARC's files.",
     "notes": {
       "restarting": "Restarting…",
       "stopped": "ARC stopped unexpectedly. Restarting…"

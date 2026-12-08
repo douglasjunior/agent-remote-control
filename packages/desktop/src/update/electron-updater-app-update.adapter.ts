@@ -1,8 +1,16 @@
-import { AppUpdateEvent, IAppUpdatePort } from './app-update.port.js';
+import { AppUpdateEvent, IAppUpdateOperations } from './app-update.port.js';
 
+
+/** electron-updater's own log: the feed it reads, the files it downloads and why a step failed. */
+export interface IUpdaterLogger {
+  info(message?: unknown): void;
+  warn(message?: unknown): void;
+  error(message?: unknown): void;
+}
 
 /** The part of electron-updater's `AppUpdater` that the adapter uses. */
 export interface IAutoUpdater {
+  logger: IUpdaterLogger | null;
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   allowDowngrade: boolean;
@@ -15,7 +23,7 @@ export interface IAutoUpdater {
 }
 
 /** The release feed of GitHub, through electron-updater: `zip` on macOS, NSIS on Windows and the AppImage on Linux. */
-export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
+export class ElectronUpdaterAppUpdateAdapter implements IAppUpdateOperations {
   readonly delivery = 'download';
   private readonly listeners: ((event: AppUpdateEvent) => void)[] = [];
 
@@ -23,7 +31,13 @@ export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
    * Nothing downloads or installs unless the app asks: the person decides when the app restarts. Only releases are
    * offered, also to an app installed from a pre-release, which electron-updater would otherwise keep on pre-releases.
    */
-  constructor(private readonly updater: IAutoUpdater) {
+  constructor(private readonly updater: IAutoUpdater, log: (text: string) => void) {
+    // Its default is the console, which a packaged app shows to no one.
+    updater.logger = {
+      info: message => log(`electron-updater: ${textOf(message)}`),
+      warn: message => log(`electron-updater warning: ${textOf(message)}`),
+      error: message => log(`electron-updater error: ${textOf(message)}`),
+    };
     updater.autoDownload = false;
     updater.autoInstallOnAppQuit = false;
     updater.allowDowngrade = false;
@@ -55,4 +69,8 @@ export class ElectronUpdaterAppUpdateAdapter implements IAppUpdatePort {
       listener(event);
     }
   }
+}
+
+function textOf(message: unknown): string {
+  return message instanceof Error ? message.message : String(message);
 }

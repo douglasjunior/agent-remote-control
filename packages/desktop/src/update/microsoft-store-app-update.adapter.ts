@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { AppUpdateEvent, IAppUpdatePort } from './app-update.port.js';
+import { AppUpdateEvent, IAppUpdateOperations } from './app-update.port.js';
 
 
 /** The app in Partner Center (Product identity): the Store ID and the package identity name of `appx` in `electron-builder.yml`. */
@@ -45,7 +45,7 @@ export type MicrosoftStoreAppUpdateDependencies = {
  * The updates of a Microsoft Store package. The Store downloads and installs them by itself, sometimes long after a
  * release, so the app reads the Store catalog for a newer version and offers to open its Store page.
  */
-export class MicrosoftStoreAppUpdateAdapter implements IAppUpdatePort {
+export class MicrosoftStoreAppUpdateAdapter implements IAppUpdateOperations {
   readonly delivery = 'store';
   private readonly listeners: ((event: AppUpdateEvent) => void)[] = [];
 

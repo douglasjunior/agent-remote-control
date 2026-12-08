@@ -14,6 +14,8 @@ export type AppUpdateInputs = {
   /** Called only for an installation that updates itself: electron-updater reads the install's metadata when it loads. */
   createUpdater: () => IAutoUpdater;
   store: MicrosoftStoreAppUpdateDependencies;
+  /** Writes a line to the desktop log. */
+  log: (text: string) => void;
 };
 
 /**
@@ -22,13 +24,13 @@ export type AppUpdateInputs = {
  */
 export function createAppUpdate(inputs: AppUpdateInputs): IAppUpdatePort {
   if (!inputs.isPackaged) {
-    return new UnsupportedAppUpdateAdapter();
+    return new UnsupportedAppUpdateAdapter('the app runs from source');
   }
   if (inputs.windowsStore) {
     return new MicrosoftStoreAppUpdateAdapter(inputs.store);
   }
   if (inputs.platform === 'linux' && !inputs.appImage) {
-    return new UnsupportedAppUpdateAdapter();
+    return new UnsupportedAppUpdateAdapter('on Linux only an AppImage updates itself');
   }
-  return new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater());
+  return new ElectronUpdaterAppUpdateAdapter(inputs.createUpdater(), inputs.log);
 }

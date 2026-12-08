@@ -64,7 +64,6 @@
       "body": "O servidor parou várias vezes seguidas. As últimas linhas da saída dele podem explicar o motivo.",
       "output": "Saída do servidor"
     },
-    "slowStart": "A primeira abertura depois de instalar ou atualizar pode levar um ou dois minutos enquanto o sistema verifica os arquivos do ARC.",
     "notes": {
       "restarting": "Reiniciando…",
       "stopped": "O ARC parou inesperadamente. Reiniciando…"

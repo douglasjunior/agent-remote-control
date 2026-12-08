@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import type { ConversationLogContextService } from '../services/conversation-log-context.service.js';
+import { consoleColors } from '../utils/console-colors.util.js';
 
 
 const FILE_PATTERN = /^server-(\d{4}-\d{2}-\d{2})\.jsonl$/;
@@ -16,7 +17,7 @@ function textOf(message: unknown): string {
   return typeof message === 'string' ? message : JSON.stringify(message);
 }
 
-/** Prints like Nest's console logger and also appends one JSON line per message to a file per UTC day. */
+/** Prints like Nest's console logger, colored as `consoleColors` says, and also appends one JSON line per message to a file per UTC day. */
 export class FileConsoleLoggerAdapter extends ConsoleLogger {
   private openDay?: string;
 
@@ -25,7 +26,7 @@ export class FileConsoleLoggerAdapter extends ConsoleLogger {
     private readonly settings: IRuntimeSettingsPort,
     private readonly logContext: ConversationLogContextService,
   ) {
-    super();
+    super({ colors: consoleColors() });
   }
 
   protected override printMessages(
