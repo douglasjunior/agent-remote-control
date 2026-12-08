@@ -278,9 +278,9 @@ pre-release flag. Publish a new release for the Store instead.
 ### Publishing
 
 Each build job of `desktop.yml` packages with `--publish never` and keeps its files as a workflow artifact. On a
-published release whose tag is `v<major>.<minor>.<patch>` (with an optional `-<pre-release>`), the `publish` job joins
-the `latest-mac.yml` of the two Mac builds into one that lists both architectures (`scripts/merge-mac-feeds.mjs`) and
-uploads every installer, blockmap and feed to the release.
+published release whose tag is `<major>.<minor>.<patch>` (optionally prefixed with `v` and suffixed with
+`-<pre-release>`), the `publish` job joins the `latest-mac.yml` of the two Mac builds into one that lists both
+architectures (`scripts/merge-mac-feeds.mjs`) and uploads every installer, blockmap and feed to the release.
 
 ## Store listing
 
