@@ -45,7 +45,7 @@ jobs:
     env:
       SIGN: ${{ secrets.CSC_LINK != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install the Vulkan SDK (Linux)
         if: matrix.platform == 'linux'
@@ -124,7 +124,7 @@ jobs:
       - name: Package
         run: scripts/speech-tools/package.sh "speech-tools-${{ matrix.platform }}-${{ matrix.arch }}" "${{ matrix.platform }}" dist build/whisper build/ffmpeg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-tools-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist/*
@@ -143,10 +143,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install the CUDA toolkit
-        uses: Jimver/cuda-toolkit@v0.2.24
+        uses: Jimver/cuda-toolkit@v0.2.36
         with:
           cuda: 12.6.3
           method: network
@@ -158,7 +158,7 @@ jobs:
       - name: Package
         run: scripts/speech-tools/package.sh "speech-tools-cuda-${{ matrix.platform }}-x64" "${{ matrix.platform }}" dist build/cuda
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speech-tools-cuda-${{ matrix.platform }}-x64
           path: dist/*
@@ -171,9 +171,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: speech-tools-*

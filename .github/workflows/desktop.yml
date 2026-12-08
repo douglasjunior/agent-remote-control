@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/desktop-prepare
         id: prepare
         with:
@@ -99,7 +99,7 @@ jobs:
           fi
           pnpm --filter @agent-remote-control/desktop exec electron-builder ${{ matrix.args }} --publish never \
             --config.extraMetadata.version="$VERSION" "${force[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arc-${{ matrix.runner }}
           path: |
@@ -117,7 +117,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/desktop-prepare
         id: prepare
         with:
@@ -132,7 +132,7 @@ jobs:
         run: |
           pnpm --filter @agent-remote-control/desktop exec electron-builder --win appx --x64 --publish never \
             --config.extraMetadata.version="$VERSION"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arc-microsoft-store
           path: packages/desktop/release/*.appx
@@ -144,8 +144,8 @@ jobs:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: Join the macOS update feeds
@@ -190,15 +190,15 @@ jobs:
             exit 1
           fi
       - if: steps.credentials.outputs.configured == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.credentials.outputs.configured == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: arc-microsoft-store
           path: store
       - name: Sign in to Microsoft Entra
         if: steps.credentials.outputs.configured == 'true'
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
           tenant-id: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
@@ -227,7 +227,7 @@ jobs:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
