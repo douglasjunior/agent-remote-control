@@ -244,12 +244,14 @@ dependencies.
   `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
   `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments) and `gitHint()` (`GIT_HINTS` by
   platform). Both use cases read it, so a platform is added in one table.
-- `CheckRequirementsUseCase.execute({ refresh })` reports whether `git` is on the `PATH` (`IFileSystemPort.isInPath`)
-  with a coded hint per platform (`requirement.gitWithXcode`, `requirement.gitForWindows`,
-  `requirement.gitWithPackageManager`), and offers the installers of the platform. `InstallRequirementUseCase.execute(name)`
-  runs the command of the installer of that name through `IProcessRunnerPort` (`xcode-select --install` on macOS) and
-  refuses with `requirement.unavailable` a name the platform has no installer for. The web channel serves both as
-  `requirements.*`.
+- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports whether `git` is on the `PATH`
+  (`IFileSystemPort.isInPath`) with a coded hint per platform (`requirement.gitWithXcode`,
+  `requirement.gitForWindows`, `requirement.gitWithPackageManager`), and offers the installers of the platform.
+  `InstallRequirementUseCase.execute(name, { onServerMachine })` runs the command of the installer of that name
+  through `IProcessRunnerPort` (`xcode-select --install` on macOS) and refuses with `requirement.unavailable` a name
+  the platform has no installer for. An installer opens its window on the server's machine, so for a requester not on
+  it (`RequirementRequester.onServerMachine` false) the check offers no installer and the install refuses with
+  `requirement.notOnThisMachine`. The web channel serves both as `requirements.*`.
 
 ## Prescriptive Rules
 
