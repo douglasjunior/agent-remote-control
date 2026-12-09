@@ -4,7 +4,7 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useTheme } from '../../theme/theme-context.js';
 
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   const { theme = 'system' } = useTheme();
 
   return (
@@ -37,8 +37,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        ...toastOptions,
         classNames: {
           toast: 'cn-toast',
+          ...toastOptions?.classNames,
         },
       }}
       {...props}

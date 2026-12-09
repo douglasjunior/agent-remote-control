@@ -26,40 +26,44 @@ describe('AgentAuthProvider', () => {
     expect(sentOfType(connection, 'auth.status')).toEqual([{ type: 'auth.status' }]);
   });
 
-  it('should show a persistent toast for an agent that is not logged in, once, and none for the others', async () => {
+  it('should mark the settings, with no toast, while an agent is not logged in', async () => {
     const { connection } = renderApp();
 
-    emitStatus(connection, ['claude', 'unauthenticated'], ['codex', 'authenticated'], ['cursor', 'unknown']);
-    emitStatus(connection, ['claude', 'unauthenticated'], ['codex', 'authenticated'], ['cursor', 'unknown']);
+    emitStatus(connection, ['claude', 'unauthenticated'], ['codex', 'authenticated']);
 
-    expect(await screen.findAllByText('Claude Code is not logged in')).toHaveLength(1);
-    expect(screen.queryByText(/OpenAI Codex is not logged in/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/cursor/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Settings, agent login needed' })).toBeInTheDocument();
+    expect(toast.getToasts()).toEqual([]);
   });
 
   it('should show no toast before the first answer', () => {
-    renderApp();
+    const { connection } = renderApp();
 
-    expect(screen.queryByText(/is not logged in/)).not.toBeInTheDocument();
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth' });
+
+    expect(toast.getToasts()).toEqual([]);
   });
 
-  it('should start the login from the toast and follow it', async () => {
-    const { connection } = renderApp();
+  it('should leave a login to the Agents section while it is open, and follow it in a toast elsewhere', async () => {
+    const { connection } = renderApp('/settings/agents');
     const user = userEvent.setup();
     emitStatus(connection, ['claude', 'unauthenticated']);
+    act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+    emitAvailability(connection, ['claude', true]);
 
-    await user.click(await screen.findByRole('button', { name: 'Authenticate' }));
+    await user.click(await screen.findByRole('button', { name: 'Authenticate Claude Code' }));
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
 
     expect(sentOfType(connection, 'auth.login')).toEqual([{ type: 'auth.login', agentId: 'claude' }]);
-    expect(await screen.findByText('Starting the Claude Code login…')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Open login page/ })).toBeInTheDocument();
+    expect(toast.getToasts()).toEqual([]);
 
-    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
 
     const link = await screen.findByRole('link', { name: /Open login page/ });
     expect(link).toHaveAttribute('href', 'https://claude.com/oauth');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect((await screen.findAllByText('AB12-CD34', {})).length).toBeGreaterThan(0);
+    expect(await screen.findByText('AB12-CD34')).toBeInTheDocument();
   });
 
   it('should never render a link that is not https', async () => {
@@ -119,7 +123,7 @@ describe('AgentAuthProvider', () => {
     expect(screen.getByRole('button', { name: 'Enter code' })).toBeInTheDocument();
   });
 
-  it('should tell the user the code is being checked, in the dialog and in the toast', async () => {
+  it('should tell the user the code is being checked in the Agents section, with no toast over it', async () => {
     const { connection } = renderApp();
     const user = userEvent.setup();
     emitStatus(connection, ['claude', 'unauthenticated']);
@@ -131,9 +135,11 @@ describe('AgentAuthProvider', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Checking the code…');
-    await waitFor(() => expect(screen.getAllByText('Checking the code…')).toHaveLength(2));
+    expect(screen.getAllByText('Checking the code…')).toHaveLength(1);
+    expect(toast.getToasts()).toEqual([]);
     expect(screen.queryByLabelText('Paste the code the browser shows')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open login page/ })).toBeInTheDocument();
+    // The toast shown before the Agents section opened leaves with an animation; the card's link stays.
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /Open login page/ })).toHaveLength(1));
   });
 
   it('should ask for the code again when the login did not accept it', async () => {
@@ -181,7 +187,7 @@ describe('AgentAuthProvider', () => {
     expect(sentOfType(connection, 'auth.cancel')).toEqual([{ type: 'auth.cancel', agentId: 'claude' }]);
   });
 
-  it('should cancel a login that is checking its code from its toast', async () => {
+  it('should cancel, from its toast, a login that is checking its code once the user left the Agents section', async () => {
     const { connection } = renderApp();
     const user = userEvent.setup();
     emitStatus(connection, ['claude', 'unauthenticated']);
@@ -190,10 +196,10 @@ describe('AgentAuthProvider', () => {
     await enterCode(connection, user);
     await user.type(await screen.findByLabelText('Paste the code the browser shows'), 'abc#def');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(screen.getAllByText('Checking the code…')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
 
-    const checking = screen.getAllByText('Checking the code…').map(node => node.closest<HTMLElement>('[data-sonner-toast]')).find(item => item !== null);
-    await user.click(within(checking!).getByRole('button', { name: 'Cancel' }));
+    const checking = (await screen.findByText('Checking the code…')).closest<HTMLElement>('[data-sonner-toast]')!;
+    await user.click(within(checking).getByRole('button', { name: 'Cancel' }));
 
     expect(sentOfType(connection, 'auth.cancel')).toEqual([{ type: 'auth.cancel', agentId: 'claude' }]);
   });
@@ -211,30 +217,132 @@ describe('AgentAuthProvider', () => {
     expect(sentOfType(connection, 'auth.input')).toEqual([]);
   });
 
-  it('should keep a failed login on screen with a way to try again', async () => {
+  it('should tell a failed login once with a way to try again, which starts a login of its own', async () => {
+    const { connection } = renderApp();
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth' });
+    const inProgress = (await screen.findByText('Log in to Claude Code')).closest('li')!;
+    expect(within(inProgress).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    expect(await screen.findByText('Claude Code login failed')).toBeInTheDocument();
+    expect(screen.getByText('Invalid code.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Log in to Claude Code')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(sentOfType(connection, 'auth.login')).toEqual([{ type: 'auth.login', agentId: 'claude' }]);
+    expect(await screen.findByText('Starting the Claude Code login…')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Invalid code.')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('should let a failed login be closed, keeping the failure for the Agents section', async () => {
     const { connection } = renderApp();
     const user = userEvent.setup();
     emitStatus(connection, ['claude', 'unauthenticated']);
     emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    const failed = (await screen.findByText('Claude Code login failed')).closest('li')!;
 
-    expect(await screen.findByText('Claude Code login failed')).toBeInTheDocument();
-    expect(screen.getByText('Invalid code.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(within(failed).getByRole('button', { name: 'Close' }));
 
-    expect(sentOfType(connection, 'auth.login')).toEqual([{ type: 'auth.login', agentId: 'claude' }]);
+    await waitFor(() => expect(screen.queryByText('Claude Code login failed')).not.toBeInTheDocument());
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    expect(toast.getToasts()).toEqual([]);
   });
 
-  it('should thank the user and refresh when a login completes, then clear the toast', async () => {
+  it('should show the end of a login only in the Agents section while it shows that login, the failure counting as seen', async () => {
+    const { connection } = renderApp('/settings/agents');
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+    emitAvailability(connection, ['claude', true]);
+    await screen.findByRole('button', { name: 'Authenticate Claude Code' });
+
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.');
+    expect(toast.getToasts()).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+    expect(screen.queryByText('Claude Code login failed')).not.toBeInTheDocument();
+    expect(toast.getToasts()).toEqual([]);
+  });
+
+  it('should count as seen each failure the Agents section shows, one replacing another too', async () => {
+    const { connection } = renderApp('/settings/agents');
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+    emitAvailability(connection, ['claude', true]);
+    await screen.findByRole('button', { name: 'Authenticate Claude Code' });
+
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'The login timed out.' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('The login timed out.');
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+
+    expect(toast.getToasts()).toEqual([]);
+  });
+
+  it('should take away an unseen failure when the Agents section opens, and tell a later one again', async () => {
+    const { connection } = renderApp();
+    const user = userEvent.setup();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    await screen.findByText('Claude Code login failed');
+
+    await user.click(screen.getByRole('link', { name: 'Settings, agent login needed' }));
+    await user.click(await screen.findByRole('link', { name: /^Agents/ }));
+    act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+    emitAvailability(connection, ['claude', true]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid code.');
+    await waitFor(() => expect(toast.getToasts()).toEqual([]));
+
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+    expect(toast.getToasts()).toEqual([]);
+
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'The login timed out.' });
+    expect(await screen.findByText('The login timed out.')).toBeInTheDocument();
+  });
+
+  it('should thank no one in a toast for a login the Agents section shows', async () => {
+    const { connection } = renderApp('/settings/agents');
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    act(() => connection.emitEvent({ type: 'settings', settings: [] }));
+    emitAvailability(connection, ['claude', true]);
+    await screen.findByRole('button', { name: 'Authenticate Claude Code' });
+
+    emitLogin(connection, 'claude', { kind: 'completed' });
+
+    expect(sentOfType(connection, 'auth.status')).toContainEqual({ type: 'auth.status', refresh: true });
+    expect(toast.getToasts()).toEqual([]);
+  });
+
+  it('should remove a failure once a later login completes, from this page or another', async () => {
     const { connection } = renderApp();
     emitStatus(connection, ['claude', 'unauthenticated']);
-    await screen.findByText('Claude Code is not logged in');
+    emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
+    await screen.findByText('Claude Code login failed');
+
+    emitLogin(connection, 'claude', { kind: 'completed' });
+
+    expect(await screen.findByText('Claude Code is logged in')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Claude Code login failed')).not.toBeInTheDocument());
+  });
+
+  it('should thank the user and refresh when a login completes, with nothing of the login left', async () => {
+    const { connection } = renderApp();
+    emitStatus(connection, ['claude', 'unauthenticated']);
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth', code: 'AB12-CD34' });
+    await screen.findByText('Log in to Claude Code');
 
     emitLogin(connection, 'claude', { kind: 'completed' });
     expect(await screen.findByText('Claude Code is logged in')).toBeInTheDocument();
     expect(sentOfType(connection, 'auth.status')).toContainEqual({ type: 'auth.status', refresh: true });
-    emitStatus(connection, ['claude', 'authenticated']);
 
-    await waitFor(() => expect(screen.queryByText('Claude Code is not logged in')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Log in to Claude Code')).not.toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: /Open login page/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 
   it('should thank with the agent id when the name was never listed', async () => {
@@ -245,27 +353,25 @@ describe('AgentAuthProvider', () => {
     expect(await screen.findByText('mystery is logged in')).toBeInTheDocument();
   });
 
-  it('should remove the toast of an agent that is logged in or has disappeared', async () => {
+  it('should remove the toast of an agent that has disappeared', async () => {
     const { connection } = renderApp();
     emitStatus(connection, ['claude', 'unauthenticated'], ['codex', 'unauthenticated']);
-    await screen.findByText('Claude Code is not logged in');
-    await screen.findByText('OpenAI Codex is not logged in');
+    emitLogin(connection, 'codex', { kind: 'url', url: 'https://openai.com/login' });
+    await screen.findByText('Log in to OpenAI Codex');
 
-    emitStatus(connection, ['claude', 'authenticated']);
+    emitStatus(connection, ['claude', 'unauthenticated']);
 
-    await waitFor(() => {
-      expect(screen.queryByText('Claude Code is not logged in')).not.toBeInTheDocument();
-      expect(screen.queryByText('OpenAI Codex is not logged in')).not.toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.queryByText('Log in to OpenAI Codex')).not.toBeInTheDocument());
   });
 
   it('should ignore a failed check', async () => {
     const { connection } = renderApp();
     emitStatus(connection, ['claude', 'unauthenticated']);
-    await screen.findByText('Claude Code is not logged in');
+    emitLogin(connection, 'claude', { kind: 'url', url: 'https://claude.com/oauth' });
+    await screen.findByText('Log in to Claude Code');
 
     act(() => connection.emitEvent({ type: 'auth.status.failed' }));
 
-    expect(screen.getByText('Claude Code is not logged in')).toBeInTheDocument();
+    expect(screen.getByText('Log in to Claude Code')).toBeInTheDocument();
   });
 });

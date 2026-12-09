@@ -1,4 +1,4 @@
-import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -16,10 +16,16 @@ import { type AgentAuthView, useAgentAuthStatus } from './use-agent-auth-status.
 const SUCCESS_TOAST_MS = 5_000;
 
 const toastId = (agentId: string) => `auth-${agentId}`;
+const loggedInToastId = (agentId: string) => `auth-${agentId}-logged-in`;
 
 export type AgentAuth = AgentAuthView & {
   /** Some agent is not logged in. */
   readonly needsLogin: boolean;
+  /**
+   * Tells the provider that a component shows the login of an agent, which then gets no toast; returns the call that
+   * says it no longer does.
+   */
+  readonly showLoginOf: (agentId: string) => () => void;
 };
 
 const AgentAuthContext = createContext<AgentAuth | null>(null);
@@ -49,11 +55,12 @@ function keepToast(onClick: () => void) {
 
 /**
  * Owns the login state of the agents for the whole app: the settings hub reads it, the header marks the gear while an
- * agent needs a login, and one toast per agent that cannot run until it is logged in or whose login is in progress
- * shows here. Those toasts never time out and cannot be dismissed; they go away when the agent is logged in or the
- * login is cancelled. A code the user has to paste is typed in the Agents section of the hub, which the toast opens.
- * The toast has one action button (sonner ignores a second one on a toast that cannot be dismissed), so Cancel sits in
- * the description there.
+ * agent needs a login (the place that says so, with the Authenticate of the Agents section). A login the user started
+ * follows the user in one toast per agent, unless a component that shows that login is on screen: in progress, it holds
+ * the link and the code and cannot be closed; failed, it says why until the failure is seen (its toast closed, or the
+ * login shown); a completed login is thanked once. A code the user has to paste is typed in the Agents section of the
+ * hub, which the toast opens. The toast has one action button (sonner ignores a second one on a toast that cannot be
+ * dismissed), so Cancel sits in the description there.
  */
 export function AgentAuthProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation('access');
@@ -62,24 +69,37 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
   const names = useRef(new Map<string, string>());
   const shown = useRef(new Set<string>());
   const openLogins = useRef<(() => void) | undefined>(undefined);
+  /** How many components show the login of each agent. */
+  const [loginsOnScreen, setLoginsOnScreen] = useState<Readonly<Record<string, number>>>({});
+  const loginsOnScreenNow = useRef(loginsOnScreen);
   const auth = useAgentAuthStatus((agentId) => {
+    if (loginsOnScreenNow.current[agentId]) {
+      return;
+    }
     toast.success(i18n.t('agentAuth.loggedIn', { ns: 'access', name: names.current.get(agentId) ?? agentId }), {
-      id: toastId(agentId),
+      id: loggedInToastId(agentId),
       duration: SUCCESS_TOAST_MS,
-      dismissible: true,
     });
-    shown.current.delete(agentId);
   });
-  const { agents, loginStates, login, submitCode, cancel } = auth;
+  const { agents, loginStates, login, submitCode, cancel, markFailureSeen } = auth;
   const needsLogin = useMemo(() => agents?.some(agent => agent.status === 'unauthenticated') ?? false, [agents]);
+  const showLoginOf = useCallback((agentId: string) => {
+    const count = (change: number) => setLoginsOnScreen(counts => ({ ...counts, [agentId]: (counts[agentId] ?? 0) + change }));
+    count(1);
+    return () => count(-1);
+  }, []);
   const value = useMemo(
-    () => ({ agents, loginStates, login, submitCode, cancel, needsLogin }),
-    [agents, loginStates, login, submitCode, cancel, needsLogin],
+    () => ({ agents, loginStates, login, submitCode, cancel, markFailureSeen, needsLogin, showLoginOf }),
+    [agents, loginStates, login, submitCode, cancel, markFailureSeen, needsLogin, showLoginOf],
   );
 
   useEffect(() => {
     openLogins.current = () => void navigate(settingsPath('agents'), { state: settingsState(location) });
   }, [navigate, location]);
+
+  useEffect(() => {
+    loginsOnScreenNow.current = loginsOnScreen;
+  }, [loginsOnScreen]);
 
   useEffect(() => {
     if (agents === null) {
@@ -89,19 +109,22 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
     for (const agent of agents) {
       names.current.set(agent.agentId, agent.displayName);
       const state: AgentLoginState = loginStates[agent.agentId] ?? IDLE;
-      if (state.kind === 'idle' && agent.status !== 'unauthenticated') {
+      if (state.kind === 'idle' || (state.kind === 'failed' && state.seen) || loginsOnScreen[agent.agentId]) {
         continue;
       }
       wanted.add(agent.agentId);
-      const base = { id: toastId(agent.agentId), duration: Infinity, dismissible: false } as const;
+      // Sonner updates the toast of an id in place, keeping what an update leaves out, so each state sets every option.
+      const base = {
+        id: toastId(agent.agentId),
+        duration: Infinity,
+        dismissible: false,
+        closeButton: false,
+        onDismiss: undefined,
+        description: undefined,
+        action: undefined,
+      } as const;
       const name = agent.displayName;
       switch (state.kind) {
-        case 'idle':
-          toast.warning(t('agentAuth.notLoggedIn', { name }), {
-            ...base,
-            action: { label: t('agentAuth.authenticate'), onClick: keepToast(() => login(agent.agentId)) },
-          });
-          break;
         case 'starting':
           toast.loading(t('agentAuth.starting', { name }), base);
           break;
@@ -142,6 +165,10 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
         case 'failed':
           toast.error(t('agentAuth.failed', { name }), {
             ...base,
+            dismissible: true,
+            closeButton: true,
+            // Sonner also calls it when the provider removes the toast: the login is then on screen or has moved on.
+            onDismiss: () => markFailureSeen(agent.agentId),
             description: serverText(state.reason, state),
             action: { label: t('actions.retry', { ns: 'common' }), onClick: keepToast(() => login(agent.agentId)) },
           });
@@ -154,7 +181,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
       }
     }
     shown.current = wanted;
-  }, [agents, loginStates, login, cancel, t]);
+  }, [agents, loginStates, loginsOnScreen, login, cancel, markFailureSeen, t]);
 
   return <AgentAuthContext.Provider value={value}>{children}</AgentAuthContext.Provider>;
 }

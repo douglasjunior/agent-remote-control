@@ -59,7 +59,9 @@ pnpm lint:fix                                  # from the repository root: forma
 
 The files land in `src/components/ui/` as vendored source. They are excluded from coverage, and
 `react-refresh/only-export-components` is off for that folder only (generated files export variants
-next to components). Change a vendored file only when the app cannot do without it; prefer composing it.
+next to components). Change a vendored file only when the app cannot do without it; prefer composing it. A local
+change is lost when the CLI overwrites the file, so it is listed here: `ui/sonner.tsx` merges the `toastOptions` the app
+passes (the close button's label) into its own.
 Components built on Base UI use `render` props instead of Radix `asChild`, and Base UI parts have their
 own names (for example `Collapsible.Panel`): read the generated file before using a component.
 
