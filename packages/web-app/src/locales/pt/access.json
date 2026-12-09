@@ -33,8 +33,6 @@
   },
   "agentAuth": {
     "loggedIn": "{{name}} está conectado",
-    "notLoggedIn": "{{name}} não está conectado",
-    "authenticate": "Autenticar",
     "starting": "Iniciando o login do {{name}}…",
     "logIn": "Faça login no {{name}}",
     "checkingCode": "Verificando o código…",

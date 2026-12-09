@@ -35,6 +35,7 @@ import { UsageIndicator } from './usage/usage-indicator.js';
 
 export function AppLayout() {
   const { hasToken } = useConnection();
+  const { t } = useTranslation();
 
   if (!hasToken) {
     return <MissingTokenPage />;
@@ -49,7 +50,7 @@ export function AppLayout() {
               <AmbientGlow />
               <AppShell />
               <FirstRun />
-              <Toaster position="bottom-right" />
+              <Toaster position="bottom-right" toastOptions={{ closeButtonAriaLabel: t('actions.close') }} />
             </RemoteLinkProvider>
           </SettingsViewsProvider>
         </AgentAuthProvider>

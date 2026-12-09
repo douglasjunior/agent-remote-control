@@ -14,7 +14,14 @@ export type AgentLoginState =
     readonly code?: string;
   }
   | { readonly kind: 'verifying'; readonly url?: string; readonly code?: string }
-  | { readonly kind: 'failed'; readonly reason: string; readonly code?: string; readonly params?: MessageParams };
+  | {
+    readonly kind: 'failed';
+    readonly reason: string;
+    readonly code?: string;
+    readonly params?: MessageParams;
+    /** The user has seen why: its toast was closed, or the login was on screen. */
+    readonly seen?: boolean;
+  };
 
 export const IDLE: AgentLoginState = { kind: 'idle' };
 

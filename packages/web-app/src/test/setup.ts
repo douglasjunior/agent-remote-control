@@ -31,3 +31,6 @@ rs.stubGlobal('matchMedia', () => ({
 
 Element.prototype.scrollTo = rs.fn() as unknown as typeof Element.prototype.scrollTo;
 Element.prototype.scrollBy = rs.fn() as unknown as typeof Element.prototype.scrollBy;
+// Sonner captures the pointer to let a toast that can be closed be swiped away.
+Element.prototype.setPointerCapture = () => undefined;
+Element.prototype.releasePointerCapture = () => undefined;

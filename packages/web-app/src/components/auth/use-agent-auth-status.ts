@@ -16,6 +16,8 @@ export type AgentAuthView = {
   readonly login: (agentId: string) => void;
   readonly submitCode: (agentId: string, text: string) => void;
   readonly cancel: (agentId: string) => void;
+  /** Marks a failed login as seen by the user; the state keeps the failure. */
+  readonly markFailureSeen: (agentId: string) => void;
 };
 
 function nextLoginState(previous: AgentLoginState, event: AgentLoginEvent): AgentLoginState {
@@ -108,5 +110,12 @@ export function useAgentAuthStatus(onCompleted?: (agentId: string) => void): Age
     connection.send({ type: 'auth.cancel', agentId });
   }, [connection]);
 
-  return { agents, loginStates, login, submitCode, cancel };
+  const markFailureSeen = useCallback((agentId: string) => {
+    setLoginStates((states) => {
+      const current = states[agentId];
+      return current?.kind === 'failed' && !current.seen ? { ...states, [agentId]: { ...current, seen: true } } : states;
+    });
+  }, []);
+
+  return { agents, loginStates, login, submitCode, cancel, markFailureSeen };
 }

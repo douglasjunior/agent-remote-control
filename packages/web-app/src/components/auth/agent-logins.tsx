@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { serverText } from '../../i18n/server-message.js';
@@ -11,11 +12,21 @@ import { IDLE } from './agent-login-state.js';
 
 /**
  * The sign-in of one installed agent CLI: its login state, the button that logs it in and the card of a login in
- * progress. An agent with no CLI login shows nothing.
+ * progress. An agent with no CLI login shows nothing. While it is on screen it shows that agent's login, so the provider
+ * shows no toast of it, and a failure it shows counts as seen.
  */
 export function AgentLogins({ agentId }: { readonly agentId: string }) {
   const { t } = useTranslation('access');
-  const { agents, loginStates, login, submitCode, cancel } = useAgentAuth();
+  const { agents, loginStates, login, submitCode, cancel, markFailureSeen, showLoginOf } = useAgentAuth();
+  const shownState = loginStates[agentId] ?? IDLE;
+  const unseenFailure = shownState.kind === 'failed' && !shownState.seen;
+
+  useEffect(() => showLoginOf(agentId), [showLoginOf, agentId]);
+  useEffect(() => {
+    if (unseenFailure) {
+      markFailureSeen(agentId);
+    }
+  }, [unseenFailure, markFailureSeen, agentId]);
 
   if (agents === null) {
     return <p className="text-xs text-muted-foreground">{t('agentLogins.checking')}</p>;
