@@ -11,7 +11,7 @@ import {
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
 import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control/protocol/ui-language';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, statSync } from 'node:fs';
@@ -55,6 +55,7 @@ import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
 import { rendererContentSecurityPolicy } from './windows/content-security-policy.js';
 import { IAppWindow, mainWindowOptions, MainWindow } from './windows/main-window.js';
+import { MicrophoneAccess } from './windows/microphone-access.js';
 import { originOf } from './windows/origin.js';
 import { PermissionPolicy } from './windows/permission-policy.js';
 
@@ -317,13 +318,16 @@ function start() {
       headers.set('Content-Security-Policy', rendererContentSecurityPolicy(false, ports.current));
       return new Response(answer.body, { status: answer.status, headers });
     });
-    const permissions = new PermissionPolicy(rendererOrigins);
+    const permissions = new PermissionPolicy(rendererOrigins, new MicrophoneAccess(platform, {
+      status: () => systemPreferences.getMediaAccessStatus('microphone'),
+      ask: () => systemPreferences.askForMediaAccess('microphone'),
+    }));
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-      callback(permissions.allows({
+      void permissions.decide({
         permission,
         requestingUrl: details.requestingUrl,
         mediaTypes: (details as { mediaTypes?: string[] }).mediaTypes,
-      }));
+      }).then(callback);
     });
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
       return permissions.allowsCheck({ permission, requestingUrl: requestingOrigin, mediaType: (details as { mediaType?: string }).mediaType });

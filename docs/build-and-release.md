@@ -117,7 +117,9 @@ secrets to its "Package" step only. On a published release with `CSC_LINK` set, 
 calls damaged. `speech-tools.yml` signs and notarizes `whisper-cli` and `ffmpeg` with the same five secrets.
 
 The app is signed with the hardened runtime and `packaging/entitlements.mac.plist` (JIT, unsigned executable memory
-and no library validation, which the bundled Node.js and the server's native modules need), then notarized and stapled.
+and no library validation, which the bundled Node.js and the server's native modules need, and audio input, without
+which macOS gives the app a silent microphone and never asks), then notarized and stapled. The text of the microphone
+question is `NSMicrophoneUsageDescription`, translated in `packaging/mac-locales`.
 The `dmg` itself is not signed: Gatekeeper checks the app inside it.
 
 #### Getting the credentials

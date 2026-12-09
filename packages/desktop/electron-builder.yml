@@ -40,13 +40,18 @@ electronLanguages:
   - pt-BR
   - es
 mac:
-  # The languages macOS offers the app, which the system's own dialogs and menus follow.
+  # The languages macOS offers the app, which the system's own dialogs and menus follow. The microphone question shows
+  # NSMicrophoneUsageDescription (English), translated by the InfoPlist.strings of packaging/mac-locales.
   extendInfo:
     CFBundleDevelopmentRegion: en
     CFBundleLocalizations:
       - en
       - pt_BR
       - es
+    NSMicrophoneUsageDescription: ARC records your voice messages with the microphone and turns them into text on this computer.
+  extraResources:
+    - from: packaging/mac-locales
+      to: .
   category: public.app-category.developer-tools
   icon: build/icon-mac.png
   target:
@@ -54,7 +59,8 @@ mac:
     - zip
   hardenedRuntime: true
   # The bundled node runs under the hardened runtime: V8 needs JIT and unsigned executable memory, and the server loads
-  # native modules (.node files) that library validation would refuse.
+  # native modules (.node files) that library validation would refuse. audio-input lets the app and Electron's helpers,
+  # where the capture runs, use the microphone: without it macOS hands the app silence instead of asking.
   entitlements: packaging/entitlements.mac.plist
   entitlementsInherit: packaging/entitlements.mac.plist
   notarize: true

@@ -1,3 +1,4 @@
+import type { MicrophoneAccess } from './microphone-access.js';
 import { originOf } from './origin.js';
 
 
@@ -22,7 +23,15 @@ export type PermissionCheck = {
  * renderer's origin. Every other permission, and any other page or frame such as the preview, is denied.
  */
 export class PermissionPolicy {
-  constructor(private readonly origins: readonly string[]) {}
+  constructor(private readonly origins: readonly string[], private readonly microphone: Pick<MicrophoneAccess, 'allow'>) {}
+
+  /** A request the page makes: the microphone also needs the system's permission. Never rejects. */
+  async decide(request: PermissionRequest): Promise<boolean> {
+    if (!this.allows(request)) {
+      return false;
+    }
+    return request.permission !== 'media' || this.microphone.allow().catch(() => false);
+  }
 
   allows({ permission, requestingUrl, mediaTypes }: PermissionRequest): boolean {
     const origin = originOf(requestingUrl);
