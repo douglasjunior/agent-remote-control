@@ -290,6 +290,7 @@ describe('AgentAuthProvider', () => {
     emitStatus(connection, ['claude', 'unauthenticated']);
     emitLogin(connection, 'claude', { kind: 'failed', reason: 'Invalid code.' });
     await screen.findByText('Claude Code login failed');
+    const firstToast = toast.getToasts()[0]!.id;
 
     await user.click(screen.getByRole('link', { name: 'Settings, agent login needed' }));
     await user.click(await screen.findByRole('link', { name: /^Agents/ }));
@@ -303,6 +304,8 @@ describe('AgentAuthProvider', () => {
 
     emitLogin(connection, 'claude', { kind: 'failed', reason: 'The login timed out.' });
     expect(await screen.findByText('The login timed out.')).toBeInTheDocument();
+    // Sonner removes a dismissed toast by its id once it has faded out, so a later toast of the agent takes a new one.
+    expect(toast.getToasts().map(shown => shown.id)).not.toContain(firstToast);
   });
 
   it('should thank no one in a toast for a login the Agents section shows', async () => {

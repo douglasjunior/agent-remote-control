@@ -15,8 +15,6 @@ import { type AgentAuthView, useAgentAuthStatus } from './use-agent-auth-status.
 
 const SUCCESS_TOAST_MS = 5_000;
 
-const toastId = (agentId: string) => `auth-${agentId}`;
-const loggedInToastId = (agentId: string) => `auth-${agentId}-logged-in`;
 
 export type AgentAuth = AgentAuthView & {
   /** Some agent is not logged in. */
@@ -68,6 +66,14 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
   const navigate = useNavigate();
   const names = useRef(new Map<string, string>());
   const shown = useRef(new Set<string>());
+  /**
+   * The id of the toast each agent shows. An id names one toast until it is dismissed: sonner removes a dismissed toast
+   * by its id once it has faded out, which would take a new toast of the same id with it, so the next toast of that
+   * agent takes a new id.
+   */
+  const toastIds = useRef(new Map<string, string>());
+  const toastCount = useRef(0);
+  const newToastId = (agentId: string, kind: 'login' | 'logged-in') => `auth-${agentId}-${kind}-${++toastCount.current}`;
   const openLogins = useRef<(() => void) | undefined>(undefined);
   /** How many components show the login of each agent. */
   const [loginsOnScreen, setLoginsOnScreen] = useState<Readonly<Record<string, number>>>({});
@@ -77,7 +83,7 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
       return;
     }
     toast.success(i18n.t('agentAuth.loggedIn', { ns: 'access', name: names.current.get(agentId) ?? agentId }), {
-      id: loggedInToastId(agentId),
+      id: newToastId(agentId, 'logged-in'),
       duration: SUCCESS_TOAST_MS,
     });
   });
@@ -113,9 +119,11 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
         continue;
       }
       wanted.add(agent.agentId);
+      const id = toastIds.current.get(agent.agentId) ?? newToastId(agent.agentId, 'login');
+      toastIds.current.set(agent.agentId, id);
       // Sonner updates the toast of an id in place, keeping what an update leaves out, so each state sets every option.
       const base = {
-        id: toastId(agent.agentId),
+        id,
         duration: Infinity,
         dismissible: false,
         closeButton: false,
@@ -168,7 +176,12 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
             dismissible: true,
             closeButton: true,
             // Sonner also calls it when the provider removes the toast: the login is then on screen or has moved on.
-            onDismiss: () => markFailureSeen(agent.agentId),
+            onDismiss: () => {
+              if (toastIds.current.get(agent.agentId) === id) {
+                toastIds.current.delete(agent.agentId);
+              }
+              markFailureSeen(agent.agentId);
+            },
             description: serverText(state.reason, state),
             action: { label: t('actions.retry', { ns: 'common' }), onClick: keepToast(() => login(agent.agentId)) },
           });
@@ -176,8 +189,10 @@ export function AgentAuthProvider({ children }: { readonly children: ReactNode }
       }
     }
     for (const agentId of shown.current) {
-      if (!wanted.has(agentId)) {
-        toast.dismiss(toastId(agentId));
+      const id = toastIds.current.get(agentId);
+      if (!wanted.has(agentId) && id !== undefined) {
+        toastIds.current.delete(agentId);
+        toast.dismiss(id);
       }
     }
     shown.current = wanted;
