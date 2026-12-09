@@ -2,10 +2,6 @@ import { Logger } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
-import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
-import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
-import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
-import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-availability.use-case.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
@@ -19,6 +15,10 @@ import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
+import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
+import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../requirements/use-cases/install-requirement.use-case.js';
 import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { SpeechCatalogService } from '../../speech-to-text/services/speech-catalog.service.js';
 import { speechDevicesOf } from '../../speech-to-text/testing/speech-device.fixture.js';

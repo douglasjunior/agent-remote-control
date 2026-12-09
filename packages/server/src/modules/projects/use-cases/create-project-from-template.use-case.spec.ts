@@ -1,4 +1,4 @@
-import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';

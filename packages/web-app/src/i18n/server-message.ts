@@ -7,6 +7,7 @@ import { ARTIFACT_TEXTS } from './server-messages/artifact.js';
 import { CHANNEL_TEXTS } from './server-messages/channel.js';
 import { PREVIEW_TEXTS } from './server-messages/preview.js';
 import { PROJECT_TEXTS } from './server-messages/project.js';
+import { REQUIREMENT_TEXTS } from './server-messages/requirement.js';
 import { SETTINGS_TEXTS } from './server-messages/settings.js';
 import { SPEECH_TEXTS } from './server-messages/speech.js';
 import { SQUAD_TEXTS } from './server-messages/squad.js';
@@ -15,6 +16,7 @@ import { fieldsWord, fieldWord, statusWord, typesWord, typeWord } from './server
 
 const TEXTS: Readonly<Record<MessageCode, (params: MessageParams) => string>> = {
   ...AGENT_TEXTS,
+  ...REQUIREMENT_TEXTS,
   ...ARTIFACT_TEXTS,
   ...CHANNEL_TEXTS,
   ...PREVIEW_TEXTS,

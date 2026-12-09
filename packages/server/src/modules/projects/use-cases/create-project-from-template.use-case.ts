@@ -2,7 +2,7 @@ import type { ProjectTemplateId } from '@agent-remote-control/protocol/project';
 import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
-import { IGitAvailabilityPort } from '../../agent/ports/git-availability.port.js';
+import { IGitAvailabilityPort } from '../../requirements/ports/git-availability.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
 import { IProjectRepositoryPort } from '../ports/project-repository.port.js';

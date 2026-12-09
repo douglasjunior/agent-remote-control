@@ -241,30 +241,6 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 Docker installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`, and the image links no binary from the
 dependencies.
 
-- `RequirementCatalogService` holds what this system offers for a missing requirement, from the tables of
-  `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
-  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments), `gitProbe()` (`GIT_PROBES`:
-  on macOS `xcode-select -p` must also succeed, since `/usr/bin/git` is a stub until the Command Line Tools are
-  there), `gitHint()` (`GIT_HINTS` by
-  platform), `nodeMissingHint()`, `nodeNotRunningHint()`, `nodeOutdatedHint(version)` (the version manager of `NODE_VERSION_MANAGERS` by
-  platform: nvm-windows on Windows, nvm elsewhere) and `pnpmHint()`. Both use cases read it, so a platform is added in
-  one table.
-- `IGitAvailabilityPort` (`PathGitAvailabilityAdapter`, exported for the projects module) says whether a `git` runs:
-  on the `PATH` (`IFileSystemPort.isInPath`) and, where `gitProbe()` names a command, that command succeeding.
-- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports the tools of the machine that the projects
-  run, all from the user's `PATH` (`IFileSystemPort.isInPath`); ARC runs without them, and each check carries a coded
-  hint: `git`, from `IGitAvailabilityPort` (`requirement.gitWithXcode`, `requirement.gitForWindows`, `requirement.gitWithPackageManager`); Node.js,
-  whose `node --version` (through `IProcessRunnerPort`, 10 s) must be `NODE_MINIMUM_MAJOR` (24) or newer and is
-  reported as `version` (`requirement.nodeDownload` when it is missing, `requirement.nodeNotRunning` when it is on the `PATH` but
-  does not run or prints no version, `requirement.nodeOutdated`
-  when it is older); and `pnpm` (`requirement.pnpmInstall`). It offers the installers of the platform while `git` is
-  missing.
-  `InstallRequirementUseCase.execute(name, { onServerMachine })` runs the command of the installer of that name
-  through `IProcessRunnerPort` (`xcode-select --install` on macOS) and refuses with `requirement.unavailable` a name
-  the platform has no installer for. An installer opens its window on the server's machine, so for a requester not on
-  it (`RequirementRequester.onServerMachine` false) the check offers no installer and the install refuses with
-  `requirement.notOnThisMachine`. The web channel serves both as `requirements.*`.
-
 ## Prescriptive Rules
 
 - **Do not instantiate adapters directly in use cases**: obtain instances via `@Inject(IAgentPortFactory)` and `create(agentId)`.

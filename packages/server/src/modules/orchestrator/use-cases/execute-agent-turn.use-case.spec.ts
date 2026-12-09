@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { createHash } from 'node:crypto';
 
 import { type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
-import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -13,6 +12,7 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';

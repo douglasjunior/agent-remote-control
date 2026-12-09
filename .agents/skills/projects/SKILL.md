@@ -36,7 +36,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
 
 1. The folder name is `projectSlug(name)` (lower case, accents removed, anything else a single dash); a name with no
    letter or number, or a folder that `listProjectFolders` already shows, is refused.
-   A machine without a `git` that runs (`IGitAvailabilityPort` of the agent module, the same check as the requirements
+   A machine without a `git` that runs (`IGitAvailabilityPort` of the requirements module, the same check as the requirements
    of Settings › General) is refused with `project.gitMissing` before anything is copied.
 2. The template is copied (`IProjectTemplatesPort`). A copy that fails leaves the folder alone, since it may be the
    user's.

@@ -1,9 +1,9 @@
 import type { RequirementInstallName } from '@agent-remote-control/protocol/requirements';
 import { Injectable } from '@nestjs/common';
 
-import type { RequirementRequester } from '../../agent/models/requirement-requester.model.js';
-import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
-import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
+import type { RequirementRequester } from '../../requirements/models/requirement-requester.model.js';
+import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../requirements/use-cases/install-requirement.use-case.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 import { isOnServerMachine } from '../utils/server-machine.util.js';
 

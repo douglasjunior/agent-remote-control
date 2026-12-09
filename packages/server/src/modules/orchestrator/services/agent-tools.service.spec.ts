@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
@@ -8,6 +7,7 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';

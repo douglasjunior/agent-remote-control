@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
-import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -15,6 +14,7 @@ import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-cas
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';

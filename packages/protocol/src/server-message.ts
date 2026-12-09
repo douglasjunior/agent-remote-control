@@ -4,6 +4,7 @@ import { ARTIFACT_MESSAGES } from './messages/artifact-messages.js';
 import { CHANNEL_MESSAGES } from './messages/channel-messages.js';
 import { PREVIEW_MESSAGES } from './messages/preview-messages.js';
 import { PROJECT_MESSAGES } from './messages/project-messages.js';
+import { REQUIREMENT_MESSAGES } from './messages/requirement-messages.js';
 import { SETTINGS_MESSAGES } from './messages/settings-messages.js';
 import { SPEECH_MESSAGES } from './messages/speech-messages.js';
 import { SQUAD_MESSAGES } from './messages/squad-messages.js';
@@ -19,6 +20,7 @@ export const SERVER_MESSAGES = {
   ...CHANNEL_MESSAGES,
   ...PREVIEW_MESSAGES,
   ...PROJECT_MESSAGES,
+  ...REQUIREMENT_MESSAGES,
   ...SETTINGS_MESSAGES,
   ...SPEECH_MESSAGES,
   ...SQUAD_MESSAGES,
