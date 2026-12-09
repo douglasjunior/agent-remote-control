@@ -66,10 +66,9 @@ by the user or discovered in the project and are not always pnpm); `timeout` and
 - `runInteractive(command, args)` inherits the terminal and resolves with the exit code (`0` for `null`, `1` on error).
 
 Sites: `ManagedProcessRunnerAdapter` (`run` and `runInteractive` start their process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and
-the `/shell` command all get it), `ShellPreviewProcessAdapter` (dev server, `stop` calls `terminate`),
+the `/shell` command, the requirement probes and `git init` of a new project all get it), `ShellPreviewProcessAdapter` (dev server, `stop` calls `terminate`),
 `ShellProjectSetupAdapter` (set-up command) and `NodeWorkspaceCommandAdapter` (git and shell commands of the workspace;
-its timeout and output limit call `terminate`, so a command that outlives them ends with its tree) and
-`GitProjectRepositoryAdapter` (`git init` and the first commit).
+its timeout and output limit call `terminate`, so a command that outlives them ends with its tree).
 
 ## The server owns its children
 

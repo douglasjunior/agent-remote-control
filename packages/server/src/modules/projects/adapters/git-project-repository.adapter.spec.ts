@@ -1,50 +1,20 @@
-import type { ChildProcess } from 'node:child_process';
-
-import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
-import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawner.js';
+import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 
 import { GitProjectRepositoryAdapter } from './git-project-repository.adapter.js';
 
 
-type Answer = { readonly code: number; readonly stdout?: string; readonly stderr?: string } | { readonly error: Error };
-
-/** The stub spawner whose git answers each command as `answer` says, once the adapter listens. */
-class ScriptedGitSpawner extends StubChildSpawner {
-  answer: (args: readonly string[]) => Answer = () => ({ code: 0 });
-
-  override spawn(command: string, args: readonly string[], options?: ChildSpawnOptions): ChildProcess {
-    const process = super.spawn(command, args, options);
-    const child = this.last;
-    const answer = this.answer(args);
-    void Promise.resolve().then(() => {
-      if ('error' in answer) {
-        child.emit('error', answer.error);
-        return;
-      }
-      if (answer.stdout) {
-        child.stdout.emit('data', Buffer.from(answer.stdout));
-      }
-      if (answer.stderr) {
-        child.stderr.emit('data', Buffer.from(answer.stderr));
-      }
-      child.emit('close', answer.code);
-    });
-    return process;
-  }
-}
-
 describe('GitProjectRepositoryAdapter', () => {
-  let spawner: ScriptedGitSpawner;
+  let runner: StubProcessRunner;
   let adapter: GitProjectRepositoryAdapter;
-  const commands = () => spawner.spawned.map(call => call.args);
+  const commands = () => runner.runs.map(run => run.args);
 
   beforeEach(() => {
-    spawner = new ScriptedGitSpawner();
-    adapter = new GitProjectRepositoryAdapter(spawner);
+    runner = new StubProcessRunner();
+    adapter = new GitProjectRepositoryAdapter(runner);
   });
 
   it('should start a repository on main and commit every file, with an identity of its own when git has none', async () => {
-    spawner.answer = args => (args[0] === 'config' && args[1] !== '--local' ? { code: 1 } : { code: 0 });
+    runner.runResult = async (_command, args) => ({ exitCode: args[0] === 'config' && args[1] !== '--local' ? 1 : 0, output: '' });
 
     await adapter.initialize('/workspaces/shop');
 
@@ -57,16 +27,17 @@ describe('GitProjectRepositoryAdapter', () => {
       ['add', '--all'],
       ['-c', 'commit.gpgsign=false', 'commit', '--message', 'chore: create the project from a template'],
     ]);
+    expect(runner.runs.every(run => run.command === 'git')).toBe(true);
   });
 
-  it('should run git in the folder, through the spawner, with its output piped', async () => {
+  it('should run git in the folder of the project', async () => {
     await adapter.initialize('/workspaces/shop');
 
-    expect(spawner.spawned[0]?.options).toEqual({ cwd: '/workspaces/shop', stdio: ['ignore', 'pipe', 'pipe'] });
+    expect(new Set(runner.runs.map(run => run.cwd))).toEqual(new Set(['/workspaces/shop']));
   });
 
   it('should keep the identity git already has', async () => {
-    spawner.answer = args => (args[0] === 'config' ? { code: 0, stdout: 'Ada\n' } : { code: 0 });
+    runner.runResult = async (_command, args) => ({ exitCode: 0, output: args[0] === 'config' ? 'Ada\n' : '' });
 
     await adapter.initialize('/workspaces/shop');
 
@@ -74,16 +45,10 @@ describe('GitProjectRepositoryAdapter', () => {
   });
 
   it('should fail with what git printed, or with its exit code when it printed nothing', async () => {
-    spawner.answer = args => (args[0] === 'add' ? { code: 128, stderr: 'fatal: nope\n' } : { code: 0 });
+    runner.runResult = async (_command, args) => (args[0] === 'add' ? { exitCode: 128, output: 'fatal: nope\n' } : { exitCode: 0, output: '' });
     await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git add failed: fatal: nope');
 
-    spawner.answer = () => ({ code: 1 });
+    runner.runResult = async () => ({ exitCode: 1, output: '' });
     await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git init failed: exit code 1');
-  });
-
-  it('should fail with the reason git could not start', async () => {
-    spawner.answer = () => ({ error: Object.assign(new Error('spawn git EACCES'), { code: 'EACCES' }) });
-
-    await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git init failed: spawn git EACCES');
   });
 });

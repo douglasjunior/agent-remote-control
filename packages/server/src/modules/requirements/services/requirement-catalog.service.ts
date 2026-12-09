@@ -2,18 +2,21 @@ import { Injectable } from '@nestjs/common';
 
 import {
   GIT_HINT_DEFAULT,
-  GIT_PROBES,
+  GIT_STUBS,
   GIT_HINTS,
   NODE_MISSING_HINT,
   NODE_NOT_RUNNING_HINT,
   NODE_OUTDATED_HINT,
   NODE_VERSION_MANAGER_DEFAULT,
   NODE_VERSION_MANAGERS,
-  PNPM_MISSING_HINT,
+  PNPM_MISSING_HINT_DEFAULT,
+  PNPM_MISSING_HINTS,
+  PNPM_NOT_RUNNING_HINT,
+  PNPM_OUTDATED_HINT,
   REQUIREMENT_INSTALLERS,
+  type GitStub,
   type RequirementHint,
   type RequirementInstaller,
-  type RequirementProbe,
 } from '../constants/requirements.constant.js';
 
 
@@ -28,9 +31,9 @@ export class RequirementCatalogService {
     return REQUIREMENT_INSTALLERS[this.platform()] ?? [];
   }
 
-  /** What must also run for the `git` on the `PATH` to count, on the platforms that need it. */
-  gitProbe(): RequirementProbe | undefined {
-    return GIT_PROBES[this.platform()];
+  /** The stub `git` of this platform, if it has one. */
+  gitStub(): GitStub | undefined {
+    return GIT_STUBS[this.platform()];
   }
 
   gitHint(): RequirementHint {
@@ -49,7 +52,15 @@ export class RequirementCatalogService {
     return NODE_OUTDATED_HINT(version, NODE_VERSION_MANAGERS[this.platform()] ?? NODE_VERSION_MANAGER_DEFAULT);
   }
 
-  pnpmHint(): RequirementHint {
-    return PNPM_MISSING_HINT();
+  pnpmMissingHint(): RequirementHint {
+    return (PNPM_MISSING_HINTS[this.platform()] ?? PNPM_MISSING_HINT_DEFAULT)();
+  }
+
+  pnpmNotRunningHint(): RequirementHint {
+    return PNPM_NOT_RUNNING_HINT();
+  }
+
+  pnpmOutdatedHint(version: string): RequirementHint {
+    return PNPM_OUTDATED_HINT(version);
   }
 }

@@ -104,7 +104,7 @@ ARC runs the agent CLIs already on your computer and installs none of them. On f
 | Google Antigravity | [antigravity.google](https://antigravity.google/) |
 | OpenCode | [opencode.ai](https://opencode.ai/docs/) (works with its free and local models without a login) |
 
-The projects ARC creates need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) 24 or newer and [pnpm](https://pnpm.io/installation) on your computer. The first launch checks for them (Settings › General checks again) and says how to install what is missing; on macOS it can open the Xcode Command Line Tools installer for Git. ARC itself runs without them.
+The projects ARC creates need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) 24 or newer and [pnpm](https://pnpm.io/installation) 10 or newer on your computer. The first launch checks for them (Settings › General checks again) and says how to install what is missing; on macOS it can open the Xcode Command Line Tools installer for Git. ARC itself runs without them.
 
 ## 🚀 First run
 

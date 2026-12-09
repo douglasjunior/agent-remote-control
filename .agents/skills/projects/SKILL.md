@@ -42,7 +42,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
    user's.
 3. `IProjectRepositoryPort` (`GitProjectRepositoryAdapter`) runs `git init --initial-branch=main`, gives the repository a
    local identity (`Agent Remote Control`, an `.invalid` address) only for the `user.name` or `user.email` git does not
-   already have, and commits everything once with `commit.gpgsign` off, starting git through `IChildSpawnerPort`. The
+   already have, and commits everything once with `commit.gpgsign` off, running git through `IProcessRunnerPort`. The
    commit or the settings write failing removes the folder.
 4. The project settings are saved with the template's commands (`workingDir: null`).
 5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.

@@ -84,7 +84,6 @@ app.setAppUserModelId(APP_USER_MODEL_ID);
 
 const platform = process.platform;
 const userData = app.getPath('userData');
-removeRetiredFiles(userData, path => rmSync(path, { recursive: true, force: true }));
 const dataDir = join(userData, 'data');
 const logsDir = join(dataDir, 'logs');
 const layout = resolveAppLayout({
@@ -132,6 +131,8 @@ if (claimSingleInstance({
 }
 
 function start() {
+  // Only the instance that holds the lock touches the user data folder.
+  removeRetiredFiles(userData, path => rmSync(path, { recursive: true, force: true }));
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
   const ports = new PortPicker(probePort, preferences);

@@ -14,6 +14,9 @@ export const REQUIREMENT_TEXTS: Readonly<Record<keyof typeof REQUIREMENT_MESSAGE
   'requirement.nodeNotRunning': params => i18n.t('requirement.nodeNotRunning', { ...params, ns: 'messages' }),
   'requirement.nodeOutdated': params => i18n.t('requirement.nodeOutdated', { ...params, ns: 'messages' }),
   'requirement.pnpmInstall': params => i18n.t('requirement.pnpmInstall', { ...params, ns: 'messages' }),
+  'requirement.pnpmStandalone': params => i18n.t('requirement.pnpmStandalone', { ...params, ns: 'messages' }),
+  'requirement.pnpmNotRunning': params => i18n.t('requirement.pnpmNotRunning', { ...params, ns: 'messages' }),
+  'requirement.pnpmOutdated': params => i18n.t('requirement.pnpmOutdated', { ...params, ns: 'messages' }),
   'requirement.installerStopped': params => i18n.t('requirement.installerStopped', { ...params, ns: 'messages' }),
   'requirement.notOnThisMachine': params => i18n.t('requirement.notOnThisMachine', { ...params, ns: 'messages' }),
 };

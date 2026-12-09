@@ -49,6 +49,12 @@ describe('DirectChangeService', () => {
   it('should validate git state on preflight and begin', async () => {
     const { service, projectGit } = setup();
 
+    projectGit.state = { kind: 'git_missing' };
+    expect(await service.preflight('c1', 'T-1', 'shop')).toEqual({
+      ok: false,
+      reason: 'Git is not installed on the computer that runs ARC, so T-1 cannot run as a direct change. Settings › General says how to install it.',
+    });
+
     projectGit.state = { kind: 'not_a_repo' };
     expect(await service.preflight('c1', 'T-1', 'shop')).toEqual({
       ok: false,

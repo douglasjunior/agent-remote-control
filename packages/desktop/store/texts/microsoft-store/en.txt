@@ -2,7 +2,7 @@
 # Language: English (en), the neutral English listing that covers every country
 # Paste each block exactly as it is, without the "====" header line and without the lines starting with "#".
 
-==== Description (limit: 10000 characters | used: 3184) ====
+==== Description (limit: 10000 characters | used: 3196) ====
 ARC (Agent Remote Control) is a desktop app that puts the AI coding agents you already use behind one friendly interface, and wraps them in a team of specialized agents. Describe what you want, and the team scopes it, plans it, writes the code, reviews it and opens the pull request, on your computer, with your repositories and your logins.
 
 ARC does not replace your agent. It runs the agent command-line tools installed on your PC (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity and OpenCode) and gives them a team structure and a board to work from.
@@ -35,7 +35,7 @@ IMPORTANT: the agents run with full autonomy on your computer, with the same per
 
 REQUIREMENTS
 • At least one supported agent command-line tool installed on your PC, under your own account or API key. ARC lists the ones it finds on first launch and links to the install page of the missing ones; you can sign in from ARC itself. OpenCode works with its free and local models without a login.
-• Git, Node.js 24 or newer and pnpm, for the projects ARC creates. The first launch checks them and says how to install what is missing.
+• Git, Node.js 24 or newer and pnpm 10 or newer, for the projects ARC creates. The first launch checks them and says how to install what is missing.
 
 Third-party product names are trademarks of their respective owners and are mentioned only to indicate compatibility.
 

@@ -8,6 +8,7 @@ import { ChildSpawnerService } from '../../child-processes/services/child-spawne
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 
@@ -46,18 +47,28 @@ const registry = new StubChildProcessRegistry();
 describe('GitProjectAdapter', () => {
   let root: string;
   let adapter: GitProjectAdapter;
+  let gitAvailability: StubGitAvailability;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'arc-project-git-'));
+    gitAvailability = new StubGitAvailability();
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
       new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry),
       createNodeFileLock(),
+      gitAvailability,
     );
   });
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
+  });
+
+  it('should say git is missing, running nothing, when the machine has no git that runs', async () => {
+    gitAvailability.available = false;
+    mkdirSync(join(root, 'app', '.git'), { recursive: true });
+
+    expect(await adapter.inspect('app')).toEqual({ kind: 'git_missing' });
   });
 
   it('should return not_a_repo when the project folder is not a git repository', async () => {
@@ -243,7 +254,7 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, createNodeFileLock());
+    const stubAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, createNodeFileLock(), gitAvailability);
     mkdirSync(join(root, 'app', '.git'), { recursive: true });
     expect(await stubAdapter.inspect('app')).toMatchObject({ kind: 'ready', defaultBranch: null });
     expect(await stubAdapter.revertCommits('app', ['abc'])).toMatchObject({ ok: false, error: 'git revert failed' });
@@ -263,7 +274,7 @@ describe('GitProjectAdapter', () => {
         return { exitCode: 0, output: '' };
       },
     };
-    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, createNodeFileLock());
+    const listFailAdapter = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), listFailCommands, createNodeFileLock(), gitAvailability);
     await expect(listFailAdapter.stashDrop('app', 'abc1234')).rejects.toThrow('git stash list failed: list failed');
   });
 });

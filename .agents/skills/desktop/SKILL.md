@@ -181,7 +181,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
   `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
   `app.setAppUserModelId('work.douglasjunior.arc')`.
-- At startup `removeRetiredFiles` deletes what earlier versions kept in the user data folder and nothing reads (the
+- Once the single-instance lock is held, `removeRetiredFiles` deletes what earlier versions kept in the user data folder and nothing reads (the
   `corepack` cache of a bundled pnpm).
 - `main.ts` sets `userData` before anything reads it: `<appData>/Agent Remote Control` packaged, `<appData>/Agent Remote Control Dev` from source (never `ARC`: on the case-insensitive file systems of macOS and Windows that is the Arc browser's folder)
   (`userDataFolder`).

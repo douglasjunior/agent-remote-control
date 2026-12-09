@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
@@ -68,7 +70,7 @@ describe('CheckRequirementsUseCase', () => {
       fileSystem.addBinary('node');
 
       expect((await useCase.execute({ onServerMachine: true })).node).toEqual({ ok: true, version: '24.23.0' });
-      expect(runner.runs).toEqual([{ command: 'node', args: ['--version'], signal: expect.any(AbortSignal) }]);
+      expect(runner.runs).toContainEqual({ command: 'node', args: ['--version'], cwd: tmpdir(), signal: expect.any(AbortSignal) });
     });
 
     it('should say where to download Node.js when it is not on the PATH, without running anything', async () => {
@@ -83,7 +85,6 @@ describe('CheckRequirementsUseCase', () => {
     it.each([
       ['exits with an error', async () => ({ exitCode: 1, output: 'Access is denied.' })],
       ['prints no version', async () => ({ exitCode: 0, output: 'node' })],
-      ['cannot start', async () => Promise.reject(new Error('spawn node ENOENT'))],
     ])('should say to reinstall a Node.js on the PATH that %s', async (_case, result) => {
       fileSystem.addBinary('node');
       runner.runResult = result;
@@ -113,16 +114,40 @@ describe('CheckRequirementsUseCase', () => {
   });
 
   describe('pnpm', () => {
-    it('should report pnpm as ok when it is on the PATH, and say how to install it otherwise', async () => {
-      expect((await useCase.execute({ onServerMachine: true })).pnpm).toMatchObject({
+    it('should accept pnpm 10 and newer, asked in a folder of no project so no packageManager answers', async () => {
+      fileSystem.addBinary('pnpm');
+      runner.runResult = async command => ({ exitCode: 0, output: command === 'pnpm' ? '10.4.1\n' : 'v24.23.0' });
+
+      expect((await useCase.execute({ onServerMachine: true })).pnpm).toEqual({ ok: true, version: '10.4.1' });
+      expect(runner.runs).toContainEqual({ command: 'pnpm', args: ['--version'], cwd: tmpdir(), signal: expect.any(AbortSignal) });
+    });
+
+    it.each([
+      ['win32', 'requirement.pnpmInstall'],
+      ['darwin', 'requirement.pnpmStandalone'],
+      ['linux', 'requirement.pnpmStandalone'],
+    ] as const)('should say how to install pnpm on %s, where npm needs no administrator or does', async (platform, code) => {
+      expect((await useCaseOn(platform).execute({ onServerMachine: true })).pnpm).toMatchObject({
         ok: false,
-        code: 'requirement.pnpmInstall',
+        code,
         params: { url: 'https://pnpm.io/installation' },
       });
+    });
 
+    it('should tell an old pnpm to update itself, and one that does not run to be reinstalled', async () => {
       fileSystem.addBinary('pnpm');
+      runner.runResult = async command => ({ exitCode: 0, output: command === 'pnpm' ? '9.15.9' : 'v24.23.0' });
 
-      expect((await useCase.execute({ onServerMachine: true })).pnpm).toEqual({ ok: true });
+      expect((await useCase.execute({ onServerMachine: true })).pnpm).toMatchObject({
+        ok: false,
+        version: '9.15.9',
+        code: 'requirement.pnpmOutdated',
+        params: { version: '9.15.9', minimum: 10 },
+      });
+
+      runner.runResult = async command => ({ exitCode: command === 'pnpm' ? 1 : 0, output: 'v24.23.0' });
+
+      expect((await useCase.execute({ onServerMachine: true })).pnpm).toMatchObject({ ok: false, code: 'requirement.pnpmNotRunning' });
     });
   });
 });

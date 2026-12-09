@@ -35,7 +35,7 @@ IMPORTANTE: los agentes se ejecutan con autonomía total en tu ordenador, con lo
 
 REQUISITOS
 • Al menos una herramienta de línea de comandos de agente compatible instalada en tu PC, con tu propia cuenta o clave de API. ARC muestra las que encuentra en el primer inicio y enlaza a la página de instalación de las que faltan; puedes iniciar sesión desde el propio ARC. OpenCode funciona con sus modelos gratuitos y locales sin iniciar sesión.
-• Git, Node.js 24 o más reciente y pnpm, para los proyectos que crea ARC. El primer inicio los comprueba y explica cómo instalar lo que falta.
+• Git, Node.js 24 o más reciente y pnpm 10 o más reciente, para los proyectos que crea ARC. El primer inicio los comprueba y explica cómo instalar lo que falta.
 
 Los nombres de productos de terceros son marcas comerciales de sus respectivos propietarios y se mencionan solo para indicar compatibilidad.
 
