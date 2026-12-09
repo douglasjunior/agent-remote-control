@@ -4,6 +4,8 @@ import type { AppHost } from '../host/app-host.js';
 import { createDesktopApp } from '../host/desktop-host.js';
 import { browserLanguageStore } from '../i18n/language.js';
 
+import { FakeMicrophone } from './fake-microphone.js';
+
 
 /** The host of a page a server serves on its own machine, with what a spec changes. */
 export function browserHost(overrides: Partial<AppHost> = {}): AppHost {
@@ -17,6 +19,7 @@ export function browserHost(overrides: Partial<AppHost> = {}): AppHost {
     settingChange: () => undefined,
     updates: null,
     requests: null,
+    microphone: new FakeMicrophone(),
     ...overrides,
   };
 }

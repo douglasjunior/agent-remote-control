@@ -1,6 +1,8 @@
 import type {
   DesktopAddress,
   DesktopChangeableSetting,
+  DesktopMicrophone,
+  DesktopSystem,
   DesktopStartupAction,
   DesktopStartupState,
   DesktopUpdateState,
@@ -16,6 +18,10 @@ export type FakeDesktopApi = IArcDesktopApi & {
   readonly languages: string[];
   /** The settings the renderer asked the app to change. */
   readonly settingChanges: DesktopChangeableSetting[];
+  /** The system's permission for the microphone that `microphone()` answers. */
+  microphoneState: DesktopMicrophone['state'];
+  /** How many times the page opened the microphone settings. */
+  readonly microphoneSettingsOpened: number;
   changeStartup(state: DesktopStartupState): void;
   changeAddress(address: DesktopAddress | null): void;
   navigate(path: string): void;
@@ -24,7 +30,7 @@ export type FakeDesktopApi = IArcDesktopApi & {
 };
 
 /** A desktop bridge that keeps its state in memory and lets a spec push the events the main process would. */
-export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string } = {}): FakeDesktopApi {
+export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string; system?: DesktopSystem; opensSettings?: boolean } = {}): FakeDesktopApi {
   let address = initial.address === undefined ? { url: 'ws://127.0.0.1:4317', token: 'desktop-token' } : initial.address;
   let update: DesktopUpdateState = initial.update ?? { kind: 'none' };
   let startup: DesktopStartupState = initial.startup ?? { kind: 'ready' };
@@ -82,6 +88,16 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     changeUpdate: (next: DesktopUpdateState) => {
       update = next;
       updateListeners.forEach(listener => listener(next));
+    },
+    microphoneState: 'granted' as DesktopMicrophone['state'],
+    microphone: async (): Promise<DesktopMicrophone> => ({
+      state: api.microphoneState,
+      system: initial.system ?? 'macos',
+      opensSettings: initial.opensSettings ?? true,
+    }),
+    microphoneSettingsOpened: 0,
+    openMicrophoneSettings: () => {
+      api.microphoneSettingsOpened++;
     },
   };
   return api;

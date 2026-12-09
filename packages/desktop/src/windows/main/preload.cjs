@@ -55,5 +55,7 @@ if (init) {
       language = next;
       ipcRenderer.send('desktop:language', next);
     },
+    microphone: () => ipcRenderer.invoke('desktop:microphone'),
+    openMicrophoneSettings: () => ipcRenderer.send('desktop:microphone-settings'),
   });
 }

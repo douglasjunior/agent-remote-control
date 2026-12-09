@@ -1,10 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import type { AppHost, MicrophonePermission } from '../host/app-host.js';
 import { initializeI18n } from '../i18n/i18n.js';
 import { emitStatus } from '../test/auth-fixtures.js';
+import { fakeDesktopApi } from '../test/fake-desktop-api.js';
 import { audioInput, FakeMediaDevices } from '../test/fake-media-devices.js';
+import { FakeMicrophone } from '../test/fake-microphone.js';
 import { AT, openConversation, renderApp, roleProfiles, userEntry } from '../test/render-app.js';
+import { browserHost, desktopHost } from '../test/test-host.js';
 
 
 describe('ConversationView', () => {
@@ -607,8 +611,8 @@ describe('ConversationView', () => {
       let media: FakeMediaDevices;
 
       /** Opens a conversation on a host whose speech recognition is ready, so the microphone records. */
-      const openWithSpeech = () => {
-        const harness = openConversation();
+      const openWithSpeech = (host?: AppHost) => {
+        const harness = openConversation({ host });
         act(() => harness.connection.emitEvent({
           type: 'speech.status',
           setup: { state: 'ready' },
@@ -700,12 +704,97 @@ describe('ConversationView', () => {
 
       it('should show why the recording could not start', async () => {
         const user = userEvent.setup();
+        media.getUserMedia.mockRejectedValue(new DOMException('no', 'NotFoundError'));
+        openWithSpeech();
+
+        await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('The selected microphone is not available');
+      });
+
+      it('should say how to allow a microphone the browser blocks, without recording', async () => {
+        const user = userEvent.setup();
+        const microphone = new FakeMicrophone();
+        microphone.state = { state: 'blocked', place: 'browser' };
+        openWithSpeech(browserHost({ microphone }));
+
+        await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+        const dialog = await screen.findByRole('dialog', { name: 'The microphone is blocked' });
+        expect(within(dialog).getByText(/This browser does not let the page use the microphone/)).toBeInTheDocument();
+        expect(media.getUserMedia).not.toHaveBeenCalled();
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        for (const which of ['footer', 'corner'] as const) {
+          await user.click(screen.getByRole('button', { name: 'Record audio' }));
+          const [footer, corner] = within(await screen.findByRole('dialog')).getAllByRole('button', { name: 'Close' });
+          await user.click(which === 'footer' ? footer! : corner!);
+          await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        }
+      });
+
+      it('should say where macOS allows the app the microphone, and open those settings', async () => {
+        const user = userEvent.setup();
+        const api = fakeDesktopApi({ system: 'macos' });
+        api.microphoneState = 'denied';
+        openWithSpeech(desktopHost(api));
+
+        await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+        const dialog = await screen.findByRole('dialog', { name: 'The microphone is blocked' });
+        expect(within(dialog).getByText(/System Settings › Privacy & Security › Microphone, turn on ARC/)).toBeInTheDocument();
+        await user.click(within(dialog).getByRole('button', { name: 'Open settings' }));
+        expect(api.microphoneSettingsOpened).toBe(1);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(media.getUserMedia).not.toHaveBeenCalled();
+      });
+
+      it('should start one recording when the microphone is tapped again while its permission is read', async () => {
+        const pending: ((permission: MicrophonePermission) => void)[] = [];
+        const answer = (permission: MicrophonePermission) => pending.splice(0).forEach(resolve => resolve(permission));
+        const microphone = new FakeMicrophone();
+        microphone.permission = () => new Promise((resolve) => {
+          pending.push(resolve);
+        });
+        openWithSpeech(browserHost({ microphone }));
+        const button = screen.getByRole('button', { name: 'Record audio' });
+
+        fireEvent.click(button);
+        fireEvent.click(button);
+        await waitFor(() => expect(button).toBeDisabled());
+        act(() => answer({ state: 'ready', refusal: { state: 'blocked', place: 'browser' } }));
+
+        await screen.findByRole('status', { name: 'Recording' });
+        expect(media.getUserMedia).toHaveBeenCalledTimes(1);
+      });
+
+      it('should say where Windows allows desktop apps the microphone once the recording is refused', async () => {
+        const user = userEvent.setup();
+        const api = fakeDesktopApi({ system: 'windows' });
+        media.getUserMedia.mockImplementation(() => {
+          api.microphoneState = 'denied';
+          return Promise.reject(new DOMException('no', 'NotAllowedError'));
+        });
+        openWithSpeech(desktopHost(api));
+
+        await user.click(screen.getByRole('button', { name: 'Record audio' }));
+
+        const dialog = await screen.findByRole('dialog', { name: 'The microphone is blocked' });
+        expect(within(dialog).getByText(/let desktop apps access the microphone/)).toBeInTheDocument();
+      });
+
+      it('should say how to allow a microphone the browser refused when the recording starts', async () => {
+        const user = userEvent.setup();
         media.getUserMedia.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
         openWithSpeech();
 
         await user.click(screen.getByRole('button', { name: 'Record audio' }));
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('Microphone access was denied');
+        const dialog = await screen.findByRole('dialog', { name: 'The microphone is blocked' });
+        expect(within(dialog).getByText(/the icon next to the address; on an iPhone, Settings › Apps › Safari › Microphone/)).toBeInTheDocument();
+        expect(within(dialog).queryByRole('button', { name: 'Open settings' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Recording' })).not.toBeInTheDocument();
       });
     });
 

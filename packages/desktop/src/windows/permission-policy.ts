@@ -1,3 +1,5 @@
+import type { IMicrophonePermission } from '../microphone/microphone-permission.port.js';
+
 import { originOf } from './origin.js';
 
 
@@ -22,7 +24,31 @@ export type PermissionCheck = {
  * renderer's origin. Every other permission, and any other page or frame such as the preview, is denied.
  */
 export class PermissionPolicy {
-  constructor(private readonly origins: readonly string[]) {}
+  constructor(
+    private readonly origins: readonly string[],
+    private readonly microphone: Pick<IMicrophonePermission, 'allow'>,
+    /** Writes a line to the desktop log. */
+    private readonly log: (text: string) => void,
+  ) {}
+
+  /**
+   * A request the page makes: the microphone also needs the system's permission. Never rejects, since Electron waits for
+   * the answer: a failure to read or ask the system is logged and refuses the microphone.
+   */
+  async decide(request: PermissionRequest): Promise<boolean> {
+    if (!this.allows(request)) {
+      return false;
+    }
+    if (request.permission !== 'media') {
+      return true;
+    }
+    try {
+      return await this.microphone.allow();
+    } catch (error) {
+      this.log(`Reading the microphone permission failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
 
   allows({ permission, requestingUrl, mediaTypes }: PermissionRequest): boolean {
     const origin = originOf(requestingUrl);

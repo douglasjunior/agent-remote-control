@@ -25,6 +25,10 @@ export const DESKTOP_CHANGE_SETTING_CHANNEL = 'desktop:change-setting';
 export const DESKTOP_CONNECTED_CHANNEL = 'desktop:connected';
 /** Sent by the renderer when the person chooses the language of the interface. */
 export const DESKTOP_LANGUAGE_CHANNEL = 'desktop:language';
+/** Asked by the renderer before it records: the system's permission for the app to use the microphone. */
+export const DESKTOP_MICROPHONE_CHANNEL = 'desktop:microphone';
+/** Sent by the renderer: open the system's microphone privacy settings. */
+export const DESKTOP_MICROPHONE_SETTINGS_CHANNEL = 'desktop:microphone-settings';
 /** Sent by the development menu: the renderer flips `arc:react-grab-disabled` and reloads. */
 export const DESKTOP_TOGGLE_REACT_GRAB_CHANNEL = 'desktop:toggle-react-grab';
 
@@ -79,6 +83,21 @@ export type DesktopStartupState =
 export const DESKTOP_STARTUP_ACTIONS = ['use-suggested', 'choose-folder', 'try-again', 'open-logs', 'quit'] as const;
 export type DesktopStartupAction = (typeof DESKTOP_STARTUP_ACTIONS)[number];
 
+/** The system the app runs on, whose settings hold its permission for the microphone. */
+export type DesktopSystem = 'macos' | 'windows' | 'linux';
+
+/**
+ * The system's permission for the app to use the microphone. `state`: `granted`, `denied` by the person (or a policy),
+ * `not-determined` until the system asks (macOS before the page records, Windows when the recording starts), or
+ * `unrestricted` where the system has no such permission (Linux) or does not report it. `opensSettings`: whether
+ * `openMicrophoneSettings` opens the settings that change it.
+ */
+export type DesktopMicrophone = {
+  readonly state: 'granted' | 'denied' | 'not-determined' | 'unrestricted';
+  readonly system: DesktopSystem;
+  readonly opensSettings: boolean;
+};
+
 /** What the renderer gets when it starts. */
 export type DesktopInit = {
   /** `null` while the server is not running. */
@@ -117,4 +136,8 @@ export interface IArcDesktopApi {
   language(): string;
   /** Saves the language of the interface; the tray, the menu and the native notifications follow it. */
   setLanguage(language: string): void;
+  /** The system's permission for the app to use the microphone, read now. */
+  microphone(): Promise<DesktopMicrophone>;
+  /** Opens the system's microphone privacy settings, where `opensSettings` says it can. */
+  openMicrophoneSettings(): void;
 }

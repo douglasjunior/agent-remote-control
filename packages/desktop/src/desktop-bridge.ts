@@ -5,12 +5,14 @@ import {
   type DesktopAddress,
   type DesktopChangeableSetting,
   type DesktopInit,
+  type DesktopMicrophone,
   type DesktopStartupState,
   type DesktopUpdateState,
   isDesktopChangeableSetting,
 } from '@agent-remote-control/protocol/desktop-api';
 import { isSupportedLanguage, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 
+import type { IMicrophonePermission } from './microphone/microphone-permission.port.js';
 import { originOf } from './windows/origin.js';
 
 
@@ -39,13 +41,15 @@ export type DesktopBridgeDependencies = {
   language(): UiLanguage;
   /** Saves the language the person chose in the interface. */
   setLanguage(language: UiLanguage): void;
+  /** The system's permission for the microphone and its settings. */
+  microphone: IMicrophonePermission;
 };
 
 /**
  * What the renderer may ask of the main process, and what the main process tells it: the server's address, the update
- * on offer, the startup screens. Every request names the page and the web contents it comes from; it is answered only when
- * the contents is the main window's and the page is on the renderer's origins, so the preview's frames and an address the
- * window was sent to get nothing.
+ * on offer, the startup screens, the system's permission for the microphone. Every request names the page and the web
+ * contents it comes from; it is answered only when the contents is the main window's and the page is on the renderer's
+ * origins, so the preview's frames and an address the window was sent to get nothing.
  */
 export class DesktopBridge {
   private address: DesktopAddress | null = null;
@@ -101,6 +105,17 @@ export class DesktopBridge {
   setLanguage(sender: DesktopSender, language: unknown): void {
     if (this.trusts(sender) && isSupportedLanguage(typeof language === 'string' ? language : null)) {
       this.deps.setLanguage(language as UiLanguage);
+    }
+  }
+
+  microphone(sender: DesktopSender): DesktopMicrophone | null {
+    const { microphone } = this.deps;
+    return this.trusts(sender) ? { state: microphone.current(), system: microphone.system, opensSettings: microphone.openSettings !== undefined } : null;
+  }
+
+  openMicrophoneSettings(sender: DesktopSender): void {
+    if (this.trusts(sender)) {
+      this.deps.microphone.openSettings?.();
     }
   }
 

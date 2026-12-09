@@ -25,7 +25,6 @@
     "fallback": "Micrófono {{number}}"
   },
   "voiceRecorder": {
-    "denied": "Se denegó el acceso al micrófono",
     "unavailable": "El micrófono seleccionado no está disponible",
     "failed": "No se pudo iniciar la grabación"
   },
@@ -89,5 +88,13 @@
     "customHint": "puedes cambiarlas",
     "builtIn": "Integradas",
     "builtInHint": "vienen con el servidor"
+  },
+  "microphoneBlocked": {
+    "title": "El micrófono está bloqueado",
+    "macos": "ARC necesita tu permiso para usar el micrófono. En Ajustes del Sistema › Privacidad y seguridad › Micrófono, activa ARC y vuelve a intentarlo. Si aún no graba, cierra y vuelve a abrir ARC.",
+    "windows": "ARC necesita acceso al micrófono. En Configuración › Privacidad y seguridad › Micrófono (Configuración › Privacidad en Windows 10), activa el acceso al micrófono y permite que las aplicaciones de escritorio accedan al micrófono, y vuelve a intentarlo.",
+    "linux": "ARC no pudo usar el micrófono. Comprueba en la configuración de sonido del sistema que el micrófono esté elegido y no silenciado y, si ARC se ejecuta en un sandbox como Flatpak, que pueda usar el micrófono. Luego vuelve a intentarlo.",
+    "browser": "Este navegador no deja que la página use el micrófono. Permite el micrófono para esta página en la configuración del sitio del navegador (el icono junto a la dirección; en un iPhone, Ajustes › Apps › Safari › Micrófono) y vuelve a intentarlo. Si ya está permitido, deja que el navegador use el micrófono en la configuración de privacidad del sistema.",
+    "openSettings": "Abrir configuración"
   }
 }

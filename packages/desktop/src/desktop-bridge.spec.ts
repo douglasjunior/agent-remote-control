@@ -5,7 +5,7 @@ import { DesktopBridge } from './desktop-bridge.js';
 
 const PAGE = { pageUrl: 'app://arc/c/1', contentsId: 7 };
 
-function create(language: UiLanguage = 'en') {
+function create(language: UiLanguage = 'en', opensSettings = true) {
   const sent: { channel: string; payload: unknown }[] = [];
   const calls: string[] = [];
   const bridge = new DesktopBridge({
@@ -18,11 +18,37 @@ function create(language: UiLanguage = 'en') {
     installUpdate: () => calls.push('install'),
     language: () => language,
     setLanguage: next => calls.push(`language ${next}`),
+    microphone: {
+      system: 'macos',
+      current: () => 'denied',
+      allow: async () => false,
+      ...(opensSettings && { openSettings: () => calls.push('microphone settings') }),
+    },
   });
   return { bridge, sent, calls };
 }
 
 describe('DesktopBridge', () => {
+  it('should tell the renderer the microphone permission and open its settings, and nothing to another page', () => {
+    const { bridge, calls } = create();
+    const other = { pageUrl: 'https://example.com/', contentsId: 7 };
+
+    expect(bridge.microphone(PAGE)).toEqual({ state: 'denied', system: 'macos', opensSettings: true });
+    expect(bridge.microphone(other)).toBeNull();
+    bridge.openMicrophoneSettings(PAGE);
+    bridge.openMicrophoneSettings(other);
+
+    expect(calls).toEqual(['microphone settings']);
+  });
+
+  it('should open no microphone settings where the system has none', () => {
+    const { bridge, calls } = create('en', false);
+
+    bridge.openMicrophoneSettings(PAGE);
+
+    expect(calls).toEqual([]);
+  });
+
   it('should hand the renderer the language in use', () => {
     expect(create('pt').bridge.init(PAGE)).toMatchObject({ language: 'pt' });
   });

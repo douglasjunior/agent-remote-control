@@ -5,7 +5,37 @@ const ORIGIN = 'app://arc';
 const APP = `${ORIGIN}/c/c1`;
 
 describe('PermissionPolicy', () => {
-  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174']);
+  const microphone = { allow: rs.fn(async () => true) };
+  const logged: string[] = [];
+  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174'], microphone, text => logged.push(text));
+
+  beforeEach(() => {
+    microphone.allow.mockReset().mockResolvedValue(true);
+    logged.length = 0;
+  });
+
+  it('should ask the system for the microphone before granting it to the page', async () => {
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(true);
+    microphone.allow.mockResolvedValue(false);
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
+    expect(logged).toEqual([]);
+  });
+
+  it('should log a failure to read or ask the system and refuse the microphone', async () => {
+    microphone.allow.mockRejectedValueOnce(new Error('no answer')).mockRejectedValueOnce('gone');
+
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
+
+    expect(logged).toEqual(['Reading the microphone permission failed: no answer', 'Reading the microphone permission failed: gone']);
+  });
+
+  it('should decide the other requests without the system, and refuse what the policy refuses', async () => {
+    await expect(policy.decide({ permission: 'notifications', requestingUrl: APP })).resolves.toBe(true);
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['video'] })).resolves.toBe(false);
+    await expect(policy.decide({ permission: 'media', requestingUrl: 'https://example.com', mediaTypes: ['audio'] })).resolves.toBe(false);
+    expect(microphone.allow).not.toHaveBeenCalled();
+  });
 
   it('should grant the microphone and notifications to the web app', () => {
     expect(policy.allows({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).toBe(true);

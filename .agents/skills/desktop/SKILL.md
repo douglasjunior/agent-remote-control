@@ -148,7 +148,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `onShare`, `updateState()`,
   `onUpdateState`, `installUpdate()`, `startupState()`, `onStartupState`, `startupAction(action)`,
-  `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()` and `setLanguage(language)`. The preload reads the initial state with one synchronous
+  `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()`, `setLanguage(language)`, `microphone()` (`{ state, system, opensSettings }`: the permission the main process reads, `granted`, `denied`, `not-determined` or `unrestricted`, the system the app runs on, `macos`, `windows` or `linux`, and whether its settings open; `ipcRenderer.invoke`) and `openMicrophoneSettings()` (the adapter's fixed address; `opensSettings` is whether the adapter has `openSettings`, which the Linux one lacks). The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
   (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`). The bridge opens
   no address for the page: a page that renders agent markdown gets no way to start the system browser beyond the
@@ -171,7 +171,8 @@ a WebSocket at the address the main process gives it through the preload script.
   denies every `window.open` and every `<webview>` (`will-attach-webview`); `MainWindow.show` accepts only paths that start with one `/` not followed by `/` or `\`; `http` and `https` addresses go to `shell.openExternal`, nothing else is opened. `main.ts` hands every address (the window's guard and the release page of the update workflow) to one function, `openInSystemBrowser`, which logs a failure to `desktop.log` without the address, since a preview address carries a ticket.
   `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
-  `notifications`, and only to those origins. `originOf` writes an origin as scheme and host, because `URL.origin` is
+  `notifications`, and only to those origins. A request for the microphone (`decide`) also needs the system's permission
+  (`IMicrophonePermission`, `src/microphone/`, one adapter per system that `createMicrophonePermission` picks by `process.platform`): `MacMicrophonePermission` reads `systemPreferences`, asks macOS while undecided and opens System Settings; `WindowsMicrophonePermission` reads it, leaves an undecided permission to Windows (which asks when the recording starts) and opens the privacy settings; `LinuxMicrophonePermission` has no system permission and allows. A refusal denies the page, and a failure to read or ask the system is logged and denies it too, since a recording without that permission is silence on macOS, which speech recognition turns into a made-up word ("you"). The composer reads the same permission before recording and says where to allow it. `originOf` writes an origin as scheme and host, because `URL.origin` is
   `null` for `app://`.
 - The renderer's entry builds its host with `createDesktopApp(window.arcDesktop)` (`web-app`'s `host/desktop-host.ts`;
   `src/renderer/env.d.ts` declares the bridge): the components read it through `useHost` (see the web-app skill), so
@@ -255,7 +256,10 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   existing one runs it; the user data stays. Signing comes only from environment variables: `CSC_LINK` and
   `CSC_KEY_PASSWORD` (the Developer ID Application `.p12`) and, to notarize, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
   and `APPLE_TEAM_ID`. The Mac app runs the hardened runtime with `packaging/entitlements.mac.plist` (JIT, unsigned
-  executable memory, no library validation), for the bundled Node.js and the server's native modules.
+  executable memory, no library validation, for the bundled Node.js and the server's native modules; audio input, for
+  the microphone, which macOS otherwise neither offers nor lists under Privacy › Microphone). The microphone question
+  shows `NSMicrophoneUsageDescription` (English, in `mac.extendInfo`), translated by
+  `packaging/mac-locales/<lang>.lproj/InfoPlist.strings` for `pt_BR` and `es` (the Mac `extraResources`).
 - Microsoft Store: the `appx` section of `electron-builder.yml` (the Partner Center identity; version `<major>.<minor>.<patch>.0`,
   `runFullTrust` always added) is built only by `electron-builder --win appx --x64` on Windows, never through `win.target`, and
   unsigned (the Store signs it). The tiles in `build/appx/` come from `build-icons.mjs` (`storeIconRenders`), committed. The

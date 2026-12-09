@@ -5,11 +5,15 @@ import { WebSocketServerConnection } from '../connection/websocket-server-connec
 import { browserLanguageStore } from '../i18n/language.js';
 
 import type { AppHost, HostApp } from './app-host.js';
+import { browserMicrophone } from './browser-microphone.js';
 
 
 const LOOPBACK_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];
 
-/** What a browser page can do: no app around it, so it updates with its server, changes no setting outside it and subscribes to push. */
+/**
+ * What a browser page can do: no app around it, so it updates with its server, changes no setting outside it, subscribes
+ * to push and asks the browser for the microphone.
+ */
 const BROWSER_PAGE = {
   nativeNotifications: false,
   language: browserLanguageStore,
@@ -17,6 +21,7 @@ const BROWSER_PAGE = {
   settingChange: () => undefined,
   updates: null,
   requests: null,
+  microphone: browserMicrophone,
 } satisfies Partial<AppHost>;
 
 /** The page a server serves, which reaches that server over WebSocket at the address it was opened from. */

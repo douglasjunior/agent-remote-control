@@ -4,6 +4,7 @@ import { supportedLanguageOf } from '@agent-remote-control/protocol/ui-language'
 import { DesktopServerConnection } from '../connection/desktop-server-connection.js';
 
 import type { HostApp } from './app-host.js';
+import { DesktopAppMicrophone } from './desktop-microphone.js';
 
 
 /** The address the app's server listens on for its window, which its address names once the server runs. */
@@ -16,8 +17,8 @@ export type DesktopHostApp = HostApp & {
 
 /**
  * The window of the desktop app, built from the bridge its preload script exposes: the server is the one the app runs
- * on this computer, and the app shows its notifications, keeps the language, offers the updates and changes the
- * settings it manages.
+ * on this computer, and the app shows its notifications, keeps the language, offers the updates, changes the settings
+ * it manages and reads the system's permission for the microphone.
  */
 export function createDesktopApp(api: IArcDesktopApi): DesktopHostApp {
   return {
@@ -37,6 +38,7 @@ export function createDesktopApp(api: IArcDesktopApi): DesktopHostApp {
       settingChange: key => (isDesktopChangeableSetting(key) ? () => api.changeSetting(key) : undefined),
       updates: api,
       requests: api,
+      microphone: new DesktopAppMicrophone(api),
     },
     connection: new DesktopServerConnection(api),
     basename: '/',

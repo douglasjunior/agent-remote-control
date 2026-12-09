@@ -5,13 +5,15 @@ import {
   DESKTOP_STARTUP_ACTION_CHANNEL,
   DESKTOP_INIT_CHANNEL,
   DESKTOP_LANGUAGE_CHANNEL,
+  DESKTOP_MICROPHONE_CHANNEL,
+  DESKTOP_MICROPHONE_SETTINGS_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
   DESKTOP_INSTALL_UPDATE_CHANNEL,
   DESKTOP_SHARE_CHANNEL,
   DESKTOP_TOGGLE_REACT_GRAB_CHANNEL,
 } from '@agent-remote-control/protocol/desktop-api';
 import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control/protocol/ui-language';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, statSync } from 'node:fs';
@@ -31,6 +33,7 @@ import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
 import { Translator } from './i18n/translator.js';
 import { LoginItem, openedAtLogin } from './login-item.js';
+import { createMicrophonePermission } from './microphone/microphone-permission.factory.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
 import { Notifications } from './notifications.js';
@@ -98,9 +101,13 @@ const translator = new Translator(preferences.get().language ?? languageFromPref
 const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'), 1024 * 1024);
 const log = (text: string): void => desktopLog.append(`${new Date().toISOString()} ${text}\n`);
 
-/** Hands an address to the system browser. A failure is logged without the address, which can carry a preview ticket. */
+/** Hands an address to the system. A failure is logged with `what`, never the address, which can carry a preview ticket. */
+function openExternal(url: string, what: string): void {
+  shell.openExternal(url).catch(error => log(`Could not open ${what}: ${error instanceof Error ? error.message : String(error)}`));
+}
+
 function openInSystemBrowser(url: string): void {
-  shell.openExternal(url).catch(error => log(`Could not open the system browser: ${error instanceof Error ? error.message : String(error)}`));
+  openExternal(url, 'the system browser');
 }
 
 const reporter = new FatalErrorReporter({
@@ -173,7 +180,17 @@ function start() {
     onClosed: () => trayNotice.windowClosed(),
     onLoadFailed: error => log(`The window's page failed to load: ${error instanceof Error ? error.message : String(error)}`),
   });
+  const microphone = createMicrophonePermission({
+    platform,
+    system: {
+      status: () => systemPreferences.getMediaAccessStatus('microphone'),
+      ask: () => systemPreferences.askForMediaAccess('microphone'),
+    },
+    openExternal: address => openExternal(address, 'the microphone settings'),
+  });
+
   const bridge = new DesktopBridge({
+    microphone,
     origins: rendererOrigins,
     changeSetting: key => void bootstrap?.changeSetting(key),
     startupAction: action => startup.handleAction(action),
@@ -251,6 +268,8 @@ function start() {
   ipcMain.on(DESKTOP_CHANGE_SETTING_CHANNEL, (event, key) => bridge.changeSetting(senderOf(event), key));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
   ipcMain.on(DESKTOP_LANGUAGE_CHANNEL, (event, language) => bridge.setLanguage(senderOf(event), language));
+  ipcMain.handle(DESKTOP_MICROPHONE_CHANNEL, event => bridge.microphone(senderOf(event)));
+  ipcMain.on(DESKTOP_MICROPHONE_SETTINGS_CHANNEL, event => bridge.openMicrophoneSettings(senderOf(event)));
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
@@ -317,13 +336,13 @@ function start() {
       headers.set('Content-Security-Policy', rendererContentSecurityPolicy(false, ports.current));
       return new Response(answer.body, { status: answer.status, headers });
     });
-    const permissions = new PermissionPolicy(rendererOrigins);
+    const permissions = new PermissionPolicy(rendererOrigins, microphone, log);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-      callback(permissions.allows({
+      void permissions.decide({
         permission,
         requestingUrl: details.requestingUrl,
         mediaTypes: (details as { mediaTypes?: string[] }).mediaTypes,
-      }));
+      }).then(callback);
     });
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) => {
       return permissions.allowsCheck({ permission, requestingUrl: requestingOrigin, mediaType: (details as { mediaType?: string }).mediaType });
