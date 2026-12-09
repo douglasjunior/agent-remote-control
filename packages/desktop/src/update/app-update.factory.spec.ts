@@ -34,7 +34,7 @@ describe('createAppUpdate', () => {
   ] as const)('should update an installed app on %s', (_name, platform, appImage) => {
     const updater = createUpdater();
 
-    const port = createAppUpdate({ isPackaged: true, platform, appImage, createUpdater: () => updater, store, log: () => undefined });
+    const port = createAppUpdate({ isPackaged: true, release: true, platform, appImage, createUpdater: () => updater, store, log: () => undefined });
 
     expect(port.delivery).toBe('download');
     expect(updater.autoDownload).toBe(false);
@@ -45,17 +45,32 @@ describe('createAppUpdate', () => {
 
     const log: string[] = [];
 
-    const port = createAppUpdate({ isPackaged: false, platform: 'darwin', createUpdater: createUpdaterSpy, store, log: text => log.push(text) });
+    const port = createAppUpdate({ isPackaged: false, release: false, platform: 'darwin', createUpdater: createUpdaterSpy, store, log: text => log.push(text) });
 
     expect(port.delivery).toBe('none');
     expect(log).toEqual(['Updates are off: the app runs from source']);
     expect(createUpdaterSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { platform: 'win32' },
+    { platform: 'win32', windowsStore: true },
+    { platform: 'linux', appImage: '/tmp/ARC.AppImage' },
+  ] as const)('should not update a build that is not a release, whatever else it is (%o)', (install) => {
+    const createUpdaterSpy = rs.fn(createUpdater);
+    const log: string[] = [];
+
+    const port = createAppUpdate({ isPackaged: true, release: false, ...install, createUpdater: createUpdaterSpy, store, log: text => log.push(text) });
+
+    expect(port.delivery).toBe('none');
+    expect(log).toEqual(['Updates are off: this build is not a release']);
+    expect(createUpdaterSpy).not.toHaveBeenCalled();
+  });
+
   it('should not update a Linux install outside an AppImage', () => {
     const log: string[] = [];
 
-    const port = createAppUpdate({ isPackaged: true, platform: 'linux', createUpdater, store, log: text => log.push(text) });
+    const port = createAppUpdate({ isPackaged: true, release: true, platform: 'linux', createUpdater, store, log: text => log.push(text) });
 
     expect(port.delivery).toBe('none');
     expect(log).toEqual(['Updates are off: on Linux only an AppImage updates itself']);
@@ -64,7 +79,7 @@ describe('createAppUpdate', () => {
   it('should leave the installs of a Microsoft Store package to the Store', () => {
     const createUpdaterSpy = rs.fn(createUpdater);
 
-    const port = createAppUpdate({ isPackaged: true, platform: 'win32', windowsStore: true, createUpdater: createUpdaterSpy, store, log: () => undefined });
+    const port = createAppUpdate({ isPackaged: true, release: true, platform: 'win32', windowsStore: true, createUpdater: createUpdaterSpy, store, log: () => undefined });
 
     expect(port.delivery).toBe('store');
     expect(createUpdaterSpy).not.toHaveBeenCalled();

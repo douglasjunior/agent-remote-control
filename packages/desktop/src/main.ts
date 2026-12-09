@@ -16,7 +16,7 @@ import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
-import { rmSync, statSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -56,6 +56,7 @@ import { createTray, TrayController, trayIconFile } from './tray.js';
 import { createAppUpdate } from './update/app-update.factory.js';
 import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
+import { isReleaseBuild } from './update/release-build.js';
 import { rendererContentSecurityPolicy } from './windows/content-security-policy.js';
 import { IAppWindow, mainWindowOptions, MainWindow } from './windows/main-window.js';
 import { originOf } from './windows/origin.js';
@@ -282,6 +283,7 @@ function start() {
   const updates = new AppUpdateWorkflow({
     port: createAppUpdate({
       isPackaged: app.isPackaged,
+      release: app.isPackaged && isReleaseBuild(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))),
       platform,
       appImage: process.env.APPIMAGE,
       windowsStore: process.windowsStore,

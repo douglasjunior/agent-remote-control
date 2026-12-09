@@ -286,8 +286,11 @@ expects: `server/dist/main.js`, `web/` and `node/bin/node` (`node.exe` on Window
 `delivery` says how a newer version reaches the installation: `none`, `download` (the app downloads it and installs it on
 a restart) or `store` (the Microsoft Store installs it).
 
-- `createAppUpdate`: the app run from source and a Linux run outside an AppImage (`APPIMAGE` unset) get
-  `UnsupportedAppUpdateAdapter` (`none`); a Microsoft Store package (`process.windowsStore`) gets
+- `createAppUpdate`: the app run from source, a build that is not a release and a Linux run outside an AppImage
+  (`APPIMAGE` unset) get `UnsupportedAppUpdateAdapter` (`none`). A release build is one whose `package.json` has
+  `arcRelease: true` (`isReleaseBuild`, `update/release-build.ts`), which `desktop.yml` passes as
+  `--config.extraMetadata.arcRelease` only on a release event: the other builds keep the update feed their packaging is
+  checked against but never replace themselves. A Microsoft Store package (`process.windowsStore`) gets
   `MicrosoftStoreAppUpdateAdapter` (`store`); macOS, Windows and a Linux AppImage get the electron-updater adapter
   (`download`). An installation that gets none logs `Updates are off: <reason>` there.
 - `MicrosoftStoreAppUpdateAdapter` reads the public Store catalog

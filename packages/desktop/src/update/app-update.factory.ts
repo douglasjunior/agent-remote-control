@@ -6,6 +6,8 @@ import { UnsupportedAppUpdateAdapter } from './unsupported-app-update.adapter.js
 
 export type AppUpdateInputs = {
   isPackaged: boolean;
+  /** The package is a release build (`isReleaseBuild`); any other build keeps the version it was built with. */
+  release: boolean;
   platform: NodeJS.Platform;
   /** The path of the running AppImage (`APPIMAGE`), which only an AppImage has. */
   appImage?: string;
@@ -19,13 +21,16 @@ export type AppUpdateInputs = {
 };
 
 /**
- * The app run from source gets no update. A Microsoft Store package gets the versions of the Store. Otherwise updates
- * need an installation that can replace itself, which on Linux only an AppImage can. An installation that gets none logs
- * why.
+ * The app run from source gets no update, and neither does a build that is not a release (`isReleaseBuild`). A
+ * Microsoft Store package gets the versions of the Store. Otherwise updates need an installation that can replace
+ * itself, which on Linux only an AppImage can. An installation that gets none logs why.
  */
 export function createAppUpdate(inputs: AppUpdateInputs): IAppUpdatePort {
   if (!inputs.isPackaged) {
     return updatesOff(inputs, 'the app runs from source');
+  }
+  if (!inputs.release) {
+    return updatesOff(inputs, 'this build is not a release');
   }
   if (inputs.windowsStore) {
     return new MicrosoftStoreAppUpdateAdapter(inputs.store);
