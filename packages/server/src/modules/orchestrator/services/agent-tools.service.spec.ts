@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
@@ -34,7 +35,7 @@ function setup() {
   const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings()));
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewKit = createPreviewKit(['my-app']);
   const artifacts = createArtifactsService({ conversationId: 'c1' }).service;
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());

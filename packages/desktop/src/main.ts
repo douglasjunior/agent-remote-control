@@ -16,7 +16,7 @@ import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -40,6 +40,7 @@ import { JsonPreferencesFile } from './preferences-file.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { RENDERER_SCHEME, resolveRendererFile } from './renderer-files.js';
+import { removeRetiredFiles } from './retired-files.js';
 import { ForkServerLauncher } from './server/fork-server-launcher.js';
 import { PortPicker, probePort } from './server/port-picker.js';
 import { killProcessTree } from './server/process-tree.js';
@@ -83,6 +84,7 @@ app.setAppUserModelId(APP_USER_MODEL_ID);
 
 const platform = process.platform;
 const userData = app.getPath('userData');
+removeRetiredFiles(userData, path => rmSync(path, { recursive: true, force: true }));
 const dataDir = join(userData, 'data');
 const logsDir = join(dataDir, 'logs');
 const layout = resolveAppLayout({

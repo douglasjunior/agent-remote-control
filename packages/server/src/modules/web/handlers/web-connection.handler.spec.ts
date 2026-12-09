@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { AccessTokenService } from '../../access-token/services/access-token.service.js';
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
@@ -171,7 +172,7 @@ describe('WebConnectionHandler', () => {
       previews,
       new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
       new WebRequirementsService(
-        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath(), new StubProcessRunner(), new StubRequirementCatalog('linux')),
+        new CheckRequirementsUseCase(new StubFileSystem(), new StubUserPath(), new StubProcessRunner(), new StubGitAvailability(), new StubRequirementCatalog('linux')),
         new InstallRequirementUseCase(new StubProcessRunner(), new StubRequirementCatalog('linux')),
       ),
       webSpeech,

@@ -181,6 +181,8 @@ a WebSocket at the address the main process gives it through the preload script.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
   `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
   `app.setAppUserModelId('work.douglasjunior.arc')`.
+- At startup `removeRetiredFiles` deletes what earlier versions kept in the user data folder and nothing reads (the
+  `corepack` cache of a bundled pnpm).
 - `main.ts` sets `userData` before anything reads it: `<appData>/Agent Remote Control` packaged, `<appData>/Agent Remote Control Dev` from source (never `ARC`: on the case-insensitive file systems of macOS and Windows that is the Arc browser's folder)
   (`userDataFolder`).
 - The application menu (`buildAppMenu`) has the standard edit, view and window items, and the application menu on macOS; every item keeps its role and carries a label from the `Translator`.
@@ -230,8 +232,8 @@ expects: `server/dist/main.js`, `web/` and `node/bin/node` (`node.exe` on Window
   the `scripts` test project (`scripts/rstest.config.ts`).
 - `fetch-node.mjs` (logic in `scripts/lib/node-runtime.mjs`) takes the version from `.node-version`, verifies the archive
   against the release's `SHASUMS256.txt` (no checksum is written in the repository) and keeps only the executable and
-  `LICENSE`: npm and Corepack stay out, since nothing but the server and the bridges runs this Node.js. Its
-  `bundledNode` and `resolveAppLayout` both spell `node/bin/node(.exe)`, so a change of the layout touches both. A Microsoft
+  `LICENSE`: npm and Corepack stay out, since nothing but the server and the bridges runs this Node.js.
+  `app-layout.spec.ts` checks that `resolveAppLayout` runs the file `bundledNode` names. A Microsoft
   Store package keeps it under `WindowsApps`, whose programs a process outside the package may not run, which is one
   more reason it is on no `PATH`.
 - `stage-resources.mjs` builds protocol, server and web, runs `pnpm deploy --prod --config.node-linker=hoisted` with the
@@ -245,8 +247,9 @@ expects: `server/dist/main.js`, `web/` and `node/bin/node` (`node.exe` on Window
 - Icons: `branding/arc.svg` is the source; `scripts/build-icons.mjs` (Resvg from the web package) writes `icon-mac.png`
   (824 px square centered in 1024), `icon.png`, `trayTemplate.png`, `trayTemplate@2x.png`, `tray.png` and the Store tiles
   (`build/appx/`) into `packages/desktop/build/`, committed (`.gitignore` excepts these PNGs and `build/appx`; `build/resources` stays ignored).
-- `electron-builder.yml` copies `build/resources` as one `extraResources` tree: electron-builder drops a `node_modules`
-  folder at the root of a copied folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
+- `electron-builder.yml` copies `build/resources` as one `extraResources` tree, filtered to `node`, `server` and `web` so
+  nothing else a local build left there ships: electron-builder drops a `node_modules` folder at the root of a copied
+  folder, so the server cannot be an entry of its own. It holds the fuses (`runAsNode`,
   node options and inspect arguments off, only load from asar, asar integrity and cookie encryption on), the targets of
   each platform and the GitHub `publish` feed. Windows lists the NSIS install under Installed apps as `ARC`
   (`nsis.uninstallDisplayName`), published by the `author` of the desktop `package.json`. Its uninstaller (`nsis.include`,

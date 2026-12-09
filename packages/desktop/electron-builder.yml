@@ -22,7 +22,9 @@ extraResources:
   - from: build/resources
     to: .
     filter:
-      - '**/*'
+      - node/**/*
+      - server/**/*
+      - web/**/*
 # The desktop package has no native modules; the server's are built for the bundled Node.js, not for Electron.
 npmRebuild: false
 nodeGypRebuild: false

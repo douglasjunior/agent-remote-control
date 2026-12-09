@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -49,7 +50,7 @@ function setup(initialProjects: string[] = ['shop']) {
   const projectSettings = new StubProjectSettingsPort();
   const projectSetup = new StubProjectSetupPort();
   const notifier = new StubProjectsChangeNotifierPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier, new StubGitAvailability());
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
   const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
@@ -69,7 +70,7 @@ function setupSkills() {
   const artifacts = createArtifactsService({ conversationId: CONVERSATION });
   const workspace = new StubWorkspacePort([]);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
@@ -283,7 +284,7 @@ describe('RunAgentRequestsUseCase', () => {
       const { artifacts, workspace, projectSettings, showPreview, undoDirectChange } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
-      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
       const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;

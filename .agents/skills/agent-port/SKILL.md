@@ -212,7 +212,8 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   because the npm package ships a text placeholder until its postinstall script replaces it. A `.cmd` or `.bat` shim
   is replaced by its target, the last quoted `"%dp0%\…"` or `"%~dp0\…"` path, followed through at most three shims
   (yarn); the final target must be a readable `.exe` that passes the `MZ` check, or a `.js`. Anything else is not
-  installed. Any other path is used as it is.
+  installed. Any other path is used as it is. The Claude Agent SDK runs a `.js` target with the `node` of the `PATH`,
+  the machine's own (the desktop app's Node.js is on no `PATH`), which an npm install of Claude Code implies.
 - **Codex on Windows keeps its `.cmd` shim.** `@agentclientprotocol/codex-acp` 2.5.0 spawns `CODEX_PATH` with
   `spawn(codexPath, args, { shell: process.platform === "win32" })` (`dist/index.js`, next to
   `const codexPath = process.env["CODEX_PATH"] ?? "codex"`), so a `codex.cmd` runs through `cmd.exe`; only the Claude
@@ -242,13 +243,17 @@ dependencies.
 
 - `RequirementCatalogService` holds what this system offers for a missing requirement, from the tables of
   `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
-  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments), `gitHint()` (`GIT_HINTS` by
+  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments), `gitProbe()` (`GIT_PROBES`:
+  on macOS `xcode-select -p` must also succeed, since `/usr/bin/git` is a stub until the Command Line Tools are
+  there), `gitHint()` (`GIT_HINTS` by
   platform), `nodeMissingHint()`, `nodeNotRunningHint()`, `nodeOutdatedHint(version)` (the version manager of `NODE_VERSION_MANAGERS` by
   platform: nvm-windows on Windows, nvm elsewhere) and `pnpmHint()`. Both use cases read it, so a platform is added in
   one table.
+- `IGitAvailabilityPort` (`PathGitAvailabilityAdapter`, exported for the projects module) says whether a `git` runs:
+  on the `PATH` (`IFileSystemPort.isInPath`) and, where `gitProbe()` names a command, that command succeeding.
 - `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports the tools of the machine that the projects
   run, all from the user's `PATH` (`IFileSystemPort.isInPath`); ARC runs without them, and each check carries a coded
-  hint: `git` (`requirement.gitWithXcode`, `requirement.gitForWindows`, `requirement.gitWithPackageManager`); Node.js,
+  hint: `git`, from `IGitAvailabilityPort` (`requirement.gitWithXcode`, `requirement.gitForWindows`, `requirement.gitWithPackageManager`); Node.js,
   whose `node --version` (through `IProcessRunnerPort`, 10 s) must be `NODE_MINIMUM_MAJOR` (24) or newer and is
   reported as `version` (`requirement.nodeDownload` when it is missing, `requirement.nodeNotRunning` when it is on the `PATH` but
   does not run or prints no version, `requirement.nodeOutdated`

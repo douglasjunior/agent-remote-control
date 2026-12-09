@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AgentModule } from '../agent/agent.module.js';
 import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
@@ -18,7 +19,7 @@ import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-fro
 
 
 @Module({
-  imports: [ChildProcessesModule, DatabaseModule, WorkspaceModule],
+  imports: [AgentModule, ChildProcessesModule, DatabaseModule, WorkspaceModule],
   providers: [
     { provide: IProjectTemplatesPort, useClass: LocalProjectTemplatesAdapter },
     { provide: IProjectRepositoryPort, useClass: GitProjectRepositoryAdapter },

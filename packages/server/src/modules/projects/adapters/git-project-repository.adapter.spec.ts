@@ -1,54 +1,54 @@
-import { EventEmitter } from 'node:events';
+import type { ChildProcess } from 'node:child_process';
 
-import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
-import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
+import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
+import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawner.js';
 
 import { GitProjectRepositoryAdapter } from './git-project-repository.adapter.js';
 
 
-type Callback = (error: Error | null, stdout: string, stderr: string) => void;
+type Answer = { readonly code: number; readonly stdout?: string; readonly stderr?: string } | { readonly error: Error };
 
-const calls: string[][] = [];
-let identity: Record<string, string>;
-let failing: string | null;
-let failureOutput: string;
-let optionsOfCalls: unknown[] = [];
-const child = new EventEmitter();
+/** The stub spawner whose git answers each command as `answer` says, once the adapter listens. */
+class ScriptedGitSpawner extends StubChildSpawner {
+  answer: (args: readonly string[]) => Answer = () => ({ code: 0 });
 
-rs.mock('node:child_process', () => ({
-  execFile: rs.fn((_file: string, args: string[], options: unknown, callback: Callback) => {
-    calls.push(args);
-    optionsOfCalls.push(options);
-    const key = args[0] === 'config' && args[1] !== '--local' ? args[1] : null;
-    if (args[0] === failing) {
-      callback(new Error('exit 1'), '', failureOutput);
-    } else if (key !== null) {
-      callback(identity[key] ? null : new Error('exit 1'), identity[key] ? `${identity[key]}\n` : '', '');
-    } else {
-      callback(null, '', '');
-    }
-    return child;
-  }),
-}));
+  override spawn(command: string, args: readonly string[], options?: ChildSpawnOptions): ChildProcess {
+    const process = super.spawn(command, args, options);
+    const child = this.last;
+    const answer = this.answer(args);
+    void Promise.resolve().then(() => {
+      if ('error' in answer) {
+        child.emit('error', answer.error);
+        return;
+      }
+      if (answer.stdout) {
+        child.stdout.emit('data', Buffer.from(answer.stdout));
+      }
+      if (answer.stderr) {
+        child.stderr.emit('data', Buffer.from(answer.stderr));
+      }
+      child.emit('close', answer.code);
+    });
+    return process;
+  }
+}
 
 describe('GitProjectRepositoryAdapter', () => {
-  const environment = new StubChildEnvironment({ ARC_PROBE: 'base' });
-  const registry = new StubChildProcessRegistry();
-  const adapter = new GitProjectRepositoryAdapter(environment, registry);
+  let spawner: ScriptedGitSpawner;
+  let adapter: GitProjectRepositoryAdapter;
+  const commands = () => spawner.spawned.map(call => call.args);
 
   beforeEach(() => {
-    calls.length = 0;
-    registry.registered.length = 0;
-    optionsOfCalls = [];
-    identity = {};
-    failing = null;
-    failureOutput = 'fatal: nope\n';
+    spawner = new ScriptedGitSpawner();
+    adapter = new GitProjectRepositoryAdapter(spawner);
   });
 
   it('should start a repository on main and commit every file, with an identity of its own when git has none', async () => {
+    spawner.answer = args => (args[0] === 'config' && args[1] !== '--local' ? { code: 1 } : { code: 0 });
+
     await adapter.initialize('/workspaces/shop');
 
-    expect(calls).toEqual([
+    expect(commands()).toEqual([
       ['init', '--initial-branch=main'],
       ['config', 'user.name'],
       ['config', '--local', 'user.name', 'Agent Remote Control'],
@@ -59,37 +59,31 @@ describe('GitProjectRepositoryAdapter', () => {
     ]);
   });
 
-  it('should run git in the folder with the environment built for it', async () => {
+  it('should run git in the folder, through the spawner, with its output piped', async () => {
     await adapter.initialize('/workspaces/shop');
 
-    expect(optionsOfCalls[0]).toEqual({ cwd: '/workspaces/shop', env: { ARC_PROBE: 'base', PWD: '/workspaces/shop' } });
-  });
-
-  it('should register each git process, so a shutdown ends it', async () => {
-    await adapter.initialize('/workspaces/shop');
-
-    expect(registry.registered).toHaveLength(calls.length);
-    expect(registry.registered[0]?.child).toBe(child);
+    expect(spawner.spawned[0]?.options).toEqual({ cwd: '/workspaces/shop', stdio: ['ignore', 'pipe', 'pipe'] });
   });
 
   it('should keep the identity git already has', async () => {
-    identity = { 'user.name': 'Ada', 'user.email': 'ada@example.com' };
+    spawner.answer = args => (args[0] === 'config' ? { code: 0, stdout: 'Ada\n' } : { code: 0 });
 
     await adapter.initialize('/workspaces/shop');
 
-    expect(calls.filter(args => args.includes('--local'))).toEqual([]);
+    expect(commands().filter(args => args.includes('--local'))).toEqual([]);
   });
 
-  it('should fail with what git printed', async () => {
-    failing = 'add';
-
+  it('should fail with what git printed, or with its exit code when it printed nothing', async () => {
+    spawner.answer = args => (args[0] === 'add' ? { code: 128, stderr: 'fatal: nope\n' } : { code: 0 });
     await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git add failed: fatal: nope');
+
+    spawner.answer = () => ({ code: 1 });
+    await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git init failed: exit code 1');
   });
 
-  it('should fall back to the error message when git printed nothing', async () => {
-    failing = 'init';
-    failureOutput = '';
+  it('should fail with the reason git could not start', async () => {
+    spawner.answer = () => ({ error: Object.assign(new Error('spawn git EACCES'), { code: 'EACCES' }) });
 
-    await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git init failed: exit 1');
+    await expect(adapter.initialize('/workspaces/shop')).rejects.toThrow('git init failed: spawn git EACCES');
   });
 });

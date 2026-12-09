@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
 import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
@@ -14,6 +15,7 @@ import { WebRequirementsService } from './web-requirements.service.js';
 describe('WebRequirementsService', () => {
   let fileSystem: StubFileSystem;
   let runner: StubProcessRunner;
+  let git: StubGitAvailability;
   let connection: FakeClientConnection;
   let service: WebRequirementsService;
 
@@ -21,17 +23,18 @@ describe('WebRequirementsService', () => {
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     fileSystem = new StubFileSystem();
     runner = new StubProcessRunner();
+    git = new StubGitAvailability(false);
     connection = new FakeClientConnection('requester');
     const catalog = new StubRequirementCatalog('darwin');
     service = new WebRequirementsService(
-      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), new StubProcessRunner(), catalog),
+      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), new StubProcessRunner(), git, catalog),
       new InstallRequirementUseCase(runner, catalog),
     );
   });
 
   it('should answer the requester with the report, which turns ok once git is found', async () => {
     await service.get(connection);
-    fileSystem.addBinary('git');
+    git.available = true;
     await service.get(connection, true);
 
     expect(connection.sent).toEqual([

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { createHash } from 'node:crypto';
 
 import { type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -213,7 +214,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
     const projectSettings = new StubProjectSettingsPort();
-    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
     const previewKit = createPreviewKit();
     const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);

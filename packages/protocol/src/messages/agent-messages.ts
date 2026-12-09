@@ -19,7 +19,7 @@ export const AGENT_MESSAGES = {
   'requirement.gitForWindows': 'Install Git for Windows from {{url}}, then check again.',
   'requirement.gitWithPackageManager': 'Install git with your system package manager, then check again.',
   'requirement.nodeDownload': 'Install Node.js {{minimum}} or newer from {{url}}, then check again.',
-  'requirement.nodeNotRunning': 'Node.js is on the PATH but does not run: reinstall it from {{url}}, then check again.',
+  'requirement.nodeNotRunning': 'Node.js is on the PATH but does not answer node --version: pick a version in your version manager or reinstall it from {{url}}, then check again.',
   'requirement.nodeOutdated': 'Node.js {{version}} is older than {{minimum}}: update it from {{url}} or switch versions with {{manager}} ({{managerUrl}}), then check again.',
   'requirement.pnpmInstall': 'Install pnpm with npm install -g pnpm (other ways at {{url}}), then check again.',
   'requirement.installerStopped': 'The installer stopped with code {{code}}.',

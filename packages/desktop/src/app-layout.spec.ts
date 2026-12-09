@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 
+import { bundledNode } from '../scripts/lib/node-runtime.mjs';
+
 import { resolveAppLayout, userDataFolder } from './app-layout.js';
 
 
@@ -40,6 +42,12 @@ describe('resolveAppLayout', () => {
       webDir: join('/app/resources', 'web'),
       resourcesDir: '/app/resources',
     });
+  });
+
+  it.each(['linux', 'darwin', 'win32'] as const)('should run the Node.js that fetch-node.mjs puts in the resources on %s', (platform) => {
+    const layout = resolveAppLayout({ isPackaged: true, platform, resourcesPath: '/app/resources', moduleDir: '/app/resources/app.asar/dist' });
+
+    expect(layout.nodePath).toBe(bundledNode(join('/app/resources', 'node'), platform));
   });
 });
 

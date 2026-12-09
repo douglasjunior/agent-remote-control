@@ -68,8 +68,8 @@ by the user or discovered in the project and are not always pnpm); `timeout` and
 Sites: `ManagedProcessRunnerAdapter` (`run` and `runInteractive` start their process through `spawn`, so the agent CLIs, the login processes, the version and login-state probes, the speech tools and
 the `/shell` command all get it), `ShellPreviewProcessAdapter` (dev server, `stop` calls `terminate`),
 `ShellProjectSetupAdapter` (set-up command) and `NodeWorkspaceCommandAdapter` (git and shell commands of the workspace;
-its timeout and output limit call `terminate`, so a command that outlives them ends with its tree).
-`GitProjectRepositoryAdapter` (`git init`) uses `execFile` with `IChildEnvironmentPort` and registers the child itself.
+its timeout and output limit call `terminate`, so a command that outlives them ends with its tree) and
+`GitProjectRepositoryAdapter` (`git init` and the first commit).
 
 ## The server owns its children
 

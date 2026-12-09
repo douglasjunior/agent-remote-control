@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, rs } from '@rstest/core';
 
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { AgentRegistryService } from '../../agent-definitions/services/agent-registry.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -48,7 +49,7 @@ function setup() {
   skills.writers = ['CEO'];
   const workspace = new StubWorkspacePort(['my-app']);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());

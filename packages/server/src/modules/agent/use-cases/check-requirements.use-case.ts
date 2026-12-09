@@ -6,6 +6,7 @@ import { IUserPathPort } from '../../paths/ports/user-path.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { NODE_MINIMUM_MAJOR } from '../constants/requirements.constant.js';
 import type { RequirementRequester } from '../models/requirement-requester.model.js';
+import { IGitAvailabilityPort } from '../ports/git-availability.port.js';
 import { RequirementCatalogService } from '../services/requirement-catalog.service.js';
 
 
@@ -23,12 +24,13 @@ export class CheckRequirementsUseCase {
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IUserPathPort) private readonly userPath: IUserPathPort,
     @Inject(IProcessRunnerPort) private readonly processRunner: IProcessRunnerPort,
+    @Inject(IGitAvailabilityPort) private readonly git: IGitAvailabilityPort,
     private readonly catalog: RequirementCatalogService,
   ) {}
 
   async execute({ refresh = false, onServerMachine }: RequirementRequester & { readonly refresh?: boolean }): Promise<RequirementsReport> {
     await (refresh ? this.userPath.refresh() : this.userPath.settled());
-    const git = this.fileSystem.isInPath('git') ? { ok: true } : { ok: false, ...this.catalog.gitHint() };
+    const git = await this.git.isAvailable() ? { ok: true } : { ok: false, ...this.catalog.gitHint() };
     return {
       git,
       node: await this.node(),

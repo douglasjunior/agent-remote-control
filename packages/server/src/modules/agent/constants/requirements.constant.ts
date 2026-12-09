@@ -23,6 +23,20 @@ export const REQUIREMENT_INSTALLERS: Readonly<Partial<Record<NodeJS.Platform, re
   darwin: [{ name: 'xcode-clt', command: 'xcode-select', args: ['--install'] }],
 };
 
+export type RequirementProbe = {
+  readonly command: string;
+  readonly args: readonly string[];
+};
+
+/**
+ * A command that must also succeed for the `git` on the `PATH` to count, by platform. macOS ships `/usr/bin/git` as a
+ * stub that opens the installer of the Command Line Tools until they are there, so its presence alone says nothing;
+ * `xcode-select -p` fails while they are missing, without opening anything.
+ */
+export const GIT_PROBES: Readonly<Partial<Record<NodeJS.Platform, RequirementProbe>>> = {
+  darwin: { command: 'xcode-select', args: ['-p'] },
+};
+
 /** What to tell the person to do about a missing `git`, by platform. */
 export const GIT_HINTS: Readonly<Partial<Record<NodeJS.Platform, () => RequirementHint>>> = {
   darwin: () => hintOf('requirement.gitWithXcode'),

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   GIT_HINT_DEFAULT,
+  GIT_PROBES,
   GIT_HINTS,
   NODE_MISSING_HINT,
   NODE_NOT_RUNNING_HINT,
@@ -12,6 +13,7 @@ import {
   REQUIREMENT_INSTALLERS,
   type RequirementHint,
   type RequirementInstaller,
+  type RequirementProbe,
 } from '../constants/requirements.constant.js';
 
 
@@ -24,6 +26,11 @@ export class RequirementCatalogService {
 
   installers(): readonly RequirementInstaller[] {
     return REQUIREMENT_INSTALLERS[this.platform()] ?? [];
+  }
+
+  /** What must also run for the `git` on the `PATH` to count, on the platforms that need it. */
+  gitProbe(): RequirementProbe | undefined {
+    return GIT_PROBES[this.platform()];
   }
 
   gitHint(): RequirementHint {

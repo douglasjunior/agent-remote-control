@@ -1,6 +1,7 @@
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
+import { StubGitAvailability } from '../testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 
 import { CheckRequirementsUseCase } from './check-requirements.use-case.js';
@@ -10,13 +11,15 @@ describe('CheckRequirementsUseCase', () => {
   let fileSystem: StubFileSystem;
   let userPath: StubUserPath;
   let runner: StubProcessRunner;
-  const useCaseOn = (platform: NodeJS.Platform) => new CheckRequirementsUseCase(fileSystem, userPath, runner, new StubRequirementCatalog(platform));
+  let git: StubGitAvailability;
+  const useCaseOn = (platform: NodeJS.Platform) => new CheckRequirementsUseCase(fileSystem, userPath, runner, git, new StubRequirementCatalog(platform));
   let useCase: CheckRequirementsUseCase;
 
   beforeEach(() => {
     fileSystem = new StubFileSystem();
     userPath = new StubUserPath();
     runner = new StubProcessRunner();
+    git = new StubGitAvailability(false);
     runner.runResult = async () => ({ exitCode: 0, output: 'v24.23.0\n' });
     useCase = useCaseOn('linux');
   });
@@ -27,7 +30,7 @@ describe('CheckRequirementsUseCase', () => {
     });
 
     it('should report git as ok, offering no install, when it is on the PATH', async () => {
-      fileSystem.addBinary('git');
+      git.available = true;
 
       expect(await useCaseOn('darwin').execute({ onServerMachine: true })).toMatchObject({ git: { ok: true }, installable: [] });
       expect(userPath.refreshes).toBe(0);
@@ -53,7 +56,7 @@ describe('CheckRequirementsUseCase', () => {
 
     it('should read the PATH again on refresh, so a git installed meanwhile is found', async () => {
       expect((await useCase.execute({ onServerMachine: true })).git.ok).toBe(false);
-      fileSystem.addBinary('git');
+      git.available = true;
 
       expect((await useCase.execute({ refresh: true, onServerMachine: true })).git.ok).toBe(true);
       expect(userPath.refreshes).toBe(1);

@@ -1,3 +1,4 @@
+import { StubGitAvailability } from '../../agent/testing/stub-git-availability.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';
@@ -12,6 +13,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
   let settings: StubProjectSettingsPort;
   let setup: StubProjectSetupPort;
   let notifier: StubProjectsChangeNotifierPort;
+  let git: StubGitAvailability;
   let useCase: CreateProjectFromTemplateUseCase;
 
   beforeEach(() => {
@@ -21,7 +23,8 @@ describe('CreateProjectFromTemplateUseCase', () => {
     settings = new StubProjectSettingsPort();
     setup = new StubProjectSetupPort();
     notifier = new StubProjectsChangeNotifierPort();
-    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, settings, setup, notifier);
+    git = new StubGitAvailability();
+    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, settings, setup, notifier, git);
   });
 
   it('should copy the template, start the repository, keep the commands and run the setup', async () => {
@@ -74,6 +77,14 @@ describe('CreateProjectFromTemplateUseCase', () => {
     expect(templates.discarded).toEqual(['/workspaces/shop']);
     expect(setup.runs).toHaveLength(0);
     expect(notifier.notifications).toBe(0);
+  });
+
+  it('should refuse without a git that runs, in words the web app translates, before copying anything', async () => {
+    git.available = false;
+
+    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toMatchObject({ ok: false, code: 'project.gitMissing' });
+    expect(templates.copied).toEqual([]);
+    expect(repository.initialized).toEqual([]);
   });
 
   it('should keep the project and report the output of a setup that fails', async () => {
