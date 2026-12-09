@@ -271,8 +271,10 @@ expects: `server/dist/main.js`, `web/` and `node/bin/node` (`node.exe` on Window
   `PARTNER_CENTER_TENANT_ID`/`PARTNER_CENTER_CLIENT_ID` through its federated credential for the `microsoft-store`
   environment, no client secret (the job has `environment: microsoft-store` and `id-token: write`; the script reads
   `PARTNER_CENTER_ACCESS_TOKEN`),
-  delete the pending submission, create one (a copy of the last published), mark its packages `PendingDelete` and add the
-  `.appx` as `PendingUpload`, update, upload the ZIP to the SAS URL, commit and poll while `CommitStarted` (30 minutes at
+  delete the pending submission (one made or edited in Partner Center, which the API cannot delete, fails the job with
+  what to do), create one (a copy of the last published), mark its packages `PendingDelete`, add the `.appx` as
+  `PendingUpload` and set `targetPublishMode: Immediate` (published once certified, whatever the copy had), update,
+  upload the ZIP to the SAS URL, commit and poll while `CommitStarted` (30 minutes at
   most; a failed status throws the reported errors). It never logs the token or the upload URL. Without the two
   secrets the job skips with a notice; with one of them it fails. `docs/build-and-release.md` covers the identity,
   local tests, the submission and the Partner Center setup.

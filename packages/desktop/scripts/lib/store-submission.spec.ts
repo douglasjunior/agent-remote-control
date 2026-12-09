@@ -92,7 +92,7 @@ describe('submitToStore', () => {
     expect(requests.filter(request => request.url.startsWith(API)).every(request => request.headers.Authorization === 'Bearer the-token')).toBe(true);
   });
 
-  it('should replace the packages of the copied submission and keep everything else', async () => {
+  it('should replace the packages of the copied submission, publish it once certified and keep everything else', async () => {
     const { submit, requests } = create();
 
     await submit();
@@ -104,7 +104,18 @@ describe('submitToStore', () => {
         { fileName: 'ARC-1.0.0-x64.appx', fileStatus: 'PendingDelete', id: '10', version: '1.0.0.0' },
         { fileName: 'ARC-1.1.0-x64.appx', fileStatus: 'PendingUpload', minimumDirectXVersion: 'None', minimumSystemRam: 'None' },
       ],
+      targetPublishMode: 'Immediate',
     }));
+  });
+
+  it('should publish once certified even when the copied submission waited for a manual publish', async () => {
+    const { submit, requests } = create({
+      [`POST ${API}/submissions`]: { status: 201, body: { id: '2', fileUploadUrl: UPLOAD_URL, targetPublishMode: 'Manual', targetPublishDate: '1601-01-01T00:00:00Z' } },
+    });
+
+    await submit();
+
+    expect(JSON.parse(bodyOf(requests, 'PUT', `${API}/submissions/2`) as string)).toMatchObject({ targetPublishMode: 'Immediate' });
   });
 
   it('should add the package to a copied submission that has none', async () => {
@@ -144,6 +155,28 @@ describe('submitToStore', () => {
 
     expect(requests.map(request => `${request.method} ${request.url}`).slice(0, 3)).toEqual([`GET ${API}`, `DELETE ${API}/submissions/7`, `POST ${API}/submissions`]);
     expect(logs).toContain('Deleting the pending submission 7');
+  });
+
+  it('should say what to do when the pending submission was made in Partner Center, which the API cannot delete', async () => {
+    const { submit, requests } = create({
+      [`GET ${API}`]: { status: 200, body: { id: APP, pendingApplicationSubmission: { id: '7' } } },
+      [`DELETE ${API}/submissions/7`]: { status: 400, body: { code: 'InvalidOperation', message: 'Ingestion API can only update, delete, and commit submissions that are created through the API.' } },
+    });
+
+    const failure = submit();
+
+    await expect(failure).rejects.toThrow('The pending submission 7 cannot be deleted through the API, which deletes only the submissions it created (one created or edited in Partner Center is not): delete it in Partner Center, then run this job again.');
+    await expect(failure).rejects.toThrow(/InvalidOperation/);
+    expect(requests.map(request => `${request.method} ${request.url}`)).toEqual([`GET ${API}`, `DELETE ${API}/submissions/7`]);
+  });
+
+  it('should fail with the API\'s own answer when the pending submission cannot be deleted for another reason', async () => {
+    const { submit } = create({
+      [`GET ${API}`]: { status: 200, body: { id: APP, pendingApplicationSubmission: { id: '7' } } },
+      [`DELETE ${API}/submissions/7`]: { status: 409, body: { code: 'InvalidState', message: 'The submission could not be deleted in its current state.' } },
+    });
+
+    await expect(submit()).rejects.toThrow(`DELETE ${API}/submissions/7 failed with 409:`);
   });
 
   it('should poll while the commit runs and report the status it reaches', async () => {

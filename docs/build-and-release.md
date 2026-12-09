@@ -249,15 +249,17 @@ https://manage.devcenter.microsoft.com` gives the token of the submission API, m
 1. Reads the app (`9NQPBTZB29N2`) and deletes its pending submission, if there is one: the API allows one at a time.
 2. [Creates a submission](https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions), a copy of the last
    published one, so the listings, pricing, properties and certification notes carry over unchanged.
-3. Marks the packages of the copy `PendingDelete`, adds the new `.appx` as `PendingUpload` and updates the submission.
+3. Marks the packages of the copy `PendingDelete`, adds the new `.appx` as `PendingUpload`, sets `targetPublishMode` to
+   `Immediate` and updates the submission.
 4. Uploads the ZIP to the Azure Blob Storage URL of the submission, commits it and polls its status while it is
    `CommitStarted`, up to 30 minutes. `CommitFailed` (or another failed status) fails the job with the errors Partner
    Center reports; otherwise the log ends with the submission id and its status, usually `PreProcessing`.
 
-The submission then goes through certification as one made in Partner Center does, and is published when it passes
-(the publish mode of the copied submission). Follow it under the product's submissions in Partner Center. The job
-deletes a pending submission, one started by hand in Partner Center included, so finish or discard a draft there
-before a release. When the API refuses to delete it, the job fails with the API's answer.
+The submission then goes through certification as one made in Partner Center does, and is published as soon as it
+passes, whatever publish mode the copied submission had: a release reaches the Store with no one opening Partner Center.
+Follow it under the product's submissions there. The job deletes a pending submission the API created. The API cannot
+delete one created or edited in Partner Center, and changing a setting of the product there opens such a draft: the job
+then fails, saying to delete that draft in Partner Center and run the job again (`gh run rerun <run id> --failed`).
 
 The first submission of the product was made by hand in Partner Center, which the API requires (it cannot create the
 first one or fill the age ratings). To change the listing, change it in Partner Center after a release's submission
