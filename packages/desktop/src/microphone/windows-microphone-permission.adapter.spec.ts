@@ -1,4 +1,4 @@
-import type { SystemMicrophoneStatus } from './microphone-permission.port.js';
+import type { SystemMicrophoneStatus } from './system-microphone-status.util.js';
 import { WindowsMicrophonePermission } from './windows-microphone-permission.adapter.js';
 
 
@@ -22,7 +22,7 @@ describe('WindowsMicrophonePermission', () => {
     const permission = new WindowsMicrophonePermission(() => 'denied', address => opened.push(address));
     permission.openSettings();
 
-    expect(permission).toMatchObject({ system: 'windows', opensSettings: true });
+    expect(permission.system).toBe('windows');
     expect(opened).toEqual(['ms-settings:privacy-microphone']);
   });
 });

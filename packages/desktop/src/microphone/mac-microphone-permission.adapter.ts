@@ -1,12 +1,6 @@
-import { type IMicrophonePermission, type MicrophoneState, permissionOf, type SystemMicrophoneStatus } from './microphone-permission.port.js';
+import type { IMicrophonePermission, MicrophoneState } from './microphone-permission.port.js';
+import { type ISystemPreferencesMicrophone, permissionOf } from './system-microphone-status.util.js';
 
-
-/** Electron's `systemPreferences` on macOS. */
-export interface IMacMicrophone {
-  status(): SystemMicrophoneStatus;
-  /** Shows macOS's question; resolves with the person's answer. */
-  ask(): Promise<boolean>;
-}
 
 const PRIVACY_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone';
 
@@ -17,9 +11,8 @@ const PRIVACY_SETTINGS = 'x-apple.systempreferences:com.apple.preference.securit
  */
 export class MacMicrophonePermission implements IMicrophonePermission {
   readonly system = 'macos';
-  readonly opensSettings = true;
 
-  constructor(private readonly macOS: IMacMicrophone, private readonly openExternal: (address: string) => void) {}
+  constructor(private readonly macOS: ISystemPreferencesMicrophone, private readonly openExternal: (address: string) => void) {}
 
   current(): MicrophoneState {
     return permissionOf(this.macOS.status());

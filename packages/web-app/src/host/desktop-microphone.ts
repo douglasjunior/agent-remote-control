@@ -1,4 +1,4 @@
-import type { DesktopMicrophone, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
+import type { IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
 
 import type { IMicrophoneAccess, MicrophoneBlocked, MicrophonePermission } from './app-host.js';
 
@@ -12,16 +12,12 @@ export class DesktopAppMicrophone implements IMicrophoneAccess {
   constructor(private readonly api: Pick<IArcDesktopApi, 'microphone' | 'openMicrophoneSettings'>) {}
 
   async permission(): Promise<MicrophonePermission> {
-    const answer = await this.api.microphone();
-    return answer?.state === 'denied' ? this.blocked(answer) : { state: 'ready' };
-  }
-
-  async refusal(): Promise<MicrophoneBlocked | null> {
-    const answer = await this.api.microphone();
-    return answer === null ? null : this.blocked(answer);
-  }
-
-  private blocked({ system, opensSettings }: DesktopMicrophone): MicrophoneBlocked {
-    return { state: 'blocked', place: system, ...(opensSettings && { openSettings: () => this.api.openMicrophoneSettings() }) };
+    const { state, system, opensSettings } = await this.api.microphone();
+    const blocked: MicrophoneBlocked = {
+      state: 'blocked',
+      place: system,
+      ...(opensSettings && { openSettings: () => this.api.openMicrophoneSettings() }),
+    };
+    return state === 'denied' ? blocked : { state: 'ready', refusal: blocked };
   }
 }

@@ -1,11 +1,11 @@
-import { type IMacMicrophone, MacMicrophonePermission } from './mac-microphone-permission.adapter.js';
-import type { SystemMicrophoneStatus } from './microphone-permission.port.js';
+import { MacMicrophonePermission } from './mac-microphone-permission.adapter.js';
+import type { ISystemPreferencesMicrophone, SystemMicrophoneStatus } from './system-microphone-status.util.js';
 
 
 function macOn(status: SystemMicrophoneStatus, answer = true) {
   const asked: number[] = [];
   const opened: string[] = [];
-  const system: IMacMicrophone = {
+  const system: ISystemPreferencesMicrophone = {
     status: () => status,
     ask: async () => {
       asked.push(1);
@@ -42,7 +42,7 @@ describe('MacMicrophonePermission', () => {
 
     permission.openSettings();
 
-    expect(permission).toMatchObject({ system: 'macos', opensSettings: true });
+    expect(permission.system).toBe('macos');
     expect(opened).toEqual(['x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone']);
   });
 });

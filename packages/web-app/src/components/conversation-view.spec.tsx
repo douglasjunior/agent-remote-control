@@ -763,7 +763,7 @@ describe('ConversationView', () => {
         fireEvent.click(button);
         fireEvent.click(button);
         await waitFor(() => expect(button).toBeDisabled());
-        act(() => answer({ state: 'ready' }));
+        act(() => answer({ state: 'ready', refusal: { state: 'blocked', place: 'browser' } }));
 
         await screen.findByRole('status', { name: 'Recording' });
         expect(media.getUserMedia).toHaveBeenCalledTimes(1);

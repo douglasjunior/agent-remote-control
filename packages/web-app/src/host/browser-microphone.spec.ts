@@ -19,18 +19,14 @@ describe('browserMicrophone', () => {
   it.each(['granted', 'prompt'] as const)('should be ready when the browser answers %s', async (state) => {
     rs.stubGlobal('navigator', { permissions: permissionsAnswering(state) });
 
-    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready' });
+    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready', refusal: { state: 'blocked', place: 'browser' } });
   });
 
   it('should be ready, leaving the question to the recording, where the browser cannot read the permission', async () => {
     rs.stubGlobal('navigator', { permissions: { query: async () => Promise.reject(new TypeError('microphone is not a permission name')) } });
-    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready' });
+    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready', refusal: { state: 'blocked', place: 'browser' } });
 
     rs.stubGlobal('navigator', {});
-    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready' });
-  });
-
-  it('should point a refused recording at the browser', async () => {
-    await expect(browserMicrophone.refusal()).resolves.toEqual({ state: 'blocked', place: 'browser' });
+    await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready', refusal: { state: 'blocked', place: 'browser' } });
   });
 });

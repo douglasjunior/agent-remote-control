@@ -1,4 +1,5 @@
-import { type IMicrophonePermission, type MicrophoneState, permissionOf, type SystemMicrophoneStatus } from './microphone-permission.port.js';
+import type { IMicrophonePermission, MicrophoneState } from './microphone-permission.port.js';
+import { permissionOf, type SystemMicrophoneStatus } from './system-microphone-status.util.js';
 
 
 const PRIVACY_SETTINGS = 'ms-settings:privacy-microphone';
@@ -9,7 +10,6 @@ const PRIVACY_SETTINGS = 'ms-settings:privacy-microphone';
  */
 export class WindowsMicrophonePermission implements IMicrophonePermission {
   readonly system = 'windows';
-  readonly opensSettings = true;
 
   constructor(private readonly status: () => SystemMicrophoneStatus, private readonly openExternal: (address: string) => void) {}
 

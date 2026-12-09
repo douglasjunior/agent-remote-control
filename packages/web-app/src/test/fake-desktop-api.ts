@@ -30,7 +30,7 @@ export type FakeDesktopApi = IArcDesktopApi & {
 };
 
 /** A desktop bridge that keeps its state in memory and lets a spec push the events the main process would. */
-export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string; system?: DesktopSystem } = {}): FakeDesktopApi {
+export function fakeDesktopApi(initial: { address?: DesktopAddress | null; update?: DesktopUpdateState; startup?: DesktopStartupState; language?: string; system?: DesktopSystem; opensSettings?: boolean } = {}): FakeDesktopApi {
   let address = initial.address === undefined ? { url: 'ws://127.0.0.1:4317', token: 'desktop-token' } : initial.address;
   let update: DesktopUpdateState = initial.update ?? { kind: 'none' };
   let startup: DesktopStartupState = initial.startup ?? { kind: 'ready' };
@@ -93,7 +93,7 @@ export function fakeDesktopApi(initial: { address?: DesktopAddress | null; updat
     microphone: async (): Promise<DesktopMicrophone> => ({
       state: api.microphoneState,
       system: initial.system ?? 'macos',
-      opensSettings: (initial.system ?? 'macos') !== 'linux',
+      opensSettings: initial.opensSettings ?? true,
     }),
     microphoneSettingsOpened: 0,
     openMicrophoneSettings: () => {

@@ -136,8 +136,8 @@ export interface IArcDesktopApi {
   language(): string;
   /** Saves the language of the interface; the tray, the menu and the native notifications follow it. */
   setLanguage(language: string): void;
-  /** The system's permission for the app to use the microphone, read now; `null` for a page the app does not answer. */
-  microphone(): Promise<DesktopMicrophone | null>;
+  /** The system's permission for the app to use the microphone, read now. */
+  microphone(): Promise<DesktopMicrophone>;
   /** Opens the system's microphone privacy settings, where `opensSettings` says it can. */
   openMicrophoneSettings(): void;
 }

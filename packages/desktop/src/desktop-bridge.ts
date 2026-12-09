@@ -110,12 +110,12 @@ export class DesktopBridge {
 
   microphone(sender: DesktopSender): DesktopMicrophone | null {
     const { microphone } = this.deps;
-    return this.trusts(sender) ? { state: microphone.current(), system: microphone.system, opensSettings: microphone.opensSettings } : null;
+    return this.trusts(sender) ? { state: microphone.current(), system: microphone.system, opensSettings: microphone.openSettings !== undefined } : null;
   }
 
   openMicrophoneSettings(sender: DesktopSender): void {
-    if (this.trusts(sender) && this.deps.microphone.opensSettings) {
-      this.deps.microphone.openSettings();
+    if (this.trusts(sender)) {
+      this.deps.microphone.openSettings?.();
     }
   }
 

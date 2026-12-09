@@ -29,15 +29,16 @@ export type MicrophoneBlocked = {
   readonly openSettings?: () => void;
 };
 
-/** What the microphone of this device allows before a recording: `ready` (the browser or the system may still ask). */
-export type MicrophonePermission = { readonly state: 'ready' } | MicrophoneBlocked;
+/**
+ * What the microphone of this device allows before a recording: `ready` (the browser or the system may still ask, and
+ * `refusal` says where to allow it if they refuse), or blocked.
+ */
+export type MicrophonePermission = { readonly state: 'ready'; readonly refusal: MicrophoneBlocked } | MicrophoneBlocked;
 
 /** The microphone of the device the page runs on. */
 export interface IMicrophoneAccess {
   /** Reads the permission now, without asking the person. */
   permission(): Promise<MicrophonePermission>;
-  /** What to tell when a recording is refused while the permission read `ready`; `null` when the page cannot know. */
-  refusal(): Promise<MicrophoneBlocked | null>;
 }
 
 /** What the page can do where it runs. Each entry builds its own, and components read it through `useHost`. */

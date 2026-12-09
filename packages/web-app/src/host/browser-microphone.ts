@@ -13,10 +13,9 @@ export const browserMicrophone: IMicrophoneAccess = {
   permission: async () => {
     try {
       const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-      return status.state === 'denied' ? BLOCKED_IN_BROWSER : { state: 'ready' };
+      return status.state === 'denied' ? BLOCKED_IN_BROWSER : { state: 'ready', refusal: BLOCKED_IN_BROWSER };
     } catch {
-      return { state: 'ready' };
+      return { state: 'ready', refusal: BLOCKED_IN_BROWSER };
     }
   },
-  refusal: async () => BLOCKED_IN_BROWSER,
 };

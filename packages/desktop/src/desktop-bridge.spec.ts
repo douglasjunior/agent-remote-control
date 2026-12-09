@@ -20,10 +20,9 @@ function create(language: UiLanguage = 'en', opensSettings = true) {
     setLanguage: next => calls.push(`language ${next}`),
     microphone: {
       system: 'macos',
-      opensSettings,
       current: () => 'denied',
       allow: async () => false,
-      openSettings: () => calls.push('microphone settings'),
+      ...(opensSettings && { openSettings: () => calls.push('microphone settings') }),
     },
   });
   return { bridge, sent, calls };
