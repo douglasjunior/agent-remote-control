@@ -14,6 +14,7 @@ export type DirectChangeIssue =
   | { readonly kind: 'wrong_branch'; readonly projectName: string; readonly expectedBranch: string; readonly actualBranch: string | null }
   | { readonly kind: 'git_error'; readonly projectName: string; readonly message: string }
   | { readonly kind: 'git_missing'; readonly projectName: string }
+  | { readonly kind: 'not_a_repo'; readonly projectName: string }
   | { readonly kind: 'commits_remaining'; readonly projectName: string };
 
 export type DirectChangeStart = {
@@ -107,10 +108,10 @@ export class DirectChangeService {
 
     const state = await this.projectGit.inspect(projectName);
     let issue: DirectChangeIssue | undefined;
-    if (state.kind === 'git_missing') {
-      issue = { kind: 'git_missing', projectName };
-    } else if (state.kind !== 'ready' || state.branch !== branch) {
-      issue = { kind: 'wrong_branch', projectName, expectedBranch: branch, actualBranch: state.kind === 'ready' ? state.branch : null };
+    if (state.kind !== 'ready') {
+      issue = { kind: state.kind, projectName };
+    } else if (state.branch !== branch) {
+      issue = { kind: 'wrong_branch', projectName, expectedBranch: branch, actualBranch: state.branch };
     }
 
     let directCommits: readonly string[] = (await this.artifacts.get(conversationId, taskId))?.directCommits ?? [];

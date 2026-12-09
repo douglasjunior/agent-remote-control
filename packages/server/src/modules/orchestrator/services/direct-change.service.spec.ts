@@ -165,10 +165,12 @@ describe('DirectChangeService', () => {
     expect(branchRes.effectiveVerdict).toBe('INCOMPLETE');
     expect(branchRes.issue).toEqual({ kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: 'other' });
 
-    projectGit.state = { kind: 'git_missing' };
-    const gitRes = await service.settle(begin.start, { outcome: 'finished', rawVerdict: 'DONE' });
-    expect(gitRes.effectiveVerdict).toBe('INCOMPLETE');
-    expect(gitRes.issue).toEqual({ kind: 'git_missing', projectName: 'shop' });
+    for (const kind of ['git_missing', 'not_a_repo'] as const) {
+      projectGit.state = { kind };
+      const gitRes = await service.settle(begin.start, { outcome: 'finished', rawVerdict: 'DONE' });
+      expect(gitRes.effectiveVerdict).toBe('INCOMPLETE');
+      expect(gitRes.issue).toEqual({ kind, projectName: 'shop' });
+    }
 
     projectGit.state = { kind: 'ready', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, head: 'h1', dirty: false };
     projectGit.listCommitsError = new Error('git log failed');

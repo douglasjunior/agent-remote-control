@@ -79,7 +79,8 @@ export class CheckRequirementsUseCase {
    */
   private async versionOf(command: string): Promise<string | undefined> {
     const { exitCode, output } = await this.processRunner.run(command, ['--version'], { cwd: tmpdir(), signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) });
-    // The version is a line of its own: a shim may print notes around it (Corepack's download notice, say).
-    return exitCode === 0 ? /^v?(\d+\.\d+\.\d+)\s*$/m.exec(output)?.[1] : undefined;
+    // The version is a line of its own, a SemVer with any pre-release or build suffix: a shim may print notes around it
+    // (Corepack's download notice, say).
+    return exitCode === 0 ? /^v?(\d+\.\d+\.\d+)(?:[-+][0-9A-Za-z.-]+)?\s*$/m.exec(output)?.[1] : undefined;
   }
 }

@@ -59,6 +59,12 @@ describe('agent-result.prompt', () => {
     expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
       artifactId: 'T-1',
       verdict: 'INCOMPLETE',
+      directChangeIssue: { kind: 'not_a_repo', projectName: 'shop' },
+    })).toContain('Project folder "shop" is no longer a git repository, so its commits cannot be checked and the task is incomplete.');
+
+    expect(buildAgentResult('DEVELOPER', 'shop', 'DONE', {
+      artifactId: 'T-1',
+      verdict: 'INCOMPLETE',
       directChangeIssue: { kind: 'git_error', projectName: 'shop', message: 'git failed' },
     })).toContain('Could not verify the commits in project "shop" (git failed), so the task is incomplete.');
 

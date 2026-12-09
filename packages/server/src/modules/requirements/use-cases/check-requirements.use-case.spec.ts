@@ -144,6 +144,17 @@ describe('CheckRequirementsUseCase', () => {
       expect((await useCase.execute({ onServerMachine: true })).pnpm).toEqual({ ok: true, version: '10.4.1' });
     });
 
+    it.each([
+      ['a pre-release', '11.0.0-rc.1\n', '11.0.0'],
+      ['Windows line endings', '10.4.1\r\n', '10.4.1'],
+      ['notes after it', '10.4.1\nUpdate available! 10.4.1 → 10.5.0.\n', '10.4.1'],
+    ])('should read the version through %s', async (_case, printed, version) => {
+      fileSystem.addBinary('pnpm');
+      runner.runResult = async command => ({ exitCode: 0, output: command === 'pnpm' ? printed : 'v24.23.0' });
+
+      expect((await useCase.execute({ onServerMachine: true })).pnpm).toEqual({ ok: true, version });
+    });
+
     it('should tell an old pnpm to update the way it was installed, and one that does not run to be reinstalled', async () => {
       fileSystem.addBinary('pnpm');
       runner.runResult = async command => ({ exitCode: 0, output: command === 'pnpm' ? '9.15.9' : 'v24.23.0' });
