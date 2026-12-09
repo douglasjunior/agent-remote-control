@@ -13,30 +13,55 @@ function systemWith(status: MicrophoneStatus, answer = true): ISystemMicrophone 
   return system;
 }
 
+function accessOn(platform: NodeJS.Platform, system: ISystemMicrophone) {
+  const opened: string[] = [];
+  return { access: new MicrophoneAccess(platform, system, address => opened.push(address)), opened };
+}
+
 describe('MicrophoneAccess', () => {
   it.each([
-    ['granted', true],
-    ['unknown', true],
-    ['denied', false],
-    ['restricted', false],
-  ] as const)('should answer from a %s macOS permission without asking', async (status, expected) => {
-    const system = systemWith(status);
+    ['granted', 'granted', true],
+    ['unknown', 'unrestricted', true],
+    ['denied', 'denied', false],
+    ['restricted', 'denied', false],
+  ] as const)('should report a %s permission of macOS and Windows as %s, and allow the page by it', async (status, state, allowed) => {
+    for (const platform of ['darwin', 'win32'] as const) {
+      const system = systemWith(status);
+      const { access } = accessOn(platform, system);
 
-    await expect(new MicrophoneAccess('darwin', system).allow()).resolves.toBe(expected);
-    expect(system.asked).toBe(0);
+      expect(access.current()).toBe(state);
+      await expect(access.allow()).resolves.toBe(allowed);
+      expect(system.asked).toBe(0);
+    }
   });
 
   it.each([true, false])('should ask macOS while nothing is decided, and follow the answer (%s)', async (answer) => {
     const system = systemWith('not-determined', answer);
+    const { access } = accessOn('darwin', system);
 
-    await expect(new MicrophoneAccess('darwin', system).allow()).resolves.toBe(answer);
+    expect(access.current()).toBe('not-determined');
+    await expect(access.allow()).resolves.toBe(answer);
     expect(system.asked).toBe(1);
   });
 
-  it.each(['win32', 'linux'] as const)('should leave the question to the page on %s', async (platform) => {
+  it('should leave the question to the page on Linux, which has no system permission', async () => {
     const system = systemWith('denied');
+    const { access, opened } = accessOn('linux', system);
 
-    await expect(new MicrophoneAccess(platform, system).allow()).resolves.toBe(true);
-    expect(system.asked).toBe(0);
+    expect(access.current()).toBe('unrestricted');
+    await expect(access.allow()).resolves.toBe(true);
+    access.openSettings();
+    expect(opened).toEqual([]);
+  });
+
+  it.each([
+    ['darwin', 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone'],
+    ['win32', 'ms-settings:privacy-microphone'],
+  ] as const)('should open the microphone privacy settings of %s', (platform, address) => {
+    const { access, opened } = accessOn(platform, systemWith('denied'));
+
+    access.openSettings();
+
+    expect(opened).toEqual([address]);
   });
 });

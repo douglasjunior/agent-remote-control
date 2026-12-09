@@ -16,6 +16,30 @@ export interface ILanguageStore {
   store(language: UiLanguage): void;
 }
 
+/**
+ * Where the person allows the microphone again: the privacy settings of macOS or Windows for the desktop app, the
+ * browser (its permission for the page, then the system's for the browser), or the system when nothing says which.
+ */
+export type MicrophonePlace = 'macos' | 'windows' | 'browser' | 'system';
+
+/** The microphone is blocked; `openSettings` opens the place where it is allowed, when the page can. */
+export type MicrophoneBlocked = {
+  readonly state: 'blocked';
+  readonly place: MicrophonePlace;
+  readonly openSettings?: () => void;
+};
+
+/** What the microphone of this device allows before a recording: `ready` (the browser or the system may still ask). */
+export type MicrophonePermission = { readonly state: 'ready' } | MicrophoneBlocked;
+
+/** The microphone of the device the page runs on. */
+export interface IMicrophoneAccess {
+  /** Reads the permission now, without asking the person. */
+  permission(): Promise<MicrophonePermission>;
+  /** What to tell when a recording is refused while the permission read `ready`. */
+  readonly refusal: MicrophoneBlocked;
+}
+
 /** What the page can do where it runs. Each entry builds its own, and components read it through `useHost`. */
 export type AppHost = {
   readonly kind: AppHostKind;
@@ -34,6 +58,7 @@ export type AppHost = {
   readonly updates: Pick<IArcDesktopApi, 'updateState' | 'onUpdateState' | 'installUpdate'> | null;
   /** What the app asks the page to show: a path (a clicked notification) or the share dialog (the tray); `null` elsewhere. */
   readonly requests: Pick<IArcDesktopApi, 'onNavigate' | 'onShare'> | null;
+  readonly microphone: IMicrophoneAccess;
 };
 
 /** What an entry renders: the host, the connection to its server and the base path of its routes. */

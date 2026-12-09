@@ -18,11 +18,28 @@ function create(language: UiLanguage = 'en') {
     installUpdate: () => calls.push('install'),
     language: () => language,
     setLanguage: next => calls.push(`language ${next}`),
+    platform: 'darwin',
+    microphone: {
+      current: () => 'denied',
+      openSettings: () => calls.push('microphone settings'),
+    },
   });
   return { bridge, sent, calls };
 }
 
 describe('DesktopBridge', () => {
+  it('should tell the renderer the microphone permission and open its settings, and nothing to another page', () => {
+    const { bridge, calls } = create();
+    const other = { pageUrl: 'https://example.com/', contentsId: 7 };
+
+    expect(bridge.microphone(PAGE)).toBe('denied');
+    expect(bridge.microphone(other)).toBeNull();
+    bridge.openMicrophoneSettings(PAGE);
+    bridge.openMicrophoneSettings(other);
+
+    expect(calls).toEqual(['microphone settings']);
+  });
+
   it('should hand the renderer the language in use', () => {
     expect(create('pt').bridge.init(PAGE)).toMatchObject({ language: 'pt' });
   });
@@ -40,7 +57,7 @@ describe('DesktopBridge', () => {
 
   it('should give a starting renderer the address, the update and the startup state', () => {
     const { bridge } = create();
-    expect(bridge.init(PAGE)).toEqual({ address: null, update: { kind: 'none' }, startup: { kind: 'starting' }, language: 'en' });
+    expect(bridge.init(PAGE)).toEqual({ address: null, update: { kind: 'none' }, startup: { kind: 'starting' }, language: 'en', platform: 'darwin' });
 
     bridge.setAddress({ url: 'ws://127.0.0.1:4317', token: 't' });
     bridge.setUpdate({ kind: 'ready', version: '2.0.0', action: 'restart' });
@@ -51,6 +68,7 @@ describe('DesktopBridge', () => {
       update: { kind: 'ready', version: '2.0.0', action: 'restart' },
       startup: { kind: 'ready' },
       language: 'en',
+      platform: 'darwin',
     });
   });
 

@@ -2,9 +2,9 @@ import { describe, expect, it, rs } from '@rstest/core';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MemoryRouter } from 'react-router';
 
 import { ConnectionProvider } from '../../connection/connection-context.js';
+import { ComposerProviders } from '../../test/composer-providers.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { PromptInput } from '../prompt-input/prompt-input.js';
 
@@ -37,8 +37,7 @@ function Harness({ onAnswer }: { readonly onAnswer: () => void }) {
 function setup() {
   const onAnswer = rs.fn();
   const connection = new FakeServerConnection();
-  // The composer lives inside the app's router.
-  render(<ConnectionProvider connection={connection}><Harness onAnswer={onAnswer} /></ConnectionProvider>, { wrapper: MemoryRouter });
+  render(<ConnectionProvider connection={connection}><Harness onAnswer={onAnswer} /></ConnectionProvider>, { wrapper: ComposerProviders });
   return { onAnswer, connection };
 }
 

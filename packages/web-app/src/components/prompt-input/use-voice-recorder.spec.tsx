@@ -138,14 +138,18 @@ describe('useVoiceRecorder', () => {
     expect(result.current.elapsedSeconds).toBe(3);
   });
 
-  it('should report a denied microphone', async () => {
+  it('should hand a denied microphone back to the caller, which says how to allow it', async () => {
     getUserMedia.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
     const { result } = renderHook(() => useVoiceRecorder());
+    let outcome: string | undefined;
 
-    await act(() => result.current.start());
+    await act(async () => {
+      outcome = await result.current.start();
+    });
 
+    expect(outcome).toBe('denied');
     expect(result.current.status).toBe('idle');
-    expect(result.current.error).toBe('Microphone access was denied');
+    expect(result.current.error).toBeNull();
   });
 
   it('should report any other failure and release a stream already opened', async () => {

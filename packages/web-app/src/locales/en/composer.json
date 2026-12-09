@@ -25,7 +25,6 @@
     "fallback": "Microphone {{number}}"
   },
   "voiceRecorder": {
-    "denied": "Microphone access was denied",
     "unavailable": "The selected microphone is not available",
     "failed": "Could not start the recording"
   },
@@ -89,5 +88,13 @@
     "customHint": "yours to change",
     "builtIn": "Built-in",
     "builtInHint": "ships with the server"
+  },
+  "microphoneBlocked": {
+    "title": "The microphone is blocked",
+    "macos": "ARC needs your permission to use the microphone. In System Settings › Privacy & Security › Microphone, turn on ARC, then try again.",
+    "windows": "ARC needs access to the microphone. In Settings › Privacy & security › Microphone, turn on \"Microphone access\" and \"Let desktop apps access your microphone\", then try again.",
+    "browser": "This browser does not let the page use the microphone. Click the icon next to the address, allow the microphone and try again. If it is already allowed, let the browser use the microphone in your system's privacy settings.",
+    "system": "The system did not let ARC use the microphone. Allow it in the system's privacy or sound settings, then try again.",
+    "openSettings": "Open settings"
   }
 }

@@ -13,6 +13,7 @@ import { Textarea } from '../ui/textarea.js';
 
 import { AttachmentChip } from './attachment-chip.js';
 import { FileMentionPopup } from './file-mention-popup.js';
+import { MicrophoneBlockedDialog } from './microphone-blocked-dialog.js';
 import { DEFAULT_MICROPHONE_ID } from './use-microphones.js';
 import type { PromptInputState } from './use-prompt-input.js';
 
@@ -34,7 +35,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
   readonly fieldClassName?: string;
 }) {
   const {
-    attachments, recorder, microphones, mentions, disabled, registerField, text, setText, canSubmit, submit, onKeyDown, position, attachRecording, speech,
+    attachments, recorder, microphone, microphones, mentions, disabled, registerField, text, setText, canSubmit, submit, onKeyDown, position, attachRecording, speech,
   } = input;
   const { t } = useTranslation('composer');
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -209,6 +210,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
         {actions}
         {submitButton}
       </div>
+      <MicrophoneBlockedDialog blocked={microphone.blocked} onClose={microphone.close} />
       <SpeechInstallDialog
         open={speech.open}
         setup={speech.setup}

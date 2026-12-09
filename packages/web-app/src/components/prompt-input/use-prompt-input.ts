@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { useConnection } from '../../connection/connection-context.js';
 
 import { useFileMentions } from './use-file-mentions.js';
+import { useMicrophoneGate } from './use-microphone-gate.js';
 import { useMicrophones } from './use-microphones.js';
 import { usePromptAttachments } from './use-prompt-attachments.js';
 import { usePromptHistory } from './use-prompt-history.js';
@@ -35,7 +36,8 @@ export function usePromptInput({ conversationId, createConversation, initialText
   const microphones = useMicrophones();
   const { start: startRecording } = recorder;
   const { preferredId: microphoneId } = microphones;
-  const speech = useSpeechGate(useCallback(() => void startRecording(microphoneId), [startRecording, microphoneId]));
+  const microphone = useMicrophoneGate(useCallback(() => startRecording(microphoneId), [startRecording, microphoneId]));
+  const speech = useSpeechGate(microphone.record);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const registerField = useCallback((field: HTMLTextAreaElement | null) => {
     fieldRef.current = field;
@@ -119,6 +121,7 @@ export function usePromptInput({ conversationId, createConversation, initialText
     position: history.position,
     attachments,
     recorder,
+    microphone,
     microphones,
     speech,
     mentions,

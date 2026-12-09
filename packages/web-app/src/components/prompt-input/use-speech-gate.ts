@@ -12,7 +12,7 @@ import { useSpeech } from '../speech/use-speech.js';
  * leads to Settings › Speech. Once the setup becomes ready the dialog closes and recording starts, so the first voice
  * message is not lost to a second tap. Until the host reports its speech recognition the button is unavailable.
  */
-export function useSpeechGate(record: () => void) {
+export function useSpeechGate(record: () => Promise<void>) {
   const { speech, install, cancel } = useSpeech();
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,14 +24,14 @@ export function useSpeechGate(record: () => void) {
   useEffect(() => {
     if (wasOpen.current && !open && ready) {
       setRequested(false);
-      record();
+      void record();
     }
     wasOpen.current = open;
   }, [open, ready, record]);
 
   const press = useCallback(() => {
     if (ready) {
-      record();
+      void record();
     } else {
       setRequested(true);
     }

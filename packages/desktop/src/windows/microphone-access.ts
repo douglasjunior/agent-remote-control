@@ -1,34 +1,68 @@
+import type { DesktopMicrophone } from '@agent-remote-control/protocol/desktop-api';
+
+
 /** What `systemPreferences.getMediaAccessStatus('microphone')` says. */
 export type MicrophoneStatus = 'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown';
 
-/** The system's own permission for the app to use the microphone (Electron's `systemPreferences` on macOS). */
+/** The system's own permission for the app to use the microphone (Electron's `systemPreferences`). */
 export interface ISystemMicrophone {
   status(): MicrophoneStatus;
-  /** Shows the system's question; resolves with the person's answer. */
+  /** Shows macOS's question; resolves with the person's answer. */
   ask(): Promise<boolean>;
 }
 
+/** The privacy settings of the microphone, on the systems whose permission covers the app. */
+const MICROPHONE_SETTINGS: Readonly<Partial<Record<NodeJS.Platform, string>>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  win32: 'ms-settings:privacy-microphone',
+};
+
 /**
- * Whether the system lets the app record. macOS gives an app the microphone only once the person allowed it, and a
- * recording without that permission delivers silence rather than an error, which speech recognition turns into a
- * made-up word. So on macOS the system is asked first, and a refusal denies the page's request: the composer then says
- * the microphone was denied. Elsewhere the page's request is the only question.
+ * The system's permission for the app to use the microphone, on macOS and Windows; Linux has none. A recording without
+ * it delivers silence on macOS rather than an error, which speech recognition turns into a made-up word, so the page's
+ * request is denied while the system refuses (the composer then says how to allow it), and macOS is asked first while
+ * nothing is decided.
  */
 export class MicrophoneAccess {
-  constructor(private readonly platform: NodeJS.Platform, private readonly system: ISystemMicrophone) {}
+  constructor(
+    private readonly platform: NodeJS.Platform,
+    private readonly system: ISystemMicrophone,
+    private readonly openExternal: (address: string) => void,
+  ) {}
 
   async allow(): Promise<boolean> {
-    if (this.platform !== 'darwin') {
-      return true;
-    }
-    switch (this.system.status()) {
-      case 'granted':
-      case 'unknown':
-        return true;
+    switch (this.current()) {
+      case 'denied':
+        return false;
       case 'not-determined':
         return this.system.ask();
       default:
-        return false;
+        return true;
+    }
+  }
+
+  /** Opens the system's microphone privacy settings; nothing happens where the system has none. */
+  openSettings(): void {
+    const address = MICROPHONE_SETTINGS[this.platform];
+    if (address !== undefined) {
+      this.openExternal(address);
+    }
+  }
+
+  current(): DesktopMicrophone {
+    if (MICROPHONE_SETTINGS[this.platform] === undefined) {
+      return 'unrestricted';
+    }
+    switch (this.system.status()) {
+      case 'granted':
+        return 'granted';
+      case 'denied':
+      case 'restricted':
+        return 'denied';
+      case 'not-determined':
+        return 'not-determined';
+      case 'unknown':
+        return 'unrestricted';
     }
   }
 }

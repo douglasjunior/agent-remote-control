@@ -5,6 +5,8 @@ import {
   DESKTOP_STARTUP_ACTION_CHANNEL,
   DESKTOP_INIT_CHANNEL,
   DESKTOP_LANGUAGE_CHANNEL,
+  DESKTOP_MICROPHONE_CHANNEL,
+  DESKTOP_MICROPHONE_SETTINGS_CHANNEL,
   DESKTOP_NAVIGATE_CHANNEL,
   DESKTOP_INSTALL_UPDATE_CHANNEL,
   DESKTOP_SHARE_CHANNEL,
@@ -174,7 +176,17 @@ function start() {
     onClosed: () => trayNotice.windowClosed(),
     onLoadFailed: error => log(`The window's page failed to load: ${error instanceof Error ? error.message : String(error)}`),
   });
+  const microphone = new MicrophoneAccess(
+    platform,
+    {
+      status: () => systemPreferences.getMediaAccessStatus('microphone'),
+      ask: () => systemPreferences.askForMediaAccess('microphone'),
+    },
+    address => void shell.openExternal(address).catch(error => log(`Opening the microphone settings failed: ${error instanceof Error ? error.message : String(error)}`)),
+  );
   const bridge = new DesktopBridge({
+    microphone,
+    platform,
     origins: rendererOrigins,
     changeSetting: key => void bootstrap?.changeSetting(key),
     startupAction: action => startup.handleAction(action),
@@ -252,6 +264,8 @@ function start() {
   ipcMain.on(DESKTOP_CHANGE_SETTING_CHANNEL, (event, key) => bridge.changeSetting(senderOf(event), key));
   ipcMain.on(DESKTOP_CONNECTED_CHANNEL, event => bridge.connected(senderOf(event)));
   ipcMain.on(DESKTOP_LANGUAGE_CHANNEL, (event, language) => bridge.setLanguage(senderOf(event), language));
+  ipcMain.handle(DESKTOP_MICROPHONE_CHANNEL, event => bridge.microphone(senderOf(event)));
+  ipcMain.on(DESKTOP_MICROPHONE_SETTINGS_CHANNEL, event => bridge.openMicrophoneSettings(senderOf(event)));
   // Closing the last window keeps the server and the tray running.
   app.on('window-all-closed', () => undefined);
   app.on('activate', () => void bootstrap?.openWindow());
@@ -318,10 +332,7 @@ function start() {
       headers.set('Content-Security-Policy', rendererContentSecurityPolicy(false, ports.current));
       return new Response(answer.body, { status: answer.status, headers });
     });
-    const permissions = new PermissionPolicy(rendererOrigins, new MicrophoneAccess(platform, {
-      status: () => systemPreferences.getMediaAccessStatus('microphone'),
-      ask: () => systemPreferences.askForMediaAccess('microphone'),
-    }));
+    const permissions = new PermissionPolicy(rendererOrigins, microphone);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
       void permissions.decide({
         permission,

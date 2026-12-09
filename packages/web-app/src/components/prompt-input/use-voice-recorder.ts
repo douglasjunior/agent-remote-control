@@ -12,15 +12,17 @@ const FORMATS = [
 
 export type VoiceRecorderStatus = 'idle' | 'starting' | 'recording';
 
+/**
+ * How a start ended: `recording`, `denied` (the browser or the system refused the microphone; the caller says how to
+ * allow it), `failed` (the recorder shows why) or `ignored` while a recording is under way.
+ */
+export type VoiceRecorderStart = 'recording' | 'denied' | 'failed' | 'ignored';
+
 const pickFormat = () => FORMATS.find(format => MediaRecorder.isTypeSupported(format.mimeType));
 
 const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
-function describeFailure(cause: unknown): string {
-  const name = cause instanceof DOMException ? cause.name : '';
-  if (name === 'NotAllowedError') {
-    return i18n.t('voiceRecorder.denied', { ns: 'composer' });
-  }
+function describeFailure(name: string): string {
   if (name === 'OverconstrainedError' || name === 'NotFoundError') {
     return i18n.t('voiceRecorder.unavailable', { ns: 'composer' });
   }
@@ -64,9 +66,9 @@ export function useVoiceRecorder() {
     return () => clearInterval(timer);
   }, [status]);
 
-  const start = useCallback(async (deviceId?: string) => {
+  const start = useCallback(async (deviceId?: string): Promise<VoiceRecorderStart> => {
     if (status !== 'idle') {
-      return;
+      return 'ignored';
     }
     setError(null);
     setStatus('starting');
@@ -87,11 +89,17 @@ export function useVoiceRecorder() {
       setElapsedSeconds(0);
       instance.start();
       setStatus('recording');
+      return 'recording';
     } catch (cause) {
       stream.current?.getTracks().forEach(track => track.stop());
       stream.current = null;
       setStatus('idle');
-      setError(describeFailure(cause));
+      const name = cause instanceof DOMException ? cause.name : '';
+      if (name === 'NotAllowedError') {
+        return 'denied';
+      }
+      setError(describeFailure(name));
+      return 'failed';
     }
   }, [status]);
 
