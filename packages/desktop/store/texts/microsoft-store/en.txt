@@ -2,7 +2,7 @@
 # Language: English (en), the neutral English listing that covers every country
 # Paste each block exactly as it is, without the "====" header line and without the lines starting with "#".
 
-==== Description (limit: 10000 characters | used: 3089) ====
+==== Description (limit: 10000 characters | used: 3196) ====
 ARC (Agent Remote Control) is a desktop app that puts the AI coding agents you already use behind one friendly interface, and wraps them in a team of specialized agents. Describe what you want, and the team scopes it, plans it, writes the code, reviews it and opens the pull request, on your computer, with your repositories and your logins.
 
 ARC does not replace your agent. It runs the agent command-line tools installed on your PC (Claude Code, Codex, GitHub Copilot, Cursor, Google Antigravity and OpenCode) and gives them a team structure and a board to work from.
@@ -35,7 +35,7 @@ IMPORTANT: the agents run with full autonomy on your computer, with the same per
 
 REQUIREMENTS
 • At least one supported agent command-line tool installed on your PC, under your own account or API key. ARC lists the ones it finds on first launch and links to the install page of the missing ones; you can sign in from ARC itself. OpenCode works with its free and local models without a login.
-• Git, which the first launch checks for.
+• Git, Node.js 24 or newer and pnpm 10 or newer, for the projects ARC creates. The first launch checks them and says how to install what is missing.
 
 Third-party product names are trademarks of their respective owners and are mentioned only to indicate compatibility.
 
@@ -112,12 +112,12 @@ https://github.com/douglasjunior/agent-remote-control
 ==== Support contact info ====
 https://github.com/douglasjunior/agent-remote-control/issues
 
-==== Notes for certification (Additional testing information > Description) (limit: 6000 characters | used: 3938) ====
+==== Notes for certification (Additional testing information > Description) (limit: 6000 characters | used: 4117) ====
 PLEASE ASSIGN A REVIEWER WITH BASIC COMMAND-LINE KNOWLEDGE
-ARC is a developer tool: its main feature drives AI coding agents that are command-line programs installed by the user. Testing it fully means installing Git and one agent CLI from a terminal (PowerShell) and following the steps below. A reviewer comfortable with a terminal can do it in a few minutes.
+ARC is a developer tool: its main feature drives AI coding agents that are command-line programs installed by the user. Testing it fully means installing Git, Node.js, pnpm and one agent CLI from a terminal (PowerShell) and following the steps below. A reviewer comfortable with a terminal can do it in a few minutes.
 
 HOW TO TEST THE FULL FLOW WITHOUT ANY ACCOUNT
-1. Install Git: winget install --id Git.Git -e
+1. Install Git, Node.js and pnpm: winget install --id Git.Git -e, then winget install --id OpenJS.NodeJS.LTS -e, then (in a new terminal) npm install -g pnpm
 2. Install OpenCode, an agent CLI that works with its free models without a login, following https://opencode.ai/docs/ (one command in PowerShell). Open a new terminal and check that `opencode --version` answers.
 3. Open ARC. Settings > Agents lists OpenCode as installed (press "Check again" if ARC was already open).
 4. Start a conversation, choose OpenCode for the team when ARC asks, and send a short request such as "create a hello world HTML page". The agents answer in the chat and the board shows the task.
@@ -129,11 +129,11 @@ ACCOUNTS AND LOGIN
 ARC itself has no account, no sign-in and no password, so there are no test credentials. The window opens directly into the app. The web interface it serves to the local machine uses a random access token generated on the PC; the app handles it automatically.
 
 REQUIREMENTS FOR FULL USE
-Full use of the conversation features needs at least one supported agent command-line tool installed and signed in under the user's own subscription or API key (for example Claude Code or Codex). Git is also required. ARC does not provide, bundle or bill for any AI service. Use of the agents is outside the scope of this review.
+Full use of the conversation features needs at least one supported agent command-line tool installed and signed in under the user's own subscription or API key (for example Claude Code or Codex). Git, Node.js 24 or newer and pnpm are needed for the projects ARC creates. ARC does not provide, bundle or bill for any AI service. Use of the agents is outside the scope of this review.
 
 HOW TO EXERCISE THE APP WITHOUT AN AGENT INSTALLED
 1. On first launch, ARC asks for a projects folder: accept the suggested folder or pick another one.
-2. A short first-run wizard opens. Step 1 checks that Git is installed. Step 2 lists the agent tools it detects and links to the install page of each missing one. Step 3 is the optional remote access setting. Step 4 creates a project. Every step can be skipped.
+2. A short first-run wizard opens. Step 1 checks Git, Node.js and pnpm. Step 2 lists the agent tools it detects and links to the install page of each missing one. Step 3 is the optional remote access setting. Step 4 creates a project. Every step can be skipped.
 3. Create a project from the "web app" template (New project). ARC creates a folder with a git repository and a first commit.
 4. Open the live preview with the monitor icon in the header: ARC starts the project's dev server on a loopback port and shows it beside the chat. (The first start may download the project's dependencies, which needs internet access.)
 5. Open Settings with the gear icon to inspect the options: agents, squads, skills, network, Discord, speech and advanced. Changing the language, the squad choices and the skills list works without any agent.

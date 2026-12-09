@@ -87,8 +87,8 @@
     },
     "requirements": {
       "title": "Requirements",
-      "description": "What this computer needs for the agents to work.",
-      "descriptionElsewhere": "What the computer that runs ARC needs for the agents to work."
+      "description": "What the projects need from this computer. ARC works without it: skip what you don't need.",
+      "descriptionElsewhere": "What the projects need from the computer that runs ARC. ARC works without it: skip what you don't need."
     },
     "agent": {
       "title": "Agent",
@@ -109,18 +109,7 @@
     },
     "step": "Step {{current}} of {{total}}",
     "skip": "Skip setup",
-    "next": "Next",
-    "requirementsStep": {
-      "checking": "Checking this computer…",
-      "checkingElsewhere": "Checking the computer that runs ARC…",
-      "git": "Git",
-      "gitInstalled": "Installed. The agents use it to keep each task in its own folder.",
-      "gitMissing": "Missing. The agents use it to keep each task in its own folder.",
-      "finishInstaller": "Finish the installer window that opened on this computer, then choose Check again.",
-      "installTools": "Install the Command Line Tools",
-      "checkAgain": "Check again"
-    },
-    "installFailed": "The install failed."
+    "next": "Next"
   },
   "recentConversations": {
     "title": "Recent conversations",
@@ -211,5 +200,25 @@
     "messageLabel": "Message",
     "placeholder": "Tell the CEO what you need…",
     "startConversation": "Start conversation"
+  },
+  "requirements": {
+    "checking": "Checking this computer…",
+    "checkingElsewhere": "Checking the computer that runs ARC…",
+    "git": "Git",
+    "gitInstalled": "Installed. The agents use it to keep each task in its own folder.",
+    "gitMissing": "Missing. The agents use it to keep each task in its own folder.",
+    "node": "Node.js",
+    "nodeInstalled": "Node.js {{version}} is installed. The projects ARC creates run on it.",
+    "nodeMissing": "The projects ARC creates run on Node.js.",
+    "pnpm": "pnpm",
+    "pnpmInstalled": "pnpm {{version}} is installed. The projects ARC creates install their packages with it.",
+    "pnpmMissing": "The projects ARC creates install their packages with pnpm.",
+    "finishInstaller": "Finish the installer window that opened on this computer, then choose Check again.",
+    "installFailed": "The install failed.",
+    "installTools": "Install the Command Line Tools",
+    "checkAgain": "Check again",
+    "title": "Tools on this computer",
+    "titleElsewhere": "Tools on the computer that runs ARC",
+    "description": "Git, Node.js and pnpm, which the projects use. ARC works without them."
   }
 }

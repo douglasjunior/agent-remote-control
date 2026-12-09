@@ -33,7 +33,7 @@ describe('RuntimeSettingsService', () => {
     expect(settings.get('QUESTION_TIMEOUT_MS')).toBe(0);
   });
 
-  it.each(['DATA_DIR', 'ARC_ENV_FILE', 'ARC_TOOLCHAIN_DIR', 'WEB_STATIC_DIR'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
+  it.each(['DATA_DIR', 'ARC_ENV_FILE', 'ARC_RESOURCES_DIR', 'WEB_STATIC_DIR'] as const)('should ignore a value saved for %s, which only its variable sets', (key) => {
     settings.replaceSaved({ [key]: '/saved' });
     rs.stubEnv(key, undefined);
 

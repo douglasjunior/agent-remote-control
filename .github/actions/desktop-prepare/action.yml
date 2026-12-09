@@ -1,14 +1,11 @@
-# The steps every desktop build shares, run after actions/checkout: the Node.js toolchain, the dependencies, the downloaded
-# toolchain and the staged server, the smoke test of the staged server and the desktop build. What packages the result is
+# The steps every desktop build shares, run after actions/checkout: the Node.js and pnpm of the build, the dependencies,
+# the Node.js the app ships and the staged server, the smoke test of the staged server and the desktop build. What packages the result is
 # left to the calling job.
 name: Prepare the desktop build
 inputs:
   tag:
     description: The release tag; empty outside a release, which takes the version of packages/desktop/package.json
     default: ''
-  github-token:
-    description: Token for the GitHub API calls of the toolchain download
-    required: true
 outputs:
   version:
     description: The version to package
@@ -39,11 +36,9 @@ runs:
         fi
     - run: pnpm install --frozen-lockfile
       shell: bash
-    - name: Fetch the toolchain
+    - name: Fetch the Node.js the app ships
       shell: bash
-      env:
-        GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-toolchain.mjs
+      run: pnpm --filter @agent-remote-control/desktop exec node scripts/fetch-node.mjs
     - name: Stage the server and the web app
       shell: bash
       run: pnpm --filter @agent-remote-control/desktop exec node scripts/stage-resources.mjs

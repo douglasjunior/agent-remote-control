@@ -49,6 +49,12 @@ describe('DirectChangeService', () => {
   it('should validate git state on preflight and begin', async () => {
     const { service, projectGit } = setup();
 
+    projectGit.state = { kind: 'git_missing' };
+    expect(await service.preflight('c1', 'T-1', 'shop')).toEqual({
+      ok: false,
+      reason: 'Git is not installed on the computer that runs ARC, so T-1 cannot run as a direct change. Settings › General says how to install it.',
+    });
+
     projectGit.state = { kind: 'not_a_repo' };
     expect(await service.preflight('c1', 'T-1', 'shop')).toEqual({
       ok: false,
@@ -158,6 +164,13 @@ describe('DirectChangeService', () => {
     const branchRes = await service.settle(begin.start, { outcome: 'finished', rawVerdict: 'DONE' });
     expect(branchRes.effectiveVerdict).toBe('INCOMPLETE');
     expect(branchRes.issue).toEqual({ kind: 'wrong_branch', projectName: 'shop', expectedBranch: 'main', actualBranch: 'other' });
+
+    for (const kind of ['git_missing', 'not_a_repo'] as const) {
+      projectGit.state = { kind };
+      const gitRes = await service.settle(begin.start, { outcome: 'finished', rawVerdict: 'DONE' });
+      expect(gitRes.effectiveVerdict).toBe('INCOMPLETE');
+      expect(gitRes.issue).toEqual({ kind, projectName: 'shop' });
+    }
 
     projectGit.state = { kind: 'ready', branch: 'main', defaultBranch: 'main', isOnDefaultBranch: true, head: 'h1', dirty: false };
     projectGit.listCommitsError = new Error('git log failed');

@@ -8,6 +8,7 @@ import { ChildSpawnerService } from '../../child-processes/services/child-spawne
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
@@ -90,6 +91,7 @@ describe('GitTaskFoldersAdapter', () => {
   let base: string;
   let commands: RecordingCommands;
   let adapter: GitTaskFoldersAdapter;
+  let gitAvailability: StubGitAvailability;
   let changes: { conversationId: string; taskId: string; change: string }[];
 
   const project = (name: string) => join(base, name);
@@ -104,7 +106,8 @@ describe('GitTaskFoldersAdapter', () => {
     const notifier = new TaskFoldersChangeNotifierService();
     changes = [];
     notifier.onChange(change => void changes.push(change));
-    adapter = new GitTaskFoldersAdapter(workspace, commands, createNodeFileLock(), new ProjectTaskFolderConfigService(), notifier);
+    gitAvailability = new StubGitAvailability();
+    adapter = new GitTaskFoldersAdapter(workspace, commands, createNodeFileLock(), new ProjectTaskFolderConfigService(), notifier, gitAvailability);
   });
 
   afterEach(() => {
@@ -655,6 +658,22 @@ describe('GitTaskFoldersAdapter', () => {
       expect(released.released).toBe(true);
       expect(git(project('shop'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
       expect(git(project('shop/repositories/api'), 'worktree', 'list', '--porcelain')).not.toContain('T-3');
+    });
+  });
+
+  describe('a machine without a git that runs', () => {
+    it('should refuse a task folder and keep one that exists, running no git command', async () => {
+      gitAvailability.available = false;
+      const ran: string[] = [];
+      commands.onRun = (_cwd, command) => {
+        ran.push(command);
+        return undefined;
+      };
+
+      await expect(adapter.prepare(request({ projectName: 'shop' })))
+        .rejects.toThrow('Git is not installed on the computer that runs ARC, so project folder "shop" has no task folder.');
+      expect(await adapter.release('c1', 'T-1')).toEqual({ released: false, kept: ['T-1: git is not installed on the computer that runs ARC'], deletedBranches: [] });
+      expect(ran).toEqual([]);
     });
   });
 

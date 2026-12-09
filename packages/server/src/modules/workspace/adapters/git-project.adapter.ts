@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { join } from 'node:path';
 
+import { IGitAvailabilityPort } from '../../requirements/ports/git-availability.port.js';
 import { IFileLockPort } from '../../storage/ports/file-lock.port.js';
 import type { GitRevertResult, IProjectGitPort, ProjectGitState } from '../ports/project-git.port.js';
 import { IWorkspaceCommandPort } from '../ports/workspace-command.port.js';
@@ -15,9 +16,13 @@ export class GitProjectAdapter implements IProjectGitPort {
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
     @Inject(IWorkspaceCommandPort) private readonly commands: IWorkspaceCommandPort,
     @Inject(IFileLockPort) private readonly lock: IFileLockPort,
+    @Inject(IGitAvailabilityPort) private readonly gitAvailability: IGitAvailabilityPort,
   ) {}
 
   async inspect(projectName: string): Promise<ProjectGitState> {
+    if (!await this.gitAvailability.isAvailable()) {
+      return { kind: 'git_missing' };
+    }
     const projectPath = this.workspace.resolveRepositoryPath(projectName);
     const gitDir = await this.commands.run(projectPath, 'git', ['rev-parse', '--git-dir']);
     if (gitDir.exitCode !== 0 || gitDir.output.trim() !== '.git') {

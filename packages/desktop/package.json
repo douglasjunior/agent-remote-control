@@ -14,7 +14,7 @@
     "build": "pnpm run build:main && rsbuild build",
     "build:main": "node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "dev": "node scripts/dev.mjs",
-    "package": "node scripts/fetch-toolchain.mjs && node scripts/stage-resources.mjs && node scripts/smoke-server.mjs && pnpm build && electron-builder --publish never",
+    "package": "node scripts/fetch-node.mjs && node scripts/stage-resources.mjs && node scripts/smoke-server.mjs && pnpm build && electron-builder --publish never",
     "postinstall": "node scripts/sign-dev-electron.mjs",
     "store:images": "node store/generator/generate.mjs",
     "ts": "node ../../node_modules/typescript-native/bin/tsc --noEmit && node ../../node_modules/typescript-native/bin/tsc --noEmit -p src/renderer"

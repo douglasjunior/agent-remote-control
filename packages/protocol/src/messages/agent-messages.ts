@@ -1,4 +1,4 @@
-/** Why an agent could not start or stopped, how the login of an agent CLI failed and what a missing requirement and its install report. */
+/** Why an agent could not start or stopped and how the login of an agent CLI failed. */
 export const AGENT_MESSAGES = {
   'agent.cliMissing': '{{name}} is not installed on this computer. Install it, then press Check again in Settings › Agents.',
   'agent.authRequired': 'The {{agentId}} agent is not logged in. Authenticate it from the web interface or with /agent-auth in Discord.\n{{detail}}',
@@ -14,10 +14,4 @@ export const AGENT_MESSAGES = {
   'agentAuth.timedOut': 'The login timed out.',
   'agentAuth.exited': 'The login exited with code {{code}}.',
   'agentAuth.stillLoggedOut': 'The login finished but the CLI still reports no login.',
-  'requirement.unavailable': 'This install is not available on this system.',
-  'requirement.gitWithXcode': 'Git comes with the Xcode Command Line Tools.',
-  'requirement.gitForWindows': 'Install Git for Windows from {{url}}, then check again.',
-  'requirement.gitWithPackageManager': 'Install git with your system package manager, then check again.',
-  'requirement.installerStopped': 'The installer stopped with code {{code}}.',
-  'requirement.notOnThisMachine': 'An installer opens on the computer that runs ARC: start it from there.',
 } as const;

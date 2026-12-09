@@ -1,5 +1,7 @@
 import { delimiter, join } from 'node:path';
 
+import { bundledNode } from './node-runtime.mjs';
+
 
 const WORKSPACE_SCOPE = '@agent-remote-control';
 
@@ -7,11 +9,6 @@ const WORKSPACE_SCOPE = '@agent-remote-control';
 export function withPathInFront(env, folder) {
   const key = Object.keys(env).find(name => name.toLowerCase() === 'path') ?? 'PATH';
   return { ...env, [key]: env[key] ? `${folder}${delimiter}${env[key]}` : folder };
-}
-
-/** The Node.js that the app forks the server with, inside a toolchain folder. */
-export function toolchainNode(toolchainDir, platform) {
-  return join(toolchainDir, 'bin', platform === 'win32' ? 'node.exe' : 'node');
 }
 
 /** What the deploy copies from the server package besides what runs: sources, tests and build configuration. */
@@ -79,10 +76,10 @@ export async function findAgentCliFolders(root, deps, scope = '') {
 
 /**
  * Builds what electron-builder ships as `extraResources` into `<outDir>/server` and `<outDir>/web`, next to the
- * `<outDir>/toolchain` that `fetch-toolchain.mjs` filled.
+ * `<outDir>/node` that `fetch-node.mjs` filled.
  *
  * The server is a production-only, hoisted deploy: electron-builder copies pnpm's symlinked layout unreliably on
- * Windows. The deploy runs with the toolchain's Node.js first on the PATH, so the install scripts of `better-sqlite3`
+ * Windows. The deploy runs with the bundled Node.js first on the PATH, so the install scripts of `better-sqlite3`
  * download the prebuilt binary of the Node.js that will load it, not of Electron's and not of the machine's Node.js.
  *
  * @param {object} options
@@ -93,10 +90,10 @@ export async function findAgentCliFolders(root, deps, scope = '') {
  * @param {StagingDependencies} options.deps
  */
 export async function stageResources({ repoRoot, outDir, platform, env, deps }) {
-  const toolchainDir = join(outDir, 'toolchain');
-  const node = toolchainNode(toolchainDir, platform);
+  const nodeDir = join(outDir, 'node');
+  const node = bundledNode(nodeDir, platform);
   if (!await deps.exists(node)) {
-    throw new Error(`${node} is missing: run fetch-toolchain.mjs first.`);
+    throw new Error(`${node} is missing: run fetch-node.mjs first.`);
   }
 
   for (const name of ['protocol', 'server', 'web']) {
@@ -112,7 +109,7 @@ export async function stageResources({ repoRoot, outDir, platform, env, deps }) 
   deps.log('Deploying the server');
   await deps.runPnpm(
     ['--filter', `${WORKSPACE_SCOPE}/server`, 'deploy', '--prod', '--config.node-linker=hoisted', serverDir],
-    { cwd: repoRoot, env: withPathInFront(env, join(toolchainDir, 'bin')) },
+    { cwd: repoRoot, env: withPathInFront(env, join(nodeDir, 'bin')) },
   );
 
   // The deploy carries the dependencies; the build output and the project templates sit beside `dist/` as in the Docker image.
@@ -135,6 +132,6 @@ export async function stageResources({ repoRoot, outDir, platform, env, deps }) 
   }
   deps.log(`Staged server: ${(await deps.sizeOf(serverDir) / 1024 / 1024).toFixed(1)} MB`);
 
-  deps.log('Checking the native modules against the toolchain');
+  deps.log('Checking the native modules against the bundled Node.js');
   await deps.run(node, ['-e', 'new (require("better-sqlite3"))(":memory:").close()'], { cwd: serverDir, env });
 }

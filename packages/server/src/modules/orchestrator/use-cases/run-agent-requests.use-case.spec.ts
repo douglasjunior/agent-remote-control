@@ -14,6 +14,7 @@ import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-cas
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
@@ -49,7 +50,7 @@ function setup(initialProjects: string[] = ['shop']) {
   const projectSettings = new StubProjectSettingsPort();
   const projectSetup = new StubProjectSetupPort();
   const notifier = new StubProjectsChangeNotifierPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier);
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, projectSetup, notifier, new StubGitAvailability());
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
   const previewSessions = new PreviewSessionsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
@@ -69,7 +70,7 @@ function setupSkills() {
   const artifacts = createArtifactsService({ conversationId: CONVERSATION });
   const workspace = new StubWorkspacePort([]);
   const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewSessions = new PreviewSessionsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
   const previewTargets = new PreviewTargetService(workspace, projectSettings, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewSessions, new StartPreviewUseCase(previewTargets, previewSessions), new PreviewFocusNotifierService());
@@ -283,7 +284,7 @@ describe('RunAgentRequestsUseCase', () => {
       const { artifacts, workspace, projectSettings, showPreview, undoDirectChange } = setup();
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
-      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+      const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
       const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectSettings, workspace, showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;

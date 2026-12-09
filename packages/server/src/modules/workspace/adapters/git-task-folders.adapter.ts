@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { appendFile, cp, mkdir, readdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
+import { IGitAvailabilityPort } from '../../requirements/ports/git-availability.port.js';
 import { IFileLockPort } from '../../storage/ports/file-lock.port.js';
 import type { TaskFolder, TaskFolderRelease, TaskFolderRequest } from '../models/task-folder.model.js';
 import { ITaskFoldersChangeNotifierPort } from '../ports/task-folders-change-notifier.port.js';
@@ -48,6 +49,7 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
     @Inject(IFileLockPort) private readonly lock: IFileLockPort,
     private readonly projectConfig: ProjectTaskFolderConfigService,
     @Inject(ITaskFoldersChangeNotifierPort) private readonly changes: ITaskFoldersChangeNotifierPort,
+    @Inject(IGitAvailabilityPort) private readonly gitAvailability: IGitAvailabilityPort,
   ) {}
 
   resolvePath(conversationId: string, name: string): string {
@@ -68,6 +70,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
   }
 
   async prepare(request: TaskFolderRequest): Promise<TaskFolder> {
+    if (!await this.gitAvailability.isAvailable()) {
+      throw new Error(`Git is not installed on the computer that runs ARC, so project folder "${request.projectName}" has no task folder. Settings › General says how to install it.`);
+    }
     const available = await this.listRepositories(request.projectName);
     if (available.length === 0) {
       throw new Error(`Project folder "${request.projectName}" holds no git repository, so it has no task folder.`);
@@ -85,6 +90,9 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
 
   async release(conversationId: string, name: string): Promise<TaskFolderRelease> {
     const root = this.resolvePath(conversationId, name);
+    if (!await this.gitAvailability.isAvailable()) {
+      return { released: false, kept: [`${name}: git is not installed on the computer that runs ARC`], deletedBranches: [] };
+    }
     const existed = await this.isDirectory(root);
     const kept: string[] = [];
     const removed = new Map<string, Set<string>>();

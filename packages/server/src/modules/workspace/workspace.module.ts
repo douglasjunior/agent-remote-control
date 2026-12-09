@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { PathsModule } from '../paths/paths.module.js';
+import { RequirementsModule } from '../requirements/requirements.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 
 import { GitProjectAdapter } from './adapters/git-project.adapter.js';
@@ -24,7 +25,7 @@ import { TaskFoldersChangeNotifierService } from './services/task-folders-change
 
 
 @Module({
-  imports: [ChildProcessesModule, PathsModule, StorageModule],
+  imports: [ChildProcessesModule, PathsModule, RequirementsModule, StorageModule],
   providers: [
     {
       provide: IWorkspacePort,

@@ -1,8 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { execFile } from 'node:child_process';
 
-import { IChildEnvironmentPort } from '../../child-processes/ports/child-environment.port.js';
-import { IChildProcessRegistryPort } from '../../child-processes/ports/child-process-registry.port.js';
+import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import type { IProjectRepositoryPort } from '../ports/project-repository.port.js';
 
 
@@ -12,10 +10,7 @@ const INITIAL_COMMIT_MESSAGE = 'chore: create the project from a template';
 
 @Injectable()
 export class GitProjectRepositoryAdapter implements IProjectRepositoryPort {
-  constructor(
-    @Inject(IChildEnvironmentPort) private readonly environment: IChildEnvironmentPort,
-    @Inject(IChildProcessRegistryPort) private readonly registry: IChildProcessRegistryPort,
-  ) {}
+  constructor(@Inject(IProcessRunnerPort) private readonly processRunner: IProcessRunnerPort) {}
 
   async initialize(directory: string): Promise<void> {
     await this.git(directory, ['init', '--initial-branch=main']);
@@ -27,22 +22,16 @@ export class GitProjectRepositoryAdapter implements IProjectRepositoryPort {
 
   /** Whatever git already has (the user's global identity included) stays; the repository gets its own value only when there is none. */
   private async ensureIdentity(directory: string, key: string, fallback: string): Promise<void> {
-    const configured = await this.git(directory, ['config', key]).catch(() => '');
-    if (configured.trim() === '') {
+    const configured = await this.processRunner.run('git', ['config', key], { cwd: directory });
+    if (configured.exitCode !== 0 || configured.output.trim() === '') {
       await this.git(directory, ['config', '--local', key, fallback]);
     }
   }
 
-  private git(directory: string, args: readonly string[]): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const child = execFile('git', [...args], { cwd: directory, env: this.environment.build({ cwd: directory }) }, (error, stdout, stderr) => {
-        if (error) {
-          reject(new Error(`git ${args[0]} failed: ${stderr.trim() || error.message}`));
-          return;
-        }
-        resolve(stdout);
-      });
-      this.registry.register(child);
-    });
+  private async git(directory: string, args: readonly string[]): Promise<void> {
+    const { exitCode, output } = await this.processRunner.run('git', args, { cwd: directory });
+    if (exitCode !== 0) {
+      throw new Error(`git ${args[0]} failed: ${output.trim() || `exit code ${exitCode}`}`);
+    }
   }
 }

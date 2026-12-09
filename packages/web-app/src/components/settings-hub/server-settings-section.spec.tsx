@@ -7,7 +7,7 @@ import type { AppHost } from '../../host/app-host.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
 import { remoteSettingViews } from '../../test/remote-settings.js';
 import { renderApp } from '../../test/render-app.js';
-import { browserHost, desktopHost } from '../../test/test-host.js';
+import { browserHost, desktopHost, hostedHost } from '../../test/test-host.js';
 import { stubWideHub } from '../../test/wide-hub.js';
 
 
@@ -50,6 +50,19 @@ afterEach(() => {
 });
 
 describe('ServerSettingsSection', () => {
+  it('should list the tools of the machine the projects use in General, naming whose machine it is', () => {
+    const { connection } = openSettings();
+    const tools = screen.getByRole('region', { name: 'Tools on this computer' });
+    expect(connection.sent).toContainEqual({ type: 'requirements.get' });
+
+    act(() => connection.emitEvent({ type: 'requirements', git: { ok: true }, node: { ok: true, version: '24.23.0' }, pnpm: { ok: true, version: '10.4.1' }, installable: [] }));
+    expect(within(tools).getByText('Node.js 24.23.0 is installed. The projects ARC creates run on it.')).toBeInTheDocument();
+    cleanup();
+
+    openSettings(SETTINGS, 'general', hostedHost());
+    expect(screen.getByRole('region', { name: 'Tools on the computer that runs ARC' })).toBeInTheDocument();
+  });
+
   it('should offer push notifications in a browser and leave them to the desktop app in its window', () => {
     openSettings();
     expect(screen.getByRole('group', { name: 'Notifications on this device' })).toBeInTheDocument();
@@ -64,11 +77,11 @@ describe('ServerSettingsSection', () => {
     const { connection } = renderApp('/settings/general');
 
     expect(connection.sent).toContainEqual({ type: 'settings.get' });
-    expect(screen.getByRole('status')).toHaveTextContent('Loading settings…');
+    expect(screen.getByText('Loading settings…')).toHaveAttribute('role', 'status');
     act(() => connection.emitEvent({ type: 'settings', settings: SETTINGS }));
 
     expect(screen.getByRole('heading', { name: 'General', level: 3 })).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['General']);
+    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Tools on this computer', 'General']);
     expect(within(field('Agent language')).getByText('Default')).toBeInTheDocument();
     expect(within(field('Agent language')).queryByText('USER_LANGUAGE')).not.toBeInTheDocument();
 

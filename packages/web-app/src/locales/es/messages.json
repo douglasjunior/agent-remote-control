@@ -22,6 +22,13 @@
     "gitWithXcode": "Git viene con las herramientas de línea de comandos de Xcode.",
     "gitForWindows": "Instala Git para Windows desde {{url}} y vuelve a comprobar.",
     "gitWithPackageManager": "Instala git con el gestor de paquetes de tu sistema y vuelve a comprobar.",
+    "nodeDownload": "Instala Node.js {{minimum}} o más reciente desde {{url}} y vuelve a comprobar.",
+    "nodeNotRunning": "Node.js está en el PATH pero no responde a node --version: elige una versión en tu gestor de versiones o reinstálalo desde {{url}} y vuelve a comprobar.",
+    "nodeOutdated": "Node.js {{version}} es anterior a {{minimum}}: actualízalo desde {{url}} o cambia de versión con {{manager}} ({{managerUrl}}) y vuelve a comprobar.",
+    "pnpmInstall": "Instala pnpm con npm install -g pnpm (otras formas en {{url}}) y vuelve a comprobar.",
+    "pnpmStandalone": "Instala pnpm con curl -fsSL https://get.pnpm.io/install.sh | sh - (otras formas en {{url}}), abre una terminal nueva y vuelve a comprobar.",
+    "pnpmNotRunning": "pnpm está en el PATH pero no responde a pnpm --version: reinstálalo ({{url}}) y vuelve a comprobar.",
+    "pnpmOutdated": "pnpm {{version}} es anterior a {{minimum}}: actualízalo de la forma en que lo instalaste ({{url}}) y vuelve a comprobar.",
     "installerStopped": "El instalador se detuvo con el código {{code}}.",
     "notOnThisMachine": "Un instalador se abre en el equipo que ejecuta ARC: inícialo desde allí."
   },
@@ -164,7 +171,8 @@
   "project": {
     "nameInvalid": "Usa letras o números en el nombre del proyecto",
     "exists": "Ya existe un proyecto llamado \"{{project}}\"",
-    "createFailed": "No se pudo crear el proyecto: {{detail}}"
+    "createFailed": "No se pudo crear el proyecto: {{detail}}",
+    "gitMissing": "No se pudo crear el proyecto: Git no está instalado en el equipo que ejecuta ARC. Ajustes › General explica cómo instalarlo."
   },
   "skill": {
     "notCustom": "Ninguna skill personalizada se llama \"{{name}}\"."

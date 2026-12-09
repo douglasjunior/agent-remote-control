@@ -295,9 +295,9 @@
       "label": "Arquivo de ambiente",
       "description": "O arquivo .env lido na inicialização; vazio não lê nenhum."
     },
-    "ARC_TOOLCHAIN_DIR": {
-      "label": "Ferramentas incluídas",
-      "description": "O Node.js e o Git que o app desktop traz, colocados primeiro no PATH."
+    "ARC_RESOURCES_DIR": {
+      "label": "Recursos do app",
+      "description": "A pasta dos recursos embutidos do app desktop, fora da qual a pasta de projetos precisa ficar."
     },
     "WEB_STATIC_DIR": {
       "label": "Pasta do app web",

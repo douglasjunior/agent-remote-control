@@ -9,5 +9,6 @@ export const PROJECT_TEXTS: Readonly<Record<keyof typeof PROJECT_MESSAGES, (para
   'project.nameInvalid': params => i18n.t('project.nameInvalid', { ...params, ns: 'messages' }),
   'project.exists': params => i18n.t('project.exists', { ...params, ns: 'messages' }),
   'project.createFailed': params => i18n.t('project.createFailed', { ...params, ns: 'messages' }),
+  'project.gitMissing': params => i18n.t('project.gitMissing', { ...params, ns: 'messages' }),
   'skill.notCustom': params => i18n.t('skill.notCustom', { ...params, ns: 'messages' }),
 };

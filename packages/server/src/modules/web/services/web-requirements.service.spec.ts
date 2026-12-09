@@ -1,10 +1,11 @@
 import { Logger } from '@nestjs/common';
 
-import { StubRequirementCatalog } from '../../agent/testing/stub-requirement-catalog.js';
-import { CheckRequirementsUseCase } from '../../agent/use-cases/check-requirements.use-case.js';
-import { InstallRequirementUseCase } from '../../agent/use-cases/install-requirement.use-case.js';
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
 import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
+import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
+import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
+import { InstallRequirementUseCase } from '../../requirements/use-cases/install-requirement.use-case.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
@@ -14,6 +15,7 @@ import { WebRequirementsService } from './web-requirements.service.js';
 describe('WebRequirementsService', () => {
   let fileSystem: StubFileSystem;
   let runner: StubProcessRunner;
+  let git: StubGitAvailability;
   let connection: FakeClientConnection;
   let service: WebRequirementsService;
 
@@ -21,22 +23,23 @@ describe('WebRequirementsService', () => {
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     fileSystem = new StubFileSystem();
     runner = new StubProcessRunner();
+    git = new StubGitAvailability(false);
     connection = new FakeClientConnection('requester');
     const catalog = new StubRequirementCatalog('darwin');
     service = new WebRequirementsService(
-      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), catalog),
+      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), new StubProcessRunner(), git, catalog),
       new InstallRequirementUseCase(runner, catalog),
     );
   });
 
   it('should answer the requester with the report, which turns ok once git is found', async () => {
     await service.get(connection);
-    fileSystem.addBinary('git');
+    git.available = true;
     await service.get(connection, true);
 
     expect(connection.sent).toEqual([
-      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] },
-      { type: 'requirements', git: { ok: true }, installable: [] },
+      expect.objectContaining({ type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] }),
+      expect.objectContaining({ type: 'requirements', git: { ok: true }, installable: [] }),
     ]);
   });
 
@@ -58,7 +61,7 @@ describe('WebRequirementsService', () => {
     await service.install(remote, 'xcode-clt');
 
     expect(remote.sent).toEqual([
-      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: [] },
+      expect.objectContaining({ type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: [] }),
       { type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: expect.any(String), code: 'requirement.notOnThisMachine' },
     ]);
     expect(runner.runs).toEqual([]);

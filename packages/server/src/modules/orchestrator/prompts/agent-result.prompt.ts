@@ -29,6 +29,10 @@ function formatDirectChangeIssue(issue: DirectChangeIssue): string {
       return `Project "${issue.projectName}" still has uncommitted changes, so the task is incomplete. Send the Developer back to finish or revert them, or undo the task.`;
     case 'wrong_branch':
       return `Project "${issue.projectName}" is on ${issue.actualBranch ? `branch "${issue.actualBranch}"` : 'detached HEAD'} instead of "${issue.expectedBranch}", so the task is incomplete.`;
+    case 'git_missing':
+      return `Git is not installed on the computer that runs ARC, so the commits in project "${issue.projectName}" cannot be checked and the task is incomplete. Settings › General says how to install it.`;
+    case 'not_a_repo':
+      return `Project folder "${issue.projectName}" is no longer a git repository, so its commits cannot be checked and the task is incomplete.`;
     case 'git_error':
       return `Could not verify the commits in project "${issue.projectName}" (${issue.message}), so the task is incomplete.`;
     case 'commits_remaining':

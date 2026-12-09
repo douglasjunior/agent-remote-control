@@ -12,10 +12,7 @@ import { IAgentAuthPort } from './ports/agent-auth.port.js';
 import { IAgentCliResolverPort } from './ports/agent-cli-resolver.port.js';
 import { IAgentPortFactory } from './ports/agent-port-factory.port.js';
 import { AgentAuthConfigService } from './services/agent-auth-config.service.js';
-import { RequirementCatalogService } from './services/requirement-catalog.service.js';
 import { WindowsShimService } from './services/windows-shim.service.js';
-import { CheckRequirementsUseCase } from './use-cases/check-requirements.use-case.js';
-import { InstallRequirementUseCase } from './use-cases/install-requirement.use-case.js';
 import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availability.use-case.js';
 
 
@@ -23,10 +20,7 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
   imports: [ChildProcessesModule, PathsModule, SettingsModule, StorageModule],
   providers: [
     AgentAuthConfigService,
-    RequirementCatalogService,
     WindowsShimService,
-    CheckRequirementsUseCase,
-    InstallRequirementUseCase,
     ListAgentAvailabilityUseCase,
     {
       provide: IAgentCliResolverPort,
@@ -41,6 +35,6 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
       useClass: AcpAgentPortFactoryAdapter,
     },
   ],
-  exports: [IAgentAuthPort, IAgentPortFactory, CheckRequirementsUseCase, InstallRequirementUseCase, ListAgentAvailabilityUseCase],
+  exports: [IAgentAuthPort, IAgentPortFactory, ListAgentAvailabilityUseCase],
 })
 export class AgentModule {}

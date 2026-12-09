@@ -11,6 +11,9 @@ export function checkDirectChangeGitState(
   taskId: string,
   action: string,
 ): DirectChangeGitCheck {
+  if (state.kind === 'git_missing') {
+    return { ok: false, reason: `Git is not installed on the computer that runs ARC, so ${taskId} cannot ${action}. Settings › General says how to install it.` };
+  }
   if (state.kind === 'not_a_repo') {
     return { ok: false, reason: `Project folder "${projectName}" is not a git repository, so ${taskId} cannot ${action}.` };
   }

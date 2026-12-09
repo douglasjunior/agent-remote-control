@@ -15,6 +15,7 @@ import { ProjectsModule } from '../projects/projects.module.js';
 import { PushModule } from '../push/push.module.js';
 import { IRemoteClientTransportPort } from '../remote/ports/remote-client-transport.port.js';
 import { RemoteModule } from '../remote/remote.module.js';
+import { RequirementsModule } from '../requirements/requirements.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { SpeechToTextModule } from '../speech-to-text/speech-to-text.module.js';
 import { WayInModule } from '../way-in/way-in.module.js';
@@ -78,6 +79,7 @@ import { WebStaticModule } from './web-static.module.js';
     AccessTokenModule,
     AgentDefinitionsModule,
     AgentModule,
+    RequirementsModule,
     ArtifactsModule,
     DatabaseModule,
     DiscordModule,

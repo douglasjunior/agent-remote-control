@@ -1,4 +1,6 @@
 export type ProjectGitState =
+  /** The machine has no `git` that runs, so the folder cannot be inspected. */
+  | { readonly kind: 'git_missing' }
   | { readonly kind: 'not_a_repo' }
   | {
     readonly kind: 'ready';

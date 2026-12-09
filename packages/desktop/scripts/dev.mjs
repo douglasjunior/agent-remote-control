@@ -1,6 +1,6 @@
 // Builds what the app runs (protocol, server, web app for the other devices and the main process), starts the Rsbuild dev
 // server of the renderer, then starts Electron on them: the window loads the dev server, with hot reloading. The server
-// runs with the Node.js that runs this script, since development has no bundled toolchain.
+// runs with the Node.js that runs this script, since development has no bundled Node.js.
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';

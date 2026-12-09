@@ -107,7 +107,7 @@ export const SETTING_SCHEMAS = {
   CURSOR_AUTH_TOKEN: optionalText,
   DATA_DIR: z.string(),
   ARC_ENV_FILE: z.string(),
-  ARC_TOOLCHAIN_DIR: z.string(),
+  ARC_RESOURCES_DIR: z.string(),
   WEB_STATIC_DIR: z.string(),
   ARC_APP_MANAGED_SETTINGS: z.string(),
 };

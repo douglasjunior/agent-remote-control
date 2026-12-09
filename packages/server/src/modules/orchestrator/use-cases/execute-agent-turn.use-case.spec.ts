@@ -12,6 +12,7 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubSpeechToText } from '../../speech-to-text/testing/stub-speech-to-text.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
@@ -213,7 +214,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
     const projectSettings = new StubProjectSettingsPort();
-    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort());
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
     const previewKit = createPreviewKit();
     const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);

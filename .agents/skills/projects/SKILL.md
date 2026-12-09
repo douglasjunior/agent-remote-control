@@ -36,12 +36,14 @@ uses for it (`projects.list`, an artifact's `projectName`).
 
 1. The folder name is `projectSlug(name)` (lower case, accents removed, anything else a single dash); a name with no
    letter or number, or a folder that `listProjectFolders` already shows, is refused.
+   A machine without a `git` that runs (`IGitAvailabilityPort` of the requirements module, the same check as the requirements
+   of Settings › General) is refused with `project.gitMissing` before anything is copied.
 2. The template is copied (`IProjectTemplatesPort`). A copy that fails leaves the folder alone, since it may be the
    user's.
 3. `IProjectRepositoryPort` (`GitProjectRepositoryAdapter`) runs `git init --initial-branch=main`, gives the repository a
    local identity (`Agent Remote Control`, an `.invalid` address) only for the `user.name` or `user.email` git does not
-   already have, and commits everything once with `commit.gpgsign` off. The commit or the settings write failing
-   removes the folder.
+   already have, and commits everything once with `commit.gpgsign` off, running git through `IProcessRunnerPort`. The
+   commit or the settings write failing removes the folder.
 4. The project settings are saved with the template's commands (`workingDir: null`).
 5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.
 6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup command through a shell in the folder through `IChildSpawnerPort` (a shutdown ends it with everything it started), with `CI=true`

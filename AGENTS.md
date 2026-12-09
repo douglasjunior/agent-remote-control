@@ -19,7 +19,7 @@ agent-remote-control/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
 │   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (the host capabilities each entry provides, connection, conversations, components, pages, router, theme and its startup script, push, i18n and locale files, styles), exported by file subpath
 │   ├── web/                        # @agent-remote-control/web: the browser entry of the web app (main.tsx, index.html, public/, Rsbuild config) served to browsers and phones; its `p2p` build is the hosted web app of remote access
-│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a renderer window built from `web-app` (supervisor, the port kept between starts, projects folder, preload bridge, windows, tray, preferences, updates), and its packaging: the toolchain and staging scripts and `electron-builder.yml`
+│   ├── desktop/                    # @agent-remote-control/desktop: Electron shell that runs the server as a child process and shows the web app in a renderer window built from `web-app` (supervisor, the port kept between starts, projects folder, preload bridge, windows, tray, preferences, updates), and its packaging: the Node.js download and staging scripts and `electron-builder.yml`
 │   ├── p2p-server/                 # @agent-remote-control/p2p-server: NestJS signaling server of remote access; serves the `p2p` build of the web app
 │   └── server/                     # @agent-remote-control/server: the NestJS application
 │       ├── src/                    # NestJS application source code
@@ -41,6 +41,7 @@ agent-remote-control/
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, setup and dev commands of each project (IProjectSettingsPort)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
+│       │   │   ├── requirements/           # The tools of the machine that the projects use (Git, Node.js, pnpm): whether they run (IGitAvailabilityPort), the requirements check and the installs this system offers
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications
 │       │   │   ├── speech-to-text/         # Voice message transcription (ISpeechToTextPort, whisper.cpp adapter) and its setup: ISpeechSetupPort, the downloads and their checksums, binary resolution, install-speech.ts
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files, and the file system (IFileSystemPort) for the files that are only read, written once or deleted and for PATH lookups

@@ -2,6 +2,7 @@ import type { ProjectTemplateId } from '@agent-remote-control/protocol/project';
 import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { IGitAvailabilityPort } from '../../requirements/ports/git-availability.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
 import { IProjectRepositoryPort } from '../ports/project-repository.port.js';
@@ -32,6 +33,7 @@ export class CreateProjectFromTemplateUseCase {
     @Inject(IProjectSettingsPort) private readonly settings: IProjectSettingsPort,
     @Inject(IProjectSetupPort) private readonly setup: IProjectSetupPort,
     @Inject(IProjectsChangeNotifierPort) private readonly notifier: IProjectsChangeNotifierPort,
+    @Inject(IGitAvailabilityPort) private readonly git: IGitAvailabilityPort,
   ) {}
 
   async execute(input: { readonly template: ProjectTemplateId; readonly name: string; readonly runSetup?: boolean }): Promise<CreateProjectResult> {
@@ -41,6 +43,9 @@ export class CreateProjectFromTemplateUseCase {
     }
     if ((await this.workspace.listProjectFolders()).includes(project)) {
       return { ok: false, ...failureOf('project.exists', { project }) };
+    }
+    if (!await this.git.isAvailable()) {
+      return { ok: false, ...failureOf('project.gitMissing') };
     }
     const template = PROJECT_TEMPLATES[input.template];
     const directory = this.workspace.resolveRepositoryPath(project);

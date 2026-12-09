@@ -13,7 +13,7 @@ export type RecordedSpawn = {
 };
 
 export class StubProcessRunner implements IProcessRunnerPort {
-  readonly runs: { command: string; args: readonly string[]; signal?: AbortSignal }[] = [];
+  readonly runs: { command: string; args: readonly string[]; signal?: AbortSignal; cwd?: string }[] = [];
   readonly spawns: RecordedSpawn[] = [];
   readonly processes: FakeRunnerProcess[] = [];
   runResult: (command: string, args: readonly string[]) => Promise<ProcessRunResult> =
@@ -26,7 +26,7 @@ export class StubProcessRunner implements IProcessRunnerPort {
     args: readonly string[],
     options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
   ): Promise<ProcessRunResult> {
-    this.runs.push({ command, args, signal: options?.signal });
+    this.runs.push({ command, args, signal: options?.signal, ...(options?.cwd === undefined ? {} : { cwd: options.cwd }) });
     return this.runResult(command, args);
   }
 

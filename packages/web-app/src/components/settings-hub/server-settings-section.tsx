@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useHost } from '../../host/host-context.js';
 import { AgentAvailability } from '../auth/agent-availability.js';
 import { PushNotificationsControl } from '../push/push-notifications-control.js';
+import { MachineToolsSection } from '../requirements/machine-tools-section.js';
 import { DiscordConnectionTest } from '../server-settings/discord-connection-test.js';
 import { LanAccessPanel } from '../server-settings/lan-access-panel.js';
 import { RemoteAccessForm } from '../server-settings/remote-access-form.js';
@@ -39,8 +40,9 @@ function groupsOf(views: readonly SettingView[]): [string, SettingView[]][] {
 
 /**
  * The settings of one section, by group: each field shows where its value comes from, and a setting that applies on
- * restart says so. The Agents section starts with one row per agent CLI: installed or not, and its sign-in. A host that
- * shows notifications itself (the desktop app) has no push control.
+ * restart says so. The Agents section starts with one row per agent CLI: installed or not, and its sign-in; General
+ * lists the machine's tools the projects use. A host that shows notifications itself (the desktop app) has no push
+ * control.
  */
 export function ServerSettingsSection({ section }: { readonly section: ServerSectionId }) {
   const { views, drafts, checks, saving, saves, restart, discordTest, draft, reset, testDiscord } = useServerSettings();
@@ -55,6 +57,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
         {section === 'agents' && <AgentAvailability />}
         {section === 'general' && <UiLanguageField />}
         {section === 'general' && !nativeNotifications && <PushNotificationsControl />}
+        {section === 'general' && <MachineToolsSection />}
         {section === 'speech' && <SpeechSettingsPanel />}
         {views === null
           ? <p role="status" className="text-sm text-muted-foreground">{t('hub.loading')}</p>

@@ -19,7 +19,6 @@ describe('UserPathService', () => {
 
   beforeEach(() => {
     rs.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
-    rs.stubEnv('ARC_TOOLCHAIN_DIR', '');
     rs.stubEnv('HOME', '/home/me');
   });
 
@@ -53,13 +52,12 @@ describe('UserPathService', () => {
     await expect(service.settled()).resolves.toBeUndefined();
   });
 
-  it('should put the pinned folders first, then the user\'s PATH, then the process PATH, each folder once', async () => {
-    rs.stubEnv('ARC_TOOLCHAIN_DIR', '/app/toolchain');
+  it('should put the user\'s PATH first, then the process PATH, each folder once', async () => {
     rs.stubEnv('PATH', '/usr/bin:/bin:/opt/homebrew/bin');
 
     await create(new StubUserPathSource(['/opt/homebrew/bin: /usr/bin :/home/me/.local/bin'])).refresh();
 
-    expect(process.env.PATH).toBe([join('/app/toolchain', 'bin'), '/opt/homebrew/bin', '/usr/bin', '/home/me/.local/bin', '/bin'].join(':'));
+    expect(process.env.PATH).toBe(['/opt/homebrew/bin', '/usr/bin', '/home/me/.local/bin', '/bin'].join(':'));
   });
 
   it('should put ~/.local/bin last on macOS and Linux when no earlier folder has it', async () => {
@@ -86,15 +84,12 @@ describe('UserPathService', () => {
     expect(process.env.PATH).toBe('/usr/bin:/home/me/.local/bin');
   });
 
-  it('should compare folders on Windows case-insensitively, without the trailing slash, and pin MinGit', async () => {
-    rs.stubEnv('ARC_TOOLCHAIN_DIR', 'C:\\ARC\\toolchain');
+  it('should compare folders on Windows case-insensitively, without the trailing slash', async () => {
     rs.stubEnv('PATH', 'C:\\Windows\\System32;C:\\Tools\\');
 
     await create(new StubUserPathSource(['c:\\windows\\system32\\;C:\\Users\\Zoë\\bin;c:\\tools'], true)).refresh();
 
     expect(process.env.PATH?.split(';')).toEqual([
-      join('C:\\ARC\\toolchain', 'bin'),
-      join('C:\\ARC\\toolchain', 'git', 'cmd'),
       'c:\\windows\\system32\\',
       'C:\\Users\\Zoë\\bin',
       'c:\\tools',

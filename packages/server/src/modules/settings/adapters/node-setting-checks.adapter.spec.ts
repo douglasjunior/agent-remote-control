@@ -41,14 +41,14 @@ describe('NodeSettingChecksAdapter', () => {
     });
 
     it('should refuse the folders of ARC itself', async () => {
-      rs.stubEnv('ARC_TOOLCHAIN_DIR', join(directory, 'resources', 'toolchain'));
+      rs.stubEnv('ARC_RESOURCES_DIR', join(directory, 'resources'));
 
       await expect(adapter.projectsFolderProblem(join(directory, 'data', 'projects'))).resolves.toBe('settings.folder.app');
       await expect(adapter.projectsFolderProblem(join(directory, 'resources', 'projects'))).resolves.toBe('settings.folder.app');
     });
 
     it('should refuse a folder it cannot create', async () => {
-      rs.stubEnv('ARC_TOOLCHAIN_DIR', '');
+      rs.stubEnv('ARC_RESOURCES_DIR', '');
       const file = join(directory, 'file');
       await import('node:fs/promises').then(fs => fs.writeFile(file, ''));
 

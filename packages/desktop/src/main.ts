@@ -16,7 +16,7 @@ import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
-import { cpSync, existsSync, statSync } from 'node:fs';
+import { rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,7 +26,6 @@ import { resolveAppLayout, userDataFolder } from './app-layout.js';
 import { buildAppMenu } from './app-menu.js';
 import { Bootstrap, IDesktopDialogs } from './bootstrap.js';
 import { chromiumSwitches } from './command-line-switches.js';
-import { prepareCorepackHome } from './corepack-home.js';
 import { DesktopBridge } from './desktop-bridge.js';
 import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
@@ -41,6 +40,7 @@ import { JsonPreferencesFile } from './preferences-file.js';
 import { Preferences } from './preferences.js';
 import { ProjectsFolder } from './projects-folder.js';
 import { RENDERER_SCHEME, resolveRendererFile } from './renderer-files.js';
+import { removeRetiredFiles } from './retired-files.js';
 import { ForkServerLauncher } from './server/fork-server-launcher.js';
 import { PortPicker, probePort } from './server/port-picker.js';
 import { killProcessTree } from './server/process-tree.js';
@@ -131,6 +131,8 @@ if (claimSingleInstance({
 }
 
 function start() {
+  // A second launch only hands its window to the first, so it leaves the retired files to that one.
+  removeRetiredFiles(userData, path => rmSync(path, { recursive: true, force: true }));
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());
   const ports = new PortPicker(probePort, preferences);
@@ -145,11 +147,7 @@ function start() {
         port: ports.current,
         webStaticDir: layout.webDir,
         allowedOrigins: rendererOrigins,
-        toolchainDir: layout.toolchainDir,
-        corepackHome: layout.toolchainDir && prepareCorepackHome(layout.toolchainDir, userData, {
-          exists: existsSync,
-          copyDirectory: (from, to) => cpSync(from, to, { recursive: true, verbatimSymlinks: true }),
-        }),
+        resourcesDir: layout.resourcesDir,
       });
     },
     output,

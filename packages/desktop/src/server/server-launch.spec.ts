@@ -43,14 +43,8 @@ describe('buildServerLaunch', () => {
     expect(buildServerLaunch({ ...inputs, allowedOrigins: ['app://arc', 'http://localhost:5174'] }).env.WEB_ALLOWED_ORIGINS).toBe('app://arc,http://localhost:5174');
   });
 
-  it('should pass the toolchain folder when there is one', () => {
-    expect(buildServerLaunch({ ...inputs, toolchainDir: '/app/toolchain' }).env.ARC_TOOLCHAIN_DIR).toBe('/app/toolchain');
-  });
-
-  it('should point Corepack at its cache without a prompt', () => {
-    const { env } = buildServerLaunch({ ...inputs, corepackHome: '/data/corepack' });
-
-    expect(env.COREPACK_HOME).toBe('/data/corepack');
-    expect(env.COREPACK_ENABLE_DOWNLOAD_PROMPT).toBe('0');
+  it('should pass the resources folder when there is one', () => {
+    expect(buildServerLaunch({ ...inputs, resourcesDir: '/app/resources' }).env.ARC_RESOURCES_DIR).toBe('/app/resources');
+    expect(buildServerLaunch(inputs).env).not.toHaveProperty('ARC_RESOURCES_DIR');
   });
 });

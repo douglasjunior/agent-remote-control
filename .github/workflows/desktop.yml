@@ -79,7 +79,6 @@ jobs:
         id: prepare
         with:
           tag: ${{ github.event.release.tag_name }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
       # zsyncmake writes the .zsync that AppImageUpdate and the tools built on it download the AppImage through.
       - name: Install zsync
         if: runner.os == 'Linux'
@@ -136,7 +135,6 @@ jobs:
         id: prepare
         with:
           tag: ${{ github.event.release.tag_name }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
       # Unsigned on purpose: the Store signs the package, and no signing variable is set for this step.
       - name: Package
         shell: bash

@@ -212,7 +212,8 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   because the npm package ships a text placeholder until its postinstall script replaces it. A `.cmd` or `.bat` shim
   is replaced by its target, the last quoted `"%dp0%\…"` or `"%~dp0\…"` path, followed through at most three shims
   (yarn); the final target must be a readable `.exe` that passes the `MZ` check, or a `.js`. Anything else is not
-  installed. Any other path is used as it is.
+  installed. Any other path is used as it is. The Claude Agent SDK runs a `.js` target with the `node` of the `PATH`,
+  the machine's own (the desktop app's Node.js is on no `PATH`), which an npm install of Claude Code implies.
 - **Codex on Windows keeps its `.cmd` shim.** `@agentclientprotocol/codex-acp` 2.5.0 spawns `CODEX_PATH` with
   `spawn(codexPath, args, { shell: process.platform === "win32" })` (`dist/index.js`, next to
   `const codexPath = process.env["CODEX_PATH"] ?? "codex"`), so a `codex.cmd` runs through `cmd.exe`; only the Claude
@@ -239,19 +240,6 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 
 Docker installs the agents of `ARC_AGENTS` in `docker-entrypoint.sh`, and the image links no binary from the
 dependencies.
-
-- `RequirementCatalogService` holds what this system offers for a missing requirement, from the tables of
-  `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
-  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments) and `gitHint()` (`GIT_HINTS` by
-  platform). Both use cases read it, so a platform is added in one table.
-- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports whether `git` is on the `PATH`
-  (`IFileSystemPort.isInPath`) with a coded hint per platform (`requirement.gitWithXcode`,
-  `requirement.gitForWindows`, `requirement.gitWithPackageManager`), and offers the installers of the platform.
-  `InstallRequirementUseCase.execute(name, { onServerMachine })` runs the command of the installer of that name
-  through `IProcessRunnerPort` (`xcode-select --install` on macOS) and refuses with `requirement.unavailable` a name
-  the platform has no installer for. An installer opens its window on the server's machine, so for a requester not on
-  it (`RequirementRequester.onServerMachine` false) the check offers no installer and the install refuses with
-  `requirement.notOnThisMachine`. The web channel serves both as `requirements.*`.
 
 ## Prescriptive Rules
 
