@@ -5,6 +5,8 @@ const READ_ONLY_FIELDS = ['id', 'status', 'statusDetails', 'fileUploadUrl', 'fri
 // Put Blob takes up to 5000 MiB in one request from this version of the Blob service on.
 const BLOB_SERVICE_VERSION = '2019-12-12';
 const ERROR_BODY_LIMIT = 2_000;
+// How the API refuses a submission that Partner Center created or edited.
+const MADE_IN_PARTNER_CENTER = /submissions that are created through the API/;
 
 /**
  * The access token of the submission API. It must outlive the upload and the 30 minutes the commit may take.
@@ -23,8 +25,10 @@ export function readAccessToken(env) {
 /**
  * Submits a package to the Microsoft Store through the submission API: deletes the pending submission of the app, if
  * any, creates a submission (a copy of the last published one), replaces its packages with `packageFileName`, uploads
- * the ZIP that holds that package, commits the submission and waits for the commit to finish. Listings, pricing and every
- * other field stay as the copy has them. The token and the upload URL are never logged.
+ * the ZIP that holds that package, commits the submission and waits for the commit to finish. The submission is
+ * published as soon as it passes certification (`targetPublishMode: Immediate`), whatever the copy says, so a release
+ * reaches the Store without anyone opening Partner Center. Listings, pricing and every other field stay as the copy has
+ * them. The token and the upload URL are never logged.
  *
  * @typedef {object} StoreSubmissionDependencies
  * @property {typeof fetch} fetch
@@ -44,14 +48,26 @@ export async function submitToStore({ applicationId, packageFileName, zipPath, a
   const pendingId = application.pendingApplicationSubmission?.id;
   if (pendingId) {
     deps.log(`Deleting the pending submission ${pendingId}`);
-    await call('DELETE', `/submissions/${pendingId}`);
+    await call('DELETE', `/submissions/${pendingId}`).catch((error) => {
+      if (!MADE_IN_PARTNER_CENTER.test(error.message)) {
+        throw error;
+      }
+      throw new Error(
+        `The pending submission ${pendingId} cannot be deleted through the API, which deletes only the submissions it created `
+        + `(one created or edited in Partner Center is not): delete it in Partner Center, then run this job again.\n${error.message}`,
+      );
+    });
   }
 
   const submission = await call('POST', '/submissions');
   const submissionId = submission.id;
   deps.log(`Created submission ${submissionId}`);
 
-  const update = { ...submission, applicationPackages: replacePackages(submission.applicationPackages ?? [], packageFileName) };
+  const update = {
+    ...submission,
+    targetPublishMode: 'Immediate',
+    applicationPackages: replacePackages(submission.applicationPackages ?? [], packageFileName),
+  };
   for (const field of READ_ONLY_FIELDS) {
     delete update[field];
   }
