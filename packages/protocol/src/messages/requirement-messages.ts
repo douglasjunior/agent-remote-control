@@ -10,7 +10,7 @@ export const REQUIREMENT_MESSAGES = {
   'requirement.pnpmInstall': 'Install pnpm with npm install -g pnpm (other ways at {{url}}), then check again.',
   'requirement.pnpmStandalone': 'Install pnpm with curl -fsSL https://get.pnpm.io/install.sh | sh - (other ways at {{url}}), open a new terminal, then check again.',
   'requirement.pnpmNotRunning': 'pnpm is on the PATH but does not answer pnpm --version: reinstall it ({{url}}), then check again.',
-  'requirement.pnpmOutdated': 'pnpm {{version}} is older than {{minimum}}: update it with pnpm self-update, then check again.',
+  'requirement.pnpmOutdated': 'pnpm {{version}} is older than {{minimum}}: update it the way you installed it ({{url}}), then check again.',
   'requirement.installerStopped': 'The installer stopped with code {{code}}.',
   'requirement.notOnThisMachine': 'An installer opens on the computer that runs ARC: start it from there.',
 } as const;

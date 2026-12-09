@@ -131,7 +131,7 @@ if (claimSingleInstance({
 }
 
 function start() {
-  // Only the instance that holds the lock touches the user data folder.
+  // A second launch only hands its window to the first, so it leaves the retired files to that one.
   removeRetiredFiles(userData, path => rmSync(path, { recursive: true, force: true }));
   const timers: ITimers = { set: (callback, delayMs) => setTimeout(callback, delayMs), clear: handle => clearTimeout(handle as NodeJS.Timeout) };
   const output = new ServerOutput(new RotatingLogFile(join(logsDir, 'server-output.log')), () => new Date());

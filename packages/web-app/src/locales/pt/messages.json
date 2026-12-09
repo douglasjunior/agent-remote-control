@@ -28,7 +28,7 @@
     "pnpmInstall": "Instale o pnpm com npm install -g pnpm (outras formas em {{url}}) e verifique novamente.",
     "pnpmStandalone": "Instale o pnpm com curl -fsSL https://get.pnpm.io/install.sh | sh - (outras formas em {{url}}), abra um terminal novo e verifique novamente.",
     "pnpmNotRunning": "O pnpm está no PATH, mas não responde ao pnpm --version: reinstale-o ({{url}}) e verifique novamente.",
-    "pnpmOutdated": "O pnpm {{version}} é anterior ao {{minimum}}: atualize-o com pnpm self-update e verifique novamente.",
+    "pnpmOutdated": "O pnpm {{version}} é anterior ao {{minimum}}: atualize-o do jeito que você o instalou ({{url}}) e verifique novamente.",
     "installerStopped": "O instalador parou com o código {{code}}.",
     "notOnThisMachine": "Um instalador abre no computador que roda o ARC: inicie-o por lá."
   },

@@ -37,7 +37,7 @@ export function MachineRequirements() {
           installed={t('requirements.nodeInstalled', { version: report.node.version })}
           missing={t('requirements.nodeMissing')}
         />
-        <RequirementRow name={t('requirements.pnpm')} check={report.pnpm} installed={t('requirements.pnpmInstalled')} missing={t('requirements.pnpmMissing')} />
+        <RequirementRow name={t('requirements.pnpm')} check={report.pnpm} installed={t('requirements.pnpmInstalled', { version: report.pnpm.version })} missing={t('requirements.pnpmMissing')} />
       </ul>
       {install.kind === 'started' && (
         <p role="status" className="text-sm text-muted-foreground">

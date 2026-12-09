@@ -55,7 +55,7 @@ describe('ServerSettingsSection', () => {
     const tools = screen.getByRole('region', { name: 'Tools on this computer' });
     expect(connection.sent).toContainEqual({ type: 'requirements.get' });
 
-    act(() => connection.emitEvent({ type: 'requirements', git: { ok: true }, node: { ok: true, version: '24.23.0' }, pnpm: { ok: true }, installable: [] }));
+    act(() => connection.emitEvent({ type: 'requirements', git: { ok: true }, node: { ok: true, version: '24.23.0' }, pnpm: { ok: true, version: '10.4.1' }, installable: [] }));
     expect(within(tools).getByText('Node.js 24.23.0 is installed. The projects ARC creates run on it.')).toBeInTheDocument();
     cleanup();
 

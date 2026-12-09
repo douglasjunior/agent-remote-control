@@ -82,4 +82,5 @@ export const PNPM_MISSING_HINT_DEFAULT = (): RequirementHint => hintOf('requirem
 
 export const PNPM_NOT_RUNNING_HINT = (): RequirementHint => hintOf('requirement.pnpmNotRunning', { url: PNPM_INSTALL_URL });
 
-export const PNPM_OUTDATED_HINT = (version: string): RequirementHint => hintOf('requirement.pnpmOutdated', { version, minimum: PNPM_MINIMUM_MAJOR });
+export const PNPM_OUTDATED_HINT = (version: string): RequirementHint =>
+  hintOf('requirement.pnpmOutdated', { version, minimum: PNPM_MINIMUM_MAJOR, url: PNPM_INSTALL_URL });

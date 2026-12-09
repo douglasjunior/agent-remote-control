@@ -65,10 +65,19 @@ describe('GitProjectAdapter', () => {
   });
 
   it('should say git is missing, running nothing, when the machine has no git that runs', async () => {
-    gitAvailability.available = false;
+    const ran: string[] = [];
+    const commands = {
+      run: async (_cwd: string, command: string) => {
+        ran.push(command);
+        return { exitCode: 0, output: '' };
+      },
+      runShell: async () => ({ exitCode: 0, output: '' }),
+    };
+    const withoutGit = new GitProjectAdapter(new LocalWorkspaceAdapter(workspaceDirectoryAt(root)), commands, createNodeFileLock(), new StubGitAvailability(false));
     mkdirSync(join(root, 'app', '.git'), { recursive: true });
 
-    expect(await adapter.inspect('app')).toEqual({ kind: 'git_missing' });
+    expect(await withoutGit.inspect('app')).toEqual({ kind: 'git_missing' });
+    expect(ran).toEqual([]);
   });
 
   it('should return not_a_repo when the project folder is not a git repository', async () => {

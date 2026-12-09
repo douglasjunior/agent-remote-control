@@ -8,7 +8,7 @@ import { renderApp } from '../../test/render-app.js';
 import { hostedHost } from '../../test/test-host.js';
 
 
-const NODE_AND_PNPM = { node: { ok: true, version: '24.23.0' }, pnpm: { ok: true } } as const;
+const NODE_AND_PNPM = { node: { ok: true, version: '24.23.0' }, pnpm: { ok: true, version: '10.4.1' } } as const;
 const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' }, ...NODE_AND_PNPM, installable: ['xcode-clt'] } as const;
 const PRESENT = { git: { ok: true }, ...NODE_AND_PNPM, installable: [] } as const;
 
@@ -120,7 +120,7 @@ describe('FirstRun', () => {
 
       expect(screen.getByText('Installed. The agents use it to keep each task in its own folder.')).toBeInTheDocument();
       expect(screen.getByText('Node.js 24.23.0 is installed. The projects ARC creates run on it.')).toBeInTheDocument();
-      expect(screen.getByText('Installed. The projects ARC creates install their packages with it.')).toBeInTheDocument();
+      expect(screen.getByText('pnpm 10.4.1 is installed. The projects ARC creates install their packages with it.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Command Line Tools/ })).not.toBeInTheDocument();
     });
 
@@ -144,7 +144,7 @@ describe('FirstRun', () => {
       }));
 
       expect(screen.getByText('The projects ARC creates run on Node.js. Node.js 18.19.0 is older than 24: update it from https://nodejs.org/en/download or switch versions with nvm-windows (https://github.com/coreybutler/nvm-windows), then check again.')).toBeInTheDocument();
-      expect(screen.getByText('Missing. The projects ARC creates install their packages with it. Install pnpm with npm install -g pnpm (other ways at https://pnpm.io/installation), then check again.')).toBeInTheDocument();
+      expect(screen.getByText('The projects ARC creates install their packages with pnpm. Install pnpm with npm install -g pnpm (other ways at https://pnpm.io/installation), then check again.')).toBeInTheDocument();
     });
 
     it('should name what is missing and, on macOS, install it and check again', async () => {

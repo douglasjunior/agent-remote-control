@@ -134,7 +134,17 @@ describe('CheckRequirementsUseCase', () => {
       });
     });
 
-    it('should tell an old pnpm to update itself, and one that does not run to be reinstalled', async () => {
+    it('should read the version on its own line, around the notes a shim prints', async () => {
+      fileSystem.addBinary('pnpm');
+      runner.runResult = async command => ({
+        exitCode: 0,
+        output: command === 'pnpm' ? '! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.4.1.tgz\n10.4.1\n' : 'v24.23.0',
+      });
+
+      expect((await useCase.execute({ onServerMachine: true })).pnpm).toEqual({ ok: true, version: '10.4.1' });
+    });
+
+    it('should tell an old pnpm to update the way it was installed, and one that does not run to be reinstalled', async () => {
       fileSystem.addBinary('pnpm');
       runner.runResult = async command => ({ exitCode: 0, output: command === 'pnpm' ? '9.15.9' : 'v24.23.0' });
 
@@ -142,7 +152,7 @@ describe('CheckRequirementsUseCase', () => {
         ok: false,
         version: '9.15.9',
         code: 'requirement.pnpmOutdated',
-        params: { version: '9.15.9', minimum: 10 },
+        params: { version: '9.15.9', minimum: 10, url: 'https://pnpm.io/installation' },
       });
 
       runner.runResult = async command => ({ exitCode: command === 'pnpm' ? 1 : 0, output: 'v24.23.0' });

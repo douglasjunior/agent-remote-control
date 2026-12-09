@@ -5,7 +5,7 @@ import { codedFieldsShape } from './message-text.js';
 
 export const requirementCheckSchema = z.object({
   ok: z.boolean(),
-  /** The version found on the machine, when the server reads one: Node.js, which may be there but too old. */
+  /** The version found on the machine, when the server reads one (Node.js, pnpm), which may be there but too old. */
   version: z.string().optional(),
   /** What to do when it is not `ok`, in English, with the `code` and `params` the web app translates it from. */
   hint: z.string().optional(),

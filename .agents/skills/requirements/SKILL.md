@@ -45,9 +45,10 @@ web module serves the use cases.
   (`requirement.nodeDownload`, the pnpm install hint), `<tool> --version` not exiting 0 or printing no version within
   10 s (`requirement.nodeNotRunning`, `requirement.pnpmNotRunning`), older than `NODE_MINIMUM_MAJOR` (24, the
   `engines.node` of every template, which a spec checks) or `PNPM_MINIMUM_MAJOR` (10, the first pnpm that switches by
-  itself to the `packageManager` a template pins) (`requirement.nodeOutdated`, `requirement.pnpmOutdated`), else ok
-  with `version`. `--version` runs in the system's temporary folder, so no project's pinned version answers for the
-  machine. It offers the installers of the platform while `git` is missing.
+  itself to the `packageManager` a template pins) (`requirement.nodeOutdated`, `requirement.pnpmOutdated`, which points to the install page, since how pnpm
+  updates depends on how it was installed), else ok with `version`. `--version` runs in the system's temporary folder,
+  so no project's pinned version answers for the machine, and the version is read as a line of its own, since a shim
+  may print notes around it (Corepack's download notice). It offers the installers of the platform while `git` is missing.
 - `InstallRequirementUseCase.execute(name, { onServerMachine })` runs the installer of that name through
   `IProcessRunnerPort` (`xcode-select --install` on macOS) and refuses with `requirement.unavailable` a name the
   platform has none for. An installer opens its window on the server's machine, so for a requester not on it
