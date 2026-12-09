@@ -6,7 +6,8 @@
 #   the installers are unsigned, a notice.
 # - From the Actions tab (workflow_dispatch), and on a push to any branch but main that changes how the app is packaged,
 #   every installer is built and kept as workflow artifacts, for testing, signed but not notarized; nothing is
-#   published. A change to the app's code alone is checked by ci.yml.
+#   published. Only a release build carries arcRelease, so a test build never updates itself. A change to the app's
+#   code alone is checked by ci.yml.
 # - The `store` job builds the unsigned Microsoft Store package (appx) as the artifact `arc-microsoft-store`. The Store
 #   signs it, so no signing secret reaches that job. On a published release that is not a pre-release, once the installers
 #   are on the release, the `store-submission` job submits it to the Store for certification through the submission API,
@@ -105,8 +106,9 @@ jobs:
           if [ "$FORCE_SIGNING" = true ]; then
             force=(-c.mac.forceCodeSigning=true)
           fi
+          # Only a release build updates itself (isReleaseBuild); the others keep the feed their packaging is checked against.
           pnpm --filter @agent-remote-control/desktop exec electron-builder ${{ matrix.args }} --publish never \
-            --config.extraMetadata.version="$VERSION" "${force[@]}"
+            --config.extraMetadata.version="$VERSION" --config.extraMetadata.arcRelease=${{ github.event_name == 'release' }} "${force[@]}"
       - name: Check the AppImage update information, feed and .zsync
         if: runner.os == 'Linux'
         working-directory: packages/desktop
@@ -143,7 +145,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
           pnpm --filter @agent-remote-control/desktop exec electron-builder --win appx --x64 --publish never \
-            --config.extraMetadata.version="$VERSION"
+            --config.extraMetadata.version="$VERSION" --config.extraMetadata.arcRelease=${{ github.event_name == 'release' }}
       - uses: actions/upload-artifact@v7
         with:
           name: arc-microsoft-store

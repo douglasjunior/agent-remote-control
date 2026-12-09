@@ -78,7 +78,11 @@ build) are the composite action `.github/actions/desktop-prepare`.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
 `gh workflow run desktop.yml --ref my-branch`). It uploads `arc-<runner>` artifacts and publishes nothing; download one
-from the run page to test it.
+from the run page to test it. Only the builds of a published release update themselves: the workflow marks them with
+`arcRelease` in the app's `package.json`, and any other build (a pull request's, a manual run's, `pnpm package:desktop`)
+logs "Updates are off: this build is not a release" and keeps the version it was built with. A test AppImage still
+carries the update information of the releases, which the workflow checks, so an external tool such as AppImageUpdate
+would offer it the latest release.
 
 ### On your machine
 
