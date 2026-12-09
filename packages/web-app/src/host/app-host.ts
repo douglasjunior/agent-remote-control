@@ -58,6 +58,7 @@ export type AppHost = {
   readonly updates: Pick<IArcDesktopApi, 'updateState' | 'onUpdateState' | 'installUpdate'> | null;
   /** What the app asks the page to show: a path (a clicked notification) or the share dialog (the tray); `null` elsewhere. */
   readonly requests: Pick<IArcDesktopApi, 'onNavigate' | 'onShare'> | null;
+  /** The microphone of this device: whether it is blocked before a recording, and where to allow it. */
   readonly microphone: IMicrophoneAccess;
 };
 

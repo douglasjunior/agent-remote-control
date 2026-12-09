@@ -69,7 +69,7 @@ export function PromptInput({ input, layout = 'block', label, placeholder, submi
             variant="ghost"
             label={t('promptInput.recordAudio')}
             className={cn('rounded-r-none', toolClass)}
-            disabled={disabled || !speech.available || recorder.status === 'starting'}
+            disabled={disabled || !speech.available || microphone.checking || recorder.status === 'starting'}
             onClick={speech.press}
           >
             <Mic />

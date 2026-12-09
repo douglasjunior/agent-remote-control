@@ -91,9 +91,9 @@
   },
   "microphoneBlocked": {
     "title": "O microfone está bloqueado",
-    "macos": "O ARC precisa da sua permissão para usar o microfone. Em Ajustes do Sistema › Privacidade e Segurança › Microfone, ative o ARC e tente de novo.",
-    "windows": "O ARC precisa de acesso ao microfone. Em Configurações › Privacidade e segurança › Microfone, ative \"Acesso ao microfone\" e \"Permitir que aplicativos da área de trabalho acessem o microfone\" e tente de novo.",
-    "browser": "Este navegador não deixa a página usar o microfone. Clique no ícone ao lado do endereço, permita o microfone e tente de novo. Se já estiver permitido, deixe o navegador usar o microfone nas configurações de privacidade do sistema.",
+    "macos": "O ARC precisa da sua permissão para usar o microfone. Em Ajustes do Sistema › Privacidade e Segurança › Microfone, ative o ARC e tente de novo. Se ainda não gravar, feche e abra o ARC de novo.",
+    "windows": "O ARC precisa de acesso ao microfone. Em Configurações › Privacidade e segurança › Microfone (Configurações › Privacidade no Windows 10), ative o acesso ao microfone e permita que aplicativos da área de trabalho acessem o microfone, e tente de novo.",
+    "browser": "Este navegador não deixa a página usar o microfone. Permita o microfone para esta página nas configurações do site no navegador (o ícone ao lado do endereço; no iPhone, Ajustes › Apps › Safari › Microfone) e tente de novo. Se já estiver permitido, deixe o navegador usar o microfone nas configurações de privacidade do sistema.",
     "system": "O sistema não deixou o ARC usar o microfone. Permita nas configurações de privacidade ou de som do sistema e tente de novo.",
     "openSettings": "Abrir configurações"
   }

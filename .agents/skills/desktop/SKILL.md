@@ -148,7 +148,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - `window.arcDesktop` (`IArcDesktopApi`, exposed by `contextBridge`): `address()` (`{ url:
   'ws://127.0.0.1:<port>', token }` or `null` while the server is down), `onAddressChange`, `onNavigate`, `onShare`, `updateState()`,
   `onUpdateState`, `installUpdate()`, `startupState()`, `onStartupState`, `startupAction(action)`,
-  `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()`, `setLanguage(language)`, `platform()` (`process.platform`, from `desktop:init`), `microphone()` (the system's permission for the app, `MicrophoneAccess.current()`: `granted`, `denied`, `not-determined` or `unrestricted` on Linux; `ipcRenderer.invoke`) and `openMicrophoneSettings()` (the privacy settings of macOS or Windows, a fixed address the main process opens). The preload reads the initial state with one synchronous
+  `changeSetting(key)` (a key of `DESKTOP_CHANGEABLE_SETTINGS`, `WORKSPACE_DIR`; anything else is dropped), `reportConnected()`, `language()`, `setLanguage(language)`, `platform()` (`process.platform`, from `desktop:init`), `microphone()` (the system's permission for the app, `MicrophoneAccess.current()`: `granted`, `denied`, `not-determined`, or `unrestricted` on Linux and for a status the system does not report; `ipcRenderer.invoke`) and `openMicrophoneSettings()` (the privacy settings of macOS or Windows, a fixed address the main process opens). The preload reads the initial state with one synchronous
   `desktop:init` message. `DesktopBridge` (main process) answers every request only for the main window's web contents
   (`event.sender.id`) showing a page whose origin is one of the renderer's (`event.senderFrame.url`). The bridge opens
   no address for the page: a page that renders agent markdown gets no way to start the system browser beyond the
@@ -172,7 +172,7 @@ a WebSocket at the address the main process gives it through the preload script.
   `PermissionPolicy`
   (set on the default session's request and check handlers) grants only `media` for the microphone alone and
   `notifications`, and only to those origins. A request for the microphone (`decide`) also needs the system's permission
-  (`MicrophoneAccess` over `systemPreferences`, on macOS and Windows): it asks macOS while undecided and denies the page
+  (`MicrophoneAccess` over `systemPreferences`, on macOS and Windows): it asks macOS while undecided (Windows asks by itself when the recording starts) and denies the page
   when the system refuses, since a recording without that permission is silence on macOS, which speech recognition turns
   into a made-up word ("you"). The composer reads the same permission before recording and says where to allow it. `originOf` writes an origin as scheme and host, because `URL.origin` is
   `null` for `app://`.

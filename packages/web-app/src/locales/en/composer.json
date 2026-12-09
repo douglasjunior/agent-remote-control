@@ -91,9 +91,9 @@
   },
   "microphoneBlocked": {
     "title": "The microphone is blocked",
-    "macos": "ARC needs your permission to use the microphone. In System Settings › Privacy & Security › Microphone, turn on ARC, then try again.",
-    "windows": "ARC needs access to the microphone. In Settings › Privacy & security › Microphone, turn on \"Microphone access\" and \"Let desktop apps access your microphone\", then try again.",
-    "browser": "This browser does not let the page use the microphone. Click the icon next to the address, allow the microphone and try again. If it is already allowed, let the browser use the microphone in your system's privacy settings.",
+    "macos": "ARC needs your permission to use the microphone. In System Settings › Privacy & Security › Microphone, turn on ARC, then try again. If it still does not record, quit and reopen ARC.",
+    "windows": "ARC needs access to the microphone. In Settings › Privacy & security › Microphone (Settings › Privacy on Windows 10), turn on microphone access and let desktop apps access the microphone, then try again.",
+    "browser": "This browser does not let the page use the microphone. Allow the microphone for this page in the browser's site settings (the icon next to the address; on an iPhone, Settings › Apps › Safari › Microphone), then try again. If it is already allowed, let the browser use the microphone in your system's privacy settings.",
     "system": "The system did not let ARC use the microphone. Allow it in the system's privacy or sound settings, then try again.",
     "openSettings": "Open settings"
   }

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import type { MicrophoneBlocked } from '../../host/app-host.js';
+import type { MicrophoneBlocked, MicrophonePlace } from '../../host/app-host.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
@@ -11,6 +11,12 @@ export function MicrophoneBlockedDialog({ blocked, onClose }: {
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation('composer');
+  const steps: Record<MicrophonePlace, string> = {
+    macos: t('microphoneBlocked.macos'),
+    windows: t('microphoneBlocked.windows'),
+    browser: t('microphoneBlocked.browser'),
+    system: t('microphoneBlocked.system'),
+  };
   const openSettings = blocked?.openSettings;
   return (
     <Dialog open={blocked !== null} onOpenChange={next => !next && onClose()}>
@@ -19,7 +25,7 @@ export function MicrophoneBlockedDialog({ blocked, onClose }: {
           <>
             <DialogHeader>
               <DialogTitle>{t('microphoneBlocked.title')}</DialogTitle>
-              <DialogDescription>{t(`microphoneBlocked.${blocked.place}`)}</DialogDescription>
+              <DialogDescription>{steps[blocked.place]}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>{t('actions.close', { ns: 'common' })}</Button>

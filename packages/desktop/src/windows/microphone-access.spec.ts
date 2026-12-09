@@ -44,6 +44,14 @@ describe('MicrophoneAccess', () => {
     expect(system.asked).toBe(1);
   });
 
+  it('should leave an undecided permission to Windows, which asks when the recording starts', async () => {
+    const system = systemWith('not-determined');
+    const { access } = accessOn('win32', system);
+
+    await expect(access.allow()).resolves.toBe(true);
+    expect(system.asked).toBe(0);
+  });
+
   it('should leave the question to the page on Linux, which has no system permission', async () => {
     const system = systemWith('denied');
     const { access, opened } = accessOn('linux', system);

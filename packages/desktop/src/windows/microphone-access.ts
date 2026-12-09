@@ -7,11 +7,14 @@ export type MicrophoneStatus = 'not-determined' | 'granted' | 'denied' | 'restri
 /** The system's own permission for the app to use the microphone (Electron's `systemPreferences`). */
 export interface ISystemMicrophone {
   status(): MicrophoneStatus;
-  /** Shows macOS's question; resolves with the person's answer. */
+  /** Shows macOS's question (`askForMediaAccess` exists on macOS only); resolves with the person's answer. */
   ask(): Promise<boolean>;
 }
 
-/** The privacy settings of the microphone, on the systems whose permission covers the app. */
+/**
+ * The systems whose own permission covers the app's microphone, with the address of their microphone privacy settings.
+ * Linux has no such permission.
+ */
 const MICROPHONE_SETTINGS: Readonly<Partial<Record<NodeJS.Platform, string>>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
   win32: 'ms-settings:privacy-microphone',
@@ -20,8 +23,8 @@ const MICROPHONE_SETTINGS: Readonly<Partial<Record<NodeJS.Platform, string>>> = 
 /**
  * The system's permission for the app to use the microphone, on macOS and Windows; Linux has none. A recording without
  * it delivers silence on macOS rather than an error, which speech recognition turns into a made-up word, so the page's
- * request is denied while the system refuses (the composer then says how to allow it), and macOS is asked first while
- * nothing is decided.
+ * request is denied while the system refuses (the composer then says how to allow it). While nothing is decided, macOS
+ * is asked first; Windows asks the app itself when the recording starts.
  */
 export class MicrophoneAccess {
   constructor(
@@ -35,7 +38,7 @@ export class MicrophoneAccess {
       case 'denied':
         return false;
       case 'not-determined':
-        return this.system.ask();
+        return this.platform === 'darwin' ? this.system.ask() : true;
       default:
         return true;
     }
