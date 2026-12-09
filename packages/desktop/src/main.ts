@@ -16,7 +16,7 @@ import { DEFAULT_LANGUAGE, languageFromPreferences } from '@agent-remote-control
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import electronUpdater from 'electron-updater';
 import { execFile, spawn } from 'node:child_process';
-import { cpSync, existsSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,7 +26,6 @@ import { resolveAppLayout, userDataFolder } from './app-layout.js';
 import { buildAppMenu } from './app-menu.js';
 import { Bootstrap, IDesktopDialogs } from './bootstrap.js';
 import { chromiumSwitches } from './command-line-switches.js';
-import { prepareCorepackHome } from './corepack-home.js';
 import { DesktopBridge } from './desktop-bridge.js';
 import { APP_USER_MODEL_ID } from './desktop-identity.js';
 import { FatalErrorReporter } from './fatal-error-reporter.js';
@@ -145,11 +144,7 @@ function start() {
         port: ports.current,
         webStaticDir: layout.webDir,
         allowedOrigins: rendererOrigins,
-        toolchainDir: layout.toolchainDir,
-        corepackHome: layout.toolchainDir && prepareCorepackHome(layout.toolchainDir, userData, {
-          exists: existsSync,
-          copyDirectory: (from, to) => cpSync(from, to, { recursive: true, verbatimSymlinks: true }),
-        }),
+        resourcesDir: layout.resourcesDir,
       });
     },
     output,

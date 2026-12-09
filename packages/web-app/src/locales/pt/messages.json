@@ -22,6 +22,10 @@
     "gitWithXcode": "O Git vem com as Ferramentas de Linha de Comando do Xcode.",
     "gitForWindows": "Instale o Git para Windows em {{url}} e verifique novamente.",
     "gitWithPackageManager": "Instale o git com o gerenciador de pacotes do seu sistema e verifique novamente.",
+    "nodeDownload": "Instale o Node.js {{minimum}} ou mais novo em {{url}} e verifique novamente.",
+    "nodeNotRunning": "O Node.js está no PATH, mas não executa: reinstale-o a partir de {{url}} e verifique novamente.",
+    "nodeOutdated": "O Node.js {{version}} é anterior ao {{minimum}}: atualize-o em {{url}} ou troque de versão com o {{manager}} ({{managerUrl}}) e verifique novamente.",
+    "pnpmInstall": "Instale o pnpm com npm install -g pnpm (outras formas em {{url}}) e verifique novamente.",
     "installerStopped": "O instalador parou com o código {{code}}.",
     "notOnThisMachine": "Um instalador abre no computador que roda o ARC: inicie-o por lá."
   },

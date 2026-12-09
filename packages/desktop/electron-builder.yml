@@ -1,5 +1,5 @@
-# Packages the app for the machine that runs electron-builder. `pnpm package:desktop` fetches the toolchain and stages
-# the server and the web app into build/resources first (scripts/fetch-toolchain.mjs, scripts/stage-resources.mjs).
+# Packages the app for the machine that runs electron-builder. `pnpm package:desktop` fetches the Node.js that runs the
+# server and stages the server and the web app into build/resources first (scripts/fetch-node.mjs, scripts/stage-resources.mjs).
 # Signing and notarization are read from the environment alone: CSC_LINK and CSC_KEY_PASSWORD, APPLE_ID,
 # APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID on macOS, WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD on Windows. Without them
 # the installers are unsigned; on a Mac whose keychain holds a Developer ID Application identity, it signs with that one.
@@ -16,14 +16,14 @@ files:
   - dist/**
   - package.json
 asar: true
-# The server, the web app and the toolchain are run and loaded by path, so they stay outside the asar archive. They are
+# The server, the web app and the server's Node.js are run and loaded by path, so they stay outside the asar archive. They are
 # copied as one tree because electron-builder drops a node_modules folder at the root of a copied folder, never a nested one.
 extraResources:
   - from: build/resources
     to: .
     filter:
       - '**/*'
-# The desktop package has no native modules; the server's are built for the toolchain's Node.js, not for Electron.
+# The desktop package has no native modules; the server's are built for the bundled Node.js, not for Electron.
 npmRebuild: false
 nodeGypRebuild: false
 buildDependenciesFromSource: false

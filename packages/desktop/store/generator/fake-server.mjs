@@ -105,7 +105,7 @@ export async function startFakeServer({ lang, webRoot }) {
         case 'agents.availability': send({ type: 'agents.availability', agents: fx.availability() }); return;
         case 'auth.status': send({ type: 'auth.status', agents: fx.authStatus(), fetchedAt: new Date().toISOString() }); return;
         case 'quota.get': send({ type: 'quota.report', reports: [], fetchedAt: new Date().toISOString() }); return;
-        case 'requirements.get': send({ type: 'requirements', git: { ok: true }, installable: [] }); return;
+        case 'requirements.get': send({ type: 'requirements', git: { ok: true }, node: { ok: true, version: '24.23.0' }, pnpm: { ok: true }, installable: [] }); return;
         case 'remote.link.get': send({ type: 'remote.link', link: REMOTE_LINK }); return;
         case 'push.key': send({ type: 'push.key', enabled: false, publicKey: '' }); return;
         case 'questions.pending': send({ type: 'questions.pending', questions: [] }); return;

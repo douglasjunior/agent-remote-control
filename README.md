@@ -104,13 +104,13 @@ ARC runs the agent CLIs already on your computer and installs none of them. On f
 | Google Antigravity | [antigravity.google](https://antigravity.google/) |
 | OpenCode | [opencode.ai](https://opencode.ai/docs/) (works with its free and local models without a login) |
 
-ARC also needs [Git](https://git-scm.com/downloads); the first launch checks for it and, on macOS, can open the Xcode Command Line Tools installer.
+The projects ARC creates need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) 24 or newer and [pnpm](https://pnpm.io/installation) on your computer. The first launch checks for them (Settings › General checks again) and says how to install what is missing; on macOS it can open the Xcode Command Line Tools installer for Git. ARC itself runs without them.
 
 ## 🚀 First run
 
 The first launch asks **where to keep your projects** (the folder ARC creates repositories in; Settings and the tray menu change it later) and then opens a short wizard:
 
-1. **Git check.** ARC verifies that `git` is installed.
+1. **Tools.** ARC checks Git, Node.js and pnpm, which the projects use; you can skip what you don't need.
 2. **Agents.** It lists the agent CLIs it found, links to the install page of the missing ones and signs you in to one.
 3. **Remote access** (optional). Turn it on to get the QR code that pairs your phone.
 4. **Start a conversation.** Pick a suggested first message for the CEO, such as creating a new app, or skip it and write your own.

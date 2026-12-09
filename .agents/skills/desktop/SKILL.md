@@ -6,7 +6,7 @@ description: >
   starts, the projects folder chosen on the first launch, the renderer (Rsbuild build of packages/web-app, the app://arc
   protocol, the Rsbuild dev server), the preload bridge window.arcDesktop, the main window and its startup screens, the navigation guard, the renderer's Content-Security-Policy,
   the application menu, the tray, start at login, single instance, preferences, the fatal error reporter, pnpm dev:desktop,
-  the packaging (toolchain download, staging, electron-builder, fuses), the Microsoft Store package and its submission
+  the packaging (Node.js download, staging, electron-builder, fuses), the Microsoft Store package and its submission
   to the Store, and the updates (electron-updater, and the Store catalog for a Store package). Use when touching
   packages/desktop, how the app starts or stops the server, how the window reaches the server, how it is packaged or
   released, or how it updates.
@@ -59,14 +59,14 @@ a WebSocket at the address the main process gives it through the preload script.
 ## The server process
 
 - `resolveAppLayout` decides the files: in development the builds of the sibling packages and `ARC_DEV_NODE` (or `node`),
-  installed `<resources>/server/dist/main.js`, `<resources>/web` and `<resources>/toolchain/bin/node`.
+  installed `<resources>/server/dist/main.js`, `<resources>/web` and `<resources>/node/bin/node`. The bundled Node.js
+  runs the server and, through `process.execPath`, the ACP bridges; it is on no `PATH`, so the projects, the preview and
+  the agents' commands use the machine's Git, Node.js and pnpm (the requirements the first run and Settings › General check).
 - `buildServerLaunch` is the whole configuration of the server, passed as environment variables: `ARC_ENV_FILE` empty (no
   `.env`), `DATA_DIR` (`<userData>/data`), `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED=true`, `WEB_ALLOWED_ORIGINS` (the
   renderer's origins, so the server accepts their WebSocket), `ARC_APP_MANAGED_SETTINGS`, `HOST` (`127.0.0.1`, the
   app's default: Settings › Network opens the server to the network, and is the only LAN switch), `WEB_STATIC_DIR` and, when
-  installed, `ARC_TOOLCHAIN_DIR` with `COREPACK_HOME` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. `prepareCorepackHome` copies the
-  shipped `<toolchain>/corepack` cache to `<userData>/corepack` on the first launch (the install folder can be read-only)
-  and returns that folder. The access token is never an argument or a variable.
+  installed, `ARC_RESOURCES_DIR` (the projects folder may not be inside it). The access token is never an argument or a variable.
 - `APP_MANAGED_SETTINGS` (`server-launch.ts`: `WORKSPACE_DIR`, `PORT`, `WEB_ENABLED`, `WEB_ALLOWED_ORIGINS`) travels as
   `ARC_APP_MANAGED_SETTINGS`: the server uses the app's values whatever was saved, the settings page shows them read-only
   (source `app`) and refuses a change, so a value saved there cannot leave the window outside the renderer's policy or
@@ -216,9 +216,9 @@ a WebSocket at the address the main process gives it through the preload script.
 
 ## Packaging
 
-`pnpm package:desktop` runs, in `packages/desktop`: `scripts/fetch-toolchain.mjs`, `scripts/stage-resources.mjs`, the build
+`pnpm package:desktop` runs, in `packages/desktop`: `scripts/fetch-node.mjs`, `scripts/stage-resources.mjs`, the build
 (main process and renderer into `dist`, which the asar holds) and `electron-builder --publish never`. Everything lands in `build/resources` (ignored by git), laid out as `resolveAppLayout`
-expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on Windows, with `npm.cmd` and `pnpm.cmd` beside it), `toolchain/corepack`.
+expects: `server/dist/main.js`, `web/` and `node/bin/node` (`node.exe` on Windows) with `node/LICENSE`.
 
 - The logic of both scripts is in `scripts/lib/*.mjs` and takes `fetch`, the file system and process runners as `deps`; the
   specs cover it with fakes. The `.mjs` entry files only wire the real ones and are outside the tests.
@@ -228,21 +228,19 @@ expects: `server/dist/main.js`, `web/` and `toolchain/bin/node` (`node.exe` on W
   through pnpm or straight with `node`. The root `dev.mjs` ends each child's tree with `killProcessTree`
   (`scripts/lib/process-tree.mjs`: the process group elsewhere, `taskkill /T /F` on Windows). Both are specified by
   the `scripts` test project (`scripts/rstest.config.ts`).
-- `fetch-toolchain.mjs` takes the version from `.node-version`, verifies the archive against the release's
-  `SHASUMS256.txt`, and on Windows verifies MinGit against the `digest` of its GitHub release asset and sets
-  `core.longpaths`. No checksum is written in the repository. MinGit sits in `toolchain/git` (its `cmd` folder is not on
-  the server's `PATH`). It also runs the toolchain's own Node.js with its Corepack (`corepack enable --install-directory
-  toolchain/bin pnpm`, `.cmd` shims on Windows), then `corepack prepare pnpm@<version> --activate` and `corepack pnpm
-  --version` with `COREPACK_HOME=toolchain/corepack`, where `<version>` is the `packageManager` pnpm of the root
-  `package.json` (the second command downloads pnpm, the third its native binary), so `toolchain/bin/pnpm` works offline. The
-  pnpm step runs the target's Node.js, so the target must be the platform of the machine that builds.
+- `fetch-node.mjs` (logic in `scripts/lib/node-runtime.mjs`) takes the version from `.node-version`, verifies the archive
+  against the release's `SHASUMS256.txt` (no checksum is written in the repository) and keeps only the executable and
+  `LICENSE`: npm and Corepack stay out, since nothing but the server and the bridges runs this Node.js. Its
+  `bundledNode` and `resolveAppLayout` both spell `node/bin/node(.exe)`, so a change of the layout touches both. A Microsoft
+  Store package keeps it under `WindowsApps`, whose programs a process outside the package may not run, which is one
+  more reason it is on no `PATH`.
 - `stage-resources.mjs` builds protocol, server and web, runs `pnpm deploy --prod --config.node-linker=hoisted` with the
-  toolchain's Node.js first on the `PATH` (so `better-sqlite3` is the binary of that runtime), copies `dist`, `templates` and
+  bundled Node.js first on the `PATH` (so `better-sqlite3` is the binary of that runtime), copies `dist`, `templates` and
   the web build, removes the server's sources and the platform packages of the agent CLIs (`@anthropic-ai/claude-agent-sdk-*`,
   `@openai/codex-*`; `claude-agent-sdk` and `codex` stay, the app runs the CLI the person installed), fails if any folder
   of the staged server still matches those patterns at any depth, prints the server's size and loads `better-sqlite3` with
-  the toolchain's Node.js as a check.
-- `smoke-server.mjs` (logic in `scripts/lib/smoke.mjs`) starts the staged server with the toolchain's Node.js on a free
+  the bundled Node.js as a check.
+- `smoke-server.mjs` (logic in `scripts/lib/smoke.mjs`) starts the staged server with the bundled Node.js on a free
   port and a temporary `DATA_DIR`, waits for `GET /health` and stops it; `desktop.yml` runs it before `electron-builder`.
 - Icons: `branding/arc.svg` is the source; `scripts/build-icons.mjs` (Resvg from the web package) writes `icon-mac.png`
   (824 px square centered in 1024), `icon.png`, `trayTemplate.png`, `trayTemplate@2x.png`, `tray.png` and the Store tiles

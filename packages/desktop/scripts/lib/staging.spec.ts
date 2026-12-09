@@ -1,7 +1,7 @@
 import { delimiter, join } from 'node:path';
 
 
-import { findAgentCliFolders, isAgentCliFolder, selectAgentCliPaths, stageResources, toolchainNode, withPathInFront } from './staging.mjs';
+import { findAgentCliFolders, isAgentCliFolder, selectAgentCliPaths, stageResources, withPathInFront } from './staging.mjs';
 
 
 type Run = { command: string; args: string[]; cwd: string; env: Record<string, string | undefined> };
@@ -52,26 +52,19 @@ describe('withPathInFront', () => {
   });
 });
 
-describe('toolchainNode', () => {
-  it('should name the file the app forks the server with', () => {
-    expect(toolchainNode('/tc', 'darwin')).toBe(join('/tc', 'bin', 'node'));
-    expect(toolchainNode('/tc', 'win32')).toBe(join('/tc', 'bin', 'node.exe'));
-  });
-});
-
 describe('stageResources', () => {
-  const node = join(outDir, 'toolchain', 'bin', 'node');
+  const node = join(outDir, 'node', 'bin', 'node');
 
-  it('should refuse to stage before the toolchain is fetched', async () => {
+  it('should refuse to stage before Node.js is fetched', async () => {
     const { deps, runs } = createDependencies([]);
 
     await expect(stageResources({ repoRoot, outDir, platform: 'linux', env: {}, deps }))
-      .rejects.toThrow(`${node} is missing: run fetch-toolchain.mjs first.`);
+      .rejects.toThrow(`${node} is missing: run fetch-node.mjs first.`);
 
     expect(runs).toEqual([]);
   });
 
-  it('should build protocol, server and web in this order, then deploy the server with the toolchain first on the PATH', async () => {
+  it('should build protocol, server and web in this order, then deploy the server with the bundled Node.js first on the PATH', async () => {
     const { deps, runs } = createDependencies([node]);
 
     await stageResources({ repoRoot, outDir, platform: 'linux', env: { PATH: '/usr/bin' }, deps });
@@ -85,7 +78,7 @@ describe('stageResources', () => {
       command: 'pnpm',
       args: ['--filter', '@agent-remote-control/server', 'deploy', '--prod', '--config.node-linker=hoisted', join(outDir, 'server')],
       cwd: repoRoot,
-      env: { PATH: `${join(outDir, 'toolchain', 'bin')}${delimiter}/usr/bin` },
+      env: { PATH: `${join(outDir, 'node', 'bin')}${delimiter}/usr/bin` },
     });
     expect(runs[2].env).toEqual({ PATH: '/usr/bin' });
   });
@@ -106,7 +99,7 @@ describe('stageResources', () => {
     ]);
   });
 
-  it('should load better-sqlite3 with the toolchain Node.js from the staged server', async () => {
+  it('should load better-sqlite3 with the bundled Node.js from the staged server', async () => {
     const { deps, runs } = createDependencies([node]);
 
     await stageResources({ repoRoot, outDir, platform: 'linux', env: { PATH: '/usr/bin' }, deps });
@@ -116,7 +109,7 @@ describe('stageResources', () => {
   });
 
   it('should use node.exe on Windows', async () => {
-    const windowsNode = join(outDir, 'toolchain', 'bin', 'node.exe');
+    const windowsNode = join(outDir, 'node', 'bin', 'node.exe');
     const { deps, runs } = createDependencies([windowsNode]);
 
     await stageResources({ repoRoot, outDir, platform: 'win32', env: {}, deps });
@@ -191,7 +184,7 @@ describe('findAgentCliFolders', () => {
 
 describe('stageResources and the agent CLIs', () => {
   const outDir2 = join('/repo', 'packages', 'desktop', 'build', 'resources');
-  const node = join(outDir2, 'toolchain', 'bin', 'node');
+  const node = join(outDir2, 'node', 'bin', 'node');
   const server = join(outDir2, 'server');
   const modules = join(server, 'node_modules');
 

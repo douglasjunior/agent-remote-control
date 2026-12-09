@@ -242,11 +242,18 @@ dependencies.
 
 - `RequirementCatalogService` holds what this system offers for a missing requirement, from the tables of
   `constants/requirements.constant.ts`: `platform()` (the machine's; specs use `StubRequirementCatalog`),
-  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments) and `gitHint()` (`GIT_HINTS` by
-  platform). Both use cases read it, so a platform is added in one table.
-- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports whether `git` is on the `PATH`
-  (`IFileSystemPort.isInPath`) with a coded hint per platform (`requirement.gitWithXcode`,
-  `requirement.gitForWindows`, `requirement.gitWithPackageManager`), and offers the installers of the platform.
+  `installers()` (`REQUIREMENT_INSTALLERS` by platform: name, command and arguments), `gitHint()` (`GIT_HINTS` by
+  platform), `nodeMissingHint()`, `nodeNotRunningHint()`, `nodeOutdatedHint(version)` (the version manager of `NODE_VERSION_MANAGERS` by
+  platform: nvm-windows on Windows, nvm elsewhere) and `pnpmHint()`. Both use cases read it, so a platform is added in
+  one table.
+- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` reports the tools of the machine that the projects
+  run, all from the user's `PATH` (`IFileSystemPort.isInPath`); ARC runs without them, and each check carries a coded
+  hint: `git` (`requirement.gitWithXcode`, `requirement.gitForWindows`, `requirement.gitWithPackageManager`); Node.js,
+  whose `node --version` (through `IProcessRunnerPort`, 10 s) must be `NODE_MINIMUM_MAJOR` (24) or newer and is
+  reported as `version` (`requirement.nodeDownload` when it is missing, `requirement.nodeNotRunning` when it is on the `PATH` but
+  does not run or prints no version, `requirement.nodeOutdated`
+  when it is older); and `pnpm` (`requirement.pnpmInstall`). It offers the installers of the platform while `git` is
+  missing.
   `InstallRequirementUseCase.execute(name, { onServerMachine })` runs the command of the installer of that name
   through `IProcessRunnerPort` (`xcode-select --install` on macOS) and refuses with `requirement.unavailable` a name
   the platform has no installer for. An installer opens its window on the server's machine, so for a requester not on

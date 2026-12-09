@@ -24,7 +24,7 @@ describe('WebRequirementsService', () => {
     connection = new FakeClientConnection('requester');
     const catalog = new StubRequirementCatalog('darwin');
     service = new WebRequirementsService(
-      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), catalog),
+      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), new StubProcessRunner(), catalog),
       new InstallRequirementUseCase(runner, catalog),
     );
   });
@@ -35,8 +35,8 @@ describe('WebRequirementsService', () => {
     await service.get(connection, true);
 
     expect(connection.sent).toEqual([
-      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] },
-      { type: 'requirements', git: { ok: true }, installable: [] },
+      expect.objectContaining({ type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] }),
+      expect.objectContaining({ type: 'requirements', git: { ok: true }, installable: [] }),
     ]);
   });
 
@@ -58,7 +58,7 @@ describe('WebRequirementsService', () => {
     await service.install(remote, 'xcode-clt');
 
     expect(remote.sent).toEqual([
-      { type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: [] },
+      expect.objectContaining({ type: 'requirements', git: { ok: false, hint: expect.any(String), code: 'requirement.gitWithXcode' }, installable: [] }),
       { type: 'requirements.install', name: 'xcode-clt', state: 'failed', error: expect.any(String), code: 'requirement.notOnThisMachine' },
     ]);
     expect(runner.runs).toEqual([]);

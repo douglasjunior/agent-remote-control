@@ -12,7 +12,7 @@ describe('smokeEnvironment', () => {
       PORT: '5001',
       HOST: '127.0.0.1',
       WEB_STATIC_DIR: join('/res', 'web'),
-      ARC_TOOLCHAIN_DIR: join('/res', 'toolchain'),
+      ARC_RESOURCES_DIR: '/res',
     });
   });
 });
@@ -67,7 +67,7 @@ describe('waitForHealth', () => {
 describe('runSmoke', () => {
   const resourcesDir = join('/res');
   const entry = join(resourcesDir, 'server', 'dist', 'main.js');
-  const node = join(resourcesDir, 'toolchain', 'bin', 'node');
+  const node = join(resourcesDir, 'node', 'bin', 'node');
 
   function create(options: { existing?: string[]; healthy?: boolean; exitsWith?: number } = {}) {
     const calls: string[] = [];
@@ -103,7 +103,7 @@ describe('runSmoke', () => {
     return { deps, calls };
   }
 
-  it('should start the staged server with the toolchain Node.js, check /health and clean up', async () => {
+  it('should start the staged server with the bundled Node.js, check /health and clean up', async () => {
     const { deps, calls } = create();
 
     await runSmoke({ resourcesDir, platform: 'linux', deps });

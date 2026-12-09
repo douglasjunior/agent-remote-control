@@ -8,8 +8,9 @@ import { renderApp } from '../../test/render-app.js';
 import { hostedHost } from '../../test/test-host.js';
 
 
-const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' }, installable: ['xcode-clt'] } as const;
-const PRESENT = { git: { ok: true }, installable: [] } as const;
+const NODE_AND_PNPM = { node: { ok: true, version: '24.23.0' }, pnpm: { ok: true } } as const;
+const MISSING_ON_MAC = { git: { ok: false, hint: 'Git comes with the Xcode Command Line Tools.', code: 'requirement.gitWithXcode' }, ...NODE_AND_PNPM, installable: ['xcode-clt'] } as const;
+const PRESENT = { git: { ok: true }, ...NODE_AND_PNPM, installable: [] } as const;
 
 function openFirstRun() {
   return { ...renderApp('/', { firstRun: true }), user: userEvent.setup() };
@@ -80,7 +81,7 @@ describe('FirstRun', () => {
 
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText('Step 1 of 3')).toBeInTheDocument();
-    expect(dialog.getByText('What the computer that runs ARC needs for the agents to work.')).toBeInTheDocument();
+    expect(dialog.getByText('What the projects need from the computer that runs ARC. ARC works without it: skip what you don\'t need.')).toBeInTheDocument();
     expect(dialog.getByRole('status')).toHaveTextContent('Checking the computer that runs ARC…');
     await user.click(dialog.getByRole('button', { name: 'Next' }));
     await user.click(dialog.getByRole('button', { name: 'Next' }));
@@ -117,8 +118,33 @@ describe('FirstRun', () => {
 
       emitRequirements(connection, PRESENT);
 
-      expect(screen.getByText(/^Installed\./)).toBeInTheDocument();
+      expect(screen.getByText('Installed. The agents use it to keep each task in its own folder.')).toBeInTheDocument();
+      expect(screen.getByText('Node.js 24.23.0 is installed. The projects ARC creates run on it.')).toBeInTheDocument();
+      expect(screen.getByText('Installed. The projects ARC creates install their packages with it.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Command Line Tools/ })).not.toBeInTheDocument();
+    });
+
+    it('should tell an old Node.js and a missing pnpm what to do, with the server\'s translated hints', async () => {
+      const { connection } = openFirstRun();
+      emitStatus(connection, ['claude', 'unauthenticated']);
+      await screen.findByRole('dialog');
+
+      act(() => connection.emitEvent({
+        type: 'requirements',
+        git: { ok: true },
+        node: {
+          ok: false,
+          version: '18.19.0',
+          hint: 'Node.js is old.',
+          code: 'requirement.nodeOutdated',
+          params: { version: '18.19.0', minimum: 24, url: 'https://nodejs.org/en/download', manager: 'nvm-windows', managerUrl: 'https://github.com/coreybutler/nvm-windows' },
+        },
+        pnpm: { ok: false, hint: 'Install pnpm.', code: 'requirement.pnpmInstall', params: { url: 'https://pnpm.io/installation' } },
+        installable: [],
+      }));
+
+      expect(screen.getByText('The projects ARC creates run on Node.js. Node.js 18.19.0 is older than 24: update it from https://nodejs.org/en/download or switch versions with nvm-windows (https://github.com/coreybutler/nvm-windows), then check again.')).toBeInTheDocument();
+      expect(screen.getByText('Missing. The projects ARC creates install their packages with it. Install pnpm with npm install -g pnpm (other ways at https://pnpm.io/installation), then check again.')).toBeInTheDocument();
     });
 
     it('should name what is missing and, on macOS, install it and check again', async () => {
@@ -138,7 +164,7 @@ describe('FirstRun', () => {
       await user.click(screen.getByRole('button', { name: 'Check again' }));
       expect(sentOfType(connection, 'requirements.get')).toContainEqual({ type: 'requirements.get', refresh: true });
       emitRequirements(connection, PRESENT);
-      expect(screen.getByText(/^Installed\./)).toBeInTheDocument();
+      expect(screen.getByText('Installed. The agents use it to keep each task in its own folder.')).toBeInTheDocument();
     });
 
     it('should show the hint translated from its code and parameters, and the English text without a known code', async () => {
@@ -149,11 +175,12 @@ describe('FirstRun', () => {
       act(() => connection.emitEvent({
         type: 'requirements',
         git: { ok: false, hint: 'Install it.', code: 'requirement.gitForWindows', params: { url: 'https://git-scm.com/download/win' } },
+        ...NODE_AND_PNPM,
         installable: [],
       }));
       expect(screen.getByText(/Install Git for Windows from https:\/\/git-scm\.com\/download\/win, then check again\./)).toBeInTheDocument();
 
-      act(() => connection.emitEvent({ type: 'requirements', git: { ok: false, hint: 'Install it your way.' }, installable: [] }));
+      act(() => connection.emitEvent({ type: 'requirements', git: { ok: false, hint: 'Install it your way.' }, ...NODE_AND_PNPM, installable: [] }));
       expect(screen.getByText(/Install it your way\./)).toBeInTheDocument();
     });
 
@@ -175,7 +202,7 @@ describe('FirstRun', () => {
       emitStatus(connection, ['claude', 'unauthenticated']);
       await screen.findByRole('dialog');
 
-      act(() => connection.emitEvent({ type: 'requirements', git: { ok: false }, installable: [] }));
+      act(() => connection.emitEvent({ type: 'requirements', git: { ok: false }, ...NODE_AND_PNPM, installable: [] }));
 
       expect(screen.getByText('Missing. The agents use it to keep each task in its own folder.')).toBeInTheDocument();
     });

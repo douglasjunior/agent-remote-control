@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { toolchainNode } from './staging.mjs';
+import { bundledNode } from './node-runtime.mjs';
 
 
 /** The environment the app gives the server, with a temporary data folder and nothing read from a `.env` file. */
@@ -12,7 +12,7 @@ export function smokeEnvironment({ resourcesDir, dataDir, workspaceDir, port }) 
     PORT: String(port),
     HOST: '127.0.0.1',
     WEB_STATIC_DIR: join(resourcesDir, 'web'),
-    ARC_TOOLCHAIN_DIR: join(resourcesDir, 'toolchain'),
+    ARC_RESOURCES_DIR: resourcesDir,
   };
 }
 
@@ -40,7 +40,7 @@ export async function waitForHealth(url, { fetch, sleep, attempts, intervalMs })
 }
 
 /**
- * Starts the staged server with the toolchain's Node.js, the way the app does, waits for `GET /health` and stops it. It
+ * Starts the staged server with the bundled Node.js, the way the app does, waits for `GET /health` and stops it. It
  * catches a native module built for another runtime, a dependency the deploy dropped and a path that works only inside
  * the repository.
  *
@@ -59,10 +59,10 @@ export async function waitForHealth(url, { fetch, sleep, attempts, intervalMs })
 export async function runSmoke({ resourcesDir, platform, deps, attempts = 60, intervalMs = 500 }) {
   const serverDir = join(resourcesDir, 'server');
   const entry = join(serverDir, 'dist', 'main.js');
-  const node = toolchainNode(join(resourcesDir, 'toolchain'), platform);
+  const node = bundledNode(join(resourcesDir, 'node'), platform);
   for (const path of [entry, node]) {
     if (!await deps.exists(path)) {
-      throw new Error(`${path} is missing: run fetch-toolchain.mjs and stage-resources.mjs first.`);
+      throw new Error(`${path} is missing: run fetch-node.mjs and stage-resources.mjs first.`);
     }
   }
   const port = await deps.freePort();

@@ -24,6 +24,10 @@ export const AGENT_TEXTS: Readonly<Record<keyof typeof AGENT_MESSAGES, (params: 
   'requirement.gitWithXcode': params => i18n.t('requirement.gitWithXcode', { ...params, ns: 'messages' }),
   'requirement.gitForWindows': params => i18n.t('requirement.gitForWindows', { ...params, ns: 'messages' }),
   'requirement.gitWithPackageManager': params => i18n.t('requirement.gitWithPackageManager', { ...params, ns: 'messages' }),
+  'requirement.nodeDownload': params => i18n.t('requirement.nodeDownload', { ...params, ns: 'messages' }),
+  'requirement.nodeNotRunning': params => i18n.t('requirement.nodeNotRunning', { ...params, ns: 'messages' }),
+  'requirement.nodeOutdated': params => i18n.t('requirement.nodeOutdated', { ...params, ns: 'messages' }),
+  'requirement.pnpmInstall': params => i18n.t('requirement.pnpmInstall', { ...params, ns: 'messages' }),
   'requirement.installerStopped': params => i18n.t('requirement.installerStopped', { ...params, ns: 'messages' }),
   'requirement.notOnThisMachine': params => i18n.t('requirement.notOnThisMachine', { ...params, ns: 'messages' }),
 };

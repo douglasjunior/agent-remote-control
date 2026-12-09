@@ -1,5 +1,5 @@
 // Builds the server and the web app into build/resources, for electron-builder's `extraResources`.
-// Run it after fetch-toolchain.mjs, on a machine of the target's platform and architecture.
+// Run it after fetch-node.mjs, on a machine of the target's platform and architecture.
 import { spawn } from 'node:child_process';
 import { access, cp, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

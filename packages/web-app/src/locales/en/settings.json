@@ -295,9 +295,9 @@
       "label": "Environment file",
       "description": "The .env file read at start; empty reads none."
     },
-    "ARC_TOOLCHAIN_DIR": {
-      "label": "Bundled tools",
-      "description": "The Node.js and Git the desktop app ships, put first on the PATH."
+    "ARC_RESOURCES_DIR": {
+      "label": "App resources",
+      "description": "The folder of the desktop app's bundled resources, which the projects folder must stay out of."
     },
     "WEB_STATIC_DIR": {
       "label": "Web app folder",

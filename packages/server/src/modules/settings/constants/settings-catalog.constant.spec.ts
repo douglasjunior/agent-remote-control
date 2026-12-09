@@ -39,7 +39,7 @@ describe('SETTINGS_CATALOG', () => {
     expect(SETTING_KEYS.filter(key => SETTINGS_CATALOG[key].envOnly)).toEqual([
       'DATA_DIR',
       'ARC_ENV_FILE',
-      'ARC_TOOLCHAIN_DIR',
+      'ARC_RESOURCES_DIR',
       'WEB_STATIC_DIR',
       'ARC_APP_MANAGED_SETTINGS',
     ]);

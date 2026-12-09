@@ -104,13 +104,13 @@ ARC ejecuta las CLI de agentes que ya están en tu computadora y no instala ning
 | Google Antigravity | [antigravity.google](https://antigravity.google/) |
 | OpenCode | [opencode.ai](https://opencode.ai/docs/) (funciona con sus modelos gratuitos y locales, sin iniciar sesión) |
 
-ARC también necesita [Git](https://git-scm.com/downloads); el primer inicio comprueba que esté instalado y, en macOS, puede abrir el instalador de las Xcode Command Line Tools.
+Los proyectos que crea ARC necesitan [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) 24 o más reciente y [pnpm](https://pnpm.io/installation) en tu equipo. El primer inicio los comprueba (Ajustes › General vuelve a comprobarlos) y explica cómo instalar lo que falta; en macOS puede abrir el instalador de las Xcode Command Line Tools para Git. ARC en sí funciona sin ellos.
 
 ## 🚀 Primer inicio
 
 El primer inicio pregunta **dónde guardar tus proyectos** (la carpeta donde ARC crea los repositorios; los Ajustes y el menú de la bandeja la cambian después) y luego abre un asistente corto:
 
-1. **Git.** ARC comprueba que `git` esté instalado.
+1. **Herramientas.** ARC comprueba Git, Node.js y pnpm, que usan los proyectos; puedes omitir lo que no necesites.
 2. **Agentes.** Lista las CLI de agentes que encontró, enlaza la página de instalación de las que faltan e inicia sesión en una.
 3. **Acceso remoto** (opcional). Actívalo para obtener el código QR que vincula tu teléfono.
 4. **Empieza una conversación.** Elige un primer mensaje sugerido para el CEO, como crear una app nueva, o sáltalo y escribe el tuyo.

@@ -17,7 +17,7 @@ export type AppLayoutInputs = {
   resourcesPath: string;
   /** The folder of the compiled main process: `packages/desktop/dist` in development. */
   moduleDir: string;
-  /** The Node.js that runs the server in development: the system's, since there is no toolchain. */
+  /** The Node.js that runs the server in development: the system's, since there is no bundled one. */
   developmentNode?: string;
 };
 
@@ -25,7 +25,8 @@ export type AppLayout = {
   serverEntry: string;
   nodePath: string;
   webDir: string;
-  toolchainDir?: string;
+  /** The app's bundled resources (the server, the web app and the server's Node.js); unset while developing. */
+  resourcesDir?: string;
 };
 
 /**
@@ -34,12 +35,11 @@ export type AppLayout = {
  */
 export function resolveAppLayout(inputs: AppLayoutInputs): AppLayout {
   if (inputs.isPackaged) {
-    const toolchainDir = join(inputs.resourcesPath, 'toolchain');
     return {
       serverEntry: join(inputs.resourcesPath, 'server', 'dist', 'main.js'),
-      nodePath: join(toolchainDir, 'bin', inputs.platform === 'win32' ? 'node.exe' : 'node'),
+      nodePath: join(inputs.resourcesPath, 'node', 'bin', inputs.platform === 'win32' ? 'node.exe' : 'node'),
       webDir: join(inputs.resourcesPath, 'web'),
-      toolchainDir,
+      resourcesDir: inputs.resourcesPath,
     };
   }
   const packages = join(inputs.moduleDir, '..', '..');

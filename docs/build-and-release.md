@@ -47,9 +47,9 @@ the Actions tab:
 | `windows-latest` (job `store`) | Windows x64 Microsoft Store package (`appx`), see [Microsoft Store](#microsoft-store) |
 | `ubuntu-22.04` | Linux x64 `AppImage`, built on the oldest supported glibc |
 
-Each job runs `fetch-toolchain.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
-toolchain's Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
-the installer), the desktop build and `electron-builder`, so the native modules and the toolchain match the runner.
+Each job runs `fetch-node.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
+bundled Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
+the installer), the desktop build and `electron-builder`, so the native modules and the bundled Node.js match the runner.
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
 `node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
 only the AppImage, which updates itself.
@@ -73,7 +73,7 @@ A push to any branch other than `main` that changes the packaging (`electron-bui
 builds every installer, the Store package included, as workflow artifacts and publishes nothing. A change to the app's
 code alone is checked by `ci.yml` and builds no installer. The test builds are signed when the secrets exist, so a Mac
 opens them after `xattr -dr com.apple.quarantine ARC.app`, but only a published release is notarized. A newer push to
-the same branch cancels the run in progress. The steps the jobs share (toolchain, dependencies, staging, smoke test,
+the same branch cancels the run in progress. The steps the jobs share (the bundled Node.js, dependencies, staging, smoke test,
 build) are the composite action `.github/actions/desktop-prepare`.
 
 To build installers from any branch without a release, run `Desktop` from the Actions tab (or
@@ -83,12 +83,12 @@ from the run page to test it.
 ### On your machine
 
 ```bash
-pnpm package:desktop    # toolchain, staging, build and electron-builder for this machine, into packages/desktop/release
+pnpm package:desktop    # Node.js, staging, build and electron-builder for this machine, into packages/desktop/release
 ```
 
-`fetch-toolchain.mjs` downloads the Node.js of `.node-version` from nodejs.org and checks it against that release's
-`SHASUMS256.txt`. On Windows it also downloads MinGit (the version pinned in `scripts/lib/toolchain.mjs`) and checks it
-against the SHA-256 digest that its GitHub release publishes. `stage-resources.mjs` installs the server's production
+`fetch-node.mjs` downloads the Node.js of `.node-version` from nodejs.org, checks it against that release's
+`SHASUMS256.txt` and keeps only the executable and its license: it runs the server and the ACP bridges, and the projects
+and the agents use the Git, Node.js and pnpm of the machine. `stage-resources.mjs` installs the server's production
 dependencies with the downloaded Node.js first on the `PATH`, so `better-sqlite3` matches the runtime that loads it, and
 removes the platform packages of the agent CLIs that the ACP bridges carry (`claude-agent-sdk-*`, `codex-*`), since the app runs the CLI the person installed. A guard fails the build if one is left, and the staged server's size is printed.
 Both fill `packages/desktop/build/resources`, which `electron-builder` copies next to the app. Building the AppImage on

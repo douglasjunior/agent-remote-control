@@ -171,7 +171,7 @@ describe('WebConnectionHandler', () => {
       previews,
       new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
       new WebRequirementsService(
-        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath(), new StubRequirementCatalog('linux')),
+        new CheckRequirementsUseCase(new StubFileSystem().addBinary('git'), new StubUserPath(), new StubProcessRunner(), new StubRequirementCatalog('linux')),
         new InstallRequirementUseCase(new StubProcessRunner(), new StubRequirementCatalog('linux')),
       ),
       webSpeech,
@@ -434,7 +434,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toEqual(expect.arrayContaining([
-        { type: 'requirements', git: { ok: true }, installable: [] },
+        expect.objectContaining({ type: 'requirements', git: { ok: true }, installable: [] }),
         { type: 'requirements.install', name: 'xcode-clt', state: 'failed', code: 'requirement.unavailable', error: 'This install is not available on this system.' },
       ]));
       expect(log).toHaveBeenCalledWith('[Command] requirements.install');

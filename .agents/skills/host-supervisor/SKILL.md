@@ -101,7 +101,7 @@ is written again when the link arrives after it.
 - `HOST` (`ServerEnvironmentService.host()`, default `0.0.0.0`) is passed to `app.listen`. `loopbackOnly()` is true for
   `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
 - `IUserPathPort` (`paths` module, `UserPathService`) sets `process.env.PATH`, which every child process inherits:
-  the pinned folders (`ARC_TOOLCHAIN_DIR/bin`, plus `ARC_TOOLCHAIN_DIR/git/cmd` on Windows), the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform, Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
+  the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform, Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
   slash on Windows). `IUserPathSourcePort` reads the user's `PATH`: `LoginShellPathSourceAdapter` (`$SHELL -ilc env`,
   stdin closed, the last `PATH=` line, `SIGKILL` after 5 s) or `WindowsRegistryPathSourceAdapter` (PowerShell printing
   the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables). A failed read

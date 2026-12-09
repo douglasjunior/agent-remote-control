@@ -29,9 +29,10 @@ export function useRequirements(enabled: boolean): Requirements {
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'requirements') {
-      setReport({ git: event.git, installable: event.installable });
+      const { type: _type, ...next } = event;
+      setReport(next);
     } else if (event.type === 'requirements.install') {
-      setInstall(event.state === 'started' ? { kind: 'started' } : { kind: 'failed', error: event.error === undefined ? i18n.t('firstRun.installFailed', { ns: 'access' }) : serverText(event.error, event) });
+      setInstall(event.state === 'started' ? { kind: 'started' } : { kind: 'failed', error: event.error === undefined ? i18n.t('requirements.installFailed', { ns: 'access' }) : serverText(event.error, event) });
     }
   }), [connection]);
 

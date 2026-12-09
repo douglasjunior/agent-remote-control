@@ -6,12 +6,12 @@ import { useHost } from '../../host/host-context.js';
 import { useStoredFlag } from '../../lib/use-stored-flag.js';
 import { useAgentAuth } from '../auth/agent-auth-provider.js';
 import { HOME_PATH, homeFocusState } from '../home/home-paths.js';
+import { MachineRequirements } from '../requirements/machine-requirements.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 
 import { AgentStep } from './agent-step.js';
 import { PhoneStep } from './phone-step.js';
-import { RequirementsStep } from './requirements-step.js';
 import { StartStep } from './start-step.js';
 
 
@@ -66,7 +66,7 @@ function FirstRunWizard({ signedIn }: { readonly signedIn: boolean }) {
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {id === 'requirements' && <RequirementsStep />}
+        {id === 'requirements' && <MachineRequirements />}
         {id === 'agent' && <AgentStep />}
         {id === 'phone' && <PhoneStep />}
         {id === 'start' && <StartStep onChoose={startWith} />}

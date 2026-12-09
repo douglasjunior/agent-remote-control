@@ -295,9 +295,9 @@
       "label": "Archivo de entorno",
       "description": "El archivo .env que se lee al arrancar; vacío no lee ninguno."
     },
-    "ARC_TOOLCHAIN_DIR": {
-      "label": "Herramientas incluidas",
-      "description": "El Node.js y el Git que trae la app de escritorio, puestos primero en el PATH."
+    "ARC_RESOURCES_DIR": {
+      "label": "Recursos de la app",
+      "description": "La carpeta de los recursos incluidos de la app de escritorio, fuera de la cual debe quedar la carpeta de proyectos."
     },
     "WEB_STATIC_DIR": {
       "label": "Carpeta de la app web",

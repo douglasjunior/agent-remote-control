@@ -54,10 +54,10 @@ export class NodeSettingChecksAdapter implements ISettingChecksPort {
     }
   }
 
-  /** The folder that holds the desktop app's bundled resources, the parent of `ARC_TOOLCHAIN_DIR`. */
+  /** The folder of the desktop app's bundled resources (`ARC_RESOURCES_DIR`, set by the app). */
   private resourcesFolder(): string[] {
-    const toolchain = process.env.ARC_TOOLCHAIN_DIR?.trim();
-    return toolchain ? [dirname(resolve(toolchain))] : [];
+    const resources = process.env.ARC_RESOURCES_DIR?.trim();
+    return resources ? [resolve(resources)] : [];
   }
 
   private isSystemFolder(folder: string): boolean {

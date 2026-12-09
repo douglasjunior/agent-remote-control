@@ -38,7 +38,7 @@ export class UserPathService implements IUserPathPort {
     this.lastRefresh = Date.now();
     const user = await this.source.read();
     const separator = this.source.windows ? ';' : ':';
-    const folders = [...this.pinned(), ...this.split(user, separator), ...this.split(process.env.PATH, separator), ...this.userBin()];
+    const folders = [...this.split(user, separator), ...this.split(process.env.PATH, separator), ...this.userBin()];
     const seen = new Set<string>();
     const merged = folders.filter((folder) => {
       const key = this.key(folder);
@@ -50,15 +50,6 @@ export class UserPathService implements IUserPathPort {
     });
     process.env.PATH = merged.join(separator);
     this.logger.debug(`user_path_refreshed: folders=${merged.length} read=${user !== null}`);
-  }
-
-  /**
-   * The app's own tools come first, so a different `node` or `git` on the user's `PATH` never replaces them.
-   * `ARC_TOOLCHAIN_DIR` is set by the desktop app only.
-   */
-  private pinned(): string[] {
-    const toolchain = process.env.ARC_TOOLCHAIN_DIR?.trim();
-    return toolchain ? [join(toolchain, 'bin'), ...(this.source.windows ? [join(toolchain, 'git', 'cmd')] : [])] : [];
   }
 
   /**

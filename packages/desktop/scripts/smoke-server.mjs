@@ -1,4 +1,4 @@
-// Starts the server staged in build/resources with the toolchain's Node.js and checks that /health answers.
+// Starts the server staged in build/resources with the bundled Node.js and checks that /health answers.
 // Run it after stage-resources.mjs and before electron-builder.
 import { spawn } from 'node:child_process';
 import { access, mkdtemp, rm } from 'node:fs/promises';

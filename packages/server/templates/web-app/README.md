@@ -4,7 +4,7 @@ A starter web app built with Vite, React, TypeScript, React Router, Tailwind CSS
 
 ## Getting started
 
-1. Enable pnpm with `corepack enable`. The pnpm version is set by `packageManager` in `package.json`.
+1. Install pnpm with `npm install -g pnpm`. It switches to the version set by `packageManager` in `package.json`.
 2. Install the dependencies with `pnpm install`.
 3. Start the development server with `pnpm dev` and open http://localhost:5173.
 

@@ -78,7 +78,7 @@ export const SETTINGS_CATALOG: { readonly [Key in SettingKey]: SettingDefinition
   CURSOR_AUTH_TOKEN: define('CURSOR_AUTH_TOKEN', { kind: 'secret', group: 'agents', apply: 'restart', defaultValue: '' }),
   DATA_DIR: define('DATA_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   ARC_ENV_FILE: define('ARC_ENV_FILE', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
-  ARC_TOOLCHAIN_DIR: define('ARC_TOOLCHAIN_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
+  ARC_RESOURCES_DIR: define('ARC_RESOURCES_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   WEB_STATIC_DIR: define('WEB_STATIC_DIR', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),
   /** The settings the app that runs the server sets through their variables, comma-separated (`RuntimeSettingsService`). */
   ARC_APP_MANAGED_SETTINGS: define('ARC_APP_MANAGED_SETTINGS', { envOnly: true, kind: 'text', group: 'system', apply: 'restart', defaultValue: '' }),

@@ -87,8 +87,8 @@
     },
     "requirements": {
       "title": "Requisitos",
-      "description": "Lo que este equipo necesita para que los agentes funcionen.",
-      "descriptionElsewhere": "Lo que el equipo que ejecuta ARC necesita para que los agentes funcionen."
+      "description": "Lo que los proyectos necesitan de este equipo. ARC funciona sin ello: omite lo que no necesites.",
+      "descriptionElsewhere": "Lo que los proyectos necesitan del equipo que ejecuta ARC. ARC funciona sin ello: omite lo que no necesites."
     },
     "agent": {
       "title": "Agente",
@@ -109,18 +109,7 @@
     },
     "step": "Paso {{current}} de {{total}}",
     "skip": "Omitir configuración",
-    "next": "Siguiente",
-    "requirementsStep": {
-      "checking": "Comprobando este equipo…",
-      "checkingElsewhere": "Comprobando el equipo que ejecuta ARC…",
-      "git": "Git",
-      "gitInstalled": "Instalado. Los agentes lo usan para mantener cada tarea en su propia carpeta.",
-      "gitMissing": "No está. Los agentes lo usan para mantener cada tarea en su propia carpeta.",
-      "finishInstaller": "Termina la ventana del instalador que se abrió en este equipo y luego elige Comprobar de nuevo.",
-      "installTools": "Instalar las Command Line Tools",
-      "checkAgain": "Comprobar de nuevo"
-    },
-    "installFailed": "La instalación falló."
+    "next": "Siguiente"
   },
   "recentConversations": {
     "title": "Conversaciones recientes",
@@ -211,5 +200,25 @@
     "messageLabel": "Mensaje",
     "placeholder": "Dile al CEO lo que necesitas…",
     "startConversation": "Iniciar conversación"
+  },
+  "requirements": {
+    "checking": "Comprobando este equipo…",
+    "checkingElsewhere": "Comprobando el equipo que ejecuta ARC…",
+    "git": "Git",
+    "gitInstalled": "Instalado. Los agentes lo usan para mantener cada tarea en su propia carpeta.",
+    "gitMissing": "No está. Los agentes lo usan para mantener cada tarea en su propia carpeta.",
+    "node": "Node.js",
+    "nodeInstalled": "Node.js {{version}} está instalado. Los proyectos que crea ARC se ejecutan en él.",
+    "nodeMissing": "Los proyectos que crea ARC se ejecutan en Node.js.",
+    "pnpm": "pnpm",
+    "pnpmInstalled": "Instalado. Los proyectos que crea ARC instalan sus paquetes con él.",
+    "pnpmMissing": "No está. Los proyectos que crea ARC instalan sus paquetes con él.",
+    "finishInstaller": "Termina la ventana del instalador que se abrió en este equipo y luego elige Comprobar de nuevo.",
+    "installFailed": "La instalación falló.",
+    "installTools": "Instalar las Command Line Tools",
+    "checkAgain": "Comprobar de nuevo",
+    "title": "Herramientas de este equipo",
+    "titleElsewhere": "Herramientas del equipo que ejecuta ARC",
+    "description": "Git, Node.js y pnpm, que usan los proyectos. ARC funciona sin ellos."
   }
 }
