@@ -101,7 +101,7 @@ packages/web-app/src/
   where its status is `starting` (not `closed`). Its `hasAccessToken()` is always true: the token comes from the app
   with every address, so a refused token (`unauthorized`) waits for the next address instead of asking the person. It
   calls `reportConnected()` at every `open`.
-- Host-specific behavior reads the host: `microphone` (`IMicrophoneAccess`: the browser's permission for the page through the Permissions API, or the desktop app's system permission through the bridge) tells the composer whether the microphone is blocked and where to allow it, `nativeNotifications` hides "Notify me on this device", `useHostNavigation`
+- Host-specific behavior reads the host: `microphone` (`IMicrophoneAccess`: the browser's permission for the page through the Permissions API, or the desktop app's system permission through the bridge, by `DesktopAppMicrophone`, which maps the bridge's answer, the system and whether its settings open, to the blocked microphone) tells the composer whether the microphone is blocked and where to allow it, `nativeNotifications` hides "Notify me on this device", `useHostNavigation`
   turns `requests.onNavigate` (a clicked notification) into router navigation, `ShareDialog` opens on `requests.onShare`,
   `DesktopUpdateNotice` offers `updates` with one label per action (restart, move to Applications, Microsoft Store; the app confirms a restart), `serverHostname()` gives previews the server's
   host, `kind` picks the wording that depends on the window (the WebSocket badge text, "Open preview in your browser",

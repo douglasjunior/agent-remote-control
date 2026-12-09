@@ -83,12 +83,20 @@ export type DesktopStartupState =
 export const DESKTOP_STARTUP_ACTIONS = ['use-suggested', 'choose-folder', 'try-again', 'open-logs', 'quit'] as const;
 export type DesktopStartupAction = (typeof DESKTOP_STARTUP_ACTIONS)[number];
 
+/** The system the app runs on, whose settings hold its permission for the microphone. */
+export type DesktopSystem = 'macos' | 'windows' | 'linux';
+
 /**
- * The system's permission for the app to use the microphone: `granted`, `denied` by the person (or a policy),
- * `not-determined` until macOS asks, which it does when the page first records, or `unrestricted` where the system has
- * no such permission (Linux).
+ * The system's permission for the app to use the microphone. `state`: `granted`, `denied` by the person (or a policy),
+ * `not-determined` until the system asks (macOS before the page records, Windows when the recording starts), or
+ * `unrestricted` where the system has no such permission (Linux) or does not report it. `opensSettings`: whether
+ * `openMicrophoneSettings` opens the settings that change it.
  */
-export type DesktopMicrophone = 'granted' | 'denied' | 'not-determined' | 'unrestricted';
+export type DesktopMicrophone = {
+  readonly state: 'granted' | 'denied' | 'not-determined' | 'unrestricted';
+  readonly system: DesktopSystem;
+  readonly opensSettings: boolean;
+};
 
 /** What the renderer gets when it starts. */
 export type DesktopInit = {
@@ -98,8 +106,6 @@ export type DesktopInit = {
   readonly startup: DesktopStartupState;
   /** The language the main process resolved (`en`, `pt` or `es`): the person's choice, else the system's. */
   readonly language: string;
-  /** The app's `process.platform`, which names the system settings the page points at. */
-  readonly platform: string;
 };
 
 export interface IArcDesktopApi {
@@ -130,10 +136,8 @@ export interface IArcDesktopApi {
   language(): string;
   /** Saves the language of the interface; the tray, the menu and the native notifications follow it. */
   setLanguage(language: string): void;
-  /** The app's `process.platform`. */
-  platform(): string;
   /** The system's permission for the app to use the microphone, read now; `null` for a page the app does not answer. */
   microphone(): Promise<DesktopMicrophone | null>;
-  /** Opens the system's microphone privacy settings, where the system has them (macOS and Windows). */
+  /** Opens the system's microphone privacy settings, where `opensSettings` says it can. */
   openMicrophoneSettings(): void;
 }

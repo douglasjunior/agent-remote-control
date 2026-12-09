@@ -6,18 +6,28 @@ const APP = `${ORIGIN}/c/c1`;
 
 describe('PermissionPolicy', () => {
   const microphone = { allow: rs.fn(async () => true) };
-  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174'], microphone);
+  const logged: string[] = [];
+  const policy = new PermissionPolicy([ORIGIN, 'http://localhost:5174'], microphone, text => logged.push(text));
 
   beforeEach(() => {
     microphone.allow.mockReset().mockResolvedValue(true);
+    logged.length = 0;
   });
 
   it('should ask the system for the microphone before granting it to the page', async () => {
     await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(true);
     microphone.allow.mockResolvedValue(false);
     await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
-    microphone.allow.mockRejectedValue(new Error('no answer'));
+    expect(logged).toEqual([]);
+  });
+
+  it('should log a failure to read or ask the system and refuse the microphone', async () => {
+    microphone.allow.mockRejectedValueOnce(new Error('no answer')).mockRejectedValueOnce('gone');
+
     await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
+    await expect(policy.decide({ permission: 'media', requestingUrl: APP, mediaTypes: ['audio'] })).resolves.toBe(false);
+
+    expect(logged).toEqual(['Reading the microphone permission failed: no answer', 'Reading the microphone permission failed: gone']);
   });
 
   it('should decide the other requests without the system, and refuse what the policy refuses', async () => {

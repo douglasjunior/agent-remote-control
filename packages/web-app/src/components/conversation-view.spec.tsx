@@ -736,7 +736,7 @@ describe('ConversationView', () => {
 
       it('should say where macOS allows the app the microphone, and open those settings', async () => {
         const user = userEvent.setup();
-        const api = fakeDesktopApi({ platform: 'darwin' });
+        const api = fakeDesktopApi({ system: 'macos' });
         api.microphoneState = 'denied';
         openWithSpeech(desktopHost(api));
 
@@ -771,7 +771,7 @@ describe('ConversationView', () => {
 
       it('should say where Windows allows desktop apps the microphone once the recording is refused', async () => {
         const user = userEvent.setup();
-        const api = fakeDesktopApi({ platform: 'win32' });
+        const api = fakeDesktopApi({ system: 'windows' });
         media.getUserMedia.mockImplementation(() => {
           api.microphoneState = 'denied';
           return Promise.reject(new DOMException('no', 'NotAllowedError'));

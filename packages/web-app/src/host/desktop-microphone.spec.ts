@@ -1,24 +1,20 @@
 import { fakeDesktopApi } from '../test/fake-desktop-api.js';
 
-import { desktopMicrophone } from './desktop-microphone.js';
+import { DesktopAppMicrophone } from './desktop-microphone.js';
 
 
-describe('desktopMicrophone', () => {
-  it.each([
-    ['darwin', 'macos'],
-    ['win32', 'windows'],
-  ] as const)('should be blocked in the settings of %s when the system denies the app, and open them', async (platform, place) => {
-    const api = fakeDesktopApi({ platform });
+describe('DesktopAppMicrophone', () => {
+  it.each(['macos', 'windows'] as const)('should be blocked in the settings of %s when the system denies the app, and open them', async (system) => {
+    const api = fakeDesktopApi({ system });
     api.microphoneState = 'denied';
-    const microphone = desktopMicrophone(api);
+    const microphone = new DesktopAppMicrophone(api);
 
     const permission = await microphone.permission();
+    const refusal = await microphone.refusal();
 
-    expect(permission).toMatchObject({ state: 'blocked', place });
-    expect(microphone.refusal).toMatchObject({ state: 'blocked', place });
-    if (permission.state === 'blocked') {
-      permission.openSettings?.();
-    }
+    expect(permission).toMatchObject({ state: 'blocked', place: system });
+    expect(refusal).toMatchObject({ state: 'blocked', place: system });
+    refusal?.openSettings?.();
     expect(api.microphoneSettingsOpened).toBe(1);
   });
 
@@ -26,15 +22,17 @@ describe('desktopMicrophone', () => {
     const api = fakeDesktopApi();
     api.microphoneState = state;
 
-    await expect(desktopMicrophone(api).permission()).resolves.toEqual({ state: 'ready' });
+    await expect(new DesktopAppMicrophone(api).permission()).resolves.toEqual({ state: 'ready' });
   });
 
-  it('should be ready when the app does not answer, and name the system without settings to open on Linux', async () => {
-    const api = { ...fakeDesktopApi({ platform: 'linux' }), microphone: async () => null };
+  it('should point a refusal on Linux at its own place, with no settings to open', async () => {
+    await expect(new DesktopAppMicrophone(fakeDesktopApi({ system: 'linux' })).refusal()).resolves.toEqual({ state: 'blocked', place: 'linux' });
+  });
 
-    const microphone = desktopMicrophone(api);
+  it('should be ready, and have nothing to tell, when the app does not answer the page', async () => {
+    const microphone = new DesktopAppMicrophone({ ...fakeDesktopApi(), microphone: async () => null });
 
     await expect(microphone.permission()).resolves.toEqual({ state: 'ready' });
-    expect(microphone.refusal).toEqual({ state: 'blocked', place: 'system' });
+    await expect(microphone.refusal()).resolves.toBeNull();
   });
 });

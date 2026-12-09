@@ -33,6 +33,7 @@ import { FatalErrorReporter } from './fatal-error-reporter.js';
 import { folderProblemText, folderWarningText } from './i18n/folder-texts.js';
 import { Translator } from './i18n/translator.js';
 import { LoginItem, openedAtLogin } from './login-item.js';
+import { createMicrophonePermission } from './microphone/microphone-permission.factory.js';
 import { NodeAutostartFiles } from './node-autostart-files.js';
 import { NodeFolderFileSystem } from './node-folder-file-system.js';
 import { Notifications } from './notifications.js';
@@ -57,7 +58,6 @@ import { AppUpdateWorkflow } from './update/app-update.workflow.js';
 import { IAutoUpdater } from './update/electron-updater-app-update.adapter.js';
 import { rendererContentSecurityPolicy } from './windows/content-security-policy.js';
 import { IAppWindow, mainWindowOptions, MainWindow } from './windows/main-window.js';
-import { MicrophoneAccess } from './windows/microphone-access.js';
 import { originOf } from './windows/origin.js';
 import { PermissionPolicy } from './windows/permission-policy.js';
 
@@ -101,9 +101,13 @@ const translator = new Translator(preferences.get().language ?? languageFromPref
 const desktopLog = new RotatingLogFile(join(logsDir, 'desktop.log'), 1024 * 1024);
 const log = (text: string): void => desktopLog.append(`${new Date().toISOString()} ${text}\n`);
 
-/** Hands an address to the system browser. A failure is logged without the address, which can carry a preview ticket. */
+/** Hands an address to the system. A failure is logged with `what`, never the address, which can carry a preview ticket. */
+function openExternal(url: string, what: string): void {
+  shell.openExternal(url).catch(error => log(`Could not open ${what}: ${error instanceof Error ? error.message : String(error)}`));
+}
+
 function openInSystemBrowser(url: string): void {
-  shell.openExternal(url).catch(error => log(`Could not open the system browser: ${error instanceof Error ? error.message : String(error)}`));
+  openExternal(url, 'the system browser');
 }
 
 const reporter = new FatalErrorReporter({
@@ -176,17 +180,17 @@ function start() {
     onClosed: () => trayNotice.windowClosed(),
     onLoadFailed: error => log(`The window's page failed to load: ${error instanceof Error ? error.message : String(error)}`),
   });
-  const microphone = new MicrophoneAccess(
+  const microphone = createMicrophonePermission({
     platform,
-    {
+    system: {
       status: () => systemPreferences.getMediaAccessStatus('microphone'),
       ask: () => systemPreferences.askForMediaAccess('microphone'),
     },
-    address => void shell.openExternal(address).catch(error => log(`Opening the microphone settings failed: ${error instanceof Error ? error.message : String(error)}`)),
-  );
+    openExternal: address => openExternal(address, 'the microphone settings'),
+  });
+
   const bridge = new DesktopBridge({
     microphone,
-    platform,
     origins: rendererOrigins,
     changeSetting: key => void bootstrap?.changeSetting(key),
     startupAction: action => startup.handleAction(action),
@@ -332,7 +336,7 @@ function start() {
       headers.set('Content-Security-Policy', rendererContentSecurityPolicy(false, ports.current));
       return new Response(answer.body, { status: answer.status, headers });
     });
-    const permissions = new PermissionPolicy(rendererOrigins, microphone);
+    const permissions = new PermissionPolicy(rendererOrigins, microphone, log);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
       void permissions.decide({
         permission,

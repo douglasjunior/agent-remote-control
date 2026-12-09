@@ -30,7 +30,7 @@ describe('browserMicrophone', () => {
     await expect(browserMicrophone.permission()).resolves.toEqual({ state: 'ready' });
   });
 
-  it('should point a refused recording at the browser', () => {
-    expect(browserMicrophone.refusal).toEqual({ state: 'blocked', place: 'browser' });
+  it('should point a refused recording at the browser', async () => {
+    await expect(browserMicrophone.refusal()).resolves.toEqual({ state: 'blocked', place: 'browser' });
   });
 });

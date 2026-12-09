@@ -18,5 +18,5 @@ export const browserMicrophone: IMicrophoneAccess = {
       return { state: 'ready' };
     }
   },
-  refusal: BLOCKED_IN_BROWSER,
+  refusal: async () => BLOCKED_IN_BROWSER,
 };

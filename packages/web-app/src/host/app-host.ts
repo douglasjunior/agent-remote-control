@@ -1,4 +1,4 @@
-import type { IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
+import type { DesktopSystem, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
 import type { UiLanguage } from '@agent-remote-control/protocol/ui-language';
 
 import type { IServerConnection } from '../connection/server-connection.js';
@@ -17,10 +17,10 @@ export interface ILanguageStore {
 }
 
 /**
- * Where the person allows the microphone again: the privacy settings of macOS or Windows for the desktop app, the
- * browser (its permission for the page, then the system's for the browser), or the system when nothing says which.
+ * Where the person allows the microphone again: the desktop app's system (the privacy settings of macOS or Windows, the
+ * sound settings of Linux), or the browser (its permission for the page, then the system's for the browser).
  */
-export type MicrophonePlace = 'macos' | 'windows' | 'browser' | 'system';
+export type MicrophonePlace = DesktopSystem | 'browser';
 
 /** The microphone is blocked; `openSettings` opens the place where it is allowed, when the page can. */
 export type MicrophoneBlocked = {
@@ -36,8 +36,8 @@ export type MicrophonePermission = { readonly state: 'ready' } | MicrophoneBlock
 export interface IMicrophoneAccess {
   /** Reads the permission now, without asking the person. */
   permission(): Promise<MicrophonePermission>;
-  /** What to tell when a recording is refused while the permission read `ready`. */
-  readonly refusal: MicrophoneBlocked;
+  /** What to tell when a recording is refused while the permission read `ready`; `null` when the page cannot know. */
+  refusal(): Promise<MicrophoneBlocked | null>;
 }
 
 /** What the page can do where it runs. Each entry builds its own, and components read it through `useHost`. */

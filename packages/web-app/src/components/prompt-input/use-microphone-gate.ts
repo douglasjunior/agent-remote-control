@@ -28,7 +28,7 @@ export function useMicrophoneGate(start: () => Promise<VoiceRecorderStart>) {
       }
       if ((await start()) === 'denied') {
         const after = await microphone.permission();
-        setBlocked(after.state === 'blocked' ? after : microphone.refusal);
+        setBlocked(after.state === 'blocked' ? after : await microphone.refusal());
       }
     } finally {
       setChecking(false);

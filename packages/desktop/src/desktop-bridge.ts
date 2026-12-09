@@ -12,7 +12,7 @@ import {
 } from '@agent-remote-control/protocol/desktop-api';
 import { isSupportedLanguage, type UiLanguage } from '@agent-remote-control/protocol/ui-language';
 
-import type { MicrophoneAccess } from './windows/microphone-access.js';
+import type { IMicrophonePermission } from './microphone/microphone-permission.port.js';
 import { originOf } from './windows/origin.js';
 
 
@@ -41,17 +41,15 @@ export type DesktopBridgeDependencies = {
   language(): UiLanguage;
   /** Saves the language the person chose in the interface. */
   setLanguage(language: UiLanguage): void;
-  /** The app's `process.platform`. */
-  platform: string;
   /** The system's permission for the microphone and its settings. */
-  microphone: Pick<MicrophoneAccess, 'current' | 'openSettings'>;
+  microphone: IMicrophonePermission;
 };
 
 /**
  * What the renderer may ask of the main process, and what the main process tells it: the server's address, the update
- * on offer, the startup screens, the system's permission for the microphone. Every request names the page and the web contents it comes from; it is answered only when
- * the contents is the main window's and the page is on the renderer's origins, so the preview's frames and an address the
- * window was sent to get nothing.
+ * on offer, the startup screens, the system's permission for the microphone. Every request names the page and the web
+ * contents it comes from; it is answered only when the contents is the main window's and the page is on the renderer's
+ * origins, so the preview's frames and an address the window was sent to get nothing.
  */
 export class DesktopBridge {
   private address: DesktopAddress | null = null;
@@ -80,7 +78,7 @@ export class DesktopBridge {
   /** What a renderer reads when it starts; `null` for a page that is not the renderer. */
   init(sender: DesktopSender): DesktopInit | null {
     return this.trusts(sender)
-      ? { address: this.address, update: this.update, startup: this.startup, language: this.deps.language(), platform: this.deps.platform }
+      ? { address: this.address, update: this.update, startup: this.startup, language: this.deps.language() }
       : null;
   }
 
@@ -111,11 +109,12 @@ export class DesktopBridge {
   }
 
   microphone(sender: DesktopSender): DesktopMicrophone | null {
-    return this.trusts(sender) ? this.deps.microphone.current() : null;
+    const { microphone } = this.deps;
+    return this.trusts(sender) ? { state: microphone.current(), system: microphone.system, opensSettings: microphone.opensSettings } : null;
   }
 
   openMicrophoneSettings(sender: DesktopSender): void {
-    if (this.trusts(sender)) {
+    if (this.trusts(sender) && this.deps.microphone.opensSettings) {
       this.deps.microphone.openSettings();
     }
   }

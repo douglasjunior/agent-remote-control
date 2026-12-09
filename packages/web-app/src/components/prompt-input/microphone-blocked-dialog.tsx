@@ -14,8 +14,8 @@ export function MicrophoneBlockedDialog({ blocked, onClose }: {
   const steps: Record<MicrophonePlace, string> = {
     macos: t('microphoneBlocked.macos'),
     windows: t('microphoneBlocked.windows'),
+    linux: t('microphoneBlocked.linux'),
     browser: t('microphoneBlocked.browser'),
-    system: t('microphoneBlocked.system'),
   };
   const openSettings = blocked?.openSettings;
   return (

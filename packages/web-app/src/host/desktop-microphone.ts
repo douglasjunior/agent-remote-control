@@ -1,24 +1,27 @@
-import type { IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
+import type { DesktopMicrophone, IArcDesktopApi } from '@agent-remote-control/protocol/desktop-api';
 
-import type { IMicrophoneAccess, MicrophoneBlocked, MicrophonePlace } from './app-host.js';
+import type { IMicrophoneAccess, MicrophoneBlocked, MicrophonePermission } from './app-host.js';
 
-
-const PLACES: Readonly<Record<string, MicrophonePlace>> = { darwin: 'macos', win32: 'windows' };
 
 /**
- * The microphone of the desktop app: the system's permission for the app, which the main process reads. Only a refusal
- * blocks; macOS asks the person itself while nothing is decided, and Linux has no such permission. The privacy settings
- * of macOS and Windows open from the page.
+ * The microphone of the desktop app: the system's permission for the app, which the main process reads and owns, with
+ * the system it runs on and whether its settings open from the page. Only a refusal blocks: macOS asks the person itself
+ * while nothing is decided, Windows when the recording starts, and Linux has no such permission.
  */
-export function desktopMicrophone(api: Pick<IArcDesktopApi, 'platform' | 'microphone' | 'openMicrophoneSettings'>): IMicrophoneAccess {
-  const place = PLACES[api.platform()] ?? 'system';
-  const blocked: MicrophoneBlocked = {
-    state: 'blocked',
-    place,
-    ...(place !== 'system' && { openSettings: () => api.openMicrophoneSettings() }),
-  };
-  return {
-    permission: async () => ((await api.microphone()) === 'denied' ? blocked : { state: 'ready' }),
-    refusal: blocked,
-  };
+export class DesktopAppMicrophone implements IMicrophoneAccess {
+  constructor(private readonly api: Pick<IArcDesktopApi, 'microphone' | 'openMicrophoneSettings'>) {}
+
+  async permission(): Promise<MicrophonePermission> {
+    const answer = await this.api.microphone();
+    return answer?.state === 'denied' ? this.blocked(answer) : { state: 'ready' };
+  }
+
+  async refusal(): Promise<MicrophoneBlocked | null> {
+    const answer = await this.api.microphone();
+    return answer === null ? null : this.blocked(answer);
+  }
+
+  private blocked({ system, opensSettings }: DesktopMicrophone): MicrophoneBlocked {
+    return { state: 'blocked', place: system, ...(opensSettings && { openSettings: () => this.api.openMicrophoneSettings() }) };
+  }
 }
