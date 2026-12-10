@@ -465,6 +465,17 @@ describe('Bootstrap window and tray actions', () => {
     expect(picks()).toBe(0);
   });
 
+  it('should forget the address and show the closing screen while the server stops for good', async () => {
+    const { emit, states, addresses, logged } = create();
+    await emit(READY);
+
+    await emit({ type: 'closing' });
+
+    expect(addresses.at(-1)).toBeNull();
+    expect(states).toEqual([{ kind: 'closing' }]);
+    expect(logged.at(-1)).toBe('Server closing');
+  });
+
   it('should log the start, the ready server, the loaded window and the connected renderer', async () => {
     const { bootstrap, emit, logged, fileSystem } = create({ projectsFolder: '/projects' });
     fileSystem.directories.add('/projects');

@@ -45,6 +45,8 @@
     "connecting": "Conectando…",
     "startingServer": "Iniciando o servidor…",
     "startingTitle": "Iniciando o ARC",
+    "closingTitle": "Encerrando o ARC",
+    "closingStep": "Parando os agentes e o servidor…",
     "chooseFolder": {
       "title": "Onde o ARC deve guardar seus projetos?",
       "body": "Cada projeto que você criar fica em uma pasta própria aqui. Você pode mudar a pasta depois pelo menu da bandeja.",

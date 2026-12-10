@@ -282,12 +282,13 @@ describe('ServerSupervisor', () => {
     expect(launcher.processes).toHaveLength(1);
   });
 
-  it('should close by sending shutdown, waiting for the exit and ending the tree', async () => {
-    const { launcher, timers, supervisor, killed } = create();
+  it('should announce the close, send shutdown, wait for the exit and end the tree', async () => {
+    const { launcher, timers, supervisor, killed, events } = create();
     supervisor.start();
 
     await supervisor.close();
 
+    expect(events).toEqual([{ type: 'closing' }]);
     expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
     expect(killed).toEqual([100]);
     expect(timers.pending.size).toBe(0);
@@ -309,12 +310,13 @@ describe('ServerSupervisor', () => {
     expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
   });
 
-  it('should share one shutdown between simultaneous stops', async () => {
-    const { launcher, supervisor, killed } = create();
+  it('should share one shutdown and one announcement between simultaneous closes', async () => {
+    const { launcher, supervisor, killed, events } = create();
     supervisor.start();
 
     await Promise.all([supervisor.close(), supervisor.close()]);
 
+    expect(events).toEqual([{ type: 'closing' }]);
     expect(launcher.current.sent).toEqual([{ type: 'shutdown' }]);
     expect(killed).toEqual([100]);
   });

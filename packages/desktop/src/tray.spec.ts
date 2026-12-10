@@ -22,7 +22,7 @@ function create(startAtLogin = false, translator = new Translator('en')) {
     changeProjectsFolder: () => calls.push('change folder'),
     setStartAtLogin: enabled => calls.push(`login ${enabled}`),
     quit: () => calls.push('quit'),
-  }, { startAtLogin }, translator.t);
+  }, { startAtLogin, version: '1.4.2' }, translator.t);
   return {
     calls,
     get menu() {
@@ -34,10 +34,11 @@ function create(startAtLogin = false, translator = new Translator('en')) {
 }
 
 describe('createTray', () => {
-  it('should offer open, share, the projects folder and quit', () => {
+  it('should offer open, share, the projects folder and quit, with the version of the app', () => {
     const { menu } = create();
 
-    expect(menu.map(item => item.label ?? item.type)).toEqual(['Open ARC', 'Open on another device', 'Projects folder', 'Start at login', 'separator', 'Quit ARC']);
+    expect(menu.map(item => item.label ?? item.type)).toEqual(['Open ARC', 'Open on another device', 'Projects folder', 'Start at login', 'separator', 'Version 1.4.2', 'Quit ARC']);
+    expect(menu[5]).toEqual({ label: 'Version 1.4.2', enabled: false });
     expect(menu[2].submenu?.map(item => item.label)).toEqual(['Open', 'Change…']);
   });
 
@@ -49,7 +50,7 @@ describe('createTray', () => {
     menu[2].submenu![0].click!();
     menu[2].submenu![1].click!();
     menu[3].click!();
-    menu[5].click!();
+    menu[6].click!();
 
     expect(calls).toEqual(['tooltip ARC', 'open', 'share', 'open folder', 'change folder', 'login true', 'quit']);
   });
@@ -99,7 +100,7 @@ describe('createTray', () => {
     translator.setLanguage('pt');
     created.controller.refresh();
 
-    expect(created.menu.map(item => item.label ?? item.type)).toEqual(['Reiniciar para atualizar (1.2.0)', 'separator', 'Abrir o ARC', 'Abrir em outro dispositivo', 'Pasta de projetos', 'Iniciar com o sistema', 'separator', 'Encerrar o ARC']);
+    expect(created.menu.map(item => item.label ?? item.type)).toEqual(['Reiniciar para atualizar (1.2.0)', 'separator', 'Abrir o ARC', 'Abrir em outro dispositivo', 'Pasta de projetos', 'Iniciar com o sistema', 'separator', 'Versão 1.4.2', 'Encerrar o ARC']);
   });
 
   it('should open the window when the icon is clicked', () => {

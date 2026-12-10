@@ -15,8 +15,8 @@ const NEEDS_ATTENTION = new Set<DesktopStartupState['kind']>(['choose-folder', '
 type Answer = Exclude<DesktopStartupAction, 'quit'>;
 
 /**
- * The screens of the steps before the web app: the question about the projects folder, a missing folder, the wait for the
- * server and its errors. The renderer draws them; this keeps the answer the person gives.
+ * The screens that cover the web app while the server does not serve it: the question about the projects folder, a
+ * missing folder, the wait for the server, its errors and the close. The renderer draws them; this keeps the answer the person gives.
  */
 export class StartupScreen {
   private pending?: (action: Answer) => void;

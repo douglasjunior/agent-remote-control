@@ -201,6 +201,11 @@ export class Bootstrap {
         this.deps.bridge.setAddress(null);
         await this.deps.startup.show({ kind: 'starting', note: 'restarting' });
         return;
+      case 'closing':
+        this.deps.log('Server closing');
+        this.deps.bridge.setAddress(null);
+        await this.deps.startup.show({ kind: 'closing' });
+        return;
       case 'down':
         return this.handleDown();
       case 'failed':

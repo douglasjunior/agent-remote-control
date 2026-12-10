@@ -16,9 +16,14 @@ export interface IServerOutputSink {
 
 /**
  * What the supervisor tells the app: the server's messages the app acts on, that the server is being stopped to start again
- * (`stopping`), that it crashed (`down`, a restart is scheduled) and that it keeps failing (`failed`).
+ * (`stopping`) or for good (`closing`), that it crashed (`down`, a restart is scheduled) and that it keeps failing (`failed`).
  */
-export type SupervisorEvent = Exclude<ServerToAppMessage, { type: 'restart' | 'activity' }> | { type: 'stopping' } | { type: 'down' } | { type: 'failed' };
+export type SupervisorEvent =
+  | Exclude<ServerToAppMessage, { type: 'restart' | 'activity' }>
+  | { type: 'stopping' }
+  | { type: 'closing' }
+  | { type: 'down' }
+  | { type: 'failed' };
 
 export type ServerSupervisorOptions = {
   launcher: IServerLauncher;
@@ -106,7 +111,10 @@ export class ServerSupervisor {
 
   /** Stops the server for good: the app is quitting. */
   async close(): Promise<void> {
-    this.closed = true;
+    if (!this.closed) {
+      this.closed = true;
+      this.emit({ type: 'closing' });
+    }
     await this.stop();
   }
 

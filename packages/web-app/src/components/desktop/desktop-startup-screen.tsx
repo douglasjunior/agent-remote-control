@@ -11,7 +11,7 @@ export type StartupScreenState = Exclude<DesktopStartupState, { kind: 'ready' }>
 
 type OnAction = (action: DesktopStartupAction) => void;
 
-/** The screens before the web app in the desktop app: waiting for the server, the folder question and the failures. */
+/** The screens that cover the web app in the desktop app: waiting for the server, the folder question, the failures and the close. */
 export function DesktopStartupScreen({ state, connecting, onAction }: {
   readonly state: StartupScreenState;
   /** The server runs and the page is signing in to it. */
@@ -24,7 +24,8 @@ export function DesktopStartupScreen({ state, connecting, onAction }: {
     <main className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-background p-6 text-foreground">
       <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
         <ArcLogo className="size-16 rounded-2xl shadow-sm" />
-        {state.kind === 'starting' && <Starting step={state.note ? notes[state.note] : connecting ? t('startup.connecting') : t('startup.startingServer')} />}
+        {state.kind === 'starting' && <Waiting title={t('startup.startingTitle')} step={state.note ? notes[state.note] : connecting ? t('startup.connecting') : t('startup.startingServer')} />}
+        {state.kind === 'closing' && <Waiting title={t('startup.closingTitle')} step={t('startup.closingStep')} />}
         {state.kind === 'choose-folder' && <ChooseFolder state={state} onAction={onAction} />}
         {state.kind === 'missing-folder' && <MissingFolder folder={state.folder} onAction={onAction} />}
         {state.kind === 'error' && <StartError lines={state.lines} onAction={onAction} />}
@@ -33,11 +34,10 @@ export function DesktopStartupScreen({ state, connecting, onAction }: {
   );
 }
 
-function Starting({ step }: { readonly step: string }) {
-  const { t } = useTranslation('access');
+function Waiting({ title, step }: { readonly title: string; readonly step: string }) {
   return (
     <div role="status" className="flex flex-col items-center gap-3">
-      <h1 className="text-xl font-semibold">{t('startup.startingTitle')}</h1>
+      <h1 className="text-xl font-semibold">{title}</h1>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
         {step}
