@@ -7,7 +7,8 @@ import { DesktopStartupScreen, type StartupScreenState } from './desktop-startup
 
 
 /**
- * Covers the desktop app with a startup screen until the server runs and the page has signed in to it the first time.
+ * Covers the desktop app with a startup screen until the server runs and the page has signed in to it the first time,
+ * and with the closing screen while the app stops the server.
  * The app stays mounted underneath, inert, so a path the main process asks for is kept.
  */
 export function DesktopStartupGate({ startup: app, children }: {

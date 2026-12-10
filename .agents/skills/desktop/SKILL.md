@@ -80,7 +80,7 @@ a WebSocket at the address the main process gives it through the preload script.
     it is then. `activity` sets `runningTurns`, the turns the current server runs (0 until it reports, and again once
     it is being stopped or crashed); it reaches no subscriber.
   - A crash emits `down` and restarts after 1 s, 5 s and 30 s; the fourth crash emits `failed`, and `retry()` starts again.
-  - `close()` sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
+  - `close()` emits `closing` once, sends `shutdown`, waits up to 10 s for the exit, then ends the process tree (`killProcessTree`: `kill(-pid)`
     off Windows, `taskkill /PID <pid> /T /F` on Windows). A server that missed the deadline is killed while alive on
     every platform. After an exit (clean or a crash) the tree is ended only where `killsAfterExit` is true (not
     Windows): `taskkill /T` needs the live parent, and its pid may belong to another process by then, so what a server
@@ -125,10 +125,13 @@ a WebSocket at the address the main process gives it through the preload script.
   app's `--background` of the system theme (`nativeTheme`), so no other color shows before the page paints.
 - The window is shown at once and there is no other window. `StartupScreen` (`src/startup/`) keeps what the renderer waits
   for or asks as a `DesktopStartupState` (`starting` with a note, `choose-folder`, `missing-folder`, `error` with the last
-  output lines, `ready`), publishes it through `DesktopBridge.setStartup` and `ask` resolves with the action the person
+  output lines, `closing`, `ready`), publishes it through `DesktopBridge.setStartup` and `ask` resolves with the action the person
   presses (`use-suggested`, `choose-folder`, `try-again`, `open-logs`; `quit` calls `app.quit` itself; anything else is
   dropped). A question or an error brings the window forward; `hide()` publishes `ready`. The screens are in `web-app`
   (`DesktopStartupScreen`).
+- The supervisor's `closing` (a quit, or `prepareInstall` before an update restart) makes `Bootstrap` log `Server closing`,
+  give the bridge `null` and show the `closing` screen, which locks the app while the server and its agents stop (up to
+  the shutdown deadline); it does not bring the window forward.
 - The title bar reads `<page title> — <projects folder>` (`windowTitle`: the home folder as `~`, the full path on Windows).
   `MainWindow` stops the default `page-title-updated`, keeps the page's title and sets the combined one; on macOS it also
   sets `setRepresentedFilename(folder)`. Saving the folder (the first-launch choice and
@@ -190,7 +193,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - The tray icon is `trayTemplate.png` (with `@2x`) on macOS and `tray.png` elsewhere (`trayIconFile`).
 - `MainWindow.show(path)` takes only an app path: one slash that no second slash or backslash follows, no control characters (URL parsing strips tabs and newlines, so `/\t/host` would become `//host`), and an address that resolves to the app's own origin; anything else opens the root.
 - The tray offers Open ARC, Open on another device (the share dialog over the open page), Projects folder (Open, Change…), Start at login
-  (a checkbox) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`;
+  (a checkbox), the app's version (`app.getVersion()`, disabled) and Quit ARC, with the update action above them when one is ready (`createTray` returns `setUpdateOffer`;
   one label per `DesktopUpdateAction`).
 - Every dialog of the app (`createDialogs` and the restart confirmation in `main.ts`) opens over the main window and modal
   to it: `MainWindow.dialogOwner()` shows the window (making one when it is closed), restores and focuses it, and returns

@@ -31,6 +31,14 @@ describe('DesktopStartupScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Restarting…');
   });
 
+  it('should say the app is closing while it stops the server, with nothing to press', () => {
+    show({ kind: 'closing' });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Closing ARC');
+    expect(screen.getByRole('status')).toHaveTextContent('Stopping the agents and the server…');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('should ask where to keep the projects and report the answer', async () => {
     const actions = show({ kind: 'choose-folder', suggested: '/home/ana/ARC Projects' });
 

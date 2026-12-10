@@ -62,6 +62,20 @@ describe('DesktopStartupGate', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('should lock the signed-in app while the app closes', () => {
+    const api = fakeDesktopApi({ startup: { kind: 'ready' } });
+    const connection = mount(api);
+    act(() => connection.emitStatus('open'));
+
+    act(() => {
+      api.changeStartup({ kind: 'closing' });
+      connection.emitStatus('closed');
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Closing ARC');
+    expect(screen.getByText('The app').parentElement).toHaveAttribute('inert');
+  });
+
   it('should leave a refused sign-in to the app', () => {
     const connection = mount(fakeDesktopApi({ startup: { kind: 'ready' } }));
 

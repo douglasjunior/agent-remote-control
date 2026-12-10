@@ -109,7 +109,7 @@ packages/web-app/src/
   the computers link of the hosted app's badge), `remote` locks `RemoteAccessForm` and `onServerMachine` words the
   first-run requirements and leaves its Phone step out. `DesktopStartupGate` (wrapping the router in the desktop entry,
   given `startup`) covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start
-  error, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in
+  error, closing, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in
   ("Connecting…"); the app stays mounted underneath, `inert`. A setting the desktop app manages (source `app`) is
   read-only, and the projects folder offers "Change…" (`settingChange`, the bridge's `changeSetting`).
   `test/fake-desktop-api.ts` is the bridge for specs.
