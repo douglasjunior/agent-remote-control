@@ -23,9 +23,9 @@ export class StubAgentSkillsPort implements IAgentSkillsPort {
     return (this.skills[role] ?? []).map(({ name, description }) => ({ name, description }));
   }
 
-  async read(role: string, name: string, agentInterface: AgentInterface): Promise<AgentSkill | undefined> {
+  async read(_role: string, name: string, agentInterface: AgentInterface): Promise<AgentSkill | undefined> {
     this.readInterfaces.push(agentInterface);
-    return (this.skills[role] ?? []).find(skill => skill.name === name);
+    return Object.values(this.skills).flat().find(skill => skill.name === name);
   }
 
   async listAll(): Promise<readonly AgentSkillListing[]> {

@@ -15,7 +15,7 @@ describe('skill-authoring skill', () => {
 
   it('should start from the existing skills and write through requests, never files', () => {
     expect(skill).toContain('List every skill with `<skill_list/>`');
-    expect(skill).toContain('read it first with `<skill_read name="..."/>` (you can read any skill)');
+    expect(skill).toContain('read it first with `<skill_read name="..."/>`.');
     expect(skill).toContain('you never write skill files yourself');
     expect(skill).toContain('Writing replaces the whole skill, so an update carries the full content.');
   });
@@ -23,7 +23,7 @@ describe('skill-authoring skill', () => {
   it('should give the grammar and the shape of each field', () => {
     expect(skill).toContain('<skill_write name="electron-testing" roles="QA" description="');
     expect(skill).toContain('`name`: lowercase kebab-case, up to 64 characters');
-    expect(skill).toContain('`roles`: the roles that read it, comma-separated');
+    expect(skill).toContain('`roles`: the roles whose skill list shows it, so they read it when its description matches their work, comma-separated');
     expect(skill).toContain('`description`: one or two sentences, up to 1024 characters: what the skill covers, then when to read it');
   });
 
@@ -37,7 +37,7 @@ describe('skill-authoring skill', () => {
 
   it('should write a process skill for every role it governs, one section per role', () => {
     expect(skill).toContain('names every role it governs in `roles`, yours included, and has one section per role');
-    expect(skill).toContain('A process skill only you can read forces you to repeat the process in every delegation.');
+    expect(skill).toContain('A process skill listed only for you forces you to name it in every delegation, and its readers miss it whenever you do not.');
   });
 
   it('should keep the content in English, prescriptive and within the role limits', () => {
@@ -53,7 +53,7 @@ describe('skill-authoring skill', () => {
     it('should list, read and write skills with the tools', () => {
       expect(tools).toContain('You write skills with the `skill_write` tool, and the server stores them; you never write skill files yourself.');
       expect(tools).toContain('List every skill with `skill_list`');
-      expect(tools).toContain('read it first with `skill_read` (you can read any skill)');
+      expect(tools).toContain('read it first with `skill_read`.');
       expect(tools).toContain('3. Write it with `skill_write`. Writing replaces the whole skill');
     });
 
@@ -66,7 +66,7 @@ describe('skill-authoring skill', () => {
     });
 
     it('should keep the guidance on writing the content', () => {
-      expect(tools).toContain('A process skill only you can read forces you to repeat the process in every delegation.');
+      expect(tools).toContain('A process skill listed only for you forces you to name it in every delegation, and its readers miss it whenever you do not.');
     });
   });
 });

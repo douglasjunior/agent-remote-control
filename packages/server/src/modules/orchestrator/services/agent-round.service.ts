@@ -469,7 +469,7 @@ export class AgentRoundService {
     return [this.agentRegistry.getSystemPrompt(role, agentInterface), await this.buildSkillCatalog(role, agentInterface)].filter(Boolean).join('\n\n');
   }
 
-  /** The skills the role may read now, or nothing for a role without skills that does not write them. */
+  /** The skills the role's catalog lists now, or nothing for a role without skills that does not write them. */
   private async buildSkillCatalog(role: string, agentInterface: AgentInterface): Promise<string> {
     const skills = await this.agentSkills.list(role);
     const writesSkills = this.agentSkills.writesSkills(role);

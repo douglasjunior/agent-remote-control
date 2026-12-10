@@ -1,7 +1,7 @@
 # Agent Skills
 
 Every skill is an `AgentSkillDefinition` (`models/agent-skill-definition.model.ts`): `name`, `description`, the `roles`
-that may read it, and `buildContent(context)`, built when read from a `SkillContext`: the `team` and the `artifacts`
+whose catalog lists it, and `buildContent(context)`, built when read from a `SkillContext`: the `team` and the `artifacts`
 access of the reader, its `rolePrompt` (the role's full system prompt), the `agentInterface` of its session and the
 `workspaceDir`. A passage that teaches a board or skill request has a variant per interface (the tags with their
 grammar, the tools by bare name); the `<delegate>`, `<question>` and `<attachment>` grammar is the same on both, and a
@@ -133,10 +133,11 @@ edits apply without a restart.
 ## `AgentSkillsService` (`IAgentSkillsPort`)
 
 - Merges both sources, a user skill replacing a built-in one of the same name (case-insensitive), roles included, and
-  keeps for each role the skills whose `roles` name it (`list`, and `read(role, name, agentInterface)`, built for the
-  interface of the reader's session).
-- A role with `writesSkills` (the CEO) also reads any skill, lists them all with their roles (`listAll`) and writes user
-  skills (`write`). A channel acting for the user uses `listAll` and `readAny` (built for the first role that reads the skill) to
+  lists for each role the skills whose `roles` name it (`list`). `read(role, name, agentInterface)` reads any skill by
+  name for any role, built for the reader and the interface of its session: the CEO can point an agent at a skill of
+  another role in a task, and `roles` decides what each agent finds by itself, not what it may read.
+- A role with `writesSkills` (the CEO) also lists every skill with its roles (`listAll`) and writes user skills
+  (`write`). A channel acting for the user uses `listAll` and `readAny` (built for the first of its `roles`) to
   browse them, and `deleteUserSkill` to remove one for the user.
 - `write` validates: a role that writes skills, lowercase kebab-case name up to 64 characters, not a built-in name,
   description up to 1024 characters, content up to 30000, and known roles, stored in their canonical form. A refusal

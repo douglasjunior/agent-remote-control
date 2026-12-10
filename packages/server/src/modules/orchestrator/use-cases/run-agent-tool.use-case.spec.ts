@@ -199,7 +199,7 @@ describe('RunAgentToolUseCase', () => {
     ['artifact_list', { status: ['open'] }, 'Unknown status "open". Use one of: backlog, ready, in_progress, in_review, changes_requested, approved, in_testing, tested, done, blocked, frozen, cancelled. (in artifact_list)'],
     ['artifact_comment', { id: 'T-3', text: '  ' }, 'text is required. (in artifact_comment)'],
     ['skill_read', { names: [] }, 'Name the skills to read in names, as in ["playwright-web"]. (in skill_read)'],
-    ['skill_write', { name: 'a', roles: ['QA'], content: 'c' }, 'skill_write needs a name, a description, the roles that read the skill and its content. (in skill_write)'],
+    ['skill_write', { name: 'a', roles: ['QA'], content: 'c' }, 'skill_write needs a name, a description, the roles whose skill list shows it and its content. (in skill_write)'],
   ])('should refuse a %s call with arguments it cannot read: %j', async (tool, args, text) => {
     const { useCase, open } = setup();
 

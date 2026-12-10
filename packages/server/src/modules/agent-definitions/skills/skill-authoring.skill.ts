@@ -33,11 +33,11 @@ const OVERVIEW: Readonly<Record<AgentInterface, string>> = {
 
 const STEPS: Readonly<Record<AgentInterface, readonly string[]>> = {
   tags: [
-    '1. List every skill with `<skill_list/>`: name, whether it is built-in or the user\'s, the roles that read it, and its description. Change an existing skill instead of adding one that overlaps it, and read it first with `<skill_read name="..."/>` (you can read any skill).',
+    '1. List every skill with `<skill_list/>`: name, whether it is built-in or the user\'s, the roles whose skill list shows it, and its description. Change an existing skill instead of adding one that overlaps it, and read it first with `<skill_read name="..."/>`.',
     '3. Write it with `<skill_write>`. Writing replaces the whole skill, so an update carries the full content.',
   ],
   tools: [
-    '1. List every skill with `skill_list`: name, whether it is built-in or the user\'s, the roles that read it, and its description. Change an existing skill instead of adding one that overlaps it, and read it first with `skill_read` (you can read any skill).',
+    '1. List every skill with `skill_list`: name, whether it is built-in or the user\'s, the roles whose skill list shows it, and its description. Change an existing skill instead of adding one that overlaps it, and read it first with `skill_read`.',
     '3. Write it with `skill_write`. Writing replaces the whole skill, so an update carries the full content.',
   ],
 };
@@ -51,7 +51,7 @@ ${EXAMPLE_CONTENT}
 </skill_write>
 \`\`\`
 ${NAME_RULE}
-- \`roles\`: the roles that read it, comma-separated (\`roles="QA, DEVELOPER"\`), from the roles of your team or your own.
+- \`roles\`: the roles whose skill list shows it, so they read it when its description matches their work, comma-separated (\`roles="QA, DEVELOPER"\`), from the roles of your team or your own.
 ${DESCRIPTION_RULE}
 - The body is the content, in Markdown. The result says whether the skill was created or updated.`,
   tools: `## The Fields
@@ -60,7 +60,7 @@ A complete skill, to copy and adapt: the name \`electron-testing\`, the role \`Q
 ${EXAMPLE_CONTENT}
 \`\`\`
 ${NAME_RULE}
-- \`roles\`: the roles that read it, from the roles of your team or your own.
+- \`roles\`: the roles whose skill list shows it, so they read it when its description matches their work, from the roles of your team or your own.
 ${DESCRIPTION_RULE}
 - \`content\`: the whole skill, in Markdown. The result says whether the skill was created or updated.`,
 };
@@ -92,7 +92,7 @@ ${FIELDS[agentInterface]}
 - Prescriptive and concrete: imperative instructions, exact commands, tool names, file locations and the output to produce. Say what to do when something fails.
 - Only what the agent cannot already know: the project's or team's choices, pitfalls, the shape of the deliverable. Skip generic advice.
 - Respect the role's limits: a skill never asks an agent to do what its role forbids (a QA agent changing code, a reviewer running the project).
-- A skill about how the team works (branching, pull requests, review and test gates) names every role it governs in \`roles\`, yours included, and has one section per role, written to that role: "## Developer: branch from the feature branch...". Each agent reads its own part, and your specifications name the skill instead of retelling it. A process skill only you can read forces you to repeat the process in every delegation.
+- A skill about how the team works (branching, pull requests, review and test gates) names every role it governs in \`roles\`, yours included, and has one section per role, written to that role: "## Developer: branch from the feature branch...". Each agent reads its own part, and your specifications name the skill instead of retelling it. A process skill listed only for you forces you to name it in every delegation, and its readers miss it whenever you do not.
 - No secrets, tokens or personal data: point to where the agent finds them instead.
 - Keep each skill to one subject; split a subject that grows past a few hundred lines.
 

@@ -50,7 +50,7 @@ does. `skill_read` and `skill_write` reach the channel as the `skill` activity o
 ## Instructions
 
 ```text
-The board of this conversation and the skills of your team are reached through the tools of this server, and the skills your role may read are listed below.
+The board of this conversation and the skills of your team are reached through the tools of this server, and the skills of your role are listed below.
 
 Skills (read one in full with skill_read before the work it describes):
 - <name>: <description>

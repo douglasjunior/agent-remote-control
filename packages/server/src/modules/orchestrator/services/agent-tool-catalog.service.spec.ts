@@ -115,7 +115,7 @@ describe('AgentToolCatalogService', () => {
     const instructions = await catalog.instructions('DEVELOPER');
 
     expect(instructions.split('\n')).toEqual([
-      'The board of this conversation and the skills of your team are reached through the tools of this server, and the skills your role may read are listed below.',
+      'The board of this conversation and the skills of your team are reached through the tools of this server, and the skills of your role are listed below.',
       '',
       'Skills (read one in full with skill_read before the work it describes):',
       '- git-flow: How branches are named.',

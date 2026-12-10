@@ -238,7 +238,7 @@ export class AgentRequestParserService {
     const roles = (attributes.get('roles') ?? '').split(',').map(role => role.trim().toUpperCase()).filter(Boolean);
     const text = content.trim();
     if (!name || !description || roles.length === 0) {
-      return { fail: '<skill_write> needs a name, a description and the roles that read the skill, as in <skill_write name="electron-testing" roles="QA" description="...">.' };
+      return { fail: '<skill_write> needs a name, a description and the roles whose skill list shows it, as in <skill_write name="electron-testing" roles="QA" description="...">.' };
     }
     return text ? { kind: 'skill_write', name, description, roles, content: text } : { fail: `<skill_write name="${name}"> has no content.` };
   }

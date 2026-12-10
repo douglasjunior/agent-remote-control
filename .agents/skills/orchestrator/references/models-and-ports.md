@@ -205,10 +205,10 @@ The skills each role reads on demand (`models/agent-skill.model.ts`: `AgentSkill
 `AgentSkill` adding `content`):
 
 - `list(role): Promise<readonly AgentSkillSummary[]>`: the catalog sent with the system prompt of a new session and with the prompt that reaches a resumed one
-- `read(role, name, agentInterface): Promise<AgentSkill | undefined>`: the full skill, name matched case-insensitively, built for the interface of the reader's session
+- `read(role, name, agentInterface): Promise<AgentSkill | undefined>`: any skill in full, listed for the role or not, name matched case-insensitively, built for the reader and the interface of its session
 - `listAll(): Promise<readonly AgentSkillListing[]>`: every skill with its roles and whether it is built-in, for a role that writes skills (checked with `writesSkills`) and for a channel acting for the user
-- `readAny(name)`: any skill with its listing, built for the first role that reads it on the tags interface, for a channel
-- `writesSkills(role): boolean`: whether the role lists every skill, reads any of them and writes user skills
+- `readAny(name)`: any skill with its listing, built for the first of its `roles` on the tags interface, for a channel
+- `writesSkills(role): boolean`: whether the role lists every skill with its roles and writes user skills
 - `deleteUserSkill(name): Promise<boolean>`: deletes a user skill for a channel acting for the user, `false` when there is none (a built-in skill is never deleted; deleting a user skill that replaced one brings it back)
 - `write(role, skill: AgentSkillInput): Promise<AgentSkillWriteResult>`: creates or replaces a user skill, `{ ok: false, error }` when refused
 
