@@ -167,7 +167,6 @@ describe('ExecuteAgentTurnUseCase', () => {
   let artifactStore: InMemoryArtifactStoreFake;
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
-  let toolSettings: StubRuntimeSettings;
   let taskFolders: StubTaskFoldersPort;
   let projectGit: StubProjectGitPort;
   let parallelDevelopers: boolean;
@@ -201,8 +200,7 @@ describe('ExecuteAgentTurnUseCase', () => {
   });
 
   const wire = (factory: StubAgentPortFactory) => {
-    toolSettings = new StubRuntimeSettings();
-    toolSessions = createServedToolSessions(toolSettings);
+    toolSessions = createServedToolSessions();
     steeringSupport = new SteeringSupportService();
     runtime = new ConversationRuntimeService(factory, toolSessions, new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     questionQueue = new UserQuestionQueueService(new QuestionTimeoutConfigService(new StubRuntimeSettings(() => ({ QUESTION_TIMEOUT_MS: questionTimeoutMs }))));
@@ -1578,16 +1576,6 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(stubAgentPort.mcpServersSent).toEqual([[]]);
     });
 
-    it('should attach nothing with AGENT_MCP_ENABLED=false', async () => {
-      toolSettings.set('AGENT_MCP_ENABLED', false);
-      stubAgentPort.supportsHttpMcp = true;
-      stubAgentPort.mockResponses = ['Hi.'];
-
-      await useCase.execute(turnRequest());
-
-      expect(stubAgentPort.mcpServersSent).toEqual([[]]);
-    });
-
     it('should send the skill activity of the CEO tools to the turn running now', async () => {
       stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.mockResponses = ['Hi.', 'Again.'];
@@ -1669,16 +1657,6 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         expect(stubAgentPort.promptCalls[0]).toBe(toCeo(`CEO tags prompt\n\n${buildSkillCatalogPrompt([testing], 'tags')}\n\n${idleTeam}${emptyBoard}Hi`));
         expect(delegateStubPort.promptCalls[0]).toBe(toAgent(`[RE-ENTRY] DEVELOPER tags\n\n${buildSkillCatalogPrompt([testing], 'tags')}\n\nFix it.`));
-      });
-
-      it('should keep the tags interface with AGENT_MCP_ENABLED=false', async () => {
-        toolSettings.set('AGENT_MCP_ENABLED', false);
-        stubAgentPort.supportsHttpMcp = true;
-        stubAgentPort.mockResponses = ['Hi.'];
-
-        await useCase.execute(turnRequest());
-
-        expect(stubAgentPort.promptCalls[0]).toBe(toCeo(`CEO tags prompt\n\n${buildSkillCatalogPrompt([testing], 'tags')}\n\n${idleTeam}${emptyBoard}Hi`));
       });
 
       it('should write the system prompt of a live CEO session with tools for the tools interface on every message', async () => {

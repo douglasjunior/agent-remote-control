@@ -53,7 +53,7 @@ The factory exposes:
 - `isAgentAvailable(agentId: string): boolean`: whether that agent's CLI resolves; `false` for an unknown ID;
 - `create(agentId: string): IAgentPort`: new agent instance, built regardless of the `PATH`; throws `Unknown agent "<id>". Available agents: ...` for an ID outside the catalog.
 
-**CLI resolution**: `AGENT_CLIS` (`constants/agent-clis.constant.ts`) declares each agent's display name, the binaries that identify it, its optional `pathSetting` and `runsWithoutShell` flag — `agy` → `agy`, `claude` → `claude`, `copilot` → `copilot`, `codex` → `codex`, `cursor` → `cursor-agent` or `agent` (`CURSOR_BINARIES`), `opencode` → `opencode`. An agent is available when `IAgentCliResolverPort.resolve(agentId)` returns a path, by the same rule that runs it (see Agent Detection). Availability is evaluated on every call and never cached, so installing an agent while the application runs makes it appear.
+**CLI resolution**: `AGENT_CLIS` (`constants/agent-clis.constant.ts`) declares each agent's display name, the binaries that identify it and its optional `runsWithoutShell` flag — `agy` → `agy`, `claude` → `claude`, `copilot` → `copilot`, `codex` → `codex`, `cursor` → `cursor-agent` or `agent` (`CURSOR_BINARIES`), `opencode` → `opencode`. An agent is available when `IAgentCliResolverPort.resolve(agentId)` returns a path, by the same rule that runs it (see Agent Detection). Availability is evaluated on every call and never cached, so installing an agent while the application runs makes it appear.
 
 The catalog `agentId` equals the `agentName` of the created port, and consumers compare the live port with the chosen
 agent through it.
@@ -153,8 +153,9 @@ The demux also keeps a trace of each prompt round (`StreamTrace`: message runs w
 
 The `AbstractAcpAdapter` base class implements the ACP protocol, sessions and the integration
 with the demux. It also provides `agentSpawnOptions(cwd, env?)`, the spawn options of every agent subprocess: the
-`cwd`, piped stdio, `settings: AGENT_CLI_SETTINGS` (`AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT`, the settings
-the CLIs read from their environment) and the adapter's own variables in `env`.
+`cwd`, piped stdio and the adapter's own variables in `env`. A CLI's own configuration is the user's, set in the CLI or in
+the server's environment, which the CLI inherits; only the variables an adapter sets in `env` win over it (`CodexAdapter`
+sets the bridge's `CODEX_PATH` and `CODEX_CONFIG`).
 
 `ManagedProcessRunnerAdapter` (`child-processes` module) is the `IProcessRunnerPort`: every `spawn`, and so every `run` and `runInteractive`, goes
 through `IChildSpawnerPort` (the `child-processes` skill), which gives the child the environment of `IChildEnvironmentPort` (the `child-processes` skill: the server's environment without the
@@ -194,7 +195,6 @@ emits `url`, `prompt` and a final `completed`, `failed` or `cancelled`; `submitI
 Details per agent: [references/cli-login.md](references/cli-login.md).
 
 - The link, the code and the pasted text are never logged; logs carry the agent id and the outcome only.
-- `AGENT_AUTH_ENABLED=false` makes `isEnabled()` false, `listAuthInfo()` empty and `startLogin` throw.
 
 ## Agent Detection and Running the User's CLI
 
@@ -203,9 +203,8 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
 
 - `IAgentCliResolverPort.resolve(agentId): string | null` (`ports/agent-cli-resolver.port.ts`, `PathAgentCliResolverAdapter`)
   is synchronous, with synchronous reads of a few bytes (`IFileSystemPort.readFileStart`, `readTextSync`), so
-  `IAgentPortFactory` keeps its signatures. It is driven by the data of `AGENT_CLIS`, with no branch per agent: a CLI
-  with a `pathSetting` (`codex`: `CODEX_PATH`) takes that path first when the file is readable (a path that does not
-  exist falls through to the `PATH` lookup); then the first of its `binaries` that `resolveInPath` finds is the path,
+  `IAgentPortFactory` keeps its signatures. It is driven by the data of `AGENT_CLIS`, with no branch per agent: the
+  first of its `binaries` that `resolveInPath` finds is the path,
   which a CLI with `runsWithoutShell` (`claude`) hands to `WindowsShimService.runnable` first (the Claude Code rule
   below). `StubAgentCliResolver` is the test double.
 - **Claude Code rule** (`WindowsShimService`, `services/windows-shim.service.ts`): not on the `PATH` → not installed. A `.exe` counts only when its first two bytes are `MZ`,
@@ -214,7 +213,7 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   (yarn); the final target must be a readable `.exe` that passes the `MZ` check, or a `.js`. Anything else is not
   installed. Any other path is used as it is. The Claude Agent SDK runs a `.js` target with the `node` of the `PATH`,
   the machine's own (the desktop app's Node.js is on no `PATH`), which an npm install of Claude Code implies.
-- **Codex on Windows keeps its `.cmd` shim.** `@agentclientprotocol/codex-acp` 2.5.0 spawns `CODEX_PATH` with
+- **Codex on Windows keeps its `.cmd` shim.** `@agentclientprotocol/codex-acp` 2.5.0 spawns its `CODEX_PATH` variable with
   `spawn(codexPath, args, { shell: process.platform === "win32" })` (`dist/index.js`, next to
   `const codexPath = process.env["CODEX_PATH"] ?? "codex"`), so a `codex.cmd` runs through `cmd.exe`; only the Claude
   Agent SDK runs its path without a shell, which is why only `claude` (`runsWithoutShell`) follows a shim to its target. Re-check this line when
@@ -244,7 +243,7 @@ dependencies.
 ## Prescriptive Rules
 
 - **Do not instantiate adapters directly in use cases**: obtain instances via `@Inject(IAgentPortFactory)` and `create(agentId)`.
-- **A new agent enters through the factory**: a new adapter extends `AbstractAcpAdapter`, uses `agentSpawnOptions` when spawning and is registered in the `AcpAgentPortFactoryAdapter` catalog with an `agentId` equal to its `agentName`, and its display name, `binaries` and, when it needs them, `pathSetting` and `runsWithoutShell` in `AGENT_CLIS`. It takes its CLI from `requireCli()`, never from a name looked up by the process.
+- **A new agent enters through the factory**: a new adapter extends `AbstractAcpAdapter`, uses `agentSpawnOptions` when spawning and is registered in the `AcpAgentPortFactoryAdapter` catalog with an `agentId` equal to its `agentName`, and its display name, `binaries` and, when it needs it, `runsWithoutShell` in `AGENT_CLIS`. It takes its CLI from `requireCli()`, never from a name looked up by the process.
 - **A new agent with a CLI login joins `AGENT_AUTH_PROVIDERS`** with its login arguments and a status probe verified against the installed CLI.
 - **Offer only available agents**: consumers that present choices use `listAvailableAgents()`; `listAgents()` is the full catalog for resolving names.
 - **Do not couple the core to the ACP SDK**: use cases handle only the types from `agent.port.ts`.

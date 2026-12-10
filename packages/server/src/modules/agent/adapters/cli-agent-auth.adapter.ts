@@ -11,7 +11,6 @@ import {
   type AgentAuthProvider,
   type AgentStatusParse,
 } from '../constants/agent-auth-providers.constant.js';
-import { AGENT_CLI_SETTINGS } from '../constants/agent-cli-settings.constant.js';
 import type {
   AgentAuthInfo,
   AgentAuthStatus,
@@ -75,10 +74,6 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
     private readonly config: AgentAuthConfigService,
   ) {}
 
-  isEnabled(): boolean {
-    return this.config.isEnabled();
-  }
-
   onModuleDestroy(): void {
     this.authChangeListeners.clear();
     for (const agentId of [...this.logins.keys()]) {
@@ -87,9 +82,6 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
   }
 
   async listAuthInfo(): Promise<readonly AgentAuthInfo[]> {
-    if (!this.isEnabled()) {
-      return [];
-    }
     const agents = this.agentPortFactory
       .listAvailableAgents()
       .filter(agent => this.findProvider(agent.agentId));
@@ -126,9 +118,6 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
   }
 
   startLogin(agentId: string, listener: AgentLoginListener): AgentLoginSubscription {
-    if (!this.isEnabled()) {
-      throw new CodedError(messageOf('agentAuth.disabled'));
-    }
     const existing = this.logins.get(agentId);
     if (existing) {
       return this.join(existing, listener);
@@ -245,7 +234,7 @@ export class CliAgentAuthAdapter implements IAgentAuthPort, OnModuleDestroy {
     const [command, args] = login.terminal && this.fileSystem.isInPath(TERMINAL_WRAPPER)
       ? this.inTerminal(binary, login.args)
       : [binary, login.args];
-    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env, settings: AGENT_CLI_SETTINGS });
+    return this.processRunner.spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
   }
 
   /**

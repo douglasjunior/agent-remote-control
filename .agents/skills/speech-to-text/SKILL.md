@@ -34,7 +34,7 @@ microphone.
   `STT_DEVICE` setting). A failure that happened while a part was missing is ignored once no part is missing; one from
   the warm-up stays, because the files are there and recognition still does not run.
   `install()` never rejects, `cancel()` keeps the `.part` files, `remove()` deletes `DATA_DIR/speech`, the model and its encoder with their
-  `.part` and `.part.etag` files (never a file given by `STT_MODEL_PATH`), and `onChange` fires on every progress step, device change
+  `.part` and `.part.etag` files, and `onChange` fires on every progress step, device change
   and setting change. `SpeechSetupService` implements it over the use cases and `SpeechInstallRunService`.
 - **Finding the device without a setup.** `onModuleInit` loads the device records in the background (a read that fails is logged, listeners are told once it ends) and does not hold the server's listen. On start (when nothing is missing and the driver changed or no device is
   known) and on a change of `STT_DEVICE`, `SpeechSetupService` runs the warm-up in the background, with no progress

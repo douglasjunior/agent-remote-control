@@ -57,7 +57,7 @@ The `unavailable` message is posted in the same destination as the options.
   OpenCode, is not offered) and marks the conversation as waiting for the pick. `formatAgentAuthMenu` opens with
   `🔑 **Choose the agent to log in** by replying with the option number, or 0 to cancel:` and shows
   `**<n>.** <agent> — ✅ logged in (<account>)`, `⚠️ not logged in` or `❔ status unknown`. The command is registered
-  with `dmPermission: false` and only while `AGENT_AUTH_ENABLED` is not `false`.
+  with `dmPermission: false`.
 
 ## Agent login
 

@@ -17,6 +17,7 @@ export function browserHost(overrides: Partial<AppHost> = {}): AppHost {
     language: browserLanguageStore,
     serverHostname: () => location.hostname,
     settingChange: () => undefined,
+    showsSetting: () => true,
     updates: null,
     requests: null,
     microphone: new FakeMicrophone(),

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from '@rstest/core';
 import { PromptCancelledError } from '../../agent/ports/agent.port.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { QuestionTimeoutConfigService } from '../services/question-timeout-config.service.js';
@@ -31,7 +30,7 @@ describe('CancelAgentTurnUseCase', () => {
   beforeEach(() => {
     agentPort = new StubAgentPort();
     const factory = new StubAgentPortFactory(() => agentPort);
-    runtime = new ConversationRuntimeService(factory, new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
+    runtime = new ConversationRuntimeService(factory, new AgentToolSessionsService(), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     questionQueue = new UserQuestionQueueService(new QuestionTimeoutConfigService(new StubRuntimeSettings(() => ({ QUESTION_TIMEOUT_MS: 0 }))));
     turnRetry = new TurnRetryService();
     shellRunning = false;

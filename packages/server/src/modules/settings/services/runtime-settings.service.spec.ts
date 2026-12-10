@@ -72,7 +72,7 @@ describe('RuntimeSettingsService', () => {
 
   it.each([
     ['SHELL_COMMAND_ENABLED', ' TRUE ', true],
-    ['AGENT_AUTH_ENABLED', 'false', false],
+    ['DISCORD_ENABLED', 'true', true],
     ['STT_PROVIDER', ' None ', 'none'],
     ['STT_LANGUAGE', ' pt ', 'pt'],
     ['DISCORD_BOT_TOKEN', ' secret-token ', 'secret-token'],

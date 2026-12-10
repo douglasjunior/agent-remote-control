@@ -1,3 +1,5 @@
+import type { SettingView } from '@agent-remote-control/protocol/settings';
+
 import { DesktopServerConnection } from '../connection/desktop-server-connection.js';
 import { fakeDesktopApi } from '../test/fake-desktop-api.js';
 
@@ -45,5 +47,18 @@ describe('createDesktopApp', () => {
 
     expect(api.settingChanges).toEqual(['WORKSPACE_DIR']);
     expect(host.settingChange('PORT')).toBeUndefined();
+  });
+
+  it('should list only the settings the person can change in the window', () => {
+    const { host } = createDesktopApp(fakeDesktopApi());
+    const view = (key: string, changes: Partial<SettingView> = {}): SettingView => ({
+      key, group: 'general', apply: 'live', envOnly: false, source: 'default', kind: 'text', value: '', defaultValue: '', ...changes,
+    } as SettingView);
+
+    expect(host.showsSetting(view('QUESTION_TIMEOUT_MS'))).toBe(true);
+    expect(host.showsSetting(view('WORKSPACE_DIR', { source: 'app' }))).toBe(true);
+    expect(host.showsSetting(view('WEB_ALLOWED_ORIGINS', { source: 'app' }))).toBe(false);
+    expect(host.showsSetting(view('ARC_ENV_FILE', { envOnly: true, source: 'env' }))).toBe(false);
+    expect(host.showsSetting(view('WEB_ACCESS_TOKEN', { kind: 'secret', value: { set: true } }))).toBe(false);
   });
 });

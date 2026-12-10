@@ -142,7 +142,7 @@ describe('WebAgentAuthService', () => {
     });
 
     it('should tell only the requester when the login cannot start', () => {
-      agentAuth.startError = new Error('Agent authentication is disabled.');
+      agentAuth.startError = new Error('The login could not start.');
 
       service.login(requester, 'claude');
 
@@ -150,7 +150,7 @@ describe('WebAgentAuthService', () => {
         {
           type: 'auth.login',
           agentId: 'claude',
-          event: { kind: 'failed', reason: 'Agent authentication is disabled.' },
+          event: { kind: 'failed', reason: 'The login could not start.' },
         },
       ]);
       expect(other.sent).toEqual([]);

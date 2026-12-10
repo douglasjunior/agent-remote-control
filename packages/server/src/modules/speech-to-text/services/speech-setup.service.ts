@@ -17,7 +17,7 @@ import { SpeechPartsService } from './speech-parts.service.js';
 
 
 /** The settings that decide which parts are missing or how they run, which clears an earlier failure and re-reads the state. */
-const SPEECH_SETTINGS: ReadonlySet<string> = new Set(['STT_MODEL', 'STT_MODEL_PATH', 'STT_WHISPER_BIN', 'STT_FFMPEG_BIN', 'STT_DEVICE']);
+const SPEECH_SETTINGS: ReadonlySet<string> = new Set(['STT_MODEL', 'STT_WHISPER_BIN', 'STT_FFMPEG_BIN', 'STT_DEVICE']);
 
 /** What went wrong and whether it came from the warm-up, which stays true while no part is missing. */
 type Failure = { readonly reason: string; readonly fromWarmUp: boolean } & CodedFields<MessageCode>;

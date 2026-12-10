@@ -76,10 +76,19 @@
     }
   },
   "updateNotice": {
-    "move": "Move to Applications to update",
-    "restart": "Restart to update ({{version}})",
-    "short": "Update",
-    "store": "Update in the Microsoft Store ({{version}})"
+    "title": "ARC {{version}} is ready",
+    "restart": {
+      "description": "Restart ARC to install it.",
+      "action": "Restart"
+    },
+    "move": {
+      "description": "Move ARC to Applications to install it.",
+      "action": "Move to Applications"
+    },
+    "store": {
+      "description": "The Microsoft Store installs it.",
+      "action": "Open the Store"
+    }
   },
   "firstRun": {
     "agentStep": {

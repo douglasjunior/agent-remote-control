@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { Client } from 'discord.js';
 
-import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { StubAgentTurnPort } from '../../orchestrator/testing/stub-agent-turn.port.js';
 import { SettingsChangeNotifierService } from '../../settings/services/settings-change-notifier.service.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
@@ -57,7 +56,6 @@ const deferred = <T>() => {
 
 describe('DiscordClientService', () => {
   const agentTurn = new StubAgentTurnPort();
-  const agentAuth = new StubAgentAuthPort();
   let settings: StubRuntimeSettings;
   let settingsChanges: SettingsChangeNotifierService;
   let clients: FakeClient[];
@@ -80,15 +78,14 @@ describe('DiscordClientService', () => {
 
   beforeEach(() => {
     agentTurn.shellEnabled = false;
-    agentAuth.enabled = true;
     log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    settings = new StubRuntimeSettings({ DISCORD_BOT_TOKEN: 'test-bot-token' });
+    settings = new StubRuntimeSettings({ DISCORD_ENABLED: true, DISCORD_BOT_TOKEN: 'test-bot-token' });
     settingsChanges = new SettingsChangeNotifierService();
     clients = [];
     clientCreationFailure = undefined;
-    service = new DiscordClientService(agentTurn, agentAuth, settings, settingsChanges, () => {
+    service = new DiscordClientService(agentTurn, settings, settingsChanges, () => {
       if (clientCreationFailure) {
         throw clientCreationFailure;
       }
@@ -116,7 +113,7 @@ describe('DiscordClientService', () => {
   });
 
   it('should build a discord.js client when none is given', () => {
-    expect(new DiscordClientService(agentTurn, agentAuth, settings, settingsChanges).getClient()).toBeInstanceOf(Client);
+    expect(new DiscordClientService(agentTurn, settings, settingsChanges).getClient()).toBeInstanceOf(Client);
   });
 
   it('should hand out the client and register listeners on it', () => {
@@ -163,14 +160,6 @@ describe('DiscordClientService', () => {
     await bootstrap();
 
     expect(globalCommands()).toHaveBeenCalledWith([...COMMANDS, SHELL_COMMAND]);
-  });
-
-  it('should leave the login command out when agent authentication is disabled', async () => {
-    agentAuth.enabled = false;
-
-    await bootstrap();
-
-    expect(globalCommands()).toHaveBeenCalledWith(COMMANDS.filter(command => command.name !== 'agent-auth'));
   });
 
   it('should register the guild commands even without an application', async () => {
@@ -318,26 +307,14 @@ describe('DiscordClientService', () => {
       expect(client(1).login).not.toHaveBeenCalled();
     });
 
-    it('should register the commands again when the agent login is switched off', async () => {
-      await bootstrap();
-      agentAuth.enabled = false;
-
-      settingsChanges.notify(['AGENT_AUTH_ENABLED']);
-
-      await rs.waitFor(() => expect(globalCommands()).toHaveBeenLastCalledWith(COMMANDS.filter(command => command.name !== 'agent-auth')));
-      expect(client().login).toHaveBeenCalledTimes(1);
-    });
-
-    it('should register no commands while disconnected, and ignore the other settings', async () => {
-      settings.set('DISCORD_BOT_TOKEN', '');
+    it('should leave the client alone on a change of the other settings', async () => {
       await bootstrap();
 
-      settingsChanges.notify(['AGENT_AUTH_ENABLED']);
       settingsChanges.notify(['QUESTION_TIMEOUT_MS']);
-      await service.start();
+      await service.idle();
 
-      expect(globalCommands()).not.toHaveBeenCalled();
       expect(clients).toHaveLength(1);
+      expect(client().login).toHaveBeenCalledTimes(1);
     });
   });
 });

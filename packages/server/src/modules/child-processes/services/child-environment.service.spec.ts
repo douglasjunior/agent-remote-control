@@ -47,15 +47,15 @@ describe('ChildEnvironmentService', () => {
   });
 
   it('should pass the settings the child asks for under their variable names, as the server started with them', () => {
-    const env = service({ AGENT_CLI_CREDENTIAL_STORE: 'file', CURSOR_API_ENDPOINT: '', PORT: 4000 })
-      .build({ settings: ['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT', 'PORT'] });
+    const env = service({ STT_PROVIDER: 'none', WORKSPACE_DIR: '', PORT: 4000 })
+      .build({ settings: ['STT_PROVIDER', 'WORKSPACE_DIR', 'PORT'] });
 
-    expect(env).toMatchObject({ AGENT_CLI_CREDENTIAL_STORE: 'file', PORT: '4000' });
-    expect(env).not.toHaveProperty('CURSOR_API_ENDPOINT');
+    expect(env).toMatchObject({ STT_PROVIDER: 'none', PORT: '4000' });
+    expect(env).not.toHaveProperty('WORKSPACE_DIR');
   });
 
   it('should never pass a secret, even when the child asks for it', () => {
-    expect(service({ CURSOR_AUTH_TOKEN: 'token' }).build({ settings: ['CURSOR_AUTH_TOKEN'] })).not.toHaveProperty('CURSOR_AUTH_TOKEN');
+    expect(service({ DISCORD_BOT_TOKEN: 'token' }).build({ settings: ['DISCORD_BOT_TOKEN'] })).not.toHaveProperty('DISCORD_BOT_TOKEN');
   });
 
   it('should let a default give way to the environment of the server, and a variable win over everything', () => {

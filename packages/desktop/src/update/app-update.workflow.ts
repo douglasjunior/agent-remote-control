@@ -9,7 +9,9 @@ export type UpdateState =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'downloading'; version: string }
-  | { kind: 'ready'; version: string; action: DesktopUpdateAction };
+  | { kind: 'ready'; version: string; action: DesktopUpdateAction }
+  /** The restart into `version` is under way, so nothing offers it again. */
+  | { kind: 'installing'; version: string };
 
 export type AppUpdateWorkflowOptions = {
   port: IAppUpdatePort;
@@ -129,6 +131,7 @@ export class AppUpdateWorkflow {
   private async restartIntoUpdate(version: string): Promise<void> {
     try {
       this.options.log(`Restarting to install update ${version}`);
+      this.set({ kind: 'installing', version });
       await this.options.prepareInstall();
       await this.options.port.install();
     } catch (error) {

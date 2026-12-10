@@ -3,7 +3,7 @@ name: mcp-endpoint
 description: >
   The mcp module: the Streamable HTTP MCP endpoint at /mcp on the server's own port that serves the agent tools
   (board and skill requests) to agent CLIs, its bearer credential check, the JSON-RPC methods it answers (initialize,
-  tools/list, tools/call, ping), plain JSON responses, GET and DELETE, and AGENT_MCP_ENABLED. Use when working with
+  tools/list, tools/call, ping), plain JSON responses, GET and DELETE. Use when working with
   the MCP endpoint, MCP JSON-RPC, the credential of a tool session or how an agent CLI reaches the tools.
 ---
 
@@ -53,8 +53,6 @@ when a credential opens and closes belong to the orchestrator.
   (`The server failed to carry out <name>: <reason>`), never a JSON-RPC error.
 - **Logs**: a refused credential is logged at debug level only, since a CLI keeps calling a server whose session
   ended. Never log a credential.
-- **Switch**: `AGENT_MCP_ENABLED=false` makes the orchestrator attach the server to no agent; the endpoint stays up
-  and refuses every credential, since none is opened. Those agents get the prompts and skills of the tags interface.
 - **Server name**: agents know the server by the name the orchestrator attaches it under (`arc`), which the prompts
   of the tools interface use; `MCP_SERVER_INFO.name` plays no part in them.
 

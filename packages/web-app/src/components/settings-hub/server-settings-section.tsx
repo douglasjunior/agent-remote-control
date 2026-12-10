@@ -17,6 +17,7 @@ import { SpeechSettingsPanel } from '../speech/speech-settings-panel.js';
 import { useServerSettings } from './server-settings-provider.js';
 import { SettingsSectionHeader } from './settings-section-header.js';
 import { type ServerSectionId, sectionOf, sectionTexts } from './settings-sections.js';
+import { ThemeField } from './theme-field.js';
 import { UiLanguageField } from './ui-language-field.js';
 
 
@@ -56,6 +57,7 @@ export function ServerSettingsSection({ section }: { readonly section: ServerSec
         <SettingsSectionHeader title={label} description={description} />
         {section === 'agents' && <AgentAvailability />}
         {section === 'general' && <UiLanguageField />}
+        {section === 'general' && <ThemeField />}
         {section === 'general' && !nativeNotifications && <PushNotificationsControl />}
         {section === 'general' && <MachineToolsSection />}
         {section === 'speech' && <SpeechSettingsPanel />}

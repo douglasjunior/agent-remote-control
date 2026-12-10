@@ -6,8 +6,6 @@ import { AGENT_TOOLS_SERVER_NAME } from '../constants/agent-tools.constant.js';
 import type { AgentInterface } from '../models/agent-interface.model.js';
 import type { AgentToolSession, AgentToolsEndpoint } from '../models/agent-tool.model.js';
 
-import { AgentToolsConfigService } from './agent-tools-config.service.js';
-
 
 const CREDENTIAL_BYTES = 32;
 
@@ -23,20 +21,17 @@ export class AgentToolSessionsService {
   private readonly credentials = new Map<IAgentPort, string>();
   private readonly sessions = new Map<string, AgentToolSession>();
 
-  constructor(private readonly config: AgentToolsConfigService) {}
-
   serveAt(endpoint: AgentToolsEndpoint): void {
     this.endpoint = endpoint;
   }
 
   /**
    * Opens the tool session of the session the port is about to create or load, in place of the one it had, and
-   * returns the MCP servers to attach: none for an agent without HTTP MCP servers, with the tools turned off or while
-   * nothing serves them.
+   * returns the MCP servers to attach: none for an agent without HTTP MCP servers or while nothing serves them.
    */
   open(agentPort: IAgentPort, session: AgentToolSession): AgentMcpServer[] {
     this.close(agentPort);
-    if (!agentPort.supportsHttpMcp || !this.config.isEnabled()) {
+    if (!agentPort.supportsHttpMcp) {
       return [];
     }
     const credential = randomBytes(CREDENTIAL_BYTES).toString('base64url');

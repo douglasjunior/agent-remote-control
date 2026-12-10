@@ -19,6 +19,7 @@ const BROWSER_PAGE = {
   language: browserLanguageStore,
   serverHostname: () => location.hostname,
   settingChange: () => undefined,
+  showsSetting: () => true,
   updates: null,
   requests: null,
   microphone: browserMicrophone,

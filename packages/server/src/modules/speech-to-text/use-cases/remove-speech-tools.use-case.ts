@@ -14,8 +14,7 @@ export type SpeechRemoveOutcome = { readonly ok: true } | ({ readonly ok: false;
 
 /**
  * Deletes what the setup downloaded: the `DATA_DIR/speech` folder, and the model and the encoder `STT_MODEL` names.
- * A model file given by `STT_MODEL_PATH` is the person's own and stays. A setup requested while it deletes starts when
- * it is done.
+ * A setup requested while it deletes starts when it is done.
  */
 @Injectable()
 export class RemoveSpeechToolsUseCase {
@@ -33,7 +32,7 @@ export class RemoveSpeechToolsUseCase {
     try {
       await this.runs.exclusively(async () => {
         await this.lock.assertUnlocked();
-        const model = this.parts.downloadedModelFile();
+        const model = this.parts.modelFile();
         const encoder = this.parts.encoderDirectory();
         const partials = [model, `${encoder}.zip`].flatMap(file => [`${file}.part`, `${file}.part.etag`]);
         for (const path of [this.parts.speechDirectory(), model, encoder, ...partials]) {

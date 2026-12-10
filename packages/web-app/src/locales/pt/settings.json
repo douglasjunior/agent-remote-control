@@ -125,7 +125,7 @@
     },
     "DISCORD_ENABLED": {
       "label": "Bot do Discord",
-      "description": "Conecta o bot enquanto houver um token. Desligue para guardar o token sem conectar."
+      "description": "Conecta o bot ao Discord com o token abaixo."
     },
     "DISCORD_BOT_TOKEN": {
       "label": "Token do bot",
@@ -174,10 +174,6 @@
     "LOG_RETENTION_DAYS": {
       "label": "Retenção de logs",
       "description": "Por quanto tempo os arquivos de log são mantidos."
-    },
-    "AGENT_AUTH_ENABLED": {
-      "label": "Login dos agentes",
-      "description": "Faça o login das CLIs dos agentes por esta interface e com /agent-auth no Discord."
     },
     "AGENT_AUTH_LOGIN_TIMEOUT_MS": {
       "label": "Tempo limite do login",
@@ -239,10 +235,6 @@
       "label": "Dispositivo de fala",
       "description": "auto usa o melhor dispositivo que funcionar, gpu falha quando nenhuma GPU funciona e cpu nunca usa GPU."
     },
-    "STT_MODEL_PATH": {
-      "label": "Arquivo do modelo",
-      "description": "Um arquivo de modelo seu; ele substitui o nome do modelo."
-    },
     "STT_LANGUAGE": {
       "label": "Idioma da fala",
       "description": "auto o detecta, ou um código de duas letras como pt."
@@ -262,30 +254,6 @@
     "STT_FFMPEG_BIN": {
       "label": "Executável do ffmpeg",
       "description": "Seu nome no PATH, ou seu caminho."
-    },
-    "AGENT_MCP_ENABLED": {
-      "label": "Ferramentas dos agentes via MCP",
-      "description": "Dá aos agentes que aceitam servidores MCP as ferramentas do quadro e das skills. Desligado, cada agente escreve seus pedidos como tags."
-    },
-    "AGENT_CLI_CREDENTIAL_STORE": {
-      "label": "Armazenamento de credenciais",
-      "description": "Onde as CLIs de agentes que suportam isso guardam o login, como file ou keychain. Vazio deixa cada CLI escolher."
-    },
-    "CODEX_PATH": {
-      "label": "Executável do Codex",
-      "description": "O caminho do adaptador ACP do Codex. Vazio o procura no PATH."
-    },
-    "CODEX_CONFIG": {
-      "label": "Configuração do Codex",
-      "description": "Um objeto JSON com opções do Codex passado a toda sessão do Codex."
-    },
-    "CURSOR_API_ENDPOINT": {
-      "label": "Endpoint da API do Cursor",
-      "description": "A API do Cursor que o agente Cursor chama. Vazio usa a do próprio Cursor."
-    },
-    "CURSOR_AUTH_TOKEN": {
-      "label": "Token do Cursor",
-      "description": "Um token do Cursor usado no lugar do login da CLI do Cursor."
     },
     "DATA_DIR": {
       "label": "Pasta de dados",

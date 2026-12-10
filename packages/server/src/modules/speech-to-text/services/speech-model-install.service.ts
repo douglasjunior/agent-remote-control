@@ -22,7 +22,7 @@ export class SpeechModelInstallService implements SpeechPartInstaller {
   ) {}
 
   downloadPath(model: string): string {
-    return `${this.parts.downloadedModelFile(model)}.part`;
+    return `${this.parts.modelFile(model)}.part`;
   }
 
   directory(): string {
@@ -33,6 +33,6 @@ export class SpeechModelInstallService implements SpeechPartInstaller {
     const checksum = this.catalog.offerOf(model)!.sha256;
     await this.files.ensureDirectory(this.parts.modelsDirectory());
     await this.downloads.fetchVerified(modelUrl(model), checksum, this.downloadPath(model), signal, onFraction);
-    await this.files.rename(this.downloadPath(model), this.parts.downloadedModelFile(model));
+    await this.files.rename(this.downloadPath(model), this.parts.modelFile(model));
   }
 }

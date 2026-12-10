@@ -23,7 +23,6 @@ import { AgentRequestParserService } from './agent-request-parser.service.js';
 import { AgentToolCatalogService } from './agent-tool-catalog.service.js';
 import { AgentToolRequestService } from './agent-tool-request.service.js';
 import { AgentToolSessionsService } from './agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from './agent-tools-config.service.js';
 import { AgentToolsService } from './agent-tools.service.js';
 import { ArtifactPromptFormatterService } from './artifact-prompt-formatter.service.js';
 import { ConversationRuntimeService } from './conversation-runtime.service.js';
@@ -32,7 +31,7 @@ import { ConversationRuntimeService } from './conversation-runtime.service.js';
 function setup() {
   const registry = new AgentRegistryService();
   const skills = new StubAgentSkillsPort();
-  const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings()));
+  const toolSessions = new AgentToolSessionsService();
   const workspace = new StubWorkspacePort(['my-app']);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());

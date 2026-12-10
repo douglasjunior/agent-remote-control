@@ -5,7 +5,6 @@ import { homedir, tmpdir } from 'node:os';
 import { z } from 'zod';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentModelInfo, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
@@ -75,7 +74,6 @@ export class CursorAdapter extends AbstractAcpAdapter {
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
-    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
     super(cliResolver, preferredConfig ?? {});
@@ -91,7 +89,8 @@ export class CursorAdapter extends AbstractAcpAdapter {
       if (!token || this.isExpired(token)) {
         return undefined;
       }
-      const endpoint = (this.settings.get('CURSOR_API_ENDPOINT') || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
+      // eslint-disable-next-line no-restricted-properties -- a variable of the Cursor CLI, which reads it from the same environment
+      const endpoint = (process.env.CURSOR_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
       const response = await fetch(`${endpoint}${USAGE_PATH}`, {
         method: 'POST',
         headers: {
@@ -162,11 +161,8 @@ export class CursorAdapter extends AbstractAcpAdapter {
   }
 
   private async resolveAccessToken(): Promise<string | undefined> {
-    const configured = this.settings.get('CURSOR_AUTH_TOKEN').trim();
-    if (configured) {
-      return configured;
-    }
-    const store = this.settings.get('AGENT_CLI_CREDENTIAL_STORE');
+    // eslint-disable-next-line no-restricted-properties -- a variable of the Cursor CLI, which reads it from the same environment
+    const store = process.env.AGENT_CLI_CREDENTIAL_STORE ?? '';
     if (process.platform === 'darwin' && !NON_KEYCHAIN_STORES.has(store)) {
       const { exitCode, output } = await this.processRunner.run(KEYCHAIN_COMMAND, KEYCHAIN_ARGS);
       return exitCode === 0 ? output.trim() || undefined : undefined;

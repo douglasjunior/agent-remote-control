@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
 import { IUserPathPort } from '../../paths/ports/user-path.port.js';
-import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
@@ -39,15 +38,13 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     private readonly processRunner: IProcessRunnerPort,
     @Inject(IUserPathPort)
     private readonly userPath: IUserPathPort,
-    @Inject(IRuntimeSettingsPort)
-    private readonly settings: IRuntimeSettingsPort,
   ) {
     this.providers = [
       this.provider('agy', () => new AntigravityAdapter(this.cliResolver, this.processRunner)),
       this.provider('claude', () => new ClaudeCodeAdapter(this.cliResolver, this.processRunner)),
       this.provider('copilot', () => new CopilotAdapter(this.cliResolver, this.processRunner)),
-      this.provider('codex', () => new CodexAdapter(this.cliResolver, this.processRunner, this.settings)),
-      this.provider('cursor', () => new CursorAdapter(this.cliResolver, this.fileSystem, this.processRunner, this.settings)),
+      this.provider('codex', () => new CodexAdapter(this.cliResolver, this.processRunner)),
+      this.provider('cursor', () => new CursorAdapter(this.cliResolver, this.fileSystem, this.processRunner)),
       this.provider('opencode', () => new OpenCodeAdapter(this.cliResolver, this.processRunner)),
     ];
   }

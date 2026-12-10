@@ -17,7 +17,7 @@ import type { AppOutletContext } from './app-outlet-context.js';
 import { AgentAuthProvider, useAgentAuth } from './auth/agent-auth-provider.js';
 import { ConnectionBadge } from './connection-badge.js';
 import { ConversationList } from './conversation-list.js';
-import { DesktopUpdateNotice } from './desktop/desktop-update-notice.js';
+import { DesktopUpdateToast } from './desktop/desktop-update-toast.js';
 import { FirstRun } from './first-run/first-run.js';
 import { HOME_PATH, homeFocusState } from './home/home-paths.js';
 import { IconButton } from './icon-button.js';
@@ -25,7 +25,6 @@ import { SettingsViewsProvider } from './server-settings/settings-views-provider
 import { SETTINGS_PATH, settingsState } from './settings-hub/settings-paths.js';
 import { RemoteLinkProvider } from './share/remote-link-provider.js';
 import { ShareDialog } from './share/share-dialog.js';
-import { ThemeToggle } from './theme-toggle.js';
 import { Button, buttonVariants } from './ui/button.js';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet.js';
 import { Toaster } from './ui/sonner.js';
@@ -51,6 +50,7 @@ export function AppLayout() {
               <AppShell />
               <FirstRun />
               <Toaster position="bottom-right" toastOptions={{ closeButtonAriaLabel: t('actions.close') }} />
+              <DesktopUpdateToast />
             </RemoteLinkProvider>
           </SettingsViewsProvider>
         </AgentAuthProvider>
@@ -116,10 +116,8 @@ function AppShell() {
               </TooltipTrigger>
               <TooltipContent>{t('appLayout.settings')}</TooltipContent>
             </Tooltip>
-            <DesktopUpdateNotice />
             <UsageIndicator />
             <ConnectionBadge status={status} transport={transport} />
-            <ThemeToggle />
             <ShareDialog />
             <div ref={setHeaderActions} className="contents" />
           </div>

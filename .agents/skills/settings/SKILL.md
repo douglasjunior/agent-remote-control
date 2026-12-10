@@ -31,10 +31,11 @@ Every module that reads a setting imports `SettingsModule`.
   order is the page's within a tab; the web app picks the tab of each setting from its key or group.
 - The catalog holds every variable the server reads. An ESLint rule (`no-restricted-properties` on `process.env` in
   `eslint.config.js`) refuses a read anywhere else in `packages/server/src`, except specs, `testing/`, `env-config.ts`,
-  the settings and paths modules and the adapters that pass the environment on to a child process.
+  the settings and paths modules and the adapters that pass the environment on to a child process. An agent adapter
+  may also read a variable of its CLI, outside the catalog, to look where the CLI looks (`CursorAdapter`: the credential
+  store and the API endpoint of the Cursor CLI), with an `eslint-disable` line that says so.
 - `apply: 'restart'` marks a value the server reads only as it starts: `WORKSPACE_DIR`, `PORT`, `HOST`, `WEB_ENABLED`,
-  `WEB_ACCESS_TOKEN`, `STT_PROVIDER`, `AGENT_CLI_CREDENTIAL_STORE`, `CODEX_PATH`, `CODEX_CONFIG`,
-  `CURSOR_API_ENDPOINT` and `CURSOR_AUTH_TOKEN`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_MODEL_PATH`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
+  `WEB_ACCESS_TOKEN` and `STT_PROVIDER`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
 - `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the
   `.env` or what the desktop app ships: `DATA_DIR`, `ARC_ENV_FILE`, `ARC_RESOURCES_DIR` and
   `WEB_STATIC_DIR`, plus `ARC_APP_MANAGED_SETTINGS` (below). The page shows them read-only.
@@ -48,7 +49,7 @@ Every module that reads a setting imports `SettingsModule`.
   cases read it on every use.
 - `NODE_ENV`, `PATH` and the variables the server sets for a CLI itself (`CLAUDE_CODE_EXECUTABLE`, `COPILOT_ALLOW_ALL`)
   stay out of the catalog.
-- Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN`, `DISCORD_BOT_TOKEN` and `CURSOR_AUTH_TOKEN`. No child process receives a
+- Secrets (`kind: 'secret'`): `WEB_ACCESS_TOKEN` and `DISCORD_BOT_TOKEN`. No child process receives a
   catalog variable unless it asks for the setting (`child-processes` skill), and a secret is never passed.
 - A new setting is an entry in `SETTING_SCHEMAS` and in `SETTINGS_CATALOG`, a reader through `IRuntimeSettingsPort`,
   its label and description on the web settings page (it opens in the Advanced section unless `settings-sections.ts` places it
@@ -73,7 +74,7 @@ start, any other reads as `get`.
   applies here on restart.
 - Read a setting where the value is used, never in a constructor or a field, so a saved change applies to the next
   use: the config services (`QuestionTimeoutConfigService`, `TurnRetryConfigService`, `DelegationLimitsConfigService`,
-  `ShellCommandConfigService` (`DelegationLimitsConfigService` also reads `PARALLEL_DEVELOPERS`), `AgentAuthConfigService`, `ArtifactLimitsConfigService`), `WhisperCppAdapter`,
+  `ShellCommandConfigService` (`DelegationLimitsConfigService` also reads `PARALLEL_DEVELOPERS`), `AgentAuthConfigService` (the login timeouts), `ArtifactLimitsConfigService`), `WhisperCppAdapter`,
   `ConversationRuntimeService` (each idle period), `PreviewRunsService` (each idle timer), `WebUploadLimitsService` (each upload and message), `WsClientTransportAdapter` (each upgrade), `FileConsoleLoggerAdapter`
   (each new day's file), `RemoteIdentityService` and `DiscordClientService`. Never read `process.env` for a catalog key.
 
@@ -93,8 +94,8 @@ from `ServerEnvironmentService`.
   lists those whose resolved value differs since. Read a restart setting with `started`, never `get`, so the value in use
   stays the one the server started with.
 - A child process receives a restart setting only through `IChildEnvironmentPort` (`settings: [...]`, `child-processes`
-  skill), which reads `started`; the agent CLIs' `AGENT_CLI_CREDENTIAL_STORE` and `CURSOR_API_ENDPOINT` travel that way and
-  `CodexAdapter` reads `CODEX_CONFIG` itself. A secret never does.
+  skill), which reads `started`. A secret never does. The catalog holds no option of an agent CLI: a CLI reads its own
+  configuration, and a variable the server's environment sets for it reaches it like any other.
 - `fallback(key)` reads `process.env` as the environment gave it, since nothing replaces its variables.
 
 ## Changes
@@ -118,7 +119,7 @@ from `ServerEnvironmentService`.
 - `ISettingsChangeNotifierPort`: `onChange(listener)` returns the unsubscribe function; `notify(keys)` calls each
   listener with the keys whose resolved value changed, after the change is in memory. A listener that throws or rejects
   is logged (`settings_listener_failed`) and the others still run. `DiscordClientService` restarts the bot on its
-  connection settings and registers the slash commands again on the agent login flag;
+  connection settings;
   `RemoteClientTransportAdapter` restarts remote access on `REMOTE_ENABLED` and `REMOTE_URL` (`REMOTE_ACCESS_SETTING_KEYS`); `WebUploadLimitsService` broadcasts
   `upload.limits` on `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`. An `envOnly` setting never changes while
   the server runs, so no module listens to it.

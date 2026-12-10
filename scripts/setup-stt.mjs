@@ -19,7 +19,7 @@ const isWindows = platform === 'win32';
 const dataDir = resolve(root, process.env.DATA_DIR?.trim() || 'data');
 const binDir = join(dataDir, 'bin');
 const model = process.env.STT_MODEL?.trim() || 'small';
-const modelPath = process.env.STT_MODEL_PATH?.trim() || join(dataDir, 'models', `ggml-${model}.bin`);
+const modelPath = join(dataDir, 'models', `ggml-${model}.bin`);
 const exe = (name) => (isWindows ? `${name}.exe` : name);
 
 function has(command) {

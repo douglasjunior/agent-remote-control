@@ -124,6 +124,7 @@
   },
   "theme": {
     "label": "Tema",
+    "description": "Claro, oscuro o el del sistema, en este dispositivo.",
     "light": "Claro",
     "dark": "Oscuro",
     "system": "Sistema"

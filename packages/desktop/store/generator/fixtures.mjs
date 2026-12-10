@@ -304,8 +304,5 @@ export function settings() {
     { ...base, key: 'WEB_ACCESS_TOKEN', group: 'network', kind: 'secret', value: { set: true }, apply: 'restart' },
     bool('REMOTE_ENABLED', 'remote', true),
     text('REMOTE_URL', 'remote', ''),
-    bool('AGENT_AUTH_ENABLED', 'agents', true),
-    bool('AGENT_MCP_ENABLED', 'agents', true),
-    text('CODEX_PATH', 'agents', ''),
   ];
 }

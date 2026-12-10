@@ -37,12 +37,12 @@ describe('ChildSpawnerService', () => {
       cwd: '/work',
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { CUSTOM: '2' },
-      settings: ['CODEX_CONFIG'],
+      settings: ['STT_PROVIDER'],
       defaults: { DEFAULT: '3' },
       signal,
     });
 
-    expect(environment.requests).toEqual([{ cwd: '/work', settings: ['CODEX_CONFIG'], defaults: { DEFAULT: '3' }, variables: { CUSTOM: '2' } }]);
+    expect(environment.requests).toEqual([{ cwd: '/work', settings: ['STT_PROVIDER'], defaults: { DEFAULT: '3' }, variables: { CUSTOM: '2' } }]);
     expect(spawnMock).toHaveBeenCalledWith('claude', ['-p'], expect.objectContaining({
       cwd: '/work',
       stdio: ['pipe', 'pipe', 'pipe'],

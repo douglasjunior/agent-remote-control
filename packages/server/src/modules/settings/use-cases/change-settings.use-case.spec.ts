@@ -120,12 +120,12 @@ describe('ChangeSettingsUseCase', () => {
         error: 'WEB_ENABLED: the web interface off and the Discord bot off would leave no way in. Keep one of them',
       });
 
-      await expect(useCase.execute({ values: { WEB_ENABLED: false, DISCORD_BOT_TOKEN: 'token' } })).resolves.toEqual({ ok: true });
+      await expect(useCase.execute({ values: { WEB_ENABLED: false, DISCORD_ENABLED: true, DISCORD_BOT_TOKEN: 'token' } })).resolves.toEqual({ ok: true });
       await expect(useCase.execute({ values: { WEB_ENABLED: true } })).resolves.toEqual({ ok: true });
     });
 
     it('should refuse to turn the Discord bot off while the web interface waits to turn off', async () => {
-      await useCase.execute({ values: { WEB_ENABLED: false, DISCORD_BOT_TOKEN: 'token' } });
+      await useCase.execute({ values: { WEB_ENABLED: false, DISCORD_ENABLED: true, DISCORD_BOT_TOKEN: 'token' } });
 
       await expect(useCase.execute({ values: { DISCORD_ENABLED: false } })).resolves.toMatchObject({ ok: false });
       await expect(useCase.execute({ values: { DISCORD_BOT_TOKEN: '' } })).resolves.toMatchObject({ ok: false });

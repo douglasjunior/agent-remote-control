@@ -11,7 +11,7 @@ For the Discord bot to authenticate, listen to messages, reply in direct message
 2. **Bot username**: Choose a unique name (if the red error *"username: Too many users have this username"* appears, change it to a unique identifier such as `Jarvis-ARC-Dev` and click *Save Changes*).
 3. **Bot token (`DISCORD_BOT_TOKEN`)**:
    - In the **Token** section, click the blue **Reset Token** button.
-   - Confirm the action and copy the generated token into the `DISCORD_BOT_TOKEN` variable in `.env`.
+   - Confirm the action and copy the generated token into the `DISCORD_BOT_TOKEN` variable in `.env`, and set `DISCORD_ENABLED=true` (or turn on the Discord bot and paste the token in Settings › Discord).
 4. **Privileged Gateway Intents**:
    - Scroll down to the **Privileged Gateway Intents** section.
    - Enable the following options with the toggle on the right:

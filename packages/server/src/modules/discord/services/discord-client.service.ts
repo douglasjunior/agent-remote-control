@@ -15,7 +15,6 @@ import {
   Partials,
 } from 'discord.js';
 
-import { IAgentAuthPort } from '../../agent/ports/agent-auth.port.js';
 import { IAgentTurnPort } from '../../orchestrator/ports/agent-turn.port.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { ISettingsChangeNotifierPort } from '../../settings/ports/settings-change-notifier.port.js';
@@ -50,14 +49,12 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
   private readonly listeners: ((client: Client) => void)[] = [];
   private client: Client;
   private loginAttempted = false;
-  private connected = false;
   /** Start, stop, restart and command registration run one after the other. */
   private lifecycle: Promise<void> = Promise.resolve();
   private unsubscribe?: () => void;
 
   constructor(
     @Inject(IAgentTurnPort) private readonly agentTurn: IAgentTurnPort,
-    @Inject(IAgentAuthPort) private readonly agentAuth: IAgentAuthPort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Inject(ISettingsChangeNotifierPort) private readonly settingsChanges: ISettingsChangeNotifierPort,
     @Optional() createClient?: () => Client,
@@ -86,9 +83,6 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
     this.unsubscribe = this.settingsChanges.onChange((keys) => {
       if (keys.some(key => CONNECTION_SETTINGS.has(key))) {
         return this.restart();
-      }
-      if (keys.includes('AGENT_AUTH_ENABLED')) {
-        return this.enqueue(() => (this.connected ? this.registerSlashCommands() : Promise.resolve()));
       }
     });
     void this.start();
@@ -140,7 +134,6 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
     this.loginAttempted = true;
     try {
       await this.client.login(token);
-      this.connected = true;
       this.logger.log('Discord client logged in successfully');
       await this.registerSlashCommands();
     } catch (error) {
@@ -153,7 +146,6 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
       return;
     }
     this.loginAttempted = false;
-    this.connected = false;
     await this.destroyClient();
     this.client = this.createClient();
     this.listeners.forEach(attach => attach(this.client));
@@ -199,15 +191,11 @@ export class DiscordClientService implements OnApplicationBootstrap, OnApplicati
           name: 'language',
           description: 'Changes the language agents use to talk to you',
         },
-        ...(this.agentAuth.isEnabled()
-          ? [
-            {
-              name: 'agent-auth',
-              description: 'Log in to an agent CLI',
-              dmPermission: false,
-            },
-          ]
-          : []),
+        {
+          name: 'agent-auth',
+          description: 'Log in to an agent CLI',
+          dmPermission: false,
+        },
         ...(this.agentTurn.isShellCommandEnabled()
           ? [
             {
