@@ -19,6 +19,11 @@ export const START_TIMEOUT_MS = 60_000;
 /** How long a setup step or a build may run. */
 export const STEP_TIMEOUT_MS = 600_000;
 export const DEFAULT_OUTPUT_DIR = 'dist';
+/**
+ * How many times the setup runs again because the manifests or lockfiles changed while it ran; past it, a setup that
+ * keeps rewriting them (stamping a version, say) counts as done with what it wrote last.
+ */
+export const SETUP_RERUNS_FOR_CHANGES = 2;
 export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
 
 export type SetupFailure = {
@@ -482,6 +487,7 @@ export class PreviewRun {
 
   private async runSetup(): Promise<boolean> {
     const watching = this.options.mode === 'dev';
+    let reruns = 0;
     for (;;) {
       const before = watching ? await this.fingerprint() : undefined;
       if (this.ended) {
@@ -504,7 +510,8 @@ export class PreviewRun {
       if (this.ended) {
         return false;
       }
-      if (before !== after) {
+      if (before !== after && reruns < SETUP_RERUNS_FOR_CHANGES) {
+        reruns += 1;
         continue;
       }
       this.dependencyFingerprint = after;

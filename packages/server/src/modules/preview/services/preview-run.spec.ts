@@ -8,7 +8,7 @@ import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
-import { DEPENDENCY_MANIFEST_FILES, PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, type SetupOutcome, START_TIMEOUT_MS, STEP_TIMEOUT_MS, withPorts } from './preview-run.js';
+import { DEPENDENCY_MANIFEST_FILES, PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome, START_TIMEOUT_MS, STEP_TIMEOUT_MS, withPorts } from './preview-run.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -512,6 +512,23 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started).toHaveLength(0);
+    });
+
+    it('should go on after a few runs of a setup that rewrites a manifest every time', async () => {
+      listenAll();
+      let stamp = 0;
+      rs.spyOn(folderWatch, 'fingerprint').mockImplementation(async () => `fp-${stamp++}`);
+      const run = createRun({ preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+
+      for (let attempt = 0; attempt <= SETUP_RERUNS_FOR_CHANGES; attempt += 1) {
+        await settle();
+        processOf('pnpm install').exit(0);
+      }
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(SETUP_RERUNS_FOR_CHANGES + 1);
+      expect(stateOf(run, 'admin').status).toBe('running');
     });
 
     it('should run the setup again when a manifest changed while it ran', async () => {

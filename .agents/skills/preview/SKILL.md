@@ -122,7 +122,8 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   on a character boundary.
 - Dependency watching: a dev run with setup steps fingerprints the manifests and lockfiles (`DEPENDENCY_MANIFEST_FILES`)
   of the folder and of each step's directory (`IFolderWatchPort`) before and after its setup, runs the setup again when
-  they changed meanwhile, and watches them while it lives: a change ends its services, runs the setup again and starts
+  they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a setup that rewrites them every run goes on
+  with what it wrote last), and watches them while it lives: a change ends its services, runs the setup again and starts
   them again (going round once more for a change that comes meanwhile). A bundled run never watches.
 - `servicePort(folder, service)` (a running web service only: a page is all a browser may reach),
   `bundleDirectory(folder, service)` and `issueProxyTicket(folder, service, host)` tell where a running service is
