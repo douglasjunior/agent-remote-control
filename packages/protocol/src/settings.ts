@@ -64,7 +64,6 @@ export const SETTING_SCHEMAS = {
   LOG_RETENTION_DAYS: positiveInteger,
   /** `0` keeps a preview running until someone stops it. */
   PREVIEW_IDLE_TIMEOUT_MS: nonNegativeDuration,
-  AGENT_AUTH_ENABLED: z.boolean(),
   AGENT_AUTH_LOGIN_TIMEOUT_MS: positiveDuration,
   AGENT_AUTH_STATUS_TIMEOUT_MS: positiveDuration,
   SHELL_COMMAND_ENABLED: z.boolean(),
@@ -79,7 +78,6 @@ export const SETTING_SCHEMAS = {
   PARALLEL_DEVELOPERS: z.boolean(),
   STT_PROVIDER: z.enum(['whisper-cpp', 'none']),
   STT_MODEL: z.string().trim().regex(/^[\w.-]+$/, schemaMessage('settings.schema.modelName')),
-  STT_MODEL_PATH: z.string().trim(),
   /** `auto` uses the best device that works, `gpu` fails visibly when none does and `cpu` never uses a GPU. */
   STT_DEVICE: z.enum(['auto', 'gpu', 'cpu']),
   STT_LANGUAGE: z.string().trim().regex(/^(auto|[a-z]{2})$/, schemaMessage('settings.schema.speechLanguage')),
@@ -89,22 +87,6 @@ export const SETTING_SCHEMAS = {
   /** Empty looks in `DATA_DIR/speech/bin`, then on the `PATH`. */
   STT_WHISPER_BIN: optionalText,
   STT_FFMPEG_BIN: optionalText,
-  AGENT_MCP_ENABLED: z.boolean(),
-  AGENT_CLI_CREDENTIAL_STORE: z.string().trim().regex(/^[\w-]*$/, schemaMessage('settings.schema.credentialStore')),
-  CODEX_PATH: optionalText,
-  CODEX_CONFIG: optionalText.refine((text) => {
-    if (text === '') {
-      return true;
-    }
-    try {
-      const value: unknown = JSON.parse(text);
-      return typeof value === 'object' && value !== null && !Array.isArray(value);
-    } catch {
-      return false;
-    }
-  }, schemaMessage('settings.schema.jsonObject')),
-  CURSOR_API_ENDPOINT: optionalText.refine(text => text === '' || /^https?:\/\/\S+$/.test(text), schemaMessage('settings.schema.httpUrl')),
-  CURSOR_AUTH_TOKEN: optionalText,
   DATA_DIR: z.string(),
   ARC_ENV_FILE: z.string(),
   ARC_RESOURCES_DIR: z.string(),

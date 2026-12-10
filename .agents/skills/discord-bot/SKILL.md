@@ -45,15 +45,14 @@ Management of the `discord.js` `Client` is centralized in `DiscordClientService`
 - **Bot permissions (Permissions Integer)**: the default set of text and channel permissions totals the integer `380104727616` in the Discord permissions calculator.
 - **Connection lifecycle**: `start()`, `stop()` and `restart()` run one after the other, and a step that failed is logged
   and does not skip the steps behind it. `onApplicationBootstrap`
-  calls `start()` without awaiting it, so the network login never holds the server's listen (`idle()` resolves once the queued steps ended); `start()` logs in with the `DISCORD_BOT_TOKEN` setting when `DISCORD_ENABLED` (default `true`) is on and
+  calls `start()` without awaiting it, so the network login never holds the server's listen (`idle()` resolves once the queued steps ended); `start()` logs in with the `DISCORD_BOT_TOKEN` setting when `DISCORD_ENABLED` (default `false`) is on and
   then registers the slash commands; it never rejects, so a bot that cannot log in leaves the server running. A change of
-  `DISCORD_ENABLED`, `DISCORD_BOT_TOKEN` or `DISCORD_GUILD_ID` (`ISettingsChangeNotifierPort`) restarts the client, and a
-  change of `AGENT_AUTH_ENABLED` registers the commands again while it is connected.
+  `DISCORD_ENABLED`, `DISCORD_BOT_TOKEN` or `DISCORD_GUILD_ID` (`ISettingsChangeNotifierPort`) restarts the client.
 - **One client per login**: a client that has logged in, or tried to, is never logged in again, because discord.js keeps
   a destroyed gateway from reconnecting and keeps the caches of the previous bot. A restart destroys it and builds a new
   one. Handlers register their listeners once with `DiscordClientService.on(event, listener)`, which attaches them to
   every client, and read `getClient()` at each use, never keeping the client.
-- **Slash command registration**: once logged in, registers `/cancel`, `/model`, `/usage`, `/agent`, `/profiles`, `/squad` and `/language`, plus `/agent-auth` (`dmPermission: false`) only when `IAgentAuthPort.isEnabled()` is true, and `/shell` (string option `command`, `dmPermission: false`) only when `IAgentTurnPort.isShellCommandEnabled()` is true. With the `DISCORD_GUILD_ID` setting and the guild found, it registers only in the guild and clears the global commands (`application.commands.set([])`), because Discord would show each command twice. Without it, or when the guild is not found, it registers only globally.
+- **Slash command registration**: once logged in, registers `/cancel`, `/model`, `/usage`, `/agent`, `/profiles`, `/squad` and `/language`, plus `/agent-auth` (`dmPermission: false`), and `/shell` (string option `command`, `dmPermission: false`) only when `IAgentTurnPort.isShellCommandEnabled()` is true. With the `DISCORD_GUILD_ID` setting and the guild found, it registers only in the guild and clears the global commands (`application.commands.set([])`), because Discord would show each command twice. Without it, or when the guild is not found, it registers only globally.
 - **Tolerance to a missing token**: while the `DISCORD_BOT_TOKEN` setting is empty (an environment variable set empty
   counts), the service emits a warning via `Logger.warn` and does not throw. The application must start normally in CI
   environments and unit tests.

@@ -125,7 +125,7 @@
     },
     "DISCORD_ENABLED": {
       "label": "Discord bot",
-      "description": "Connects the bot while it has a token. Turn it off to keep the token without connecting."
+      "description": "Connects the bot to Discord with the token below."
     },
     "DISCORD_BOT_TOKEN": {
       "label": "Bot token",
@@ -174,10 +174,6 @@
     "LOG_RETENTION_DAYS": {
       "label": "Log retention",
       "description": "How long the log files are kept."
-    },
-    "AGENT_AUTH_ENABLED": {
-      "label": "Agent login",
-      "description": "Log the agent CLIs in from this interface and with /agent-auth on Discord."
     },
     "AGENT_AUTH_LOGIN_TIMEOUT_MS": {
       "label": "Login timeout",
@@ -239,10 +235,6 @@
       "label": "Speech device",
       "description": "auto uses the best device that works, gpu fails when no GPU works, and cpu never uses a GPU."
     },
-    "STT_MODEL_PATH": {
-      "label": "Model file",
-      "description": "A model file of your own; it takes the place of the model name."
-    },
     "STT_LANGUAGE": {
       "label": "Speech language",
       "description": "auto detects it, or a two-letter code such as en."
@@ -262,30 +254,6 @@
     "STT_FFMPEG_BIN": {
       "label": "ffmpeg executable",
       "description": "Its name on the PATH, or its path."
-    },
-    "AGENT_MCP_ENABLED": {
-      "label": "Agent tools over MCP",
-      "description": "Give the agents that take MCP servers the board and skill tools. Off, every agent writes its requests as tags."
-    },
-    "AGENT_CLI_CREDENTIAL_STORE": {
-      "label": "Credential store",
-      "description": "Where the agent CLIs that support it keep their login, such as file or keychain. Empty lets each CLI choose."
-    },
-    "CODEX_PATH": {
-      "label": "Codex executable",
-      "description": "The path of the Codex ACP adapter. Empty finds it on the PATH."
-    },
-    "CODEX_CONFIG": {
-      "label": "Codex configuration",
-      "description": "A JSON object of Codex options passed to every Codex session."
-    },
-    "CURSOR_API_ENDPOINT": {
-      "label": "Cursor API endpoint",
-      "description": "The Cursor API the Cursor agent calls. Empty uses Cursor's own."
-    },
-    "CURSOR_AUTH_TOKEN": {
-      "label": "Cursor token",
-      "description": "A Cursor token used in place of the login of the Cursor CLI."
     },
     "DATA_DIR": {
       "label": "Data folder",

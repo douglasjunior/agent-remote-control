@@ -8,7 +8,6 @@ import type { IAgentAuthPort } from '../ports/agent-auth.port.js';
 
 
 export class StubAgentAuthPort implements IAgentAuthPort {
-  enabled = true;
   infos: AgentAuthInfo[] = [];
   statusError: Error | null = null;
   startError: Error | null = null;
@@ -20,15 +19,11 @@ export class StubAgentAuthPort implements IAgentAuthPort {
   private readonly settle = new Map<string, () => void>();
   private readonly authChangeListeners = new Set<(agentId: string) => void>();
 
-  isEnabled(): boolean {
-    return this.enabled;
-  }
-
   async listAuthInfo(): Promise<readonly AgentAuthInfo[]> {
     if (this.statusError) {
       throw this.statusError;
     }
-    return this.enabled ? this.infos : [];
+    return this.infos;
   }
 
   async getStatus(agentId: string): Promise<AgentAuthInfo | undefined> {

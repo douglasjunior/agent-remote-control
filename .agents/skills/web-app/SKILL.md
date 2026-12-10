@@ -71,10 +71,10 @@ packages/web-app/src/
 
 ## App shell
 
-- `AppLayout` renders a header (a `PanelLeftOpen`/`PanelLeftClose` `IconButton` "Show conversations"/"Hide conversations" with `aria-expanded`, the primary "New conversation" button, the truncating `h1`, then on the right the settings gear (an icon link with a tooltip to `/settings`, with a red dot while an agent needs a login), the usage indicator, the connection badge and the theme toggle) above the page. The skills, squads and agent logins have no header control: they are sections of the settings hub. `AppLayout` also wraps the app in `AgentAuthProvider` and mounts the sonner `Toaster` once, so every toast of the app and of the specs renders.
+- `AppLayout` renders a header (a `PanelLeftOpen`/`PanelLeftClose` `IconButton` "Show conversations"/"Hide conversations" with `aria-expanded`, the primary "New conversation" button, the truncating `h1`, then on the right the settings gear (an icon link with a tooltip to `/settings`, with a red dot while an agent needs a login), the usage indicator and the connection badge) above the page. The skills, squads and agent logins have no header control: they are sections of the settings hub. `AppLayout` also wraps the app in `AgentAuthProvider` and mounts the sonner `Toaster` once, so every toast of the app and of the specs renders, with `DesktopUpdateToast` beside it.
 - From 768 px of viewport the conversation list is a docked `aside` (`id="conversation-list"`, 288 px) that pushes the page; it stays mounted and `hidden` while closed, defaults to closed and the choice is kept by `useStoredFlag` under `arc.conversationListOpen`. Below 768 px the same toggle opens `ConversationList` in a left shadcn `Sheet` (not persisted), which picking a conversation closes (`onNavigate`).
 - "New conversation" lives only in the header. On `/` it focuses the composer of the home screen (it navigates to `/` with `homeFocusState()` in the router state) instead of creating a conversation.
-- `AppLayout` gives its page an outlet context (`useAppOutlet`, `AppOutletContext`) with `conversationListVisible` (the list is docked and open) and `showConversations`, which opens the docked list or the drawer, and `headerActions`, the element at the far end of the header (after the theme toggle) that a page fills through `HeaderActions` (`components/header-actions.tsx`, a portal into it). `AppLayout` knows nothing of what a page puts there, and a page that renders no `HeaderActions` leaves it empty; the conversation page puts its preview toggle and, last, its squad toggle there, mirroring the conversation list toggle at the far left. Below `sm` the header drops the `h1`, shows "New conversation" and the connection badge as icons only and tightens its gaps, so the gear, usage, connection and theme controls fit from 320 px (`app-layout.spec.tsx` checks that none of them is hidden and that no Skills link, logins button or "More" menu is left).
+- `AppLayout` gives its page an outlet context (`useAppOutlet`, `AppOutletContext`) with `conversationListVisible` (the list is docked and open) and `showConversations`, which opens the docked list or the drawer, and `headerActions`, the element at the far end of the header that a page fills through `HeaderActions` (`components/header-actions.tsx`, a portal into it). `AppLayout` knows nothing of what a page puts there, and a page that renders no `HeaderActions` leaves it empty; the conversation page puts its preview toggle and, last, its squad toggle there, mirroring the conversation list toggle at the far left. Below `sm` the header drops the `h1`, shows "New conversation" and the connection badge as icons only and tightens its gaps, so the gear, usage and connection controls fit from 320 px (`app-layout.spec.tsx` checks that none of them is hidden and that no Skills link, logins button or "More" menu is left).
 - `useStoredFlag` (`lib/`) keeps a UI boolean in `localStorage` under an `arc.*` key, in memory when storage throws.
 - Copying to the clipboard goes through `copyText(text, anchor)` (`lib/copy-text.ts`), which resolves to whether it copied; ESLint bans `navigator.clipboard` elsewhere. The page is also opened over plain HTTP at a local network address, where `navigator.clipboard` is undefined, so outside a secure context or when `writeText` rejects it selects the text in a non-readonly, 16px, off-screen textarea (`tabIndex = -1`) with `select()` and `setSelectionRange` and runs `execCommand('copy')`. The textarea goes inside the `[role="dialog"]` of the `anchor` (the clicked button) so a modal's focus trap keeps it, and the previous focus and selection are restored. Buttons use `useCopyText(text)` (`lib/use-copy-text.ts`): `copy` is the click handler and `status` is `idle`, `copied` (the button says "Copied" or shows a check) or `failed` (a `role="alert"` line tells the user to copy by hand), resetting to `idle` when `text` changes or after `COPY_STATUS_RESET_MS`. Specs set the context with `stubClipboard` (`test/clipboard.ts`).
 
@@ -91,7 +91,7 @@ packages/web-app/src/
   serves; `hosted`, the `p2p` build; `desktop`, the desktop window), `remote` (the page reaches its server over remote
   access), `onServerMachine` (the page runs on the server's computer: always in the desktop app, never in the hosted
   app, and in a browser when the page was opened on a loopback address), `nativeNotifications`, `language` (the
-  `ILanguageStore` of the interface language), `serverHostname()`, `settingChange(key)`, `updates` and `requests` (the
+  `ILanguageStore` of the interface language), `serverHostname()`, `settingChange(key)`, `showsSetting(view)` (whether the settings hub lists a setting), `updates` and `requests` (the
   bridge's update offer and its navigate and share requests; `null` outside the desktop app). Specs build hosts with
   `test/test-host.ts` (`browserHost`, `hostedHost`, `desktopHost`) and `renderApp(path, { host })`.
 - `createBrowserApp()` (`host/browser-host.ts`) is the relative `/ws` WebSocket; `createHostedApp()` the hosted app's
@@ -104,14 +104,16 @@ packages/web-app/src/
   calls `reportConnected()` at every `open`.
 - Host-specific behavior reads the host: `microphone` (`IMicrophoneAccess`: the browser's permission for the page through the Permissions API, or the desktop app's system permission through the bridge, by `DesktopAppMicrophone`, which maps the bridge's answer, the system and whether its settings open, to the blocked microphone) tells the composer whether the microphone is blocked and where to allow it, `nativeNotifications` hides "Notify me on this device", `useHostNavigation`
   turns `requests.onNavigate` (a clicked notification) into router navigation, `ShareDialog` opens on `requests.onShare`,
-  `DesktopUpdateNotice` offers `updates` with one label per action (restart, move to Applications, Microsoft Store; the app confirms a restart), `serverHostname()` gives previews the server's
+  `DesktopUpdateToast` offers `updates` as a toast that stays until the person takes its action (restart, move to Applications, Microsoft Store; the app confirms a restart) or closes it, and comes back only for a newer version, `serverHostname()` gives previews the server's
   host, `kind` picks the wording that depends on the window (the WebSocket badge text, "Open preview in your browser",
   the computers link of the hosted app's badge), `remote` locks `RemoteAccessForm` and `onServerMachine` words the
   first-run requirements and leaves its Phone step out. `DesktopStartupGate` (wrapping the router in the desktop entry,
   given `startup`) covers the app with `DesktopStartupScreen` (logo, status, folder question, missing folder, start
   error, closing, roles and focus set) while the startup state is not `ready` and, once, until the first sign-in
-  ("Connecting…"); the app stays mounted underneath, `inert`. A setting the desktop app manages (source `app`) is
-  read-only, and the projects folder offers "Change…" (`settingChange`, the bridge's `changeSetting`).
+  ("Connecting…"); the app stays mounted underneath, `inert`. A setting the environment or an app fixes (`envOnly` or
+  source `app`) is read-only in a browser; the desktop window lists only what the person can change there
+  (`showsSetting`, which also leaves out the access token), and the projects folder offers "Change…" (`settingChange`,
+  the bridge's `changeSetting`).
   `test/fake-desktop-api.ts` is the bridge for specs.
 - `ChannelServerConnection` holds the rules every transport shares; a subclass only opens one attempt (`openChannel`,
   given the stored token) and
@@ -220,8 +222,8 @@ packages/web-app/src/
 - `ThemeProvider` keeps the choice (`'light' | 'dark' | 'system'`, default `'system'`) in `localStorage`
   (`arc.theme`) and toggles the `dark` class on `<html>`; `system` follows `prefers-color-scheme` live.
   `packages/web-app/public/theme-init.js`, loaded by both entries' `index.html` (each Rsbuild config adds that folder to
-  `server.publicDir`), applies the class before the first paint. `ThemeToggle` (a shadcn dropdown menu) sits in
-  the header. Style through the theme tokens so both modes work.
+  `server.publicDir`), applies the class before the first paint. `ThemeField` (a select) sits in Settings › General, and
+  `ThemeToggle` (a shadcn dropdown menu) in the header of the hosted app's computers page, which has no settings hub. Style through the theme tokens so both modes work.
 - Scrollbars are styled once, in the base layer of `index.css`, for every scrolling element: a thin floating thumb on a transparent track, from `--scrollbar-thumb` and `--scrollbar-thumb-hover`. A component adds no scrollbar styling of its own; `scrollbar-width` or `scrollbar-color` on an element turn the `::-webkit-scrollbar` rules off in Chromium, so those properties apply only where the pseudo-elements do not exist.
 - Every animation sits behind `motion-safe:` or a `prefers-reduced-motion: no-preference` query; `index.css` holds the keyframes.
 

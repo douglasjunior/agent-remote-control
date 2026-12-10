@@ -29,17 +29,10 @@ describe('SpeechPartsService', () => {
     expect(service.binDirectory()).toBe('/data/speech/bin');
     expect(service.modelsDirectory()).toBe('/data/models');
     expect(service.modelFile()).toBe('/data/models/ggml-small.bin');
-    expect(service.downloadedModelFile()).toBe('/data/models/ggml-small.bin');
+    expect(service.modelFile('base')).toBe('/data/models/ggml-base.bin');
     expect(service.encoderDirectory()).toBe('/data/models/ggml-small-encoder.mlmodelc');
     expect(service.installedExecutable('ffmpeg')).toBe('/data/speech/bin/ffmpeg');
     expect(parts(speechCatalogOf({ platform: 'win32' })).installedExecutable('whisper-cli')).toBe('/data/speech/bin/whisper-cli.exe');
-  });
-
-  it('should take STT_MODEL_PATH over the model file', () => {
-    settings.set('STT_MODEL_PATH', '/mine/model.bin');
-
-    expect(parts().modelFile()).toBe('/mine/model.bin');
-    expect(parts().downloadedModelFile()).toBe('/data/models/ggml-small.bin');
   });
 
   it('should resolve a binary from the setting, then the bin folder, then the PATH, and none when absent', () => {
@@ -97,18 +90,14 @@ describe('SpeechPartsService', () => {
     expect(parts(speechCatalogOf({ encoder: true })).missing()).toEqual([]);
   });
 
-  it('should not download a model that is not offered or a file of the person, and then ask for no encoder', () => {
+  it('should not download a model that is not offered, and then ask for no encoder', () => {
     settings.set('STT_WHISPER_BIN', '/opt/whisper');
     settings.set('STT_FFMPEG_BIN', '/opt/ffmpeg');
     settings.set('STT_MODEL', 'large-v3-turbo-q5_0');
 
     expect(parts(speechCatalogOf({ encoder: true })).missing()).toEqual([{ part: 'model', bytes: 0, available: false }]);
 
-    settings.set('STT_MODEL', 'small');
-    settings.set('STT_MODEL_PATH', '/mine/model.bin');
-    expect(parts(speechCatalogOf({ encoder: true })).missing()).toEqual([{ part: 'model', bytes: 0, available: false }]);
-
-    files.present.add('/mine/model.bin');
+    files.present.add('/data/models/ggml-large-v3-turbo-q5_0.bin');
     expect(parts(speechCatalogOf({ encoder: true })).missing()).toEqual([]);
   });
 });

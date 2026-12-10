@@ -267,12 +267,16 @@ describe('ServerSettingsSection', () => {
       expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
     });
 
-    it('should offer no change in the desktop app for a setting the app does not change itself', () => {
-      openSettings([...SETTINGS, { key: 'PORT', group: 'network', apply: 'restart', envOnly: false, source: 'app', kind: 'integer', value: 51234, defaultValue: 3000 }], 'network', desktopHost(fakeDesktopApi()));
+    it('should leave out of the desktop app a setting the app fixes for its server', () => {
+      openSettings([
+        ...SETTINGS,
+        { key: 'PORT', group: 'network', apply: 'restart', envOnly: false, source: 'app', kind: 'integer', value: 51234, defaultValue: 3000 },
+        { key: 'HOST', group: 'network', apply: 'restart', envOnly: false, source: 'default', kind: 'choice', value: '127.0.0.1', defaultValue: '127.0.0.1', options: ['0.0.0.0', '127.0.0.1'] },
+      ], 'network', desktopHost(fakeDesktopApi()));
 
-      expect(within(field('Port')).getByText('51234')).toBeInTheDocument();
-      expect(within(field('Port')).queryByRole('button', { name: 'Change…' })).not.toBeInTheDocument();
-      expect(within(field('Port')).queryByText('Applies when the server restarts.')).not.toBeInTheDocument();
+      expect(screen.getByText('HOST')).toBeInTheDocument();
+      expect(screen.queryByText('51234')).not.toBeInTheDocument();
+      expect(screen.queryByText('PORT')).not.toBeInTheDocument();
     });
   });
 

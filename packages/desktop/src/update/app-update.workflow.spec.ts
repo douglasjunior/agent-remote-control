@@ -220,6 +220,7 @@ describe('AppUpdateWorkflow', () => {
 
     expect(calls).toEqual(['confirm 1.2.0 (1)', 'prepare']);
     expect(port.calls.at(-1)).toBe('install');
+    expect(workflow.state).toEqual({ kind: 'installing', version: '1.2.0' });
   });
 
   it('should ask once while the confirmation is open', async () => {

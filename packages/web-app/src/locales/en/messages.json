@@ -6,7 +6,6 @@
     "noInterruptedWork": "No interrupted work: {{workId}}"
   },
   "agentAuth": {
-    "disabled": "Agent authentication is disabled.",
     "noLogin": "Agent \"{{agentId}}\" has no CLI login.",
     "cliNotFound": "The {{agentId}} CLI was not found in PATH.",
     "startFailed": "The login could not start.",
@@ -213,9 +212,6 @@
       "signalingUrl": "Use the HTTPS URL of a signaling server (HTTP only for localhost)",
       "modelName": "Use a model name such as small or large-v3",
       "speechLanguage": "Use auto or a two-letter language code such as en",
-      "credentialStore": "Use a store name such as file or keychain",
-      "jsonObject": "Use a JSON object",
-      "httpUrl": "Use an HTTP or HTTPS URL",
       "languageName": "Name a language",
       "languageShorter": "A language name is shorter",
       "languageCharacters": "Leave out < > [ ] and backticks"

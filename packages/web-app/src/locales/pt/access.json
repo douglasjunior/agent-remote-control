@@ -76,10 +76,19 @@
     }
   },
   "updateNotice": {
-    "move": "Mover para Aplicativos para atualizar",
-    "restart": "Reiniciar para atualizar ({{version}})",
-    "short": "Atualizar",
-    "store": "Atualizar na Microsoft Store ({{version}})"
+    "title": "O ARC {{version}} está pronto",
+    "restart": {
+      "description": "Reinicie o ARC para instalar.",
+      "action": "Reiniciar"
+    },
+    "move": {
+      "description": "Mova o ARC para Aplicativos para instalar.",
+      "action": "Mover para Aplicativos"
+    },
+    "store": {
+      "description": "A Microsoft Store instala a atualização.",
+      "action": "Abrir a Store"
+    }
   },
   "firstRun": {
     "agentStep": {

@@ -40,7 +40,6 @@ import { AgentRoundService } from './services/agent-round.service.js';
 import { AgentToolCatalogService } from './services/agent-tool-catalog.service.js';
 import { AgentToolRequestService } from './services/agent-tool-request.service.js';
 import { AgentToolSessionsService } from './services/agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from './services/agent-tools-config.service.js';
 import { AgentToolsService } from './services/agent-tools.service.js';
 import { AgentTurnService } from './services/agent-turn.service.js';
 import { ArtifactPromptFormatterService } from './services/artifact-prompt-formatter.service.js';
@@ -143,7 +142,6 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     UserLanguageService,
     UserQuestionQueueService,
     AgentRoundService,
-    AgentToolsConfigService,
     AgentToolSessionsService,
     AgentToolCatalogService,
     AgentToolRequestService,

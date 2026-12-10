@@ -24,9 +24,6 @@ describe('settings', () => {
     ['WORKSPACE_DIR', 'C:\\Users\\me', 'C:\\Users\\me'],
     ['WORKSPACE_DIR', '', ''],
     ['WEB_ACCESS_TOKEN', ' short ', 'short'],
-    ['CODEX_CONFIG', '', ''],
-    ['CODEX_CONFIG', '{"model":"o3"}', '{"model":"o3"}'],
-    ['CURSOR_API_ENDPOINT', 'https://api.example.com', 'https://api.example.com'],
   ] as const)('should accept %s = %j', (key, value, parsed) => {
     expect(SETTING_SCHEMAS[key].parse(value)).toEqual(parsed);
   });
@@ -47,10 +44,6 @@ describe('settings', () => {
     ['WORKSPACE_DIR', 'projects', 'Use the full path of a folder'],
     ['WEB_ACCESS_TOKEN', 'with space', 'Use up to 512 characters without spaces, or leave it empty to generate one'],
     ['PORT', 0, 'Use a port from 1 to 65535'],
-    ['CODEX_CONFIG', '[1]', 'Use a JSON object'],
-    ['CODEX_CONFIG', '{', 'Use a JSON object'],
-    ['CURSOR_API_ENDPOINT', 'api.example.com', 'Use an HTTP or HTTPS URL'],
-    ['AGENT_CLI_CREDENTIAL_STORE', 'a b', 'Use a store name such as file or keychain'],
   ] as const)('should refuse %s = %j with a message for the user', (key, value, message) => {
     expect(describeIssue(SETTING_SCHEMAS[key].safeParse(value).error?.issues[0]?.message ?? '').text).toBe(message);
   });

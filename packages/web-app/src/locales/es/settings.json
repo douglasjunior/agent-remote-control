@@ -125,7 +125,7 @@
     },
     "DISCORD_ENABLED": {
       "label": "Bot de Discord",
-      "description": "Conecta el bot mientras haya un token. Desactívalo para conservar el token sin conectar."
+      "description": "Conecta el bot a Discord con el token de abajo."
     },
     "DISCORD_BOT_TOKEN": {
       "label": "Token del bot",
@@ -174,10 +174,6 @@
     "LOG_RETENTION_DAYS": {
       "label": "Retención de registros",
       "description": "Cuánto tiempo se conservan los archivos de registro."
-    },
-    "AGENT_AUTH_ENABLED": {
-      "label": "Inicio de sesión de los agentes",
-      "description": "Inicia sesión en las CLI de los agentes desde esta interfaz y con /agent-auth en Discord."
     },
     "AGENT_AUTH_LOGIN_TIMEOUT_MS": {
       "label": "Tiempo límite del inicio de sesión",
@@ -239,10 +235,6 @@
       "label": "Dispositivo de voz",
       "description": "auto usa el mejor dispositivo que funcione, gpu falla cuando ninguna GPU funciona y cpu nunca usa GPU."
     },
-    "STT_MODEL_PATH": {
-      "label": "Archivo del modelo",
-      "description": "Un archivo de modelo tuyo; sustituye al nombre del modelo."
-    },
     "STT_LANGUAGE": {
       "label": "Idioma de la voz",
       "description": "auto lo detecta, o un código de dos letras como es."
@@ -262,30 +254,6 @@
     "STT_FFMPEG_BIN": {
       "label": "Ejecutable de ffmpeg",
       "description": "Su nombre en el PATH, o su ruta."
-    },
-    "AGENT_MCP_ENABLED": {
-      "label": "Herramientas de los agentes por MCP",
-      "description": "Da a los agentes que admiten servidores MCP las herramientas del tablero y de las skills. Desactivado, cada agente escribe sus peticiones como etiquetas."
-    },
-    "AGENT_CLI_CREDENTIAL_STORE": {
-      "label": "Almacén de credenciales",
-      "description": "Dónde guardan su sesión las CLI de agentes que lo admiten, como file o keychain. Vacío deja que cada CLI elija."
-    },
-    "CODEX_PATH": {
-      "label": "Ejecutable de Codex",
-      "description": "La ruta del adaptador ACP de Codex. Vacío lo busca en el PATH."
-    },
-    "CODEX_CONFIG": {
-      "label": "Configuración de Codex",
-      "description": "Un objeto JSON con opciones de Codex que se pasa a cada sesión de Codex."
-    },
-    "CURSOR_API_ENDPOINT": {
-      "label": "Endpoint de la API de Cursor",
-      "description": "La API de Cursor a la que llama el agente Cursor. Vacío usa la propia de Cursor."
-    },
-    "CURSOR_AUTH_TOKEN": {
-      "label": "Token de Cursor",
-      "description": "Un token de Cursor que se usa en lugar del inicio de sesión de la CLI de Cursor."
     },
     "DATA_DIR": {
       "label": "Carpeta de datos",

@@ -6,7 +6,6 @@
     "noInterruptedWork": "Nenhum trabalho interrompido: {{workId}}"
   },
   "agentAuth": {
-    "disabled": "O login de agentes está desativado.",
     "noLogin": "O agente \"{{agentId}}\" não tem login pela CLI.",
     "cliNotFound": "A CLI {{agentId}} não foi encontrada no PATH.",
     "startFailed": "Não foi possível iniciar o login.",
@@ -213,9 +212,6 @@
       "signalingUrl": "Use a URL HTTPS de um servidor de sinalização (HTTP só para localhost)",
       "modelName": "Use um nome de modelo como small ou large-v3",
       "speechLanguage": "Use auto ou um código de idioma de duas letras, como pt",
-      "credentialStore": "Use um nome de armazenamento como file ou keychain",
-      "jsonObject": "Use um objeto JSON",
-      "httpUrl": "Use uma URL HTTP ou HTTPS",
       "languageName": "Informe um idioma",
       "languageShorter": "O nome de um idioma é mais curto",
       "languageCharacters": "Não use < > [ ] nem crases"

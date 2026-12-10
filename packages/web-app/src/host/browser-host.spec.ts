@@ -25,6 +25,7 @@ describe('browser hosts', () => {
     expect(host).toMatchObject({ kind: 'browser', remote: false, nativeNotifications: false, updates: null, requests: null, language: browserLanguageStore });
     expect(host.serverHostname()).toBe(location.hostname);
     expect(host.settingChange('WORKSPACE_DIR')).toBeUndefined();
+    expect(host.showsSetting({ key: 'ARC_ENV_FILE', group: 'system', apply: 'restart', envOnly: true, source: 'env', kind: 'text', value: '', defaultValue: '' })).toBe(true);
   });
 
   it('should place a page opened on a loopback address on the server\'s computer, and another address elsewhere', () => {

@@ -9,7 +9,6 @@ import type { ActiveDelegation } from '../models/active-delegation.model.js';
 import { ActiveTurn } from '../models/active-turn.model.js';
 import { DelegationControl } from '../models/delegation-control.model.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
@@ -22,7 +21,7 @@ function setup(initial = [buildArtifact({ id: 'T-1', status: 'done', projectName
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(
     new StubAgentPortFactory(),
-    new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())),
+    new AgentToolSessionsService(),
     new StubRuntimeSettings(),
   );
   const useCase = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);

@@ -55,4 +55,3 @@ agent CLIs in and reports their login state for the channels. It covers the agen
 ## Rules
 
 - The link, the code and the pasted text are never logged; logs carry the agent id and the outcome only.
-- `AGENT_AUTH_ENABLED=false` makes `isEnabled()` false, `listAuthInfo()` empty and `startLogin` throw.

@@ -1,14 +1,12 @@
 import type { AgentMcpServer } from '../../agent/ports/agent.port.js';
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 
 
 export const TOOLS_URL = 'http://127.0.0.1:3000/mcp';
 
 /** The real tool session registry, served at an endpoint whose `authorization` header carries the credential. */
-export function createServedToolSessions(settings = new StubRuntimeSettings()): AgentToolSessionsService {
-  const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(settings));
+export function createServedToolSessions(): AgentToolSessionsService {
+  const toolSessions = new AgentToolSessionsService();
   toolSessions.serveAt({ connection: credential => ({ url: TOOLS_URL, headers: { authorization: `Bearer ${credential}` } }) });
   return toolSessions;
 }

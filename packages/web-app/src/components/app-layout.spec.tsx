@@ -284,12 +284,11 @@ describe('AppLayout', () => {
   });
 
   describe('below sm', () => {
-    it('should keep the settings gear, the indicators and the theme in the header, with no Skills link, logins button or More menu', () => {
+    it('should keep the settings gear and the indicators in the header, with no Skills link, logins button or More menu', () => {
       renderApp();
       const header = screen.getByRole('banner');
 
       expect(within(header).getByRole('link', { name: 'Settings' })).not.toHaveClass('hidden');
-      expect(within(header).getByRole('button', { name: 'Theme' })).not.toHaveClass('hidden');
       expect(within(header).getByRole('button', { name: /usage/i })).not.toHaveClass('hidden');
       expect(within(header).getByRole('button', { name: /over/ })).not.toHaveClass('hidden');
       expect(within(header).queryByRole('link', { name: 'Skills' })).not.toBeInTheDocument();
@@ -320,17 +319,6 @@ describe('AppLayout', () => {
 
       status('unauthenticated');
       expect(screen.getByRole('link', { name: 'Settings, agent login needed' })).toBeInTheDocument();
-    });
-
-    it('should change the theme from the header', async () => {
-      const user = userEvent.setup();
-      renderApp();
-
-      await user.click(screen.getByRole('button', { name: 'Theme' }));
-      await user.click(await screen.findByRole('menuitemradio', { name: 'Dark' }));
-
-      expect(document.documentElement).toHaveClass('dark');
-      expect(localStorage.getItem('arc.theme')).toBe('dark');
     });
   });
 });

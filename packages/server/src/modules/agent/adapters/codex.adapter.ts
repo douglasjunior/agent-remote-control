@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
 import type { AgentConfig, AgentQuota, AgentQuotaBucket } from '../ports/agent.port.js';
 
@@ -47,7 +46,6 @@ export class CodexAdapter extends AbstractAcpAdapter {
     @Inject(IAgentCliResolverPort) cliResolver: IAgentCliResolverPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
-    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Optional() preferredConfig?: AgentConfig,
   ) {
     super(cliResolver, preferredConfig ?? {});
@@ -188,28 +186,8 @@ export class CodexAdapter extends AbstractAcpAdapter {
    */
   private codexVariables(): NodeJS.ProcessEnv {
     return {
-      CODEX_CONFIG: JSON.stringify({
-        'skills.max_context_tokens': SKILL_LISTING_TOKEN_BUDGET,
-        ...this.parseUserConfig(this.settings.started('CODEX_CONFIG')),
-      }),
+      CODEX_CONFIG: JSON.stringify({ 'skills.max_context_tokens': SKILL_LISTING_TOKEN_BUDGET }),
       CODEX_PATH: this.requireCli(),
     };
-  }
-
-  private parseUserConfig(config: string | undefined): Record<string, unknown> {
-    if (!config) {
-      return {};
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(config);
-    } catch {
-      parsed = undefined;
-    }
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    this.logger.warn('codex_config_ignored: CODEX_CONFIG is not a JSON object');
-    return {};
   }
 }

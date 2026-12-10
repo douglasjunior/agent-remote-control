@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 
 import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { RuntimeSettingsService } from '../../settings/services/runtime-settings.service.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import {
   acpHarness,
@@ -25,7 +24,7 @@ rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
 function buildAdapter(resolver: StubAgentCliResolver = new StubAgentCliResolver({ cursor: '/usr/bin/cursor-agent' })) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CursorAdapter(resolver, new StubFileSystem(), runner, new RuntimeSettingsService()), spawn };
+  return { adapter: new CursorAdapter(resolver, new StubFileSystem(), runner), spawn };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -71,14 +70,6 @@ describe('CursorAdapter', () => {
         'Cursor is not installed on this computer. Install it, then press Check again in Settings › Agents.',
       );
       expect(spawn).not.toHaveBeenCalled();
-    });
-
-    it('should ask for the settings the CLI reads', async () => {
-      const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      expect(spawnCall(spawn).options.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
     });
   });
 
@@ -168,7 +159,10 @@ describe('CursorAdapter quota', () => {
 
   const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: platform });
   const respond = (body: unknown, status = 200) => fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
-  const quota = () => new CursorAdapter(new StubAgentCliResolver(), fileSystem, runner, new RuntimeSettingsService()).getQuota();
+  const storeToken = (token: string) => {
+    fileSystem.text = JSON.stringify({ accessToken: token });
+  };
+  const quota = () => new CursorAdapter(new StubAgentCliResolver(), fileSystem, runner).getQuota();
 
   beforeEach(() => {
     fetchMock = rs.fn();
@@ -176,9 +170,6 @@ describe('CursorAdapter quota', () => {
     runner = new StubProcessRunner();
     fileSystem = new StubFileSystem();
     setPlatform('linux');
-    rs.stubEnv('CURSOR_AUTH_TOKEN', '');
-    rs.stubEnv('CURSOR_API_ENDPOINT', '');
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', '');
     rs.stubEnv('XDG_CONFIG_HOME', '/xdg');
     rs.stubEnv('APPDATA', '');
   });
@@ -189,9 +180,8 @@ describe('CursorAdapter quota', () => {
     rs.unstubAllEnvs();
   });
 
-  it('should read the plan usage with the token of the environment and map the monthly cycle', async () => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', ' token ');
-    rs.stubEnv('CURSOR_API_ENDPOINT', 'https://cursor.example/');
+  it('should read the plan usage with the token the CLI stored and map the monthly cycle', async () => {
+    storeToken(' token ');
     respond(usage());
 
     expect(await quota()).toEqual({
@@ -207,7 +197,7 @@ describe('CursorAdapter quota', () => {
       ],
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
-    expect(url).toBe('https://cursor.example/aiserver.v1.DashboardService/GetCurrentPeriodUsage');
+    expect(url).toBe('https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage');
     expect(init).toMatchObject({ method: 'POST', body: '{}' });
     expect(init.headers.authorization).toBe('Bearer token');
   });
@@ -217,14 +207,14 @@ describe('CursorAdapter quota', () => {
     [7, 'weekly'],
     [3, 'cycle'],
   ])('should name a cycle of %d days %s', async (days, window) => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', 'token');
+    storeToken('token');
     respond(usage({ billingCycleEnd: start + days * DAY }));
 
     expect((await quota())?.groups[0]?.buckets[0]?.window).toBe(window);
   });
 
   it('should derive the included usage from the spend without a percent, and read a cycle without dates', async () => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', 'token');
+    storeToken('token');
     respond({ planUsage: { limit: '2000', includedSpend: '500' } });
 
     const [included, auto] = (await quota())!.groups[0]!.buckets;
@@ -234,7 +224,7 @@ describe('CursorAdapter quota', () => {
   });
 
   it('should count nothing used when the plan reports neither percent nor spend', async () => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', 'token');
+    storeToken('token');
     respond({ planUsage: {} });
 
     expect((await quota())?.groups[0]?.buckets[0]?.remainingFraction).toBe(1);
@@ -245,27 +235,27 @@ describe('CursorAdapter quota', () => {
     ['an unexpected payload', { planUsage: { totalPercentUsed: 'x' } }, 200],
     ['a refused token', {}, 401],
   ])('should report no quota for %s', async (_name, body, status) => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', 'token');
+    storeToken('token');
     respond(body, status);
 
     expect(await quota()).toBeUndefined();
   });
 
   it.each([new Error('offline'), 'offline'])('should report no quota when the request fails (%#)', async (failure) => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', 'token');
+    storeToken('token');
     fetchMock.mockRejectedValue(failure);
 
     expect(await quota()).toBeUndefined();
   });
 
   it('should never send an expired token, and send one it cannot read the expiry of', async () => {
-    rs.stubEnv('CURSOR_AUTH_TOKEN', jwt({ exp: 1 }));
+    storeToken(jwt({ exp: 1 }));
     expect(await quota()).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
 
     respond(usage());
     for (const token of [jwt({ exp: Math.floor(Date.now() / 1000) + 3600 }), jwt({}), 'h.!!!.s']) {
-      rs.stubEnv('CURSOR_AUTH_TOKEN', token);
+      storeToken(token);
       expect(await quota()).toBeDefined();
     }
   });
@@ -286,12 +276,10 @@ describe('CursorAdapter quota', () => {
   });
 
   it.each([
-    ['darwin', 'file', '/.cursor/auth.json'],
-    ['linux', '', '/xdg/cursor/auth.json'],
-    ['win32', '', '/AppData/Roaming/Cursor/auth.json'],
-  ] as const)('should read the token from the auth file on %s with store %j', async (platform, store, suffix) => {
+    ['linux', '/xdg/cursor/auth.json'],
+    ['win32', '/AppData/Roaming/Cursor/auth.json'],
+  ] as const)('should read the token from the auth file on %s', async (platform, suffix) => {
     setPlatform(platform);
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', store);
     fileSystem.text = JSON.stringify({ accessToken: ' file-token ' });
     respond(usage());
 
@@ -313,14 +301,11 @@ describe('CursorAdapter quota', () => {
   });
 
   it.each([
-    ['a memory store on macOS', 'darwin', 'memory', 'ignored'],
-    ['a missing auth file', 'linux', '', null],
-    ['an auth file that is not JSON', 'linux', '', '{'],
-    ['an auth file without a token', 'linux', '', '{"token":"x"}'],
-    ['an auth file with a blank token', 'linux', '', '{"accessToken":"  "}'],
-  ] as const)('should have no token with %s', async (_name, platform, store, text) => {
-    setPlatform(platform);
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', store);
+    ['a missing auth file', null],
+    ['an auth file that is not JSON', '{'],
+    ['an auth file without a token', '{"token":"x"}'],
+    ['an auth file with a blank token', '{"accessToken":"  "}'],
+  ] as const)('should have no token with %s', async (_name, text) => {
     fileSystem.text = text;
 
     expect(await quota()).toBeUndefined();

@@ -48,14 +48,6 @@ describe('RemoveSpeechToolsUseCase', () => {
     ]);
   });
 
-  it('should leave the model file of the person alone', async () => {
-    settings.set('STT_MODEL_PATH', '/mine/model.bin');
-
-    await remove().execute();
-
-    expect(files.removed).not.toContain('/mine/model.bin');
-  });
-
   it('should stop a running setup first and delete once it has ended', async () => {
     const use = remove();
     let reachDownload!: () => void;

@@ -16,7 +16,7 @@ describe('ManagedProcessRunnerAdapter', () => {
 
   it('should start the child through the spawner with the options it was given', () => {
     const signal = AbortSignal.timeout(1000);
-    const options = { cwd: '/work', stdio: ['pipe', 'pipe', 'pipe'] satisfies StdioOptions, env: { CUSTOM: '1' }, settings: ['CODEX_CONFIG' as const], defaults: { DEFAULT: '2' }, signal, detached: true };
+    const options = { cwd: '/work', stdio: ['pipe', 'pipe', 'pipe'] satisfies StdioOptions, env: { CUSTOM: '1' }, settings: ['STT_PROVIDER' as const], defaults: { DEFAULT: '2' }, signal, detached: true };
 
     const child = runner.spawn('agy', ['--version'], options);
 

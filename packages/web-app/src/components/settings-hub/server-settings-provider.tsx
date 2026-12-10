@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useConnection } from '../../connection/connection-context.js';
+import { useHost } from '../../host/host-context.js';
 import { serverText } from '../../i18n/server-message.js';
 import { randomId } from '../../lib/random-id.js';
 import type { DiscordTestState } from '../server-settings/discord-connection-test.js';
@@ -19,7 +20,7 @@ export type SectionMark = 'invalid' | 'unsaved';
 type DraftCheck = ReturnType<typeof checkDraft>;
 
 export type ServerSettings = {
-  /** `null` until the first `settings`. */
+  /** The settings the host lists; `null` until the first `settings`. */
   readonly views: readonly SettingView[] | null;
   readonly drafts: Drafts;
   /** The check of each changed setting, by key. */
@@ -63,7 +64,9 @@ function without(drafts: Drafts, keys: readonly string[]): Drafts {
 export function ServerSettingsProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation('settings');
   const { connection, status } = useConnection();
-  const { views, restart } = useSettingViews();
+  const { showsSetting } = useHost();
+  const { views: allViews, restart } = useSettingViews();
+  const views = useMemo(() => allViews?.filter(showsSetting) ?? null, [allViews, showsSetting]);
   const [drafts, setDrafts] = useState<Drafts>({});
   const { saving, failure, save: saveSettings, fail } = useSaveSettings();
   const [restarting, setRestarting] = useState(false);

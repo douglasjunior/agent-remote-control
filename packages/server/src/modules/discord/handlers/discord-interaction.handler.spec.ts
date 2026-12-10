@@ -6,7 +6,6 @@ import type {
 } from 'discord.js';
 import { Events } from 'discord.js';
 
-import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import type { AgentQuotaReport } from '../../orchestrator/models/agent-quota-report.model.js';
 import { StubAgentTurnPort } from '../../orchestrator/testing/stub-agent-turn.port.js';
 import { StubUserQuestionPort } from '../../orchestrator/testing/stub-user-question.port.js';
@@ -213,7 +212,7 @@ describe('DiscordInteractionHandler', () => {
       cancelled: false,
     };
     agentTurn.quotaReports = [{ agent: { id: 'agy', name: 'Antigravity' }, status: 'unsupported' }];
-    clientService = new DiscordClientService(agentTurn, new StubAgentAuthPort(), new StubRuntimeSettings(), new SettingsChangeNotifierService(), () => mockClient);
+    clientService = new DiscordClientService(agentTurn, new StubRuntimeSettings(), new SettingsChangeNotifierService(), () => mockClient);
     handler = new DiscordInteractionHandler(
       clientService,
       agentTurn,

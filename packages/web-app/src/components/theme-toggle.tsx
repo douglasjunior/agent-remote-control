@@ -2,6 +2,7 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { THEMES, useTheme, type Theme } from '../theme/theme-context.js';
+import { useThemeLabels } from '../theme/theme-labels.js';
 
 import { IconButton } from './icon-button.js';
 import {
@@ -15,7 +16,7 @@ export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
   const Icon = ICONS[theme];
-  const labels = { light: t('theme.light'), dark: t('theme.dark'), system: t('theme.system') };
+  const labels = useThemeLabels();
 
   return (
     <DropdownMenu>

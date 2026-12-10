@@ -10,7 +10,6 @@ export const AGENT_TEXTS: Readonly<Record<keyof typeof AGENT_MESSAGES, (params: 
   'agent.authRequired': params => i18n.t('agent.authRequired', { ...params, ns: 'messages' }),
   'agent.binaryNotFound': params => i18n.t('agent.binaryNotFound', { ...params, ns: 'messages' }),
   'agent.noInterruptedWork': params => i18n.t('agent.noInterruptedWork', { ...params, ns: 'messages' }),
-  'agentAuth.disabled': params => i18n.t('agentAuth.disabled', { ...params, ns: 'messages' }),
   'agentAuth.noLogin': params => i18n.t('agentAuth.noLogin', { ...params, ns: 'messages' }),
   'agentAuth.cliNotFound': params => i18n.t('agentAuth.cliNotFound', { ...params, ns: 'messages' }),
   'agentAuth.startFailed': params => i18n.t('agentAuth.startFailed', { ...params, ns: 'messages' }),

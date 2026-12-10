@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 import type { ChildSpawnOptions } from '../../child-processes/ports/child-spawner.port.js';
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import {
   acpHarness,
   acpSdkMockModule,
@@ -26,9 +25,9 @@ function resolverStub(binaryPath: string | null = '/usr/local/bin/codex'): StubA
   return new StubAgentCliResolver({ codex: binaryPath });
 }
 
-function buildAdapter(resolver: StubAgentCliResolver = resolverStub(), codexConfig = '') {
+function buildAdapter(resolver: StubAgentCliResolver = resolverStub()) {
   const { runner, spawn } = createProcessRunnerMock();
-  return { adapter: new CodexAdapter(resolver, runner, new StubRuntimeSettings({ CODEX_CONFIG: codexConfig })), spawn, runner };
+  return { adapter: new CodexAdapter(resolver, runner), spawn, runner };
 }
 
 function spawnCall(spawn: ReturnType<typeof createProcessRunnerMock>['spawn']) {
@@ -79,13 +78,13 @@ describe('CodexAdapter', () => {
       expect(existsSync(args[0]!)).toBe(true);
     });
 
-    it('should run outside the host application directory and ask for the settings the CLI reads', async () => {
+    it('should run outside the host application directory', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       const { options } = spawnCall(spawn);
-      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], settings: ['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT'] });
+      expect(options).toMatchObject({ cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     });
   });
 
@@ -114,22 +113,6 @@ describe('CodexAdapter', () => {
 
     it('should raise the tokens Codex keeps for the skill listing to its maximum', async () => {
       const { adapter, spawn } = buildAdapter();
-
-      await adapter.connect();
-
-      expect(codexConfig(spawn)).toEqual({ 'skills.max_context_tokens': 10_000 });
-    });
-
-    it('should merge the user config over the budget', async () => {
-      const { adapter, spawn } = buildAdapter(resolverStub(), JSON.stringify({ 'skills.max_context_tokens': 4000, model: 'gpt-5' }));
-
-      await adapter.connect();
-
-      expect(codexConfig(spawn)).toEqual({ 'skills.max_context_tokens': 4000, model: 'gpt-5' });
-    });
-
-    it.each([['not json'], ['[1, 2]'], ['null']])('should ignore a user config that is not a JSON object: %s', async (config) => {
-      const { adapter, spawn } = buildAdapter(resolverStub(), config);
 
       await adapter.connect();
 

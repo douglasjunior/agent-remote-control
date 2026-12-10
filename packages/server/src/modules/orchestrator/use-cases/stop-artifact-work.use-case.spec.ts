@@ -8,7 +8,6 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import type { ActiveDelegation } from '../models/active-delegation.model.js';
 import { buildStoppedWorkPrompt } from '../prompts/stopped-work.prompt.js';
 import { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
-import { AgentToolsConfigService } from '../services/agent-tools-config.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
 import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
@@ -46,7 +45,7 @@ describe('StopArtifactWorkUseCase', () => {
       conversationId: CONVERSATION,
       initial: [buildArtifact({ id: 'T-1', status: 'in_progress' })],
     }));
-    runtime = new ConversationRuntimeService(new StubAgentPortFactory(() => new StubAgentPort()), new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings())), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
+    runtime = new ConversationRuntimeService(new StubAgentPortFactory(() => new StubAgentPort()), new AgentToolSessionsService(), new StubRuntimeSettings({ SESSION_IDLE_TIMEOUT_MS: 60_000 }));
     stops = [];
     useCase = new StopArtifactWorkUseCase(artifacts, runtime);
     useCase.onModuleInit();

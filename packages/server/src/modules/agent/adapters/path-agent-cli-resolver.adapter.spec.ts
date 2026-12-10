@@ -1,4 +1,3 @@
-import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { WindowsShimService } from '../services/windows-shim.service.js';
 
@@ -8,8 +7,7 @@ import { PathAgentCliResolverAdapter } from './path-agent-cli-resolver.adapter.j
 describe('PathAgentCliResolverAdapter', () => {
   let fileSystem: StubFileSystem;
 
-  const resolve = (agentId: string, codexPath = '') =>
-    new PathAgentCliResolverAdapter(fileSystem, new StubRuntimeSettings({ CODEX_PATH: codexPath }), new WindowsShimService(fileSystem)).resolve(agentId);
+  const resolve = (agentId: string) => new PathAgentCliResolverAdapter(fileSystem, new WindowsShimService(fileSystem)).resolve(agentId);
 
   beforeEach(() => {
     fileSystem = new StubFileSystem();
@@ -38,31 +36,14 @@ describe('PathAgentCliResolverAdapter', () => {
   });
 
   describe('codex', () => {
-    it('should take CODEX_PATH first', () => {
-      fileSystem.addBinary('codex', '/usr/bin/codex');
-      fileSystem.readableFiles.add('/opt/codex/bin/codex');
-
-      expect(resolve('codex', '/opt/codex/bin/codex')).toBe('/opt/codex/bin/codex');
-    });
-
-    it('should fall back to the PATH when the CODEX_PATH file does not exist', () => {
-      fileSystem.addBinary('codex', '/usr/bin/codex');
-
-      expect(resolve('codex', '/opt/missing/codex')).toBe('/usr/bin/codex');
-    });
-
-    it('should take the PATH second, keeping an npm .cmd shim as it is', () => {
+    it('should take the PATH, keeping an npm .cmd shim as it is', () => {
       fileSystem.addBinary('codex', 'C:\\npm\\codex.cmd');
 
       expect(resolve('codex')).toBe('C:\\npm\\codex.cmd');
     });
 
-    it('should find nothing when neither has it', () => {
+    it('should find nothing when the PATH has no codex', () => {
       expect(resolve('codex')).toBeNull();
-    });
-
-    it('should leave CODEX_PATH to codex alone', () => {
-      expect(resolve('claude', '/opt/codex')).toBeNull();
     });
   });
 

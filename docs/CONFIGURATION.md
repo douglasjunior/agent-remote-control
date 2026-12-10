@@ -15,7 +15,7 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | Variable | Description | Where to Get It in Discord | Default | Web |
 |---|---|---|---|---|
 | `DISCORD_BOT_TOKEN` | Bot secret token | **Bot** tab > *Token* section > **Reset Token** button | *(Required for the Discord bot)* | Yes |
-| `DISCORD_ENABLED` | Set to `false` to keep the bot off while keeping its token | — | `true` | Yes |
+| `DISCORD_ENABLED` | Set to `true` to connect the bot with `DISCORD_BOT_TOKEN` | — | `false` | Yes |
 | `DISCORD_GUILD_ID` | Discord server ID | Right-click your server > **Copy Server ID** *(Developer Mode enabled)* | *(Optional)* | Yes |
 | `WORKSPACE_DIR` | Root directory where repositories are cloned, one project per direct subfolder | Local machine configuration | `./workspaces` | Yes (on restart) |
 | `DATA_DIR` | Directory for persisted data (`arc.sqlite`, the SQLite database with the web conversations, the prompt history, the agent, model and effort of each role of each conversation, the ACP session ids of its agents, its board and the work a restart interrupted, global preferences such as the user language and the settings saved from the web interface, and `skills/` with your own agent skills). JSON files of earlier versions that moved to the database are imported on the first boot and kept in `legacy-json-backup/` | Local machine configuration | `./data` | Read-only |
@@ -30,11 +30,6 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `DELEGATION_SPEC_MAX_CHARS` | Longest specification (characters) the CEO may write for a delegation that names a task of the board, except to redirect the agent already working on it; the details belong in the task. `0` disables the limit | Local machine configuration | `600` | Yes |
 | `AGENT_RESULT_MAX_CHARS` | Longest result (characters) whose verdict moved its task on that reaches the CEO whole; a longer one is cut. `0` disables the cut | Local machine configuration | `2000` | Yes |
 | `PARALLEL_DEVELOPERS` | Lets the CEO run one developer on each of several tasks at the same time, every one in its own task folder; otherwise a conversation runs one developer. Each extra developer costs tokens and can conflict with the others when it merges | Local machine configuration | `false` | Yes |
-| `AGENT_MCP_ENABLED` | Gives each agent whose CLI takes an HTTP MCP server the board and the skills as tools it calls during its turn, served at `/mcp` on `PORT` and open only to a credential the server hands that agent while it works. `false` leaves every agent on the requests it writes as tags in its answers, which also work with the tools on, for when an agent CLI misbehaves with MCP | Local machine configuration | `true` | Yes |
-| `AGENT_CLI_CREDENTIAL_STORE` | Where the agent CLIs that support it keep their login (`file`, `keychain`, ...); empty lets each CLI choose | Local machine configuration | *(each CLI's own)* | Yes (on restart) |
-| `CODEX_PATH` / `CODEX_CONFIG` | Path of the Codex CLI, and a JSON object of Codex options for every Codex session | Local machine configuration | *(on the `PATH`)* / *(none)* | Yes (on restart) |
-| `CURSOR_API_ENDPOINT` / `CURSOR_AUTH_TOKEN` | Cursor API the Cursor agent calls, and a token used in place of the Cursor CLI's login | Local machine configuration | *(Cursor's own)* | Yes (on restart) |
-| `AGENT_AUTH_ENABLED` | Enables logging the agent CLIs in from the web interface and `/agent-auth` on Discord. The login runs the CLI on the host and hands its login link to whoever asks, so keep it disabled when you do not trust everyone who can reach the bot or the web access token | Local machine configuration | `true` | Yes |
 | `AGENT_AUTH_LOGIN_TIMEOUT_MS` | Time (ms) after which a login that was not finished in the browser is stopped | Local machine configuration | `900000` | Yes |
 | `AGENT_AUTH_STATUS_TIMEOUT_MS` | Time (ms) a login-state check may take before the agent is shown as unknown | Local machine configuration | `30000` | Yes |
 | `SHELL_COMMAND_ENABLED` | Enables running shell commands directly on the host, bypassing the agents (`/shell` on Discord). **Disabled by default**: when `true`, anyone who can reach the bot can execute arbitrary commands, so enable it only on a private server | Local machine configuration | `false` | Yes |
@@ -43,7 +38,6 @@ The variables marked **Yes** in the last column are also changed from the **sett
 | `STT_PROVIDER` | Speech-to-text provider for audio attachments and voice messages: `whisper-cpp` (on this computer; the microphone offers to download `whisper-cli`, `ffmpeg` and the model into `DATA_DIR/speech` the first time, or they are taken from the settings below or the `PATH`) or `none` (the microphone of the web app does not record, and an audio file reaches the agent as a regular attachment, with a warning in the conversation) | Local machine configuration | `whisper-cpp` | Yes (on restart) |
 | `STT_MODEL` | whisper.cpp model name; the file `ggml-<name>.bin` is read from `DATA_DIR/models`; Settings › Speech and the microphone download it (`base`, `small`, `medium` or `large-v3-turbo`), and the Docker image does on startup | [whisper.cpp models](https://huggingface.co/ggerganov/whisper.cpp) | `small` | Yes |
 | `STT_DEVICE` | Where whisper.cpp runs: `auto` uses the best device that works (Metal and Core ML on a Mac, Vulkan on the GPU of any vendor on Windows and Linux, else the CPU), `gpu` fails when no GPU works, `cpu` never uses a GPU | Local machine configuration | `auto` | Yes |
-| `STT_MODEL_PATH` | Explicit path to a whisper.cpp model file; overrides `STT_MODEL` | Local machine configuration | *(Optional)* | Yes |
 | `STT_LANGUAGE` | ISO 639-1 language code of the speech, or `auto` to detect it | Local machine configuration | `auto` | Yes |
 | `STT_THREADS` | CPU threads used by the transcription; `0` uses every CPU | Local machine configuration | `0` | Yes |
 | `STT_TIMEOUT_MS` | Maximum time (ms) of each transcription step | Local machine configuration | `300000` (5 min) | Yes |
@@ -72,12 +66,14 @@ The variables marked **Yes** in the last column are also changed from the **sett
 
 You only need one of them. An agent is listed only when its command is on the `PATH` (the app installs none: each agent is installed with its vendor's instructions, linked from Settings › Agents). The bot lists the available agents on the first message and you can switch at any time with `/agent`; an agent installed while the bot runs shows up on the next listing.
 
+The login from the web interface or `/agent-auth` runs the agent's CLI on the host and hands its login link to whoever asked, so anyone who can reach the web interface or the bot can log an agent in to an account of their choice.
+
 
 ### What the server expects of each CLI
 
 - At least one agent installed and authenticated, with its command on the `PATH` (an agent without it is not offered):
   - **Claude Code CLI** (`claude` on the `PATH`, installed and authenticated by the user). The official ACP adapter `@agentclientprotocol/claude-agent-acp` ships with the dependencies and always runs the `claude` the server finds on the machine, never a binary bundled with an npm dependency. Claude Code sessions load the user's settings (`~/.claude/settings.json`, `CLAUDE.md`, hooks and skills) and run in `bypassPermissions` mode, which Claude Code refuses when the process runs as `root` without `IS_SANDBOX=1`;
-  - **OpenAI Codex CLI** (`codex` on the `PATH`, authenticated with `codex login`). The ACP adapter `@agentclientprotocol/codex-acp` ships with the dependencies and runs the `codex` the server finds (`CODEX_PATH` first, then the `PATH`); sessions run in full-access mode, with no approval requests and no sandbox;
+  - **OpenAI Codex CLI** (`codex` on the `PATH`, authenticated with `codex login`). The ACP adapter `@agentclientprotocol/codex-acp` ships with the dependencies and runs the `codex` the server finds on the `PATH`; sessions run in full-access mode, with no approval requests and no sandbox;
   - **GitHub Copilot CLI** (`copilot` on the `PATH`, authenticated with `copilot login`). Sessions run with tool autonomy (`allow_all`) enabled;
   - **Cursor CLI** (`cursor-agent` or `agent` on the `PATH`, authenticated with `cursor-agent login`). Sessions run without interactive approvals and without a sandbox;
   - **Google Antigravity CLI** (`agy` on the `PATH`);

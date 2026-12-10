@@ -103,7 +103,6 @@ describe('WhisperCppAdapter', () => {
   it('should honor the settings and the language option', async () => {
     settings.set('STT_FFMPEG_BIN', '/opt/ffmpeg');
     settings.set('STT_WHISPER_BIN', '/opt/whisper');
-    settings.set('STT_MODEL_PATH', '/models/large.bin');
     settings.set('STT_LANGUAGE', 'pt');
     settings.set('STT_THREADS', 3);
     settings.set('STT_TIMEOUT_MS', 1000);
@@ -113,7 +112,7 @@ describe('WhisperCppAdapter', () => {
 
     expect(runs[0]!.command).toBe('/opt/ffmpeg');
     expect(runs[1]!.command).toBe('/opt/whisper');
-    expect(runs[1]!.args).toEqual(expect.arrayContaining(['-m', '/models/large.bin', '-l', 'pt', '-t', '3']));
+    expect(runs[1]!.args).toEqual(expect.arrayContaining(['-l', 'pt', '-t', '3']));
     expect(runs[3]!.args).toEqual(expect.arrayContaining(['-l', 'en']));
   });
 

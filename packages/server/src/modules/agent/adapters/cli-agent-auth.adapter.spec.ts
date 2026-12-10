@@ -60,14 +60,6 @@ describe('CliAgentAuthAdapter', () => {
       ]);
     });
 
-    it('should list nothing when the feature is disabled', async () => {
-      settings.set('AGENT_AUTH_ENABLED', false);
-      const { adapter, runner } = setup();
-
-      expect(adapter.isEnabled()).toBe(false);
-      await expect(adapter.listAuthInfo()).resolves.toEqual([]);
-      expect(runner.runs).toEqual([]);
-    });
 
     it('should leave out agents whose CLI is not installed', async () => {
       const { adapter, factory } = setup();
@@ -182,13 +174,6 @@ describe('CliAgentAuthAdapter', () => {
   });
 
   describe('login', () => {
-    it('should refuse to start while the feature is disabled', () => {
-      settings.set('AGENT_AUTH_ENABLED', false);
-      const { adapter, record } = setup();
-
-      expect(() => adapter.startLogin('claude', record)).toThrow('Agent authentication is disabled.');
-    });
-
     it('should refuse an agent without a CLI login', () => {
       const { adapter, record } = setup();
 
@@ -217,7 +202,6 @@ describe('CliAgentAuthAdapter', () => {
       expect(spawned?.options?.env?.PATH).toBe(`${openers}${delimiter}/usr/bin`);
       expect(spawned?.options?.env?.BROWSER).toBe(`${openers}/xdg-open`);
       expect(spawned?.options?.env?.NO_OPEN_BROWSER).toBe('1');
-      expect(spawned?.options?.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
       expect([...fileSystem.executables.keys()]).toContain(`${openers}/wslview`);
       expect(fileSystem.executables.get(`${openers}/xdg-open`)).toBe('#!/bin/sh\nexit 0\n');
     });

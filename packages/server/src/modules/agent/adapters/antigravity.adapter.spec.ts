@@ -98,13 +98,13 @@ describe('AntigravityAdapter', () => {
   });
 
   describe('agent environment', () => {
-    it('should ask for the settings the agent CLIs read and add no variable of its own', async () => {
+    it('should ask for no setting and add no variable of its own', async () => {
       const { adapter, spawn } = buildAdapter();
 
       await adapter.connect();
 
       const options = spawnOptions(spawn);
-      expect(options?.settings).toEqual(['AGENT_CLI_CREDENTIAL_STORE', 'CURSOR_API_ENDPOINT']);
+      expect(options?.settings).toBeUndefined();
       expect(options?.env).toBeUndefined();
     });
   });

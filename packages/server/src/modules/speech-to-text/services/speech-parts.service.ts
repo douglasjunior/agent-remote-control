@@ -41,12 +41,7 @@ export class SpeechPartsService {
     return this.settings.get('STT_MODEL');
   }
 
-  /** `STT_MODEL_PATH`, or the file of the model `STT_MODEL` names. */
-  modelFile(): string {
-    return this.settings.get('STT_MODEL_PATH') || this.downloadedModelFile();
-  }
-
-  downloadedModelFile(model = this.modelName()): string {
+  modelFile(model = this.modelName()): string {
     return this.fileSystem.joinPath(this.modelsDirectory(), `ggml-${model}.bin`);
   }
 
@@ -79,9 +74,8 @@ export class SpeechPartsService {
       const archive = this.catalog.toolsArchive();
       missing.push({ part: 'tools', bytes: archive?.size ?? 0, available: archive !== undefined });
     }
-    const own = this.settings.get('STT_MODEL_PATH') !== '';
-    const offer = own ? undefined : this.catalog.offerOf(model);
-    if (!this.files.exists(own ? this.modelFile() : this.downloadedModelFile(model))) {
+    const offer = this.catalog.offerOf(model);
+    if (!this.files.exists(this.modelFile(model))) {
       missing.push({ part: 'model', bytes: offer?.bytes ?? 0, available: offer !== undefined });
     }
     if (offer && this.catalog.encoderOffered() && !this.files.exists(this.encoderDirectory(model))) {

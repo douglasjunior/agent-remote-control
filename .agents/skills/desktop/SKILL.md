@@ -180,7 +180,7 @@ a WebSocket at the address the main process gives it through the preload script.
 - The renderer's entry builds its host with `createDesktopApp(window.arcDesktop)` (`web-app`'s `host/desktop-host.ts`;
   `src/renderer/env.d.ts` declares the bridge): the components read it through `useHost` (see the web-app skill), so
   "Notify me on this device" is hidden, the connection is `DesktopServerConnection` (which never asks for a token: a
-  refused one waits for the next address), previews reach the server's host, and the header shows the update offer.
+  refused one waits for the next address), previews reach the server's host, and a toast shows the update offer.
 - Native notifications: `Notifications` turns the server's `notify` into an Electron `Notification` unless
   `MainWindow.showsConversation` (focused, not minimized, path `/c/<id>`). `main.ts` sets, for Windows toasts,
   `app.setAppUserModelId('work.douglasjunior.arc')`.
@@ -327,7 +327,8 @@ a restart) or `store` (the Microsoft Store installs it).
   `ServerSupervisor.runningTurns` at the click; `confirmRestart(version, runningTurns)`: "Restart now" or "Later"), which
   says in how many conversations agents are working (a plural of the count), that they stop and that their squad offers to
   continue the interrupted work. With no turn running it restarts at once. One install at a time: a click while the
-  dialog is open or the restart is under way does nothing. `prepareInstall` releases the single-instance lock and closes the
+  dialog is open or the restart is under way does nothing. Once the restart starts the state is `installing`, which
+  the bridge and the tray show as no offer. `prepareInstall` releases the single-instance lock and closes the
   server; a failure relaunches the app and opens the releases page. Outside Applications on macOS the offer is "Move to
   Applications".
 - The AppImage also carries update information for AppImageUpdate, Gear Lever and AppManager. The

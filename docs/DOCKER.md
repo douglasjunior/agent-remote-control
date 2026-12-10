@@ -31,6 +31,7 @@ The mounted files must be readable and writable by the container user, UID `1000
 ```bash
 docker run -d --name agent-remote-control \
   --restart unless-stopped \
+  -e DISCORD_ENABLED=true \
   -e DISCORD_BOT_TOKEN=your-discord-bot-token-here \
   -e DISCORD_GUILD_ID=your-server-id \
   -e ARC_AGENTS=claude,codex,copilot,antigravity \
@@ -91,6 +92,7 @@ services:
     # Rootless Docker: run as root, which is your user on the host
     # user: "0:0"
     environment:
+      DISCORD_ENABLED: "true"
       DISCORD_BOT_TOKEN: your-discord-bot-token-here
       DISCORD_GUILD_ID: your-server-id
       ARC_AGENTS: claude,codex,copilot,antigravity

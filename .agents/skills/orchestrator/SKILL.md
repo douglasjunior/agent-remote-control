@@ -55,7 +55,7 @@ Each class owns one part of a turn; channels reach them only through the public 
 | `SteeringSupportService` | Whether each coding agent takes text into a running prompt, recorded by `AgentRoundService` at every `connect()`, so the CEO and the validator know it before delegating |
 | `TeamProfilesService`, `CeoBoardService` | The `[TEAM_PROFILES]` and `[BOARD]` blocks of the CEO prompt; `CeoBoardService.findStranded` also finds, among the tasks the turn delegated, those it would leave mid-flow |
 | `ConversationRuntimeService` | Live state per conversation: the CEO port, its one `ConversationTurn` with its inbox and the turns waiting to resume work, active delegations, pending CEO notices and agent receipts, and the count of running turns (`ITurnActivityPort`); closes the tool session of every port it disposes of |
-| `AgentToolSessionsService`, `AgentToolCatalogService`, `AgentToolRequestService`, `AgentToolsConfigService` | The live tool sessions and their credentials, the tools and instructions of a role, tool arguments read as requests, and `AGENT_MCP_ENABLED` |
+| `AgentToolSessionsService`, `AgentToolCatalogService`, `AgentToolRequestService` | The live tool sessions and their credentials, the tools and instructions of a role, and tool arguments read as requests |
 | `AgentProtocolService`, `DelegationDetectorService`, `QuestionParserService`, `AgentRequestParserService` | Reading agent output: the final response envelope, delegations, questions and requests |
 | `prompts/*.prompt.ts` | Every text the orchestrator writes into a prompt (results, answers, attachments, repairs, notices, language, skills) |
 
@@ -153,7 +153,7 @@ goes through `RunAgentRequestsUseCase.resolve`.
   port's previous tool session, opens one for the round's `requester` (the same `AgentRequester` its tags act for,
   delegation and artifact included) and returns the server to attach (`arc`, the URL and the `authorization: Bearer`
   header with a credential of 32 random bytes); the failed load and the session created in its place share it. None is
-  opened for an agent without `supportsHttpMcp`, with `AGENT_MCP_ENABLED=false`, or before the inbound adapter called
+  opened for an agent without `supportsHttpMcp` or before the inbound adapter called
   `IAgentToolsPort.serveAt`. A round on a live session hands the tool session to its own turn (`update`), so skill
   activity reaches the channel of the turn running now.
 - **Closing**: the class that disposes of a port closes its tool session first: `RunDelegationUseCase` in the
@@ -171,8 +171,7 @@ goes through `RunAgentRequestsUseCase.resolve`.
   alone. The tools are fast: nothing that waits for a person is a tool, so questions, `<delegate>`, `<attachment>` and
   the final response stay tags.
 - **Interface**: a session is on the tools interface exactly while its port holds an open tool session
-  (`AgentToolSessionsService.interfaceOf`), on the tags interface otherwise: no capability, `AGENT_MCP_ENABLED=false`
-  or nothing serving the tools. `AgentRoundService` writes the system prompt, the re-entry note and the `[SKILLS]`
+  (`AgentToolSessionsService.interfaceOf`), on the tags interface otherwise: no capability or nothing serving the tools. `AgentRoundService` writes the system prompt, the re-entry note and the `[SKILLS]`
   catalog for it, and a skill is built for it whichever way it is read: a tool session's requester carries
   `agentInterface: 'tools'`, and the CEO turn and each delegation pass the interface of their port with the requests of
   a response (`AgentRequester.agentInterface`, `tags` when absent). Every message the server writes to an agent without
