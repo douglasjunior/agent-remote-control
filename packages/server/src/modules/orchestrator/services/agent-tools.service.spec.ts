@@ -5,7 +5,7 @@ import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
@@ -34,8 +34,8 @@ function setup() {
   const skills = new StubAgentSkillsPort();
   const toolSessions = new AgentToolSessionsService(new AgentToolsConfigService(new StubRuntimeSettings()));
   const workspace = new StubWorkspacePort(['my-app']);
-  const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
+  const projectPreviews = new StubProjectPreviewPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewKit = createPreviewKit(['my-app']);
   const artifacts = createArtifactsService({ conversationId: 'c1' }).service;
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
@@ -47,7 +47,7 @@ function setup() {
     skills,
     new AgentRequestParserService(),
     projects,
-    projectSettings,
+    projectPreviews,
     workspace,
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts, projectGit, runtime),

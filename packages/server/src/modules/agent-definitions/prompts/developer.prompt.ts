@@ -26,8 +26,8 @@ export function buildDeveloperReentryNote(agentInterface: AgentInterface): strin
 }
 
 const RECORD_COMMANDS: Readonly<Record<AgentInterface, string>> = {
-  tags: 'When you create or change a project\'s stack, dependencies or scripts, record its preview and setup commands with `<project_set_commands project="..." setup_command="..." dev_command="... {port}" build_command="..." output_dir="..."/>`.',
-  tools: 'When you create or change a project\'s stack, dependencies or scripts, record its preview and setup commands with `project_set_commands` (with `{port}` on `127.0.0.1` for the dev server).',
+  tags: `When you create or change a project's apps, services, dependencies or scripts, record its preview again with \`<project_set_preview project="...">...</project_set_preview>\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
+  tools: `When you create or change a project's apps, services, dependencies or scripts, record its preview again with \`project_set_preview\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
 };
 
 const CHECKS_RECORD: Readonly<Record<AgentInterface, string>> = {

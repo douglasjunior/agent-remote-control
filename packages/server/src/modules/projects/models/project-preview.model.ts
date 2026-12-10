@@ -1,0 +1,32 @@
+/** A command that makes a folder of the project ready to run: installing its dependencies, say. */
+export type PreviewSetupStep = {
+  readonly name: string;
+  readonly command: string;
+  /** Where it runs, relative to the project folder; `null` for the project folder. */
+  readonly directory: string | null;
+};
+
+/** A process of the preview: a dev server, an API, a database started in the foreground. */
+export type PreviewService = {
+  readonly name: string;
+  /** Runs in the foreground while the preview lives. `{port}` stands for its own port, `{port:<name>}` for a dependency's. */
+  readonly command: string;
+  /** Where it runs, relative to the project folder; `null` for the project folder. */
+  readonly directory: string | null;
+  /** It shows a page: the panel offers it as a preview to open. */
+  readonly web: boolean;
+  /** The services that must be ready before it starts. */
+  readonly dependsOn: readonly string[];
+  /** The fixed port a service whose command takes no `{port}` listens on, which tells when it is ready. */
+  readonly readyPort: number | null;
+  /** Builds a web service for the bundled preview. */
+  readonly buildCommand: string | null;
+  /** Where that build writes the files the bundled preview serves, relative to `directory`. */
+  readonly outputDir: string | null;
+};
+
+/** How a project runs its previews: the setup steps, in order, then the services each preview starts. */
+export type ProjectPreview = {
+  readonly setup: readonly PreviewSetupStep[];
+  readonly services: readonly PreviewService[];
+};

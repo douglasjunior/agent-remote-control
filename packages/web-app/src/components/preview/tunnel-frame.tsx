@@ -22,18 +22,20 @@ function newSessionId(): string {
  * that relays the requests of the service worker for this session, and the visible one, which loads the page. Both talk
  * only to this page, through `PreviewBridge`, which sends their requests over the preview connection.
  */
-export function TunnelFrame({ origin, project, task, mode, revision, reloadCount = 0, label }: {
+export function TunnelFrame({ origin, project, task, mode, service, revision, reloadCount = 0, label }: {
   readonly origin: string;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
+  /** The web service the frame shows. */
+  readonly service: string;
   readonly revision: number;
   readonly reloadCount?: number;
   readonly label: string;
 }) {
   const { t } = useTranslation('preview');
   const [sessionId] = useState(() => newSessionId());
-  const { state, retry } = useTunnelPreview({ project, task }, mode, true);
+  const { state, retry } = useTunnelPreview({ project, task }, mode, service, true);
   const [relayReady, setRelayReady] = useState(false);
   const relay = useRef<HTMLIFrameElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);

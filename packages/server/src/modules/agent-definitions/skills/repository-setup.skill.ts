@@ -34,7 +34,7 @@ Derive the folder name from the repository URL: the last path segment without th
 ## Cloning
 1. Run SSH clones with \`GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"\`, so the first connection to a host does not block waiting for host key confirmation.
 2. From the workspaces root, clone into the derived folder name. From inside an assigned empty project folder, clone into it with \`git clone <url> .\`.
-3. Record the repository in the manifest, inspect its manifest and lockfile (such as \`package.json\`, \`pnpm-lock.yaml\`, \`package-lock.json\`, \`yarn.lock\`) to record its preview and setup commands (${agentInterface === 'tools' ? 'with `project_set_commands`' : 'with `<project_set_commands .../>`'}), then report the folder name.
+3. Record the repository in the manifest, inspect its manifest and lockfile (such as \`package.json\`, \`pnpm-lock.yaml\`, \`package-lock.json\`, \`yarn.lock\`) to record its preview (${agentInterface === 'tools' ? '`project_set_preview`' : '`<project_set_preview>`'}, the \`${SKILL_NAMES.projectPreview}\` skill), then report the folder name.
 
 ## SSH Key Setup
 - Before the first SSH clone, check whether \`$HOME/.ssh/id_rsa.pub\` exists.

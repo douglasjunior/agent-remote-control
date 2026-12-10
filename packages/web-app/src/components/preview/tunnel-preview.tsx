@@ -6,10 +6,10 @@ import { IconButton } from '../icon-button.js';
 import { Label } from '../ui/label.js';
 import { Switch } from '../ui/switch.js';
 
-import { Loading, Notice, PreviewBody, Shell, TargetSelect } from './preview-parts.js';
+import { Loading, Notice, PreviewBody, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
 import { TunnelFrame } from './tunnel-frame.js';
 import { usePreviewOrigin } from './use-preview-origin.js';
-import { usePreview } from './use-preview.js';
+import { serviceStateOf, usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
 
@@ -32,20 +32,21 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const [live, setLive] = useState(false);
   const mode = live ? 'dev' : 'bundled';
-  const { view, refusal, reloadCount, retry, rebuild } = usePreview(choice?.target ?? null, mode, active && host.status === 'ready' && host.origin !== null);
-  const running = view?.status === 'running';
+  const { view, service, selectService, refusal, reloadCount, retry, rebuild } = usePreview(conversationId, choice?.target ?? null, mode, active && host.status === 'ready' && host.origin !== null);
+  const shown = serviceStateOf(view, service);
 
   return (
     <Shell id={id}>
       <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
         <h2 className="shrink-0 font-heading text-sm font-semibold">{t('panel.title')}</h2>
         <TargetSelect choices={choices} choice={choice} onChange={select} />
+        <ServiceSelect previews={view?.previews ?? []} service={service} onChange={selectService} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
             {t('tunnel.liveReload')}
             <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label={t('tunnel.liveReload')} />
           </Label>
-          {running && mode === 'bundled' && (
+          {shown?.status === 'running' && mode === 'bundled' && (
             <IconButton variant="ghost" size="icon-sm" label={t('tunnel.refresh')} onClick={rebuild}>
               <Hammer />
             </IconButton>
@@ -60,23 +61,26 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
         <>
           <PreviewBody
             view={view}
+            service={service}
             refusal={refusal}
             project={choice.target.project}
             task={choice.target.task}
-            mode={mode}
             onRetry={retry}
             onDraft={onDraft}
           >
-            <TunnelFrame
-              key={choice.value + mode}
-              origin={host.origin}
-              project={choice.target.project}
-              task={choice.target.task}
-              mode={mode}
-              revision={view?.revision ?? 0}
-              reloadCount={reloadCount}
-              label={choice.label}
-            />
+            {shown?.status === 'running' && (
+              <TunnelFrame
+                key={`${choice.value}|${mode}|${shown.name}`}
+                origin={host.origin}
+                project={choice.target.project}
+                task={choice.target.task}
+                mode={mode}
+                service={shown.name}
+                revision={shown.revision}
+                reloadCount={reloadCount}
+                label={`${choice.label} · ${shown.name}`}
+              />
+            )}
           </PreviewBody>
         </>
       )}

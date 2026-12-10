@@ -1,7 +1,7 @@
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectPreviewPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';
 
 import { CreateProjectFromTemplateUseCase } from './create-project-from-template.use-case.js';
 
@@ -10,7 +10,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
   let workspace: StubWorkspacePort;
   let templates: StubProjectTemplatesPort;
   let repository: StubProjectRepositoryPort;
-  let settings: StubProjectSettingsPort;
+  let previews: StubProjectPreviewPort;
   let setup: StubProjectSetupPort;
   let notifier: StubProjectsChangeNotifierPort;
   let git: StubGitAvailability;
@@ -20,27 +20,20 @@ describe('CreateProjectFromTemplateUseCase', () => {
     workspace = new StubWorkspacePort(['api']);
     templates = new StubProjectTemplatesPort();
     repository = new StubProjectRepositoryPort();
-    settings = new StubProjectSettingsPort();
+    previews = new StubProjectPreviewPort();
     setup = new StubProjectSetupPort();
     notifier = new StubProjectsChangeNotifierPort();
     git = new StubGitAvailability();
-    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, settings, setup, notifier, git);
+    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, previews, setup, notifier, git);
   });
 
-  it('should copy the template, start the repository, keep the commands and run the setup', async () => {
+  it('should copy the template, start the repository, record its preview and run its setup steps', async () => {
     const result = await useCase.execute({ template: 'web-app', name: 'My Shop' });
 
     expect(result).toEqual({ ok: true, project: 'my-shop' });
     expect(templates.copied).toEqual([{ template: 'web-app', directory: '/workspaces/my-shop' }]);
     expect(repository.initialized).toEqual(['/workspaces/my-shop']);
-    expect(await settings.get('my-shop')).toEqual({
-      setupCommand: PROJECT_TEMPLATES['web-app'].setupCommand,
-      devCommand: PROJECT_TEMPLATES['web-app'].devCommand,
-      buildCommand: 'pnpm build',
-      outputDir: 'dist',
-      workingDir: null,
-      previewPort: null,
-    });
+    expect(await previews.get('my-shop')).toEqual(PROJECT_TEMPLATES['web-app'].preview);
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
     expect(notifier.notifications).toBe(1);
   });
@@ -87,10 +80,10 @@ describe('CreateProjectFromTemplateUseCase', () => {
     expect(repository.initialized).toEqual([]);
   });
 
-  it('should keep the project and report the output of a setup that fails', async () => {
+  it('should keep the project and report the step and output of a setup that fails', async () => {
     setup.result = { ok: false, output: 'pnpm: command not found' };
 
-    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: true, project: 'shop', setupError: 'pnpm: command not found' });
+    await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toEqual({ ok: true, project: 'shop', setupError: 'install: pnpm: command not found' });
     expect(templates.discarded).toEqual([]);
   });
 

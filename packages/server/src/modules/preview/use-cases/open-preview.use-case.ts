@@ -2,42 +2,39 @@ import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/pr
 import { Injectable } from '@nestjs/common';
 
 import type { PreviewOutcome } from '../models/preview-view.model.js';
-import { PreviewSessionsService } from '../services/preview-sessions.service.js';
+import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
-import { isPreviewConfigured } from '../utils/preview-configured.util.js';
 
 import { PREVIEW_RELEASING_ERROR, StartPreviewUseCase } from './start-preview.use-case.js';
 
 
 /**
- * Opens the preview a panel shows: a project with the command of the mode recorded always has its preview starting or
- * running, so a stopped one (after a restart of the server, or an idle stop) is started again. A preview that failed
- * stays failed until a retry, and asking counts as someone still looking, which keeps it from stopping as idle.
+ * Opens the preview a panel shows: a project that has recorded its preview always has the opened service and the ones
+ * it needs starting or running, so what stopped (after a restart of the server, or an idle stop) starts again, and
+ * asking counts as someone still looking. A service that failed stays failed until a retry. A project without a
+ * recorded preview answers its stopped state, not configured.
  */
 @Injectable()
 export class OpenPreviewUseCase {
   constructor(
     private readonly targets: PreviewTargetService,
-    private readonly sessions: PreviewSessionsService,
+    private readonly runs: PreviewRunsService,
     private readonly start: StartPreviewUseCase,
   ) {}
 
-  async execute(input: { readonly project: string; readonly task?: PreviewTask; readonly mode?: PreviewMode }): Promise<PreviewOutcome> {
+  async execute(input: { readonly project: string; readonly task?: PreviewTask; readonly mode?: PreviewMode; readonly service?: string }): Promise<PreviewOutcome> {
     const resolved = await this.targets.resolve(input.project, input.task);
     if (!resolved.ok) {
       return resolved;
     }
     const { target } = resolved;
-    if (this.sessions.isReleasing(target.folder)) {
+    if (this.runs.isReleasing(target.folder)) {
       return { ok: false, ...PREVIEW_RELEASING_ERROR };
     }
     const mode = input.mode ?? 'dev';
-    const configured = isPreviewConfigured(target, mode);
-    const state = this.sessions.state(target.folder, target.project, mode, target.task);
-    if (configured && state.status === 'stopped') {
-      return this.start.execute({ project: target.project, task: target.task, mode });
+    if (target.preview === null) {
+      return { ok: true, view: { ...this.runs.state(target.folder, target.project, mode, target.task), configured: false, previews: [] } };
     }
-    this.sessions.touch(target.folder, mode);
-    return { ok: true, view: { ...state, configured } };
+    return this.start.execute({ project: target.project, task: target.task, mode, service: input.service, action: 'open' });
   }
 }

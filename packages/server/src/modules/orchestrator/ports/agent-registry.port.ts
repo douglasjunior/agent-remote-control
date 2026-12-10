@@ -64,7 +64,7 @@ export interface ArtifactAccess {
 
 export interface ProjectAccess {
   readonly create?: true;
-  readonly setCommands?: true;
+  readonly setPreview?: true;
   readonly showPreview?: true;
 }
 

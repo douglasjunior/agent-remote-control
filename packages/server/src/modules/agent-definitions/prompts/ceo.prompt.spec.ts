@@ -268,11 +268,12 @@ describe('ceo.prompt', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
     });
 
-    it('should record the commands of a project when the preview has none, with the tags', () => {
+    it('should record the preview of a project when it has none, with the tags', () => {
       const prompt = buildCeoSystemPrompt([], 'tags');
 
-      expect(prompt).toContain('<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev --host 127.0.0.1 --port {port}"');
-      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
+      expect(prompt).toContain('<project_set_preview project="my-app">...</project_set_preview>` records how a project runs its previews');
+      expect(prompt).toContain('`<preview_show task="T-1" service="admin"/>`');
+      expect(prompt).toContain('When it answers that the project has no preview recorded, record it with `project_set_preview` and call it again.');
     });
 
     it('should say that a response that creates gets its results back before it delegates or answers', () => {
@@ -358,9 +359,9 @@ describe('ceo.prompt', () => {
       expect(prompt).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
     });
 
-    it('should record the commands of a project when the preview has none, with the tool', () => {
-      expect(prompt).toContain('`project_set_commands` records the setup, dev, build and output commands that run a project');
-      expect(prompt).toContain('When it answers that the project has no dev command, read the project\'s manifest, lockfile and README, record the commands with `project_set_commands`');
+    it('should record the preview of a project when it has none, with the tool', () => {
+      expect(prompt).toContain('`project_set_preview` records how a project runs its previews: its setup steps and its services');
+      expect(prompt).toContain('When it answers that the project has no preview recorded, record it with `project_set_preview` and call it again.');
     });
 
     it('should write no board request tag', () => {

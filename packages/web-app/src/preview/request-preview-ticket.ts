@@ -11,6 +11,8 @@ const TICKET_TIMEOUT_MS = 10_000;
 export type TicketRequest = {
   readonly project: string;
   readonly task?: PreviewTask;
+  /** The web service whose page the ticket opens. */
+  readonly service: string;
   readonly host: string;
 };
 
@@ -32,7 +34,7 @@ export class PreviewTicketRefusedError extends Error {}
  */
 export function requestPreviewTicket(
   connection: IServerConnection,
-  { project, task, host }: TicketRequest,
+  { project, task, service, host }: TicketRequest,
   signal?: AbortSignal,
 ): Promise<IssuedPreviewTicket> {
   return new Promise((resolve, reject) => {
@@ -53,7 +55,7 @@ export function requestPreviewTicket(
     });
     const timer = setTimeout(() => finish(() => reject(new PreviewTicketTimeoutError(i18n.t('proxy.ticketTimeout', { ns: 'preview' })))), TICKET_TIMEOUT_MS);
     signal?.addEventListener('abort', abort);
-    connection.send({ type: 'preview.ticket', requestId, project, ...(task !== undefined && { task }), host });
+    connection.send({ type: 'preview.ticket', requestId, project, ...(task !== undefined && { task }), service, host });
   });
 }
 

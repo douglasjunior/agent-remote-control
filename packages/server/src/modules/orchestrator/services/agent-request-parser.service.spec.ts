@@ -244,7 +244,7 @@ describe('AgentRequestParserService', () => {
     );
   });
 
-  it('should parse project_create and project_set_commands tags', () => {
+  it('should parse project_create, project_set_preview and preview_show tags', () => {
     expect(parser.parse('<project_create name="My App"/>')).toEqual({
       kind: 'requests',
       requests: [{ kind: 'project_create', name: 'My App', template: 'web-app' }],
@@ -265,31 +265,57 @@ describe('AgentRequestParserService', () => {
       kind: 'requests',
       requests: [{ kind: 'invalid', reason: 'Unknown template "blog". Use one of: web-app.' }],
     });
-    expect(parser.parse('<project_set_commands project="shop" setup_command="pnpm install" dev_command="pnpm dev -- --port {port}" build_command="none" output_dir="dist" working_dir="apps/web"/>')).toEqual({
+    const tag = `<project_set_preview project="shop">
+  <setup name="install" command="pnpm install"/>
+  <service name="db" command="docker compose up db" ready_port="5432"/>
+  <service name="api" command="pnpm dev --port {port}" directory="apps/api" depends_on="db"/>
+  <service name="store" command="vite --port {port}" directory="apps/store" web="true" depends_on="api, none" build_command="pnpm build" output_dir="."/>
+</project_set_preview>`;
+    expect(parser.parse(tag)).toEqual({
       kind: 'requests',
       requests: [
         {
-          kind: 'project_set_commands',
+          kind: 'project_set_preview',
           project: 'shop',
-          setupCommand: 'pnpm install',
-          devCommand: 'pnpm dev -- --port {port}',
-          buildCommand: null,
-          outputDir: 'dist',
-          workingDir: 'apps/web',
+          preview: {
+            setup: [{ name: 'install', command: 'pnpm install', directory: null }],
+            services: [
+              { name: 'db', command: 'docker compose up db', directory: null, web: false, dependsOn: [], readyPort: 5432, buildCommand: null, outputDir: null },
+              { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'], readyPort: null, buildCommand: null, outputDir: null },
+              { name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'], readyPort: null, buildCommand: 'pnpm build', outputDir: '.' },
+            ],
+          },
         },
       ],
       rest: '',
-      raw: ['<project_set_commands project="shop" setup_command="pnpm install" dev_command="pnpm dev -- --port {port}" build_command="none" output_dir="dist" working_dir="apps/web"/>'],
+      raw: [tag],
     });
-    expect(parser.parse('<project_set_commands project="shop"/>')).toEqual({
+    expect(parser.parse('<project_set_preview><service name="web" command="x"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: '<project_set_preview> needs a project attribute.' }],
+    });
+    expect(parser.parse('<project_set_preview project="shop"><service name="web" command="x"></service></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: 'Write each <service> as a self-closing tag, as in <service name="..." command="..."/>.' }],
+    });
+    expect(parser.parse('<project_set_preview project="shop">Run it.<service name="web" command="x"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: 'A <project_set_preview> holds only <setup .../> and <service .../> tags.' }],
+    });
+    expect(parser.parse('<project_set_preview project="shop"><service name="web" commands="x"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: expect.stringContaining('commands') }],
+    });
+    expect(parser.parse('<project_set_preview project="shop"><service command="x"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: 'The service 1 needs a name.' }],
+    });
+    expect(parser.parse('<project_set_preview project="shop"><service name="web" command="x" web="yes"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: 'The web of the service "web" is true or false.' }],
+    });
+    expect(parser.parse('<project_set_preview project="shop"><service name="db" command="x" ready_port="db"/></project_set_preview>')).toMatchObject({
+      requests: [{ kind: 'invalid', reason: 'The ready_port of the service "db" is a port number.' }],
+    });
+    expect(parser.parse('<preview_show project="shop" service="admin"/>')).toEqual({
       kind: 'requests',
-      requests: [{ kind: 'project_set_commands', project: 'shop' }],
+      requests: [{ kind: 'preview_show', project: 'shop', service: 'admin' }],
       rest: '',
-      raw: ['<project_set_commands project="shop"/>'],
-    });
-    expect(parser.parse('<project_set_commands/>')).toMatchObject({
-      kind: 'requests',
-      requests: [{ kind: 'invalid', reason: '<project_set_commands> needs a project attribute.' }],
+      raw: ['<preview_show project="shop" service="admin"/>'],
     });
     expect(parser.parse('<preview_show project="shop"/>')).toEqual({
       kind: 'requests',

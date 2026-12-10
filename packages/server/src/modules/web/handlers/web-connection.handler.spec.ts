@@ -123,8 +123,8 @@ describe('WebConnectionHandler', () => {
       previewKit.start,
       previewKit.listTasks,
       previewKit.issueTicket,
-      previewKit.sessions,
-      previewKit.projectSettings,
+      previewKit.runs,
+      previewKit.projectPreviews,
       harness.registry,
       previewKit.focusNotifier,
       previewKit.reloadNotifier,
@@ -504,7 +504,7 @@ describe('WebConnectionHandler', () => {
       await settle();
 
       expect(sent()).toMatchObject([
-        { type: 'preview.state', project: 'shop', mode: 'dev', status: 'stopped', reason: 'not-started', revision: 0, configured: false },
+        { type: 'preview.state', project: 'shop', mode: 'dev', configured: false, previews: [], state: { status: 'stopped', reason: 'not-started' } },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
       ]);

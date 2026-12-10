@@ -15,19 +15,28 @@
     "label": "Preview project",
     "placeholder": "Select project"
   },
+  "serviceSelect": {
+    "label": "Preview app",
+    "placeholder": "Select app"
+  },
+  "services": {
+    "label": "Services",
+    "waiting": "waiting",
+    "starting": "starting",
+    "building": "building",
+    "running": "running",
+    "failed": "failed"
+  },
   "failure": {
-    "title": "The app couldn't start.",
-    "setupFailed": "Installing what the app needs failed.",
-    "setupLog": "Installation log",
-    "startFailed": "Starting the app failed.",
-    "startLog": "Start log",
-    "buildFailed": "Building the app failed.",
-    "buildLog": "Build log",
+    "setupFailed": "The setup step \"{{name}}\" failed.",
+    "serviceFailed": "\"{{name}}\" failed.",
+    "buildFailed": "Building \"{{name}}\" failed.",
     "showLog": "Show the log",
     "logCut": "The beginning of the log was cut.",
     "requestFix": "Request a fix",
     "copyLog": "Copy the log",
-    "copyFailed": "Could not copy. Select the log and copy it by hand."
+    "copyFailed": "Could not copy. Select the log and copy it by hand.",
+    "logOf": "Log of {{name}}"
   },
   "refusal": {
     "title": "The preview can't be shown right now."
@@ -37,9 +46,11 @@
     "notConfigured": "This app isn't ready to preview yet. The button below asks in the chat to set up the preview.",
     "askSetUp": "Ask to set up the preview",
     "startingPreview": "Starting the preview…",
-    "installingDependencies": "Installing dependencies…",
-    "buildingProject": "Building the project…",
-    "startingDevServer": "Starting the dev server…"
+    "runningStep": "Running \"{{step}}\"…",
+    "waitingFor": "Waiting for the services \"{{name}}\" needs…",
+    "building": "Building \"{{name}}\"…",
+    "starting": "Starting \"{{name}}\"…",
+    "runningWithout": "The app is running, but a service it needs stopped."
   },
   "frame": {
     "previewOf": "Preview of {{label}}"

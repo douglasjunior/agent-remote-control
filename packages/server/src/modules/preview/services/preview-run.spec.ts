@@ -1,0 +1,840 @@
+import type { CodedText } from '@agent-remote-control/protocol/message-text';
+import type { PreviewMode, PreviewServiceState } from '@agent-remote-control/protocol/preview';
+import type { MessageCode } from '@agent-remote-control/protocol/server-message';
+
+import type { PreviewService, PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
+import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
+import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
+
+import { DEPENDENCY_MANIFEST_FILES, PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, type SetupOutcome, START_TIMEOUT_MS, STEP_TIMEOUT_MS, withPorts } from './preview-run.js';
+
+
+const FOLDER = '/workspaces/shop';
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+function service(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
+  return { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null, ...fields };
+}
+
+const DB = service({ name: 'db', command: 'docker compose up db', readyPort: 5432 });
+const API = service({ name: 'api', directory: 'apps/api', command: 'pnpm dev --port {port}', dependsOn: ['db'] });
+const STORE = service({ name: 'store', directory: 'apps/store', command: 'vite --port {port} --api {port:api}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build', outputDir: 'out' });
+const ADMIN = service({ name: 'admin', directory: 'apps/admin', command: 'vite --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' });
+const INSTALL: PreviewSetupStep = { name: 'install', command: 'pnpm install', directory: null };
+const GENERATE: PreviewSetupStep = { name: 'generate', command: 'pnpm prisma generate', directory: 'apps/api' };
+const MONOREPO: ProjectPreview = { setup: [], services: [DB, API, STORE, ADMIN] };
+
+/** Lets every promise chain started by the run settle, as many turns as the longest chain takes. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    await rs.advanceTimersByTimeAsync(0);
+  }
+}
+
+function stateOf(run: PreviewRun, name: string): PreviewServiceState {
+  const snapshot = run.snapshot();
+  if (snapshot.status === 'stopped') {
+    throw new Error('A run is never stopped');
+  }
+  return snapshot.services.find(candidate => candidate.name === name)!;
+}
+
+describe('PreviewRun', () => {
+  let processes: StubPreviewProcessPort;
+  let network: StubPreviewNetworkPort;
+  let proxies: StubPreviewProxyPort;
+  let bundles: StubPreviewBundlePort;
+  let folderWatch: StubFolderWatchPort;
+  let changes: number;
+  let activity: number;
+  let failures: { readonly service: string; readonly failure: CodedText<MessageCode> }[];
+  let allocated: [string, number][];
+
+  beforeEach(() => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    processes = new StubPreviewProcessPort();
+    network = new StubPreviewNetworkPort();
+    proxies = new StubPreviewProxyPort();
+    bundles = new StubPreviewBundlePort();
+    folderWatch = new StubFolderWatchPort();
+    changes = 0;
+    activity = 0;
+    failures = [];
+    allocated = [];
+  });
+
+  afterEach(() => {
+    rs.useRealTimers();
+    rs.restoreAllMocks();
+  });
+
+  function createRun({ preview = MONOREPO, mode = 'dev', preferredPorts, coordinateSetup }: {
+    readonly preview?: ProjectPreview;
+    readonly mode?: PreviewMode;
+    readonly preferredPorts?: ReadonlyMap<string, number>;
+    readonly coordinateSetup?: PreviewRunDependencies['coordinateSetup'];
+  } = {}): PreviewRun {
+    return new PreviewRun(
+      { folder: FOLDER, mode, preview, ...(preferredPorts !== undefined && { preferredPorts, onPortAllocated: (name, port) => allocated.push([name, port]) }) },
+      {
+        processes,
+        network,
+        proxies,
+        bundles,
+        folderWatch,
+        proxyHost: '127.0.0.1',
+        proxySessionTtlMs: () => 1_000,
+        coordinateSetup: coordinateSetup ?? ((_folder, onStep, setup) => setup(onStep)),
+        onChange: () => {
+          changes += 1;
+        },
+        onActivity: () => {
+          activity += 1;
+        },
+        onFailure: (name, failure) => failures.push({ service: name, failure }),
+      },
+    );
+  }
+
+  function processOf(command: string) {
+    return processes.started.filter(process => process.options.command === command).at(-1)!;
+  }
+
+  function listenAll(): void {
+    [5432, 5200, 5201, 5202].forEach(port => network.listening.add(port));
+  }
+
+  describe('dev', () => {
+    it('should start a web service after the services it depends on, each in its folder, with the ports it names', async () => {
+      listenAll();
+      const run = createRun();
+
+      run.open('store');
+      await settle();
+
+      expect(processes.started.map(process => process.options)).toEqual([
+        { directory: FOLDER, command: 'docker compose up db', port: null, servicePorts: {} },
+        { directory: `${FOLDER}/apps/api`, command: 'pnpm dev --port 5200', port: 5200, servicePorts: {} },
+        { directory: `${FOLDER}/apps/store`, command: 'vite --port 5201 --api 5200', port: 5201, servicePorts: { api: 5200 } },
+      ]);
+      expect(run.snapshot()).toEqual({
+        status: 'running',
+        services: [
+          { name: 'db', web: false, dependsOn: [], status: 'running', revision: 0 },
+          { name: 'api', web: false, dependsOn: ['db'], status: 'running', revision: 0 },
+          { name: 'store', web: true, dependsOn: ['api'], status: 'running', proxyPort: 6200, revision: 0 },
+        ],
+      });
+      expect(proxies.started.map(proxy => proxy.options)).toEqual([{ targetPort: 5201, host: '127.0.0.1', preferredPort: undefined, sessionTtlMs: 1_000, onActivity: expect.any(Function) }]);
+      expect(run.definition).toBe(MONOREPO);
+      expect(activity).toBe(3);
+      expect(changes).toBeGreaterThan(0);
+    });
+
+    it('should run a backend two previews share once, and serve only the pages', async () => {
+      listenAll();
+      const run = createRun();
+
+      run.open('store');
+      await settle();
+      run.open('admin');
+      await settle();
+
+      expect(processes.started.map(process => process.options.command)).toEqual([
+        'docker compose up db',
+        'pnpm dev --port 5200',
+        'vite --port 5201 --api 5200',
+        'vite --port 5202',
+      ]);
+      expect(run.servicePort('admin')).toBe(5202);
+      expect(run.servicePort('api')).toBeUndefined();
+      expect(run.servicePort('db')).toBeUndefined();
+    });
+
+    it('should keep a service waiting until a dependency without a port of its own listens on its ready port', async () => {
+      const run = createRun();
+
+      run.open('store');
+      await settle();
+
+      expect(processes.started).toHaveLength(1);
+      expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], status: 'starting', phase: 'start' });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], status: 'waiting' });
+
+      listenAll();
+      await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
+      await settle();
+
+      expect(stateOf(run, 'store').status).toBe('running');
+    });
+
+    it('should fail what depends on a service that stopped before it was ready, with that service named', async () => {
+      const run = createRun();
+      run.open('store');
+      await settle();
+      processOf('docker compose up db').print('Error: port 5432 is taken\n');
+
+      processOf('docker compose up db').exit(1);
+      await settle();
+
+      expect(stateOf(run, 'db')).toEqual({
+        name: 'db',
+        web: false,
+        dependsOn: [],
+        status: 'failed',
+        phase: 'start',
+        error: 'The service stopped with exit code 1 before it was ready',
+        code: 'preview.serviceStoppedEarlyWithCode',
+        params: { code: 1 },
+        logs: ['Error: port 5432 is taken'],
+        logsCut: false,
+      });
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', error: 'The "db" service it needs did not start', code: 'preview.dependencyFailed', params: { dependency: 'db' } });
+      expect(stateOf(run, 'store')).toMatchObject({ status: 'failed', error: 'The "api" service it needs did not start' });
+      expect(failures.map(failure => failure.service)).toEqual(['db', 'api', 'store']);
+    });
+
+    it('should keep the other services running when one stops', async () => {
+      listenAll();
+      const run = createRun();
+      run.open('store');
+      run.open('admin');
+      await settle();
+
+      processOf('vite --port 5201 --api 5200').exit(null);
+      await settle();
+
+      expect(stateOf(run, 'store')).toMatchObject({ status: 'failed', error: 'The service stopped', code: 'preview.serviceStopped' });
+      expect(proxies.started[0].closed).toBe(true);
+      expect(stateOf(run, 'admin').status).toBe('running');
+      expect(stateOf(run, 'api').status).toBe('running');
+      expect(run.issueTicket('store', 'localhost')).toBeUndefined();
+    });
+
+    it('should say the exit code of a service that stopped after it was ready', async () => {
+      listenAll();
+      const run = createRun();
+      run.open('store');
+      await settle();
+
+      processOf('pnpm dev --port 5200').exit(3);
+
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', error: 'The service stopped with exit code 3', code: 'preview.serviceStoppedWithCode' });
+    });
+
+    it('should say a service stopped before it was ready without a code', async () => {
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+      await settle();
+
+      processOf('vite --port 5200').exit(null);
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The service stopped before it was ready', code: 'preview.serviceStoppedEarly' });
+    });
+
+    it('should start again the failed services a preview needs on a retry', async () => {
+      const run = createRun();
+      run.open('store');
+      await settle();
+      processOf('docker compose up db').exit(1);
+      await settle();
+      listenAll();
+
+      run.retry('store');
+      await settle();
+
+      expect(processes.started.map(process => process.options.command)).toEqual([
+        'docker compose up db',
+        'docker compose up db',
+        'pnpm dev --port 5200',
+        'vite --port 5201 --api 5200',
+      ]);
+      expect(stateOf(run, 'store').status).toBe('running');
+    });
+
+    it('should ignore what an earlier start of a service does once it started again', async () => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+      await settle();
+      const first = processOf('vite --port 5200');
+      first.exit(1);
+      await settle();
+
+      run.retry('admin');
+      await settle();
+      first.exit(2);
+
+      expect(first.stopped).toBe(false);
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should fail a service whose port cannot be found', async () => {
+      network.findError = new Error('no free port');
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview could not start: no free port', code: 'preview.startFailed' });
+      expect(processes.started).toHaveLength(0);
+    });
+
+    it('should fail a service whose process cannot start', async () => {
+      rs.spyOn(processes, 'start').mockImplementation(() => {
+        throw new Error('spawn sh ENOENT');
+      });
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview could not start: spawn sh ENOENT' });
+    });
+
+    it('should fail and end a service that never listens', async () => {
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+      await settle();
+
+      await rs.advanceTimersByTimeAsync(START_TIMEOUT_MS);
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The service did not answer on port 5200 within 60 seconds', code: 'preview.serviceSilent' });
+      expect(processOf('vite --port 5200').stopped).toBe(true);
+    });
+
+    it('should fail and end a web service whose proxy cannot start', async () => {
+      listenAll();
+      proxies.nextError = new Error('EADDRINUSE');
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview proxy could not start: EADDRINUSE', code: 'preview.proxyFailed' });
+      expect(processOf('vite --port 5200').stopped).toBe(true);
+    });
+
+    it('should close a proxy that started after the preview stopped', async () => {
+      listenAll();
+      let release: (proxy: IPreviewProxy) => void = () => undefined;
+      const proxy = { port: 6200, issueTicket: () => 'ticket', close: rs.fn(async () => undefined) };
+      rs.spyOn(proxies, 'start').mockReturnValue(new Promise((resolve) => {
+        release = resolve;
+      }));
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      release(proxy);
+      await settle();
+
+      expect(proxy.close).toHaveBeenCalled();
+    });
+
+    it('should keep a project folder\'s ports, take a new one when it is taken and put the proxy next to it', async () => {
+      listenAll();
+      network.listening.add(5300);
+      network.takenPorts.add(5301);
+      const run = createRun({ preferredPorts: new Map([['api', 5300], ['store', 5301]]) });
+
+      run.open('store');
+      await settle();
+
+      expect(processes.started.map(process => process.options.port)).toEqual([null, 5300, 5200]);
+      expect(allocated).toEqual([['store', 5200]]);
+      expect(proxies.started[0].port).toBe(5201);
+    });
+
+    it('should issue a ticket for the proxy of a running web service only', async () => {
+      listenAll();
+      const run = createRun();
+      run.open('store');
+      await settle();
+
+      expect(run.issueTicket('store', 'localhost')).toEqual({ proxyPort: 6200, ticket: 'ticket-6200-1' });
+      expect(run.issueTicket('api', 'localhost')).toBeUndefined();
+      expect(run.issueTicket('admin', 'localhost')).toBeUndefined();
+      expect(run.bundleDirectory('store')).toBeUndefined();
+    });
+
+    it('should end every process and proxy on stop, and ignore what they do after', async () => {
+      listenAll();
+      const run = createRun();
+      run.open('store');
+      await settle();
+
+      await run.stop();
+      processOf('pnpm dev --port 5200').exit(1);
+
+      expect(processes.started.every(process => process.stopped)).toBe(true);
+      expect(proxies.started[0].closed).toBe(true);
+      expect(stateOf(run, 'api').status).toBe('running');
+    });
+  });
+
+  describe('setup', () => {
+    const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
+
+    it('should run the setup steps in order, in their folders, before any service', async () => {
+      listenAll();
+      const run = createRun({ preview });
+
+      run.open('admin');
+      await settle();
+      expect(run.snapshot()).toEqual({ status: 'starting', step: 'install', services: [{ name: 'admin', web: true, dependsOn: [], status: 'waiting' }] });
+      expect(processes.started.map(process => process.options)).toEqual([{ directory: FOLDER, command: 'pnpm install', port: null }]);
+
+      processOf('pnpm install').exit(0);
+      await settle();
+      expect(run.snapshot()).toMatchObject({ status: 'starting', step: 'generate' });
+      expect(processOf('pnpm prisma generate').options.directory).toBe(`${FOLDER}/apps/api`);
+
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+      expect(run.snapshot()).toMatchObject({ status: 'running', services: [{ name: 'admin', status: 'running' }] });
+    });
+
+    it('should fail at the step that stopped, keep the services waiting, and run the setup again on a retry', async () => {
+      listenAll();
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').print('ERR_PNPM_FETCH_404\n');
+
+      processOf('pnpm install').exit(1);
+      await settle();
+
+      expect(run.snapshot()).toEqual({
+        status: 'failed',
+        step: 'install',
+        error: 'The setup step "install" stopped with exit code 1',
+        code: 'preview.setupStoppedWithCode',
+        params: { step: 'install', code: 1 },
+        logs: ['ERR_PNPM_FETCH_404'],
+        logsCut: false,
+        services: [{ name: 'admin', web: true, dependsOn: [], status: 'waiting' }],
+      });
+      expect(failures.map(failure => failure.service)).toEqual(['install']);
+
+      run.retry('admin');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should say a step stopped without a code, and one that could not start, with why', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+
+      processOf('pnpm install').exit(null);
+      await settle();
+      expect(run.snapshot()).toMatchObject({ status: 'failed', error: 'The setup step "install" stopped', code: 'preview.setupStopped' });
+
+      rs.spyOn(processes, 'start').mockImplementation(() => {
+        throw new Error('spawn sh ENOENT');
+      });
+      run.retry('admin');
+      await settle();
+      expect(run.snapshot()).toMatchObject({ status: 'failed', step: 'install', logs: ['spawn sh ENOENT'] });
+    });
+
+    it('should end a step that runs too long', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+
+      await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
+      await settle();
+
+      expect(run.snapshot()).toMatchObject({ status: 'failed', error: 'The setup step "install" did not end within 10 minutes', code: 'preview.setupTimedOut' });
+      expect(processOf('pnpm install').stopped).toBe(true);
+    });
+
+    it('should end a running step on stop and never start the services', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      processOf('pnpm install').exit(0);
+      await settle();
+
+      expect(processOf('pnpm install').stopped).toBe(true);
+      expect(processes.started).toHaveLength(1);
+    });
+
+    it('should run its own setup when the setup it shared stopped', async () => {
+      listenAll();
+      const outcomes: SetupOutcome[] = [{ kind: 'stopped' }];
+      const run = createRun({
+        preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] },
+        coordinateSetup: async (_folder, onStep, setup) => outcomes.shift() ?? setup(onStep),
+      });
+
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should stop waiting for a shared setup once the preview stopped', async () => {
+      let finish: (outcome: SetupOutcome) => void = () => undefined;
+      const run = createRun({
+        preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] },
+        coordinateSetup: () => new Promise((resolve) => {
+          finish = resolve;
+        }),
+      });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      finish({ kind: 'done' });
+      await settle();
+
+      expect(processes.started).toHaveLength(0);
+    });
+
+    it('should run the setup again when a manifest changed while it ran', async () => {
+      listenAll();
+      const run = createRun({ preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] } });
+      run.open('admin');
+      await settle();
+
+      folderWatch.defaultFingerprint = 'fp-changed';
+      processOf('pnpm install').exit(0);
+      await settle();
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'pnpm install']);
+
+      processOf('pnpm install').exit(0);
+      await settle();
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+  });
+
+  describe('dependency watch', () => {
+    const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
+
+    async function runningRun(): Promise<PreviewRun> {
+      listenAll();
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+      return run;
+    }
+
+    it('should watch the manifests of the project folder and of each setup step folder', async () => {
+      await runningRun();
+
+      expect(folderWatch.watchers.map(({ folder, files }) => ({ folder, files }))).toEqual([
+        { folder: FOLDER, files: DEPENDENCY_MANIFEST_FILES },
+        { folder: `${FOLDER}/apps/api`, files: DEPENDENCY_MANIFEST_FILES },
+      ]);
+    });
+
+    it('should run the setup again and restart the services when a manifest changes', async () => {
+      const run = await runningRun();
+      const first = processOf('vite --port 5200');
+
+      folderWatch.defaultFingerprint = 'fp-changed';
+      folderWatch.trigger(`${FOLDER}/apps/api`);
+      await settle();
+
+      expect(first.stopped).toBe(true);
+      expect(run.snapshot()).toMatchObject({ status: 'starting', step: 'install', services: [{ name: 'admin', status: 'waiting' }] });
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+      expect(stateOf(run, 'admin').status).toBe('running');
+      expect(processes.started.map(process => process.options.command).filter(command => command.startsWith('vite'))).toEqual(['vite --port 5200', 'vite --port 5200']);
+    });
+
+    it('should do nothing when the manifests read the same', async () => {
+      await runningRun();
+
+      folderWatch.trigger(FOLDER);
+      await settle();
+
+      expect(processes.started).toHaveLength(3);
+    });
+
+    it('should go round once more for a change that comes while it restarts', async () => {
+      const run = await runningRun();
+
+      folderWatch.defaultFingerprint = 'fp-1';
+      folderWatch.trigger(FOLDER);
+      await settle();
+      folderWatch.defaultFingerprint = 'fp-2';
+      folderWatch.trigger(FOLDER);
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(3);
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should stop restarting once the preview stopped', async () => {
+      const run = await runningRun();
+      folderWatch.defaultFingerprint = 'fp-changed';
+
+      folderWatch.trigger(FOLDER);
+      await run.stop();
+      await settle();
+
+      expect(folderWatch.watchers.every(watcher => watcher.closed)).toBe(true);
+      expect(processes.started).toHaveLength(3);
+    });
+  });
+
+  describe('bundled', () => {
+    it('should build the opened web service alone and serve what it wrote', async () => {
+      bundles.entries.add(`${FOLDER}/apps/store/out`);
+      const run = createRun({ mode: 'bundled', preview: { setup: [INSTALL], services: [DB, API, STORE, ADMIN] } });
+
+      run.open('store');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      expect(stateOf(run, 'store')).toEqual({ name: 'store', web: true, dependsOn: ['api'], status: 'starting', phase: 'build' });
+
+      processOf('pnpm build').exit(0);
+      await settle();
+
+      expect(processes.started.map(process => process.options)).toEqual([
+        { directory: FOLDER, command: 'pnpm install', port: null },
+        { directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null },
+      ]);
+      expect(run.snapshot()).toEqual({ status: 'running', services: [{ name: 'store', web: true, dependsOn: ['api'], status: 'running', revision: 1 }] });
+      expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
+      expect(folderWatch.watchers).toHaveLength(0);
+    });
+
+    it('should count each rebuild, and open a service that does not run yet', async () => {
+      bundles.entries.add(`${FOLDER}/apps/admin/dist`);
+      const run = createRun({ mode: 'bundled' });
+
+      run.rebuild('admin');
+      await settle();
+      processOf('pnpm build').exit(0);
+      await settle();
+      run.rebuild('admin');
+      await settle();
+      processOf('pnpm build').exit(0);
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'running', revision: 2 });
+    });
+
+    it('should fail a build that stops, ends with a code, writes no page or runs too long', async () => {
+      const run = createRun({ mode: 'bundled' });
+      run.open('admin');
+      await settle();
+
+      processOf('pnpm build').exit(2);
+      await settle();
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', phase: 'build', error: 'The build stopped with exit code 2' });
+
+      run.retry('admin');
+      await settle();
+      processOf('pnpm build').exit(null);
+      await settle();
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The build stopped' });
+
+      run.retry('admin');
+      await settle();
+      processOf('pnpm build').exit(0);
+      await settle();
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: `The build wrote no index.html in ${FOLDER}/apps/admin/dist` });
+
+      run.retry('admin');
+      await settle();
+      await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
+      await settle();
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The build did not end within 10 minutes' });
+    });
+
+    it('should ignore a build that ends after the preview stopped', async () => {
+      bundles.entries.add(`${FOLDER}/apps/admin/dist`);
+      const run = createRun({ mode: 'bundled' });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      processOf('pnpm build').exit(0);
+      await settle();
+
+      expect(stateOf(run, 'admin').status).toBe('starting');
+    });
+  });
+
+  it('should start nothing before the run it replaces has ended', async () => {
+    listenAll();
+    const ended = deferred<void>();
+    const run = new PreviewRun(
+      { folder: FOLDER, mode: 'dev', preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] }, previousEnded: ended.promise },
+      { processes, network, proxies, bundles, folderWatch, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, onStep, setup) => setup(onStep), onChange: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
+    );
+
+    run.open('admin');
+    await settle();
+    expect(processes.started).toHaveLength(0);
+
+    ended.resolve();
+    await settle();
+    expect(stateOf(run, 'admin').status).toBe('running');
+  });
+
+  it('should tell a dependency failure without the output of an earlier start', async () => {
+    listenAll();
+    const run = createRun({ preview: { setup: [], services: [DB, { ...API, directory: null }] } });
+    run.open('api');
+    await settle();
+    processOf('pnpm dev --port 5200').print('TypeError: crash');
+    processOf('pnpm dev --port 5200').exit(1);
+    processOf('docker compose up db').exit(1);
+    await settle();
+    network.listening.delete(5432);
+
+    run.retry('api');
+    await settle();
+    processOf('docker compose up db').exit(1);
+    await settle();
+
+    expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', code: 'preview.dependencyFailed', logs: [] });
+  });
+
+  describe('what ends after the preview stopped', () => {
+    const preview: ProjectPreview = { setup: [], services: [{ ...ADMIN, dependsOn: [] }] };
+
+    it('should start no process for a port found after it stopped', async () => {
+      const found = deferred<void>();
+      network.holdFind = found.promise;
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      found.resolve();
+      await settle();
+
+      expect(processes.started).toHaveLength(0);
+    });
+
+    it('should start no proxy for a service that listened after it stopped', async () => {
+      const listening = deferred<boolean>();
+      rs.spyOn(network, 'isListening').mockReturnValue(listening.promise);
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+
+      await run.stop();
+      listening.resolve(true);
+      await settle();
+
+      expect(proxies.started).toHaveLength(0);
+    });
+
+    it('should stop polling a service whose process ended while it waited', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+      const polls = rs.spyOn(network, 'isListening');
+
+      processOf('vite --port 5200').exit(1);
+      await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS * 3);
+
+      expect(polls).not.toHaveBeenCalled();
+      expect(stateOf(run, 'admin').status).toBe('failed');
+    });
+
+    it('should not serve a build whose page was checked after it stopped', async () => {
+      const checked = deferred<boolean>();
+      rs.spyOn(bundles, 'hasEntry').mockReturnValue(checked.promise);
+      const run = createRun({ mode: 'bundled', preview });
+      run.open('admin');
+      await settle();
+      processOf('pnpm build').exit(0);
+      await settle();
+
+      await run.stop();
+      checked.resolve(true);
+      await settle();
+
+      expect(run.bundleDirectory('admin')).toBeUndefined();
+    });
+
+    it('should not watch manifests read after it stopped', async () => {
+      const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
+      run.open('admin');
+      await settle();
+      const read = deferred<string>();
+      rs.spyOn(folderWatch, 'fingerprint').mockReturnValue(read.promise);
+      processOf('pnpm install').exit(0);
+      await settle();
+
+      await run.stop();
+      read.resolve('fp-initial');
+      await settle();
+
+      expect(folderWatch.watchers).toHaveLength(0);
+    });
+
+    it('should not run the setup again when it stopped while its services ended for a manifest change', async () => {
+      listenAll();
+      const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      const ended = deferred<void>();
+      rs.spyOn(processOf('vite --port 5200'), 'stop').mockReturnValue(ended.promise);
+
+      folderWatch.defaultFingerprint = 'fp-changed';
+      folderWatch.trigger(FOLDER);
+      await settle();
+      const stopping = run.stop();
+      ended.resolve();
+      await stopping;
+      await settle();
+
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'vite --port 5200']);
+    });
+  });
+
+  describe('withPorts', () => {
+    it('should replace its own port and the ports of the services it names, and leave the others', () => {
+      expect(withPorts('serve --port {port} --api {port:api} --db {port:db}', 5200, { api: 5300 })).toBe('serve --port 5200 --api 5300 --db {port:db}');
+      expect(withPorts('docker compose up', null, {})).toBe('docker compose up');
+    });
+  });
+});

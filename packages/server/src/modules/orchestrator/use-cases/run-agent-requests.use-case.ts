@@ -7,10 +7,9 @@ import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
-import type { ProjectSettings } from '../../projects/models/project-settings.model.js';
-import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
+import { IProjectPreviewPort } from '../../projects/ports/project-preview.port.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
-import { outputDirInputSchema, projectCommandInputSchema, workingDirInputSchema } from '../../projects/utils/project-command-input.util.js';
+import { projectPreviewSchema, webServices } from '../../projects/utils/project-preview.util.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { ResolvedResponse } from '../models/pending-request-results.model.js';
@@ -49,7 +48,7 @@ const READ_RESPONSE_NOTE = `Your last response read from the board or the skills
 const CREATE_RESPONSE_NOTE = `Your last response created artifacts, whose ids are in these results, so it was not taken as your final answer. Go on with your work with those ids, ${WHOLE_ANSWER}`;
 const REQUESTS_ONLY_NOTE = 'Your last response had only requests, so it was not taken as your final answer. Go on with your work, then write your whole final answer, opened the way your instructions say.';
 /** Requests whose results the agent has no need to read, so they are carried out with the final answer they go with. */
-const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write', 'project_set_commands'];
+const ANSWER_REQUESTS: readonly AgentRequest['kind'][] = ['update', 'comment', 'skill_write', 'project_set_preview'];
 
 /** The agent that creates an artifact says what it is, whatever sections its role writes afterwards. */
 const CREATOR_SECTION: ArtifactSection = 'overview';
@@ -75,7 +74,7 @@ export class RunAgentRequestsUseCase {
     @Inject(IAgentSkillsPort) private readonly skills: IAgentSkillsPort,
     private readonly requestParser: AgentRequestParserService,
     private readonly projects: CreateProjectFromTemplateUseCase,
-    @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
+    @Inject(IProjectPreviewPort) private readonly projectPreviews: IProjectPreviewPort,
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
     private readonly showPreview: ShowPreviewUseCase,
     private readonly undoDirectChange: UndoDirectChangeUseCase,
@@ -196,8 +195,8 @@ export class RunAgentRequestsUseCase {
         return this.writeSkill(request, requester);
       case 'project_create':
         return this.createProject(request, requester);
-      case 'project_set_commands':
-        return this.setProjectCommands(request, requester);
+      case 'project_set_preview':
+        return this.setProjectPreview(request, requester);
       case 'preview_show':
         return this.runPreviewShow(request, requester);
       case 'task_undo':
@@ -262,54 +261,22 @@ export class RunAgentRequestsUseCase {
       : { request: 'project_create', name, failed: true, body: result.error };
   }
 
-  private async setProjectCommands(request: Extract<AgentRequest, { kind: 'project_set_commands' }>, { role }: AgentRequester): Promise<Result> {
-    const fail = (body: string): Result => ({ request: 'project_set_commands', name: request.project, failed: true, body });
-    if (!this.agentRegistry.getProjectAccess(role).setCommands) {
-      return fail('You cannot set project commands.');
+  private async setProjectPreview(request: Extract<AgentRequest, { kind: 'project_set_preview' }>, { role }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_set_preview', name: request.project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setPreview) {
+      return fail('You cannot record project previews.');
     }
     if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
       return fail(`Unknown project "${request.project}".`);
     }
-    const change: { -readonly [K in keyof ProjectSettings]?: ProjectSettings[K] } = {};
-    const fields = [
-      ['setup_command', 'setupCommand', request.setupCommand, projectCommandInputSchema],
-      ['dev_command', 'devCommand', request.devCommand, projectCommandInputSchema],
-      ['build_command', 'buildCommand', request.buildCommand, projectCommandInputSchema],
-      ['output_dir', 'outputDir', request.outputDir, outputDirInputSchema],
-    ] as const;
-    for (const [label, key, raw, schema] of fields) {
-      if (raw === undefined) {
-        continue;
-      }
-      if (raw === null) {
-        change[key] = null;
-        continue;
-      }
-      const parsed = schema.safeParse(raw);
-      if (!parsed.success) {
-        return fail(`Invalid ${label}: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
-      }
-      change[key] = parsed.data;
+    const parsed = projectPreviewSchema.safeParse(request.preview);
+    if (!parsed.success) {
+      return fail(`Invalid preview:\n${parsed.error.issues.map(issue => `- ${issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}${issue.message}`).join('\n')}`);
     }
-    if (typeof change.devCommand === 'string' && !change.devCommand.includes('{port}')) {
-      return fail('Invalid dev_command: include {port} where the dev server takes its port (listening on 127.0.0.1).');
-    }
-    if (request.workingDir !== undefined) {
-      if (request.workingDir === null || request.workingDir === '.') {
-        change.workingDir = null;
-      } else {
-        const parsed = workingDirInputSchema.safeParse(request.workingDir);
-        if (!parsed.success) {
-          return fail(`Invalid working_dir: ${parsed.error.issues[0]?.message ?? 'invalid value'}`);
-        }
-        change.workingDir = parsed.data;
-      }
-    }
-    if (Object.keys(change).length === 0) {
-      return fail('Provide at least one command or folder to record.');
-    }
-    await this.projectSettings.save(request.project, change);
-    return { request: 'project_set_commands', name: request.project, body: `Recorded commands for project "${request.project}".` };
+    await this.projectPreviews.save(request.project, parsed.data);
+    const previews = webServices(parsed.data).map(service => service.name);
+    const opens = previews.length > 0 ? `The user can open ${previews.map(name => `"${name}"`).join(', ')}.` : 'No service shows a page, so the user has no preview to open.';
+    return { request: 'project_set_preview', name: request.project, body: `Recorded the preview of project "${request.project}". ${opens} Its running previews stopped and start again with it when opened.` };
   }
 
   private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId }: AgentRequester): Promise<Result> {
@@ -317,14 +284,14 @@ export class RunAgentRequestsUseCase {
     if (!this.agentRegistry.getProjectAccess(role).showPreview) {
       return { request: 'preview_show', name: targetName, failed: true, body: 'You cannot show previews.' };
     }
-    const outcome = await this.showPreview.execute({ conversationId, project: request.project, taskId: request.task });
+    const outcome = await this.showPreview.execute({ conversationId, project: request.project, taskId: request.task, service: request.service });
     if (outcome.ok) {
       return {
         request: 'preview_show',
         name: targetName,
         body: outcome.starting
-          ? `The preview of ${outcome.targetLabel} is still starting; it is shown to the user and will appear when ready.`
-          : `The preview of ${outcome.targetLabel} is running and shown to the user.`,
+          ? `The preview "${outcome.service}" of ${outcome.targetLabel} is still starting; it is shown to the user and will appear when ready.`
+          : `The preview "${outcome.service}" of ${outcome.targetLabel} is running and shown to the user.`,
       };
     }
     const tail = outcome.logs && outcome.logs.length > 0 ? `\n${outcome.logs.slice(-10).join('\n')}` : '';

@@ -52,7 +52,7 @@ describe('it-support.prompt', () => {
       const prompt = buildItSupportSystemPrompt('tools');
       const note = buildItSupportReentryNote('tools');
 
-      expect(prompt).toContain('`project_set_commands`');
+      expect(prompt).toContain('`project_set_preview`');
       expect(note).toContain('the tools of the `arc` MCP server');
       expect(note).toContain('read them again with `skill_read` and the `role-guide` skill');
       expect(note).toContain('change nothing on the machine until the user approves your plan');

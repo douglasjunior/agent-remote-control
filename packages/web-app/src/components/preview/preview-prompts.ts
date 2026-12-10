@@ -1,21 +1,21 @@
-import type { PreviewPhase } from '@agent-remote-control/protocol/preview';
-
+/** Where a preview failed: a setup step, or a service while it started or built. */
+export type PreviewFailureStep = 'setup' | 'start' | 'build';
 
 /**
- * The message the preview panel puts in the composer to ask the CEO to record the commands that run a project: the
- * dev preview needs the dev command and the bundled preview the build command and its output folder, so it asks for
- * all of them and a project set up once previews in both panels.
+ * The message the preview panel puts in the composer to ask the CEO to record how a project runs its previews: every
+ * app, backend and backing service, with the builds the bundled preview needs, so a project set up once previews in
+ * both panels.
  */
 export function setUpPreviewPrompt(project: string): string {
-  return `Set up the preview of the project "${project}": find its setup, dev, build and output commands and record them.`;
+  return `Set up the preview of the project "${project}": find every app, backend and service it runs and record its setup steps and services, with their builds.`;
 }
 
 const PROMPT_LOG_LINES = 150;
 
-const STEP_NAMES: Readonly<Record<PreviewPhase, string>> = {
-  setup: 'installing its dependencies',
-  start: 'starting its dev server',
-  build: 'building it',
+const STEP_NAMES: Readonly<Record<PreviewFailureStep, (name: string) => string>> = {
+  setup: name => `running the setup step "${name}"`,
+  start: name => `starting the service "${name}"`,
+  build: name => `building the service "${name}"`,
 };
 
 /** A fence longer than any run of backticks in `text`, so the text cannot close it. */
@@ -26,12 +26,15 @@ function fenceFor(text: string): string {
 
 /**
  * The message the preview panel puts in the composer to ask the CEO to fix a preview that failed: the project (and the
- * task folder), the step, the error, and the end of the log, which keeps at most `PROMPT_LOG_LINES` lines.
+ * task folder), the step or service and what it was doing, the error, and the end of the log, which keeps at most
+ * `PROMPT_LOG_LINES` lines.
  */
-export function fixPreviewPrompt({ project, taskId, step, error, logs, logsCut }: {
+export function fixPreviewPrompt({ project, taskId, step, name, error, logs, logsCut }: {
   readonly project: string;
   readonly taskId?: string;
-  readonly step: PreviewPhase;
+  readonly step: PreviewFailureStep;
+  /** The setup step or the service that failed. */
+  readonly name: string;
   readonly error: string;
   readonly logs: readonly string[];
   readonly logsCut: boolean;
@@ -41,7 +44,7 @@ export function fixPreviewPrompt({ project, taskId, step, error, logs, logsCut }
     ? `The end of the log (the last ${shown.length} lines; earlier output was cut)`
     : logsCut ? 'The end of the log (earlier output was cut)' : 'The log';
   const where = taskId === undefined ? `the project "${project}"` : `the folder of task ${taskId} of the project "${project}"`;
-  const lines = [`The preview of ${where} failed while ${STEP_NAMES[step]}.`];
+  const lines = [`The preview of ${where} failed while ${STEP_NAMES[step](name)}.`];
   lines.push('', `Error: ${error}`);
   if (shown.length > 0) {
     const text = shown.join('\n');

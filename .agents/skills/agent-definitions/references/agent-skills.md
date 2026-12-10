@@ -20,6 +20,7 @@ prompts and other skills take the names too), listed in `BUILT_IN_SKILLS` (`cons
 | CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, IT_SUPPORT | `asking-the-user` |
 | DEVELOPER, GIT_OPS | `git-remote` |
 | GIT_OPS | `repository-setup` |
+| CEO, GIT_OPS, DEVELOPER, IT_SUPPORT | `project-preview` |
 | CODE_REVIEWER | `review-publishing` |
 | DEVELOPER, CODE_REVIEWER, QA | `running-checks` |
 | QA | `running-the-app`, `web-ui-testing`, `api-testing`, `mobile-testing` |
@@ -58,6 +59,15 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 - `review-publishing` (CODE_REVIEWER): the provider tooling, reading the pull request and its checks, publishing each
   finding inline on the new line or in the main discussion, submitting the verdict, and resolving the threads of fixed
   findings on a later review.
+
+### `project-preview`
+
+How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`): reading the README,
+manifests, workspace file and compose files to find every app with a page (each front of a monorepo), its backends and
+its backing services; the setup steps (at most `MAX_SETUP_STEPS`, one root install for a workspace); the services (at
+most `MAX_PREVIEW_SERVICES`) with `{port}`, `{port:<name>}` and `ARC_PORT_<NAME>`, `web`, `depends_on`, `ready_port`
+for a compose service and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
+grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface).
 
 ### `running-checks`
 

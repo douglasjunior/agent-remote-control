@@ -1,4 +1,5 @@
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
+import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 import { buildReentryNote } from './reentry-note.prompt.js';
@@ -13,8 +14,8 @@ export function buildItSupportReentryNote(agentInterface: AgentInterface): strin
 }
 
 const RECORD_COMMANDS: Readonly<Record<AgentInterface, string>> = {
-  tags: 'When you install or change a project\'s runtime, setup or start commands, record them with `<project_set_commands project="..." setup_command="..." dev_command="... {port}" build_command="..." output_dir="..."/>`.',
-  tools: 'When you install or change a project\'s runtime, setup or start commands, record them with `project_set_commands` (with `{port}` on `127.0.0.1` for the dev server).',
+  tags: `When you install or change a project's runtime, setup or start commands, record its preview again with \`<project_set_preview project="...">...</project_set_preview>\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
+  tools: `When you install or change a project's runtime, setup or start commands, record its preview again with \`project_set_preview\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
 };
 
 export function buildItSupportSystemPrompt(agentInterface: AgentInterface): string {

@@ -22,6 +22,7 @@ export function ticketAnswer(
     requestId: request.requestId,
     project: request.project,
     ...(request.task !== undefined && { task: request.task }),
+    service: request.service,
     port,
     ticket,
   };

@@ -1,7 +1,7 @@
 import type { ProjectTemplate } from '../constants/project-templates.constant.js';
-import { EMPTY_PROJECT_SETTINGS, type ProjectSettings } from '../models/project-settings.model.js';
+import type { ProjectPreview } from '../models/project-preview.model.js';
+import type { IProjectPreviewPort } from '../ports/project-preview.port.js';
 import type { IProjectRepositoryPort } from '../ports/project-repository.port.js';
-import type { IProjectSettingsPort } from '../ports/project-settings.port.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 import type { IProjectTemplatesPort } from '../ports/project-templates.port.js';
 import type { IProjectsChangeNotifierPort, ProjectsChangeListener } from '../ports/projects-change-notifier.port.js';
@@ -46,22 +46,35 @@ export class StubProjectSetupPort implements IProjectSetupPort {
   }
 }
 
-export class StubProjectSettingsPort implements IProjectSettingsPort {
-  readonly byProject = new Map<string, ProjectSettings>();
+export class StubProjectPreviewPort implements IProjectPreviewPort {
+  readonly byProject = new Map<string, ProjectPreview>();
+  readonly portsByProject = new Map<string, Map<string, number>>();
   private readonly listeners = new Set<(project: string) => void>();
 
-  async get(project: string): Promise<ProjectSettings> {
-    return this.byProject.get(project) ?? EMPTY_PROJECT_SETTINGS;
+  async get(project: string): Promise<ProjectPreview | null> {
+    return this.byProject.get(project) ?? null;
   }
 
-  async save(project: string, change: Partial<ProjectSettings>): Promise<void> {
-    this.byProject.set(project, { ...await this.get(project), ...change });
-    if (Object.keys(change).some(field => field !== 'previewPort')) {
-      this.listeners.forEach(listener => listener(project));
+  async save(project: string, preview: ProjectPreview): Promise<void> {
+    this.byProject.set(project, preview);
+    const names = preview.services.map(service => service.name);
+    for (const service of this.portsByProject.get(project)?.keys() ?? []) {
+      if (!names.includes(service)) {
+        this.portsByProject.get(project)!.delete(service);
+      }
     }
+    this.listeners.forEach(listener => listener(project));
   }
 
-  onCommandsChange(listener: (project: string) => void): () => void {
+  async ports(project: string): Promise<ReadonlyMap<string, number>> {
+    return new Map(this.portsByProject.get(project));
+  }
+
+  async savePort(project: string, service: string, port: number): Promise<void> {
+    this.portsByProject.set(project, new Map(this.portsByProject.get(project)).set(service, port));
+  }
+
+  onChange(listener: (project: string) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }

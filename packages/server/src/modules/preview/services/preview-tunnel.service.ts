@@ -4,7 +4,7 @@ import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewTransportPort } from '../ports/preview-transport.port.js';
 import { IPreviewUpstreamPort } from '../ports/preview-upstream.port.js';
 
-import { PreviewSessionsService } from './preview-sessions.service.js';
+import { PreviewRunsService } from './preview-runs.service.js';
 import { PreviewTargetService } from './preview-target.service.js';
 import { PreviewTunnelSession } from './preview-tunnel-session.js';
 
@@ -19,12 +19,12 @@ export class PreviewTunnelService implements OnModuleInit, OnModuleDestroy {
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IPreviewUpstreamPort) private readonly upstream: IPreviewUpstreamPort,
     private readonly targets: PreviewTargetService,
-    private readonly sessions: PreviewSessionsService,
+    private readonly runs: PreviewRunsService,
   ) {}
 
   onModuleInit(): void {
     this.unsubscribe = this.transport.onConnection((connection) => {
-      new PreviewTunnelSession(connection, { targets: this.targets, sessions: this.sessions, bundles: this.bundles, upstream: this.upstream });
+      new PreviewTunnelSession(connection, { targets: this.targets, runs: this.runs, bundles: this.bundles, upstream: this.upstream });
     });
   }
 

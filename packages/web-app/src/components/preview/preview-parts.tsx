@@ -1,4 +1,6 @@
-import type { PreviewMode, PreviewPhase, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { MessageParams } from '@agent-remote-control/protocol/message-text';
+import type { PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { TFunction } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +10,8 @@ import { useCopyText } from '../../lib/use-copy-text.js';
 import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select.js';
 
-import { fixPreviewPrompt, setUpPreviewPrompt } from './preview-prompts.js';
-import type { PreviewView } from './use-preview.js';
+import { fixPreviewPrompt, type PreviewFailureStep, setUpPreviewPrompt } from './preview-prompts.js';
+import { type PreviewView, serviceStateOf } from './use-preview.js';
 import type { TargetChoice } from './use-target-choices.js';
 
 
@@ -80,49 +82,104 @@ export function TargetSelect({ choices, choice, onChange }: {
   );
 }
 
+/** A select of the previews (the web services) of the project, shown when it has more than one. */
+export function ServiceSelect({ previews, service, onChange }: {
+  readonly previews: readonly string[];
+  readonly service: string | null;
+  readonly onChange: (service: string) => void;
+}) {
+  const { t } = useTranslation('preview');
+  if (previews.length < 2) {
+    return null;
+  }
+  return (
+    <Select value={service ?? ''} onValueChange={next => next !== null && onChange(next)} items={previews.map(name => ({ value: name, label: name }))}>
+      <SelectTrigger aria-label={t('serviceSelect.label')} size="sm" className="max-w-40 min-w-0">
+        <SelectValue placeholder={t('serviceSelect.placeholder')} />
+      </SelectTrigger>
+      <SelectContent>
+        {previews.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Where each service of the preview is, while some are not running yet. */
+function ServiceList({ services }: { readonly services: readonly PreviewServiceState[] }) {
+  const { t } = useTranslation('preview');
+  const label = (service: PreviewServiceState): string => {
+    switch (service.status) {
+      case 'waiting':
+        return t('services.waiting');
+      case 'starting':
+        return service.phase === 'build' ? t('services.building') : t('services.starting');
+      case 'running':
+        return t('services.running');
+      case 'failed':
+        return t('services.failed');
+    }
+  };
+  if (services.length < 2) {
+    return null;
+  }
+  return (
+    <ul aria-label={t('services.label')} className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {services.map(service => (
+        <li key={service.name} className="flex items-center gap-2">
+          <span className="font-mono text-foreground">{service.name}</span>
+          <span>{label(service)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type Failure = {
+  readonly step: PreviewFailureStep;
+  /** The setup step or the service that failed. */
+  readonly name: string;
+  readonly error: string;
+  readonly code?: string;
+  readonly params?: MessageParams;
+  readonly logs: readonly string[];
+  readonly logsCut: boolean;
+};
+
 /**
- * Why a preview failed, in plain words, with the whole output of the step that failed to read or copy, a way to try
- * again, and a button that hands the composer a message asking the CEO to fix it.
+ * Why a setup step or a service failed, in plain words, with its whole output to read or copy, and a button that hands
+ * the composer a message asking the CEO to fix it.
  */
-function FailureAlert({ view, project, task, onRetry, onDraft }: {
-  readonly view: Extract<PreviewView, { status: 'failed' }>;
+function FailureAlert({ failure, project, task, onDraft }: {
+  readonly failure: Failure;
   readonly project: string;
   readonly task?: PreviewTask;
-  readonly onRetry: () => void;
   readonly onDraft: (draft: string) => void;
 }) {
   const { t } = useTranslation('preview');
-  const step = view.phase;
-  const texts: Record<PreviewPhase, { readonly failed: string; readonly log: string }> = {
-    setup: { failed: t('failure.setupFailed'), log: t('failure.setupLog') },
-    start: { failed: t('failure.startFailed'), log: t('failure.startLog') },
-    build: { failed: t('failure.buildFailed'), log: t('failure.buildLog') },
+  const { step, name, error, logs, logsCut } = failure;
+  const failed: Record<PreviewFailureStep, string> = {
+    setup: t('failure.setupFailed', { name }),
+    start: t('failure.serviceFailed', { name }),
+    build: t('failure.buildFailed', { name }),
   };
-  const stepTexts = texts[step];
-  const logs = view.logs;
   const log = logs.join('\n');
-  const error = view.error;
-  const fix = () => onDraft(fixPreviewPrompt({ project, taskId: task?.taskId, step, error, logs, logsCut: view.logsCut }));
+  const fix = () => onDraft(fixPreviewPrompt({ project, taskId: task?.taskId, step, name, error, logs, logsCut }));
 
   return (
     <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
       <div className="flex flex-col gap-1">
-        <p className="font-medium text-destructive">{t('failure.title')}</p>
-        <p>{stepTexts.failed}</p>
-        <p className="text-xs text-muted-foreground">{serverText(error, view)}</p>
+        <p className="font-medium text-destructive">{failed[step]}</p>
+        <p className="text-xs text-muted-foreground">{serverText(error, failure)}</p>
       </div>
       {logs.length > 0 && (
         <details className="flex flex-col gap-2">
           <summary className="cursor-pointer text-xs text-muted-foreground">{t('failure.showLog')}</summary>
-          {view.logsCut && <p className="mt-2 text-xs text-muted-foreground">{t('failure.logCut')}</p>}
-          <pre aria-label={stepTexts.log} className="mt-2 max-h-72 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">{log}</pre>
+          {logsCut && <p className="mt-2 text-xs text-muted-foreground">{t('failure.logCut')}</p>}
+          <pre aria-label={t('failure.logOf', { name })} className="mt-2 max-h-72 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">{log}</pre>
           <CopyLogButton log={log} />
         </details>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onRetry}>{t('actions.retry', { ns: 'common' })}</Button>
-        <Button variant="outline" onClick={fix}>{t('failure.requestFix')}</Button>
-      </div>
+      <Button variant="outline" className="self-start" onClick={fix}>{t('failure.requestFix')}</Button>
     </div>
   );
 }
@@ -160,33 +217,44 @@ export function RefusalAlert({ reason, onRetry }: { readonly reason: string; rea
 }
 
 /**
- * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. A running preview
- * is the `children`, which each panel draws its own way. The server keeps a set-up preview open, so there is no start
- * button: the only action on a preview is to try again after a failure or a refusal.
+ * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. The running
+ * `service` is the `children`, which each panel draws its own way, under the services it needs that failed while it
+ * runs. The server keeps a set-up preview open, so there is no start button: the only action on a preview is to try
+ * again after a failure or a refusal. A failure shows the setup step, or the failed services among the ones the shown
+ * service needs (the shown one first), above one retry, which starts them again.
  */
-export function PreviewBody({ view, refusal, project, task, mode, onRetry, onDraft, children }: {
+export function PreviewBody({ view, service, refusal, project, task, onRetry, onDraft, children }: {
   readonly view: PreviewView | null;
+  readonly service: string | null;
   readonly refusal: string | null;
   readonly project: string;
   readonly task?: PreviewTask;
-  readonly mode: PreviewMode;
   readonly onRetry: () => void;
   readonly onDraft: (draft: string) => void;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation('preview');
-  if (view?.status === 'running') {
-    return children;
+  const shown = serviceStateOf(view, service);
+  const failures = failuresOf(view, service);
+  const failureAlerts = (
+    <>
+      {failures.map(failure => <FailureAlert key={`${failure.step}:${failure.name}`} failure={failure} project={project} task={task} onDraft={onDraft} />)}
+      <Button className="self-start" onClick={onRetry}>{t('actions.retry', { ns: 'common' })}</Button>
+    </>
+  );
+  if (shown?.status === 'running') {
+    return failures.length === 0
+      ? children
+      : (
+        <>
+          <div className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto border-b p-4">
+            <p className="text-sm text-muted-foreground">{t('body.runningWithout')}</p>
+            {failureAlerts}
+          </div>
+          {children}
+        </>
+      );
   }
-  const startingText = (current: PreviewView): string => {
-    if (current.status !== 'starting') {
-      return t('body.startingPreview');
-    }
-    if (current.phase === 'setup') {
-      return t('body.installingDependencies');
-    }
-    return mode === 'bundled' ? t('body.buildingProject') : t('body.startingDevServer');
-  };
   let content: ReactNode = null;
   if (view === null) {
     content = refusal === null ? <Loading text={t('body.checking')} /> : null;
@@ -197,10 +265,15 @@ export function PreviewBody({ view, refusal, project, task, mode, onRetry, onDra
         <Button variant="outline" onClick={() => onDraft(setUpPreviewPrompt(project))}>{t('body.askSetUp')}</Button>
       </>
     );
-  } else if (view.status === 'failed') {
-    content = <FailureAlert view={view} project={project} task={task} onRetry={onRetry} onDraft={onDraft} />;
+  } else if (failures.length > 0) {
+    content = failureAlerts;
   } else {
-    content = <Loading text={startingText(view)} />;
+    content = (
+      <>
+        <Loading text={startingText(t, view, shown)} />
+        {view.state.status !== 'stopped' && <ServiceList services={view.state.services} />}
+      </>
+    );
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -208,4 +281,48 @@ export function PreviewBody({ view, refusal, project, task, mode, onRetry, onDra
       {content}
     </div>
   );
+}
+
+function startingText(t: TFunction<'preview'>, view: PreviewView, shown: PreviewServiceState | undefined): string {
+  if (view.state.status === 'starting') {
+    return t('body.runningStep', { step: view.state.step });
+  }
+  if (shown?.status === 'waiting') {
+    return t('body.waitingFor', { name: shown.name });
+  }
+  if (shown?.status === 'starting') {
+    return shown.phase === 'build' ? t('body.building', { name: shown.name }) : t('body.starting', { name: shown.name });
+  }
+  return t('body.startingPreview');
+}
+
+/** `service` and every service it depends on, directly or through another, among the ones the preview runs. */
+function neededBy(services: readonly PreviewServiceState[], service: string | null): ReadonlySet<string> {
+  const needed = new Set<string>();
+  const pending = service === null ? [] : [service];
+  while (pending.length > 0) {
+    const name = pending.pop()!;
+    const state = services.find(candidate => candidate.name === name);
+    if (state !== undefined && !needed.has(name)) {
+      needed.add(name);
+      pending.push(...state.dependsOn);
+    }
+  }
+  return needed;
+}
+
+/** The failed setup step, or the failed services `service` needs with `service` first. */
+function failuresOf(view: PreviewView | null, service: string | null): readonly Failure[] {
+  if (view === null || view.state.status === 'stopped') {
+    return [];
+  }
+  if (view.state.status === 'failed') {
+    const { step, error, code, params, logs, logsCut } = view.state;
+    return [{ step: 'setup', name: step, error, ...(code !== undefined && { code }), ...(params !== undefined && { params }), logs, logsCut }];
+  }
+  const needed = neededBy(view.state.services, service);
+  const failed = view.state.services.filter((candidate): candidate is Extract<PreviewServiceState, { status: 'failed' }> => candidate.status === 'failed' && needed.has(candidate.name));
+  return [...failed]
+    .sort((left, right) => Number(right.name === service) - Number(left.name === service))
+    .map(({ phase, name, error, code, params, logs, logsCut }) => ({ step: phase, name, error, ...(code !== undefined && { code }), ...(params !== undefined && { params }), logs, logsCut }));
 }

@@ -7,6 +7,7 @@ import type {
   PullRequestInput,
   SectionChange,
 } from '../../artifacts/models/artifact.model.js';
+import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 
 import type { AgentInterface } from './agent-interface.model.js';
 
@@ -66,19 +67,13 @@ export type AgentRequest =
     readonly content: string;
   }
   | { readonly kind: 'project_create'; readonly name: string; readonly template: ProjectTemplateId }
-  | {
-    readonly kind: 'project_set_commands';
-    readonly project: string;
-    readonly setupCommand?: string | null;
-    readonly devCommand?: string | null;
-    readonly buildCommand?: string | null;
-    readonly outputDir?: string | null;
-    readonly workingDir?: string | null;
-  }
+  /** The preview as written, checked against `projectPreviewSchema` when it runs. */
+  | { readonly kind: 'project_set_preview'; readonly project: string; readonly preview: ProjectPreview }
   | {
     readonly kind: 'preview_show';
     readonly project?: string;
     readonly task?: string;
+    readonly service?: string;
   }
   | {
     readonly kind: 'task_undo';

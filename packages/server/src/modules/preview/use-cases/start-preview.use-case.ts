@@ -1,21 +1,21 @@
 import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { failureOf } from '@agent-remote-control/protocol/server-message';
-import { Injectable } from '@nestjs/common';
-import { join } from 'node:path';
+import { Injectable, Logger } from '@nestjs/common';
 
 import type { PreviewOutcome } from '../models/preview-view.model.js';
-import { PreviewSessionsService } from '../services/preview-sessions.service.js';
+import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
+import { previewChoices } from '../utils/preview-choices.util.js';
 
-
-export const DEFAULT_OUTPUT_DIR = 'dist';
 
 export type StartPreviewInput = {
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode?: PreviewMode;
-  /** Builds a running bundled preview again. */
-  readonly rebuild?: boolean;
+  /** The web service to open; the project's first one when left out. */
+  readonly service?: string;
+  /** `open` starts what is missing; `retry` also starts again what failed; `rebuild` builds a bundled service again. */
+  readonly action: 'open' | 'retry' | 'rebuild';
 };
 
 export const PREVIEW_CLOSING_ERROR = failureOf('preview.closing');
@@ -25,19 +25,21 @@ export const PREVIEW_RELEASING_ERROR = failureOf('preview.releasing');
 export const PREVIEW_NOT_CONFIGURED_ERROR = failureOf('preview.notConfigured');
 
 /**
- * Starts the preview of a project folder or of a task folder with the commands the project has recorded: a template's,
- * or the ones an agent recorded. A package manager is never guessed. A preview that fails is started again by calling
- * it again.
+ * Opens a preview of a project folder or of a task folder with the preview the project has recorded: a template's, or
+ * one an agent recorded. A package manager is never guessed. The project folder's dev preview keeps the port each
+ * service was given, so its pages keep their address across restarts; a task folder takes free ports.
  */
 @Injectable()
 export class StartPreviewUseCase {
+  private readonly logger = new Logger(StartPreviewUseCase.name);
+
   constructor(
     private readonly targets: PreviewTargetService,
-    private readonly sessions: PreviewSessionsService,
+    private readonly runs: PreviewRunsService,
   ) {}
 
   async execute(input: StartPreviewInput): Promise<PreviewOutcome> {
-    if (this.sessions.isClosing) {
+    if (this.runs.isClosing) {
       return { ok: false, ...PREVIEW_CLOSING_ERROR };
     }
     const resolved = await this.targets.resolve(input.project, input.task);
@@ -45,32 +47,34 @@ export class StartPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
-    if (this.sessions.isReleasing(target.folder)) {
+    if (this.runs.isReleasing(target.folder)) {
       return { ok: false, ...PREVIEW_RELEASING_ERROR };
     }
     const mode = input.mode ?? 'dev';
-    const { setupCommand, buildCommand, outputDir, workingDir } = target;
-    const command = mode === 'dev' ? target.devCommand : buildCommand;
-    if (command === null) {
+    const previews = previewChoices(target.preview, mode);
+    if (target.preview === null || previews.length === 0) {
       return { ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR };
     }
-    const runFolder = workingDir ? join(target.folder, workingDir) : target.folder;
-    const isProjectDev = mode === 'dev' && target.task === undefined;
-    const state = await this.sessions.start({
+    const service = input.service ?? previews[0];
+    if (!previews.includes(service)) {
+      return { ok: false, ...failureOf('preview.unknownService', { project: target.project, service }) };
+    }
+    const keepsPorts = mode === 'dev' && target.task === undefined;
+    const state = this.runs.start({
       folder: target.folder,
-      runFolder,
       project: target.project,
       task: target.task,
-      setupCommand,
-      command,
       mode,
-      ...(isProjectDev && {
-        preferredPort: target.previewPort,
-        ...(target.previewPort === null && { onPortAllocated: port => this.targets.savePreviewPort(target.project, port) }),
+      preview: target.preview,
+      service,
+      action: input.action,
+      ...(keepsPorts && {
+        preferredPorts: await this.targets.ports(target.project),
+        onPortAllocated: (name, port) => void this.targets.savePort(target.project, name, port).catch((error: unknown) => {
+          this.logger.warn(`preview_port_save_failed: ${error instanceof Error ? error.message : String(error)}`);
+        }),
       }),
-      outputDir: outputDir ?? DEFAULT_OUTPUT_DIR,
-      rebuild: input.rebuild,
     });
-    return { ok: true, view: { ...state, configured: true } };
+    return { ok: true, view: { ...state, configured: true, previews } };
   }
 }

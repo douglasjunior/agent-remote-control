@@ -1,15 +1,24 @@
-import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
 import { serverText } from '../../i18n/server-message.js';
 
+import { forgetPreviewService, readPreviewService, rememberPreviewService } from './preview-service-memory.js';
+
 
 type PreviewStateEvent = Extract<ServerEvent, { type: 'preview.state' }>;
 
-/** What the server last said about a preview. */
-export type PreviewView = PreviewStateEvent extends infer State ? State extends unknown ? Omit<State, 'type' | 'project' | 'task' | 'mode'> : never : never;
+/** What the server last said about a preview: whether it is configured, the previews it offers and what it is doing. */
+export type PreviewView = Omit<PreviewStateEvent, 'type' | 'project' | 'task' | 'mode'>;
+
+/** Where `service` of the preview is, while the preview runs it. */
+export function serviceStateOf(view: PreviewView | null, service: string | null): PreviewServiceState | undefined {
+  return view === null || service === null || view.state.status === 'stopped'
+    ? undefined
+    : view.state.services.find(candidate => candidate.name === service);
+}
 
 /** What a preview shows: a project folder, or the folder of one task of a conversation. */
 export type PreviewTarget = { readonly project: string; readonly task?: PreviewTask };
@@ -39,13 +48,24 @@ function sameTarget(event: { project: string; task?: PreviewTask }, target: Prev
 }
 
 /**
- * The preview of `target` in `mode` while `active`: it opens it, which makes the server start it when it is not
- * running, asks again every `PREVIEW_POLL_MS` to keep it from stopping as idle, and opens it again on a reconnection or
- * when the server stopped it as idle or says the commands of its project changed. A preview stopped with the server
- * comes back with the reconnection, and one stopped with its task folder is not opened again. It keeps the latest `preview.state` of every preview and offers `retry` after a
- * failure and `rebuild`. `refusal` holds why the server would not answer, until the next state arrives.
+ * The preview (a web service) the person chose, or the server focused last, for the project in this conversation (kept
+ * across reloads), while the project still offers it or before the server said what it offers.
  */
-export function usePreview(target: PreviewTarget | null, mode: PreviewMode, active: boolean) {
+function requestedService(wanted: string | undefined, view: PreviewView | null): string | undefined {
+  return wanted !== undefined && (view === null || view.previews.includes(wanted)) ? wanted : undefined;
+}
+
+/**
+ * A preview of `target` in `mode` while `active`, of the conversation `conversationId`: `service` is the web service
+ * shown, the one requested (`selectService` changes it, and so does a `preview.focus` that names one) or else the
+ * project's first, which the server opens when the commands name none. It opens it, which makes the server start it and the services it needs when they are not running, asks again every
+ * `PREVIEW_POLL_MS` to keep it from stopping as idle, and opens it again on a reconnection, when the server stopped it
+ * as idle or as changed, or when an agent recorded the project's preview again. A preview stopped with the server comes back with the
+ * reconnection, and one stopped with its task folder is not opened again. It keeps the latest `preview.state` of every
+ * preview and offers `retry` after a failure and `rebuild`. `refusal` holds why the server would not answer, until the
+ * next state arrives.
+ */
+export function usePreview(conversationId: string, target: PreviewTarget | null, mode: PreviewMode, active: boolean) {
   const { connection, status } = useConnection();
   const [views, setViews] = useState<Readonly<Record<string, PreviewView>>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -53,29 +73,57 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
   const current = useStablePreviewTarget(target);
   const currentKey = current === null ? null : previewKey(current, mode);
   const view = currentKey === null ? null : views[currentKey] ?? null;
+  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
+  /** A preview the server refused as one the project does not offer, by target and mode: it is not asked for again there. */
+  const [refused, setRefused] = useState<Readonly<Record<string, string>>>({});
+  const wanted = current === null ? undefined : chosen[current.project] ?? readPreviewService(conversationId, current.project);
+  const requested = currentKey !== null && wanted === refused[currentKey] ? undefined : requestedService(wanted, view);
+  const service = requested ?? view?.previews[0] ?? null;
   const watching = active && current !== null && status === 'open';
   const open = useCallback(() => {
     if (current !== null) {
-      connection.send({ type: 'preview.open', ...current, mode });
+      connection.send({ type: 'preview.open', ...current, mode, ...(requested !== undefined && { service: requested }) });
     }
-  }, [connection, current, mode]);
+  }, [connection, current, mode, requested]);
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'preview.state') {
       const { type: _type, project: name, task, mode: stateMode, ...state } = event;
-      setViews(known => ({ ...known, [previewKey({ project: name, task }, stateMode)]: state }));
+      const stateKey = previewKey({ project: name, task }, stateMode);
+      setViews(known => ({ ...known, [stateKey]: state }));
+      // The server offers a refused preview again: it may be asked for again.
+      setRefused((known) => {
+        const refusedHere = known[stateKey];
+        if (refusedHere === undefined || !state.previews.includes(refusedHere)) {
+          return known;
+        }
+        const { [stateKey]: _offered, ...others } = known;
+        return others;
+      });
       setRefusal(null);
-      if (watching && event.status === 'stopped' && event.reason === 'idle' && event.configured && current !== null && sameTarget(event, current) && event.mode === mode) {
+      if (watching && event.state.status === 'stopped' && (event.state.reason === 'idle' || event.state.reason === 'changed') && event.configured && current !== null && sameTarget(event, current) && event.mode === mode) {
         open();
       }
-    } else if (event.type === 'preview.commands' && watching && current !== null && event.project === current.project) {
+    } else if (event.type === 'preview.changed' && watching && current !== null && event.project === current.project) {
       open();
+    } else if (event.type === 'preview.focus' && event.conversationId === conversationId && event.service !== undefined) {
+      const { service: focused } = event;
+      setChosen(known => ({ ...known, [event.target.project]: focused }));
     } else if (event.type === 'preview.reload' && current !== null && sameTarget(event, current)) {
       setReloadCount(count => count + 1);
     } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
       setRefusal(serverText(event.reason, event));
+      if (event.code === 'preview.unknownService' && event.service !== undefined && event.service === requested) {
+        const { service: unknown } = event;
+        setRefused(known => ({ ...known, [previewKey(current, mode)]: unknown }));
+        // A dev preview is every web service, so one unknown in dev is gone; bundled offers only the ones with a build.
+        if (mode === 'dev') {
+          forgetPreviewService(conversationId, current.project);
+          setChosen(({ [current.project]: _forgotten, ...known }) => known);
+        }
+      }
     }
-  }), [connection, current, mode, watching, open]);
+  }), [connection, conversationId, current, mode, requested, watching, open]);
 
   useEffect(() => {
     if (!watching) {
@@ -89,18 +137,26 @@ export function usePreview(target: PreviewTarget | null, mode: PreviewMode, acti
   const retry = useCallback(() => {
     if (current !== null) {
       setRefusal(null);
-      connection.send({ type: 'preview.retry', ...current, mode });
+      connection.send({ type: 'preview.retry', ...current, mode, ...(requested !== undefined && { service: requested }) });
     }
-  }, [connection, current, mode]);
+  }, [connection, current, mode, requested]);
 
   const rebuild = useCallback(() => {
-    if (current !== null) {
+    if (current !== null && service !== null) {
       setRefusal(null);
-      connection.send({ type: 'preview.rebuild', ...current });
+      connection.send({ type: 'preview.rebuild', ...current, service });
     }
-  }, [connection, current]);
+  }, [connection, current, service]);
 
-  return { view, refusal, reloadCount, retry, rebuild };
+  const selectService = useCallback((next: string) => {
+    if (current !== null) {
+      rememberPreviewService(conversationId, current.project, next);
+      setChosen(known => ({ ...known, [current.project]: next }));
+      setRefused(({ [previewKey(current, mode)]: _picked, ...known }) => known);
+    }
+  }, [conversationId, current, mode]);
+
+  return { view, service, selectService, refusal, reloadCount, retry, rebuild };
 }
 
 /**
@@ -120,7 +176,7 @@ export function usePreviewTasks(conversationId: string, active: boolean): { read
       setKnown({ conversationId, taskIds: event.taskIds });
       setFocused([]);
       setReleased([]);
-    } else if (event.type === 'preview.state' && event.status === 'stopped' && event.reason === 'released' && event.task?.conversationId === conversationId) {
+    } else if (event.type === 'preview.state' && event.state.status === 'stopped' && event.state.reason === 'released' && event.task?.conversationId === conversationId) {
       const taskId = event.task.taskId;
       setReleased(current => [...current, taskId]);
     } else if (event.type === 'preview.focus' && event.conversationId === conversationId && event.target.task !== undefined) {

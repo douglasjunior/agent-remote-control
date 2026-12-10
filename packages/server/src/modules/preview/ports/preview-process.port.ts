@@ -9,9 +9,12 @@ export interface IPreviewProcess {
 
 export type PreviewProcessOptions = {
   readonly directory: string;
-  /** A shell command line, run in `directory` with the port in `PORT` and the host in `HOST`. */
+  /** A shell command line, run in `directory` with the host in `HOST`. */
   readonly command: string;
-  readonly port: number;
+  /** The port the process listens on, given in `PORT`; `null` for one that takes none (a setup step, a build). */
+  readonly port: number | null;
+  /** The ports of other services, given as `ARC_PORT_<NAME>` (the name in upper case, dashes as underscores). */
+  readonly servicePorts?: Readonly<Record<string, number>>;
 };
 
 export interface IPreviewProcessPort {

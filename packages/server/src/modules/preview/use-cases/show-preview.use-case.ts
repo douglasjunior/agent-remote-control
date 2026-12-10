@@ -1,10 +1,12 @@
 import type { PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { startOrder } from '../../projects/utils/project-preview.util.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewFocusNotifierPort } from '../ports/preview-focus-notifier.port.js';
-import { PreviewSessionsService } from '../services/preview-sessions.service.js';
+import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
+import { previewChoices } from '../utils/preview-choices.util.js';
 
 import { StartPreviewUseCase } from './start-preview.use-case.js';
 
@@ -15,23 +17,32 @@ export type ShowPreviewInput = {
   readonly conversationId: string;
   readonly project?: string;
   readonly taskId?: string;
+  /** The web service to show; the project's first one when left out. */
+  readonly service?: string;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
 
 export type ShowPreviewOutcome =
-  | { readonly ok: true; readonly targetLabel: string; readonly project: string; readonly task?: PreviewTask; readonly starting?: boolean }
+  | { readonly ok: true; readonly targetLabel: string; readonly project: string; readonly task?: PreviewTask; readonly service: string; readonly starting?: boolean }
   | { readonly ok: false; readonly error: string; readonly logs?: readonly string[] };
 
+type Settlement =
+  | { readonly kind: 'starting' }
+  | { readonly kind: 'running' }
+  | { readonly kind: 'failed'; readonly error: string; readonly logs: readonly string[] }
+  | { readonly kind: 'stopped' };
+
 /**
- * Starts the dev preview of a project or task folder, waits until it is running or fails (up to `SHOW_PREVIEW_TIMEOUT_MS`),
- * and notifies open web clients of the conversation to open the preview panel on that target.
+ * Starts the dev preview of a web service of a project or task folder, with the services it needs (again for what
+ * failed), waits until it is running or something on its way failed (up to `SHOW_PREVIEW_TIMEOUT_MS`), and tells open web pages of the
+ * conversation to open the preview panel on it.
  */
 @Injectable()
 export class ShowPreviewUseCase {
   constructor(
     private readonly targets: PreviewTargetService,
-    private readonly sessions: PreviewSessionsService,
+    private readonly runs: PreviewRunsService,
     private readonly startPreview: StartPreviewUseCase,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
   ) {}
@@ -44,82 +55,91 @@ export class ShowPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
-    if (target.devCommand === null) {
-      return { ok: false, error: `Project "${target.project}" has no dev command recorded. Read its manifest, lockfile and README, record the commands with \`project_set_commands\` (the dev command listens on 127.0.0.1 and takes \`{port}\`), then call \`preview_show\` again.` };
+    const previews = previewChoices(target.preview, 'dev');
+    if (target.preview === null || previews.length === 0) {
+      return { ok: false, error: `Project "${target.project}" has no preview recorded. Read its manifests, lockfiles, README and compose files, record its setup steps and services with \`project_set_preview\`, then call \`preview_show\` again.` };
     }
-    const outcome = await this.startPreview.execute({ project: target.project, task: target.task, mode: 'dev' });
+    const service = input.service ?? previews[0];
+    if (!previews.includes(service)) {
+      return { ok: false, error: `Project "${target.project}" has no web service "${service}". Its previews are: ${previews.join(', ')}.` };
+    }
+    // An agent shows a preview after fixing what failed in it, so what failed starts again.
+    const outcome = await this.startPreview.execute({ project: target.project, task: target.task, mode: 'dev', service, action: 'retry' });
     if (!outcome.ok) {
       return outcome;
     }
-    const finalState = await this.waitForSettlement(
-      target.folder,
-      target.project,
-      target.task,
-      input.timeoutMs ?? SHOW_PREVIEW_TIMEOUT_MS,
-      input.signal,
-    );
-    const targetLabel = target.task ? `${target.project} (${target.task.taskId})` : target.project;
-    if (finalState.status === 'starting') {
-      if (!input.signal?.aborted) {
-        this.focusNotifier.notify({
-          conversationId: input.conversationId,
-          project: target.project,
-          ...(target.task !== undefined && { task: target.task }),
-        });
-      }
-      return {
-        ok: true,
-        targetLabel,
-        project: target.project,
-        ...(target.task !== undefined && { task: target.task }),
-        starting: true,
-      };
+    const needed = startOrder(target.preview, service).map(definition => definition.name);
+    const settled = await this.waitForSettlement(target.folder, target.project, target.task, service, needed, input.timeoutMs ?? SHOW_PREVIEW_TIMEOUT_MS, input.signal);
+    const shown = { project: target.project, ...(target.task !== undefined && { task: target.task }), service };
+    const answer = { ok: true as const, targetLabel: target.task ? `${target.project} (${target.task.taskId})` : target.project, ...shown };
+    switch (settled.kind) {
+      case 'starting':
+        if (!input.signal?.aborted) {
+          this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
+        }
+        return { ...answer, starting: true };
+      case 'running':
+        this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
+        return answer;
+      case 'failed':
+        return { ok: false, error: settled.error, logs: settled.logs };
+      case 'stopped':
+        return { ok: false, error: 'The preview stopped before it was ready.' };
     }
-    if (finalState.status !== 'running') {
-      return finalState.status === 'failed'
-        ? { ok: false, error: finalState.error, logs: finalState.logs }
-        : { ok: false, error: 'The preview stopped before it was ready.' };
-    }
-    this.focusNotifier.notify({
-      conversationId: input.conversationId,
-      project: target.project,
-      ...(target.task !== undefined && { task: target.task }),
-    });
-    return {
-      ok: true,
-      targetLabel,
-      project: target.project,
-      ...(target.task !== undefined && { task: target.task }),
-    };
   }
 
   private waitForSettlement(
     folder: string,
     project: string,
     task: PreviewTask | undefined,
+    service: string,
+    needed: readonly string[],
     timeoutMs: number,
     signal?: AbortSignal,
-  ): Promise<PreviewState> {
-    const current = this.sessions.state(folder, project, 'dev', task);
-    if (current.status !== 'starting' || signal?.aborted) {
+  ): Promise<Settlement> {
+    const current = settlementOf(this.runs.state(folder, project, 'dev', task), service, needed);
+    if (current.kind !== 'starting' || signal?.aborted) {
       return Promise.resolve(current);
     }
     return new Promise((resolve) => {
-      const onAbort = () => finish(this.sessions.state(folder, project, 'dev', task));
-      const unsubscribe = this.sessions.onChange((state) => {
-        if (state.folder === folder && state.mode === 'dev' && state.status !== 'starting') {
-          finish(state);
+      const onAbort = () => finish(settlementOf(this.runs.state(folder, project, 'dev', task), service, needed));
+      const unsubscribe = this.runs.onChange((state) => {
+        if (state.folder === folder && state.mode === 'dev') {
+          const settlement = settlementOf(state, service, needed);
+          if (settlement.kind !== 'starting') {
+            finish(settlement);
+          }
         }
       });
       signal?.addEventListener('abort', onAbort, { once: true });
-      const timer = setTimeout(() => finish(this.sessions.state(folder, project, 'dev', task)), timeoutMs);
+      const timer = setTimeout(() => finish(settlementOf(this.runs.state(folder, project, 'dev', task), service, needed)), timeoutMs);
       timer.unref();
-      function finish(state: PreviewState) {
+      function finish(settlement: Settlement) {
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
         unsubscribe();
-        resolve(state);
+        resolve(settlement);
       }
     });
   }
+}
+
+/**
+ * Where the preview of `service` is: failed at a setup step or at the first of the `needed` services that failed (a
+ * dependency's failure says the most), running once `service` runs, else starting.
+ */
+function settlementOf({ run }: PreviewState, service: string, needed: readonly string[]): Settlement {
+  if (run.status === 'stopped') {
+    return { kind: 'stopped' };
+  }
+  if (run.status === 'failed') {
+    return { kind: 'failed', error: `Setup step "${run.step}": ${run.error}`, logs: run.logs };
+  }
+  for (const name of needed) {
+    const state = run.services.find(candidate => candidate.name === name);
+    if (state?.status === 'failed') {
+      return { kind: 'failed', error: `Service "${name}": ${state.error}`, logs: state.logs };
+    }
+  }
+  return run.services.find(candidate => candidate.name === service)?.status === 'running' ? { kind: 'running' } : { kind: 'starting' };
 }

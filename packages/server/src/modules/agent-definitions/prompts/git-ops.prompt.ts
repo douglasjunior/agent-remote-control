@@ -28,8 +28,8 @@ const RECORDING_ON_THE_TASK: Readonly<Record<AgentInterface, string>> = {
 };
 
 const RECORD_PROJECT_COMMANDS: Readonly<Record<AgentInterface, string>> = {
-  tags: 'Record the project\'s setup, dev (`{port}` on `127.0.0.1`), build, output and working folder commands after cloning by reading its manifest and lockfile: `<project_set_commands project="my-app" setup_command="pnpm install" dev_command="pnpm dev -- --host 127.0.0.1 --port {port} --strictPort" build_command="pnpm build" output_dir="dist"/>`; use `<project_create name="my-app" template="web-app"/>` when asked to start a new app from a template.',
-  tools: 'Record the project\'s setup, dev (`{port}` on `127.0.0.1`), build, output and working folder commands after cloning with `project_set_commands` by reading its manifest and lockfile; use `project_create` when asked to start a new app from a template.',
+  tags: `Record the project's preview after cloning, with every app, backend and backing service the repository runs: \`<project_set_preview project="my-app">...</project_set_preview>\` (the \`${SKILL_NAMES.projectPreview}\` skill); use \`<project_create name="my-app" template="web-app"/>\` when asked to start a new app from a template.`,
+  tools: `Record the project's preview after cloning, with every app, backend and backing service the repository runs, with \`project_set_preview\` (the \`${SKILL_NAMES.projectPreview}\` skill); use \`project_create\` when asked to start a new app from a template.`,
 };
 
 export function buildGitOpsSystemPrompt(agentInterface: AgentInterface): string {

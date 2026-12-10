@@ -7,7 +7,7 @@ import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fix
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectRepositoryPort, StubProjectSettingsPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
@@ -48,8 +48,8 @@ function setup() {
   skills.listing = [{ name: 'git-flow', description: 'Branches.', roles: ['DEVELOPER'], builtIn: true }];
   skills.writers = ['CEO'];
   const workspace = new StubWorkspacePort(['my-app']);
-  const projectSettings = new StubProjectSettingsPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectSettings, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
+  const projectPreviews = new StubProjectPreviewPort();
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
   const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
@@ -61,7 +61,7 @@ function setup() {
     skills,
     new AgentRequestParserService(),
     projects,
-    projectSettings,
+    projectPreviews,
     workspace,
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
@@ -251,7 +251,7 @@ describe('RunAgentToolUseCase', () => {
     rs.restoreAllMocks();
   });
 
-  it('should run project_create and project_set_commands tools', async () => {
+  it('should run project_create, project_set_preview and preview_show tools', async () => {
     const { useCase, open } = setup();
     const { credential: ceo } = open({ role: 'CEO', roleName: 'CEO', conversationId: CONVERSATION });
     const { credential: gitOps } = open({ role: 'GIT_OPS', roleName: 'Git Ops Agent', conversationId: CONVERSATION });
@@ -271,23 +271,39 @@ describe('RunAgentToolUseCase', () => {
       text: 'Unknown template "blog". Use one of: web-app. (in project_create)',
       isError: true,
     });
-    await expect(useCase.execute(gitOps, 'project_set_commands', {
+    await expect(useCase.execute(gitOps, 'project_set_preview', {
       project: 'my-app',
-      setup_command: 'pnpm install',
-      dev_command: 'pnpm dev -- --port {port}',
-      build_command: 'none',
-      output_dir: 'dist',
-      working_dir: 'apps/web',
+      setup: [{ name: 'install', command: 'pnpm install' }],
+      services: [
+        { name: 'db', command: 'docker compose up db', ready_port: 5432 },
+        { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', depends_on: ['db'] },
+        { name: 'web', command: 'vite --port {port}', directory: 'apps/web', web: true, depends_on: 'api', build_command: 'pnpm build', output_dir: 'none' },
+      ],
     })).resolves.toEqual({
       status: 'done',
-      text: 'Recorded commands for project "my-app".',
+      text: 'Recorded the preview of project "my-app". The user can open "web". Its running previews stopped and start again with it when opened.',
       isError: false,
     });
-    await expect(useCase.execute(gitOps, 'project_set_commands', { project: 'my-app' })).resolves.toEqual({
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite', web: true }] })).resolves.toEqual({
       status: 'done',
-      text: 'Provide at least one command or folder to record.',
+      text: 'Invalid preview:\n- Service "web" shows a page, so its command must listen on {port}',
       isError: true,
     });
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite --port {port}', depends_on: [1] }] })).resolves.toEqual({
+      status: 'done',
+      text: 'The depends_on of the service "web" is a list of service names. (in project_set_preview)',
+      isError: true,
+    });
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 4 }] })).resolves.toMatchObject({
+      text: 'The command of the service "web" is a string. (in project_set_preview)',
+    });
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432.5 }] })).resolves.toMatchObject({
+      text: 'The ready_port of the service "db" is a port number. (in project_set_preview)',
+    });
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', setup: [{ name: 'install' }], services: [] })).resolves.toMatchObject({
+      text: 'The setup step 1 needs a command. (in project_set_preview)',
+    });
+    await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app', service: 'web' })).resolves.toMatchObject({ status: 'done' });
     await expect(useCase.execute(ceo, 'preview_show', {})).resolves.toEqual({
       status: 'done',
       text: 'Pass either project or task, not both. (in preview_show)',
@@ -295,7 +311,7 @@ describe('RunAgentToolUseCase', () => {
     });
     await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app' })).resolves.toEqual({
       status: 'done',
-      text: expect.stringContaining('has no dev command recorded'),
+      text: expect.stringContaining('has no preview recorded'),
       isError: true,
     });
     await expect(useCase.execute(ceo, 'preview_show', { task: 't-99' })).resolves.toEqual({

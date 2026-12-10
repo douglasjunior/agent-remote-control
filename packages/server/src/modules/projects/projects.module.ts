@@ -8,9 +8,9 @@ import { WorkspaceModule } from '../workspace/workspace.module.js';
 import { GitProjectRepositoryAdapter } from './adapters/git-project-repository.adapter.js';
 import { LocalProjectTemplatesAdapter } from './adapters/local-project-templates.adapter.js';
 import { ShellProjectSetupAdapter } from './adapters/shell-project-setup.adapter.js';
-import { SqliteProjectSettingsAdapter } from './adapters/sqlite-project-settings.adapter.js';
+import { SqliteProjectPreviewAdapter } from './adapters/sqlite-project-preview.adapter.js';
+import { IProjectPreviewPort } from './ports/project-preview.port.js';
 import { IProjectRepositoryPort } from './ports/project-repository.port.js';
-import { IProjectSettingsPort } from './ports/project-settings.port.js';
 import { IProjectSetupPort } from './ports/project-setup.port.js';
 import { IProjectTemplatesPort } from './ports/project-templates.port.js';
 import { IProjectsChangeNotifierPort } from './ports/projects-change-notifier.port.js';
@@ -24,10 +24,10 @@ import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-fro
     { provide: IProjectTemplatesPort, useClass: LocalProjectTemplatesAdapter },
     { provide: IProjectRepositoryPort, useClass: GitProjectRepositoryAdapter },
     { provide: IProjectSetupPort, useClass: ShellProjectSetupAdapter },
-    { provide: IProjectSettingsPort, useClass: SqliteProjectSettingsAdapter },
+    { provide: IProjectPreviewPort, useClass: SqliteProjectPreviewAdapter },
     { provide: IProjectsChangeNotifierPort, useClass: ProjectsChangeNotifierService },
     CreateProjectFromTemplateUseCase,
   ],
-  exports: [IProjectSettingsPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase],
+  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase],
 })
 export class ProjectsModule {}
