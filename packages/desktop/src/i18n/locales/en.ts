@@ -44,6 +44,7 @@ export const en = {
     changeFolder: 'Change…',
     startAtLogin: 'Start at login',
     quit: 'Quit ARC',
+    version: 'Version {{version}}',
     restartToUpdate: 'Restart to update ({{version}})',
     moveToApplications: 'Move to Applications to update',
     updateInStore: 'Update in the Microsoft Store ({{version}})',

@@ -48,8 +48,15 @@ export type TrayController = {
   refresh(): void;
 };
 
+type TrayOptions = {
+  startAtLogin: boolean;
+  startAtLoginAvailable?: boolean;
+  /** The version of the app, shown above "Quit". */
+  version: string;
+};
+
 /** The icon in the menu bar or the notification area, where ARC stays while its window is closed. */
-export function createTray(tray: ITray, actions: TrayActions, initial: { startAtLogin: boolean; startAtLoginAvailable?: boolean }, translate: Translate): TrayController {
+export function createTray(tray: ITray, actions: TrayActions, initial: TrayOptions, translate: Translate): TrayController {
   tray.setToolTip('ARC');
   let startAtLogin = initial.startAtLogin;
   let startAtLoginAvailable = initial.startAtLoginAvailable ?? true;
@@ -89,6 +96,7 @@ export function createTray(tray: ITray, actions: TrayActions, initial: { startAt
       },
     },
     { type: 'separator' },
+    { label: translate('tray.version', { version: initial.version }), enabled: false },
     { label: translate('tray.quit'), click: actions.quit },
   ];
   render();

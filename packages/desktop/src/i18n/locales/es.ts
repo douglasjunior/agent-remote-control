@@ -47,6 +47,7 @@ export const es: DesktopTexts = {
     changeFolder: 'Cambiar…',
     startAtLogin: 'Iniciar al iniciar sesión',
     quit: 'Salir de ARC',
+    version: 'Versión {{version}}',
     restartToUpdate: 'Reiniciar para actualizar ({{version}})',
     moveToApplications: 'Mover a Aplicaciones para actualizar',
     updateInStore: 'Actualizar en Microsoft Store ({{version}})',

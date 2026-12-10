@@ -399,7 +399,7 @@ function createAppTray(startAtLogin: boolean, startAtLoginAvailable: boolean, se
     changeProjectsFolder: () => void bootstrap?.changeProjectsFolder(),
     setStartAtLogin,
     quit: () => app.quit(),
-  }, { startAtLogin, startAtLoginAvailable }, translator.t);
+  }, { startAtLogin, startAtLoginAvailable, version: app.getVersion() }, translator.t);
 }
 
 /** The main window with its Electron window, which the dialogs take as their parent. */
