@@ -110,7 +110,7 @@ describe('Agent tools over MCP (e2e)', () => {
     expect(initialize?.status).toBe(200);
     expect(initialize?.body.result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: { listChanged: false } } });
     const instructions: string = initialize?.body.result.instructions;
-    expect(instructions.split('\n')[0]).toBe('The board of this conversation and the skills of your team are reached through the tools of this server, and the skills your role may read are listed below.');
+    expect(instructions.split('\n')[0]).toBe('The board of this conversation and the skills of your team are reached through the tools of this server, and the skills of your role are listed below.');
     expect(instructions).toMatch(/\n- [a-z-]+: /);
     expect(initialized).toEqual({ status: 202, body: undefined });
   });

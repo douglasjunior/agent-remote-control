@@ -17,7 +17,7 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 
 /**
  * Reads `DATA_DIR/skills/<skill>/SKILL.md` on every call, so an edited skill applies to the next read without a
- * restart. The frontmatter needs a `description` and the `roles` that may read the skill; `name` defaults to the
+ * restart. The frontmatter needs a `description` and the `roles` whose catalog lists the skill; `name` defaults to the
  * folder name. Writes and deletes take one lock for the whole folder, since a delete finds its skill by name among
  * all of them.
  */
@@ -101,7 +101,7 @@ export class FileUserSkillStoreAdapter implements IUserSkillStorePort {
     const description = fields.get('description');
     const roles = (fields.get('roles') ?? '').split(',').map(role => role.trim()).filter(Boolean);
     if (!description || roles.length === 0) {
-      this.logger.warn(`user_skill_ignored: ${path} needs a description and the roles that may read it`);
+      this.logger.warn(`user_skill_ignored: ${path} needs a description and its roles`);
       return undefined;
     }
     const content = (match?.[2] ?? text).trim();

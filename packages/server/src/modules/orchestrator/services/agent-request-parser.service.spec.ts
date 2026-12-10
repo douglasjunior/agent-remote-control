@@ -208,7 +208,7 @@ describe('AgentRequestParserService', () => {
     });
 
     it.each([
-      ['<skill_write name="x" description="d"># X</skill_write>', '<skill_write> needs a name, a description and the roles that read the skill, as in <skill_write name="electron-testing" roles="QA" description="...">.'],
+      ['<skill_write name="x" description="d"># X</skill_write>', '<skill_write> needs a name, a description and the roles whose skill list shows it, as in <skill_write name="electron-testing" roles="QA" description="...">.'],
       ['<skill_write name="x" roles="QA" description="d"> </skill_write>', '<skill_write name="x"> has no content.'],
     ])('should reject %s', (response, reason) => {
       expect(reasonOf(response)).toBe(reason);

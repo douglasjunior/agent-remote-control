@@ -16,7 +16,7 @@ export interface SkillContext {
   readonly workspaceDir: string;
 }
 
-/** A skill and the roles that may read it, built-in or the user's own; its content is built when it is read. */
+/** A skill and the roles whose catalog lists it, built-in or the user's own; its content is built when it is read. */
 export interface AgentSkillDefinition {
   readonly name: string;
   readonly description: string;

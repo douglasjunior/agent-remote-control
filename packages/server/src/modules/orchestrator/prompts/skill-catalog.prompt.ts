@@ -9,19 +9,19 @@ const HOW_TO_READ: Readonly<Record<AgentInterface, string>> = {
 };
 
 const MANAGING: Readonly<Record<AgentInterface, string>> = {
-  tags: '<skill_list/> lists them all with the roles that read them, <skill_read> reads any of them, and <skill_write> creates or changes one',
-  tools: '`skill_list` lists them all with the roles that read them, `skill_read` reads any of them, and `skill_write` creates or changes one',
+  tags: '<skill_list/> lists them all with the roles whose skill list shows them, and <skill_write> creates or changes one',
+  tools: '`skill_list` lists them all with the roles whose skill list shows them, and `skill_write` creates or changes one',
 };
 
 /**
  * The skills of a role, sent with its system prompt and again with the prompt that reaches a resumed session: their
  * content is read on demand, the way the interface of the session reads it. A role that writes skills also learns that
- * it lists, reads and writes the skills of every role.
+ * it lists and writes the skills of every role.
  */
 export function buildSkillCatalogPrompt(skills: readonly AgentSkillSummary[], agentInterface: AgentInterface, writesSkills = false): string {
   return [
     '[SKILLS]',
-    `Skills hold the detailed know-how of your role. The skills listed here are kept by the server, not in any folder, so ${HOW_TO_READ[agentInterface]} Read it again in a new session rather than relying on memory. They add to the guidance and skills a project keeps in its own files, which you still follow.`,
+    `Skills hold the detailed know-how of your role. The skills listed here are kept by the server, not in any folder, so ${HOW_TO_READ[agentInterface]} Read it again in a new session rather than relying on memory. A skill your task names is read the same way, also when it is not listed here. They add to the guidance and skills a project keeps in its own files, which you still follow.`,
     ...(writesSkills
       ? [`You also manage the skills of every role: ${MANAGING[agentInterface]}. Before creating or changing a skill, read the skill below about writing skills.`]
       : []),

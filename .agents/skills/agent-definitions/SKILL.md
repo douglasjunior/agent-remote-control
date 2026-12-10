@@ -84,7 +84,7 @@ export type AgentRole =
   - `directStatusFlow`: `DirectDelegationStatusFlow` used when the delegated task runs as a direct change (`TaskFlowService.flowOf` answers `'direct'`) (DEVELOPER: `from` `ready`, `in_progress`, `start` `in_progress`, `incomplete: 'INCOMPLETE'`, `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`);
 - `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, `undo` (CEO only, granting `task_undo`), the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
 - `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setPreview` for CEO, GIT_OPS, DEVELOPER and IT_SUPPORT; `showPreview` for CEO) granting `project_create`, `project_set_preview` and `preview_show`;
-- `writesSkills`: when `true` (the CEO), the role lists every skill, reads any of them and writes the user's skills;
+- `writesSkills`: when `true` (the CEO), the role lists every skill with its roles and writes the user's skills;
 - `buildReentryNote(agentInterface)`: optional note put before the prompt that resumes a session the agent already has, never in a new or live session (written with the `buildReentryNote` of `prompts/reentry-note.prompt.ts`, below);
 - `systemPromptEveryTurn`: when `true` (the CEO), the system prompt accompanies every user message, so the agent does without a re-entry note.
 
@@ -179,10 +179,10 @@ Every agent writes its deliverable to the board of the conversation, never to a 
 ## Skills on demand
 
 Know-how an agent needs only for some tasks lives in skills, outside its system prompt. The orchestrator sends the
-catalog (`[SKILLS]`, the name and description of each skill the role may read) with the system prompt and again after the
+catalog (`[SKILLS]`, the name and description of each skill whose `roles` name the role) with the system prompt and again after the
 re-entry note of a resumed session whose system prompt is unchanged. A skill created since a session's system prompt changes the text it would be sent (the catalog is part of it), so that session gets the system prompt again, with the current catalog. The agent
 reads a skill's full content when the task calls for it: with `<skill_read name="a,b"/>` in its final response, or the
-`skill_read` tool on the tools interface. The
+`skill_read` tool on the tools interface. Any role reads any skill by name, so a task can name a skill outside the reader's catalog. The
 description is all the agent sees before reading, so it says what the skill covers and when to read it.
 
 Every skill is an `AgentSkillDefinition` built when read from a `SkillContext` (the reader's team, board access and

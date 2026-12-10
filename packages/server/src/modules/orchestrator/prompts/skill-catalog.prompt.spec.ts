@@ -18,6 +18,7 @@ describe('buildSkillCatalogPrompt', () => {
       expect(prompt).toContain('They add to the guidance and skills a project keeps in its own files, which you still follow.');
       expect(prompt).toContain('<skill_read name="skill-name"/>');
       expect(prompt).toContain('its content comes back in <request_results> in your next prompt.');
+      expect(prompt).toContain('A skill your task names is read the same way, also when it is not listed here.');
       expect(prompt).not.toContain('<skill_write>');
       expect(prompt).toContain('- playwright-web: Testing a web interface.\n- api-testing: Testing an HTTP API.\n[/SKILLS]');
     });
@@ -25,7 +26,7 @@ describe('buildSkillCatalogPrompt', () => {
     it('should tell a role that writes skills how it manages the skills of every role', () => {
       const prompt = buildSkillCatalogPrompt(skills, 'tags', true);
 
-      expect(prompt).toContain('<skill_list/> lists them all with the roles that read them, <skill_read> reads any of them, and <skill_write> creates or changes one');
+      expect(prompt).toContain('<skill_list/> lists them all with the roles whose skill list shows them, and <skill_write> creates or changes one');
       expect(prompt).toContain('read the skill below about writing skills.\n- playwright-web');
     });
   });
@@ -45,7 +46,7 @@ describe('buildSkillCatalogPrompt', () => {
     it('should tell a role that writes skills which tools manage the skills of every role', () => {
       const prompt = buildSkillCatalogPrompt(skills, 'tools', true);
 
-      expect(prompt).toContain('`skill_list` lists them all with the roles that read them, `skill_read` reads any of them, and `skill_write` creates or changes one');
+      expect(prompt).toContain('`skill_list` lists them all with the roles whose skill list shows them, and `skill_write` creates or changes one');
       expect(prompt).not.toContain('<skill_');
     });
   });

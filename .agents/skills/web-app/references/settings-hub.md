@@ -181,7 +181,7 @@ Save; the squad editor uses `RoleEditor` per role.
 `startConversation(CREATE_SKILL_PROMPT)`, opening a conversation with `Create a skill that ` in its composer for the
 user to finish.
 
-- `SkillList` filters by text (name or description) and by role (`ChoiceSelect` over the roles that read some skill), and
+- `SkillList` filters by text (name or description) and by role (`ChoiceSelect` over the roles some skill is listed for), and
   groups the skills in "Custom" (the user's, first) and "Built-in". Each row is a `NavLink` with the name, the
   description clamped to two lines and `SkillRoles` (the agent color dot and label of each role).
 - `SkillDetail` shows the name, a Custom or Built-in badge, the description, the roles with their `AgentMark` and the

@@ -139,7 +139,7 @@ export class AgentToolRequestService {
     const roles = (this.strings(args, 'roles') ?? []).map(role => role.toUpperCase());
     const content = this.optional(args, 'content')?.trim() ?? '';
     if (!name || !description || roles.length === 0 || !content) {
-      throw new InvalidArgument('skill_write needs a name, a description, the roles that read the skill and its content.');
+      throw new InvalidArgument('skill_write needs a name, a description, the roles whose skill list shows it and its content.');
     }
     return { kind: 'skill_write', name, description, roles, content };
   }

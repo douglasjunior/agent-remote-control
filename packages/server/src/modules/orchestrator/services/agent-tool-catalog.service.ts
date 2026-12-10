@@ -17,7 +17,7 @@ import { IAgentSkillsPort } from '../ports/agent-skills.port.js';
 
 
 /** Codex shows the model only the first line of the instructions, so it says on its own what the server is for. */
-const INSTRUCTIONS_FIRST_LINE = 'The board of this conversation and the skills of your team are reached through the tools of this server, and the skills your role may read are listed below.';
+const INSTRUCTIONS_FIRST_LINE = 'The board of this conversation and the skills of your team are reached through the tools of this server, and the skills of your role are listed below.';
 
 /** The agent that creates an artifact writes its overview, whatever sections its role writes afterwards. */
 const CREATOR_SECTION: ArtifactSection = 'overview';
@@ -162,7 +162,7 @@ export class AgentToolCatalogService {
   private skillListTool(): AgentToolDefinition {
     return {
       name: 'skill_list',
-      description: 'Lists every skill with whether it is built-in, the roles that read it and its description.',
+      description: 'Lists every skill with whether it is built-in, the roles whose skill list shows it and its description.',
       inputSchema: object({}),
     };
   }
@@ -174,7 +174,7 @@ export class AgentToolCatalogService {
       inputSchema: object({
         name: string('Kebab-case name of the skill.'),
         description: string('When an agent should read the skill.'),
-        roles: stringList('Roles that read the skill.', this.agentRegistry.listRoles()),
+        roles: stringList('Roles whose skill list shows the skill.', this.agentRegistry.listRoles()),
         content: string('The whole skill, in Markdown.'),
       }, ['name', 'description', 'roles', 'content']),
     };

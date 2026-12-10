@@ -23,9 +23,9 @@ const MAX_SKILL_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_CONTENT_LENGTH = 30_000;
 
 /**
- * The built-in skills plus the user's own, a user skill replacing a built-in one of the same name. A role reads the
- * skills whose `roles` name it; a role that writes skills reads any of them and writes the user's skills, never a
- * built-in one.
+ * The built-in skills plus the user's own, a user skill replacing a built-in one of the same name. A role's catalog lists
+ * the skills whose `roles` name it, and any role reads any skill by name, so a task can point an agent at a skill of
+ * another role. A role that writes skills lists every skill and writes the user's skills, never a built-in one.
  */
 @Injectable()
 export class AgentSkillsService implements IAgentSkillsPort {
@@ -40,8 +40,7 @@ export class AgentSkillsService implements IAgentSkillsPort {
   }
 
   async read(role: string, name: string, agentInterface: AgentInterface): Promise<AgentSkill | undefined> {
-    const readable = (await this.allSkills()).filter(skill => this.writesSkills(role) || this.isFor(skill, role));
-    const skill = this.find(readable, name);
+    const skill = this.find(await this.allSkills(), name);
     return skill && { name: skill.name, description: skill.description, content: this.contentOf(skill, role, agentInterface) };
   }
 

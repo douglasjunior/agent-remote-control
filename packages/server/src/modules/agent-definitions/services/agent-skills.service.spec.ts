@@ -95,16 +95,25 @@ describe('AgentSkillsService', () => {
     userSkills.skills = [userSkill('API-TESTING', ['DEVELOPER'], 'My way.')];
 
     expect((await service.list('QA')).map(skill => skill.name)).not.toContain('api-testing');
-    expect(await service.read('QA', 'api-testing', 'tags')).toBeUndefined();
+    expect((await service.list('DEVELOPER')).map(skill => skill.name)).toContain('API-TESTING');
     expect(await service.read('DEVELOPER', 'api-testing', 'tags')).toEqual({ name: 'API-TESTING', description: 'API-TESTING skill.', content: 'My way.' });
   });
 
-  it('should let a role that writes skills read and list every skill, and no other role', async () => {
+  it('should let any role read any skill by name, built for the reader, listed for its role or not', async () => {
     const { service, userSkills } = setup();
     userSkills.skills = [userSkill('cypress', ['QA'])];
 
+    expect((await service.list('TECH_LEAD')).map(skill => skill.name)).not.toContain('project-preview');
+    expect(await service.read('TECH_LEAD', 'project-preview', 'tools')).toMatchObject({ name: 'project-preview', content: expect.stringContaining('Call `project_set_preview`') });
     expect(await service.read('CEO', 'cypress', 'tags')).toMatchObject({ content: 'Run it.' });
-    expect(await service.read('QA', 'agent-team', 'tags')).toBeUndefined();
+    expect((await service.read('QA', 'agent-team', 'tags'))?.content).toContain('### CEO');
+    expect(await service.read('QA', 'missing', 'tags')).toBeUndefined();
+  });
+
+  it('should let a role that writes skills list every skill with its roles, and no other role', async () => {
+    const { service, userSkills } = setup();
+    userSkills.skills = [userSkill('cypress', ['QA'])];
+
     expect(service.writesSkills('QA')).toBe(false);
     expect(service.writesSkills('CEO')).toBe(true);
     const listing = await service.listAll();
@@ -112,7 +121,7 @@ describe('AgentSkillsService', () => {
     expect(listing).toContainEqual(expect.objectContaining({ name: 'api-testing', roles: ['QA'], builtIn: true }));
   });
 
-  it('should read any skill for a channel, built for the first role that reads it', async () => {
+  it('should read any skill for a channel, built for the first of its roles', async () => {
     const { service, userSkills } = setup();
     userSkills.skills = [userSkill('cypress', ['QA'])];
 
