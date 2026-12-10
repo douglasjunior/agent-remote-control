@@ -5,6 +5,8 @@ export type PreviewFocusEvent = {
   readonly conversationId: string;
   readonly project: string;
   readonly task?: PreviewTask;
+  /** The preview (a web service) to show. */
+  readonly service: string;
 };
 
 export type PreviewFocusListener = (event: PreviewFocusEvent) => void | Promise<void>;

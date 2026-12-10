@@ -5,7 +5,7 @@ import { useConnection } from '../../connection/connection-context.js';
 import { i18n } from '../../i18n/i18n.js';
 import { PreviewTunnelClient } from '../../preview/preview-tunnel-client.js';
 
-import type { PreviewTarget } from './use-preview.js';
+import type { PreviewTarget } from './preview-view.js';
 
 
 /** Longer than this for the host's 1 MiB probe means a relay carries the connection: direct took 25 to 36 ms, a relay about 4 s. */
@@ -21,11 +21,11 @@ export type TunnelPreviewState =
 const closedMessage = () => i18n.t('tunnel.closed', { ns: 'preview' });
 
 /**
- * A preview connection to the host for `target`, opened while `enabled`. It is `ready` once the host serves the target
+ * A preview connection to the host for the web `service` of `target`, opened while `enabled`. It is `ready` once the host serves the target
  * and the path to it is known to be direct: when the page cannot tell (a peer-reflexive candidate with no address), a
  * throughput probe decides, and a slow one counts as a relay. `retry` opens a new connection after a failure.
  */
-export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabled: boolean) {
+export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, service: string, enabled: boolean) {
   const { connection } = useConnection();
   const [state, setState] = useState<TunnelPreviewState>({ kind: 'connecting' });
   const [attempt, setAttempt] = useState(0);
@@ -84,7 +84,7 @@ export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabl
     });
     const tunnel: PreviewTunnelClient = new PreviewTunnelClient(
       channel,
-      { project, ...(conversationId !== undefined && taskId !== undefined && { task: { conversationId, taskId } }), mode },
+      { project, ...(conversationId !== undefined && taskId !== undefined && { task: { conversationId, taskId } }), mode, service },
       {
         onReady: () => {
           hostReady = true;
@@ -97,7 +97,7 @@ export function useTunnelPreview(target: PreviewTarget, mode: PreviewMode, enabl
       disposed = true;
       tunnel.close();
     };
-  }, [connection, enabled, project, conversationId, taskId, mode, attempt]);
+  }, [connection, enabled, project, conversationId, taskId, mode, service, attempt]);
 
   const retry = useCallback(() => {
     setState({ kind: 'connecting' });

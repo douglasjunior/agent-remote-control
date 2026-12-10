@@ -23,7 +23,14 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
       cwd: options.directory,
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { HOST: PREVIEW_HOST, PORT: String(options.port), BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: {
+        HOST: PREVIEW_HOST,
+        ...(options.port !== null && { PORT: String(options.port) }),
+        ...Object.fromEntries(Object.entries(options.servicePorts ?? {}).map(([name, port]) => [servicePortVariable(name), String(port)])),
+        BROWSER: 'none',
+        FORCE_COLOR: '0',
+        NO_COLOR: '1',
+      },
     });
     const outputListeners: ((text: string) => void)[] = [];
     const exitListeners: ((code: number | null) => void)[] = [];
@@ -42,4 +49,9 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
       stop: () => this.registry.terminate(child),
     };
   }
+}
+
+/** The variable a service's port travels in: `ARC_PORT_` and its name in upper case, dashes as underscores. */
+export function servicePortVariable(name: string): string {
+  return `ARC_PORT_${name.toUpperCase().replaceAll('-', '_')}`;
 }

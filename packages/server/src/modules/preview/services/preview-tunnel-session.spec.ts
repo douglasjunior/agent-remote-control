@@ -18,6 +18,10 @@ import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PreviewTu
 
 
 const DIST = '/workspaces/shop/dist';
+const PREVIEW = {
+  setup: [],
+  services: [{ name: 'web', command: 'pnpm dev --port {port}', directory: null, web: true, dependsOn: [], readyPort: null, buildCommand: 'pnpm build', outputDir: null }],
+};
 const text = (value: string) => new TextEncoder().encode(value);
 const file = (contentType: string, content: Uint8Array | string, etag = '"v1"') => ({ bytes: typeof content === 'string' ? text(content) : content, contentType, etag });
 
@@ -30,27 +34,28 @@ describe('PreviewTunnelSession', () => {
     kit = createPreviewKit();
     connection = new StubPreviewConnection();
     upstream = new StubPreviewUpstream();
-    new PreviewTunnelSession(connection, { targets: kit.targets, sessions: kit.sessions, bundles: kit.bundles, upstream });
+    new PreviewTunnelSession(connection, { targets: kit.targets, runs: kit.runs, bundles: kit.bundles, upstream });
   });
 
   async function runBundle(): Promise<void> {
     kit.bundles.entries.add(DIST);
-    await kit.projectSettings.save('shop', { buildCommand: 'pnpm build' });
-    await kit.start.execute({ project: 'shop', mode: 'bundled' });
+    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.start.execute({ project: 'shop', mode: 'bundled', action: 'open' });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
     kit.processes.started.at(-1)!.exit(0);
-    await rs.waitFor(() => expect(kit.sessions.bundleDirectory('/workspaces/shop')).toBe(DIST));
+    await rs.waitFor(() => expect(kit.runs.bundleDirectory('/workspaces/shop', 'web')).toBe(DIST));
   }
 
   async function runDev(): Promise<void> {
     kit.network.listening.add(5200);
-    await kit.projectSettings.save('shop', { devCommand: 'pnpm dev --port {port}' });
-    await kit.start.execute({ project: 'shop' });
-    await rs.waitFor(() => expect(kit.sessions.devPort('/workspaces/shop')).toBe(5200));
+    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.start.execute({ project: 'shop', action: 'open' });
+    await rs.waitFor(() => expect(kit.runs.servicePort('/workspaces/shop', 'web')).toBe(5200));
   }
 
   async function open(mode: 'dev' | 'bundled'): Promise<void> {
     await (mode === 'dev' ? runDev() : runBundle());
-    connection.receive(FRAME.target, 0, { project: 'shop', mode });
+    connection.receive(FRAME.target, 0, { project: 'shop', mode, service: 'web' });
     await rs.waitFor(() => expect(connection.types()).toContain(FRAME.ready));
   }
 
@@ -74,11 +79,11 @@ describe('PreviewTunnelSession', () => {
 
     it('should answer ready for a running dev preview of a task folder', async () => {
       kit.network.listening.add(5200);
-      await kit.projectSettings.save('shop', { devCommand: 'pnpm dev --port {port}' });
-      await kit.start.execute({ project: 'shop', task: { conversationId: 'web-1', taskId: 'T-1' } });
-      await rs.waitFor(() => expect(kit.sessions.devPort('/workspaces/.worktrees/web-1/T-1')).toBe(5200));
+      await kit.projectPreviews.save('shop', PREVIEW);
+      await kit.start.execute({ project: 'shop', task: { conversationId: 'web-1', taskId: 'T-1' }, action: 'open' });
+      await rs.waitFor(() => expect(kit.runs.servicePort('/workspaces/.worktrees/web-1/T-1', 'web')).toBe(5200));
 
-      connection.receive(FRAME.target, 0, { project: 'shop', task: { conversationId: 'web-1', taskId: 'T-1' }, mode: 'dev' });
+      connection.receive(FRAME.target, 0, { project: 'shop', task: { conversationId: 'web-1', taskId: 'T-1' }, mode: 'dev', service: 'web' });
 
       await rs.waitFor(() => expect(connection.types()).toEqual([FRAME.ready]));
     });
@@ -86,7 +91,7 @@ describe('PreviewTunnelSession', () => {
     it('should refuse a connection that goes through a relay, without looking at the target', async () => {
       connection.relayed = true;
 
-      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'bundled' });
+      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'bundled', service: 'web' });
 
       expect(connection.json(FRAME.error)).toEqual([{ message: expect.stringContaining('direct connection'), status: 403 }]);
       expect(connection.closed).toBe(true);
@@ -104,9 +109,9 @@ describe('PreviewTunnelSession', () => {
     });
 
     it.each([
-      ['an unknown project', { project: 'missing', mode: 'bundled' }, 'Unknown project'],
-      ['a preview that is not running', { project: 'shop', mode: 'bundled' }, 'not running'],
-      ['a task with no folder', { project: 'shop', task: { conversationId: 'web-1', taskId: 'T-2' }, mode: 'dev' }, 'no folder yet'],
+      ['an unknown project', { project: 'missing', mode: 'bundled', service: 'web' }, 'Unknown project'],
+      ['a preview that is not running', { project: 'shop', mode: 'bundled', service: 'web' }, 'not running'],
+      ['a task with no folder', { project: 'shop', task: { conversationId: 'web-1', taskId: 'T-2' }, mode: 'dev', service: 'web' }, 'no folder yet'],
     ])('should refuse %s and close', async (_name, target, message) => {
       connection.receive(FRAME.target, 0, target);
 
@@ -115,7 +120,7 @@ describe('PreviewTunnelSession', () => {
     });
 
     it('should refuse a target that does not match the protocol', async () => {
-      connection.receive(FRAME.target, 0, { project: '', mode: 'dev' });
+      connection.receive(FRAME.target, 0, { project: '', mode: 'dev', service: 'web' });
 
       expect(connection.json(FRAME.error)).toEqual([{ message: 'Invalid preview target', status: 400 }]);
       expect(connection.closed).toBe(true);
@@ -124,7 +129,7 @@ describe('PreviewTunnelSession', () => {
     it('should refuse a second target', async () => {
       await open('bundled');
 
-      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'bundled' });
+      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'bundled', service: 'web' });
 
       expect(connection.json(FRAME.error)).toEqual([{ message: 'Invalid preview target', status: 400 }]);
     });
@@ -154,7 +159,7 @@ describe('PreviewTunnelSession', () => {
     it('should tell the browser when resolving the target fails unexpectedly', async () => {
       rs.spyOn(kit.targets, 'resolve').mockRejectedValue(new Error('boom'));
 
-      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'dev' });
+      connection.receive(FRAME.target, 0, { project: 'shop', mode: 'dev', service: 'web' });
 
       await rs.waitFor(() => expect(connection.closed).toBe(true));
       expect(connection.json(FRAME.error)).toEqual([{ message: 'The preview failed', status: 500 }]);
@@ -277,7 +282,7 @@ describe('PreviewTunnelSession', () => {
     });
 
     it('should tell the browser when the preview stopped running', async () => {
-      await kit.sessions.stop('/workspaces/shop', 'shop', 'bundled', undefined, 'idle');
+      await kit.runs.stop('/workspaces/shop', 'bundled', 'idle');
 
       request(1, '/');
 
@@ -285,7 +290,7 @@ describe('PreviewTunnelSession', () => {
     });
 
     it('should keep the preview from going idle while it is used', async () => {
-      const touch = rs.spyOn(kit.sessions, 'touch');
+      const touch = rs.spyOn(kit.runs, 'touch');
       kit.bundles.files.set(`${DIST}/`, file('text/html', '<p></p>'));
 
       request(1, '/');

@@ -31,6 +31,19 @@ describe('ShellPreviewProcessAdapter', () => {
     });
   });
 
+  it('should give a process without a port of its own none, and the ports of the services it names', () => {
+    adapter.start({ directory: '/workspaces/shop', command: 'docker compose up', port: null, servicePorts: { api: 4100, 'admin-api': 4200 } });
+
+    expect(spawner.spawned[0]!.options!.env).toEqual({
+      HOST: '127.0.0.1',
+      ARC_PORT_API: '4100',
+      ARC_PORT_ADMIN_API: '4200',
+      BROWSER: 'none',
+      FORCE_COLOR: '0',
+      NO_COLOR: '1',
+    });
+  });
+
   it('should pass on what the process prints and how it ends', () => {
     const preview = adapter.start(OPTIONS);
     const output: string[] = [];

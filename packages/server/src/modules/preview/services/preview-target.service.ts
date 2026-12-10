@@ -3,7 +3,8 @@ import { failureOf, type Refused } from '@agent-remote-control/protocol/server-m
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
-import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
+import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { IProjectPreviewPort } from '../../projects/ports/project-preview.port.js';
 import { ITaskFoldersPort } from '../../workspace/ports/task-folders.port.js';
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
 
@@ -13,12 +14,8 @@ export type PreviewTarget = {
   readonly task?: PreviewTask;
   /** Where the preview runs: the project folder, or the folder of the task. */
   readonly folder: string;
-  readonly setupCommand: string | null;
-  readonly devCommand: string | null;
-  readonly buildCommand: string | null;
-  readonly outputDir: string | null;
-  readonly workingDir: string | null;
-  readonly previewPort: number | null;
+  /** How the project runs its previews; `null` while none is recorded. A task folder mirrors its project, so it runs the same. */
+  readonly preview: ProjectPreview | null;
 };
 
 export type PreviewTargetOutcome =
@@ -28,14 +25,14 @@ export type PreviewTargetOutcome =
 type FolderOutcome = { readonly ok: true; readonly folder: string } | Refused;
 
 /**
- * The folder and commands a preview is asked for. A client names a project and, for a task folder, the conversation and
+ * The folder a preview is asked for and the project's preview it runs. A client names a project and, for a task folder, the conversation and
  * task: the path is always resolved here, from the workspace and the task folders, and never taken from the client.
  */
 @Injectable()
 export class PreviewTargetService {
   constructor(
     @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
-    @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
+    @Inject(IProjectPreviewPort) private readonly previews: IProjectPreviewPort,
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     @Inject(ITaskFoldersPort) private readonly taskFolders: ITaskFoldersPort,
   ) {}
@@ -50,10 +47,9 @@ export class PreviewTargetService {
     if (!folder.ok) {
       return folder;
     }
-    const { setupCommand, devCommand, buildCommand, outputDir, workingDir, previewPort } = await this.projectSettings.get(project);
     return {
       ok: true,
-      target: { project, ...(task !== undefined && { task }), folder: folder.folder, setupCommand, devCommand, buildCommand, outputDir, workingDir, previewPort },
+      target: { project, ...(task !== undefined && { task }), folder: folder.folder, preview: await this.previews.get(project) },
     };
   }
 
@@ -77,8 +73,13 @@ export class PreviewTargetService {
     return ids;
   }
 
-  async savePreviewPort(project: string, previewPort: number): Promise<void> {
-    await this.projectSettings.save(project, { previewPort });
+  /** The ports the services of the project folder's previews had last. */
+  ports(project: string): Promise<ReadonlyMap<string, number>> {
+    return this.previews.ports(project);
+  }
+
+  async savePort(project: string, service: string, port: number): Promise<void> {
+    await this.previews.savePort(project, service, port);
   }
 
   private async resolveTaskFolder(project: string, task: PreviewTask): Promise<FolderOutcome> {

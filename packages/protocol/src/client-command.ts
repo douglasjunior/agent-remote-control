@@ -13,7 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
-import { previewHostSchema, previewModeSchema, previewTaskSchema } from './preview.js';
+import { previewHostSchema, previewModeSchema, previewNameSchema, previewTaskSchema } from './preview.js';
 import { pushSubscriptionSchema } from './push.js';
 import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -73,22 +73,26 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agents.list') }),
   z.object({ type: z.literal('projects.list') }),
   /**
-   * Opens the preview of the project folder, or of the folder of `task` when given, in `mode` (`dev` when left out):
-   * the server answers with its state and starts it unless it is running, starting or failed. A project that has
-   * recorded the command of the mode always has its preview open; asking also counts as someone still looking.
+   * Opens the preview of the web `service` (the project's first one when left out) in the project folder, or in the
+   * folder of `task` when given, in `mode` (`dev` when left out): the server answers with the state of the folder's
+   * preview and starts the setup, the service and the services it depends on, unless they run, start or failed. A
+   * project that has recorded its preview always has it open; asking also counts as someone still looking.
    */
-  z.object({ type: z.literal('preview.open'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
-  /** Starts a preview again, which is how the panel recovers from a failure. */
-  z.object({ type: z.literal('preview.retry'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional() }),
-  /** Builds a bundled preview again, which is how its page shows the changes made since the last build. */
-  z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional() }),
+  z.object({ type: z.literal('preview.open'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), service: previewNameSchema.optional() }),
+  /**
+   * Starts again what failed in the preview of `service`: a failed setup step and everything after it, or the failed
+   * services the preview needs, which is how the panel recovers from a failure.
+   */
+  z.object({ type: z.literal('preview.retry'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), service: previewNameSchema.optional() }),
+  /** Builds a service of a bundled preview again, which is how its page shows the changes made since the last build. */
+  z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional(), service: previewNameSchema }),
   /** Asks which tasks of the conversation have a folder to preview. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**
    * Issues a short-lived ticket to open the authenticated preview proxy for a running dev preview. `host` is the
    * hostname the page used to reach this server; the proxy answers only requests addressed to it.
    */
-  z.object({ type: z.literal('preview.ticket'), requestId: z.string(), project: z.string().min(1), task: previewTaskSchema.optional(), host: previewHostSchema }),
+  z.object({ type: z.literal('preview.ticket'), requestId: z.string(), project: z.string().min(1), task: previewTaskSchema.optional(), service: previewNameSchema, host: previewHostSchema }),
   z.object({ type: z.literal('skills.list') }),
   z.object({ type: z.literal('skill.get'), name: z.string().min(1) }),
   z.object({ type: z.literal('skill.delete'), requestId: z.string(), name: z.string().min(1) }),

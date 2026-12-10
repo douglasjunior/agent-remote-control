@@ -14,6 +14,7 @@ export const SKILL_NAMES = {
   mobileTesting: 'mobile-testing',
   gitRemote: 'git-remote',
   repositorySetup: 'repository-setup',
+  projectPreview: 'project-preview',
   reviewPublishing: 'review-publishing',
   runningChecks: 'running-checks',
   roleGuide: 'role-guide',

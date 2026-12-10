@@ -19,7 +19,7 @@ import type {
 import type { AgentToolName } from '../constants/agent-tools.constant.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
-import { readProjectCommandFields } from '../utils/project-commands.util.js';
+import { readProjectPreview } from '../utils/project-preview-request.util.js';
 
 
 type Args = Readonly<Record<string, unknown>>;
@@ -59,8 +59,8 @@ export class AgentToolRequestService {
         return { kind: 'skill_list' };
       case 'project_create':
         return this.projectCreate(args);
-      case 'project_set_commands':
-        return this.projectSetCommands(args);
+      case 'project_set_preview':
+        return this.projectSetPreview(args);
       case 'preview_show':
         return this.previewShow(args);
       case 'task_undo':
@@ -151,20 +151,30 @@ export class AgentToolRequestService {
     return { kind: 'project_create', name, template };
   }
 
-  private projectSetCommands(args: Args): AgentRequest {
+  private projectSetPreview(args: Args): AgentRequest {
     const project = this.required(args, 'project').trim();
-    return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => this.optional(args, key)) };
+    const preview = readProjectPreview(
+      this.objects(args, 'setup').map(item => (key: string) => item[key]),
+      this.objects(args, 'services').map(item => (key: string) => item[key]),
+    );
+    if ('fail' in preview) {
+      throw new InvalidArgument(preview.fail);
+    }
+    return { kind: 'project_set_preview', project, preview };
   }
 
   private previewShow(args: Args): AgentRequest {
     const project = this.optional(args, 'project')?.trim() || undefined;
     const rawTask = this.optional(args, 'task')?.trim() || undefined;
+    const service = this.optional(args, 'service')?.trim() || undefined;
     if ((project === undefined) === (rawTask === undefined)) {
       throw new InvalidArgument('Pass either project or task, not both.');
     }
-    return rawTask !== undefined
-      ? { kind: 'preview_show', task: normalizeArtifactId(rawTask) }
-      : { kind: 'preview_show', project };
+    return {
+      kind: 'preview_show',
+      ...(rawTask !== undefined ? { task: normalizeArtifactId(rawTask) } : { project }),
+      ...(service !== undefined && { service }),
+    };
   }
 
   private commonFields(args: Args): {

@@ -33,7 +33,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     systemPromptEveryTurn: true,
     delegation: {},
     artifacts: CEO_ARTIFACT_ACCESS,
-    projects: { create: true, setCommands: true, showPreview: true },
+    projects: { create: true, setPreview: true, showPreview: true },
     writesSkills: true,
   },
   {
@@ -45,7 +45,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     buildSystemPrompt: (_team, agentInterface) => buildGitOpsSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', artifact: 'optional' },
     artifacts: GIT_OPS_ARTIFACT_ACCESS,
-    projects: { create: true, setCommands: true },
+    projects: { create: true, setPreview: true },
     buildReentryNote: buildGitOpsReentryNote,
   },
   {
@@ -107,7 +107,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       },
     },
     artifacts: DEVELOPER_ARTIFACT_ACCESS,
-    projects: { setCommands: true },
+    projects: { setPreview: true },
     buildReentryNote: buildDeveloperReentryNote,
   },
   {
@@ -163,7 +163,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     buildSystemPrompt: (_team, agentInterface) => buildItSupportSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', asksUser: true, userInitiatedOnly: true },
     artifacts: IT_SUPPORT_ARTIFACT_ACCESS,
-    projects: { setCommands: true },
+    projects: { setPreview: true },
     buildReentryNote: buildItSupportReentryNote,
   },
 ];

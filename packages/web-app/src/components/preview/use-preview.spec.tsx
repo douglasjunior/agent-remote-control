@@ -13,7 +13,7 @@ describe('usePreview', () => {
     const wrapper = ({ children }: { readonly children: ReactNode }) => (
       <ConnectionProvider connection={connection}>{children}</ConnectionProvider>
     );
-    const { result, rerender } = renderHook(({ active }) => usePreview({ project: 'shop' }, 'dev', active), { wrapper, initialProps: { active: false } });
+    const { result, rerender } = renderHook(({ active }) => usePreview('c1', { project: 'shop' }, 'dev', active), { wrapper, initialProps: { active: false } });
     act(() => connection.emitStatus('open'));
 
     act(() => connection.emitEvent({ type: 'preview.reload', project: 'blog' }));

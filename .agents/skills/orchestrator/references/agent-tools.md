@@ -29,15 +29,15 @@ tool, a schema or the instructions.
 | `skill_list` | `writesSkills` | none |
 | `skill_write` | `writesSkills` | `name`, `description`, `roles` (enum of the registry roles) and `content`, all required |
 | `project_create` | `projects.create` (CEO, GIT_OPS) | `name` (required), `template` (enum `PROJECT_TEMPLATE_IDS`, defaults to `web-app`); returns the folder name, template description and `AGENTS.md` reminder |
-| `project_set_commands` | `projects.setCommands` (CEO, GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` (required), `setup_command`, `dev_command`, `build_command`, `output_dir`, `working_dir` (`"none"` clears; `"."` clears `working_dir`) |
-| `preview_show` | `projects.showPreview` (CEO) | `project` or `task` (exactly one required); starts the dev preview, waits until running or failed, and emits `preview.focus`; a project without a dev command fails with the instruction to read its manifest, lockfile and README, record the commands with `project_set_commands` and call `preview_show` again |
+| `project_set_preview` | `projects.setPreview` (CEO, GIT_OPS, DEVELOPER, IT_SUPPORT) | `project` and `services` (required), `setup`: arrays of objects (`setup`: `name`, `command`, `directory`; `services`: `name`, `command`, `directory`, `web`, `depends_on`, `ready_port`, `build_command`, `output_dir`), read by `readProjectPreview` (`utils/project-preview-request.util.ts`, shared with the tag) and checked with `projectPreviewSchema`, every broken rule listed; replaces the recorded preview, which stops the project's running previews |
+| `preview_show` | `projects.showPreview` (CEO) | `project` or `task` (exactly one required), `service` (the web service; the first when left out); starts its dev preview with what it needs as a retry (what failed starts again, so a call after a fix shows the fix), waits until it runs or something on its way fails, and emits `preview.focus`; a project without a preview fails with the instruction to record it with `project_set_preview` and call `preview_show` again |
 | `task_undo` | `undo` (CEO) | `task` (required); restores a task that holds a direct-change claim or recorded direct-change commits under an atomic project claim (stashes uncommitted changes if dirty, reverts `directCommits` newest first after default branch / ancestor / no-merge checks, drops stash on success or pops it on failure, releases `directClaim`) and marks it `cancelled` |
 
-With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, `project_set_commands`, `preview_show` and `task_undo`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
+With the built-in roles: the CEO gets the eight board/skill tools plus `project_create`, `project_set_preview`, `preview_show` and `task_undo`, its update with `title`, `status`, `parent`, `project`, `depends_on`,
 every refinement, `sections` (`overview`) and `note`; the developer gets `artifact_list`, `artifact_read`,
 `artifact_update` (`branch`, `pull_requests`, `sections` with `implementation_notes`, `note`), `artifact_comment`,
-`skill_read` and `project_set_commands`; the code reviewer the first five; GIT_OPS gets `artifact_list`, `artifact_read`, `artifact_update`, `artifact_comment`, `skill_read`, `project_create` and `project_set_commands`; IT
-support gets `artifact_list`, `artifact_read`, `artifact_comment`, `skill_read` and `project_set_commands`.
+`skill_read` and `project_set_preview`; the code reviewer the first five; GIT_OPS gets `artifact_list`, `artifact_read`, `artifact_update`, `artifact_comment`, `skill_read`, `project_create` and `project_set_preview`; IT
+support gets `artifact_list`, `artifact_read`, `artifact_comment`, `skill_read` and `project_set_preview`.
 
 ## Results
 

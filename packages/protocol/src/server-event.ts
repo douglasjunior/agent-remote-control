@@ -12,7 +12,7 @@ import { conversationStateSchema, conversationSummarySchema } from './conversati
 import { lanAccessSchema } from './lan-access.js';
 import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewPhaseSchema, previewStopReasonSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
@@ -35,15 +35,6 @@ export type InterruptedWork = z.infer<typeof interruptedWorkSchema>;
  * history only replaces an entry in place or appends one.
  */
 const entryPositionSchema = z.number().int().min(0);
-
-const previewStateBase = z.object({
-  type: z.literal('preview.state'),
-  project: z.string(),
-  task: previewTaskSchema.optional(),
-  mode: previewModeSchema,
-  revision: z.number().int().nonnegative(),
-  configured: z.boolean(),
-});
 
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth.ok') }),
@@ -121,27 +112,28 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /** The project folders of the workspace, the values an artifact's project takes. */
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
   /**
-   * The state of a preview, answering `preview.open`, `preview.retry` and `preview.rebuild` and broadcast on every
-   * change. `task` is set for the folder of a task. `configured` tells whether the project has recorded the command this
-   * `mode` needs (the dev command, or the build command). A `stopped` preview says why in `reason`; while `starting`, `phase` is the step running; a `running` dev preview
-   * has a `proxyPort`; a bundled one has none, since its page is served through the preview connection, and counts its
-   * builds in `revision`. A `failed` preview carries the `phase` that failed, its `error` and the end of
-   * the step's output in `logs`, which `logsCut` marks as shortened.
+   * The preview of a folder (`task` set for the folder of a task) in a `mode`, answering `preview.open`, `preview.retry`
+   * and `preview.rebuild` and broadcast on every change. `previews` names the web services a person can open in this
+   * mode (empty while the project has recorded none, which `configured` false says too); `state` is what it is doing.
    */
-  z.discriminatedUnion('status', [
-    previewStateBase.extend({ status: z.literal('stopped'), reason: previewStopReasonSchema }),
-    previewStateBase.extend({ status: z.literal('starting'), phase: previewPhaseSchema }),
-    previewStateBase.extend({ status: z.literal('running'), proxyPort: z.number().int().positive().optional() }),
-    previewStateBase.extend({ status: z.literal('failed'), phase: previewPhaseSchema, error: z.string(), ...codedFieldsShape, logs: z.array(z.string()), logsCut: z.boolean() }),
-  ]),
-  /** The commands of a project changed: panels showing a preview of it (its folder or a task folder) open it again. */
-  z.object({ type: z.literal('preview.commands'), project: z.string() }),
+  z.object({
+    type: z.literal('preview.state'),
+    project: z.string(),
+    task: previewTaskSchema.optional(),
+    mode: previewModeSchema,
+    configured: z.boolean(),
+    previews: z.array(previewNameSchema),
+    state: previewRunStateSchema,
+  }),
+  /** An agent recorded the preview of a project again: panels showing it (its folder or a task folder) open it again. */
+  z.object({ type: z.literal('preview.changed'), project: z.string() }),
   /** Answers `preview.ticket` (same `requestId`) with the proxy port and a single-use ticket for the requesting connection. */
   z.object({
     type: z.literal('preview.ticket'),
     requestId: z.string(),
     project: z.string(),
     task: previewTaskSchema.optional(),
+    service: previewNameSchema,
     port: z.number().int().positive(),
     ticket: z.string().min(1),
   }),
@@ -155,13 +147,14 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     project: z.string(),
     task: previewTaskSchema.optional(),
     mode: previewModeSchema.optional(),
+    service: previewNameSchema.optional(),
     reason: z.string(),
     ...codedFieldsShape,
   }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
-  /** Sent when the server wants open web pages of a conversation to open the preview panel on a target. */
-  z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema }),
+  /** Sent when the server wants open web pages of a conversation to open the preview panel on a target and, when given, one of its previews. */
+  z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema, service: previewNameSchema.optional() }),
   /** Sent when the server wants open panels showing this preview target to reload their page. */
   z.object({ type: z.literal('preview.reload'), project: z.string().min(1), task: previewTaskSchema.optional() }),
   /** Every skill the agents read, built-in and the user's own. */

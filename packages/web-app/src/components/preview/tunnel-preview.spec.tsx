@@ -1,3 +1,4 @@
+import type { PreviewMode, PreviewRunState, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
 import {
   decodePreviewFrame,
   encodePreviewFrame,
@@ -20,19 +21,18 @@ const DIRECT_NOTICE = 'Preview needs a direct connection. This one goes through 
 const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its administrator sets P2P_PREVIEW_ORIGIN.';
 const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows previews.';
 
-/** A `preview.state` with the fields a test changes; the status decides which others it needs. */
-function state(change: Record<string, unknown> = {}): ServerEvent {
-  return {
-    type: 'preview.state',
-    project: 'shop',
-    mode: 'bundled',
-    status: 'stopped',
-    reason: 'not-started',
-    revision: 0,
-    configured: true,
-    ...change,
-  } as ServerEvent;
+/** A `preview.state` of a project whose one preview is `web`, bundled unless a test says otherwise. */
+function state({ task, mode = 'bundled', configured = true, run = { status: 'stopped', reason: 'not-started' } }: {
+  readonly task?: PreviewTask;
+  readonly mode?: PreviewMode;
+  readonly configured?: boolean;
+  readonly run?: PreviewRunState;
+} = {}): ServerEvent {
+  return { type: 'preview.state', project: 'shop', ...(task !== undefined && { task }), mode, configured, previews: configured ? ['web'] : [], state: run };
 }
+
+const web = (service: PreviewServiceState): PreviewRunState => ({ status: 'running', services: [service] });
+const builtRevision = (revision: number): PreviewRunState => web({ name: 'web', web: true, dependsOn: [], status: 'running', revision });
 
 const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 const fromHost = (channel: FakePreviewChannel, type: PreviewFrameType, requestId = 0, payload?: Uint8Array | object) =>
@@ -61,7 +61,7 @@ const sentOf = (app: AppHarness, type: string) => app.connection.sent.filter(com
 
 /** Runs the project's preview and brings the connection to the point the host serves it over a path of the given kind. */
 async function connect(app: AppHarness, path: 'direct' | 'relay' | 'unknown' = 'direct') {
-  act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
+  act(() => app.connection.emitEvent(state({ run: builtRevision(1) })));
   await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
   const channel = channelOf(app);
   act(() => channel.handlers.onOpen());
@@ -114,9 +114,9 @@ describe('TunnelPreview', () => {
       const { app, panel } = await openRemote();
       await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' }));
 
-      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'build' })));
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'build' }) })));
 
-      expect(within(panel).getByRole('status')).toHaveTextContent('Building the project…');
+      expect(within(panel).getByRole('status')).toHaveTextContent('Building "web"…');
       expect(within(panel).queryByRole('button', { name: /start preview|Stop preview/i })).not.toBeInTheDocument();
       expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
     });
@@ -127,28 +127,28 @@ describe('TunnelPreview', () => {
 
       await user.click(within(panel).getByRole('button', { name: 'Ask to set up the preview' }));
 
-      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Set up the preview of the project "shop": find its setup, dev, build and output commands and record them.');
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Set up the preview of the project "shop": find every app, backend and service it runs and record its setup steps and services, with their builds.');
     });
 
     it('should show the build that failed and the refusal of the server', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ status: 'failed', phase: 'build', error: 'The build stopped with exit code 2', logs: ['error TS2322'], logsCut: false })));
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'failed', phase: 'build', error: 'The build stopped with exit code 2', logs: ['error TS2322'], logsCut: false }) })));
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', reason: 'no build command' }));
 
       expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('The build stopped with exit code 2');
-      expect(within(panel).getByLabelText('Build log')).toHaveTextContent('error TS2322');
+      expect(within(panel).getByLabelText('Log of web')).toHaveTextContent('error TS2322');
       expect(within(panel).getAllByRole('alert')[0]).toHaveTextContent('no build command');
     });
 
-    it('should say the project is building or installing dependencies', async () => {
+    it('should say which setup step runs, then that the preview builds', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'setup' })));
-      expect(within(panel).getByRole('status')).toHaveTextContent('Installing dependencies…');
+      act(() => app.connection.emitEvent(state({ run: { status: 'starting', step: 'install', services: [{ name: 'web', web: true, dependsOn: [], status: 'waiting' }] } })));
+      expect(within(panel).getByRole('status')).toHaveTextContent('Running "install"…');
 
-      act(() => app.connection.emitEvent(state({ status: 'starting', phase: 'build' })));
-      expect(within(panel).getByRole('status')).toHaveTextContent('Building the project…');
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'build' }) })));
+      expect(within(panel).getByRole('status')).toHaveTextContent('Building "web"…');
     });
 
     it('should say there is no project yet', async () => {
@@ -161,15 +161,28 @@ describe('TunnelPreview', () => {
       expect(await screen.findByText('No app yet')).toBeInTheDocument();
     });
 
+    it('should keep the preview chosen for live reload when the bundled preview cannot build it', async () => {
+      const { user, app, panel } = await openRemote();
+      act(() => app.connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' }, service: 'admin' }));
+      await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'admin' }));
+
+      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', reason: 'not built', code: 'preview.unknownService' }));
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' });
+      expect(localStorage.getItem('arc.previewService.c1.shop')).toBe('admin');
+
+      await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
+      await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' }));
+    });
+
     it('should switch to the dev server with live reload', async () => {
       const { user, app, panel } = await openRemote();
 
       await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
       await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'dev' }));
       act(() => app.connection.emitEvent(state({ mode: 'dev' })));
-      act(() => app.connection.emitEvent(state({ mode: 'dev', status: 'starting', phase: 'start' })));
+      act(() => app.connection.emitEvent(state({ mode: 'dev', run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'start' }) })));
 
-      expect(within(panel).getByRole('status')).toHaveTextContent('Starting the dev server…');
+      expect(within(panel).getByRole('status')).toHaveTextContent('Starting "web"…');
     });
   });
 
@@ -192,7 +205,7 @@ describe('TunnelPreview', () => {
 
       act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: (relay as HTMLIFrameElement).contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
 
-      const frame = await within(panel).findByTitle('Preview of shop');
+      const frame = await within(panel).findByTitle('Preview of shop · web');
       expect(frame).toHaveAttribute('src', `${origin}/?__arc_session=${sessionId}`);
       expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
 
@@ -208,7 +221,7 @@ describe('TunnelPreview', () => {
       const { app, panel } = await openRemote();
       (app.connection as { openPreviewChannel?: unknown }).openPreviewChannel = undefined;
 
-      act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
+      act(() => app.connection.emitEvent(state({ run: builtRevision(1) })));
 
       expect(within(panel).getByRole('status')).toHaveTextContent('Connecting to the host…');
     });
@@ -219,13 +232,13 @@ describe('TunnelPreview', () => {
       const relay = await within(panel).findByTitle('Preview relay') as HTMLIFrameElement;
       const origin = new URL(relay.src).origin;
       act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
-      const frame = await within(panel).findByTitle('Preview of shop');
+      const frame = await within(panel).findByTitle('Preview of shop · web');
 
       await user.click(within(panel).getByRole('button', { name: 'Refresh preview' }));
-      act(() => app.connection.emitEvent(state({ status: 'running', revision: 2 })));
+      act(() => app.connection.emitEvent(state({ run: builtRevision(2) })));
 
-      expect(sentOf(app, 'preview.rebuild')).toEqual([{ type: 'preview.rebuild', project: 'shop' }]);
-      expect(await within(panel).findByTitle('Preview of shop')).not.toBe(frame);
+      expect(sentOf(app, 'preview.rebuild')).toEqual([{ type: 'preview.rebuild', project: 'shop', service: 'web' }]);
+      expect(await within(panel).findByTitle('Preview of shop · web')).not.toBe(frame);
     });
 
     it('should reload the tunnel iframe on preview.reload for the active target only', async () => {
@@ -234,14 +247,14 @@ describe('TunnelPreview', () => {
       const relay = await within(panel).findByTitle('Preview relay') as HTMLIFrameElement;
       const origin = new URL(relay.src).origin;
       act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
-      const initialFrame = await within(panel).findByTitle('Preview of shop');
+      const initialFrame = await within(panel).findByTitle('Preview of shop · web');
 
       act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'blog' }));
       act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop', task: { conversationId: 'c1', taskId: 'T-3' } }));
-      expect(await within(panel).findByTitle('Preview of shop')).toBe(initialFrame);
+      expect(await within(panel).findByTitle('Preview of shop · web')).toBe(initialFrame);
 
       act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
-      expect(await within(panel).findByTitle('Preview of shop')).not.toBe(initialFrame);
+      expect(await within(panel).findByTitle('Preview of shop · web')).not.toBe(initialFrame);
     });
 
     it('should not take messages of a page that is not one of its frames', async () => {
@@ -252,7 +265,7 @@ describe('TunnelPreview', () => {
 
       act(() => window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example.com', source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
 
-      expect(within(panel).queryByTitle('Preview of shop')).not.toBeInTheDocument();
+      expect(within(panel).queryByTitle('Preview of shop · web')).not.toBeInTheDocument();
       expect(origin).not.toBe('https://evil.example.com');
     });
 
@@ -261,7 +274,7 @@ describe('TunnelPreview', () => {
       const channel = await connect(app);
       const opens = sentOf(app, 'preview.open').length;
 
-      act(() => app.connection.emitEvent(state({ status: 'stopped', reason: 'idle' })));
+      act(() => app.connection.emitEvent(state({ run: { status: 'stopped', reason: 'idle' } })));
 
       expect(channel.closed).toBe(true);
       expect(sentOf(app, 'preview.open')).toHaveLength(opens + 1);
@@ -274,11 +287,11 @@ describe('TunnelPreview', () => {
       await user.click(await screen.findByRole('option', { name: 'T-3 Cart' }));
       const task = { conversationId: 'c1', taskId: 'T-3' };
 
-      act(() => app.connection.emitEvent(state({ task, status: 'running', revision: 1 })));
+      act(() => app.connection.emitEvent(state({ task, run: builtRevision(1) })));
       await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
       act(() => channelOf(app).handlers.onOpen());
 
-      expect(JSON.parse(new TextDecoder().decode(decodePreviewFrame(channelOf(app).sent[0])!.payload))).toEqual({ project: 'shop', task, mode: 'bundled' });
+      expect(JSON.parse(new TextDecoder().decode(decodePreviewFrame(channelOf(app).sent[0])!.payload))).toEqual({ project: 'shop', task, mode: 'bundled', service: 'web' });
     });
   });
 
@@ -302,7 +315,7 @@ describe('TunnelPreview', () => {
 
     it('should close when the channel closes', async () => {
       const { app, panel } = await openRemote();
-      act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
+      act(() => app.connection.emitEvent(state({ run: builtRevision(1) })));
       await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
 
       act(() => channelOf(app).handlers.onClose('closed'));
@@ -350,7 +363,7 @@ describe('TunnelPreview', () => {
   describe('a connection that fails', () => {
     it('should say when the preview channel closes', async () => {
       const { app, panel } = await openRemote();
-      act(() => app.connection.emitEvent(state({ status: 'running', revision: 1 })));
+      act(() => app.connection.emitEvent(state({ run: builtRevision(1) })));
       await waitFor(() => expect(app.connection.previewChannels).toHaveLength(1));
 
       act(() => channelOf(app).handlers.onClose('closed'));

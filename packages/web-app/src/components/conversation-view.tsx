@@ -34,6 +34,7 @@ import { HeaderActions } from './header-actions.js';
 import { HeldMessageNotice } from './held-message-notice.js';
 import { IconButton } from './icon-button.js';
 import { PreviewPanel } from './preview/preview-panel.js';
+import { rememberPreviewService } from './preview/preview-service-memory.js';
 import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
 import { SettingsSheet } from './settings-sheet.js';
 import { SquadPanel } from './squad/squad-panel.js';
@@ -141,6 +142,9 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       connection.send({ type: 'profiles.get', conversationId });
     } else if (event.type === 'preview.focus' && event.conversationId === conversationId) {
       rememberPreviewTarget(conversationId, previewTargetValue(event.target));
+      if (event.service !== undefined) {
+        rememberPreviewService(conversationId, event.target.project, event.service);
+      }
       if (compact) {
         void navigate(previewPath(conversationId));
       } else {

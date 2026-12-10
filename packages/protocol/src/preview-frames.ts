@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { previewModeSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewNameSchema, previewTaskSchema } from './preview.js';
 
 
 /** The data channel a preview connection opens to a host, apart from the `arc` channel of the web channel. */
@@ -57,6 +57,7 @@ export const previewTargetFrameSchema = z.object({
   project: z.string().min(1),
   task: previewTaskSchema.optional(),
   mode: previewModeSchema,
+  service: previewNameSchema,
 });
 export type PreviewTargetFrame = z.infer<typeof previewTargetFrameSchema>;
 

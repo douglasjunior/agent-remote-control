@@ -50,14 +50,14 @@ describe('PreviewTunnelClient', () => {
   beforeEach(() => {
     channel = new FakeChannel();
     events = { onReady: rs.fn(), onRefused: rs.fn() };
-    client = new PreviewTunnelClient(channel, { project: 'shop', mode: 'bundled' }, events);
+    client = new PreviewTunnelClient(channel, { project: 'shop', mode: 'bundled', service: 'web' }, events);
   });
 
   it('should name the preview when the channel opens and tell when the host serves it', () => {
     client.open();
     client.receive(fromHost(FRAME.ready, 0));
 
-    expect(channel.json(FRAME.target)).toEqual([{ project: 'shop', mode: 'bundled' }]);
+    expect(channel.json(FRAME.target)).toEqual([{ project: 'shop', mode: 'bundled', service: 'web' }]);
     expect(events.onReady).toHaveBeenCalledOnce();
   });
 

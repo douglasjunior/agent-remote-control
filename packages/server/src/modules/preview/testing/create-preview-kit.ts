@@ -1,11 +1,11 @@
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
-import { StubProjectSettingsPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort } from '../../projects/testing/stub-project-ports.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
-import { PreviewSessionsService } from '../services/preview-sessions.service.js';
+import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
@@ -35,7 +35,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const proxies = new StubPreviewProxyPort();
   const bundles = new StubPreviewBundlePort();
   const runtimeSettings = new StubRuntimeSettings();
-  const projectSettings = new StubProjectSettingsPort();
+  const projectPreviews = new StubProjectPreviewPort();
   const workspace = new StubWorkspacePort(folders);
   const taskFolders = new StubTaskFoldersPort();
   const folderWatch = new StubFolderWatchPort();
@@ -50,27 +50,27 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     ],
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
-  const sessions = new PreviewSessionsService(processes, network, proxies, bundles, runtimeSettings, folderWatch);
-  const targets = new PreviewTargetService(workspace, projectSettings, artifacts, taskFolders);
-  const start = new StartPreviewUseCase(targets, sessions);
+  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, folderWatch);
+  const targets = new PreviewTargetService(workspace, projectPreviews, artifacts, taskFolders);
+  const start = new StartPreviewUseCase(targets, runs);
   return {
     processes,
     network,
     proxies,
     bundles,
     runtimeSettings,
-    projectSettings,
+    projectPreviews,
     workspace,
     taskFolders,
     folderWatch,
     focusNotifier,
     reloadNotifier,
-    sessions,
+    runs,
     targets,
     start,
-    show: new ShowPreviewUseCase(targets, sessions, start, focusNotifier),
-    open: new OpenPreviewUseCase(targets, sessions, start),
+    show: new ShowPreviewUseCase(targets, runs, start, focusNotifier),
+    open: new OpenPreviewUseCase(targets, runs, start),
     listTasks: new ListPreviewTasksUseCase(targets),
-    issueTicket: new IssuePreviewTicketUseCase(targets, sessions),
+    issueTicket: new IssuePreviewTicketUseCase(targets, runs),
   };
 }

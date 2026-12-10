@@ -1,3 +1,4 @@
+import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,18 +12,22 @@ import { PREVIEW_POLL_MS } from './preview/use-preview.js';
 const defaultMatchMedia = globalThis.matchMedia;
 const narrowWindow = () => rs.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: rs.fn(), removeEventListener: rs.fn() }));
 const conversationNav = () => screen.getByRole('navigation', { name: 'Conversation' });
-const failedState = {
+const failedState: ServerEvent = {
   type: 'preview.state',
   project: 'shop',
   mode: 'dev',
-  status: 'failed',
-  phase: 'start',
-  error: 'Port in use',
-  logs: [] as string[],
-  logsCut: false,
-  revision: 1,
   configured: true,
-} as const;
+  previews: ['web'],
+  state: { status: 'running', services: [{ name: 'web', web: true, dependsOn: [], status: 'failed', phase: 'start', error: 'Port in use', logs: [], logsCut: false }] },
+};
+const runningState: ServerEvent = {
+  type: 'preview.state',
+  project: 'shop',
+  mode: 'dev',
+  configured: true,
+  previews: ['web'],
+  state: { status: 'running', services: [{ name: 'web', web: true, dependsOn: [], status: 'running', proxyPort: 5201, revision: 0 }] },
+};
 
 function responsiveWindow(initialCompact: boolean) {
   let matches = initialCompact;
@@ -72,9 +77,9 @@ describe('ConversationView preview', () => {
         connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' } });
       });
       const panel = screen.getByRole('complementary', { name: 'Preview' });
-      act(() => connection.emitEvent({ type: 'preview.state', project: 'shop', mode: 'dev', status: 'running', proxyPort: 5201, revision: 1, configured: true }));
+      act(() => connection.emitEvent(runningState));
       await act(async () => connection.emitEvent(ticketAnswer(connection, 't1', 5201)));
-      const frame = within(panel).getByTitle('Preview of shop');
+      const frame = within(panel).getByTitle('Preview of shop · web');
       const opensBefore = connection.sent.filter(command => command.type === 'preview.open').length;
 
       fireEvent.click(screen.getByRole('link', { name: 'Chat' }));
@@ -83,7 +88,7 @@ describe('ConversationView preview', () => {
       const hiddenPanel = screen.getByRole('complementary', { name: 'Preview', hidden: true });
       expect(hiddenPanel).toBe(panel);
       expect(hiddenPanel).not.toBeVisible();
-      expect(within(hiddenPanel).getByTitle('Preview of shop')).toBe(frame);
+      expect(within(hiddenPanel).getByTitle('Preview of shop · web')).toBe(frame);
 
       act(() => rs.advanceTimersByTime(PREVIEW_POLL_MS * 2));
       expect(connection.sent.filter(command => command.type === 'preview.open')).toHaveLength(opensBefore);
@@ -93,7 +98,7 @@ describe('ConversationView preview', () => {
       expect(router.state.location.pathname).toBe('/c/c1/preview');
       expect(screen.getByRole('complementary', { name: 'Preview' })).toBe(panel);
       expect(panel).toBeVisible();
-      expect(within(panel).getByTitle('Preview of shop')).toBe(frame);
+      expect(within(panel).getByTitle('Preview of shop · web')).toBe(frame);
       expect(connection.sent.filter(command => command.type === 'preview.open')).toHaveLength(opensBefore + 1);
 
       act(() => rs.advanceTimersByTime(PREVIEW_POLL_MS));
@@ -176,15 +181,15 @@ describe('ConversationView preview', () => {
         connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' } });
       });
       const panel = screen.getByRole('complementary', { name: 'Preview' });
-      act(() => connection.emitEvent({ type: 'preview.state', project: 'shop', mode: 'dev', status: 'running', proxyPort: 5201, revision: 1, configured: true }));
+      act(() => connection.emitEvent(runningState));
       await act(async () => connection.emitEvent(ticketAnswer(connection, 't1', 5201)));
-      const frame = within(panel).getByTitle('Preview of shop');
+      const frame = within(panel).getByTitle('Preview of shop · web');
 
       setCompact(false);
 
       expect(router.state.location.pathname).toBe('/c/c1');
       expect(screen.getByRole('complementary', { name: 'Preview' })).toBe(panel);
-      expect(within(panel).getByTitle('Preview of shop')).toBe(frame);
+      expect(within(panel).getByTitle('Preview of shop · web')).toBe(frame);
 
       await user.click(screen.getByRole('button', { name: 'Hide preview' }));
       expect(screen.getByRole('complementary', { name: 'Preview', hidden: true })).not.toBeVisible();
@@ -192,7 +197,7 @@ describe('ConversationView preview', () => {
       setCompact(true);
       await user.click(screen.getByRole('link', { name: 'Preview' }));
       expect(screen.getByRole('complementary', { name: 'Preview' })).toBe(panel);
-      expect(within(panel).getByTitle('Preview of shop')).toBe(frame);
+      expect(within(panel).getByTitle('Preview of shop · web')).toBe(frame);
     });
   });
 });

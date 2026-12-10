@@ -1,28 +1,29 @@
+import { SINGLE_WEB_PREVIEW } from '../../projects/testing/project-preview.fixture.js';
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
 import { IssuePreviewTicketUseCase } from './issue-preview-ticket.use-case.js';
 
 
 describe('IssuePreviewTicketUseCase', () => {
-  it('should issue a ticket when the dev preview is running', async () => {
+  it('should issue a ticket for a running web service', async () => {
     const kit = createPreviewKit(['shop']);
-    await kit.projectSettings.save('shop', { devCommand: 'pnpm dev -- --port {port}' });
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
     kit.network.listening.add(5200);
-    await kit.start.execute({ project: 'shop' });
-    await rs.waitFor(() => expect(kit.sessions.state(kit.workspace.resolveRepositoryPath('shop'), 'shop').status).toBe('running'));
-    const useCase = new IssuePreviewTicketUseCase(kit.targets, kit.sessions);
+    await kit.start.execute({ project: 'shop', action: 'open' });
+    await rs.waitFor(() => expect(kit.runs.servicePort('/workspaces/shop', 'web')).toBe(5200));
+    const useCase = new IssuePreviewTicketUseCase(kit.targets, kit.runs);
 
-    const outcome = await useCase.execute({ project: 'shop', host: 'arc.local' });
+    const outcome = await useCase.execute({ project: 'shop', service: 'web', host: 'arc.local' });
 
     expect(outcome).toEqual({ ok: true, port: 5201, ticket: 'ticket-5201-1' });
   });
 
-  it('should refuse when the target is unknown or not running', async () => {
+  it('should refuse when the target is unknown or the service does not run', async () => {
     const kit = createPreviewKit(['shop']);
-    const useCase = new IssuePreviewTicketUseCase(kit.targets, kit.sessions);
+    const useCase = new IssuePreviewTicketUseCase(kit.targets, kit.runs);
 
-    expect(await useCase.execute({ project: 'missing', host: 'arc.local' })).toMatchObject({ ok: false, error: 'Unknown project "missing"' });
-    expect(await useCase.execute({ project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }, host: 'arc.local' })).toMatchObject({
+    expect(await useCase.execute({ project: 'missing', service: 'web', host: 'arc.local' })).toMatchObject({ ok: false, error: 'Unknown project "missing"' });
+    expect(await useCase.execute({ project: 'shop', task: { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' }, service: 'web', host: 'arc.local' })).toMatchObject({
       ok: false,
       error: 'This preview is not running',
     });

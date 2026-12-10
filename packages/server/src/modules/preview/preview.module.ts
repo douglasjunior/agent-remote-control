@@ -20,9 +20,10 @@ import { IPreviewProxyPort } from './ports/preview-proxy.port.js';
 import { IPreviewReleasePort } from './ports/preview-release.port.js';
 import { IPreviewReloadNotifierPort } from './ports/preview-reload-notifier.port.js';
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
+import { PreviewChangesService } from './services/preview-changes.service.js';
 import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
 import { PreviewReloadNotifierService } from './services/preview-reload-notifier.service.js';
-import { PreviewSessionsService } from './services/preview-sessions.service.js';
+import { PreviewRunsService } from './services/preview-runs.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
 import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
@@ -42,8 +43,9 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     { provide: IPreviewReloadNotifierPort, useClass: PreviewReloadNotifierService },
-    PreviewSessionsService,
-    { provide: IPreviewReleasePort, useExisting: PreviewSessionsService },
+    PreviewRunsService,
+    { provide: IPreviewReleasePort, useExisting: PreviewRunsService },
+    PreviewChangesService,
     PreviewTunnelService,
     PreviewTargetService,
     StartPreviewUseCase,
@@ -56,7 +58,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     IPreviewFocusNotifierPort,
     IPreviewReloadNotifierPort,
     IPreviewReleasePort,
-    PreviewSessionsService,
+    PreviewRunsService,
     PreviewTargetService,
     StartPreviewUseCase,
     ShowPreviewUseCase,

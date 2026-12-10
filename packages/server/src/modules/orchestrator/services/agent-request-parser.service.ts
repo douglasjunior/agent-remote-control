@@ -20,7 +20,7 @@ import type {
 } from '../../artifacts/models/artifact.model.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
-import { readProjectCommandFields } from '../utils/project-commands.util.js';
+import { PREVIEW_SERVICE_KEYS, PREVIEW_SETUP_KEYS, type PreviewEntryReader, readProjectPreview } from '../utils/project-preview-request.util.js';
 import { type CodeSpan, findCodeSpans, isInCode, parseTagAttributes, readTagBody, type TagAttributes } from '../utils/protocol-tag.util.js';
 
 
@@ -32,8 +32,9 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_commands|preview_show|task_undo)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_preview|preview_show|task_undo)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
+const PREVIEW_CHILD_TAG = /<(\/?)(setup|service)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
 
 const REFINEMENT_ATTRIBUTES = REFINEMENT_KINDS.map(kind => `${kind}_refinement`);
@@ -48,11 +49,11 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   skill_list: [],
   skill_write: ['name', 'roles', 'description'],
   project_create: ['name', 'template'],
-  project_set_commands: ['project', 'setup_command', 'dev_command', 'build_command', 'output_dir', 'working_dir'],
-  preview_show: ['project', 'task'],
+  project_set_preview: ['project'],
+  preview_show: ['project', 'task', 'service'],
   task_undo: ['task'],
 };
-const BODY_TAGS: readonly string[] = ['artifact_create', 'artifact_update', 'artifact_comment', 'skill_write'];
+const BODY_TAGS: readonly string[] = ['artifact_create', 'artifact_update', 'artifact_comment', 'skill_write', 'project_set_preview'];
 
 type Fail = { readonly fail: string };
 
@@ -127,8 +128,8 @@ export class AgentRequestParserService {
         return this.readSkillWrite(attributes, content);
       case 'project_create':
         return this.readProjectCreate(attributes);
-      case 'project_set_commands':
-        return this.readProjectSetCommands(attributes);
+      case 'project_set_preview':
+        return this.readProjectSetPreview(attributes, content);
       case 'preview_show':
         return this.readPreviewShow(attributes);
       case 'task_undo':
@@ -255,23 +256,58 @@ export class AgentRequestParserService {
     return { kind: 'project_create', name, template };
   }
 
-  private readProjectSetCommands(attributes: TagAttributes): AgentRequest | Fail {
+  private readProjectSetPreview(attributes: TagAttributes, content: string): AgentRequest | Fail {
     const project = attributes.get('project')?.trim() ?? '';
     if (!project) {
-      return { fail: '<project_set_commands> needs a project attribute.' };
+      return { fail: '<project_set_preview> needs a project attribute.' };
     }
-    return { kind: 'project_set_commands', project, ...readProjectCommandFields(key => attributes.get(key)) };
+    const entries = this.readPreviewEntries(content);
+    if ('fail' in entries) {
+      return entries;
+    }
+    const preview = readProjectPreview(entries.setup, entries.services);
+    return 'fail' in preview ? preview : { kind: 'project_set_preview', project, preview };
+  }
+
+  /** The self-closing `<setup .../>` and `<service .../>` tags of a `<project_set_preview>`, in order. */
+  private readPreviewEntries(content: string): Fail | { readonly setup: PreviewEntryReader[]; readonly services: PreviewEntryReader[] } {
+    const setup: PreviewEntryReader[] = [];
+    const services: PreviewEntryReader[] = [];
+    const tags = new RegExp(PREVIEW_CHILD_TAG.source, PREVIEW_CHILD_TAG.flags);
+    let outside = '';
+    let cursor = 0;
+    for (let tag = tags.exec(content); tag; tag = tags.exec(content)) {
+      const [rawTag, closing, rawName, rawAttributes] = tag;
+      const name = rawName!.toLowerCase();
+      outside += content.slice(cursor, tag.index);
+      cursor = tag.index + rawTag.length;
+      if (closing || !rawAttributes!.trimEnd().endsWith('/')) {
+        return { fail: `Write each <${name}> as a self-closing tag, as in <${name} name="..." command="..."/>.` };
+      }
+      const attributes = parseTagAttributes(rawTag, rawAttributes!.trimEnd().slice(0, -1), name === 'setup' ? PREVIEW_SETUP_KEYS : PREVIEW_SERVICE_KEYS);
+      if (typeof attributes === 'string') {
+        return { fail: attributes };
+      }
+      (name === 'setup' ? setup : services).push(key => attributes.get(key));
+    }
+    outside += content.slice(cursor);
+    return outside.trim()
+      ? { fail: 'A <project_set_preview> holds only <setup .../> and <service .../> tags.' }
+      : { setup, services };
   }
 
   private readPreviewShow(attributes: TagAttributes): AgentRequest | Fail {
     const project = attributes.get('project')?.trim() || undefined;
     const rawTask = attributes.get('task')?.trim() || undefined;
+    const service = attributes.get('service')?.trim() || undefined;
     if ((project === undefined) === (rawTask === undefined)) {
       return { fail: '<preview_show> needs either a project attribute or a task attribute, not both.' };
     }
-    return rawTask !== undefined
-      ? { kind: 'preview_show', task: normalizeArtifactId(rawTask) }
-      : { kind: 'preview_show', project };
+    return {
+      kind: 'preview_show',
+      ...(rawTask !== undefined ? { task: normalizeArtifactId(rawTask) } : { project }),
+      ...(service !== undefined && { service }),
+    };
   }
 
   private readTaskUndo(attributes: TagAttributes): AgentRequest | Fail {

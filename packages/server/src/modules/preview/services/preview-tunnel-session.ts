@@ -38,7 +38,7 @@ import {
 } from '../utils/preview-http.util.js';
 import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
-import type { PreviewSessionsService } from './preview-sessions.service.js';
+import type { PreviewRunsService } from './preview-runs.service.js';
 import type { PreviewTargetService } from './preview-target.service.js';
 
 
@@ -51,19 +51,19 @@ const RELAY_MESSAGE = 'Preview needs a direct connection: this one goes through 
 const CLOSE_TOO_BIG = 1009;
 
 type PendingRequest = { readonly head: PreviewRequestFrame; readonly chunks: Uint8Array[]; size: number };
-type ServedTarget = { readonly folder: string; readonly mode: PreviewTargetFrame['mode'] };
+type ServedTarget = { readonly folder: string; readonly mode: PreviewTargetFrame['mode']; readonly service: string };
 type ResponseBody = AsyncIterable<Uint8Array> | Uint8Array;
 
 export type PreviewTunnelDependencies = {
   readonly targets: PreviewTargetService;
-  readonly sessions: PreviewSessionsService;
+  readonly runs: PreviewRunsService;
   readonly bundles: IPreviewBundlePort;
   readonly upstream: IPreviewUpstreamPort;
 };
 
 /**
- * One browser's preview connection. It serves one preview, named by the first frame: a bundled preview from the files of
- * its build, a dev preview from the dev server on loopback, with its WebSockets. Every other path to the host is shut:
+ * One browser's preview connection. It serves one web service of a preview, named by the first frame: a bundled one from
+ * the files of its build, a dev one from its server on loopback, with its WebSockets. Every other path to the host is shut:
  * a request only ever reaches the folder or port the target resolved to. A connection that goes through a TURN relay is
  * refused, since a preview over the relay would crowd out the conversation.
  */
@@ -153,18 +153,18 @@ export class PreviewTunnelSession {
       this.refuse(resolved.error, 404);
       return;
     }
-    const { folder } = resolved.target;
-    if (this.servedFrom({ folder, mode: named.mode }) === undefined) {
+    const served: ServedTarget = { folder: resolved.target.folder, mode: named.mode, service: named.service };
+    if (this.servedFrom(served) === undefined) {
       this.refuse('The preview is not running', 503);
       return;
     }
-    this.target = { folder, mode: named.mode };
+    this.target = served;
     this.connection.sendFrame(encodePreviewFrame(PREVIEW_FRAME_TYPES.ready, 0));
   }
 
-  /** The port of a dev preview or the directory of a bundled one, while it runs. */
-  private servedFrom({ folder, mode }: ServedTarget): number | string | undefined {
-    return mode === 'dev' ? this.dependencies.sessions.devPort(folder) : this.dependencies.sessions.bundleDirectory(folder);
+  /** The port of a dev web service or the directory of a bundled one, while it runs. */
+  private servedFrom({ folder, mode, service }: ServedTarget): number | string | undefined {
+    return mode === 'dev' ? this.dependencies.runs.servicePort(folder, service) : this.dependencies.runs.bundleDirectory(folder, service);
   }
 
   private receiveHead(frame: PreviewFrame): void {
@@ -224,7 +224,7 @@ export class PreviewTunnelSession {
         return;
       }
       const target = this.target!;
-      this.dependencies.sessions.touch(target.folder, target.mode);
+      this.dependencies.runs.touch(target.folder, target.mode);
       if (head.path === PREVIEW_PROBE_PATH) {
         await this.respond(requestId, { status: 200, statusText: 'OK', headers: [['content-type', 'application/octet-stream']], encoding: 'identity' }, new Uint8Array(PREVIEW_PROBE_BYTES), controller);
         return;
@@ -312,7 +312,7 @@ export class PreviewTunnelSession {
   private openSocket(frame: PreviewFrame): void {
     const open = parsePreviewPayload(previewSocketOpenFrameSchema, frame);
     const target = this.target!;
-    const port = target.mode === 'dev' ? this.dependencies.sessions.devPort(target.folder) : undefined;
+    const port = target.mode === 'dev' ? this.dependencies.runs.servicePort(target.folder, target.service) : undefined;
     if (open === null || !isSafeRequestPath(open.path) || port === undefined || this.sockets.has(frame.requestId) || this.sockets.size >= MAX_SOCKETS) {
       this.connection.sendFrame(encodePreviewFrame(PREVIEW_FRAME_TYPES.socketClose, frame.requestId, { code: 1008, reason: 'refused' }));
       return;

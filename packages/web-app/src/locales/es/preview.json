@@ -15,19 +15,28 @@
     "label": "Proyecto de la vista previa",
     "placeholder": "Selecciona un proyecto"
   },
+  "serviceSelect": {
+    "label": "App de la vista previa",
+    "placeholder": "Seleccionar app"
+  },
+  "services": {
+    "label": "Servicios",
+    "waiting": "esperando",
+    "starting": "iniciando",
+    "building": "compilando",
+    "running": "en ejecución",
+    "failed": "falló"
+  },
   "failure": {
-    "title": "La app no pudo iniciar.",
-    "setupFailed": "Falló la instalación de lo que la app necesita.",
-    "setupLog": "Registro de instalación",
-    "startFailed": "Falló el inicio de la app.",
-    "startLog": "Registro de inicio",
-    "buildFailed": "Falló la compilación de la app.",
-    "buildLog": "Registro de compilación",
+    "setupFailed": "El paso de preparación \"{{name}}\" falló.",
+    "serviceFailed": "\"{{name}}\" falló.",
+    "buildFailed": "No se pudo compilar \"{{name}}\".",
     "showLog": "Mostrar el registro",
     "logCut": "Se cortó el comienzo del registro.",
     "requestFix": "Pedir una corrección",
     "copyLog": "Copiar el registro",
-    "copyFailed": "No se pudo copiar. Selecciona el registro y cópialo a mano."
+    "copyFailed": "No se pudo copiar. Selecciona el registro y cópialo a mano.",
+    "logOf": "Log de {{name}}"
   },
   "refusal": {
     "title": "La vista previa no se puede mostrar ahora."
@@ -37,9 +46,11 @@
     "notConfigured": "Esta app aún no está lista para la vista previa. El botón de abajo pide en el chat que se configure la vista previa.",
     "askSetUp": "Pedir que se configure la vista previa",
     "startingPreview": "Iniciando la vista previa…",
-    "installingDependencies": "Instalando dependencias…",
-    "buildingProject": "Compilando el proyecto…",
-    "startingDevServer": "Iniciando el servidor de desarrollo…"
+    "runningStep": "Ejecutando \"{{step}}\"…",
+    "waitingFor": "Esperando los servicios que \"{{name}}\" necesita…",
+    "building": "Compilando \"{{name}}\"…",
+    "starting": "Iniciando \"{{name}}\"…",
+    "runningWithout": "La app está en ejecución, pero un servicio que necesita se detuvo."
   },
   "frame": {
     "previewOf": "Vista previa de {{label}}"

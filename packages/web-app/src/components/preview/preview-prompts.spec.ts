@@ -2,17 +2,17 @@ import { fixPreviewPrompt, setUpPreviewPrompt } from './preview-prompts.js';
 
 
 describe('setUpPreviewPrompt', () => {
-  it('should ask to find and record the commands of the named project', () => {
-    expect(setUpPreviewPrompt('shop')).toBe('Set up the preview of the project "shop": find its setup, dev, build and output commands and record them.');
+  it('should ask to find and record every app, backend and service of the named project', () => {
+    expect(setUpPreviewPrompt('shop')).toBe('Set up the preview of the project "shop": find every app, backend and service it runs and record its setup steps and services, with their builds.');
   });
 });
 
 describe('fixPreviewPrompt', () => {
   it('should state the project, the step, the error and the log, and ask for a fix', () => {
-    expect(fixPreviewPrompt({ project: 'shop', step: 'start', error: 'The dev server stopped', logs: ['a', 'b'], logsCut: false })).toBe([
-      'The preview of the project "shop" failed while starting its dev server.',
+    expect(fixPreviewPrompt({ project: 'shop', step: 'start', name: 'api', error: 'The service stopped', logs: ['a', 'b'], logsCut: false })).toBe([
+      'The preview of the project "shop" failed while starting the service "api".',
       '',
-      'Error: The dev server stopped',
+      'Error: The service stopped',
       '',
       'The log:',
       '```',
@@ -23,21 +23,21 @@ describe('fixPreviewPrompt', () => {
     ].join('\n'));
   });
 
-  it('should name the task folder and the step', () => {
-    expect(fixPreviewPrompt({ project: 'shop', taskId: 'T-3', step: 'build', error: 'It stopped', logs: [], logsCut: false })).toBe([
-      'The preview of the folder of task T-3 of the project "shop" failed while building it.',
+  it('should name the task folder, the step and what failed', () => {
+    expect(fixPreviewPrompt({ project: 'shop', taskId: 'T-3', step: 'build', name: 'web', error: 'It stopped', logs: [], logsCut: false })).toBe([
+      'The preview of the folder of task T-3 of the project "shop" failed while building the service "web".',
       '',
       'Error: It stopped',
       '',
       'Find the cause, fix it and show the preview again.',
     ].join('\n'));
-    expect(fixPreviewPrompt({ project: 'shop', step: 'setup', error: 'x', logs: [], logsCut: false })).toContain('while installing its dependencies');
+    expect(fixPreviewPrompt({ project: 'shop', step: 'setup', name: 'install', error: 'x', logs: [], logsCut: false })).toContain('while running the setup step "install"');
   });
 
   it('should keep the last 150 lines and say the rest was cut', () => {
     const logs = Array.from({ length: 200 }, (_, index) => `line ${index + 1}`);
 
-    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs, logsCut: false });
+    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', name: 'web', error: 'x', logs, logsCut: false });
 
     expect(prompt).toContain('The end of the log (the last 150 lines; earlier output was cut):');
     expect(prompt).toContain('line 51\n');
@@ -46,11 +46,11 @@ describe('fixPreviewPrompt', () => {
   });
 
   it('should say earlier output was cut when the server shortened the log', () => {
-    expect(fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs: ['a'], logsCut: true })).toContain('The end of the log (earlier output was cut):');
+    expect(fixPreviewPrompt({ project: 'shop', step: 'start', name: 'web', error: 'x', logs: ['a'], logsCut: true })).toContain('The end of the log (earlier output was cut):');
   });
 
   it('should fence a log that contains backticks with a longer fence', () => {
-    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', error: 'x', logs: ['run ```npm```'], logsCut: false });
+    const prompt = fixPreviewPrompt({ project: 'shop', step: 'start', name: 'web', error: 'x', logs: ['run ```npm```'], logsCut: false });
 
     expect(prompt).toContain('````\nrun ```npm```\n````');
   });

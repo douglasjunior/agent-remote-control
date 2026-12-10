@@ -63,7 +63,7 @@ export class AgentToolCatalogService {
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
-      ...(projectAccess.setCommands ? [this.projectSetCommandsTool()] : []),
+      ...(projectAccess.setPreview ? [this.projectSetPreviewTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
       ...(access.undo ? [this.taskUndoTool()] : []),
     ];
@@ -183,7 +183,7 @@ export class AgentToolCatalogService {
   private projectCreateTool(): AgentToolDefinition {
     return {
       name: 'project_create',
-      description: 'Creates a new project folder in the workspace from a template, initializes git and saves its preview commands. Returns the project folder name.',
+      description: 'Creates a new project folder in the workspace from a template, initializes git and records its preview. Returns the project folder name.',
       inputSchema: object({
         name: string('Name of the project.'),
         template: { type: 'string', enum: PROJECT_TEMPLATE_IDS, description: 'Template to start from; defaults to web-app.' },
@@ -191,28 +191,48 @@ export class AgentToolCatalogService {
     };
   }
 
-  private projectSetCommandsTool(): AgentToolDefinition {
+  private projectSetPreviewTool(): AgentToolDefinition {
+    const directory = string('Folder inside the project where it runs; the project folder when left out.');
     return {
-      name: 'project_set_commands',
-      description: 'Records the setup, dev, build, output and working folder commands of a project so the preview can run it. Pass "none" to clear a field.',
+      name: 'project_set_preview',
+      description: 'Records how a project runs its previews, replacing what was recorded: the setup steps, run in order, then the services, each a process that runs in the foreground while the preview lives. Every web service is a preview the user can open; opening one starts it with the services it depends on, and a service shared by two previews runs once.',
       inputSchema: object({
         project: string('Project folder name in the workspace.'),
-        setup_command: string('Command to install dependencies (e.g. "pnpm install").'),
-        dev_command: string('Dev server command with {port} on 127.0.0.1 (e.g. "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort").'),
-        build_command: string('Production build command (e.g. "pnpm build").'),
-        output_dir: string('Build output folder relative to working_dir (e.g. "dist").'),
-        working_dir: string('Subfolder inside the project where commands run; "none" or "." for the root.'),
-      }, ['project']),
+        setup: {
+          type: 'array',
+          description: 'Commands that make the project ready to run, in order (e.g. installing dependencies). Each runs to its end.',
+          items: object({
+            name: string('Lower case letters, digits and dashes (e.g. "install").'),
+            command: string('e.g. "pnpm install".'),
+            directory,
+          }, ['name', 'command']),
+        },
+        services: {
+          type: 'array',
+          description: 'The processes of the previews.',
+          items: object({
+            name: string('Lower case letters, digits and dashes (e.g. "api", "web", "db").'),
+            command: string('Runs in the foreground. {port} is the port it must listen on, on 127.0.0.1; {port:<name>} is the port of a service it depends on (also in the ARC_PORT_<NAME> variable).'),
+            directory,
+            web: { type: 'boolean', description: 'It shows a page, so it is a preview the user opens; its command listens on {port}.' },
+            depends_on: stringList('Services that must be ready before it starts.'),
+            ready_port: { type: 'integer', description: 'The fixed port a service without {port} listens on once ready (e.g. 5432 for a database started with "docker compose up db").' },
+            build_command: string('A web service\'s production build, for the bundled preview (e.g. "pnpm build").'),
+            output_dir: string('Where that build writes its files, relative to directory (e.g. "dist").'),
+          }, ['name', 'command']),
+        },
+      }, ['project', 'services']),
     };
   }
 
   private previewShowTool(): AgentToolDefinition {
     return {
       name: 'preview_show',
-      description: 'Starts the dev preview of a project or task folder, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
+      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
       inputSchema: object({
         project: string('Project folder name in the workspace.'),
         task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
+        service: string('The web service to show; the first one recorded when left out.'),
       }),
     };
   }

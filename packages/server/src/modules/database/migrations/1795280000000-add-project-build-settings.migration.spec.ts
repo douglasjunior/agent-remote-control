@@ -11,7 +11,7 @@ describe('AddProjectBuildSettings1795280000000', () => {
   const columns = async () => (await dataSource.query('PRAGMA table_info("project_settings")') as { name: string }[]).map(column => column.name);
 
   beforeEach(async () => {
-    const earlier = DATABASE_MIGRATIONS.filter(candidate => candidate !== AddProjectBuildSettings1795280000000);
+    const earlier = DATABASE_MIGRATIONS.slice(0, DATABASE_MIGRATIONS.indexOf(AddProjectBuildSettings1795280000000));
     dataSource = await new DataSource({ type: 'better-sqlite3', database: ':memory:', entities: DATABASE_ENTITIES, migrations: earlier, migrationsRun: true }).initialize();
     await dataSource.query('INSERT INTO "project_settings" ("project", "setup_command", "dev_command") VALUES (\'shop\', \'pnpm install\', \'pnpm dev\')');
   });

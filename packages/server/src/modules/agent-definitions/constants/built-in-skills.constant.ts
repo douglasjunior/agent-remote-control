@@ -14,6 +14,7 @@ import { LAYOUT_COMPOSITION_SKILL } from '../skills/layout-composition.skill.js'
 import { MOBILE_TESTING_SKILL } from '../skills/mobile-testing.skill.js';
 import { MOCKUPS_SKILL } from '../skills/mockups.skill.js';
 import { MOTION_SKILL } from '../skills/motion.skill.js';
+import { PROJECT_PREVIEW_SKILL } from '../skills/project-preview.skill.js';
 import { REPOSITORY_SETUP_SKILL } from '../skills/repository-setup.skill.js';
 import { RESPONSE_PROTOCOL_SKILL } from '../skills/response-protocol.skill.js';
 import { RESPONSIVE_MOBILE_SKILL } from '../skills/responsive-mobile.skill.js';
@@ -44,6 +45,7 @@ export const BUILT_IN_SKILLS: readonly AgentSkillDefinition[] = [
   MOBILE_TESTING_SKILL,
   GIT_REMOTE_SKILL,
   REPOSITORY_SETUP_SKILL,
+  PROJECT_PREVIEW_SKILL,
   REVIEW_PUBLISHING_SKILL,
   RUNNING_CHECKS_SKILL,
   ROLE_GUIDE_SKILL,

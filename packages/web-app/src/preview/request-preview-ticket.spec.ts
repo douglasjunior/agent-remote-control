@@ -7,8 +7,8 @@ import { previewProxyOrigin, previewTicketAddress, PreviewTicketRefusedError, Pr
 describe('requestPreviewTicket', () => {
   it('should resolve with the answer to its own request and ignore the answer to another', async () => {
     const connection = new FakeServerConnection();
-    const first = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' });
-    const second = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' });
+    const first = requestPreviewTicket(connection, { project: 'shop', service: 'web', host: 'arc.local' });
+    const second = requestPreviewTicket(connection, { project: 'shop', service: 'web', host: 'arc.local' });
     const [one, two] = ticketRequests(connection);
 
     connection.emitEvent(ticketAnswer(connection, 'for-two', 5202, two));
@@ -20,7 +20,7 @@ describe('requestPreviewTicket', () => {
 
   it('should reject at once with the translated refusal addressed to its request', async () => {
     const connection = new FakeServerConnection();
-    const pending = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' });
+    const pending = requestPreviewTicket(connection, { project: 'shop', service: 'web', host: 'arc.local' });
     const [request] = ticketRequests(connection);
 
     connection.emitEvent({ type: 'preview.refused', requestId: 'someone-else', project: 'shop', reason: 'Not mine' });
@@ -33,7 +33,7 @@ describe('requestPreviewTicket', () => {
   it('should reject when the signal aborts', async () => {
     const connection = new FakeServerConnection();
     const controller = new AbortController();
-    const pending = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' }, controller.signal);
+    const pending = requestPreviewTicket(connection, { project: 'shop', service: 'web', host: 'arc.local' }, controller.signal);
 
     controller.abort();
 
@@ -44,7 +44,7 @@ describe('requestPreviewTicket', () => {
     const connection = new FakeServerConnection();
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      const pending = requestPreviewTicket(connection, { project: 'shop', host: 'arc.local' });
+      const pending = requestPreviewTicket(connection, { project: 'shop', service: 'web', host: 'arc.local' });
       const rejection = expect(pending).rejects.toBeInstanceOf(PreviewTicketTimeoutError);
 
       await rs.advanceTimersByTimeAsync(10_000);

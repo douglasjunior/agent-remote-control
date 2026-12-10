@@ -7,13 +7,13 @@ import type { PreviewState } from '../../preview/models/preview-state.model.js';
 import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-view.model.js';
 import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
 import { IPreviewReloadNotifierPort, type PreviewReloadEvent } from '../../preview/ports/preview-reload-notifier.port.js';
-import { PreviewSessionsService } from '../../preview/services/preview-sessions.service.js';
+import { PreviewRunsService } from '../../preview/services/preview-runs.service.js';
 import { IssuePreviewTicketUseCase } from '../../preview/use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from '../../preview/use-cases/open-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
-import { isPreviewConfigured } from '../../preview/utils/preview-configured.util.js';
-import { IProjectSettingsPort } from '../../projects/ports/project-settings.port.js';
+import { previewChoices } from '../../preview/utils/preview-choices.util.js';
+import { IProjectPreviewPort } from '../../projects/ports/project-preview.port.js';
 import { ITaskFoldersChangeNotifierPort } from '../../workspace/ports/task-folders-change-notifier.port.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 
@@ -33,7 +33,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   private unsubscribe?: () => void;
   private unsubscribeFocus?: () => void;
   private unsubscribeReload?: () => void;
-  private unsubscribeCommands?: () => void;
+  private unsubscribeChanges?: () => void;
   private unsubscribeFolders?: () => void;
 
   constructor(
@@ -41,8 +41,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     private readonly startPreview: StartPreviewUseCase,
     private readonly listTasks: ListPreviewTasksUseCase,
     private readonly issueTicket: IssuePreviewTicketUseCase,
-    private readonly sessions: PreviewSessionsService,
-    @Inject(IProjectSettingsPort) private readonly projectSettings: IProjectSettingsPort,
+    private readonly runs: PreviewRunsService,
+    @Inject(IProjectPreviewPort) private readonly previews: IProjectPreviewPort,
     private readonly registry: WebConnectionRegistryService,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
     @Inject(IPreviewReloadNotifierPort) private readonly reloadNotifier: IPreviewReloadNotifierPort,
@@ -50,18 +50,18 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.unsubscribe = this.sessions.onChange(state => void this.broadcast(state));
+    this.unsubscribe = this.runs.onChange(state => void this.broadcast(state));
     this.unsubscribeFocus = this.focusNotifier.onFocus(event => this.broadcastFocus(event));
     this.unsubscribeReload = this.reloadNotifier.onReload(event => this.broadcastReload(event));
     this.unsubscribeFolders = this.folderChanges.onChange(({ conversationId }) => this.broadcastTargets(conversationId));
-    this.unsubscribeCommands = this.projectSettings.onCommandsChange(project => this.registry.broadcast({ type: 'preview.commands', project }));
+    this.unsubscribeChanges = this.previews.onChange(project => this.registry.broadcast({ type: 'preview.changed', project }));
   }
 
   onModuleDestroy(): void {
     this.unsubscribe?.();
     this.unsubscribeFocus?.();
     this.unsubscribeReload?.();
-    this.unsubscribeCommands?.();
+    this.unsubscribeChanges?.();
     this.unsubscribeFolders?.();
   }
 
@@ -72,9 +72,10 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     }
     if (command.type === 'preview.ticket') {
       const outcome = await this.issueTicket.execute(command);
+      const target = { project: command.project, ...(command.task !== undefined && { task: command.task }) };
       connection.send(outcome.ok
-        ? { type: 'preview.ticket', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), port: outcome.port, ticket: outcome.ticket }
-        : { type: 'preview.refused', requestId: command.requestId, project: command.project, ...(command.task !== undefined && { task: command.task }), mode: 'dev', ...reasonFrom(outcome) });
+        ? { type: 'preview.ticket', requestId: command.requestId, ...target, service: command.service, port: outcome.port, ticket: outcome.ticket }
+        : { type: 'preview.refused', requestId: command.requestId, ...target, mode: 'dev', service: command.service, ...reasonFrom(outcome) });
       return;
     }
     const outcome = await this.outcome(command);
@@ -86,9 +87,9 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
       case 'preview.open':
         return this.openPreview.execute(command);
       case 'preview.retry':
-        return this.startPreview.execute(command);
+        return this.startPreview.execute({ ...command, action: 'retry' });
       case 'preview.rebuild':
-        return this.startPreview.execute({ project: command.project, task: command.task, mode: 'bundled', rebuild: true });
+        return this.startPreview.execute({ project: command.project, task: command.task, mode: 'bundled', service: command.service, action: 'rebuild' });
     }
   }
 
@@ -100,10 +101,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     this.registry.broadcast({
       type: 'preview.focus',
       conversationId: event.conversationId,
-      target: {
-        project: event.project,
-        ...(event.task !== undefined && { task: event.task }),
-      },
+      target: { project: event.project, ...(event.task !== undefined && { task: event.task }) },
+      service: event.service,
     });
   }
 
@@ -117,8 +116,8 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
 
   private async broadcast(state: PreviewState): Promise<void> {
     try {
-      const settings = await this.projectSettings.get(state.project);
-      this.registry.broadcast(toEvent({ ...state, configured: isPreviewConfigured(settings, state.mode) }));
+      const previews = previewChoices(await this.previews.get(state.project), state.mode);
+      this.registry.broadcast(toEvent({ ...state, configured: previews.length > 0, previews }));
     } catch (error) {
       this.logger.error(`preview_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -132,27 +131,19 @@ function refusal(command: TargetCommand, failure: Failure): ServerEvent {
     project: command.project,
     ...(command.task !== undefined && { task: command.task }),
     ...(mode !== undefined && { mode }),
+    ...(command.service !== undefined && { service: command.service }),
     ...reasonFrom(failure),
   };
 }
 
 function toEvent(view: PreviewView): ServerEvent {
-  const base = {
-    type: 'preview.state' as const,
+  return {
+    type: 'preview.state',
     project: view.project,
     ...(view.task !== undefined && { task: view.task }),
     mode: view.mode,
-    revision: view.revision,
     configured: view.configured,
+    previews: [...view.previews],
+    state: view.run,
   };
-  switch (view.status) {
-    case 'stopped':
-      return { ...base, status: 'stopped', reason: view.reason };
-    case 'starting':
-      return { ...base, status: 'starting', phase: view.phase };
-    case 'running':
-      return { ...base, status: 'running', ...(view.proxyPort !== undefined && { proxyPort: view.proxyPort }) };
-    case 'failed':
-      return { ...base, status: 'failed', phase: view.phase, error: view.error, ...(view.code !== undefined && { code: view.code }), ...(view.params !== undefined && { params: view.params }), logs: [...view.logs], logsCut: view.logsCut };
-  }
 }

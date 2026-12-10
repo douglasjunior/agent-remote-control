@@ -16,7 +16,7 @@ describe('PreviewFocusNotifierService', () => {
       received.push(`${event.conversationId}:${event.project}`);
     });
 
-    service.notify({ conversationId: 'c1', project: 'shop' });
+    service.notify({ conversationId: 'c1', project: 'shop', service: 'web' });
     await Promise.resolve();
     await Promise.resolve();
 
@@ -25,7 +25,7 @@ describe('PreviewFocusNotifierService', () => {
 
     unsub1();
     unsub2();
-    service.notify({ conversationId: 'c1', project: 'shop' });
+    service.notify({ conversationId: 'c1', project: 'shop', service: 'web' });
     await Promise.resolve();
     expect(received).toEqual(['c1:shop']);
   });
