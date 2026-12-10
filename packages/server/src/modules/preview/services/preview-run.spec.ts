@@ -2,13 +2,16 @@ import type { CodedText } from '@agent-remote-control/protocol/message-text';
 import type { PreviewMode, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 
-import type { PreviewService, PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import type { PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
-import { DEPENDENCY_MANIFEST_FILES, PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome, START_TIMEOUT_MS, STEP_TIMEOUT_MS, withPorts } from './preview-run.js';
+import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS, withPorts } from './preview-run.js';
+import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
+import { STEP_TIMEOUT_MS } from './run-to-end.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -21,14 +24,10 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function service(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
-  return { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null, ...fields };
-}
-
-const DB = service({ name: 'db', command: 'docker compose up db', readyPort: 5432 });
-const API = service({ name: 'api', directory: 'apps/api', command: 'pnpm dev --port {port}', dependsOn: ['db'] });
-const STORE = service({ name: 'store', directory: 'apps/store', command: 'vite --port {port} --api {port:api}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build', outputDir: 'out' });
-const ADMIN = service({ name: 'admin', directory: 'apps/admin', command: 'vite --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' });
+const DB = previewService({ name: 'db', command: 'docker compose up db', readyPort: 5432 });
+const API = previewService({ name: 'api', directory: 'apps/api', command: 'pnpm dev --port {port}', dependsOn: ['db'] });
+const STORE = previewService({ name: 'store', directory: 'apps/store', command: 'vite --port {port} --api {port:api}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build', outputDir: 'out' });
+const ADMIN = previewService({ name: 'admin', directory: 'apps/admin', command: 'vite --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' });
 const INSTALL: PreviewSetupStep = { name: 'install', command: 'pnpm install', directory: null };
 const GENERATE: PreviewSetupStep = { name: 'generate', command: 'pnpm prisma generate', directory: 'apps/api' };
 const MONOREPO: ProjectPreview = { setup: [], services: [DB, API, STORE, ADMIN] };

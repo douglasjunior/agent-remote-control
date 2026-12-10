@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
-import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
 import { PREVIEW_CLOSING_ERROR, PREVIEW_NOT_CONFIGURED_ERROR, PREVIEW_RELEASING_ERROR } from './start-preview.use-case.js';
@@ -9,17 +10,13 @@ import { PREVIEW_CLOSING_ERROR, PREVIEW_NOT_CONFIGURED_ERROR, PREVIEW_RELEASING_
 const TASK = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };
 const TASK_FOLDER = `/workspaces/.worktrees/${PREVIEW_CONVERSATION}/T-1`;
 
-function service(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
-  return { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null, ...fields };
-}
-
 /** A backend and two fronts that call it; only the store has a build. */
 const PREVIEW: ProjectPreview = {
   setup: [],
   services: [
-    service({ name: 'api', command: 'api --port {port}' }),
-    service({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' }),
-    service({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
+    previewService({ name: 'api', command: 'api --port {port}' }),
+    previewService({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' }),
+    previewService({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
   ],
 };
 
@@ -114,7 +111,7 @@ describe('the preview use cases', () => {
 
     it('should refuse a project that has recorded no preview, or none with a page in the mode', async () => {
       await expect(kit.start.execute({ project: 'notes', action: 'open' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
-      await kit.projectPreviews.save('notes', { setup: [], services: [service({ name: 'web', command: 'serve --port {port}', web: true })] });
+      await kit.projectPreviews.save('notes', { setup: [], services: [previewService({ name: 'web', command: 'serve --port {port}', web: true })] });
       await expect(kit.start.execute({ project: 'notes', mode: 'bundled', action: 'open' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
       expect(kit.processes.started).toHaveLength(0);
     });

@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
 
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../../preview/testing/create-preview-kit.js';
-import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { TaskFoldersChangeNotifierService } from '../../workspace/services/task-folders-change-notifier.service.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
@@ -9,16 +10,12 @@ import { WebConnectionRegistryService } from './web-connection-registry.service.
 import { WebPreviewService } from './web-preview.service.js';
 
 
-function service(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
-  return { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null, ...fields };
-}
-
 const PREVIEW: ProjectPreview = {
   setup: [],
   services: [
-    service({ name: 'api', command: 'api --port {port}' }),
-    service({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' }),
-    service({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
+    previewService({ name: 'api', command: 'api --port {port}' }),
+    previewService({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' }),
+    previewService({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
   ],
 };
 const TASK = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };

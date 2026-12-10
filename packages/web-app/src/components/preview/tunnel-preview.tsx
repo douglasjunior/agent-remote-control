@@ -7,9 +7,10 @@ import { Label } from '../ui/label.js';
 import { Switch } from '../ui/switch.js';
 
 import { Loading, Notice, PreviewBody, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
+import { serviceStateOf } from './preview-view.js';
 import { TunnelFrame } from './tunnel-frame.js';
 import { usePreviewOrigin } from './use-preview-origin.js';
-import { serviceStateOf, usePreview } from './use-preview.js';
+import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
 

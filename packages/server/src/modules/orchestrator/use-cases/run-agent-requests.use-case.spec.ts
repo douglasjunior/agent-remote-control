@@ -12,6 +12,7 @@ import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort }
 import { StubPreviewProxyPort } from '../../preview/testing/stub-preview-proxy.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -80,8 +81,7 @@ function setupSkills() {
   return { useCase, skills };
 }
 
-const SERVICE = { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null };
-const WEB_PREVIEW = { setup: [], services: [{ ...SERVICE, name: 'web', command: 'pnpm dev -- --port {port}', web: true }] };
+const WEB_PREVIEW = { setup: [], services: [previewService({ name: 'web', command: 'pnpm dev -- --port {port}', web: true })] };
 
 const as = (role: string, extra: Partial<AgentRequester> = {}): AgentRequester => ({ role, roleName: role, conversationId: CONVERSATION, ...extra });
 const update = (id: string, changes: Partial<Extract<AgentRequest, { kind: 'update' }>> = {}): AgentRequest => ({ kind: 'update', id, sections: [], pullRequests: [], ...changes });
@@ -516,10 +516,10 @@ describe('RunAgentRequestsUseCase', () => {
       const preview = {
         setup: [{ name: 'install', command: 'pnpm install', directory: null }],
         services: [
-          { ...SERVICE, name: 'db', command: 'docker compose up db', readyPort: 5432 },
-          { ...SERVICE, name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', dependsOn: ['db'] },
-          { ...SERVICE, name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'] },
-          { ...SERVICE, name: 'admin', command: 'vite --port {port}', directory: 'apps/admin', web: true, dependsOn: ['api'] },
+          previewService({ name: 'db', command: 'docker compose up db', readyPort: 5432 }),
+          previewService({ name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', dependsOn: ['db'] }),
+          previewService({ name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'] }),
+          previewService({ name: 'admin', command: 'vite --port {port}', directory: 'apps/admin', web: true, dependsOn: ['api'] }),
         ],
       };
 
@@ -537,7 +537,7 @@ describe('RunAgentRequestsUseCase', () => {
         {
           kind: 'project_set_preview',
           project: 'shop',
-          preview: { setup: [], services: [{ ...SERVICE, name: 'Web', command: 'vite', web: true, dependsOn: ['api'] }] },
+          preview: { setup: [], services: [previewService({ name: 'Web', command: 'vite', web: true, dependsOn: ['api'] })] },
         },
       ], as('GIT_OPS'))).text;
       expect(invalid).toContain('Invalid preview:\n- services.0.name: A name is lower case letters');
@@ -559,7 +559,7 @@ describe('RunAgentRequestsUseCase', () => {
 
       expect(runAgent).not.toHaveBeenCalled();
       expect(resolved.response).toBe('Cloned.');
-      expect(await projectPreviews.get('shop')).toEqual({ setup: [], services: [{ ...SERVICE, name: 'web', command: 'vite --port {port}', web: true }] });
+      expect(await projectPreviews.get('shop')).toEqual({ setup: [], services: [previewService({ name: 'web', command: 'vite --port {port}', web: true })] });
     });
 
     it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {

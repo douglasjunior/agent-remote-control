@@ -3,62 +3,39 @@ import type { PreviewMode, PreviewRunState, PreviewServicePhase, PreviewServiceS
 import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { join } from 'node:path';
 
-import type { PreviewService, PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { OWN_PORT_TOKEN, startOrder, usesOwnPort } from '../../projects/utils/project-preview.util.js';
 import type { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
 import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import type { IPreviewProxy, IPreviewProxyPort } from '../ports/preview-proxy.port.js';
+import { directoryIn, errorText } from '../utils/preview-run.util.js';
 
 import { OutputTail } from './output-tail.js';
+import { PreviewSetup, type PreviewSetupDependencies } from './preview-setup.js';
+import { runToEnd, STEP_TIMEOUT_MS } from './run-to-end.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
 export const START_TIMEOUT_MS = 60_000;
-/** How long a setup step or a build may run. */
-export const STEP_TIMEOUT_MS = 600_000;
 export const DEFAULT_OUTPUT_DIR = 'dist';
-/**
- * How many times the setup runs again because the manifests or lockfiles changed while it ran; past it, a setup that
- * keeps rewriting them (stamping a version, say) counts as done with what it wrote last.
- */
-export const SETUP_RERUNS_FOR_CHANGES = 2;
-export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
-
-export type SetupFailure = {
-  readonly step: string;
-  readonly failure: CodedText<MessageCode>;
-  readonly logs: readonly string[];
-  readonly logsCut: boolean;
-};
-
-/** How the setup steps of a folder ended: done, failed at a step, or cut short because the preview stopped. */
-export type SetupOutcome = { readonly kind: 'done' } | { readonly kind: 'failed'; readonly failure: SetupFailure } | { readonly kind: 'stopped' };
-
 export type PreviewRunDependencies = {
   readonly processes: IPreviewProcessPort;
+  readonly folderWatch: IFolderWatchPort;
   readonly network: IPreviewNetworkPort;
   readonly proxies: IPreviewProxyPort;
   readonly bundles: IPreviewBundlePort;
-  readonly folderWatch: IFolderWatchPort;
   /** The address a proxy listens on: where the server listens. */
   readonly proxyHost: string;
   readonly proxySessionTtlMs: () => number;
-  /**
-   * Runs `setup` unless the setup of the folder already runs for another preview, whose outcome it then shares;
-   * `onStep` hears each step that starts, whichever preview runs it.
-   */
-  readonly coordinateSetup: (
-    folder: string,
-    onStep: (step: string) => void,
-    setup: (report: (step: string) => void) => Promise<SetupOutcome>,
-  ) => Promise<SetupOutcome>;
+  readonly coordinateSetup: PreviewSetupDependencies['coordinateSetup'];
   /** The state changed. */
   readonly onChange: () => void;
   /** Someone used a page of the preview, or a service became ready: the preview is in use. */
   readonly onActivity: () => void;
-  readonly onFailure: (service: string, failure: CodedText<MessageCode>) => void;
+  /** A setup step or a service failed. */
+  readonly onFailure: (name: string, failure: CodedText<MessageCode>) => void;
 };
 
 export type PreviewRunOptions = {
@@ -90,11 +67,6 @@ type ServiceRun = {
   bundleDirectory?: string;
 };
 
-type SetupPhase =
-  | { readonly kind: 'running'; readonly step: string }
-  | { readonly kind: 'failed'; readonly failure: SetupFailure }
-  | { readonly kind: 'done' };
-
 /**
  * The preview of one folder in one mode: the setup steps run once, in order, then the services the opened previews
  * need start, each once its dependencies are ready, with a process, a port, a log and, for a page, a proxy of its own.
@@ -103,18 +75,24 @@ type SetupPhase =
  */
 export class PreviewRun {
   private readonly services = new Map<string, ServiceRun>();
-  private setup: SetupPhase = { kind: 'done' };
-  private setupDone: Promise<boolean> = Promise.resolve(true);
-  private setupStarted = false;
-  private readonly setupTail = new OutputTail();
-  private setupProcess?: IPreviewProcess;
+  private readonly setup: PreviewSetup;
   private ended = false;
-  private dependencyFingerprint?: string;
-  private stopWatching?: () => void;
   private restarting = false;
   private restartAgain = false;
 
-  constructor(private readonly options: PreviewRunOptions, private readonly deps: PreviewRunDependencies) {}
+  constructor(private readonly options: PreviewRunOptions, private readonly deps: PreviewRunDependencies) {
+    this.setup = new PreviewSetup(
+      { folder: options.folder, mode: options.mode, steps: options.preview.setup, previousEnded: options.previousEnded },
+      {
+        processes: deps.processes,
+        folderWatch: deps.folderWatch,
+        coordinateSetup: deps.coordinateSetup,
+        onChange: deps.onChange,
+        onFailure: deps.onFailure,
+        onManifestsWritten: () => void this.onManifestsWritten(),
+      },
+    );
+  }
 
   get definition(): ProjectPreview {
     return this.options.preview;
@@ -122,11 +100,12 @@ export class PreviewRun {
 
   snapshot(): PreviewRunState {
     const services = [...this.services.values()].map(service => service.state);
-    switch (this.setup.kind) {
+    const phase = this.setup.phase;
+    switch (phase.kind) {
       case 'running':
-        return { status: 'starting', step: this.setup.step, services };
+        return { status: 'starting', step: phase.step, services };
       case 'failed': {
-        const { step, failure, logs, logsCut } = this.setup.failure;
+        const { step, failure, logs, logsCut } = phase.failure;
         return { status: 'failed', step, ...codedError(failure), logs: [...logs], logsCut, services };
       }
       case 'done':
@@ -139,7 +118,7 @@ export class PreviewRun {
    * on start (the ones already started stay as they are); a bundled preview builds that service alone.
    */
   open(service: string): void {
-    this.startSetup();
+    this.setup.start();
     for (const definition of this.servicesOf(service)) {
       if (!this.services.has(definition.name)) {
         this.launch(this.register(definition));
@@ -149,9 +128,8 @@ export class PreviewRun {
 
   /** Starts again what failed in the preview of `service`: the setup and everything after it, or its failed services. */
   retry(service: string): void {
-    if (this.setup.kind === 'failed') {
-      this.setupStarted = false;
-      this.startSetup();
+    if (this.setup.phase.kind === 'failed') {
+      this.setup.restart();
       for (const run of this.services.values()) {
         this.launch(run);
       }
@@ -202,14 +180,10 @@ export class PreviewRun {
   /** Ends every process and proxy of the preview and resolves once they are gone. */
   async stop(): Promise<void> {
     this.ended = true;
-    this.stopWatching?.();
-    this.stopWatching = undefined;
-    const setup = this.setupProcess;
-    this.setupProcess = undefined;
     for (const run of this.services.values()) {
       run.settle(false);
     }
-    await Promise.all([setup?.stop(), ...[...this.services.values()].map(run => this.end(run))]);
+    await Promise.all([this.setup.stop(), ...[...this.services.values()].map(run => this.end(run))]);
   }
 
   private servicesOf(service: string): readonly PreviewService[] {
@@ -249,7 +223,7 @@ export class PreviewRun {
   }
 
   private async start(run: ServiceRun, generation: number): Promise<void> {
-    if (!await this.setupDone || this.isStale(run, generation)) {
+    if (!await this.setup.ready || this.isStale(run, generation)) {
       return;
     }
     if (this.options.mode === 'bundled') {
@@ -288,7 +262,7 @@ export class PreviewRun {
     let process: IPreviewProcess;
     try {
       process = this.deps.processes.start({
-        directory: this.directoryOf(definition.directory),
+        directory: directoryIn(this.options.folder, definition.directory),
         command: withPorts(definition.command, port, servicePorts),
         port,
         servicePorts,
@@ -364,13 +338,19 @@ export class PreviewRun {
   private async build(run: ServiceRun, generation: number): Promise<void> {
     const { definition } = run;
     const revision = run.state.status === 'running' ? run.state.revision : 0;
-    const directory = this.directoryOf(definition.directory);
+    const directory = directoryIn(this.options.folder, definition.directory);
     run.bundleDirectory = join(directory, definition.outputDir ?? DEFAULT_OUTPUT_DIR);
     run.tail.clear();
     this.setState(run, { ...identityOf(definition), status: 'starting', phase: 'build' });
-    const code = await this.runToEnd(run.tail, directory, definition.buildCommand!, (process) => {
-      run.process = process;
-    }, () => this.isStale(run, generation));
+    const code = await runToEnd(this.deps.processes, {
+      tail: run.tail,
+      directory,
+      command: definition.buildCommand!,
+      started: (process) => {
+        run.process = process;
+      },
+      stopped: () => this.isStale(run, generation),
+    });
     if (this.isStale(run, generation)) {
       return;
     }
@@ -466,156 +446,8 @@ export class PreviewRun {
     return ports;
   }
 
-  private directoryOf(directory: string | null): string {
-    return directory === null ? this.options.folder : join(this.options.folder, directory);
-  }
-
-  private startSetup(): void {
-    if (this.setupStarted) {
-      return;
-    }
-    this.setupStarted = true;
-    const previousEnded = this.options.previousEnded ?? Promise.resolve();
-    if (this.options.preview.setup.length === 0) {
-      this.setup = { kind: 'done' };
-      this.setupDone = previousEnded.then(() => !this.ended);
-      return;
-    }
-    this.setup = { kind: 'running', step: this.options.preview.setup[0].name };
-    this.setupDone = previousEnded.then(() => this.runSetup());
-  }
-
-  private async runSetup(): Promise<boolean> {
-    const watching = this.options.mode === 'dev';
-    let reruns = 0;
-    for (;;) {
-      const before = watching ? await this.fingerprint() : undefined;
-      if (this.ended) {
-        return false;
-      }
-      const outcome = await this.deps.coordinateSetup(this.options.folder, step => this.showStep(step), report => this.runSteps(report));
-      if (this.ended) {
-        return false;
-      }
-      if (outcome.kind === 'failed') {
-        this.setup = { kind: 'failed', failure: outcome.failure };
-        this.deps.onFailure(outcome.failure.step, outcome.failure.failure);
-        this.deps.onChange();
-        return false;
-      }
-      if (outcome.kind === 'stopped') {
-        continue;
-      }
-      const after = watching ? await this.fingerprint() : undefined;
-      if (this.ended) {
-        return false;
-      }
-      if (before !== after && reruns < SETUP_RERUNS_FOR_CHANGES) {
-        reruns += 1;
-        continue;
-      }
-      this.dependencyFingerprint = after;
-      if (watching) {
-        this.watchDependencies();
-      }
-      this.setup = { kind: 'done' };
-      this.deps.onChange();
-      return true;
-    }
-  }
-
-  private showStep(step: string): void {
-    if (!this.ended) {
-      this.setup = { kind: 'running', step };
-      this.deps.onChange();
-    }
-  }
-
-  private async runSteps(report: (step: string) => void): Promise<SetupOutcome> {
-    for (const step of this.options.preview.setup) {
-      this.setupTail.clear();
-      report(step.name);
-      const outcome = await this.runStep(step);
-      if (outcome.kind !== 'done') {
-        return outcome;
-      }
-    }
-    return { kind: 'done' };
-  }
-
-  private async runStep(step: PreviewSetupStep): Promise<SetupOutcome> {
-    const code = await this.runToEnd(this.setupTail, this.directoryOf(step.directory), step.command, (process) => {
-      this.setupProcess = process;
-    }, () => this.ended);
-    this.setupProcess = undefined;
-    if (this.ended) {
-      return { kind: 'stopped' };
-    }
-    if (code === 0) {
-      return { kind: 'done' };
-    }
-    const failure = code === 'timeout'
-      ? messageOf('preview.setupTimedOut', { step: step.name, minutes: STEP_TIMEOUT_MS / 60_000 })
-      : code === null
-        ? messageOf('preview.setupStopped', { step: step.name })
-        : messageOf('preview.setupStoppedWithCode', { step: step.name, code });
-    return { kind: 'failed', failure: { step: step.name, failure, logs: [...this.setupTail.lines], logsCut: this.setupTail.isCut } };
-  }
-
-  /**
-   * Runs a command that takes no port until it ends or `STEP_TIMEOUT_MS` passes, keeping its output in `tail`; it ends
-   * the process on a timeout and when `stopped` turns true while it waits.
-   */
-  private runToEnd(
-    tail: OutputTail,
-    directory: string,
-    command: string,
-    started: (process: IPreviewProcess) => void,
-    stopped: () => boolean,
-  ): Promise<number | null | 'timeout'> {
-    return new Promise((resolve) => {
-      let process: IPreviewProcess;
-      try {
-        process = this.deps.processes.start({ directory, command, port: null });
-      } catch (error) {
-        tail.append(errorText(error));
-        resolve(null);
-        return;
-      }
-      started(process);
-      process.onOutput(text => tail.append(text));
-      const timer = setTimeout(() => {
-        void process.stop();
-        resolve('timeout');
-      }, STEP_TIMEOUT_MS);
-      timer.unref();
-      process.onExit((code) => {
-        clearTimeout(timer);
-        resolve(stopped() ? null : code);
-      });
-    });
-  }
-
-  private watchedFolders(): readonly string[] {
-    return [...new Set([this.options.folder, ...this.options.preview.setup.map(step => this.directoryOf(step.directory))])];
-  }
-
-  private async fingerprint(): Promise<string> {
-    const parts = await Promise.all(this.watchedFolders().map(folder => this.deps.folderWatch.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)));
-    return parts.join(':');
-  }
-
-  private watchDependencies(): void {
-    if (this.stopWatching !== undefined) {
-      return;
-    }
-    const unsubscribes = this.watchedFolders().map(folder =>
-      this.deps.folderWatch.watch(folder, DEPENDENCY_MANIFEST_FILES, () => void this.onDependencyChange()));
-    this.stopWatching = () => unsubscribes.forEach(unsubscribe => unsubscribe());
-  }
-
   /** The manifests or lockfiles changed: the setup runs again and every service of the preview starts again after it. */
-  private async onDependencyChange(): Promise<void> {
+  private async onManifestsWritten(): Promise<void> {
     if (this.restarting) {
       this.restartAgain = true;
       return;
@@ -624,20 +456,19 @@ export class PreviewRun {
     try {
       do {
         this.restartAgain = false;
-        const next = await this.fingerprint();
-        if (this.ended || next === this.dependencyFingerprint) {
+        const changed = await this.setup.manifestsChanged();
+        if (this.ended || !changed) {
           continue;
         }
         await Promise.all([...this.services.values()].map(run => this.end(run)));
         if (this.ended) {
           return;
         }
-        this.setupStarted = false;
-        this.startSetup();
+        this.setup.restart();
         for (const run of this.services.values()) {
           this.launch(run);
         }
-        await this.setupDone;
+        await this.setup.ready;
       } while (!this.ended && this.restartAgain);
     } finally {
       this.restarting = false;
@@ -659,8 +490,4 @@ function identityOf(definition: PreviewService): Pick<PreviewServiceState, 'name
 
 function codedError(failure: CodedText<MessageCode>): { readonly error: string; readonly code: MessageCode; readonly params?: CodedText<MessageCode>['params'] } {
   return { error: failure.text, code: failure.code, ...(failure.params && { params: failure.params }) };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

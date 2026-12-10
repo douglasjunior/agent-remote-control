@@ -11,7 +11,7 @@ import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select.js';
 
 import { fixPreviewPrompt, type PreviewFailureStep, setUpPreviewPrompt } from './preview-prompts.js';
-import { type PreviewView, serviceStateOf } from './use-preview.js';
+import { type PreviewView, serviceStateOf } from './preview-view.js';
 import type { TargetChoice } from './use-target-choices.js';
 
 

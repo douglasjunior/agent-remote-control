@@ -99,8 +99,9 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   fields, `logs` and `logsCut`, or `running`; the last three carry `services`, one `PreviewServiceState` per opened
   service, each with its `name`, `web` and `dependsOn` (`waiting` for the setup or its dependencies, `starting` in `phase` `start` or `build`, `running` with
   `revision` and, for a dev web service, its `proxyPort`, `failed` with `phase`, `error`, `logs` and `logsCut`).
-- Setup: the steps of a folder run once per run, before any service; while they run the run is `starting` with the
-  step. `coordinateSetup` lets one setup of a folder run at a time (`SharedSetup`): a run that asks while another runs
+- Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
+  per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too); while they run the
+  run is `starting` with the step. `coordinateSetup` lets one setup of a folder run at a time (`SharedSetup`): a run that asks while another runs
   it shares its outcome and hears the step that runs, and one whose shared setup was cut short (`stopped`) runs its own. A step that ends with a code, by a signal,
   cannot start, or passes `STEP_TIMEOUT_MS` (10 minutes) fails the run at that step, and its services keep waiting
   until a retry, which runs the setup again and every service after it.
@@ -197,19 +198,20 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   mode, the requested preview or the connection changes (a reconnection after a restart of the server included), and
   every minute (`PREVIEW_POLL_MS`); its event listener sends one more when its own target is reported `stopped` with
   reason `idle` or `changed` while configured, and when a `preview.changed` names its project; `shutdown` waits for
-  the reconnection and `released` is not opened again. The requested preview is the one the person picked
-  (`selectService`) or a `preview.focus` named, remembered per conversation and project
-  (`arc.previewService.<conversationId>.<project>`) and dropped while the project no longer offers it. A
-  `preview.unknownService` refusal stops asking for it in that target and mode (the panel then opens the first) and,
-  in `dev`, where every web service is a preview, forgets it; picking it again, or a state of that target and mode
-  that offers it again (as after an agent records it back and focuses it), asks for it again. The commands
-  carry it only when there is one, so the server opens the first otherwise. `service` is what the panel shows: the
-  requested preview, else the first one offered. It keeps the last `preview.state` of every target and mode, takes a
+  the reconnection and `released` is not opened again. Which preview it asks for is `usePreviewChoice`
+  (`use-preview-choice.ts`): the one the person picked (`selectService`) or a `preview.focus` named, remembered per
+  conversation and project (`arc.previewService.<conversationId>.<project>`), asked for while the project offers it
+  (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
+  mode (the panel then opens the first) and, in `dev`, where every web service is a preview, forgets it; picking it
+  again, or a state of that target and mode that offers it again (as after an agent records it back and focuses it),
+  asks for it again. The commands carry it only when there is one, so the server opens the first otherwise.
+  `service` is what the panel shows: the requested preview, else the first one offered. The target and state helpers
+  (`PreviewTarget`, `PreviewView`, `previewKey`, `sameTarget`, `useStablePreviewTarget`, `serviceStateOf`) live in
+  `preview-view.ts`. It keeps the last `preview.state` of every target and mode, takes a
   `preview.refused` of its own target and mode as `refusal` until the next state arrives, increments `reloadCount` on a
   `preview.reload` of its own target (also while the panel is hidden, so it shows the saved version when it becomes
   visible) so both `ProxyPreview` (with a fresh ticket) and `TunnelPreview`/`TunnelFrame` remount the iframe, and
-  offers `retry` (`preview.retry`) and `rebuild` (`preview.rebuild` of the shown service). `serviceStateOf(view,
-  service)` finds a service in the state. There is no start or stop button: a set-up preview is always open.
+  offers `retry` (`preview.retry`) and `rebuild` (`preview.rebuild` of the shown service). There is no start or stop button: a set-up preview is always open.
 - `PreviewBody` renders every state but a running shown service, the same for both panels: checking ("Checking the
   preview…" until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to
   set up the preview", which hands `setUpPreviewPrompt(project)` to the composer of the conversation through

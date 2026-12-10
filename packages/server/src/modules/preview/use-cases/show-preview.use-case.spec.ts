@@ -1,4 +1,5 @@
-import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
 import { SHOW_PREVIEW_TIMEOUT_MS } from './show-preview.use-case.js';
@@ -7,16 +8,12 @@ import { PREVIEW_RELEASING_ERROR } from './start-preview.use-case.js';
 
 const TASK = { conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' };
 
-function service(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
-  return { directory: null, web: false, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null, ...fields };
-}
-
 const PREVIEW: ProjectPreview = {
   setup: [],
   services: [
-    service({ name: 'api', command: 'api --port {port}' }),
-    service({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'] }),
-    service({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
+    previewService({ name: 'api', command: 'api --port {port}' }),
+    previewService({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'] }),
+    previewService({ name: 'admin', command: 'admin --port {port}', web: true, dependsOn: ['api'] }),
   ],
 };
 

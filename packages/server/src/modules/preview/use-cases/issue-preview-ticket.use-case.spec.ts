@@ -1,17 +1,13 @@
+import { SINGLE_WEB_PREVIEW } from '../../projects/testing/project-preview.fixture.js';
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
 import { IssuePreviewTicketUseCase } from './issue-preview-ticket.use-case.js';
 
 
-const PREVIEW = {
-  setup: [],
-  services: [{ name: 'web', command: 'vite --port {port}', directory: null, web: true, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null }],
-};
-
 describe('IssuePreviewTicketUseCase', () => {
   it('should issue a ticket for a running web service', async () => {
     const kit = createPreviewKit(['shop']);
-    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
     kit.network.listening.add(5200);
     await kit.start.execute({ project: 'shop', action: 'open' });
     await rs.waitFor(() => expect(kit.runs.servicePort('/workspaces/shop', 'web')).toBe(5200));

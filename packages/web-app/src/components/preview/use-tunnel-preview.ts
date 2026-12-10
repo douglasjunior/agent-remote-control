@@ -5,7 +5,7 @@ import { useConnection } from '../../connection/connection-context.js';
 import { i18n } from '../../i18n/i18n.js';
 import { PreviewTunnelClient } from '../../preview/preview-tunnel-client.js';
 
-import type { PreviewTarget } from './use-preview.js';
+import type { PreviewTarget } from './preview-view.js';
 
 
 /** Longer than this for the host's 1 MiB probe means a relay carries the connection: direct took 25 to 36 ms, a relay about 4 s. */

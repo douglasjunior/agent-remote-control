@@ -1,14 +1,10 @@
 import { Logger } from '@nestjs/common';
 
+import { SINGLE_WEB_PREVIEW } from '../../projects/testing/project-preview.fixture.js';
 import { createPreviewKit } from '../testing/create-preview-kit.js';
 
 import { PreviewChangesService } from './preview-changes.service.js';
 
-
-const PREVIEW = {
-  setup: [],
-  services: [{ name: 'web', command: 'vite --port {port}', directory: null, web: true, dependsOn: [], readyPort: null, buildCommand: null, outputDir: null }],
-};
 
 describe('PreviewChangesService', () => {
   afterEach(() => {
@@ -19,13 +15,13 @@ describe('PreviewChangesService', () => {
     const kit = createPreviewKit();
     const service = new PreviewChangesService(kit.projectPreviews, kit.runs);
     service.onModuleInit();
-    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
     await kit.start.execute({ project: 'shop', action: 'open' });
     const stopProject = rs.spyOn(kit.runs, 'stopProject');
 
-    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
     service.onModuleDestroy();
-    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
 
     expect(stopProject).toHaveBeenCalledTimes(1);
     expect(stopProject).toHaveBeenCalledWith('shop');
@@ -39,7 +35,7 @@ describe('PreviewChangesService', () => {
     const service = new PreviewChangesService(kit.projectPreviews, kit.runs);
     service.onModuleInit();
 
-    await kit.projectPreviews.save('shop', PREVIEW);
+    await kit.projectPreviews.save('shop', SINGLE_WEB_PREVIEW);
 
     await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_stop_failed: shop: kill failed'));
   });

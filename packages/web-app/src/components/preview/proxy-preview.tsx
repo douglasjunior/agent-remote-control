@@ -10,8 +10,9 @@ import { previewTicketAddress } from '../../preview/request-preview-ticket.js';
 import { IconButton } from '../icon-button.js';
 
 import { Loading, Notice, NoticePanel, PreviewBody, RefusalAlert, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
+import { type PreviewTarget, serviceStateOf } from './preview-view.js';
 import { usePreviewTicket } from './use-preview-ticket.js';
-import { serviceStateOf, usePreview, type PreviewTarget } from './use-preview.js';
+import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
 

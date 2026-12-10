@@ -11,8 +11,10 @@ import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { IPreviewProxyPort } from '../ports/preview-proxy.port.js';
 import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
+import { errorText } from '../utils/preview-run.util.js';
 
-import { PreviewRun, type SetupOutcome } from './preview-run.js';
+import { PreviewRun } from './preview-run.js';
+import type { SetupOutcome } from './preview-setup.js';
 
 
 const PROXY_SESSION_FALLBACK_TTL_MS = 86_400_000;
@@ -336,8 +338,4 @@ function stateOf(entry: Entry): PreviewState {
 
 function stoppedState(folder: string, project: string, mode: PreviewMode, reason: PreviewStopReason, task?: PreviewTask): PreviewState {
   return { folder, project, ...(task !== undefined && { task }), mode, run: { status: 'stopped', reason } };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

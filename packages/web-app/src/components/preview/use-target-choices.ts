@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
 
-import { usePreviewTasks, type PreviewTarget } from './use-preview.js';
+import type { PreviewTarget } from './preview-view.js';
+import { usePreviewTasks } from './use-preview.js';
 
 
 const TARGET_KEY_PREFIX = 'arc.previewTarget.';

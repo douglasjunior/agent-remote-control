@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useConnection } from '../../connection/connection-context.js';
 import { requestPreviewTicket, type IssuedPreviewTicket } from '../../preview/request-preview-ticket.js';
 
-import { previewKey, useStablePreviewTarget, type PreviewTarget } from './use-preview.js';
+import { previewKey, type PreviewTarget, useStablePreviewTarget } from './preview-view.js';
 
 
 type Answer = { readonly key: string; readonly ticket: IssuedPreviewTicket } | { readonly key: string; readonly error: string };
