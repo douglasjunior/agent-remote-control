@@ -31,9 +31,7 @@ Every module that reads a setting imports `SettingsModule`.
   order is the page's within a tab; the web app picks the tab of each setting from its key or group.
 - The catalog holds every variable the server reads. An ESLint rule (`no-restricted-properties` on `process.env` in
   `eslint.config.js`) refuses a read anywhere else in `packages/server/src`, except specs, `testing/`, `env-config.ts`,
-  the settings and paths modules and the adapters that pass the environment on to a child process. An agent adapter
-  may also read a variable of its CLI, outside the catalog, to look where the CLI looks (`CursorAdapter`: the credential
-  store and the API endpoint of the Cursor CLI), with an `eslint-disable` line that says so.
+  the settings and paths modules and the adapters that pass the environment on to a child process.
 - `apply: 'restart'` marks a value the server reads only as it starts: `WORKSPACE_DIR`, `PORT`, `HOST`, `WEB_ENABLED`,
   `WEB_ACCESS_TOKEN` and `STT_PROVIDER`. Every other setting is `live`. `STT_WHISPER_BIN` and `STT_FFMPEG_BIN` are live and empty by default: empty looks in `DATA_DIR/speech/bin`, then on the `PATH` (the `speech-to-text` skill), and the Docker image sets them. `STT_DEVICE` (`auto`, `gpu`, `cpu`) is live too. `SpeechSetupService` listens to `STT_MODEL`, `STT_DEVICE` and the two executables to re-read the setup state (a change of `STT_DEVICE` also looks for the device again).
 - `envOnly: true` (group `system`) marks a setting the database cannot hold, because it locates the database, the

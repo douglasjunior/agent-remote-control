@@ -34,15 +34,12 @@ const MODEL_PARAMS_PATTERN = /^[^[]+\[(?<params>.*)\]$/;
 
 const EFFORT_PARAM_KEYS = ['effort', 'reasoning'];
 
-const DEFAULT_API_ENDPOINT = 'https://api2.cursor.sh';
+const API_ENDPOINT = 'https://api2.cursor.sh';
 const USAGE_PATH = '/aiserver.v1.DashboardService/GetCurrentPeriodUsage';
 const QUOTA_TIMEOUT_MS = 10_000;
 
 const KEYCHAIN_COMMAND = '/usr/bin/security';
 const KEYCHAIN_ARGS = ['find-generic-password', '-a', 'cursor-user', '-s', 'cursor-access-token', '-w'];
-
-/** Credential stores in which the Cursor CLI keeps the token in a file instead of the macOS Keychain. */
-const NON_KEYCHAIN_STORES = new Set(['file', 'memory']);
 
 const AUTH_FILE_SCHEMA = z.object({ accessToken: z.string() });
 
@@ -80,8 +77,8 @@ export class CursorAdapter extends AbstractAcpAdapter {
   }
 
   /**
-   * Reads the plan usage from the Cursor API with the access token the Cursor CLI stored at login, looked up in the
-   * same order the CLI uses. The token is never refreshed, logged or sent anywhere else.
+   * Reads the plan usage from the Cursor API with the access token the Cursor CLI stored at login, where it keeps it by
+   * default. The token is never refreshed, logged or sent anywhere else.
    */
   override async getQuota(): Promise<AgentQuota | undefined> {
     try {
@@ -89,9 +86,7 @@ export class CursorAdapter extends AbstractAcpAdapter {
       if (!token || this.isExpired(token)) {
         return undefined;
       }
-      // eslint-disable-next-line no-restricted-properties -- a variable of the Cursor CLI, which reads it from the same environment
-      const endpoint = (process.env.CURSOR_API_ENDPOINT || DEFAULT_API_ENDPOINT).replace(/\/+$/, '');
-      const response = await fetch(`${endpoint}${USAGE_PATH}`, {
+      const response = await fetch(`${API_ENDPOINT}${USAGE_PATH}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -161,25 +156,18 @@ export class CursorAdapter extends AbstractAcpAdapter {
   }
 
   private async resolveAccessToken(): Promise<string | undefined> {
-    // eslint-disable-next-line no-restricted-properties -- a variable of the Cursor CLI, which reads it from the same environment
-    const store = process.env.AGENT_CLI_CREDENTIAL_STORE ?? '';
-    if (process.platform === 'darwin' && !NON_KEYCHAIN_STORES.has(store)) {
+    if (process.platform === 'darwin') {
       const { exitCode, output } = await this.processRunner.run(KEYCHAIN_COMMAND, KEYCHAIN_ARGS);
       return exitCode === 0 ? output.trim() || undefined : undefined;
     }
-    const authFile = this.authFilePath(store);
-    return authFile ? this.readAuthFileToken(authFile) : undefined;
+    return this.readAuthFileToken(this.authFilePath());
   }
 
-  /** On macOS only the `file` store writes `auth.json`; the `memory` store keeps no token between runs. */
-  private authFilePath(store: string): string | undefined {
+  private authFilePath(): string {
     const home = homedir();
     if (process.platform === 'win32') {
       // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
       return this.fileSystem.joinPath(process.env.APPDATA || this.fileSystem.joinPath(home, 'AppData', 'Roaming'), 'Cursor', 'auth.json');
-    }
-    if (process.platform === 'darwin') {
-      return store === 'file' ? this.fileSystem.joinPath(home, '.cursor', 'auth.json') : undefined;
     }
     // eslint-disable-next-line no-restricted-properties -- a folder of the system, not a setting
     return this.fileSystem.joinPath(process.env.XDG_CONFIG_HOME || this.fileSystem.joinPath(home, '.config'), 'cursor', 'auth.json');

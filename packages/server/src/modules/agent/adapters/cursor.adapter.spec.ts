@@ -170,8 +170,6 @@ describe('CursorAdapter quota', () => {
     runner = new StubProcessRunner();
     fileSystem = new StubFileSystem();
     setPlatform('linux');
-    rs.stubEnv('CURSOR_API_ENDPOINT', '');
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', '');
     rs.stubEnv('XDG_CONFIG_HOME', '/xdg');
     rs.stubEnv('APPDATA', '');
   });
@@ -182,9 +180,8 @@ describe('CursorAdapter quota', () => {
     rs.unstubAllEnvs();
   });
 
-  it('should read the plan usage with the token the CLI stored, at the API endpoint of its environment, and map the monthly cycle', async () => {
+  it('should read the plan usage with the token the CLI stored and map the monthly cycle', async () => {
     storeToken(' token ');
-    rs.stubEnv('CURSOR_API_ENDPOINT', 'https://cursor.example/');
     respond(usage());
 
     expect(await quota()).toEqual({
@@ -200,7 +197,7 @@ describe('CursorAdapter quota', () => {
       ],
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
-    expect(url).toBe('https://cursor.example/aiserver.v1.DashboardService/GetCurrentPeriodUsage');
+    expect(url).toBe('https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage');
     expect(init).toMatchObject({ method: 'POST', body: '{}' });
     expect(init.headers.authorization).toBe('Bearer token');
   });
@@ -279,12 +276,10 @@ describe('CursorAdapter quota', () => {
   });
 
   it.each([
-    ['darwin', 'file', '/.cursor/auth.json'],
-    ['linux', '', '/xdg/cursor/auth.json'],
-    ['win32', '', '/AppData/Roaming/Cursor/auth.json'],
-  ] as const)('should read the token from the auth file on %s with store %j', async (platform, store, suffix) => {
+    ['linux', '/xdg/cursor/auth.json'],
+    ['win32', '/AppData/Roaming/Cursor/auth.json'],
+  ] as const)('should read the token from the auth file on %s', async (platform, suffix) => {
     setPlatform(platform);
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', store);
     fileSystem.text = JSON.stringify({ accessToken: ' file-token ' });
     respond(usage());
 
@@ -306,14 +301,11 @@ describe('CursorAdapter quota', () => {
   });
 
   it.each([
-    ['a memory store on macOS', 'darwin', 'memory', 'ignored'],
-    ['a missing auth file', 'linux', '', null],
-    ['an auth file that is not JSON', 'linux', '', '{'],
-    ['an auth file without a token', 'linux', '', '{"token":"x"}'],
-    ['an auth file with a blank token', 'linux', '', '{"accessToken":"  "}'],
-  ] as const)('should have no token with %s', async (_name, platform, store, text) => {
-    setPlatform(platform);
-    rs.stubEnv('AGENT_CLI_CREDENTIAL_STORE', store);
+    ['a missing auth file', null],
+    ['an auth file that is not JSON', '{'],
+    ['an auth file without a token', '{"token":"x"}'],
+    ['an auth file with a blank token', '{"accessToken":"  "}'],
+  ] as const)('should have no token with %s', async (_name, text) => {
     fileSystem.text = text;
 
     expect(await quota()).toBeUndefined();
