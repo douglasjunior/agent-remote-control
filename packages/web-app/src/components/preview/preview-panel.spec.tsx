@@ -393,7 +393,7 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('log', { name: log })).toHaveTextContent('boom');
   });
 
-  it('should open the failure of the shown service first, and the log of another failure on demand', async () => {
+  it('should open the failure that caused the others, and another failure on demand', async () => {
     const { user, app, panel } = await openPanel();
 
     act(() => app.connection.emitEvent(state({
@@ -403,13 +403,14 @@ describe('PreviewPanel', () => {
         { name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: 5301, revision: 0 },
       ),
     })));
-
-    expect(within(panel).getByRole('alert')).toHaveTextContent('"web" failed.');
-    expect(within(panel).getByText('The "db" service it needs did not start')).toBeInTheDocument();
-    expect(within(panel).queryByText('The service stopped with exit code 1 before it was ready')).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole('button', { name: /^dbstart/ }));
     emitOutput(app, 'service:db:start', ['port 5432 is taken']);
+
+    expect(within(panel).getByRole('alert')).toHaveTextContent('"db" failed.');
+    expect(within(panel).getByText('The service stopped with exit code 1 before it was ready')).toBeInTheDocument();
     expect(within(panel).getByRole('log', { name: 'Log of db' })).toHaveTextContent('port 5432 is taken');
+    expect(within(panel).queryByText('The "db" service it needs did not start')).not.toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: /^webstart/ }));
+    expect(within(panel).getByText('The "db" service it needs did not start')).toBeInTheDocument();
     await user.click(within(panel).getByRole('button', { name: /^dbstart/ }));
     expect(sentOf(app, 'preview.output.unwatch')).toContainEqual({ type: 'preview.output.unwatch', watchId: expect.any(String) });
     await user.click(within(panel).getByRole('button', { name: 'Try again' }));

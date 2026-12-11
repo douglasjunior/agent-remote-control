@@ -53,11 +53,15 @@ export function timelineOf(view: PreviewView | null, service: string | null): re
   return [...steps, ...phases];
 }
 
-/** The failed entries the shown preview needs, its own service first. */
+/**
+ * The failed entries the shown preview needs, the causes first: a failure that only says a dependency did not start
+ * comes after the others, and among each, the shown service's own first.
+ */
 export function failedEntries(entries: readonly TimelineEntry[], service: string | null): readonly TimelineEntry[] {
+  const rank = (entry: TimelineEntry) => (entry.failure?.code === 'preview.dependencyFailed' ? 2 : 0) + (entry.name === service && entry.phase !== undefined ? 0 : 1);
   return entries
     .filter(entry => entry.status === 'failed' && entry.needed)
-    .sort((left, right) => Number(right.name === service && right.phase !== undefined) - Number(left.name === service && left.phase !== undefined));
+    .sort((left, right) => rank(left) - rank(right));
 }
 
 /** `service` and every service it depends on, directly or through another, among the ones the preview runs. */

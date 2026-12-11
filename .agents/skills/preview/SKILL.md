@@ -262,8 +262,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   row also shows its error and "Request a fix", which hands `fixPreviewPrompt` to the composer (the preview shown, the
   project and task folder, the step or phase, the error and the last 150 lines of what the row read in a fenced block,
   then the request to fix that preview and show it again; how to fix it is the agents' `project-preview` skill, never
-  the message). The first failure the shown service suffers (`failedEntries`: its own first, then the setup and its
-  dependencies) opens by itself; the rest open on demand. When the shown service runs while one it needs failed (a
+  the message). The first failure the shown service suffers (`failedEntries`: the causes first, a
+  `preview.dependencyFailed` after them, and the shown service's own first within each) opens by itself; the rest open on demand. When the shown service runs while one it needs failed (a
   database that stopped after the front started), the frame stays and the timeline of those failures shows above it,
   under "The app is running, but a service it needs stopped.", with the same "Try again". A service the shown one does
   not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."

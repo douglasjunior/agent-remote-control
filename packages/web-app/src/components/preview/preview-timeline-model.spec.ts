@@ -31,14 +31,23 @@ describe('timelineOf', () => {
     expect(entries[4].failure).toEqual({ error: 'x', code: 'preview.serviceStopped' });
   });
 
-  it('should put the failure of the shown service before the ones it needs, and leave out the ones it does not need', () => {
+  it('should put the causes first, the shown service\'s own before the others, and leave out what it does not need', () => {
     const entries = timelineOf(view([
       { name: 'db', web: false, dependsOn: [], phases: ['start'], status: 'failed', phase: 'start', error: 'db' },
-      { name: 'web', web: true, dependsOn: ['db'], phases: ['start'], status: 'failed', phase: 'start', error: 'web', params: { dependency: 'db' } },
+      { name: 'web', web: true, dependsOn: ['db'], phases: ['start'], status: 'failed', phase: 'start', error: 'web' },
       { name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'failed', phase: 'start', error: 'admin' },
     ], [{ name: 'install', status: 'failed', error: 'install' }]), 'web');
 
     expect(failedEntries(entries, 'web').map(entry => entry.key)).toEqual(['service:web:start', 'setup:install', 'service:db:start']);
     expect(timelineOf(view([], []), null)).toEqual([]);
+  });
+
+  it('should put a failure that only says a dependency did not start after its cause', () => {
+    const entries = timelineOf(view([
+      { name: 'api', web: false, dependsOn: [], phases: ['prepare', 'start'], status: 'failed', phase: 'prepare', error: 'migrations' },
+      { name: 'web', web: true, dependsOn: ['api'], phases: ['start'], status: 'failed', phase: 'start', error: 'api', code: 'preview.dependencyFailed', params: { dependency: 'api' } },
+    ]), 'web');
+
+    expect(failedEntries(entries, 'web').map(entry => entry.key)).toEqual(['service:api:prepare', 'service:web:start']);
   });
 });
