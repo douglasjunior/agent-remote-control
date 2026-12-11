@@ -28,9 +28,9 @@ it when the server stops. A module that starts a process imports `ChildProcesses
 `IChildEnvironmentPort.build({ settings?, defaults?, variables?, cwd? })` (`ChildEnvironmentService`) returns the
 environment of one child:
 
-1. The server's `process.env` over what the user's login shell exports (`IUserShellPort.variables()`, the `paths`
-   module, see the `host-supervisor` skill: `NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`, which an app opened from the Finder
-   or a launcher lacks), without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
+1. `IUserShellPort.environment()` (the `paths` module, see the `host-supervisor` skill): the server's `process.env`
+   over what the user's login shell exports (`NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`, which an app opened from the
+   Finder or a launcher lacks), without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
    everything else the server reads for itself) and without `PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD` and the `npm_*`
    variables that the shell and the package manager that started the server exported, nor `FORCE_COLOR`, which
    `pnpm dev` sets for the server's own output (a child's output reaches the server through a pipe). A secret or a
@@ -40,7 +40,7 @@ environment of one child:
 3. `cwd` becomes `PWD`.
 4. `defaults` give way to a variable of the server's environment; `variables` win over everything.
 
-This is the only place that copies `process.env` for a child. Read `process.env` nowhere else in the server for a
+This is the only place that builds the environment of a child, and it reads `process.env` only through `IUserShellPort`. Read `process.env` nowhere else in the server for a
 catalog key, and never hand `process.env` to `spawn` or `execFile`.
 
 ## Starting a child

@@ -123,13 +123,17 @@ describe('UserShellService', () => {
     expect(source.reads).toBe(2);
   });
 
-  it('should keep what the shell exports without PATH and what it sets about itself, with its command shell', async () => {
+  it('should give the server\'s variables over what the shell exports, without what it sets about itself, with its command shell', async () => {
     const commandShell = { path: '/bin/zsh', snapshot: '/data/shell/snapshot.zsh' };
-    const service = create(new StubUserShellSource([shellRead('/opt/bin', { variables: { PATH: '/opt/bin', NVM_DIR: '/home/me/.nvm', SHLVL: '2', _: '/usr/bin/env', PWD: '/home/me', OLDPWD: '/' }, commandShell })]));
+    const service = create(new StubUserShellSource([shellRead('/opt/bin', { variables: { PATH: '/opt/bin', NVM_DIR: '/home/me/.nvm', JAVA_HOME: '/shell/java', SHLVL: '2', _: '/usr/bin/env', PWD: '/home/me', OLDPWD: '/' }, commandShell })]));
 
     await service.refresh();
 
-    expect(service.variables()).toEqual({ NVM_DIR: '/home/me/.nvm' });
+    rs.stubEnv('NVM_DIR', undefined);
+    rs.stubEnv('SHLVL', undefined);
+    rs.stubEnv('JAVA_HOME', '/server/java');
+    expect(service.environment()).toMatchObject({ NVM_DIR: '/home/me/.nvm', JAVA_HOME: '/server/java', PATH: process.env.PATH });
+    expect(service.environment()).not.toHaveProperty('SHLVL');
     expect(service.commandShell()).toEqual(commandShell);
     expect(service.problem()).toBeNull();
   });
@@ -151,7 +155,8 @@ describe('UserShellService', () => {
     unsubscribe();
     await service.refresh();
 
-    expect(service.variables()).toEqual({ NVM_DIR: '/n' });
+    rs.stubEnv('NVM_DIR', undefined);
+    expect(service.environment()).toMatchObject({ NVM_DIR: '/n' });
     expect(service.commandShell()).toEqual(commandShell);
     expect(service.problem()).toBeNull();
     expect(reads).toBe(2);

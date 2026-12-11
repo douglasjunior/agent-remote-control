@@ -42,8 +42,8 @@ export class UserShellService implements IUserShellPort {
     }
   }
 
-  variables(): Readonly<Record<string, string>> {
-    return this.shellVariables;
+  environment(): NodeJS.ProcessEnv {
+    return { ...this.shellVariables, ...process.env };
   }
 
   commandShell(): CommandShell | null {

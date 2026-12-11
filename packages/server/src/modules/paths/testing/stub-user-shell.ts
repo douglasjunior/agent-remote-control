@@ -32,8 +32,8 @@ export class StubUserShell implements IUserShellPort {
     this.staleRefreshes += 1;
   }
 
-  variables(): Readonly<Record<string, string>> {
-    return this.shellVariables;
+  environment(): NodeJS.ProcessEnv {
+    return { ...this.shellVariables, ...process.env };
   }
 
   commandShell(): CommandShell | null {

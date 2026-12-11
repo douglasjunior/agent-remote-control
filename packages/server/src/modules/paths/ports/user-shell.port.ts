@@ -22,8 +22,11 @@ export interface IUserShellPort {
   settled(): Promise<void>;
   /** Refreshes in the background unless a refresh ran in the last minute: an agent CLI was not found. */
   refreshStale(): void;
-  /** What the user's shell exports for the programs it starts, without `PATH` and what the shell sets about itself; empty until a read succeeds. */
-  variables(): Readonly<Record<string, string>>;
+  /**
+   * The environment of a program started from the user's terminal: the server's own variables, its merged `PATH`
+   * among them, over what the user's shell exports, without what the shell sets about itself.
+   */
+  environment(): NodeJS.ProcessEnv;
   /** The shell a command line runs in, with its functions and aliases; `null` for the platform's shell. */
   commandShell(): CommandShell | null;
   /**

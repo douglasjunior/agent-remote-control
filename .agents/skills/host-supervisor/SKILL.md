@@ -102,9 +102,9 @@ is written again when the link arrives after it.
   `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
 - `IUserShellPort` (`paths` module, `UserShellService`) sets `process.env.PATH`, which every child process inherits:
   the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform, Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
-  slash on Windows). It also keeps `variables()`, what the shell exports without `PATH`, `SHLVL`, `_`, `PWD` and `OLDPWD`
-  (the base of every child's environment, under the server's own, see the `child-processes` skill), `commandShell()`,
-  the shell and snapshot a command line runs with, and `problem()`. `IUserShellSourcePort` reads them:
+  slash on Windows). `environment()` is the server's `process.env` over what the shell exports without `PATH`, `SHLVL`, `_`,
+  `PWD` and `OLDPWD` (the base of every child's environment, see the `child-processes` skill); `commandShell()` is
+  the shell and snapshot a command line runs with, and `problem()` why there is none. `IUserShellSourcePort` reads them:
   `LoginShellSourceAdapter` runs `$SHELL -ilc` (stdin closed, `SIGKILL` after 10 s) with a script that, for zsh and bash,
   writes the aliases and the functions not starting with `_` to `DATA_DIR/shell/snapshot.<shell>.tmp` (bash's starts
   with `shopt -s expand_aliases`), then has Node.js (`process.execPath`) print the environment as JSON between a start

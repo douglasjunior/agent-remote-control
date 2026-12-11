@@ -26,8 +26,7 @@ export class ChildEnvironmentService implements IChildEnvironmentPort {
 
   build({ settings = [], defaults = {}, variables = {}, cwd }: ChildEnvironmentOptions = {}): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = {};
-    // eslint-disable-next-line no-restricted-properties -- the base of every child's environment, minus the catalog
-    for (const [name, value] of Object.entries({ ...this.userShell.variables(), ...process.env })) {
+    for (const [name, value] of Object.entries(this.userShell.environment())) {
       if (!CATALOG_VARIABLES.has(name) && !LAUNCHER_VARIABLES.has(name) && !name.startsWith(LAUNCHER_PREFIX)) {
         env[name] = value;
       }
