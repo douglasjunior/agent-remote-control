@@ -275,7 +275,7 @@ describe('RunAgentToolUseCase', () => {
       project: 'my-app',
       setup: [{ name: 'install', command: 'pnpm install' }],
       services: [
-        { name: 'db', command: 'docker compose up db', ready_port: 5432 },
+        { name: 'db', command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db' },
         { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', depends_on: ['db'], prepare_command: 'pnpm migrate' },
         { name: 'web', command: 'vite --port {port}', directory: 'apps/web', web: true, depends_on: 'api', build_command: 'pnpm build', output_dir: 'none' },
       ],
@@ -297,8 +297,8 @@ describe('RunAgentToolUseCase', () => {
     await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 4 }] })).resolves.toMatchObject({
       text: 'The command of the service "web" is a string. (in project_set_preview)',
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432.5 }] })).resolves.toMatchObject({
-      text: 'The ready_port of the service "db" is a port number. (in project_set_preview)',
+    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432 }] })).resolves.toMatchObject({
+      text: 'Unknown field "ready_port" in services. Use only name, command, directory, web, depends_on, prepare_command, build_command, output_dir. (in project_set_preview)',
     });
     await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', setup: [{ name: 'install' }], services: [] })).resolves.toMatchObject({
       text: 'The setup step 1 needs a command. (in project_set_preview)',

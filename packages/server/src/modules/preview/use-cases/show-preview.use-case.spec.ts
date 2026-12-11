@@ -88,7 +88,7 @@ describe('ShowPreviewUseCase', () => {
     await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-99' })).resolves.toMatchObject({ ok: false, error: 'Unknown task "T-99"' });
     await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'notes' })).resolves.toMatchObject({
       ok: false,
-      error: expect.stringContaining('record its setup steps and services with `project_set_preview`, then call `preview_show` again'),
+      error: 'Project "notes" has no preview recorded: its setup steps and services are recorded with `project_set_preview` before it can be shown.',
     });
     await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'api' })).resolves.toEqual({
       ok: false,

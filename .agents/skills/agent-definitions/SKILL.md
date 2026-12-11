@@ -83,7 +83,7 @@ export type AgentRole =
   - `statusFlow`: how a delegation moves the status of its task (below); absent, a delegation leaves the status alone;
   - `directStatusFlow`: `DirectDelegationStatusFlow` used when the delegated task runs as a direct change (`TaskFlowService.flowOf` answers `'direct'`) (DEVELOPER: `from` `ready`, `in_progress`, `start` `in_progress`, `incomplete: 'INCOMPLETE'`, `DONE` → `done`, `TOO_BIG` → `ready`, `INCOMPLETE` → `in_progress`);
 - `artifacts`: the agent's `ArtifactAccess` to the board of its conversation (`constants/artifact-access.constant.ts`): `scope` (`board` for the CEO, `tree` for PRODUCT_OWNER, UX_DESIGNER and TECH_LEAD, `task` for the others), `create`, `undo` (CEO only, granting `task_undo`), the writable `sections` and the writable `fields` (`title`, `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). DEVELOPER and GIT_OPS write `branch` and `pull_requests`; the board prompts and the `board-requests` skill turn the access into the agent's grammar;
-- `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setPreview` for CEO, GIT_OPS, DEVELOPER and IT_SUPPORT; `showPreview` for CEO) granting `project_create`, `project_set_preview` and `preview_show`;
+- `projects`: optional `ProjectAccess` (`create` for CEO and GIT_OPS; `setPreview` for GIT_OPS, TECH_LEAD, DEVELOPER and IT_SUPPORT; `showPreview` for CEO and TECH_LEAD) granting `project_create`, `project_set_preview` and `preview_show`;
 - `writesSkills`: when `true` (the CEO), the role lists every skill with its roles and writes the user's skills;
 - `buildReentryNote(agentInterface)`: optional note put before the prompt that resumes a session the agent already has, never in a new or live session (written with the `buildReentryNote` of `prompts/reentry-note.prompt.ts`, below);
 - `systemPromptEveryTurn`: when `true` (the CEO), the system prompt accompanies every user message, so the agent does without a re-entry note.
@@ -157,10 +157,18 @@ Every agent writes its deliverable to the board of the conversation, never to a 
   envelope to separate the response from the narration.
   The block also requires every subagent and background task the agent started to have finished, and its result read,
   before the answer, because ending the turn delivers the answer and discards what is still running.
+- **ARC**: every executor's system prompt holds `ARC_INSTRUCTIONS` (`prompts/arc.prompt.ts`) right after the paragraph
+  that says who it is: `ARC_INTRODUCTION` (ARC is the app on the user's machine that runs the team, the chat in the
+  web app, the desktop app or Discord, the board, a folder per task, every agent and command started with the
+  environment of the user's login shell, the previews beside the chat), then that the board, the task folders, the
+  previews and ARC's tools belong to ARC and nothing of them goes into the project's files, and that making a preview
+  run changes no versioned file of the project unless the user agrees to the change as a task. The CEO has its own
+  `### ARC` section built from `ARC_INTRODUCTION`.
 - **CWD boundary**: every executor agent but IT_SUPPORT includes `CWD_BOUNDARY_INSTRUCTIONS`
   (`prompts/cwd-boundary.prompt.ts`) in its system prompt. The agent does not read, list, search or change anything
   outside the CWD unless the received prompt authorizes that exact path and mode (read or write); project commands may
-  use tool caches on their own. When it needs something from outside, such as an SDK installed on the machine, it
+  use tool caches on their own, and the tools the user's shell gives every command (a version manager and its
+  runtimes) are the agent's to run. When it needs something from outside, such as an SDK installed on the machine, it
   stops and returns in its final response an access request with path, reason and mode. The request is the response to
   the caller, never a direct question to the user, so that the CEO can assess the risk first. GIT_OPS has `$HOME/.ssh`
   authorized in its own prompt for SSH key setup.
@@ -192,7 +200,7 @@ built-in one of the same name. `AgentSkillsService` (`IAgentSkillsPort`) merges 
 writes. Which role reads which skill, and the details: [references/agent-skills.md](references/agent-skills.md).
 
 Every executor but IT_SUPPORT reads `board-requests`; every executor reads `role-guide`. The procedures a role needs only
-sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS), `project-preview` (CEO, GIT_OPS, TECH_LEAD, DEVELOPER, IT_SUPPORT),
+sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS), `project-preview` (GIT_OPS, TECH_LEAD, DEVELOPER, IT_SUPPORT),
 `review-publishing` (CODE_REVIEWER), `running-checks` (DEVELOPER, CODE_REVIEWER, QA), the testing skills (QA),
 `running-the-app` (QA), the design skills (UX_DESIGNER, four of them also DEVELOPER).
 

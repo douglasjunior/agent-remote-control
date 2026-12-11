@@ -127,7 +127,7 @@ describe('TunnelPreview', () => {
 
       await user.click(within(panel).getByRole('button', { name: 'Ask to set up the preview' }));
 
-      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Set up the preview of the project "shop": find every app, backend and service it runs and record its setup steps and services, with their builds.');
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Set up the preview of the project "shop".');
     });
 
     it('should show the build that failed and the refusal of the server', async () => {

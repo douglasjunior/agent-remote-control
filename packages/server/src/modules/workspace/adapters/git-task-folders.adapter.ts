@@ -11,7 +11,7 @@ import { IWorkspaceCommandPort } from '../ports/workspace-command.port.js';
 import { IWorkspacePort } from '../ports/workspace.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
 import { discoverRepositories } from '../utils/repository-discovery.util.js';
-import { inferSetupCommand } from '../utils/setup-command.util.js';
+import { inferSetupCommand, type SetupCommand } from '../utils/setup-command.util.js';
 
 
 export const TASK_FOLDERS_DIRECTORY = '.worktrees';
@@ -242,22 +242,21 @@ export class GitTaskFoldersAdapter implements ITaskFoldersPort {
         });
       }
     }
-    const commands: { readonly cwd: string; readonly command: string }[] = [];
+    const commands: (SetupCommand & { readonly cwd: string })[] = [];
     if (config.setup !== undefined) {
       if (!rootExisted) {
         commands.push({ cwd: root, command: config.setup });
       }
     } else {
       for (const { destination } of created) {
-        const files = new Set(await readdir(destination));
-        const command = inferSetupCommand(files);
-        if (command) {
-          commands.push({ cwd: destination, command });
+        const setup = inferSetupCommand(new Set(await readdir(destination)));
+        if (setup) {
+          commands.push({ cwd: destination, ...setup });
         }
       }
     }
-    for (const { cwd, command } of commands) {
-      const result = await this.commands.runShell(cwd, command, { timeoutMs: SETUP_TIMEOUT_MS });
+    for (const { cwd, command, env } of commands) {
+      const result = await this.commands.runShell(cwd, command, { timeoutMs: SETUP_TIMEOUT_MS, ...(env !== undefined && { env }) });
       if (result.exitCode !== 0) {
         this.logger.warn(`[Task Folder Setup Failed] ${cwd}: ${command}`);
         failures.push(`${command} (in ${cwd}) exited with ${result.exitCode}: ${result.output.trim().slice(-OUTPUT_TAIL_CHARS)}`);

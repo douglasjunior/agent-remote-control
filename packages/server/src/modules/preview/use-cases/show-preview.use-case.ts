@@ -57,7 +57,7 @@ export class ShowPreviewUseCase {
     const { target } = resolved;
     const previews = previewChoices(target.preview, 'dev');
     if (target.preview === null || previews.length === 0) {
-      return { ok: false, error: `Project "${target.project}" has no preview recorded. Read its manifests, lockfiles, README and compose files, record its setup steps and services with \`project_set_preview\`, then call \`preview_show\` again.` };
+      return { ok: false, error: `Project "${target.project}" has no preview recorded: its setup steps and services are recorded with \`project_set_preview\` before it can be shown.` };
     }
     const service = input.service ?? previews[0];
     if (!previews.includes(service)) {

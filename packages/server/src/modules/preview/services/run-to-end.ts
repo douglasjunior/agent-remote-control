@@ -12,8 +12,9 @@ type RunToEndOutcome = number | null | 'timeout';
  * Runs a command that takes no port until it ends or `STEP_TIMEOUT_MS` passes, keeping its output in `tail`; it ends
  * the process on a timeout, and answers `null` when `stopped` turned true while it waited.
  */
-export function runToEnd(processes: IPreviewProcessPort, { tail, directory, command, servicePorts, started, stopped }: {
+export function runToEnd(processes: IPreviewProcessPort, { tail, folder, directory, command, servicePorts, started, stopped }: {
   readonly tail: OutputTail;
+  readonly folder: string;
   readonly directory: string;
   readonly command: string;
   /** The ports of the services it may reach, as `ARC_PORT_<NAME>`. */
@@ -24,7 +25,7 @@ export function runToEnd(processes: IPreviewProcessPort, { tail, directory, comm
   return new Promise((resolve) => {
     let process: IPreviewProcess;
     try {
-      process = processes.start({ directory, command, port: null, ...(servicePorts !== undefined && { servicePorts }) });
+      process = processes.start({ folder, directory, command, port: null, ...(servicePorts !== undefined && { servicePorts }) });
     } catch (error) {
       tail.append(errorText(error));
       resolve(null);

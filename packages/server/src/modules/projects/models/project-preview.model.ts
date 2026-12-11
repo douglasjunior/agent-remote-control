@@ -17,8 +17,6 @@ export type PreviewService = {
   readonly web: boolean;
   /** The services that must be ready before it starts. */
   readonly dependsOn: readonly string[];
-  /** The fixed port a service whose command takes no `{port}` listens on, which tells when it is ready. */
-  readonly readyPort: number | null;
   /**
    * Runs to its end in a dev preview once the services it depends on are ready and before `command`, on every start:
    * migrations or seeds against a database the service depends on. `{port:<name>}` stands for a dependency's port.

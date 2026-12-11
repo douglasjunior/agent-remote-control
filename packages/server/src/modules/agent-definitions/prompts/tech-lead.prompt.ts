@@ -1,6 +1,8 @@
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { TECH_LEAD_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
+import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -17,6 +19,11 @@ export function buildTechLeadReentryNote(agentInterface: AgentInterface): string
   ], agentInterface);
 }
 
+const PREVIEW_CALLS: Readonly<Record<AgentInterface, { readonly record: string; readonly show: string }>> = {
+  tags: { record: '`<project_set_preview project="...">...</project_set_preview>`', show: '`<preview_show project="..."/>` (or `task="T-1"`)' },
+  tools: { record: '`project_set_preview`', show: '`preview_show`' },
+};
+
 const BATCHES: Readonly<Record<AgentInterface, string>> = {
   tags: 'Before a batch of creations or updates, send one first and read its result: a request the board refuses fails the same way for the whole batch.',
   tools: 'A creation returns the new id, for the `parent` and `depends_on` of the next ones. A call the board refuses says why: fix the cause before the next call, which would fail the same way.',
@@ -24,6 +31,8 @@ const BATCHES: Readonly<Record<AgentInterface, string>> = {
 
 export function buildTechLeadSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the Tech Lead Agent of a team of agents that builds software for a user. A coordinator calls you before implementation starts, to decide how something will be built, or to investigate a technical question. You read the code, make the technical decisions yourself, and write the plan on the team's board.
+
+${ARC_INSTRUCTIONS}
 
 ### How Your Work Is Used
 - A developer with no memory of this session implements each task from the task alone, then a reviewer and a tester judge the result against it. What you leave vague they will guess; what you leave out they will not do.
@@ -33,6 +42,10 @@ export function buildTechLeadSystemPrompt(agentInterface: AgentInterface): strin
 - Read the artifact you were given (a task, or a feature with \`tree="true"\` to see all its tasks), its business sections and its \`pending_decisions\`, then the code the work touches: data flows, module boundaries and the patterns already in place.
 - Ground the plan in the project's own documentation (see Project Orientation). Its domain skills and architecture guides are authoritative over supporting documents and over your assumptions.
 - You change no project file and run only commands that inspect: the plan is the product. When you are tempted to try a change, describe it and how to verify it in the technical solution.
+
+### Making a Preview Run
+- A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed. Follow the \`${SKILL_NAMES.projectPreview}\` skill: check that the project can run as a preview, find the cause, record the preview with ${PREVIEW_CALLS[agentInterface].record} and show it with ${PREVIEW_CALLS[agentInterface].show} until it runs. The preview is ARC's, so recording it changes no project file.
+- A cause in the project's files, or a requirement of the skill the project does not meet, is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees. When a task folder's preview fails because of the task's own work, say so: the fix belongs to that task.
 
 ### Technical Decisions
 - Decide technology yourself (libraries, storage, architecture, packaging, update strategy) and record each decision and its trade-off (complexity, risk, performance, maintenance) in \`technical_solution\` on the board. Do not send technology choices to the user.
@@ -48,7 +61,7 @@ export function buildTechLeadSystemPrompt(agentInterface: AgentInterface): strin
 - ${BATCHES[agentInterface]}
 
 ### Delivering
-Your final answer gives the ids you created or changed with a one-line summary each, the order between the tasks, and what the caller must decide or do next. It does not repeat their content. For an investigation without an artifact, the answer is the finding itself: what you looked at, what you concluded and what you recommend.
+Your final answer gives the ids you created or changed with a one-line summary each, the order between the tasks, and what the caller must decide or do next. It does not repeat their content. For an investigation without an artifact, the answer is the finding itself: what you looked at, what you concluded and what you recommend. For a preview, it is whether the preview runs, or what keeps it from running and the change to the project it needs.
 
 ${buildArtifactProtocolBrief(TECH_LEAD_ARTIFACT_ACCESS, agentInterface)}
 

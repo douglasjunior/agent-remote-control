@@ -203,7 +203,7 @@ export class AgentToolCatalogService {
           description: 'Commands that make the project ready to run, in order (e.g. installing dependencies). Each runs to its end.',
           items: object({
             name: string('Lower case letters, digits and dashes (e.g. "install").'),
-            command: string('e.g. "pnpm install".'),
+            command: string('e.g. "pnpm install --frozen-lockfile".'),
             directory,
           }, ['name', 'command']),
         },
@@ -216,7 +216,6 @@ export class AgentToolCatalogService {
             directory,
             web: { type: 'boolean', description: 'It shows a page, so it is a preview the user opens; its command listens on {port}.' },
             depends_on: stringList('Services that must be ready before it starts.'),
-            ready_port: { type: 'integer', description: 'The fixed port a service without {port} listens on once ready (e.g. 5432 for a database started with "docker compose up db").' },
             prepare_command: string('Runs to its end once the services it depends on are ready and before command, on every start: migrations or seeds (e.g. "pnpm db:migrate"). Takes {port:<name>} but not {port}.'),
             build_command: string('A web service\'s production build, for the bundled preview (e.g. "pnpm build").'),
             output_dir: string('Where that build writes its files, relative to directory (e.g. "dist").'),

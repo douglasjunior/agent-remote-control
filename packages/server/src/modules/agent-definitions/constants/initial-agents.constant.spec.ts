@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 
 import { ARTIFACT_STATUSES, REFINEMENT_KINDS } from '../../artifacts/constants/artifact-catalog.constant.js';
 import type { AgentDefinition } from '../models/agent-definition.model.js';
+import { ARC_INSTRUCTIONS } from '../prompts/arc.prompt.js';
 
 import { INITIAL_AGENT_DEFINITIONS } from './initial-agents.constant.js';
 
@@ -30,6 +31,20 @@ describe('initial-agents.constant', () => {
     expect(roles).toContain('QA');
     expect(roles).toContain('IT_SUPPORT');
     expect(INITIAL_AGENT_DEFINITIONS).toHaveLength(9);
+  });
+
+  it('should tell every executor it runs inside ARC, right after the paragraph that says who it is', () => {
+    for (const definition of executors) {
+      for (const agentInterface of ['tags', 'tools'] as const) {
+        const prompt = definition.buildSystemPrompt([], agentInterface);
+        expect(prompt.split('\n\n')[1]).toBe(ARC_INSTRUCTIONS);
+      }
+    }
+  });
+
+  it('should let the CEO show previews and the Tech Lead record and show them', () => {
+    expect(definitionOf('CEO').projects).toEqual({ create: true, showPreview: true });
+    expect(definitionOf('TECH_LEAD').projects).toEqual({ setPreview: true, showPreview: true });
   });
 
   describe('structure', () => {

@@ -6,6 +6,8 @@ export type WorkspaceCommandResult = {
 
 export type WorkspaceCommandOptions = {
   readonly timeoutMs?: number;
+  /** Variables the command gets on top of the environment of every child. */
+  readonly env?: Readonly<Record<string, string>>;
 };
 
 /** Runs the commands that prepare working trees: git and the set-up command of a project. */

@@ -1,10 +1,10 @@
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawner.js';
 
-import { ShellPreviewProcessAdapter } from './shell-preview-process.adapter.js';
+import { previewName, ShellPreviewProcessAdapter } from './shell-preview-process.adapter.js';
 
 
-const OPTIONS = { directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200', port: 5200 };
+const OPTIONS = { folder: '/workspaces/shop', directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200', port: 5200 };
 
 describe('ShellPreviewProcessAdapter', () => {
   let spawner: StubChildSpawner;
@@ -26,16 +26,17 @@ describe('ShellPreviewProcessAdapter', () => {
       options: {
         cwd: '/workspaces/shop',
         shell: true,
-        env: { HOST: '127.0.0.1', PORT: '5200', BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
+        env: { HOST: '127.0.0.1', ARC_PREVIEW_NAME: previewName('/workspaces/shop'), PORT: '5200', BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1' },
       },
     });
   });
 
   it('should give a process without a port of its own none, and the ports of the services it names', () => {
-    adapter.start({ directory: '/workspaces/shop', command: 'docker compose up', port: null, servicePorts: { api: 4100, 'admin-api': 4200 } });
+    adapter.start({ folder: '/workspaces/shop/.worktrees/T-1', directory: '/workspaces/shop/.worktrees/T-1', command: 'docker compose up', port: null, servicePorts: { api: 4100, 'admin-api': 4200 } });
 
     expect(spawner.spawned[0]!.options!.env).toEqual({
       HOST: '127.0.0.1',
+      ARC_PREVIEW_NAME: previewName('/workspaces/shop/.worktrees/T-1'),
       ARC_PORT_API: '4100',
       ARC_PORT_ADMIN_API: '4200',
       BROWSER: 'none',
@@ -68,5 +69,19 @@ describe('ShellPreviewProcessAdapter', () => {
     spawner.last.emit('close', null);
 
     await expect(stopping).resolves.toBeUndefined();
+  });
+});
+
+describe('previewName', () => {
+  it('should name a folder after it, with a hash of its path that keeps two folders of the same name apart', () => {
+    expect(previewName('/workspaces/shop')).toMatch(/^arc-shop-[0-9a-f]{8}$/);
+    expect(previewName('/workspaces/My Shop_2')).toMatch(/^arc-my-shop-2-[0-9a-f]{8}$/);
+    expect(previewName('/other/shop')).not.toBe(previewName('/workspaces/shop'));
+    expect(previewName('/workspaces/shop')).toBe(previewName('/workspaces/shop'));
+    expect(previewName(`/workspaces/${'a'.repeat(31)} b`)).toMatch(new RegExp(`^arc-${'a'.repeat(31)}-[0-9a-f]{8}$`));
+  });
+
+  it('should keep the hash alone for a folder whose name has no letter or digit', () => {
+    expect(previewName('/workspaces/___')).toMatch(/^arc-[0-9a-f]{8}$/);
   });
 });

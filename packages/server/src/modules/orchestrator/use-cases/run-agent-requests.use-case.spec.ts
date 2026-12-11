@@ -515,7 +515,7 @@ describe('RunAgentRequestsUseCase', () => {
       const preview = {
         setup: [{ name: 'install', command: 'pnpm install', directory: null }],
         services: [
-          previewService({ name: 'db', command: 'docker compose up db', readyPort: 5432 }),
+          previewService({ name: 'db', command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db' }),
           previewService({ name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', dependsOn: ['db'] }),
           previewService({ name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'] }),
           previewService({ name: 'admin', command: 'vite --port {port}', directory: 'apps/admin', web: true, dependsOn: ['api'] }),

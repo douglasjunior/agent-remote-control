@@ -23,7 +23,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
 
 - `PROJECT_TEMPLATES` (`constants/project-templates.constant.ts`) is keyed by `PROJECT_TEMPLATE_IDS` of the protocol
   (`project.ts`) and gives each template its `folder`, `preview` (a `ProjectPreview`) and `description`. `web-app`
-  records the setup step `install` (`pnpm install`) and the web service `web` (`pnpm dev -- --host 127.0.0.1 --port
+  records the setup step `install` (`pnpm install --frozen-lockfile`) and the web service `web` (`pnpm dev -- --host 127.0.0.1 --port
   {port} --strictPort`, built with `pnpm build` into `dist`), describes its Vite/React/Tailwind/shadcn/Vitest skeleton, loads React Grab from `src/main.tsx` in development only, and ignores `node_modules`, `dist`, `*.tsbuildinfo`, `.DS_Store`, `Thumbs.db`, `.vitest` and `coverage` (what the template's tests write) in `.gitignore`.
 - `LocalProjectTemplatesAdapter` (`IProjectTemplatesPort`) resolves `packages/server/templates` four levels above
   itself, which is the same place from `src/` and from the built `dist/`, where the Docker image copies the
@@ -58,7 +58,7 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 
 `ProjectPreview` (`models/project-preview.model.ts`) is how a project runs its previews: `setup`, the steps
 (`PreviewSetupStep { name, command, directory }`) that run in order, each to its end, and `services` (`PreviewService {
-name, command, directory, web, dependsOn, readyPort, prepareCommand, buildCommand, outputDir }`), each a process that runs in the
+name, command, directory, web, dependsOn, prepareCommand, buildCommand, outputDir }`), each a process that runs in the
 foreground while the preview lives. `directory` is relative to the project folder (`null` for the folder itself);
 `outputDir` is relative to the service's directory (`.` for the directory itself, `dist` when `null`). The `preview`
 skill runs it.
@@ -67,14 +67,15 @@ skill runs it.
   holds: at most `MAX_SETUP_STEPS` steps and 1 to `MAX_PREVIEW_SERVICES` services (8 each); names of lower case letters,
   digits and dashes starting with a letter, unique among steps and among services; folders inside the project (no
   absolute path, no `..`, posix and Windows alike); dependencies that are services and form no cycle; a `web` service
-  whose command takes `{port}` (`OWN_PORT_TOKEN`); a `readyPort` only for a service whose command takes no `{port}`; a
+  whose command takes `{port}` (`OWN_PORT_TOKEN`); a
   `prepareCommand` (run by a dev preview once the dependencies are ready, before `command`) with no `{port}`; a build only for a `web` service, with no `{port}` or `{port:<name>}` (a build runs alone, with no port); and `{port:<name>}`, in the command or the prepare command, only for a direct dependency that takes `{port}`. Every broken
   rule is an issue of its own, so an agent reads them all at once.
 - `startOrder(preview, name)` is the service and what it needs, each after its dependencies; `webServices(preview)` the
   services a person can open; `usesOwnPort` and `portReferences` read a command.
 - `IProjectPreviewPort` (`SqliteProjectPreviewAdapter`) keeps it by folder name in `project_preview` (`project`, the
   preview as JSON) and the ports its services had last in `project_preview_port` (`project`, `service`, `port`):
-  `get(project)` (`null` when none is recorded, or when the stored JSON no longer reads as a preview, which is logged),
+  `get(project)` (`null` when none is recorded, or when the stored JSON no longer reads as a preview, which is logged;
+  a field outside the schema is dropped),
   `save(project, preview)` (replaces it and drops the ports of services it no longer has, in one
   `SqliteTransactionService.run`, then calls the `onChange` listeners), `ports(project)` and `savePort(project, service,
   port)` (no listener hears a port).

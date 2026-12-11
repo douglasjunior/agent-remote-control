@@ -35,7 +35,7 @@ export class NodeWorkspaceCommandAdapter implements IWorkspaceCommandPort {
         cwd,
         shell,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { GIT_TERMINAL_PROMPT: '0' },
+        env: { GIT_TERMINAL_PROMPT: '0', ...options?.env },
       });
       const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       let stdout = '';

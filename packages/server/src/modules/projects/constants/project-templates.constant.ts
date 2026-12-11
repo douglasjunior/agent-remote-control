@@ -18,7 +18,7 @@ export const PROJECT_TEMPLATES: Readonly<Record<ProjectTemplateId, ProjectTempla
     id: 'web-app',
     folder: 'web-app',
     preview: {
-      setup: [{ name: 'install', command: 'pnpm install', directory: null }],
+      setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile', directory: null }],
       services: [
         {
           name: 'web',
@@ -26,7 +26,6 @@ export const PROJECT_TEMPLATES: Readonly<Record<ProjectTemplateId, ProjectTempla
           directory: null,
           web: true,
           dependsOn: [],
-          readyPort: null,
           prepareCommand: null,
           buildCommand: 'pnpm build',
           outputDir: 'dist',

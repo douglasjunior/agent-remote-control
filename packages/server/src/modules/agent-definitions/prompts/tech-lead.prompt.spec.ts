@@ -20,6 +20,14 @@ describe('tech-lead.prompt', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('write the plan on the team\'s board');
   });
 
+  it('should make a preview run by recording it, and bring a change of the project back with what it needs', () => {
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain(`### Making a Preview Run\n- A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed. Follow the \`${SKILL_NAMES.projectPreview}\` skill`);
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('record the preview with `<project_set_preview project="...">...</project_set_preview>` and show it with `<preview_show project="..."/>` (or `task="T-1"`) until it runs');
+    expect(buildTechLeadSystemPrompt('tools')).toContain('record the preview with `project_set_preview` and show it with `preview_show` until it runs');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees.');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('For a preview, it is whether the preview runs, or what keeps it from running and the change to the project it needs.');
+  });
+
   it('should write for a developer with no memory of this session', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A developer with no memory of this session implements each task from the task alone');
   });

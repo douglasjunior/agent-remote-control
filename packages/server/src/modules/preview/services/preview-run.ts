@@ -253,6 +253,7 @@ export class PreviewRun {
     const servicePorts = this.dependencyPorts(run.definition);
     const code = await runToEnd(this.deps.processes, {
       tail: run.tail,
+      folder: this.options.folder,
       directory: directoryIn(this.options.folder, run.definition.directory),
       command: withPorts(command, null, servicePorts),
       servicePorts,
@@ -293,6 +294,7 @@ export class PreviewRun {
     let process: IPreviewProcess;
     try {
       process = this.deps.processes.start({
+        folder: this.options.folder,
         directory: directoryIn(this.options.folder, definition.directory),
         command: withPorts(definition.command, port, servicePorts),
         port,
@@ -315,8 +317,7 @@ export class PreviewRun {
         ? messageOf(early ? 'preview.serviceStoppedEarly' : 'preview.serviceStopped')
         : messageOf(early ? 'preview.serviceStoppedEarlyWithCode' : 'preview.serviceStoppedWithCode', { code }));
     });
-    const readyPort = port ?? definition.readyPort;
-    if (readyPort !== null && !await this.waitUntilListening(run, generation, readyPort)) {
+    if (port !== null && !await this.waitUntilListening(run, generation, port)) {
       return;
     }
     if (this.isStale(run, generation)) {
@@ -375,6 +376,7 @@ export class PreviewRun {
     this.setState(run, { ...identityOf(definition), status: 'starting', phase: 'build' });
     const code = await runToEnd(this.deps.processes, {
       tail: run.tail,
+      folder: this.options.folder,
       directory,
       command: definition.buildCommand!,
       started: (process) => {

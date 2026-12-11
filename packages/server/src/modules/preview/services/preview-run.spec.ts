@@ -24,7 +24,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const DB = previewService({ name: 'db', command: 'docker compose up db', readyPort: 5432 });
+const DB = previewService({ name: 'db', command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db' });
 const API = previewService({ name: 'api', directory: 'apps/api', command: 'pnpm dev --port {port}', dependsOn: ['db'] });
 const STORE = previewService({ name: 'store', directory: 'apps/store', command: 'vite --port {port} --api {port:api}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build', outputDir: 'out' });
 const ADMIN = previewService({ name: 'admin', directory: 'apps/admin', command: 'vite --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' });
@@ -109,7 +109,7 @@ describe('PreviewRun', () => {
   }
 
   function listenAll(): void {
-    [5432, 5200, 5201, 5202].forEach(port => network.listening.add(port));
+    [5200, 5201, 5202, 5203].forEach(port => network.listening.add(port));
   }
 
   describe('dev', () => {
@@ -121,9 +121,9 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options)).toEqual([
-        { directory: FOLDER, command: 'docker compose up db', port: null, servicePorts: {} },
-        { directory: `${FOLDER}/apps/api`, command: 'pnpm dev --port 5200', port: 5200, servicePorts: {} },
-        { directory: `${FOLDER}/apps/store`, command: 'vite --port 5201 --api 5200', port: 5201, servicePorts: { api: 5200 } },
+        { folder: FOLDER, directory: FOLDER, command: 'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db', port: 5200, servicePorts: {} },
+        { folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm dev --port 5201', port: 5201, servicePorts: { db: 5200 } },
+        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'vite --port 5202 --api 5201', port: 5202, servicePorts: { api: 5201 } },
       ]);
       expect(run.snapshot()).toEqual({
         status: 'running',
@@ -133,7 +133,7 @@ describe('PreviewRun', () => {
           { name: 'store', web: true, dependsOn: ['api'], status: 'running', proxyPort: 6200, revision: 0 },
         ],
       });
-      expect(proxies.started.map(proxy => proxy.options)).toEqual([{ targetPort: 5201, host: '127.0.0.1', preferredPort: undefined, sessionTtlMs: 1_000, onActivity: expect.any(Function) }]);
+      expect(proxies.started.map(proxy => proxy.options)).toEqual([{ targetPort: 5202, host: '127.0.0.1', preferredPort: undefined, sessionTtlMs: 1_000, onActivity: expect.any(Function) }]);
       expect(run.definition).toBe(MONOREPO);
       expect(activity).toBe(3);
       expect(changes).toBeGreaterThan(0);
@@ -148,19 +148,19 @@ describe('PreviewRun', () => {
       run.open('store');
       await settle();
       expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], status: 'starting', phase: 'prepare' });
-      expect(processOf('pnpm migrate').options).toEqual({ directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: {} });
-      expect(processes.started.map(process => process.options.command)).not.toContain('pnpm dev --port 5200');
+      expect(processOf('pnpm migrate').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: { db: 5200 } });
+      expect(processes.started.map(process => process.options.command)).not.toContain('pnpm dev --port 5201');
 
       processOf('pnpm migrate').print('migrated\n');
       processOf('pnpm migrate').exit(0);
       await settle();
-      expect(processOf('pnpm seed --api 5200').options).toEqual({ directory: `${FOLDER}/apps/store`, command: 'pnpm seed --api 5200', port: null, servicePorts: { api: 5200 } });
-      processOf('pnpm seed --api 5200').exit(0);
+      expect(processOf('pnpm seed --api 5201').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm seed --api 5201', port: null, servicePorts: { api: 5201 } });
+      processOf('pnpm seed --api 5201').exit(0);
       await settle();
 
       expect(run.snapshot()).toMatchObject({ status: 'running', services: [{ name: 'db', status: 'running' }, { name: 'api', status: 'running' }, { name: 'store', status: 'running' }] });
-      processOf('pnpm dev --port 5200').print('listening\n');
-      processOf('pnpm dev --port 5200').exit(1);
+      processOf('pnpm dev --port 5201').print('listening\n');
+      processOf('pnpm dev --port 5201').exit(1);
       await settle();
       expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', phase: 'start', logs: ['migrated', 'listening'] });
     });
@@ -214,17 +214,17 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options.command)).toEqual([
-        'docker compose up db',
-        'pnpm dev --port 5200',
-        'vite --port 5201 --api 5200',
-        'vite --port 5202',
+        'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db',
+        'pnpm dev --port 5201',
+        'vite --port 5202 --api 5201',
+        'vite --port 5203',
       ]);
-      expect(run.servicePort('admin')).toBe(5202);
+      expect(run.servicePort('admin')).toBe(5203);
       expect(run.servicePort('api')).toBeUndefined();
       expect(run.servicePort('db')).toBeUndefined();
     });
 
-    it('should keep a service waiting until a dependency without a port of its own listens on its ready port', async () => {
+    it('should keep a service waiting until its dependency listens on its port', async () => {
       const run = createRun();
 
       run.open('store');
@@ -241,13 +241,24 @@ describe('PreviewRun', () => {
       expect(stateOf(run, 'store').status).toBe('running');
     });
 
+    it('should count a service without a port of its own as ready once it started', async () => {
+      const worker = previewService({ name: 'worker', command: 'pnpm worker' });
+      const run = createRun({ preview: { setup: [], services: [worker, { ...ADMIN, dependsOn: ['worker'] }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(stateOf(run, 'worker')).toEqual({ name: 'worker', web: false, dependsOn: [], status: 'running', revision: 0 });
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm worker', 'vite --port 5200']);
+    });
+
     it('should fail what depends on a service that stopped before it was ready, with that service named', async () => {
       const run = createRun();
       run.open('store');
       await settle();
-      processOf('docker compose up db').print('Error: port 5432 is taken\n');
+      processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').print('Error: port 5432 is taken\n');
 
-      processOf('docker compose up db').exit(1);
+      processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
       await settle();
 
       expect(stateOf(run, 'db')).toEqual({
@@ -274,7 +285,7 @@ describe('PreviewRun', () => {
       run.open('admin');
       await settle();
 
-      processOf('vite --port 5201 --api 5200').exit(null);
+      processOf('vite --port 5202 --api 5201').exit(null);
       await settle();
 
       expect(stateOf(run, 'store')).toMatchObject({ status: 'failed', error: 'The service stopped', code: 'preview.serviceStopped' });
@@ -290,7 +301,7 @@ describe('PreviewRun', () => {
       run.open('store');
       await settle();
 
-      processOf('pnpm dev --port 5200').exit(3);
+      processOf('pnpm dev --port 5201').exit(3);
 
       expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', error: 'The service stopped with exit code 3', code: 'preview.serviceStoppedWithCode' });
     });
@@ -309,7 +320,7 @@ describe('PreviewRun', () => {
       const run = createRun();
       run.open('store');
       await settle();
-      processOf('docker compose up db').exit(1);
+      processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
       await settle();
       listenAll();
 
@@ -317,10 +328,10 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options.command)).toEqual([
-        'docker compose up db',
-        'docker compose up db',
-        'pnpm dev --port 5200',
-        'vite --port 5201 --api 5200',
+        'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db',
+        'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db',
+        'pnpm dev --port 5201',
+        'vite --port 5202 --api 5201',
       ]);
       expect(stateOf(run, 'store').status).toBe('running');
     });
@@ -416,9 +427,9 @@ describe('PreviewRun', () => {
       run.open('store');
       await settle();
 
-      expect(processes.started.map(process => process.options.port)).toEqual([null, 5300, 5200]);
-      expect(allocated).toEqual([['store', 5200]]);
-      expect(proxies.started[0].port).toBe(5201);
+      expect(processes.started.map(process => process.options.port)).toEqual([5200, 5300, 5201]);
+      expect(allocated).toEqual([['db', 5200], ['store', 5201]]);
+      expect(proxies.started[0].port).toBe(5202);
     });
 
     it('should issue a ticket for the proxy of a running web service only', async () => {
@@ -440,7 +451,7 @@ describe('PreviewRun', () => {
       await settle();
 
       await run.stop();
-      processOf('pnpm dev --port 5200').exit(1);
+      processOf('pnpm dev --port 5201').exit(1);
 
       expect(processes.started.every(process => process.stopped)).toBe(true);
       expect(proxies.started[0].closed).toBe(true);
@@ -458,7 +469,7 @@ describe('PreviewRun', () => {
       run.open('admin');
       await settle();
       expect(run.snapshot()).toEqual({ status: 'starting', step: 'install', services: [{ name: 'admin', web: true, dependsOn: [], status: 'waiting' }] });
-      expect(processes.started.map(process => process.options)).toEqual([{ directory: FOLDER, command: 'pnpm install', port: null }]);
+      expect(processes.started.map(process => process.options)).toEqual([{ folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null }]);
 
       processOf('pnpm install').exit(0);
       await settle();
@@ -712,8 +723,8 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options)).toEqual([
-        { directory: FOLDER, command: 'pnpm install', port: null },
-        { directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null },
+        { folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null },
+        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null },
       ]);
       expect(run.snapshot()).toEqual({ status: 'running', services: [{ name: 'store', web: true, dependsOn: ['api'], status: 'running', revision: 1 }] });
       expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
@@ -800,15 +811,15 @@ describe('PreviewRun', () => {
     const run = createRun({ preview: { setup: [], services: [DB, { ...API, directory: null }] } });
     run.open('api');
     await settle();
-    processOf('pnpm dev --port 5200').print('TypeError: crash');
-    processOf('pnpm dev --port 5200').exit(1);
-    processOf('docker compose up db').exit(1);
+    processOf('pnpm dev --port 5201').print('TypeError: crash');
+    processOf('pnpm dev --port 5201').exit(1);
+    processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
     await settle();
-    network.listening.delete(5432);
+    network.listening.delete(5200);
 
     run.retry('api');
     await settle();
-    processOf('docker compose up db').exit(1);
+    processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
     await settle();
 
     expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', code: 'preview.dependencyFailed', logs: [] });

@@ -184,6 +184,7 @@ export class PreviewSetup {
   private async runStep(step: PreviewSetupStep): Promise<SetupOutcome> {
     const code = await runToEnd(this.deps.processes, {
       tail: this.tail,
+      folder: this.options.folder,
       directory: directoryIn(this.options.folder, step.directory),
       command: step.command,
       started: (process) => {

@@ -4,13 +4,9 @@ import type { PreviewServicePhase } from '@agent-remote-control/protocol/preview
 /** Where a preview failed: a setup step, or a service in one of its phases. */
 export type PreviewFailureStep = 'setup' | PreviewServicePhase;
 
-/**
- * The message the preview panel puts in the composer to ask the CEO to record how a project runs its previews: every
- * app, backend and backing service, with the builds the bundled preview needs, so a project set up once previews in
- * both panels.
- */
+/** The message the preview panel puts in the composer to ask the CEO to set up the preview of a project. */
 export function setUpPreviewPrompt(project: string): string {
-  return `Set up the preview of the project "${project}": find every app, backend and service it runs and record its setup steps and services, with their builds.`;
+  return `Set up the preview of the project "${project}".`;
 }
 
 const PROMPT_LOG_LINES = 150;
@@ -58,6 +54,6 @@ export function fixPreviewPrompt({ preview, project, taskId, step, name, error, 
     const fence = fenceFor(text);
     lines.push('', `${heading}:`, fence, text, fence);
   }
-  lines.push('', `Find the cause, fix it and show the preview${named} again.`);
+  lines.push('', `Fix the preview${named} of ${where} and show it again.`);
   return lines.join('\n');
 }
