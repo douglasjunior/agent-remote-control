@@ -25,13 +25,14 @@ show them in a browser beside the chat. The folder is a project folder, or the t
 
 What runs is the `ProjectPreview` the project recorded (`IProjectPreviewPort`, see the `projects` skill): `setup` steps
 (`{ name, command, directory }`) run in order, each to its end, and `services` (`{ name, command, directory, web,
-dependsOn, readyPort, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
+dependsOn, readyPort, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
 a preview a person can open (`previewChoices`: the web services, in `bundled` only those with a `buildCommand`); opening
 one starts it with the services it depends on (`startOrder`), and a service two opened previews need runs once. The
 server never guesses a package manager: only agents (`project_set_preview`) and templates record a preview, and a
 client never sends one. A monorepo with a backend, two fronts and a database in Docker is one preview with four
-services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, depends on `db`) and the two fronts
-(`web`, `{port}`, depend on `api`).
+services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, depends on `db`, its migrations as its
+`prepareCommand`) and the two fronts (`web`, `{port}`, depend on `api`). Every command runs as a command line of the
+user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `child-processes` skill).
 
 ## Targets
 
@@ -97,7 +98,7 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   mode, task?)` answers `PreviewState { folder, project, task?, mode, run }`, where `run` is a `PreviewRunState`:
   `stopped` with `reason`, `starting` with the setup `step` that runs, `failed` with the setup `step`, `error`, the coded
   fields, `logs` and `logsCut`, or `running`; the last three carry `services`, one `PreviewServiceState` per opened
-  service, each with its `name`, `web` and `dependsOn` (`waiting` for the setup or its dependencies, `starting` in `phase` `start` or `build`, `running` with
+  service, each with its `name`, `web` and `dependsOn` (`waiting` for the setup or its dependencies, `starting` in `phase` `prepare`, `start` or `build`, `running` with
   `revision` and, for a dev web service, its `proxyPort`, `failed` with `phase`, `error`, `logs` and `logsCut`).
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
   per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too); while they run the
@@ -106,7 +107,11 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   cannot start, or passes `STEP_TIMEOUT_MS` (10 minutes) fails the run at that step, and its services keep waiting
   until a retry, which runs the setup again and every service after it.
 - Services: each starts once its dependencies are ready; a dependency that fails fails it with `preview.dependencyFailed`
-  naming the dependency. A port comes from `IPreviewNetworkPort.findFreePort(preferred)`: a service that starts again
+  naming the dependency. In dev, a service with a `prepareCommand` is then `starting` in `phase` `prepare` while it runs
+  through `runToEnd` in the service's directory, with `{port:<name>}` and `ARC_PORT_<NAME>` of its dependencies, on
+  every start; a code, a signal or `STEP_TIMEOUT_MS` fails the service in that phase (`preview.prepareStoppedWithCode`,
+  `preview.prepareStopped`, `preview.prepareTimedOut`) and its process never starts. Its output opens the service's
+  log. A port comes from `IPreviewNetworkPort.findFreePort(preferred)`: a service that starts again
   tries the port it had, since its dependents were given that port; a first start tries the project's saved port.
   Readiness is polled every 500 ms (`isListening`) on `{port}`, or on `readyPort` for a service without one, for up to
   `START_TIMEOUT_MS` (60 s); a service with neither is ready once started. A dev web service then gets an authenticated
@@ -216,12 +221,13 @@ services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, dep
   preview…" until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to
   set up the preview", which hands `setUpPreviewPrompt(project)` to the composer of the conversation through
   `onDraft`), starting (a spinner: `Running "<step>"…` during setup, "Starting the preview…" while stopped, `Waiting for
-  the services "<name>" needs…`, `Starting "<name>"…` or `Building "<name>"…`, and `ServiceList` with the state of
+  the services "<name>" needs…`, `Preparing "<name>"…`, `Starting "<name>"…` or `Building "<name>"…`, and `ServiceList` with the state of
   each service when there are several), and failed: the failed setup step, or the failed services among the ones the
   shown service needs (`neededBy`, through the `dependsOn` of each state), the shown one first, each a `FailureAlert` with what
-  failed (`The setup step "<name>" failed.`, `"<name>" failed.` or `Building "<name>" failed.`), the error,
+  failed (`The setup step "<name>" failed.`, `Preparing "<name>" failed.`, `"<name>" failed.` or `Building "<name>" failed.`), the error,
   the whole log in a collapsible block with "Copy the log" and "Request a fix", which hands `fixPreviewPrompt` to the
-  composer (the project and task folder, the step or service, the error and the last 150 lines in a fenced block),
+  composer (the preview shown, the project and task folder, the step or service, the error and the last 150 lines in a
+  fenced block, and to show that preview again),
   under one "Try again". When the shown service runs while one it needs failed (a database that stopped after the
   front started), the frame stays and those failures show above it, under "The app is running, but a service it needs
   stopped.", with the same "Try again". A service the shown one does not need failing shows only in the list. A `refusal` shows above

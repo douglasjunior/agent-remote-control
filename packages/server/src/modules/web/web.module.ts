@@ -4,6 +4,7 @@ import { AccessTokenModule } from '../access-token/access-token.module.js';
 import { AgentModule } from '../agent/agent.module.js';
 import { AgentDefinitionsModule } from '../agent-definitions/agent-definitions.module.js';
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DiscordModule } from '../discord/discord.module.js';
 import { HostSupervisorModule } from '../host-supervisor/host-supervisor.module.js';
@@ -46,6 +47,7 @@ import { WebPushService } from './services/web-push.service.js';
 import { WebRemoteLinkService } from './services/web-remote-link.service.js';
 import { WebRequirementsService } from './services/web-requirements.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
+import { WebShellStatusService } from './services/web-shell-status.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSpeechService } from './services/web-speech.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -81,6 +83,7 @@ import { WebStaticModule } from './web-static.module.js';
     AgentModule,
     RequirementsModule,
     ArtifactsModule,
+    ChildProcessesModule,
     DatabaseModule,
     DiscordModule,
     HostSupervisorModule,
@@ -118,6 +121,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebSquadsService,
     WebSettingsService,
     WebSpeechService,
+    WebShellStatusService,
     WebDraftOwnersService,
     WebPushService,
     WebConnectionRegistryService,

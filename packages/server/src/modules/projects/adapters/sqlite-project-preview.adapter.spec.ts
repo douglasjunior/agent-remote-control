@@ -14,6 +14,7 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   web: true,
   dependsOn: [],
   readyPort: null,
+  prepareCommand: null,
   buildCommand: null,
   outputDir: null,
   ...overrides,

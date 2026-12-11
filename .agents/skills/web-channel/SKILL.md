@@ -59,7 +59,10 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   `WEB_UPLOAD_MAX_MB` and `WEB_MAX_ATTACHMENTS`, broadcast again whenever either changes), and registers the connection
   in `WebConnectionRegistryService`, which removes it on close and offers `broadcast(event)`. It also sends `speech.status`
   (see the `speech-to-text` skill: the setup, the device and the platform), and `WebSpeechService`
-  broadcasts it again on each change of the speech setup.
+  broadcasts it again on each change of the speech setup. Once the read of the user's shell in flight ends
+  (`IUserShellPort.settled()`), `WebShellStatusService` sends `shell.status { problem }`: `null`, or the `shell` and
+  the `reason` (`unsupported`, `failed`, `timedOut` with its `seconds`) the commands run without its functions and
+  aliases, and broadcasts it again when a later read (`IUserShellPort.onRead`) changes it.
 - Invalid commands from an authenticated connection answer an `error` event.
 - `ping` from an authenticated connection answers `pong`; the web app drops a connection that stops answering.
 

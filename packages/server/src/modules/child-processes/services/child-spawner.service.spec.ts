@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 
 import { StubChildEnvironment } from '../testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../testing/stub-child-process-registry.js';
+import { StubUserShell } from '../testing/stub-user-shell.js';
 
 import { ChildSpawnerService } from './child-spawner.service.js';
 
@@ -17,7 +18,7 @@ const originalPlatform = process.platform;
 
 describe('ChildSpawnerService', () => {
   const registry = new StubChildProcessRegistry();
-  const spawner = new ChildSpawnerService(new StubChildEnvironment(), registry);
+  const spawner = new ChildSpawnerService(new StubChildEnvironment(), registry, new StubUserShell());
 
   beforeEach(() => {
     registry.registered.length = 0;
@@ -33,7 +34,7 @@ describe('ChildSpawnerService', () => {
     const environment = new StubChildEnvironment({ BASE: '1' });
     const signal = AbortSignal.timeout(1000);
 
-    new ChildSpawnerService(environment, registry).spawn('claude', ['-p'], {
+    new ChildSpawnerService(environment, registry, new StubUserShell()).spawn('claude', ['-p'], {
       cwd: '/work',
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { CUSTOM: '2' },
@@ -51,10 +52,44 @@ describe('ChildSpawnerService', () => {
     }));
   });
 
-  it('should run a command line through the shell, with a time limit, when asked', () => {
-    spawner.spawn('pnpm install', [], { shell: true, timeout: 600_000 });
+  it('should run a command line through the shell when asked', () => {
+    spawner.spawn('pnpm install', [], { shell: true });
 
-    expect(spawnMock).toHaveBeenCalledWith('pnpm install', [], expect.objectContaining({ shell: true, timeout: 600_000 }));
+    expect(spawnMock).toHaveBeenCalledWith('pnpm install', [], expect.objectContaining({ shell: true }));
+  });
+
+  it('should end a child with everything it started once its time limit passes, and not one that closed before', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    registry.terminated.length = 0;
+    const slow = spawner.spawn('pnpm install', [], { shell: true, timeout: 600_000 });
+    const quick = spawner.spawn('pnpm -v', [], { shell: true, timeout: 600_000 });
+    quick.emit('close', 0);
+
+    await rs.advanceTimersByTimeAsync(600_000);
+
+    expect(registry.terminated).toEqual([slow]);
+    expect(spawnMock.mock.calls[0][2]).not.toHaveProperty('timeout');
+    rs.useRealTimers();
+  });
+
+  it('should run a command line in the user\'s shell after loading its functions and aliases, and a program by itself', () => {
+    const shell = new StubUserShell({}, { path: '/bin/zsh', snapshot: '/data/shell/snapshot.zsh' });
+    const withShell = new ChildSpawnerService(new StubChildEnvironment(), registry, shell);
+
+    withShell.spawn('nvm exec 20 pnpm', ['install'], { shell: true });
+    withShell.spawn('git', ['status']);
+
+    expect(spawnMock).toHaveBeenNthCalledWith(1, '/bin/zsh', ['-c', '. "$1"; eval "shift 2; $2"', 'arc', '/data/shell/snapshot.zsh', 'nvm exec 20 pnpm install'], expect.objectContaining({ shell: false }));
+    expect(spawnMock).toHaveBeenNthCalledWith(2, 'git', ['status'], expect.objectContaining({ shell: undefined }));
+  });
+
+  it('should leave a command line to cmd.exe on Windows, where no shell has functions to load', () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const shell = new StubUserShell({}, { path: '/bin/zsh', snapshot: '/data/shell/snapshot.zsh' });
+
+    new ChildSpawnerService(new StubChildEnvironment(), registry, shell).spawn('pnpm install', [], { shell: true });
+
+    expect(crossSpawnMock).toHaveBeenCalledWith('pnpm install', [], expect.objectContaining({ shell: true }));
   });
 
   it('should start each child as the leader of its process group and register it as such', () => {

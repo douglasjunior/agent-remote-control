@@ -22,6 +22,7 @@
   "services": {
     "label": "Serviços",
     "waiting": "aguardando",
+    "preparing": "preparando",
     "starting": "iniciando",
     "building": "fazendo o build",
     "running": "em execução",
@@ -29,6 +30,7 @@
   },
   "failure": {
     "setupFailed": "A etapa de preparação \"{{name}}\" falhou.",
+    "prepareFailed": "O preparo de \"{{name}}\" falhou.",
     "serviceFailed": "\"{{name}}\" falhou.",
     "buildFailed": "Falha no build de \"{{name}}\".",
     "showLog": "Mostrar o log",
@@ -48,6 +50,7 @@
     "startingPreview": "Iniciando a prévia…",
     "runningStep": "Executando \"{{step}}\"…",
     "waitingFor": "Aguardando os serviços de que \"{{name}}\" precisa…",
+    "preparing": "Preparando \"{{name}}\"…",
     "building": "Fazendo o build de \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
     "runningWithout": "O app está rodando, mas um serviço de que ele precisa parou."

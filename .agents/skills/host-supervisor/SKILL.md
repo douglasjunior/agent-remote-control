@@ -4,7 +4,7 @@ description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
   the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
   notify, activity, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
-  token and links on the terminal and gives the LAN links to a page on the server's machine, HOST, ARC_ENV_FILE and the user's PATH (IUserPathPort). Use when touching process.send,
+  token and links on the terminal and gives the LAN links to a page on the server's machine, HOST, ARC_ENV_FILE and when the server reads the user's shell (IUserShellPort, owned by child-processes). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
 
@@ -53,7 +53,7 @@ that module importing the orchestrator would be a cycle.
 
 ## Shutdown
 
-`main.ts` calls `bindLifecycle(() => app.close(), code => process.exit(code))`. The first `shutdown` closes the
+`main.ts` calls `bindLifecycle(() => app.close(), code => process.exit(code))` before the read of the user's shell, so a `shutdown` sent while it runs is heard. The first `shutdown` closes the
 application, so the Nest shutdown hooks stop previews and `ChildProcessRegistryService` ends every child process still
 running (agent CLIs, logins, dev servers, set-up and workspace commands) with the processes they started, then exits with 0, or with 1 when closing
 throws. Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.
@@ -100,13 +100,7 @@ is written again when the link arrives after it.
 - `ARC_ENV_FILE` (`env-config.ts`): unset reads the repository root's `.env`, empty reads no file, a path reads that file.
 - `HOST` (`ServerEnvironmentService.host()`, default `0.0.0.0`) is passed to `app.listen`. `loopbackOnly()` is true for
   `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
-- `IUserPathPort` (`paths` module, `UserPathService`) sets `process.env.PATH`, which every child process inherits:
-  the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform, Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
-  slash on Windows). `IUserPathSourcePort` reads the user's `PATH`: `LoginShellPathSourceAdapter` (`$SHELL -ilc env`,
-  stdin closed, the last `PATH=` line, `SIGKILL` after 5 s) or `WindowsRegistryPathSourceAdapter` (PowerShell printing
-  the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables). A failed read
-  keeps the folders already there; simultaneous calls share one read.
-- `main.ts` starts the `PATH` refresh before listening without awaiting it (a failure is logged); `settled()` resolves once the read in flight ends, `ListAgentAvailabilityUseCase` and `CheckRequirementsUseCase` await it when they were not asked to refresh, and `PathGitAvailabilityAdapter` always does. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
+- `main.ts` awaits `IUserShellPort.refresh()` (the `child-processes` skill: the user's `PATH`, variables, functions and aliases) before listening, so no command runs before it (a failure is logged); `settled()` resolves once the read in flight ends, `ListAgentAvailabilityUseCase` and `CheckRequirementsUseCase` await it when they were not asked to refresh, and `PathGitAvailabilityAdapter` always does. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
   for a missing agent, which reads again in the background at most once a minute, and `ListAgentAvailabilityUseCase`
   awaits `refresh()` on "Check again" in Settings › Agents.
 
@@ -117,4 +111,3 @@ is written again when the link arrives after it.
 - `orchestrator/testing/stub-turn-activity.port.ts`: `StubTurnActivityPort` plays the running turns with `set`.
 - `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
 - `way-in/testing/way-in.fixture.ts`: `wayInServiceOf` and `wayInLinksOf` over fixed LAN addresses (`lanAddressesAt`).
-- `paths/testing/stub-user-path.ts`: `StubUserPath` counts refreshes; `StubUserPathSource` answers reads in order.

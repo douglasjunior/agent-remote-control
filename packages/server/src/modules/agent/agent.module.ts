@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 
 import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
-import { PathsModule } from '../paths/paths.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 
@@ -17,7 +16,7 @@ import { ListAgentAvailabilityUseCase } from './use-cases/list-agent-availabilit
 
 
 @Module({
-  imports: [ChildProcessesModule, PathsModule, SettingsModule, StorageModule],
+  imports: [ChildProcessesModule, SettingsModule, StorageModule],
   providers: [
     AgentAuthConfigService,
     WindowsShimService,

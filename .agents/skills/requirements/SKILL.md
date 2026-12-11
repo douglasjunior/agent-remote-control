@@ -19,8 +19,8 @@ bridges and is on no `PATH`, so every tool here is the machine's.
 
 ## The module
 
-`RequirementsModule` (`modules/requirements/`) imports `ChildProcessesModule` (`IProcessRunnerPort`), `PathsModule`
-(`IUserPathPort`) and `StorageModule` (`IFileSystemPort`), and exports `IGitAvailabilityPort`,
+`RequirementsModule` (`modules/requirements/`) imports `ChildProcessesModule` (`IProcessRunnerPort`, `IUserShellPort`)
+and `StorageModule` (`IFileSystemPort`), and exports `IGitAvailabilityPort`,
 `CheckRequirementsUseCase` and `InstallRequirementUseCase`. The projects and workspace modules import it for git; the
 web module serves the use cases.
 
@@ -32,14 +32,14 @@ web module serves the use cases.
   the user, and pnpm's standalone installer elsewhere, where `npm install -g` needs an administrator for the official
   Node.js installer and the system packages), `pnpmNotRunningHint()` and `pnpmOutdatedHint(version)`. A platform is
   added in these tables alone.
-- `IGitAvailabilityPort.isAvailable()` (`PathGitAvailabilityAdapter`) awaits `IUserPathPort.settled()` and resolves
+- `IGitAvailabilityPort.isAvailable()` (`PathGitAvailabilityAdapter`) awaits `IUserShellPort.settled()` and resolves
   `git` on the merged `PATH` (`IFileSystemPort.resolveInPath`). A `git` counts as it is, unless it is the platform's
   stub (`gitStub()`): macOS ships `/usr/bin/git`, which opens the Command Line Tools installer until they are there,
   so then `xcode-select -p` must exit 0 within 10 s and the stub itself is never run; Homebrew's `git` counts without
   them. `CreateProjectFromTemplateUseCase` refuses with `project.gitMissing` before copying anything,
   `GitProjectAdapter.inspect` answers `{ kind: 'git_missing' }` (a direct change says so) and `GitTaskFoldersAdapter`
   refuses a task folder and keeps one that exists, all without running git.
-- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` awaits `IUserPathPort.refresh()` (or `settled()`),
+- `CheckRequirementsUseCase.execute({ refresh, onServerMachine })` awaits `IUserShellPort.refresh()` (or `settled()`),
   then reports `git` (`IGitAvailabilityPort`; `requirement.gitWithXcode`, `requirement.gitForWindows`,
   `requirement.gitWithPackageManager`), and `node` and `pnpm` the same way: missing from the `PATH`
   (`requirement.nodeDownload`, the pnpm install hint), `<tool> --version` not exiting 0 or printing no version within

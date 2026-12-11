@@ -276,7 +276,7 @@ describe('RunAgentToolUseCase', () => {
       setup: [{ name: 'install', command: 'pnpm install' }],
       services: [
         { name: 'db', command: 'docker compose up db', ready_port: 5432 },
-        { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', depends_on: ['db'] },
+        { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', depends_on: ['db'], prepare_command: 'pnpm migrate' },
         { name: 'web', command: 'vite --port {port}', directory: 'apps/web', web: true, depends_on: 'api', build_command: 'pnpm build', output_dir: 'none' },
       ],
     })).resolves.toEqual({

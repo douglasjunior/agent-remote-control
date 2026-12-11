@@ -423,9 +423,9 @@ describe('PreviewPanel', () => {
     await user.click(within(panel).getByRole('button', { name: 'Request a fix' }));
 
     const composer = screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement;
-    expect(composer.value).toContain('The preview of the project "shop" failed while running the setup step "install".');
+    expect(composer.value).toContain('The preview "web" of the project "shop" failed while running the setup step "install".');
     expect(composer.value).toContain('ERR_PNPM_NO_LOCKFILE');
-    expect(composer.value).toContain('Find the cause, fix it and show the preview again.');
+    expect(composer.value).toContain('Find the cause, fix it and show the preview "web" again.');
     expect(composer).toHaveFocus();
   });
 

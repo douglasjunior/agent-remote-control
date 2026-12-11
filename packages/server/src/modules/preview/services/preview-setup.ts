@@ -4,11 +4,12 @@ import { type MessageCode, messageOf } from '@agent-remote-control/protocol/serv
 
 import type { PreviewSetupStep } from '../../projects/models/project-preview.model.js';
 import type { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import { STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { directoryIn } from '../utils/preview-run.util.js';
 
 import { OutputTail } from './output-tail.js';
-import { runToEnd, STEP_TIMEOUT_MS } from './run-to-end.js';
+import { runToEnd } from './run-to-end.js';
 
 
 /**

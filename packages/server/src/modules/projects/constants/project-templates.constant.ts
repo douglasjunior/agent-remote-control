@@ -27,6 +27,7 @@ export const PROJECT_TEMPLATES: Readonly<Record<ProjectTemplateId, ProjectTempla
           web: true,
           dependsOn: [],
           readyPort: null,
+          prepareCommand: null,
           buildCommand: 'pnpm build',
           outputDir: 'dist',
         },

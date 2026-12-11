@@ -10,6 +10,7 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   web: true,
   dependsOn: [],
   readyPort: null,
+  prepareCommand: null,
   buildCommand: null,
   outputDir: null,
   ...overrides,
@@ -64,6 +65,20 @@ describe('projectPreviewSchema', () => {
       'Service "api" shows no page, so it has no build',
       'Service "app" names {port:db}, which must be a dependency that listens on {port}',
       'Service "admin" names {port:api}, which must be a dependency that listens on {port}',
+    ]);
+  });
+
+  it('should refuse a prepare command that takes the port of its own service or of a service it does not depend on', () => {
+    expect(errors({
+      setup: [],
+      services: [
+        service('db', { web: false }),
+        service('api', { web: false, dependsOn: ['db'], prepareCommand: 'pnpm migrate --db {port:db}' }),
+        service('admin', { dependsOn: ['api'], prepareCommand: 'pnpm seed --port {port} --api {port:api} --db {port:db}' }),
+      ],
+    })).toEqual([
+      'Service "admin" prepares before it listens, so its prepare command takes no {port}',
+      'Service "admin" names {port:db}, which must be a dependency that listens on {port}',
     ]);
   });
 

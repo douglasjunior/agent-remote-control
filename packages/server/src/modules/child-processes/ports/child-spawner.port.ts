@@ -12,9 +12,12 @@ export type ChildSpawnOptions = {
   /** Settings of the catalog the child reads from its environment. */
   readonly settings?: readonly SettingKey[];
   readonly signal?: AbortSignal;
-  /** Runs `command` as a command line of the shell, `args` appended to it. For a command the user or a project wrote. */
+  /**
+   * Runs `command` as a command line of the shell, `args` appended to it: the user's shell with their functions and
+   * aliases where `IUserShellPort` has one, the platform's otherwise. For a command the user or a project wrote.
+   */
   readonly shell?: boolean;
-  /** Ends the child with `SIGTERM` after this many milliseconds. */
+  /** Ends the child and everything it started (`IChildProcessRegistryPort.terminate`) after this many milliseconds. */
   readonly timeout?: number;
   /** Whether the child leads a process group of its own. The default is yes, except for a child that inherits the terminal. */
   readonly detached?: boolean;

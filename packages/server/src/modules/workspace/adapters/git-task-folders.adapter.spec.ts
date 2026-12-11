@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
@@ -63,7 +64,7 @@ class RecordingCommands implements IWorkspaceCommandPort {
   /** Git commands, by their first arguments, that fail instead of running. */
   failing: string[] = [];
   onRun?: (cwd: string, command: string, args: readonly string[]) => WorkspaceCommandResult | undefined;
-  private readonly real = new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry);
+  private readonly real = new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry, new StubUserShell()), registry);
 
   async run(cwd: string, command: string, args: readonly string[], options?: { readonly timeoutMs?: number }): Promise<WorkspaceCommandResult> {
     const intercepted = this.onRun?.(cwd, command, args);

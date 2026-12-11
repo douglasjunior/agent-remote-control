@@ -228,6 +228,10 @@ export default defineConfig([
       'packages/server/src/env-config.ts',
       'packages/server/src/modules/settings/**',
       'packages/server/src/modules/paths/**',
+      // The user's shell: the environment of the process, which its read merges and every child starts from.
+      'packages/server/src/modules/child-processes/services/user-shell.service.ts',
+      'packages/server/src/modules/child-processes/adapters/login-shell-source.adapter.ts',
+      'packages/server/src/modules/child-processes/adapters/windows-registry-shell-source.adapter.ts',
       // Read variables that are not settings: the folders of the system and the terminal's colors.
       'packages/server/src/modules/storage/adapters/node-file-system.adapter.ts',
       'packages/server/src/modules/logging/utils/console-colors.util.ts',

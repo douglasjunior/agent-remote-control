@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubGitAvailability } from '../testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
@@ -11,15 +11,15 @@ import { CheckRequirementsUseCase } from './check-requirements.use-case.js';
 
 describe('CheckRequirementsUseCase', () => {
   let fileSystem: StubFileSystem;
-  let userPath: StubUserPath;
+  let userShell: StubUserShell;
   let runner: StubProcessRunner;
   let git: StubGitAvailability;
-  const useCaseOn = (platform: NodeJS.Platform) => new CheckRequirementsUseCase(fileSystem, userPath, runner, git, new StubRequirementCatalog(platform));
+  const useCaseOn = (platform: NodeJS.Platform) => new CheckRequirementsUseCase(fileSystem, userShell, runner, git, new StubRequirementCatalog(platform));
   let useCase: CheckRequirementsUseCase;
 
   beforeEach(() => {
     fileSystem = new StubFileSystem();
-    userPath = new StubUserPath();
+    userShell = new StubUserShell();
     runner = new StubProcessRunner();
     git = new StubGitAvailability(false);
     runner.runResult = async () => ({ exitCode: 0, output: 'v24.23.0\n' });
@@ -35,8 +35,8 @@ describe('CheckRequirementsUseCase', () => {
       git.available = true;
 
       expect(await useCaseOn('darwin').execute({ onServerMachine: true })).toMatchObject({ git: { ok: true }, installable: [] });
-      expect(userPath.refreshes).toBe(0);
-      expect(userPath.settles).toBe(1);
+      expect(userShell.refreshes).toBe(0);
+      expect(userShell.settles).toBe(1);
     });
 
     it('should offer the Xcode Command Line Tools on macOS when git is missing', async () => {
@@ -61,7 +61,7 @@ describe('CheckRequirementsUseCase', () => {
       git.available = true;
 
       expect((await useCase.execute({ refresh: true, onServerMachine: true })).git.ok).toBe(true);
-      expect(userPath.refreshes).toBe(1);
+      expect(userShell.refreshes).toBe(1);
     });
   });
 

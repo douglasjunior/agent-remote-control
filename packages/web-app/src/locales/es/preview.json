@@ -22,6 +22,7 @@
   "services": {
     "label": "Servicios",
     "waiting": "esperando",
+    "preparing": "preparando",
     "starting": "iniciando",
     "building": "compilando",
     "running": "en ejecución",
@@ -29,6 +30,7 @@
   },
   "failure": {
     "setupFailed": "El paso de preparación \"{{name}}\" falló.",
+    "prepareFailed": "La preparación de \"{{name}}\" falló.",
     "serviceFailed": "\"{{name}}\" falló.",
     "buildFailed": "No se pudo compilar \"{{name}}\".",
     "showLog": "Mostrar el registro",
@@ -48,6 +50,7 @@
     "startingPreview": "Iniciando la vista previa…",
     "runningStep": "Ejecutando \"{{step}}\"…",
     "waitingFor": "Esperando los servicios que \"{{name}}\" necesita…",
+    "preparing": "Preparando \"{{name}}\"…",
     "building": "Compilando \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
     "runningWithout": "La app está en ejecución, pero un servicio que necesita se detuvo."

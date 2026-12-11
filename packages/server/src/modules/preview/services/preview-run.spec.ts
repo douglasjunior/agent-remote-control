@@ -5,13 +5,13 @@ import type { MessageCode } from '@agent-remote-control/protocol/server-message'
 import type { PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
-import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, START_TIMEOUT_MS, withPorts } from './preview-run.js';
+import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, withPorts } from './preview-run.js';
 import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
-import { STEP_TIMEOUT_MS } from './run-to-end.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -137,6 +137,71 @@ describe('PreviewRun', () => {
       expect(run.definition).toBe(MONOREPO);
       expect(activity).toBe(3);
       expect(changes).toBeGreaterThan(0);
+    });
+
+    it('should prepare a service once its dependencies are ready and start it after, with one log for both', async () => {
+      listenAll();
+      const api = previewService({ ...API, prepareCommand: 'pnpm migrate' });
+      const store = previewService({ ...STORE, prepareCommand: 'pnpm seed --api {port:api}' });
+      const run = createRun({ preview: { setup: [], services: [DB, api, store] } });
+
+      run.open('store');
+      await settle();
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], status: 'starting', phase: 'prepare' });
+      expect(processOf('pnpm migrate').options).toEqual({ directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: {} });
+      expect(processes.started.map(process => process.options.command)).not.toContain('pnpm dev --port 5200');
+
+      processOf('pnpm migrate').print('migrated\n');
+      processOf('pnpm migrate').exit(0);
+      await settle();
+      expect(processOf('pnpm seed --api 5200').options).toEqual({ directory: `${FOLDER}/apps/store`, command: 'pnpm seed --api 5200', port: null, servicePorts: { api: 5200 } });
+      processOf('pnpm seed --api 5200').exit(0);
+      await settle();
+
+      expect(run.snapshot()).toMatchObject({ status: 'running', services: [{ name: 'db', status: 'running' }, { name: 'api', status: 'running' }, { name: 'store', status: 'running' }] });
+      processOf('pnpm dev --port 5200').print('listening\n');
+      processOf('pnpm dev --port 5200').exit(1);
+      await settle();
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', phase: 'start', logs: ['migrated', 'listening'] });
+    });
+
+    it.each([
+      [3, 'The service\'s preparation stopped with exit code 3', 'preview.prepareStoppedWithCode'],
+      [null, 'The service\'s preparation stopped', 'preview.prepareStopped'],
+    ])('should fail a service whose preparation ends with %s, and never start it', async (code, error, messageCode) => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'api', command: 'pnpm dev --port {port}', prepareCommand: 'pnpm migrate' })] } });
+
+      run.open('api');
+      await settle();
+      processOf('pnpm migrate').print('no database\n');
+      processOf('pnpm migrate').exit(code);
+      await settle();
+
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: [], status: 'failed', phase: 'prepare', error, code: messageCode, ...(code !== null && { params: { code } }), logs: ['no database'], logsCut: false });
+      expect(processes.started).toHaveLength(1);
+      expect(failures).toEqual([{ service: 'api', failure: expect.objectContaining({ code: messageCode }) }]);
+    });
+
+    it('should end a preparation that runs too long, and one the preview stopped', async () => {
+      const preview = { setup: [], services: [previewService({ name: 'api', command: 'pnpm dev --port {port}', prepareCommand: 'pnpm migrate' })] };
+      const slow = createRun({ preview });
+      slow.open('api');
+      await settle();
+      await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
+      await settle();
+      expect(stateOf(slow, 'api')).toMatchObject({ status: 'failed', phase: 'prepare', code: 'preview.prepareTimedOut', error: 'The service\'s preparation did not end within 10 minutes' });
+      expect(processOf('pnpm migrate').stopped).toBe(true);
+
+      const stopped = createRun({ preview });
+      stopped.open('api');
+      await settle();
+      const preparation = processes.started.at(-1)!;
+      await stopped.stop();
+      preparation.exit(null);
+      await settle();
+      expect(preparation.stopped).toBe(true);
+      expect(processes.started.at(-1)).toBe(preparation);
     });
 
     it('should run a backend two previews share once, and serve only the pages', async () => {

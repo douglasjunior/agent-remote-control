@@ -28,7 +28,7 @@ agent-remote-control/
 │       │   │   ├── agent/                  # ACP integration: IAgentPort port, factory, adapters, demux, the CLI login (IAgentAuthPort) and the resolution of the agent CLIs on the machine (IAgentCliResolverPort) and their availability list
 │       │   │   ├── agent-definitions/      # Agent catalog (CEO, GIT_OPS, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, DEVELOPER, CODE_REVIEWER, QA, IT_SUPPORT), their access to the board, prompts, skills and registry
 │       │   │   ├── artifacts/              # Board of each conversation: features and tasks, statuses, dependencies, holders and history (IArtifactsPort)
-│       │   │   ├── child-processes/        # Every child process of the server: its environment (IChildEnvironmentPort, the server's environment without the settings catalog plus what the child asks for), the one way to start a child with its platform policy (IChildSpawnerPort), the runner the other modules start their commands with (IProcessRunnerPort) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
+│       │   │   ├── child-processes/        # Every child process of the server: the user's shell (IUserShellPort: its PATH merged into the process PATH, the variables it exports and the snapshot of its functions and aliases that command lines run with), its environment (IChildEnvironmentPort, the server's environment over the user's shell, without the settings catalog, plus what the child asks for), the one way to start a child with its platform policy (IChildSpawnerPort), the runner the other modules start their commands with (IProcessRunnerPort) and the registry that ends them with their process trees on shutdown (IChildProcessRegistryPort)
 │       │   │   ├── database/               # SQLite database in DATA_DIR (TypeORM, better-sqlite3): connection, migrations and the contract of the legacy JSON importers
 │       │   │   ├── discord/                # Discord Bot: handlers, formatters and progress utils
 │       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, restart, notify, activity (the running turns), shutdown
@@ -36,7 +36,7 @@ agent-remote-control/
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
-│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService), and the user's PATH merged into the process PATH (IUserPathPort)
+│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService)
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, the preview of each project: its setup steps and services (IProjectPreviewPort)

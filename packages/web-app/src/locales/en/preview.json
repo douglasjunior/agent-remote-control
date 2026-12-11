@@ -22,6 +22,7 @@
   "services": {
     "label": "Services",
     "waiting": "waiting",
+    "preparing": "preparing",
     "starting": "starting",
     "building": "building",
     "running": "running",
@@ -29,6 +30,7 @@
   },
   "failure": {
     "setupFailed": "The setup step \"{{name}}\" failed.",
+    "prepareFailed": "Preparing \"{{name}}\" failed.",
     "serviceFailed": "\"{{name}}\" failed.",
     "buildFailed": "Building \"{{name}}\" failed.",
     "showLog": "Show the log",
@@ -48,6 +50,7 @@
     "startingPreview": "Starting the preview…",
     "runningStep": "Running \"{{step}}\"…",
     "waitingFor": "Waiting for the services \"{{name}}\" needs…",
+    "preparing": "Preparing \"{{name}}\"…",
     "building": "Building \"{{name}}\"…",
     "starting": "Starting \"{{name}}\"…",
     "runningWithout": "The app is running, but a service it needs stopped."

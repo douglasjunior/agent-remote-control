@@ -1,5 +1,5 @@
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 
@@ -8,19 +8,19 @@ import { PathGitAvailabilityAdapter } from './path-git-availability.adapter.js';
 
 describe('PathGitAvailabilityAdapter', () => {
   let fileSystem: StubFileSystem;
-  let userPath: StubUserPath;
+  let userShell: StubUserShell;
   let runner: StubProcessRunner;
-  const adapterOn = (platform: NodeJS.Platform) => new PathGitAvailabilityAdapter(fileSystem, userPath, runner, new StubRequirementCatalog(platform));
+  const adapterOn = (platform: NodeJS.Platform) => new PathGitAvailabilityAdapter(fileSystem, userShell, runner, new StubRequirementCatalog(platform));
 
   beforeEach(() => {
     fileSystem = new StubFileSystem();
-    userPath = new StubUserPath();
+    userShell = new StubUserShell();
     runner = new StubProcessRunner();
   });
 
   it.each(['darwin', 'win32', 'linux'] as const)('should find no git on %s when the merged PATH has none, running nothing', async (platform) => {
     expect(await adapterOn(platform).isAvailable()).toBe(false);
-    expect(userPath.settles).toBe(1);
+    expect(userShell.settles).toBe(1);
     expect(runner.runs).toEqual([]);
   });
 

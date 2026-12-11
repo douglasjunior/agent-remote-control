@@ -35,6 +35,7 @@ const serviceSchema = z.object({
   web: z.boolean(),
   dependsOn: z.array(nameSchema).max(MAX_PREVIEW_SERVICES - 1),
   readyPort: z.number().int().min(1).max(65_535).nullable(),
+  prepareCommand: commandSchema.nullable(),
   buildCommand: commandSchema.nullable(),
   outputDir: folderSchema.nullable(),
 });
@@ -51,8 +52,9 @@ export function portReferences(command: string): readonly string[] {
 
 /**
  * A project's preview as an agent records it and as it is stored: names unique, dependencies known and without a
- * cycle, a web service listening on its own `{port}`, a fixed `readyPort` only for a service without one, a
- * `{port:<name>}` only for a dependency that takes a port, and a build only for a web service, with no port token.
+ * cycle, a web service listening on its own `{port}`, a fixed `readyPort` only for a service without one, a prepare
+ * command without `{port}`, a `{port:<name>}` only for a dependency that takes a port, and a build only for a web
+ * service, with no port token.
  */
 export const projectPreviewSchema = z.object({
   setup: z.array(setupStepSchema).max(MAX_SETUP_STEPS),
@@ -75,6 +77,9 @@ export const projectPreviewSchema = z.object({
     if (ownPort && service.readyPort !== null) {
       issue(`Service "${service.name}" listens on ${OWN_PORT_TOKEN}, so it takes no ready port`);
     }
+    if (service.prepareCommand !== null && usesOwnPort(service.prepareCommand)) {
+      issue(`Service "${service.name}" prepares before it listens, so its prepare command takes no ${OWN_PORT_TOKEN}`);
+    }
     if (!service.web && (service.buildCommand !== null || service.outputDir !== null)) {
       issue(`Service "${service.name}" shows no page, so it has no build`);
     }
@@ -86,7 +91,7 @@ export const projectPreviewSchema = z.object({
         issue(`Service "${service.name}" depends on "${dependency}", which is not a service`);
       }
     }
-    for (const reference of portReferences(service.command)) {
+    for (const reference of new Set([...portReferences(service.command), ...portReferences(service.prepareCommand ?? '')])) {
       const target = services.get(reference);
       if (!service.dependsOn.includes(reference) || target === undefined || !usesOwnPort(target.command)) {
         issue(`Service "${service.name}" names {port:${reference}}, which must be a dependency that listens on ${OWN_PORT_TOKEN}`);

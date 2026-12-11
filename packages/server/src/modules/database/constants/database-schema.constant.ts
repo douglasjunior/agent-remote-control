@@ -48,6 +48,7 @@ import { AddConversationDraft1795340000000 } from '../migrations/1795340000000-a
 import { AddArtifactHistoryCodes1795350000000 } from '../migrations/1795350000000-add-artifact-history-codes.migration.js';
 import { CreateProjectPreview1795360000000 } from '../migrations/1795360000000-create-project-preview.migration.js';
 import { DropRetiredSettings1795370000000 } from '../migrations/1795370000000-drop-retired-settings.migration.js';
+import { AddPreviewPrepareCommand1795380000000 } from '../migrations/1795380000000-add-preview-prepare-command.migration.js';
 
 
 /** Every entity of the database, whichever module owns it. */
@@ -58,4 +59,4 @@ export const DATABASE_ENTITIES = [
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000, AddConversationDraft1795340000000, AddArtifactHistoryCodes1795350000000, CreateProjectPreview1795360000000, DropRetiredSettings1795370000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000, AddConversationDraft1795340000000, AddArtifactHistoryCodes1795350000000, CreateProjectPreview1795360000000, DropRetiredSettings1795370000000, AddPreviewPrepareCommand1795380000000];

@@ -54,8 +54,10 @@ describe('AppController (e2e)', () => {
 
   it('should authenticate over /ws and list conversations', async () => {
     const { messages } = await authenticate('test');
+    const shellStatus = { type: 'shell.status', problem: null };
 
-    expect(messages).toEqual([
+    expect(messages).toContainEqual(shellStatus);
+    expect(messages.filter(message => (message as { type: string }).type !== shellStatus.type)).toEqual([
       { type: 'auth.ok' },
       { type: 'upload.limits', maxBytes: 10 * 1024 * 1024, maxAttachments: 10 },
       expect.objectContaining({ type: 'speech.status' }),

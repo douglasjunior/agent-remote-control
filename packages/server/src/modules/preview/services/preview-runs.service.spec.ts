@@ -21,6 +21,7 @@ const WEB: PreviewService = {
   web: true,
   dependsOn: [],
   readyPort: null,
+  prepareCommand: null,
   buildCommand: 'pnpm build',
   outputDir: null,
 };
