@@ -6,13 +6,13 @@ import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-a
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import type { SquadView } from '../../orchestrator/models/squad.model.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';

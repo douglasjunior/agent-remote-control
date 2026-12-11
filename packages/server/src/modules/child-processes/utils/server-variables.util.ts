@@ -1,0 +1,18 @@
+import { SETTING_KEYS, SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
+
+
+/** Every variable of the catalog is the server's own, and a secret added to the catalog is held back with no further step. */
+const CATALOG_VARIABLES: ReadonlySet<string> = new Set(SETTING_KEYS.map(key => SETTINGS_CATALOG[key].env));
+
+/**
+ * Exported by what started the server, for the server itself: the directories of the shell and the package manager are
+ * wrong for a child in another directory, and `FORCE_COLOR` (`pnpm dev`, which prints the server's output to a
+ * terminal) would put escape codes in the output of a child, which the server reads through a pipe.
+ */
+const LAUNCHER_VARIABLES: ReadonlySet<string> = new Set(['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD', 'FORCE_COLOR']);
+const LAUNCHER_PREFIX = 'npm_';
+
+/** `env` without the variables the server reads for itself (the settings catalog, secrets included) and those of what started it. */
+export function withoutServerVariables(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !CATALOG_VARIABLES.has(name) && !LAUNCHER_VARIABLES.has(name) && !name.startsWith(LAUNCHER_PREFIX)));
+}

@@ -1,4 +1,4 @@
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';

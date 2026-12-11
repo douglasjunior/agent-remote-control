@@ -19,8 +19,8 @@ bridges and is on no `PATH`, so every tool here is the machine's.
 
 ## The module
 
-`RequirementsModule` (`modules/requirements/`) imports `ChildProcessesModule` (`IProcessRunnerPort`), `PathsModule`
-(`IUserShellPort`) and `StorageModule` (`IFileSystemPort`), and exports `IGitAvailabilityPort`,
+`RequirementsModule` (`modules/requirements/`) imports `ChildProcessesModule` (`IProcessRunnerPort`, `IUserShellPort`)
+and `StorageModule` (`IFileSystemPort`), and exports `IGitAvailabilityPort`,
 `CheckRequirementsUseCase` and `InstallRequirementUseCase`. The projects and workspace modules import it for git; the
 web module serves the use cases.
 

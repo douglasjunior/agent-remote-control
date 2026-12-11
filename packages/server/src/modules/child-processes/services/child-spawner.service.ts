@@ -2,18 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { spawn as crossSpawn } from 'cross-spawn';
 import { spawn as nodeSpawn, type ChildProcess, type StdioOptions } from 'node:child_process';
 
-import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
 import { IChildEnvironmentPort } from '../ports/child-environment.port.js';
 import { IChildProcessRegistryPort } from '../ports/child-process-registry.port.js';
 import type { ChildSpawnOptions, IChildSpawnerPort } from '../ports/child-spawner.port.js';
+import { IUserShellPort } from '../ports/user-shell.port.js';
+import { commandShellArgs } from '../utils/command-shell.util.js';
 import { isWindows } from '../utils/platform.util.js';
 
-
-/**
- * Loads the snapshot of the user's functions and aliases, then runs the command line. `eval` parses it after the
- * snapshot is loaded: zsh parses a `-c` script whole, before any of it runs, and expands an alias only while parsing.
- */
-const COMMAND_SHELL_SCRIPT = '. "$1"; eval "$2"';
 
 /**
  * On Windows, npm, pnpm and yarn install a CLI as a `.cmd` shim, and Node.js refuses to spawn one without a shell
@@ -34,7 +29,7 @@ export class ChildSpawnerService implements IChildSpawnerPort {
     const commandShell = options.shell === true && !isWindows() ? this.userShell.commandShell() : null;
     const [file, fileArgs, shell] = commandShell === null
       ? [command, [...args], options.shell]
-      : [commandShell.path, ['-c', COMMAND_SHELL_SCRIPT, 'arc', commandShell.snapshot, [command, ...args].join(' ')], false];
+      : [commandShell.path, commandShellArgs(commandShell, [command, ...args].join(' ')), false];
     const child = (isWindows() ? crossSpawn : nodeSpawn)(file, fileArgs, {
       cwd: options.cwd,
       stdio: options.stdio,

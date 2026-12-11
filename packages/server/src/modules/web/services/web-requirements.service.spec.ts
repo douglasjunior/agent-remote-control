@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';

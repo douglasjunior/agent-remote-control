@@ -1,7 +1,7 @@
 import type { AgentAvailability } from '@agent-remote-control/protocol/agent-availability';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
+import { IUserShellPort } from '../../child-processes/ports/user-shell.port.js';
 import { AGENT_INSTALL_INSTRUCTIONS } from '../constants/agent-install-instructions.constant.js';
 import { IAgentPortFactory } from '../ports/agent-port-factory.port.js';
 

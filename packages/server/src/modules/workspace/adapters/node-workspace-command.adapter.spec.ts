@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { ChildProcessRegistryService } from '../../child-processes/services/child-process-registry.service.js';
 import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 
 import { NodeWorkspaceCommandAdapter } from './node-workspace-command.adapter.js';
 

@@ -4,15 +4,20 @@ import { spawn } from 'node:child_process';
 import { useTemporaryDataDir } from '../../../test/temporary-data-dir.js';
 import { createTestingModule } from '../../../test/testing-module.js';
 
+import { LoginShellSourceAdapter } from './adapters/login-shell-source.adapter.js';
 import { ManagedProcessRunnerAdapter } from './adapters/managed-process-runner.adapter.js';
+import { WindowsRegistryShellSourceAdapter } from './adapters/windows-registry-shell-source.adapter.js';
 import { ChildProcessesModule } from './child-processes.module.js';
 import { IChildEnvironmentPort } from './ports/child-environment.port.js';
 import { IChildProcessRegistryPort } from './ports/child-process-registry.port.js';
 import { IChildSpawnerPort } from './ports/child-spawner.port.js';
 import { IProcessRunnerPort } from './ports/process-runner.port.js';
+import { IUserShellSourcePort } from './ports/user-shell-source.port.js';
+import { IUserShellPort } from './ports/user-shell.port.js';
 import { ChildEnvironmentService } from './services/child-environment.service.js';
 import { ChildProcessRegistryService } from './services/child-process-registry.service.js';
 import { ChildSpawnerService } from './services/child-spawner.service.js';
+import { UserShellService } from './services/user-shell.service.js';
 
 
 const isAlive = (pid: number): boolean => {
@@ -48,7 +53,24 @@ describe('ChildProcessesModule', () => {
     expect(module.get(IChildProcessRegistryPort)).toBeInstanceOf(ChildProcessRegistryService);
     expect(module.get(IChildSpawnerPort)).toBeInstanceOf(ChildSpawnerService);
     expect(module.get(IProcessRunnerPort)).toBeInstanceOf(ManagedProcessRunnerAdapter);
+    expect(module.get(IUserShellPort)).toBeInstanceOf(UserShellService);
     await module.close();
+  });
+
+  it.each([
+    ['linux', LoginShellSourceAdapter],
+    ['darwin', LoginShellSourceAdapter],
+    ['win32', WindowsRegistryShellSourceAdapter],
+  ])('should read the user shell on %s with the matching source', async (name, source) => {
+    const platform = process.platform;
+    Object.defineProperty(process, 'platform', { value: name });
+    try {
+      const module = await createTestingModule({ imports: [ChildProcessesModule] }).compile();
+      expect(module.get(IUserShellSourcePort)).toBeInstanceOf(source);
+      await module.close();
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform });
+    }
   });
 
   (process.platform === 'win32' ? it.skip : it)('should end a registered child and the processes it started when the application closes', async () => {

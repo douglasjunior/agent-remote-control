@@ -4,7 +4,7 @@ description: >
   The server run as a child process of an app (the desktop app): the host-supervisor module and ISupervisorPort over
   the IPC channel child_process.fork opens, the supervisor messages of packages/protocol (ready, restart,
   notify, activity, shutdown), shutdown with app.close(), the settings the app manages, the way-in module that announces the
-  token and links on the terminal and gives the LAN links to a page on the server's machine, HOST, ARC_ENV_FILE and the user's shell: its PATH, variables, functions and aliases (IUserShellPort). Use when touching process.send,
+  token and links on the terminal and gives the LAN links to a page on the server's machine, HOST, ARC_ENV_FILE and when the server reads the user's shell (IUserShellPort, owned by child-processes). Use when touching process.send,
   the supervisor messages, how the server starts or stops, or how it finds CLIs on the PATH.
 ---
 
@@ -100,25 +100,7 @@ is written again when the link arrives after it.
 - `ARC_ENV_FILE` (`env-config.ts`): unset reads the repository root's `.env`, empty reads no file, a path reads that file.
 - `HOST` (`ServerEnvironmentService.host()`, default `0.0.0.0`) is passed to `app.listen`. `loopbackOnly()` is true for
   `127.0.0.1`, `localhost` and `::1`, and then the way in has no LAN URL.
-- `IUserShellPort` (`paths` module, `UserShellService`) sets `process.env.PATH`, which every child process inherits:
-  the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform, Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest position kept so a CLI the user put earlier wins (case-insensitive and without the trailing
-  slash on Windows). `environment()` is the server's `process.env` over what the shell exports without `PATH`, `SHLVL`, `_`,
-  `PWD` and `OLDPWD` (the base of every child's environment, see the `child-processes` skill); `commandShell()` is
-  the shell and snapshot a command line runs with, and `problem()` why there is none. `IUserShellSourcePort` reads them:
-  `LoginShellSourceAdapter` runs `$SHELL -ilc` (stdin closed, `SIGKILL` after 10 s) with a script that, for zsh and bash,
-  writes the aliases and the functions not starting with `_` to `DATA_DIR/shell/snapshot.<shell>.tmp` (bash's starts
-  with `shopt -s expand_aliases`), then has Node.js (`process.execPath`) print the environment as JSON between a start
-  and an end marker, without the `ARC_SHELL_*` variables the script and the file travel in. The read answers once the
-  end marker arrives, without waiting for the output to close (a program a startup file leaves in the background holds
-  it), and text a logout file prints after it is ignored. A read that ends well renames the snapshot into place.
-  `problem` is `unsupported` for another shell (`sh` and `dash` excepted: they have no functions to load), `failed`
-  when the shell cannot start, prints no variables or the snapshot cannot be written, `timedOut` with its `seconds`;
-  the web channel sends it as `shell.status`. `WindowsRegistryShellSourceAdapter` reads the `PATH` (PowerShell
-  printing the registry variables as UTF-8 JSON, `%VAR%` expanded with user over machine over process variables) and
-  has no command shell: `cmd.exe` has no functions to load. A failed read keeps the folders, variables and command shell
-  already there, and the problem too while an earlier command shell stays; simultaneous calls share one read.
-  `onRead(listener)` hears every read.
-- `main.ts` awaits the read of the user's shell before listening, so no command runs before it (a failure is logged); `settled()` resolves once the read in flight ends, `ListAgentAvailabilityUseCase` and `CheckRequirementsUseCase` await it when they were not asked to refresh, and `PathGitAvailabilityAdapter` always does. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
+- `main.ts` awaits `IUserShellPort.refresh()` (the `child-processes` skill: the user's `PATH`, variables, functions and aliases) before listening, so no command runs before it (a failure is logged); `settled()` resolves once the read in flight ends, `ListAgentAvailabilityUseCase` and `CheckRequirementsUseCase` await it when they were not asked to refresh, and `PathGitAvailabilityAdapter` always does. `AcpAgentPortFactoryAdapter.isAgentAvailable` calls `refreshStale()`
   for a missing agent, which reads again in the background at most once a minute, and `ListAgentAvailabilityUseCase`
   awaits `refresh()` on "Check again" in Settings › Agents.
 
@@ -129,5 +111,3 @@ is written again when the link arrives after it.
 - `orchestrator/testing/stub-turn-activity.port.ts`: `StubTurnActivityPort` plays the running turns with `set`.
 - `way-in/testing/recording-way-in-presenter.ts` records each `WayIn`.
 - `way-in/testing/way-in.fixture.ts`: `wayInServiceOf` and `wayInLinksOf` over fixed LAN addresses (`lanAddressesAt`).
-- `paths/testing/stub-user-shell.ts`: `StubUserShell` counts refreshes and answers the variables, command shell and
-  problem it was given; `StubUserShellSource` answers reads in order; `shellRead(path, read?)` builds a read.

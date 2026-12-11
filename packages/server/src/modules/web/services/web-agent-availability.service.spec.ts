@@ -1,7 +1,7 @@
 import { StubAgentAuthPort } from '../../agent/testing/stub-agent-auth.port.js';
 import { ListAgentAvailabilityUseCase } from '../../agent/use-cases/list-agent-availability.use-case.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { FakeClientConnection } from '../testing/fake-client-connection.js';
 
 import { WebAgentAuthService } from './web-agent-auth.service.js';

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
 import type { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 

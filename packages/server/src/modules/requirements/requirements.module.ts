@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 
 import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
-import { PathsModule } from '../paths/paths.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 
 import { PathGitAvailabilityAdapter } from './adapters/path-git-availability.adapter.js';
@@ -12,7 +11,7 @@ import { InstallRequirementUseCase } from './use-cases/install-requirement.use-c
 
 
 @Module({
-  imports: [ChildProcessesModule, PathsModule, StorageModule],
+  imports: [ChildProcessesModule, StorageModule],
   providers: [
     RequirementCatalogService,
     CheckRequirementsUseCase,

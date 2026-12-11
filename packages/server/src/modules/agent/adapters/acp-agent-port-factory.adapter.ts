@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
+import { IUserShellPort } from '../../child-processes/ports/user-shell.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';

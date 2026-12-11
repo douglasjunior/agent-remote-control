@@ -3,12 +3,15 @@ name: child-processes
 description: >
   Every child process the server starts: the child-processes module, the environment each child gets
   (IChildEnvironmentPort, ChildEnvironmentService: the server's environment over what the user's shell exports, without
-  the settings catalog and the variables of the shell that launched it, plus what the child asks for),
+  the settings catalog and the variables of the shell that launched it, plus what the child asks for), the user's
+  shell (IUserShellPort: the PATH merged into the process, the variables it exports, the snapshot of its functions and
+  aliases, the login-shell and Windows registry reads),
   IChildSpawnerPort, the one way to start a child (environment, the user's shell for a command line, process group and
   Windows policy, registration), ManagedProcessRunnerAdapter, the
   IProcessRunnerPort built on it, and the registry that ends every child with its process tree when the server shuts
   down (IChildProcessRegistryPort). Use when starting a process (spawn, execFile, a shell command), when a child needs
-  a variable or a setting, or when a new secret or setting is added to the catalog.
+  a variable or a setting, when a new secret or setting is added to the catalog, or when touching how the user's
+  shell, PATH or snapshot are read.
 ---
 
 # Child processes
@@ -21,16 +24,64 @@ description: >
 
 `packages/server/src/modules/child-processes/` owns what every child process of the server receives and what becomes of
 it when the server stops. A module that starts a process imports `ChildProcessesModule`, which exports
-`IChildEnvironmentPort`, `IChildProcessRegistryPort`, `IChildSpawnerPort` and `IProcessRunnerPort`.
+`IChildEnvironmentPort`, `IChildProcessRegistryPort`, `IChildSpawnerPort`, `IProcessRunnerPort` and `IUserShellPort`.
+
+## The user's shell
+
+A child gets what a program started from the user's terminal gets, even when the server runs from the desktop app,
+which a Finder, Start menu or launcher start leaves without the terminal's variables and functions. That includes the
+variables the user's startup files export, tokens among them (`GITHUB_TOKEN`), as a CLI opened in a terminal
+inherits them: a decision, not a leak. The server's own variables (the settings catalog) never reach a child.
+
+`IUserShellPort` (`UserShellService`):
+
+- `refresh()` reads the user's shell; calls made while a read runs share it; `settled()` resolves once the read in
+  flight ends; `refreshStale()` reads again in the background at most once a minute. `main.ts` awaits the first read
+  before listening.
+- The read sets `process.env.PATH`: the user's `PATH`, the process `PATH`, then `~/.local/bin` on every platform,
+  Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts
+  install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest
+  position kept so a CLI the user put earlier wins (case-insensitive and without the trailing slash on Windows).
+- `environment()`: the server's `process.env` over what the shell exports without `PATH`, `SHLVL`, `_`, `PWD` and
+  `OLDPWD`, the base of every child's environment. `commandShell()`: the shell and snapshot a command line runs with.
+  `problem()`: why there is none. `onRead(listener)` hears every read.
+- A failed read keeps the folders, variables and command shell already there, and the problem too while an earlier
+  command shell stays.
+
+`IUserShellSourcePort` reads them. `LoginShellSourceAdapter` runs `$SHELL` with the flags of its row in `SHELLS`
+(`-ilc`, which reads what a terminal does; `-c` for csh and tcsh, which accept `-l` only alone and read their rc
+anyway), stdin closed, as a registered group leader without the server's own variables (`withoutServerVariables`),
+ended through the registry past 10 s or when the server stops:
+
+- For zsh and bash, with `umask 077`, it writes the snapshot to `DATA_DIR/shell/snapshot.<shell>.tmp` with `>|`
+  (over a file an earlier read left, whatever `noclobber` says). It holds the regular aliases (`alias -rL` in zsh:
+  a global alias would rewrite words anywhere in a line; bash's start with `shopt -s expand_aliases`) and the
+  functions a command calls: an autoloaded zsh function is loaded first (`autoload +X`) and left out when it does not
+  load, and the ones the shell calls by itself are left out (`_*` completion, the zsh hooks `precmd`, `preexec`,
+  `chpwd`, `periodic`, `zshaddhistory`, `zshexit`, the handlers of a missing command). zsh drops the `TRAP*`
+  functions of the read's own shell first, since one runs while the snapshot is written.
+- Node.js (`process.execPath`) prints the environment as JSON between a start and an end marker, without the
+  `ARC_SHELL_*` variables the script and the file travel in. The read answers once the end marker arrives, without
+  waiting for the output to close (a program a startup file leaves in the background holds it); what a logout file
+  prints after it is ignored.
+- A read that ends well makes the file `0600` and renames it into place, in `DATA_DIR/shell` (`0700`).
+- `problem` is `unsupported` for a shell without a snapshot (`sh` and `dash` excepted: they have no functions to
+  load), `failed` when the shell cannot start, prints no variables or the snapshot cannot be written, `timedOut` with
+  its `seconds`; the web channel sends it as `shell.status`.
+
+`WindowsRegistryShellSourceAdapter` reads the `PATH` (PowerShell printing the registry variables as UTF-8 JSON,
+`%VAR%` expanded with user over machine over process variables) and has no command shell: `cmd.exe` has no functions
+to load. These three files and `paths` are where the server reads `process.env` besides the settings
+(`eslint.config.js`).
 
 ## The environment of a child
 
 `IChildEnvironmentPort.build({ settings?, defaults?, variables?, cwd? })` (`ChildEnvironmentService`) returns the
 environment of one child:
 
-1. `IUserShellPort.environment()` (the `paths` module, see the `host-supervisor` skill): the server's `process.env`
-   over what the user's login shell exports (`NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`, which an app opened from the
-   Finder or a launcher lacks), without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
+1. `IUserShellPort.environment()` (above): the server's `process.env` over what the user's login shell exports
+   (`NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`), through `withoutServerVariables` (`utils/server-variables.util.ts`),
+   which removes every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
    everything else the server reads for itself) and without `PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD` and the `npm_*`
    variables that the shell and the package manager that started the server exported, nor `FORCE_COLOR`, which
    `pnpm dev` sets for the server's own output (a child's output reaches the server through a pipe). A secret or a
@@ -60,9 +111,11 @@ by the user or discovered in the project and are not always pnpm); `signal` pass
 with its tree through `IChildProcessRegistryPort.terminate` (the shell below does not exec the last command, so a
 signal to the shell alone would leave it running). Off Windows,
 when `IUserShellPort.commandShell()` has the user's shell (zsh or bash), the line runs there as in their terminal:
-`<shell> -c '. "$1"; eval "$2"' arc <snapshot> <line>` loads the snapshot of their functions and aliases (version
-managers such as nvm are functions) and `eval` parses the line after it, since zsh parses a `-c` script whole and
-expands an alias only while parsing. Without one (Windows, another shell, a failed read) the platform's shell runs it.
+`commandShellArgs` (`utils/command-shell.util.ts`) gives `-c '. "$1"; eval "shift 2; $2"' arc <snapshot> <line>`,
+which loads the snapshot of their functions and aliases (version managers such as nvm are functions) and runs the
+line with no positional parameters, as `sh -c` would; `eval` parses the line after the snapshot, since zsh parses a
+`-c` script whole and expands an alias only while parsing. Without one (Windows, another shell, a failed read) the
+platform's shell runs it.
 
 ## Running a command
 
@@ -106,6 +159,11 @@ its timeout and output limit call `terminate`, so a command that outlives them e
   child (`last`) the spec drives by emitting `stdout`, `stderr`, `error` and `close`.
 - `testing/stub-child-environment.ts`: `StubChildEnvironment` returns a fixed base, `defaults`, `PWD` and `variables`,
   and records the `requests`, so a spec never depends on the machine's environment.
+- `testing/stub-user-shell.ts`: `StubUserShell` counts refreshes and settles, holds `settled()` on `pending`, answers
+  the environment, command shell and problem it was given and plays a read with `read(problem)`;
+  `StubUserShellSource` answers reads in order; `shellRead(path, read?)` builds a read.
+- `adapters/login-shell-source.adapter.shells.spec.ts` runs the real bash and zsh (skipped where missing) against
+  startup files that define what plugin frameworks do, and runs a line with `commandShellArgs`.
 - `testing/stub-process-runner.port.ts`: `StubProcessRunner` records `runs` and `spawns`, answers `run` with
   `runResult`, fails `spawn` with `spawnError`, and hands back a `FakeRunnerProcess` (`processes`,
   `testing/fake-runner-process.ts`) the spec drives with `print` and `exit` and whose stdin it reads in `written`.

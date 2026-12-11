@@ -1,5 +1,5 @@
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubRequirementCatalog } from '../testing/stub-requirement-catalog.js';
 

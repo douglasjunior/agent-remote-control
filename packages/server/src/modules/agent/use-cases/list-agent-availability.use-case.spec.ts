@@ -1,5 +1,5 @@
+import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js';
 import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port-factory.js';
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { AGENT_INSTALL_INSTRUCTIONS } from '../constants/agent-install-instructions.constant.js';
 

@@ -1,7 +1,7 @@
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
-import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
+import { IUserShellPort } from '../../child-processes/ports/user-shell.port.js';
 import type { IClientConnection } from '../ports/client-transport.port.js';
 
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
@@ -17,7 +17,8 @@ type ShellStatusEvent = Extract<ServerEvent, { type: 'shell.status' }>;
 @Injectable()
 export class WebShellStatusService implements OnModuleInit, OnModuleDestroy {
   private unsubscribe?: () => void;
-  private last?: string;
+  /** The status the connections last heard, so a read that changes nothing is not broadcast. */
+  private last = '';
 
   constructor(
     @Inject(IUserShellPort) private readonly userShell: IUserShellPort,
@@ -25,6 +26,7 @@ export class WebShellStatusService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    this.last = JSON.stringify(this.event());
     this.unsubscribe = this.userShell.onRead(() => {
       const event = this.event();
       const text = JSON.stringify(event);
@@ -41,9 +43,7 @@ export class WebShellStatusService implements OnModuleInit, OnModuleDestroy {
 
   async sendTo(connection: IClientConnection): Promise<void> {
     await this.userShell.settled();
-    const event = this.event();
-    this.last = JSON.stringify(event);
-    connection.send(event);
+    connection.send(this.event());
   }
 
   private event(): ShellStatusEvent {

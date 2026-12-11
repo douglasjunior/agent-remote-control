@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { StubChildEnvironment } from '../testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../testing/stub-child-process-registry.js';
+import { StubUserShell } from '../testing/stub-user-shell.js';
 
 import { ChildSpawnerService } from './child-spawner.service.js';
 
@@ -79,7 +79,7 @@ describe('ChildSpawnerService', () => {
     withShell.spawn('nvm exec 20 pnpm', ['install'], { shell: true });
     withShell.spawn('git', ['status']);
 
-    expect(spawnMock).toHaveBeenNthCalledWith(1, '/bin/zsh', ['-c', '. "$1"; eval "$2"', 'arc', '/data/shell/snapshot.zsh', 'nvm exec 20 pnpm install'], expect.objectContaining({ shell: false }));
+    expect(spawnMock).toHaveBeenNthCalledWith(1, '/bin/zsh', ['-c', '. "$1"; eval "shift 2; $2"', 'arc', '/data/shell/snapshot.zsh', 'nvm exec 20 pnpm install'], expect.objectContaining({ shell: false }));
     expect(spawnMock).toHaveBeenNthCalledWith(2, 'git', ['status'], expect.objectContaining({ shell: undefined }));
   });
 

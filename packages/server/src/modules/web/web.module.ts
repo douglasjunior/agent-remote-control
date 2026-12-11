@@ -4,6 +4,7 @@ import { AccessTokenModule } from '../access-token/access-token.module.js';
 import { AgentModule } from '../agent/agent.module.js';
 import { AgentDefinitionsModule } from '../agent-definitions/agent-definitions.module.js';
 import { ArtifactsModule } from '../artifacts/artifacts.module.js';
+import { ChildProcessesModule } from '../child-processes/child-processes.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DiscordModule } from '../discord/discord.module.js';
 import { HostSupervisorModule } from '../host-supervisor/host-supervisor.module.js';
@@ -82,6 +83,7 @@ import { WebStaticModule } from './web-static.module.js';
     AgentModule,
     RequirementsModule,
     ArtifactsModule,
+    ChildProcessesModule,
     DatabaseModule,
     DiscordModule,
     HostSupervisorModule,

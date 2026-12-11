@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { tmpdir } from 'node:os';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
+import { IUserShellPort } from '../../child-processes/ports/user-shell.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { NODE_MINIMUM_MAJOR, PNPM_MINIMUM_MAJOR, type RequirementHint } from '../constants/requirements.constant.js';
 import type { RequirementRequester } from '../models/requirement-requester.model.js';

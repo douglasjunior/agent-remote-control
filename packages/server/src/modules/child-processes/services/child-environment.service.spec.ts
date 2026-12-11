@@ -1,6 +1,6 @@
-import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { SETTING_KEYS, SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
+import { StubUserShell } from '../testing/stub-user-shell.js';
 
 import { ChildEnvironmentService } from './child-environment.service.js';
 
