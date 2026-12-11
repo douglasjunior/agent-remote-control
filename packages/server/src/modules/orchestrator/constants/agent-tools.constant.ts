@@ -12,6 +12,7 @@ export const AGENT_TOOL_NAMES = [
   'skill_list',
   'skill_write',
   'project_create',
+  'project_get_preview',
   'project_set_preview',
   'preview_show',
   'task_undo',

@@ -28,8 +28,8 @@ What runs is the `ProjectPreview` the project recorded (`IProjectPreviewPort`, s
 dependsOn, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
 a preview a person can open (`previewChoices`: the web services, in `bundled` only those with a `buildCommand`); opening
 one starts it with the services it depends on (`startOrder`), and a service two opened previews need runs once. The
-server never guesses a package manager: only agents (`project_set_preview`) and templates record a preview, and a
-client never sends one. A monorepo with a backend, two fronts and a database in Docker is one preview with four
+server never guesses a package manager: the Tech Lead (`project_set_preview`) and templates record a preview, and a
+person edits only its commands, from the panel. A monorepo with a backend, two fronts and a database in Docker is one preview with four
 services: `db` (`docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db`), `api` (`{port}`, depends on `db`, its migrations as its
 `prepareCommand`) and the two fronts (`web`, `{port}`, depend on `api`). Every command runs as a command line of the
 user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `child-processes` skill).
@@ -164,8 +164,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 
 - Stopping is resource cleanup, never an action of the user: when `PREVIEW_IDLE_TIMEOUT_MS` (a live setting, default 30
   minutes, `0` never) passes since the run was opened, a service of it became ready or someone last asked (`OpenPreviewUseCase`,
-  which the web panel does every minute while open, or a request through the tunnel or a ticket), when an agent records
-  the project's preview again (`PreviewChangesService` listens to `IProjectPreviewPort.onChange` and calls
+  which the web panel does every minute while open, or a request through the tunnel or a ticket), when the project's
+  preview is recorded again, by an agent or with the commands a person edited (`PreviewChangesService` listens to `IProjectPreviewPort.onChange` and calls
   `stopProject`, which stops the project's runs, its task folders included, as `changed`), and when the server shuts
   down (`onModuleDestroy`, which also waits for the runs already ending). `stop(folder, mode, reason)` removes the run, publishes `stopped` with the reason at once
   and awaits its processes. A panel that is open after a restart, or that hears `stopped` as `idle` or
@@ -268,6 +268,15 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   under "The app is running, but a service it needs stopped.", with the same "Try again". A service the shown one does
   not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
+- The commands of the recorded preview: both panels' headers show a "Preview commands" button
+  (`PreviewCommandsButton`, `preview-commands-dialog.tsx`) once the target's project is `configured`. Its dialog reads
+  the commands with `project.preview.get` (`usePreviewCommands`) and shows each setup step's command and, per service (a
+  `fieldset` named after it), its command, preparation and, for a page, build, in monospace text areas; which steps and
+  services there are stays as recorded. "Save" (enabled once something changed) sends `project.preview.save` with the
+  revision read; `saved` closes it with a toast, `invalid` shows each issue under its field (`aria-invalid`,
+  `aria-describedby`) and the ones of no field in a list above, `conflict` and a `preview.changed` while edited offer
+  "Load the latest", which drops the edits, and a `preview.changed` with nothing edited reads the commands again. A
+  refusal, a failure to read and a connection that closes before the answer show as alerts.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and

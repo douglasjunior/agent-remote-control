@@ -74,12 +74,29 @@ skill runs it.
   services a person can open; `usesOwnPort` and `portReferences` read a command.
 - `IProjectPreviewPort` (`SqliteProjectPreviewAdapter`) keeps it by folder name in `project_preview` (`project`, the
   preview as JSON) and the ports its services had last in `project_preview_port` (`project`, `service`, `port`):
+  `update(project, change)` (reads the preview, `null` when none, in one `SqliteTransactionService.run` with the write
+  of what `change` returns, `undefined` saving nothing and telling nobody; `save` is an `update` to a given preview),
   `get(project)` (`null` when none is recorded, or when the stored JSON no longer reads as a preview, which is logged;
   a field outside the schema is dropped),
   `save(project, preview)` (replaces it and drops the ports of services it no longer has, in one
   `SqliteTransactionService.run`, then calls the `onChange` listeners), `ports(project)` and `savePort(project, service,
   port)` (no listener hears a port).
-- Only agents with `projects.setPreview` (`project_set_preview`) and templates record a preview; the web never does.
+- Agents with `projects.setPreview` (`project_set_preview`, the Tech Lead), templates and the person record a preview:
+  the person edits only the commands (`EditPreviewCommandsUseCase`, below).
+- Each broken rule of `projectPreviewSchema` is a custom issue with the path of its field (`services.1.command`) and,
+  in its params, the code of its message (`projectPreview.*` of the protocol's `PROJECT_MESSAGES`); `previewIssues(error)`
+  answers them as `ProjectPreviewIssue { path, reason, code?, params? }`, a command too short or too long as
+  `projectPreview.commandRequired` or `commandTooLong`, any other built-in rule with its English reason alone. The
+  agents read the same reasons, prefixed by the path. `previewRevision(preview)` is the first 16 hex digits of the
+  sha256 of its JSON: the version a person edits, which needs no column of its own.
+- `ReadProjectPreviewUseCase.execute(project)` answers the recorded preview and its revision (`null` both while none is
+  recorded) or `preview.unknownProject`. `EditPreviewCommandsUseCase.execute({ project, revision, commands })` saves
+  the commands a person edited (`PreviewCommands` of the protocol: each setup step's `command`, each service's
+  `command`, `prepareCommand` and `buildCommand`, in order, by name; a blank preparation or build is none) and keeps
+  every other field. It runs in one `IProjectPreviewPort.update`, so nothing is written between the read and the write:
+  a preview no longer at `revision`, or with other steps or services, answers `conflict` with what it holds; commands
+  that break a rule save nothing and answer `invalid` with every issue; a project without a preview is refused with
+  `projectPreview.notRecorded`. Saving notifies the `onChange` listeners, which stop the project's running previews.
 - The module exports `IProjectPreviewPort`, `IProjectsChangeNotifierPort` and `CreateProjectFromTemplateUseCase`, so the
   preview, orchestrator and web modules import `ProjectsModule`.
 

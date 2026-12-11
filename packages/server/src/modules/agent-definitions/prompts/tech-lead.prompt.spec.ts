@@ -21,9 +21,12 @@ describe('tech-lead.prompt', () => {
   });
 
   it('should make a preview run by recording it, and bring a change of the project back with what it needs', () => {
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain(`### Making a Preview Run\n- A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed. Follow the \`${SKILL_NAMES.projectPreview}\` skill`);
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('record the preview with `<project_set_preview project="...">...</project_set_preview>` and show it with `<preview_show project="..."/>` (or `task="T-1"`) until it runs');
-    expect(buildTechLeadSystemPrompt('tools')).toContain('record the preview with `project_set_preview` and show it with `preview_show` until it runs');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('### Making a Preview Run\n- A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed.');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain(`Follow the \`${SKILL_NAMES.projectPreview}\` skill: check that the project can run as a preview and find the cause.`);
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('You are the only agent that records a preview, and only then: when the user asked for it, or when it failed.');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Read what is recorded first with `<project_get_preview project="..."/>`: the user may have edited its commands. Record it again with `<project_set_preview project="...">...</project_set_preview>`, changing only what the failure needs');
+    expect(buildTechLeadSystemPrompt('tools')).toContain('Read what is recorded first with `project_get_preview`: the user may have edited its commands. Record it again with `project_set_preview`');
+    expect(buildTechLeadSystemPrompt('tools')).toContain('show it with `preview_show` until it runs');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees.');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('For a preview, it is whether the preview runs, or what keeps it from running and the change to the project it needs.');
   });

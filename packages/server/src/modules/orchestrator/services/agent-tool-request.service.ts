@@ -59,6 +59,8 @@ export class AgentToolRequestService {
         return { kind: 'skill_list' };
       case 'project_create':
         return this.projectCreate(args);
+      case 'project_get_preview':
+        return { kind: 'project_get_preview', project: this.required(args, 'project').trim() };
       case 'project_set_preview':
         return this.projectSetPreview(args);
       case 'preview_show':

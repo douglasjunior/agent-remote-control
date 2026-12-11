@@ -92,6 +92,28 @@ describe('SqliteProjectPreviewAdapter', () => {
     await expect(store.get('shop')).resolves.toEqual(PREVIEW);
   });
 
+  it('should save what a change makes of the stored preview, and nothing, telling nobody, when it makes nothing', async () => {
+    const heard: string[] = [];
+    store.onChange(project => heard.push(project));
+    await store.save('shop', PREVIEW);
+    const seen: (ProjectPreview | null)[] = [];
+
+    await expect(store.update('shop', (current) => {
+      seen.push(current);
+      return undefined;
+    })).resolves.toBeUndefined();
+    const next = { ...PREVIEW, setup: [] };
+    await expect(store.update('shop', () => next)).resolves.toEqual(next);
+    await expect(store.update('blog', (current) => {
+      seen.push(current);
+      return undefined;
+    })).resolves.toBeUndefined();
+
+    expect(seen).toEqual([PREVIEW, null]);
+    expect(await store.get('shop')).toEqual(next);
+    expect(heard).toEqual(['shop', 'shop']);
+  });
+
   it('should count a stored preview that is not JSON as none', async () => {
     await dataSource.query('INSERT INTO "project_preview" ("project", "preview") VALUES (?, ?)', ['shop', '{"setup": [']);
 

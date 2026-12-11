@@ -32,7 +32,7 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_set_preview|preview_show|task_undo)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_get_preview|project_set_preview|preview_show|task_undo)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
 const PREVIEW_CHILD_TAG = /<(\/?)(setup|service)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
@@ -49,6 +49,7 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   skill_list: [],
   skill_write: ['name', 'roles', 'description'],
   project_create: ['name', 'template'],
+  project_get_preview: ['project'],
   project_set_preview: ['project'],
   preview_show: ['project', 'task', 'service'],
   task_undo: ['task'],
@@ -128,6 +129,10 @@ export class AgentRequestParserService {
         return this.readSkillWrite(attributes, content);
       case 'project_create':
         return this.readProjectCreate(attributes);
+      case 'project_get_preview': {
+        const project = attributes.get('project')?.trim();
+        return project ? { kind: 'project_get_preview', project } : { fail: '<project_get_preview> needs a project attribute, as in <project_get_preview project="my-app"/>.' };
+      }
       case 'project_set_preview':
         return this.readProjectSetPreview(attributes, content);
       case 'preview_show':

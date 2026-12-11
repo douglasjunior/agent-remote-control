@@ -254,5 +254,19 @@
     "unknownModel": "Modelo desconocido",
     "effortNeedsModel": "Un esfuerzo necesita un modelo",
     "unknownEffort": "Esfuerzo desconocido"
+  },
+  "projectPreview": {
+    "notRecorded": "El proyecto \"{{project}}\" no tiene una vista previa registrada",
+    "commandRequired": "Escribe un comando",
+    "commandTooLong": "Un comando tiene como máximo {{max}} caracteres",
+    "duplicateStepName": "Dos pasos de preparación tienen el mismo nombre",
+    "duplicateServiceName": "Dos servicios tienen el mismo nombre",
+    "webNeedsPort": "El servicio \"{{service}}\" muestra una página, así que su comando debe escuchar en {port}",
+    "prepareTakesNoPort": "El servicio \"{{service}}\" se prepara antes de escuchar, así que su preparación no usa {port}",
+    "buildOnlyForWeb": "El servicio \"{{service}}\" no muestra una página, así que no tiene compilación",
+    "buildTakesNoPort": "El servicio \"{{service}}\" compila sin puerto, así que su compilación no usa {port} ni {port:<nombre>}",
+    "unknownDependency": "El servicio \"{{service}}\" depende de \"{{dependency}}\", que no es un servicio",
+    "badPortReference": "El servicio \"{{service}}\" nombra {port:{{reference}}}, que debe ser una dependencia que escuche en {port}",
+    "cycle": "El servicio \"{{service}}\" depende de sí mismo a través de sus dependencias"
   }
 }

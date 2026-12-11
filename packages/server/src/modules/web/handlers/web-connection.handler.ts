@@ -20,6 +20,7 @@ import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
+import { WebProjectPreviewService } from '../services/web-project-preview.service.js';
 import { WebPushService } from '../services/web-push.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
@@ -80,6 +81,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'push.unsubscribe',
   'preview.retry',
   'preview.rebuild',
+  'project.preview.save',
 ]);
 
 @Injectable()
@@ -108,6 +110,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly promptHistory: ListPromptHistoryUseCase,
     private readonly fileSearch: WebFileSearchSessionsService,
     private readonly previewOutput: WebPreviewOutputService,
+    private readonly projectPreview: WebProjectPreviewService,
     private readonly uploads: WebUploadSessionsService,
     private readonly uploadLimits: WebUploadLimitsService,
     private readonly quota: WebAgentQuotaService,
@@ -244,6 +247,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'preview.output.unwatch':
         this.previewOutput.unwatch(connection.id, command.watchId);
         return;
+      case 'project.preview.get':
+      case 'project.preview.save':
+        return this.projectPreview.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;

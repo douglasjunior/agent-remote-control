@@ -63,7 +63,7 @@ export class AgentToolCatalogService {
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
-      ...(projectAccess.setPreview ? [this.projectSetPreviewTool()] : []),
+      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
       ...(access.undo ? [this.taskUndoTool()] : []),
     ];
@@ -188,6 +188,14 @@ export class AgentToolCatalogService {
         name: string('Name of the project.'),
         template: { type: 'string', enum: PROJECT_TEMPLATE_IDS, description: 'Template to start from; defaults to web-app.' },
       }, ['name']),
+    };
+  }
+
+  private projectGetPreviewTool(): AgentToolDefinition {
+    return {
+      name: 'project_get_preview',
+      description: 'Reads how a project runs its previews, as recorded (by an agent or edited by the user), in the input of project_set_preview: read it before recording the preview again, to change only what must change.',
+      inputSchema: object({ project: string('Project folder name in the workspace.') }, ['project']),
     };
   }
 

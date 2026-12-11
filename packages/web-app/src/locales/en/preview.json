@@ -96,5 +96,22 @@
     "disable": "Stop notifying this device",
     "hostDidNotAnswer": "The host did not answer",
     "incompleteSubscription": "The browser gave an incomplete subscription"
+  },
+  "editor": {
+    "open": "Preview commands",
+    "title": "Preview commands",
+    "description": "The commands the previews of \"{{project}}\" run. Saving starts its running previews again with them, its task folders included.",
+    "loading": "Loading the commands…",
+    "notRecorded": "This project has no preview recorded yet.",
+    "setup": "Setup steps",
+    "services": "Services",
+    "command": "Command",
+    "prepare": "Preparation (optional, runs before the command)",
+    "build": "Build (optional, for the bundled preview)",
+    "issues": "Fix these before saving:",
+    "changed": "These commands changed since you opened them.",
+    "loadLatest": "Load the latest",
+    "saved": "Saved. The previews of this project start again with these commands.",
+    "connectionClosed": "The connection closed before the server answered. Try again."
   }
 }

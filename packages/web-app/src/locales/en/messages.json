@@ -254,5 +254,19 @@
     "unknownModel": "Unknown model",
     "effortNeedsModel": "An effort needs a model",
     "unknownEffort": "Unknown effort"
+  },
+  "projectPreview": {
+    "notRecorded": "Project \"{{project}}\" has no preview recorded",
+    "commandRequired": "Write a command",
+    "commandTooLong": "A command has at most {{max}} characters",
+    "duplicateStepName": "Two setup steps have the same name",
+    "duplicateServiceName": "Two services have the same name",
+    "webNeedsPort": "Service \"{{service}}\" shows a page, so its command must listen on {port}",
+    "prepareTakesNoPort": "Service \"{{service}}\" prepares before it listens, so its prepare command takes no {port}",
+    "buildOnlyForWeb": "Service \"{{service}}\" shows no page, so it has no build",
+    "buildTakesNoPort": "Service \"{{service}}\" builds without a port, so its build command takes no {port} or {port:<name>}",
+    "unknownDependency": "Service \"{{service}}\" depends on \"{{dependency}}\", which is not a service",
+    "badPortReference": "Service \"{{service}}\" names {port:{{reference}}}, which must be a dependency that listens on {port}",
+    "cycle": "Service \"{{service}}\" depends on itself through its dependencies"
   }
 }

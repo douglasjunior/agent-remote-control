@@ -14,6 +14,7 @@ import {
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
 import { previewHostSchema, previewModeSchema, previewNameSchema, previewOutputSourceSchema, previewWatchIdSchema, previewTaskSchema } from './preview.js';
+import { previewCommandsSchema } from './project-preview.js';
 import { pushSubscriptionSchema } from './push.js';
 import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -99,6 +100,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     source: previewOutputSourceSchema,
   }),
   z.object({ type: z.literal('preview.output.unwatch'), watchId: previewWatchIdSchema }),
+  /** Asks for the commands of the recorded preview of a project, answered by `project.preview`. */
+  z.object({ type: z.literal('project.preview.get'), requestId: z.string(), project: z.string().min(1) }),
+  /**
+   * Saves the commands of the recorded preview of a project, read at `revision`, answered by `project.preview.result`:
+   * the running previews of the project stop and open again with them.
+   */
+  z.object({ type: z.literal('project.preview.save'), requestId: z.string(), project: z.string().min(1), revision: z.string().min(1).max(64), commands: previewCommandsSchema }),
   /** Asks which tasks of the conversation have a folder to preview. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**

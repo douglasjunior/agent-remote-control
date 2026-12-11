@@ -254,7 +254,7 @@ describe('RunAgentToolUseCase', () => {
   it('should run project_create, project_set_preview and preview_show tools', async () => {
     const { useCase, open } = setup();
     const { credential: ceo } = open({ role: 'CEO', roleName: 'CEO', conversationId: CONVERSATION });
-    const { credential: gitOps } = open({ role: 'GIT_OPS', roleName: 'Git Ops Agent', conversationId: CONVERSATION });
+    const { credential: techLead } = open({ role: 'TECH_LEAD', roleName: 'Tech Lead Agent', conversationId: CONVERSATION });
 
     await expect(useCase.execute(ceo, 'project_create', { name: 'New Shop' })).resolves.toEqual({
       status: 'done',
@@ -271,7 +271,7 @@ describe('RunAgentToolUseCase', () => {
       text: 'Unknown template "blog". Use one of: web-app. (in project_create)',
       isError: true,
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', {
+    await expect(useCase.execute(techLead, 'project_set_preview', {
       project: 'my-app',
       setup: [{ name: 'install', command: 'pnpm install' }],
       services: [
@@ -284,24 +284,28 @@ describe('RunAgentToolUseCase', () => {
       text: 'Recorded the preview of project "my-app". The user can open "web". Its running previews stopped and start again with it when opened.',
       isError: false,
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite', web: true }] })).resolves.toEqual({
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite', web: true }] })).resolves.toEqual({
       status: 'done',
-      text: 'Invalid preview:\n- Service "web" shows a page, so its command must listen on {port}',
+      text: 'Invalid preview:\n- services.0.command: Service "web" shows a page, so its command must listen on {port}',
       isError: true,
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite --port {port}', depends_on: [1] }] })).resolves.toEqual({
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite --port {port}', depends_on: [1] }] })).resolves.toEqual({
       status: 'done',
       text: 'The depends_on of the service "web" is a list of service names. (in project_set_preview)',
       isError: true,
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 4 }] })).resolves.toMatchObject({
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 4 }] })).resolves.toMatchObject({
       text: 'The command of the service "web" is a string. (in project_set_preview)',
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432 }] })).resolves.toMatchObject({
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432 }] })).resolves.toMatchObject({
       text: 'Unknown field "ready_port" in services. Use only name, command, directory, web, depends_on, prepare_command, build_command, output_dir. (in project_set_preview)',
     });
-    await expect(useCase.execute(gitOps, 'project_set_preview', { project: 'my-app', setup: [{ name: 'install' }], services: [] })).resolves.toMatchObject({
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', setup: [{ name: 'install' }], services: [] })).resolves.toMatchObject({
       text: 'The setup step 1 needs a command. (in project_set_preview)',
+    });
+    await expect(useCase.execute(techLead, 'project_get_preview', { project: 'my-app' })).resolves.toMatchObject({
+      text: expect.stringContaining('The recorded preview of project "my-app", in the input of project_set_preview'),
+      isError: false,
     });
     await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app', service: 'web' })).resolves.toMatchObject({ status: 'done' });
     await expect(useCase.execute(ceo, 'preview_show', {})).resolves.toEqual({

@@ -308,6 +308,8 @@ describe('AgentRequestParserService', () => {
     expect(parser.parse('<project_set_preview project="shop"><service name="web" command="x" web="yes"/></project_set_preview>')).toMatchObject({
       requests: [{ kind: 'invalid', reason: 'The web of the service "web" is true or false.' }],
     });
+    expect(parser.parse('<project_get_preview project="shop"/>')).toMatchObject({ requests: [{ kind: 'project_get_preview', project: 'shop' }] });
+    expect(parser.parse('<project_get_preview/>')).toMatchObject({ requests: [{ kind: 'invalid', reason: '<project_get_preview> needs a project attribute, as in <project_get_preview project="my-app"/>.' }] });
     expect(parser.parse('<preview_show project="shop" service="admin"/>')).toEqual({
       kind: 'requests',
       requests: [{ kind: 'preview_show', project: 'shop', service: 'admin' }],

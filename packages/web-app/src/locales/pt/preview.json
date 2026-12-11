@@ -96,5 +96,22 @@
     "disable": "Parar de notificar este dispositivo",
     "hostDidNotAnswer": "O host não respondeu",
     "incompleteSubscription": "O navegador devolveu uma assinatura incompleta"
+  },
+  "editor": {
+    "open": "Comandos da prévia",
+    "title": "Comandos da prévia",
+    "description": "Os comandos que as prévias de \"{{project}}\" executam. Salvar reinicia as prévias em execução com eles, incluindo as das pastas de tarefa.",
+    "loading": "Carregando os comandos…",
+    "notRecorded": "Este projeto ainda não tem prévia gravada.",
+    "setup": "Passos de setup",
+    "services": "Serviços",
+    "command": "Comando",
+    "prepare": "Preparo (opcional, roda antes do comando)",
+    "build": "Build (opcional, para a prévia compilada)",
+    "issues": "Corrija antes de salvar:",
+    "changed": "Estes comandos mudaram desde que você os abriu.",
+    "loadLatest": "Carregar os mais recentes",
+    "saved": "Salvo. As prévias deste projeto reiniciam com estes comandos.",
+    "connectionClosed": "A conexão caiu antes de o servidor responder. Tente de novo."
   }
 }

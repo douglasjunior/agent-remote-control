@@ -1,3 +1,6 @@
+import type { CodedFields, MessageArguments } from '@agent-remote-control/protocol/message-text';
+import { type MessageCode, messageOf, type SERVER_MESSAGES } from '@agent-remote-control/protocol/server-message';
+import { createHash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 import { z } from 'zod';
 
@@ -6,7 +9,8 @@ import type { PreviewService, ProjectPreview } from '../models/project-preview.m
 
 export const MAX_SETUP_STEPS = 8;
 export const MAX_PREVIEW_SERVICES = 8;
-const MAX_COMMAND_LENGTH = 500;
+export const MAX_COMMAND_LENGTH = 500;
+const COMMAND_FIELDS: ReadonlySet<PropertyKey> = new Set(['command', 'prepareCommand', 'buildCommand']);
 const MAX_FOLDER_LENGTH = 200;
 
 /** The token of a service's command that the port it is given replaces. */
@@ -58,45 +62,80 @@ export const projectPreviewSchema = z.object({
   setup: z.array(setupStepSchema).max(MAX_SETUP_STEPS),
   services: z.array(serviceSchema).min(1).max(MAX_PREVIEW_SERVICES),
 }).superRefine((preview, context) => {
-  const issue = (message: string) => context.addIssue({ code: 'custom', message });
-  const setupNames = preview.setup.map(step => step.name);
-  if (new Set(setupNames).size !== setupNames.length) {
-    issue('Two setup steps have the same name');
-  }
+  const issue = <Code extends MessageCode>(path: readonly (string | number)[], code: Code, ...args: MessageArguments<typeof SERVER_MESSAGES, Code>) => {
+    const coded = messageOf(code, ...args);
+    context.addIssue({ code: 'custom', message: coded.text, path: [...path], params: { code: coded.code, ...(coded.params && { params: coded.params }) } });
+  };
+  preview.setup.forEach((step, index) => {
+    if (preview.setup.findIndex(other => other.name === step.name) < index) {
+      issue(['setup', index, 'name'], 'projectPreview.duplicateStepName');
+    }
+  });
   const services = new Map(preview.services.map(service => [service.name, service]));
-  if (services.size !== preview.services.length) {
-    issue('Two services have the same name');
-  }
-  for (const service of preview.services) {
+  preview.services.forEach((service, index) => {
+    const at = (field: string) => ['services', index, field];
+    if (preview.services.findIndex(other => other.name === service.name) < index) {
+      issue(at('name'), 'projectPreview.duplicateServiceName');
+    }
     if (service.web && !usesOwnPort(service.command)) {
-      issue(`Service "${service.name}" shows a page, so its command must listen on ${OWN_PORT_TOKEN}`);
+      issue(at('command'), 'projectPreview.webNeedsPort', { service: service.name });
     }
     if (service.prepareCommand !== null && usesOwnPort(service.prepareCommand)) {
-      issue(`Service "${service.name}" prepares before it listens, so its prepare command takes no ${OWN_PORT_TOKEN}`);
+      issue(at('prepareCommand'), 'projectPreview.prepareTakesNoPort', { service: service.name });
     }
     if (!service.web && (service.buildCommand !== null || service.outputDir !== null)) {
-      issue(`Service "${service.name}" shows no page, so it has no build`);
+      issue(at('buildCommand'), 'projectPreview.buildOnlyForWeb', { service: service.name });
     }
     if (service.buildCommand !== null && (usesOwnPort(service.buildCommand) || portReferences(service.buildCommand).length > 0)) {
-      issue(`Service "${service.name}" builds without a port, so its build command takes no ${OWN_PORT_TOKEN} or {port:<name>}`);
+      issue(at('buildCommand'), 'projectPreview.buildTakesNoPort', { service: service.name });
     }
     for (const dependency of service.dependsOn) {
       if (!services.has(dependency)) {
-        issue(`Service "${service.name}" depends on "${dependency}", which is not a service`);
+        issue(at('dependsOn'), 'projectPreview.unknownDependency', { service: service.name, dependency });
       }
     }
-    for (const reference of new Set([...portReferences(service.command), ...portReferences(service.prepareCommand ?? '')])) {
-      const target = services.get(reference);
-      if (!service.dependsOn.includes(reference) || target === undefined || !usesOwnPort(target.command)) {
-        issue(`Service "${service.name}" names {port:${reference}}, which must be a dependency that listens on ${OWN_PORT_TOKEN}`);
+    for (const [field, command] of [['command', service.command], ['prepareCommand', service.prepareCommand ?? '']] as const) {
+      for (const reference of new Set(portReferences(command))) {
+        const target = services.get(reference);
+        if (!service.dependsOn.includes(reference) || target === undefined || !usesOwnPort(target.command)) {
+          issue(at(field), 'projectPreview.badPortReference', { service: service.name, reference });
+        }
       }
     }
-  }
-  const cycle = preview.services.find(service => reachesItself(service.name, services));
-  if (cycle !== undefined) {
-    issue(`Service "${cycle.name}" depends on itself through its dependencies`);
+  });
+  const cycle = preview.services.findIndex(service => reachesItself(service.name, services));
+  if (cycle !== -1) {
+    issue(['services', cycle, 'dependsOn'], 'projectPreview.cycle', { service: preview.services[cycle].name });
   }
 });
+
+/** A rule a preview breaks: where (the path of the field), why in English, and the code the web app translates. */
+export type ProjectPreviewIssue = { readonly path: readonly (string | number)[]; readonly reason: string } & CodedFields<MessageCode>;
+
+/** The rules `projectPreviewSchema` found broken, each with a code when the person can be told it in their language. */
+export function previewIssues(error: z.ZodError): readonly ProjectPreviewIssue[] {
+  return error.issues.map((found) => {
+    const path = found.path.filter((key): key is string | number => typeof key !== 'symbol');
+    if (found.code === 'custom' && isCoded(found.params)) {
+      return { path, reason: found.message, ...found.params };
+    }
+    if (path.length > 0 && COMMAND_FIELDS.has(path.at(-1)!) && (found.code === 'too_small' || found.code === 'too_big')) {
+      const coded = found.code === 'too_small' ? messageOf('projectPreview.commandRequired') : messageOf('projectPreview.commandTooLong', { max: MAX_COMMAND_LENGTH });
+      return { path, reason: coded.text, code: coded.code, ...(coded.params && { params: coded.params }) };
+    }
+    return { path, reason: found.message };
+  });
+}
+
+/** Whether the params of a custom issue carry the code of its message, as `projectPreviewSchema` gives them. */
+function isCoded(params: Record<string, unknown> | undefined): params is CodedFields<MessageCode> & Record<string, unknown> {
+  return typeof params?.code === 'string';
+}
+
+/** A short hash of a recorded preview, which changes whenever anything in it does: the version a person edits. */
+export function previewRevision(preview: ProjectPreview): string {
+  return createHash('sha256').update(JSON.stringify(preview)).digest('hex').slice(0, 16);
+}
 
 function reachesItself(name: string, services: ReadonlyMap<string, { readonly dependsOn: readonly string[] }>): boolean {
   const seen = new Set<string>();

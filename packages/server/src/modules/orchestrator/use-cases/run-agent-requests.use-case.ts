@@ -19,6 +19,7 @@ import { IAgentSkillsPort } from '../ports/agent-skills.port.js';
 import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { previewForLog } from '../utils/log-preview.util.js';
+import { previewAsRequest } from '../utils/project-preview-request.util.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
 import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
@@ -195,6 +196,8 @@ export class RunAgentRequestsUseCase {
         return this.writeSkill(request, requester);
       case 'project_create':
         return this.createProject(request, requester);
+      case 'project_get_preview':
+        return this.getProjectPreview(request, requester);
       case 'project_set_preview':
         return this.setProjectPreview(request, requester);
       case 'preview_show':
@@ -259,6 +262,24 @@ export class RunAgentRequestsUseCase {
         body: `Created project "${result.project}" from template "${template}". ${PROJECT_TEMPLATES[template].description} Read the project's AGENTS.md before planning work in it.`,
       }
       : { request: 'project_create', name, failed: true, body: result.error };
+  }
+
+  private async getProjectPreview(request: Extract<AgentRequest, { kind: 'project_get_preview' }>, { role }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_get_preview', name: request.project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setPreview) {
+      return fail('You cannot read project previews.');
+    }
+    if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
+      return fail(`Unknown project "${request.project}".`);
+    }
+    const preview = await this.projectPreviews.get(request.project);
+    return {
+      request: 'project_get_preview',
+      name: request.project,
+      body: preview === null
+        ? `Project "${request.project}" has no preview recorded.`
+        : `The recorded preview of project "${request.project}", in the input of project_set_preview:\n\n\`\`\`json\n${JSON.stringify(previewAsRequest(preview), null, 2)}\n\`\`\``,
+    };
   }
 
   private async setProjectPreview(request: Extract<AgentRequest, { kind: 'project_set_preview' }>, { role }: AgentRequester): Promise<Result> {
