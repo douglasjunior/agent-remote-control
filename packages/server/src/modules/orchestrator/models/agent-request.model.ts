@@ -67,6 +67,7 @@ export type AgentRequest =
     readonly content: string;
   }
   | { readonly kind: 'project_create'; readonly name: string; readonly template: ProjectTemplateId }
+  | { readonly kind: 'project_get_preview'; readonly project: string }
   /** The preview as written, checked against `projectPreviewSchema` when it runs. */
   | { readonly kind: 'project_set_preview'; readonly project: string; readonly preview: ProjectPreview }
   | {

@@ -15,6 +15,8 @@ import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skill
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
+import { EditPreviewCommandsUseCase } from '../../projects/use-cases/edit-preview-commands.use-case.js';
+import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
@@ -36,7 +38,9 @@ import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
+import { WebProjectPreviewService } from '../services/web-project-preview.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebShellStatusService } from '../services/web-shell-status.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
@@ -153,6 +157,8 @@ describe('WebConnectionHandler', () => {
       new RetryConversationTurnUseCase(turnRetry, events),
       new ListPromptHistoryUseCase(promptHistory),
       new WebFileSearchSessionsService(fileSearch),
+      new WebPreviewOutputService(previewKit.watchOutput),
+      new WebProjectPreviewService(new ReadProjectPreviewUseCase(previewKit.workspace, previewKit.projectPreviews), new EditPreviewCommandsUseCase(previewKit.workspace, previewKit.projectPreviews)),
       new WebUploadSessionsService(uploads, settings.uploadLimits),
       settings.uploadLimits,
       new WebAgentQuotaService(agentTurn),
@@ -513,6 +519,27 @@ describe('WebConnectionHandler', () => {
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
       ]);
+    });
+
+    it('should route the commands of a project\'s recorded preview', async () => {
+      connection.receive({ type: 'project.preview.get', requestId: 'r1', project: 'notes' });
+      await settle();
+      connection.receive({ type: 'project.preview.save', requestId: 'r2', project: 'notes', revision: 'x', commands: { setup: [], services: [] } });
+      await settle();
+
+      expect(sent()).toEqual([
+        { type: 'project.preview', requestId: 'r1', project: 'notes', commands: null, revision: null },
+        { type: 'project.preview.result', requestId: 'r2', project: 'notes', result: { outcome: 'refused', reason: 'Project "notes" has no preview recorded', code: 'projectPreview.notRecorded', params: { project: 'notes' } } },
+      ]);
+    });
+
+    it('should route the readings of preview output', async () => {
+      connection.receive({ type: 'preview.output.watch', watchId: 'w1', project: 'shop', mode: 'dev', source: { kind: 'setup', step: 'install' } });
+      await settle();
+      connection.receive({ type: 'preview.output.unwatch', watchId: 'w1' });
+      await settle();
+
+      expect(sent()).toEqual([{ type: 'preview.output.refused', watchId: 'w1', reason: 'This preview has no output named "setup:install"', code: 'preview.unknownOutput', params: { source: 'setup:install' } }]);
     });
 
     it('should list the skills and read one, or tell that no skill has the name', async () => {

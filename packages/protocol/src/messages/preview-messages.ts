@@ -27,4 +27,6 @@ export const PREVIEW_MESSAGES = {
   'preview.buildStopped': 'The build stopped',
   'preview.buildStoppedWithCode': 'The build stopped with exit code {{code}}',
   'preview.buildWroteNoIndex': 'The build wrote no index.html in {{directory}}',
+  'preview.unknownOutput': 'This preview has no output named "{{source}}"',
+  'preview.tooManyWatches': 'At most {{max}} outputs can be read at once',
 } as const;

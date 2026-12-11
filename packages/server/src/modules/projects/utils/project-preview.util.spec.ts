@@ -1,6 +1,6 @@
 import type { PreviewService, ProjectPreview } from '../models/project-preview.model.js';
 
-import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS, portReferences, projectPreviewSchema, startOrder, usesOwnPort, webServices } from './project-preview.util.js';
+import { MAX_COMMAND_LENGTH, MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS, portReferences, previewIssues, previewRevision, projectPreviewSchema, startOrder, usesOwnPort, webServices } from './project-preview.util.js';
 
 
 const service = (name: string, overrides: Partial<PreviewService> = {}): PreviewService => ({
@@ -124,5 +124,46 @@ describe('the ports of a command', () => {
 describe('webServices', () => {
   it('should list the services that show a page', () => {
     expect(webServices(MONOREPO).map(web => web.name)).toEqual(['app', 'admin']);
+  });
+});
+
+describe('previewIssues', () => {
+  const issuesOf = (preview: unknown) => {
+    const parsed = projectPreviewSchema.safeParse(preview);
+    return parsed.success ? [] : previewIssues(parsed.error);
+  };
+
+  it('should give each broken rule its path, its English reason and the code to translate it', () => {
+    expect(issuesOf({
+      setup: [{ name: 'install', command: 'a', directory: null }, { name: 'install', command: '', directory: null }],
+      services: [
+        service('api', { web: false, prepareCommand: 'migrate --port {port}', dependsOn: ['queue'] }),
+        service('api', { command: `${'x'.repeat(MAX_COMMAND_LENGTH)} {port}` }),
+        service('db', { web: false, command: 'db', buildCommand: 'b' }),
+        service('admin', { command: 'vite --port {port} --api {port:db}', dependsOn: ['db'] }),
+      ],
+    })).toEqual([
+      { path: ['setup', 1, 'command'], reason: 'Write a command', code: 'projectPreview.commandRequired' },
+      { path: ['services', 1, 'command'], reason: `A command has at most ${MAX_COMMAND_LENGTH} characters`, code: 'projectPreview.commandTooLong', params: { max: MAX_COMMAND_LENGTH } },
+      { path: ['setup', 1, 'name'], reason: 'Two setup steps have the same name', code: 'projectPreview.duplicateStepName' },
+      { path: ['services', 0, 'prepareCommand'], reason: 'Service "api" prepares before it listens, so its prepare command takes no {port}', code: 'projectPreview.prepareTakesNoPort', params: { service: 'api' } },
+      { path: ['services', 0, 'dependsOn'], reason: 'Service "api" depends on "queue", which is not a service', code: 'projectPreview.unknownDependency', params: { service: 'api', dependency: 'queue' } },
+      { path: ['services', 1, 'name'], reason: 'Two services have the same name', code: 'projectPreview.duplicateServiceName' },
+      { path: ['services', 2, 'buildCommand'], reason: 'Service "db" shows no page, so it has no build', code: 'projectPreview.buildOnlyForWeb', params: { service: 'db' } },
+      { path: ['services', 3, 'command'], reason: 'Service "admin" names {port:db}, which must be a dependency that listens on {port}', code: 'projectPreview.badPortReference', params: { service: 'admin', reference: 'db' } },
+    ]);
+    expect(issuesOf({ setup: [], services: [service('api', { web: false, dependsOn: ['worker'] }), service('worker', { web: false, dependsOn: ['api'] })] })).toEqual([{ path: ['services', 0, 'dependsOn'], reason: 'Service "api" depends on itself through its dependencies', code: 'projectPreview.cycle', params: { service: 'api' } }]);
+  });
+
+  it('should keep the English reason alone for a rule the person is not told in their language', () => {
+    expect(issuesOf({ setup: [], services: [service('Web')] })).toEqual([{ path: ['services', 0, 'name'], reason: 'A name is lower case letters, digits and dashes, starting with a letter (at most 32)' }]);
+  });
+});
+
+describe('previewRevision', () => {
+  it('should change whenever the preview does, and only then', () => {
+    expect(previewRevision(MONOREPO)).toMatch(/^[0-9a-f]{16}$/);
+    expect(previewRevision(MONOREPO)).toBe(previewRevision(structuredClone(MONOREPO)));
+    expect(previewRevision({ ...MONOREPO, setup: [] })).not.toBe(previewRevision(MONOREPO));
   });
 });

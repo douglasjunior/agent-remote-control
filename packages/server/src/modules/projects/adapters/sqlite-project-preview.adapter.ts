@@ -9,6 +9,8 @@ import type { IProjectPreviewPort } from '../ports/project-preview.port.js';
 import { projectPreviewSchema } from '../utils/project-preview.util.js';
 
 
+const SELECT_PREVIEW = 'SELECT "preview" FROM "project_preview" WHERE "project" = ?';
+
 const UPSERT_PREVIEW = `
   INSERT INTO "project_preview" ("project", "preview") VALUES (?, ?)
   ON CONFLICT ("project") DO UPDATE SET "preview" = excluded."preview"`;
@@ -32,28 +34,33 @@ export class SqliteProjectPreviewAdapter implements IProjectPreviewPort {
   /** A stored preview that no longer reads as one counts as none, which the agents record again. */
   async get(project: string): Promise<ProjectPreview | null> {
     const row = await this.previews.findOneBy({ project });
-    if (row === null) {
-      return null;
-    }
-    const parsed = projectPreviewSchema.safeParse(parseJson(row.preview));
-    if (!parsed.success) {
-      this.logger.warn(`project_preview_unreadable: ${project}`);
-      return null;
-    }
-    return parsed.data;
+    return row === null ? null : this.parse(project, row.preview);
   }
 
   async save(project: string, preview: ProjectPreview): Promise<void> {
-    const names = preview.services.map(service => service.name);
-    await this.transactions.run((statements) => {
-      statements.run(UPSERT_PREVIEW, project, JSON.stringify(preview));
+    await this.update(project, () => preview);
+  }
+
+  async update(project: string, change: (current: ProjectPreview | null) => ProjectPreview | undefined): Promise<ProjectPreview | undefined> {
+    const saved = this.transactions.run((statements) => {
+      const row = statements.get<{ readonly preview: string }>(SELECT_PREVIEW, project);
+      const next = change(row === undefined ? null : this.parse(project, row.preview));
+      if (next === undefined) {
+        return undefined;
+      }
+      const names = next.services.map(service => service.name);
+      statements.run(UPSERT_PREVIEW, project, JSON.stringify(next));
       statements.run(
         `DELETE FROM "project_preview_port" WHERE "project" = ? AND "service" NOT IN (${names.map(() => '?').join(', ')})`,
         project,
         ...names,
       );
+      return next;
     });
-    this.listeners.forEach(listener => listener(project));
+    if (saved !== undefined) {
+      this.listeners.forEach(listener => listener(project));
+    }
+    return saved;
   }
 
   async ports(project: string): Promise<ReadonlyMap<string, number>> {
@@ -68,6 +75,15 @@ export class SqliteProjectPreviewAdapter implements IProjectPreviewPort {
   onChange(listener: (project: string) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  private parse(project: string, stored: string): ProjectPreview | null {
+    const parsed = projectPreviewSchema.safeParse(parseJson(stored));
+    if (!parsed.success) {
+      this.logger.warn(`project_preview_unreadable: ${project}`);
+      return null;
+    }
+    return parsed.data;
   }
 }
 

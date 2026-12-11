@@ -41,7 +41,9 @@ import { WebConversationTurnsService } from './services/web-conversation-turns.s
 import { WebConversationUploadsService } from './services/web-conversation-uploads.service.js';
 import { WebDraftOwnersService } from './services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from './services/web-file-search-sessions.service.js';
+import { WebPreviewOutputService } from './services/web-preview-output.service.js';
 import { WebPreviewService } from './services/web-preview.service.js';
+import { WebProjectPreviewService } from './services/web-project-preview.service.js';
 import { WebProjectsService } from './services/web-projects.service.js';
 import { WebPushService } from './services/web-push.service.js';
 import { WebRemoteLinkService } from './services/web-remote-link.service.js';
@@ -130,6 +132,8 @@ import { WebStaticModule } from './web-static.module.js';
     WebConversationTurnsService,
     WebConversationUploadsService,
     WebFileSearchSessionsService,
+    WebPreviewOutputService,
+    WebProjectPreviewService,
     WebUploadLimitsService,
     WebRemoteLinkService,
     WebUploadSessionsService,

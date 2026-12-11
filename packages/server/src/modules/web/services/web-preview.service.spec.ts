@@ -63,7 +63,7 @@ describe('WebPreviewService', () => {
       mode: 'dev',
       configured: true,
       previews: ['store', 'admin'],
-      state: { status: 'running', services: [{ name: 'api', web: false, dependsOn: [], status: 'waiting' }, { name: 'admin', web: true, dependsOn: ['api'], status: 'waiting' }] },
+      state: { status: 'active', setup: [], services: [{ name: 'api', web: false, dependsOn: [], phases: ['start'], status: 'waiting' }, { name: 'admin', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' }] },
     });
     await rs.waitFor(() => expect(states(other).length).toBeGreaterThan(0));
     expect(states(other).at(-1)).toMatchObject({ project: 'shop', previews: ['store', 'admin'] });
@@ -73,22 +73,23 @@ describe('WebPreviewService', () => {
     kit.network.listening.add(5200);
     kit.network.listening.add(5201);
     await previews.handle(requester, { type: 'preview.open', project: 'shop' });
-    await rs.waitFor(() => expect(states(other).at(-1)).toMatchObject({ state: { status: 'running', services: [{ status: 'running' }, { status: 'running', proxyPort: 5202 }] } }));
+    await rs.waitFor(() => expect(states(other).at(-1)).toMatchObject({ state: { status: 'active', services: [{ status: 'running' }, { status: 'running', proxyPort: 5202 }] } }));
 
     await kit.runs.stop('/workspaces/shop', 'dev', 'idle');
 
     expect(states(other).at(-1)).toMatchObject({ state: { status: 'stopped', reason: 'idle' } });
   });
 
-  it('should tell every connection what failed in a service, with its output', async () => {
+  it('should tell every connection what failed in a service, without its output', async () => {
     await previews.handle(requester, { type: 'preview.retry', project: 'shop', service: 'store' });
     await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
     kit.processes.started[0].print('boom');
     kit.processes.started[0].exit(2);
 
     await rs.waitFor(() => expect(states(other).at(-1)).toMatchObject({
-      state: { status: 'running', services: [{ name: 'api', status: 'failed', phase: 'start', error: 'The service stopped with exit code 2 before it was ready', logs: ['boom'], logsCut: false }, { name: 'store', status: 'failed' }] },
+      state: { status: 'active', services: [{ name: 'api', status: 'failed', phase: 'start', error: 'The service stopped with exit code 2 before it was ready' }, { name: 'store', status: 'failed' }] },
     }));
+    expect(JSON.stringify(states(other))).not.toContain('boom');
   });
 
   it('should rebuild a bundled service, and refuse a preview the project does not have', async () => {

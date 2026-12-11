@@ -26,10 +26,10 @@ const TOOL_EXAMPLE = `{
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,
   description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
-  roles: ['GIT_OPS', 'TECH_LEAD', 'DEVELOPER', 'IT_SUPPORT'],
+  roles: ['TECH_LEAD'],
   buildContent: ({ agentInterface }) => `# Project Preview
 
-A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened.
+A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened. The user may edit its commands from the preview panel, so a preview is recorded again from what \`project_get_preview\` reads, changing only what must change.
 
 The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name, a configuration file the project already ignores) travels in the recorded commands. Making a preview run changes no file the project versions.
 
@@ -42,7 +42,7 @@ Before recording, check that the project as it is meets each of these:
 5. What the project needs to start exists or comes from a template of the project, into a file it ignores (\`git check-ignore .env\`).
 6. Every command runs on its own, in the foreground, asking nothing.
 
-When one is not met, record nothing that works around it. Report which one in your answer, with the smallest change to the project that meets it, written as any developer of the project would accept it, with no mention of ARC or the preview: a port the compose file reads from a variable, a \`PORT\` the server reads, a dev server proxy whose target a variable sets. Such a change is a task of the board once the user agrees to it; a developer whose own task brings the gap meets the requirement inside that task. A change that would not belong in the project's README for every developer is a workaround: opening CORS to any origin, a second environment file or a variable that chooses one, a versioned file of made-up credentials, an exception in \`.gitignore\`, a variable named after ARC.
+When one is not met, record nothing that works around it. Report which one in your answer, with the smallest change to the project that meets it, written as any developer of the project would accept it, with no mention of ARC or the preview: a port the compose file reads from a variable, a \`PORT\` the server reads, a dev server proxy whose target a variable sets. Such a change is a task of the board once the user agrees to it. A change that would not belong in the project's README for every developer is a workaround: opening CORS to any origin, a second environment file or a variable that chooses one, a versioned file of made-up credentials, an exception in \`.gitignore\`, a variable named after ARC.
 
 ## Values of One Run
 - A value that differs between runs goes on the command line as a variable (\`DATABASE_PORT={port:db} pnpm dev\`; \`set "DATABASE_PORT={port:db}" && pnpm dev\` in \`cmd.exe\`): a variable already set wins over what dotenv, Vite, Next.js and compose read from \`.env\`.
@@ -84,5 +84,5 @@ ${agentInterface === 'tools'
   ? `Call \`project_set_preview\` with the whole preview:\n\n\`\`\`json\n${TOOL_EXAMPLE}\n\`\`\``
   : `Write the whole preview in one request; \`depends_on\` is a comma-separated list:\n\n\`\`\`xml\n${TAG_EXAMPLE}\n\`\`\``}
 
-A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and, with \`preview_show\`, show it again, which starts what failed again; without it, answer that the preview is recorded. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.`,
+A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again with \`preview_show\`, which starts what failed again. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.`,
 };

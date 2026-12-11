@@ -96,3 +96,21 @@ function list(read: PreviewEntryReader, key: string, label: string): readonly st
   }
   return (items as string[]).map(item => item.trim()).filter(item => item !== '' && !isNoneValue(item));
 }
+
+/** The preview as `readProjectPreview` reads it back: snake_case fields, a field at its default left out. */
+export function previewAsRequest(preview: ProjectPreview): Record<string, unknown> {
+  const folder = (directory: string | null) => directory === null ? {} : { directory };
+  return {
+    setup: preview.setup.map(({ name, command, directory }) => ({ name, command, ...folder(directory) })),
+    services: preview.services.map(service => ({
+      name: service.name,
+      command: service.command,
+      ...folder(service.directory),
+      ...(service.web && { web: true }),
+      ...(service.dependsOn.length > 0 && { depends_on: [...service.dependsOn] }),
+      ...(service.prepareCommand !== null && { prepare_command: service.prepareCommand }),
+      ...(service.buildCommand !== null && { build_command: service.buildCommand }),
+      ...(service.outputDir !== null && { output_dir: service.outputDir }),
+    })),
+  };
+}

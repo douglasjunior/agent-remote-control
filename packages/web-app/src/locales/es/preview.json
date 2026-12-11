@@ -19,26 +19,37 @@
     "label": "App de la vista previa",
     "placeholder": "Seleccionar app"
   },
-  "services": {
-    "label": "Servicios",
-    "waiting": "esperando",
-    "preparing": "preparando",
-    "starting": "iniciando",
-    "building": "compilando",
-    "running": "en ejecución",
-    "failed": "falló"
+  "timeline": {
+    "label": "Progreso de la vista previa",
+    "status": {
+      "waiting": "En espera",
+      "running": "En curso",
+      "done": "Hecho",
+      "up": "En ejecución",
+      "failed": "Falló"
+    },
+    "phase": {
+      "setup": "preparación inicial",
+      "prepare": "preparación",
+      "start": "inicio",
+      "build": "compilación"
+    },
+    "notNeeded": "no lo usa esta app"
+  },
+  "log": {
+    "label": "Registro de {{name}}",
+    "empty": "Todavía no hay salida.",
+    "cut": "Se recortó el comienzo del registro.",
+    "jumpToLatest": "Ir a la salida más reciente",
+    "copy": "Copiar el registro",
+    "copyFailed": "No se pudo copiar. Selecciona el registro y cópialo a mano."
   },
   "failure": {
     "setupFailed": "El paso de preparación \"{{name}}\" falló.",
     "prepareFailed": "La preparación de \"{{name}}\" falló.",
     "serviceFailed": "\"{{name}}\" falló.",
     "buildFailed": "No se pudo compilar \"{{name}}\".",
-    "showLog": "Mostrar el registro",
-    "logCut": "Se cortó el comienzo del registro.",
-    "requestFix": "Pedir una corrección",
-    "copyLog": "Copiar el registro",
-    "copyFailed": "No se pudo copiar. Selecciona el registro y cópialo a mano.",
-    "logOf": "Log de {{name}}"
+    "requestFix": "Pedir una corrección"
   },
   "refusal": {
     "title": "La vista previa no se puede mostrar ahora."
@@ -85,5 +96,22 @@
     "disable": "Dejar de notificar este dispositivo",
     "hostDidNotAnswer": "El host no respondió",
     "incompleteSubscription": "El navegador entregó una suscripción incompleta"
+  },
+  "editor": {
+    "open": "Comandos de la vista previa",
+    "title": "Comandos de la vista previa",
+    "description": "Los comandos que ejecutan las vistas previas de \"{{project}}\". Guardar reinicia con ellos las vistas previas en ejecución, incluidas las de las carpetas de tareas.",
+    "loading": "Cargando los comandos…",
+    "notRecorded": "Este proyecto todavía no tiene una vista previa registrada.",
+    "setup": "Pasos de preparación",
+    "services": "Servicios",
+    "command": "Comando",
+    "prepare": "Preparación (opcional, se ejecuta antes del comando)",
+    "build": "Compilación (opcional, para la vista previa compilada)",
+    "issues": "Corrige esto antes de guardar:",
+    "changed": "Estos comandos cambiaron desde que los abriste.",
+    "loadLatest": "Cargar los más recientes",
+    "saved": "Guardado. Las vistas previas de este proyecto se reinician con estos comandos.",
+    "connectionClosed": "La conexión se cerró antes de que el servidor respondiera. Inténtalo de nuevo."
   }
 }

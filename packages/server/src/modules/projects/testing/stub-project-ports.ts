@@ -56,6 +56,14 @@ export class StubProjectPreviewPort implements IProjectPreviewPort {
   }
 
   async save(project: string, preview: ProjectPreview): Promise<void> {
+    await this.update(project, () => preview);
+  }
+
+  async update(project: string, change: (current: ProjectPreview | null) => ProjectPreview | undefined): Promise<ProjectPreview | undefined> {
+    const preview = change(this.byProject.get(project) ?? null);
+    if (preview === undefined) {
+      return undefined;
+    }
     this.byProject.set(project, preview);
     const names = preview.services.map(service => service.name);
     for (const service of this.portsByProject.get(project)?.keys() ?? []) {
@@ -64,6 +72,7 @@ export class StubProjectPreviewPort implements IProjectPreviewPort {
       }
     }
     this.listeners.forEach(listener => listener(project));
+    return preview;
   }
 
   async ports(project: string): Promise<ReadonlyMap<string, number>> {

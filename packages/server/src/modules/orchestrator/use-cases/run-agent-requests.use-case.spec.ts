@@ -522,26 +522,26 @@ describe('RunAgentRequestsUseCase', () => {
         ],
       };
 
-      const ok = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview }], as('GIT_OPS', { roleName: 'Git Ops Agent' }))).text;
+      const ok = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview }], as('TECH_LEAD', { roleName: 'Tech Lead Agent' }))).text;
 
       expect(ok).toContain('<request_result request="project_set_preview" name="shop" status="ok">\nRecorded the preview of project "shop". The user can open "store", "admin". Its running previews stopped and start again with it when opened.');
       expect(await projectPreviews.get('shop')).toEqual(preview);
 
-      const pageless = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview: { setup: [], services: [preview.services[0]] } }], as('DEVELOPER'))).text;
+      const pageless = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview: { setup: [], services: [preview.services[0]] } }], as('TECH_LEAD'))).text;
       expect(pageless).toContain('No service shows a page, so the user has no preview to open.');
 
       expect((await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview }], as('CODE_REVIEWER'))).text).toContain('You cannot record project previews.');
-      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'missing', preview }], as('GIT_OPS'))).text).toContain('Unknown project "missing".');
+      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'missing', preview }], as('TECH_LEAD'))).text).toContain('Unknown project "missing".');
       const invalid = (await useCase.execute([
         {
           kind: 'project_set_preview',
           project: 'shop',
           preview: { setup: [], services: [previewService({ name: 'Web', command: 'vite', web: true, dependsOn: ['api'] })] },
         },
-      ], as('GIT_OPS'))).text;
+      ], as('TECH_LEAD'))).text;
       expect(invalid).toContain('Invalid preview:\n- services.0.name: A name is lower case letters');
-      expect(invalid).toContain('- Service "Web" shows a page, so its command must listen on {port}');
-      expect(invalid).toContain('- Service "Web" depends on "api", which is not a service');
+      expect(invalid).toContain('- services.0.command: Service "Web" shows a page, so its command must listen on {port}');
+      expect(invalid).toContain('- services.0.dependsOn: Service "Web" depends on "api", which is not a service');
     });
 
     it('should carry out project_set_preview with an answer without prompting again', async () => {
@@ -549,16 +549,42 @@ describe('RunAgentRequestsUseCase', () => {
       const runAgent = rs.fn(async () => 'Never.');
 
       const resolved = await useCase.resolve(
-        'Cloned.\n<project_set_preview project="shop"><service name="web" command="vite --port {port}" web="true"/></project_set_preview>',
+        'Recorded.\n<project_set_preview project="shop"><service name="web" command="vite --port {port}" web="true"/></project_set_preview>',
         runAgent,
-        as('GIT_OPS', { roleName: 'Git Ops Agent' }),
+        as('TECH_LEAD', { roleName: 'Tech Lead Agent' }),
         () => false,
         () => undefined,
       );
 
       expect(runAgent).not.toHaveBeenCalled();
-      expect(resolved.response).toBe('Cloned.');
+      expect(resolved.response).toBe('Recorded.');
       expect(await projectPreviews.get('shop')).toEqual({ setup: [], services: [previewService({ name: 'web', command: 'vite --port {port}', web: true })] });
+    });
+
+    it('should read the recorded preview of a project in the input of project_set_preview, for the roles that record it', async () => {
+      const { useCase, projectPreviews } = setup(['shop', 'notes']);
+      await projectPreviews.save('shop', {
+        setup: [{ name: 'install', command: 'pnpm install', directory: null }],
+        services: [
+          previewService({ name: 'api', command: 'api --port {port}', directory: 'apps/api', prepareCommand: 'pnpm migrate' }),
+          previewService({ name: 'web', command: 'vite --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build', outputDir: 'out' }),
+        ],
+      });
+      const read = async (project: string, role = 'TECH_LEAD') => (await useCase.execute([{ kind: 'project_get_preview', project }], as(role))).text;
+
+      const recorded = await read('shop');
+      const json = JSON.parse(recorded.slice(recorded.indexOf('```json\n') + 8, recorded.lastIndexOf('\n```')));
+
+      expect(json).toEqual({
+        setup: [{ name: 'install', command: 'pnpm install' }],
+        services: [
+          { name: 'api', command: 'api --port {port}', directory: 'apps/api', prepare_command: 'pnpm migrate' },
+          { name: 'web', command: 'vite --port {port}', web: true, depends_on: ['api'], build_command: 'pnpm build', output_dir: 'out' },
+        ],
+      });
+      expect(await read('notes')).toContain('Project "notes" has no preview recorded.');
+      expect(await read('missing')).toContain('Unknown project "missing".');
+      expect(await read('shop', 'DEVELOPER')).toContain('You cannot read project previews.');
     });
 
     it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {

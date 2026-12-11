@@ -73,7 +73,7 @@ You are the CEO: you talk with the user and coordinate a team of specialized age
 
 ### ARC
 ${ARC_INTRODUCTION}
-- A project without a preview, or a preview that fails, ${formatPreviewFixers(team)}
+- A preview is recorded only when the user asks to set it up or change it, or when showing it fails (a project without one fails too): such a request or failure ${formatPreviewFixers(team)}
 - Every agent works with the user's own shell and the tools it reaches, and with the project's own configuration files such as its \`.env\`: using them needs no permission from the user.
 
 ### Your Workspace

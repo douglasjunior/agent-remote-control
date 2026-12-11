@@ -20,7 +20,7 @@ prompts and other skills take the names too), listed in `BUILT_IN_SKILLS` (`cons
 | CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, IT_SUPPORT | `asking-the-user` |
 | DEVELOPER, GIT_OPS | `git-remote` |
 | GIT_OPS | `repository-setup` |
-| CEO, GIT_OPS, TECH_LEAD, DEVELOPER, IT_SUPPORT | `project-preview` |
+| TECH_LEAD | `project-preview` |
 | CODE_REVIEWER | `review-publishing` |
 | DEVELOPER, CODE_REVIEWER, QA | `running-checks` |
 | QA | `running-the-app`, `web-ui-testing`, `api-testing`, `mobile-testing` |
@@ -62,8 +62,8 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 
 ### `project-preview`
 
-How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`), read by GIT_OPS,
-TECH_LEAD, DEVELOPER and IT_SUPPORT: the preview is ARC's and changes no versioned file of the project; the check
+How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`), read by TECH_LEAD:
+a preview is recorded again from what `project_get_preview` reads, since the user may edit its commands; the preview is ARC's and changes no versioned file of the project; the check
 before recording that the project can run as one (every listening process takes the port it is given and fails when
 it is taken, every container on a host port the command chooses, every dependency's address given on the command line,
 a front reaching its backend through its dev server or a relative address, configuration from a template into an

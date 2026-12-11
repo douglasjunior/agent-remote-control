@@ -9,6 +9,7 @@ import { openPreviewInNewTab } from '../../preview/open-preview-in-new-tab.js';
 import { previewTicketAddress } from '../../preview/request-preview-ticket.js';
 import { IconButton } from '../icon-button.js';
 
+import { PreviewCommandsButton } from './preview-commands-dialog.js';
 import { Loading, Notice, NoticePanel, PreviewBody, RefusalAlert, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
 import { type PreviewTarget, serviceStateOf } from './preview-view.js';
 import { usePreviewTicket } from './use-preview-ticket.js';
@@ -75,6 +76,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
         <TargetSelect choices={choices} choice={choice} onChange={select} />
         <ServiceSelect previews={view?.previews ?? []} service={service} onChange={selectService} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {choice !== null && view?.configured === true && <PreviewCommandsButton project={choice.target.project} />}
           {choice !== null && service !== null && proxyPort !== undefined && (
             <>
               <IconButton variant="ghost" size="icon" label={t('proxy.reload')} onClick={() => setFrame(current => current + 1)}>
@@ -95,7 +97,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
       </div>
       {choice === null && <Notice>{t('notices.noApp')}</Notice>}
       {choice !== null && (
-        <PreviewBody view={view} service={service} refusal={refusal} project={choice.target.project} task={choice.target.task} onRetry={retry} onDraft={onDraft}>
+        <PreviewBody view={view} service={service} refusal={refusal} project={choice.target.project} task={choice.target.task} mode="dev" active={active} onRetry={retry} onDraft={onDraft}>
           {ticket !== null
             ? (
               <iframe

@@ -1,5 +1,5 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
-import type { PreviewMode, PreviewServiceState } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewOutputSource, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 
 import type { PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
@@ -10,6 +10,7 @@ import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
+import type { OutputLogEvent } from './output-log.js';
 import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, withPorts } from './preview-run.js';
 import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
 
@@ -57,6 +58,7 @@ describe('PreviewRun', () => {
   let activity: number;
   let failures: { readonly service: string; readonly failure: CodedText<MessageCode> }[];
   let allocated: [string, number][];
+  let outputs: { readonly source: PreviewOutputSource; readonly event: OutputLogEvent }[];
 
   beforeEach(() => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -69,6 +71,7 @@ describe('PreviewRun', () => {
     activity = 0;
     failures = [];
     allocated = [];
+    outputs = [];
   });
 
   afterEach(() => {
@@ -92,7 +95,8 @@ describe('PreviewRun', () => {
         folderWatch,
         proxyHost: '127.0.0.1',
         proxySessionTtlMs: () => 1_000,
-        coordinateSetup: coordinateSetup ?? ((_folder, onStep, setup) => setup(onStep)),
+        coordinateSetup: coordinateSetup ?? ((_folder, progress, setup) => ({ progress, outcome: setup(progress) })),
+        onOutput: (source, event) => outputs.push({ source, event }),
         onChange: () => {
           changes += 1;
         },
@@ -126,11 +130,12 @@ describe('PreviewRun', () => {
         { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'vite --port 5202 --api 5201', port: 5202, servicePorts: { api: 5201 } },
       ]);
       expect(run.snapshot()).toEqual({
-        status: 'running',
+        status: 'active',
+        setup: [],
         services: [
-          { name: 'db', web: false, dependsOn: [], status: 'running', revision: 0 },
-          { name: 'api', web: false, dependsOn: ['db'], status: 'running', revision: 0 },
-          { name: 'store', web: true, dependsOn: ['api'], status: 'running', proxyPort: 6200, revision: 0 },
+          { name: 'db', web: false, dependsOn: [], phases: ['start'], status: 'running', revision: 0 },
+          { name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'running', revision: 0 },
+          { name: 'store', web: true, dependsOn: ['api'], phases: ['start'], status: 'running', proxyPort: 6200, revision: 0 },
         ],
       });
       expect(proxies.started.map(proxy => proxy.options)).toEqual([{ targetPort: 5202, host: '127.0.0.1', preferredPort: undefined, sessionTtlMs: 1_000, onActivity: expect.any(Function) }]);
@@ -139,7 +144,7 @@ describe('PreviewRun', () => {
       expect(changes).toBeGreaterThan(0);
     });
 
-    it('should prepare a service once its dependencies are ready and start it after, with one log for both', async () => {
+    it('should prepare a service once its dependencies are ready and start it after, with a log for each phase', async () => {
       listenAll();
       const api = previewService({ ...API, prepareCommand: 'pnpm migrate' });
       const store = previewService({ ...STORE, prepareCommand: 'pnpm seed --api {port:api}' });
@@ -147,7 +152,7 @@ describe('PreviewRun', () => {
 
       run.open('store');
       await settle();
-      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], status: 'starting', phase: 'prepare' });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['prepare', 'start'], status: 'starting', phase: 'prepare' });
       expect(processOf('pnpm migrate').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: { db: 5200 } });
       expect(processes.started.map(process => process.options.command)).not.toContain('pnpm dev --port 5201');
 
@@ -158,11 +163,14 @@ describe('PreviewRun', () => {
       processOf('pnpm seed --api 5201').exit(0);
       await settle();
 
-      expect(run.snapshot()).toMatchObject({ status: 'running', services: [{ name: 'db', status: 'running' }, { name: 'api', status: 'running' }, { name: 'store', status: 'running' }] });
+      expect(run.snapshot()).toMatchObject({ status: 'active', services: [{ name: 'db', status: 'running' }, { name: 'api', status: 'running' }, { name: 'store', status: 'running' }] });
       processOf('pnpm dev --port 5201').print('listening\n');
       processOf('pnpm dev --port 5201').exit(1);
       await settle();
-      expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', phase: 'start', logs: ['migrated', 'listening'] });
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', phase: 'start' });
+      expect(run.output({ kind: 'service', service: 'api', phase: 'prepare' })?.snapshot().lines).toEqual(['migrated']);
+      expect(run.output({ kind: 'service', service: 'api', phase: 'start' })?.snapshot().lines).toEqual(['listening']);
+      expect(run.output({ kind: 'service', service: 'nobody', phase: 'start' })).toBeUndefined();
     });
 
     it.each([
@@ -178,7 +186,8 @@ describe('PreviewRun', () => {
       processOf('pnpm migrate').exit(code);
       await settle();
 
-      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: [], status: 'failed', phase: 'prepare', error, code: messageCode, ...(code !== null && { params: { code } }), logs: ['no database'], logsCut: false });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: [], phases: ['prepare', 'start'], status: 'failed', phase: 'prepare', error, code: messageCode, ...(code !== null && { params: { code } }) });
+      expect(run.output({ kind: 'service', service: 'api', phase: 'prepare' })?.snapshot()).toEqual({ lines: ['no database'], cut: false });
       expect(processes.started).toHaveLength(1);
       expect(failures).toEqual([{ service: 'api', failure: expect.objectContaining({ code: messageCode }) }]);
     });
@@ -231,8 +240,8 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started).toHaveLength(1);
-      expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], status: 'starting', phase: 'start' });
-      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], status: 'waiting' });
+      expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], phases: ['start'], status: 'starting', phase: 'start' });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'waiting' });
 
       listenAll();
       await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
@@ -248,7 +257,7 @@ describe('PreviewRun', () => {
       run.open('admin');
       await settle();
 
-      expect(stateOf(run, 'worker')).toEqual({ name: 'worker', web: false, dependsOn: [], status: 'running', revision: 0 });
+      expect(stateOf(run, 'worker')).toEqual({ name: 'worker', web: false, dependsOn: [], phases: ['start'], status: 'running', revision: 0 });
       expect(processes.started.map(process => process.options.command)).toEqual(['pnpm worker', 'vite --port 5200']);
     });
 
@@ -265,14 +274,14 @@ describe('PreviewRun', () => {
         name: 'db',
         web: false,
         dependsOn: [],
+        phases: ['start'],
         status: 'failed',
         phase: 'start',
         error: 'The service stopped with exit code 1 before it was ready',
         code: 'preview.serviceStoppedEarlyWithCode',
         params: { code: 1 },
-        logs: ['Error: port 5432 is taken'],
-        logsCut: false,
       });
+      expect(run.output({ kind: 'service', service: 'db', phase: 'start' })?.snapshot().lines).toEqual(['Error: port 5432 is taken']);
       expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', error: 'The "db" service it needs did not start', code: 'preview.dependencyFailed', params: { dependency: 'db' } });
       expect(stateOf(run, 'store')).toMatchObject({ status: 'failed', error: 'The "api" service it needs did not start' });
       expect(failures.map(failure => failure.service)).toEqual(['db', 'api', 'store']);
@@ -468,17 +477,21 @@ describe('PreviewRun', () => {
 
       run.open('admin');
       await settle();
-      expect(run.snapshot()).toEqual({ status: 'starting', step: 'install', services: [{ name: 'admin', web: true, dependsOn: [], status: 'waiting' }] });
+      expect(run.snapshot()).toEqual({
+        status: 'active',
+        setup: [{ name: 'install', status: 'running' }, { name: 'generate', status: 'waiting' }],
+        services: [{ name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'waiting' }],
+      });
       expect(processes.started.map(process => process.options)).toEqual([{ folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null }]);
 
       processOf('pnpm install').exit(0);
       await settle();
-      expect(run.snapshot()).toMatchObject({ status: 'starting', step: 'generate' });
+      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'done' }, { name: 'generate', status: 'running' }] });
       expect(processOf('pnpm prisma generate').options.directory).toBe(`${FOLDER}/apps/api`);
 
       processOf('pnpm prisma generate').exit(0);
       await settle();
-      expect(run.snapshot()).toMatchObject({ status: 'running', services: [{ name: 'admin', status: 'running' }] });
+      expect(run.snapshot()).toMatchObject({ setup: [{ status: 'done' }, { status: 'done' }], services: [{ name: 'admin', status: 'running' }] });
     });
 
     it('should fail at the step that stopped, keep the services waiting, and run the setup again on a retry', async () => {
@@ -492,15 +505,14 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(run.snapshot()).toEqual({
-        status: 'failed',
-        step: 'install',
-        error: 'The setup step "install" stopped with exit code 1',
-        code: 'preview.setupStoppedWithCode',
-        params: { step: 'install', code: 1 },
-        logs: ['ERR_PNPM_FETCH_404'],
-        logsCut: false,
-        services: [{ name: 'admin', web: true, dependsOn: [], status: 'waiting' }],
+        status: 'active',
+        setup: [
+          { name: 'install', status: 'failed', error: 'The setup step "install" stopped with exit code 1', code: 'preview.setupStoppedWithCode', params: { step: 'install', code: 1 } },
+          { name: 'generate', status: 'waiting' },
+        ],
+        services: [{ name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'waiting' }],
       });
+      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['ERR_PNPM_FETCH_404']);
       expect(failures.map(failure => failure.service)).toEqual(['install']);
 
       run.retry('admin');
@@ -520,14 +532,15 @@ describe('PreviewRun', () => {
 
       processOf('pnpm install').exit(null);
       await settle();
-      expect(run.snapshot()).toMatchObject({ status: 'failed', error: 'The setup step "install" stopped', code: 'preview.setupStopped' });
+      expect(run.snapshot()).toMatchObject({ setup: [{ status: 'failed', error: 'The setup step "install" stopped', code: 'preview.setupStopped' }, { status: 'waiting' }] });
 
       rs.spyOn(processes, 'start').mockImplementation(() => {
         throw new Error('spawn sh ENOENT');
       });
       run.retry('admin');
       await settle();
-      expect(run.snapshot()).toMatchObject({ status: 'failed', step: 'install', logs: ['spawn sh ENOENT'] });
+      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'failed' }, { status: 'waiting' }] });
+      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['spawn sh ENOENT']);
     });
 
     it('should end a step that runs too long', async () => {
@@ -538,7 +551,7 @@ describe('PreviewRun', () => {
       await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
       await settle();
 
-      expect(run.snapshot()).toMatchObject({ status: 'failed', error: 'The setup step "install" did not end within 10 minutes', code: 'preview.setupTimedOut' });
+      expect(run.snapshot()).toMatchObject({ setup: [{ status: 'failed', error: 'The setup step "install" did not end within 10 minutes', code: 'preview.setupTimedOut' }, { status: 'waiting' }] });
       expect(processOf('pnpm install').stopped).toBe(true);
     });
 
@@ -560,7 +573,7 @@ describe('PreviewRun', () => {
       const outcomes: SetupOutcome[] = [{ kind: 'stopped' }];
       const run = createRun({
         preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] },
-        coordinateSetup: async (_folder, onStep, setup) => outcomes.shift() ?? setup(onStep),
+        coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: outcomes.length > 0 ? Promise.resolve(outcomes.shift()!) : setup(progress) }),
       });
 
       run.open('admin');
@@ -575,8 +588,11 @@ describe('PreviewRun', () => {
       let finish: (outcome: SetupOutcome) => void = () => undefined;
       const run = createRun({
         preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] },
-        coordinateSetup: () => new Promise((resolve) => {
-          finish = resolve;
+        coordinateSetup: (_folder, progress) => ({
+          progress,
+          outcome: new Promise((resolve) => {
+            finish = resolve;
+          }),
         }),
       });
       run.open('admin');
@@ -656,7 +672,7 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(first.stopped).toBe(true);
-      expect(run.snapshot()).toMatchObject({ status: 'starting', step: 'install', services: [{ name: 'admin', status: 'waiting' }] });
+      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'running' }, { status: 'waiting' }], services: [{ name: 'admin', status: 'waiting' }] });
       processOf('pnpm install').exit(0);
       await settle();
       processOf('pnpm prisma generate').exit(0);
@@ -717,7 +733,7 @@ describe('PreviewRun', () => {
       await settle();
       processOf('pnpm install').exit(0);
       await settle();
-      expect(stateOf(run, 'store')).toEqual({ name: 'store', web: true, dependsOn: ['api'], status: 'starting', phase: 'build' });
+      expect(stateOf(run, 'store')).toEqual({ name: 'store', web: true, dependsOn: ['api'], phases: ['build'], status: 'starting', phase: 'build' });
 
       processOf('pnpm build').exit(0);
       await settle();
@@ -726,7 +742,7 @@ describe('PreviewRun', () => {
         { folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null },
         { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null },
       ]);
-      expect(run.snapshot()).toEqual({ status: 'running', services: [{ name: 'store', web: true, dependsOn: ['api'], status: 'running', revision: 1 }] });
+      expect(run.snapshot()).toEqual({ status: 'active', setup: [{ name: 'install', status: 'done' }], services: [{ name: 'store', web: true, dependsOn: ['api'], phases: ['build'], status: 'running', revision: 1 }] });
       expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
       expect(folderWatch.watchers).toHaveLength(0);
     });
@@ -794,7 +810,7 @@ describe('PreviewRun', () => {
     const ended = deferred<void>();
     const run = new PreviewRun(
       { folder: FOLDER, mode: 'dev', preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] }, previousEnded: ended.promise },
-      { processes, network, proxies, bundles, folderWatch, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, onStep, setup) => setup(onStep), onChange: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
+      { processes, network, proxies, bundles, folderWatch, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: setup(progress) }), onChange: () => undefined, onOutput: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
     );
 
     run.open('admin');
@@ -822,7 +838,8 @@ describe('PreviewRun', () => {
     processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
     await settle();
 
-    expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', code: 'preview.dependencyFailed', logs: [] });
+    expect(stateOf(run, 'api')).toMatchObject({ status: 'failed', code: 'preview.dependencyFailed' });
+    expect(run.output({ kind: 'service', service: 'api', phase: 'start' })?.snapshot().lines).toEqual([]);
   });
 
   describe('what ends after the preview stopped', () => {

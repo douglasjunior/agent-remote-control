@@ -12,6 +12,7 @@ import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-cas
 import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
+import { WatchPreviewOutputUseCase } from '../use-cases/watch-preview-output.use-case.js';
 
 import {
   StubPreviewBundlePort,
@@ -72,5 +73,6 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     open: new OpenPreviewUseCase(targets, runs, start),
     listTasks: new ListPreviewTasksUseCase(targets),
     issueTicket: new IssuePreviewTicketUseCase(targets, runs),
+    watchOutput: new WatchPreviewOutputUseCase(targets, runs),
   };
 }

@@ -1,5 +1,5 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
-import type { PreviewMode } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewSetupStepState } from '@agent-remote-control/protocol/preview';
 import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 
 import type { PreviewSetupStep } from '../../projects/models/project-preview.model.js';
@@ -8,8 +8,9 @@ import { STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { directoryIn } from '../utils/preview-run.util.js';
 
-import { OutputTail } from './output-tail.js';
+import type { OutputLog, OutputLogEvent } from './output-log.js';
 import { runToEnd } from './run-to-end.js';
+import { SetupProgress } from './setup-progress.js';
 
 
 /**
@@ -19,21 +20,14 @@ import { runToEnd } from './run-to-end.js';
 export const SETUP_RERUNS_FOR_CHANGES = 2;
 export const DEPENDENCY_MANIFEST_FILES = ['package.json', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'] as const;
 
-type SetupFailure = {
-  readonly step: string;
-  readonly failure: CodedText<MessageCode>;
-  readonly logs: readonly string[];
-  readonly logsCut: boolean;
-};
-
 /** How the setup steps of a folder ended: done, failed at a step, or cut short because the preview stopped. */
-export type SetupOutcome = { readonly kind: 'done' } | { readonly kind: 'failed'; readonly failure: SetupFailure } | { readonly kind: 'stopped' };
+export type SetupOutcome =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'failed'; readonly step: string; readonly failure: CodedText<MessageCode> }
+  | { readonly kind: 'stopped' };
 
-/** Where the setup is: running a step, failed at one, or done (which a preview without steps always is). */
-type SetupPhase =
-  | { readonly kind: 'running'; readonly step: string }
-  | { readonly kind: 'failed'; readonly failure: SetupFailure }
-  | { readonly kind: 'done' };
+/** A run of the setup of a folder: its progress and how it ends. */
+export type SharedSetupRun = { readonly progress: SetupProgress; readonly outcome: Promise<SetupOutcome> };
 
 type PreviewSetupOptions = {
   readonly folder: string;
@@ -47,15 +41,13 @@ export type PreviewSetupDependencies = {
   readonly processes: IPreviewProcessPort;
   readonly folderWatch: IFolderWatchPort;
   /**
-   * Runs `setup` unless the setup of the folder already runs for another preview, whose outcome it then shares;
-   * `onStep` hears each step that starts, whichever preview runs it.
+   * Runs `setup` with `progress` unless the setup of the folder already runs for another preview, whose progress and
+   * outcome it then shares.
    */
-  readonly coordinateSetup: (
-    folder: string,
-    onStep: (step: string) => void,
-    setup: (report: (step: string) => void) => Promise<SetupOutcome>,
-  ) => Promise<SetupOutcome>;
+  readonly coordinateSetup: (folder: string, progress: SetupProgress, setup: (progress: SetupProgress) => Promise<SetupOutcome>) => SharedSetupRun;
   readonly onChange: () => void;
+  /** A step's output changed; a `reset` also comes when the setup runs again, with what its new run holds. */
+  readonly onOutput: (step: string, event: OutputLogEvent) => void;
   readonly onFailure: (step: string, failure: CodedText<MessageCode>) => void;
   /** A dev setup is done and a manifest or lockfile it watches was written. */
   readonly onManifestsWritten: () => void;
@@ -67,19 +59,30 @@ export type PreviewSetupDependencies = {
  * directory before and after it runs, runs again when they changed meanwhile, and once done watches them.
  */
 export class PreviewSetup {
-  private current: SetupPhase = { kind: 'done' };
+  private progress: SetupProgress;
+  private unfollow?: () => void;
   private done: Promise<boolean> = Promise.resolve(true);
   private started = false;
   private ended = false;
-  private readonly tail = new OutputTail();
   private process?: IPreviewProcess;
   private fingerprintDone?: string;
   private stopWatching?: () => void;
 
-  constructor(private readonly options: PreviewSetupOptions, private readonly deps: PreviewSetupDependencies) {}
+  constructor(private readonly options: PreviewSetupOptions, private readonly deps: PreviewSetupDependencies) {
+    this.progress = new SetupProgress(options.steps);
+  }
 
-  get phase(): SetupPhase {
-    return this.current;
+  snapshot(): PreviewSetupStepState[] {
+    return this.progress.snapshot();
+  }
+
+  get failed(): boolean {
+    return this.progress.failed;
+  }
+
+  /** The output of a step of the run the setup follows. */
+  output(step: string): OutputLog | undefined {
+    return this.progress.output(step);
   }
 
   /** Whether the setup ended well, once it ended; `false` too when it stopped. */
@@ -95,17 +98,17 @@ export class PreviewSetup {
     this.started = true;
     const previousEnded = this.options.previousEnded ?? Promise.resolve();
     if (this.options.steps.length === 0) {
-      this.current = { kind: 'done' };
       this.done = previousEnded.then(() => !this.ended);
       return;
     }
-    this.current = { kind: 'running', step: this.options.steps[0].name };
+    this.follow(this.progress);
     this.done = previousEnded.then(() => this.run());
   }
 
   /** Runs the setup again from its first step. */
   restart(): void {
     this.started = false;
+    this.follow(new SetupProgress(this.options.steps));
     this.start();
   }
 
@@ -116,6 +119,8 @@ export class PreviewSetup {
 
   async stop(): Promise<void> {
     this.ended = true;
+    this.unfollow?.();
+    this.unfollow = undefined;
     this.stopWatching?.();
     this.stopWatching = undefined;
     const process = this.process;
@@ -131,17 +136,18 @@ export class PreviewSetup {
       if (this.ended) {
         return false;
       }
-      const outcome = await this.deps.coordinateSetup(this.options.folder, step => this.show(step), report => this.runSteps(report));
+      const shared = this.deps.coordinateSetup(this.options.folder, this.progress, progress => this.runSteps(progress));
+      this.follow(shared.progress);
+      const outcome = await shared.outcome;
       if (this.ended) {
         return false;
       }
       if (outcome.kind === 'failed') {
-        this.current = { kind: 'failed', failure: outcome.failure };
-        this.deps.onFailure(outcome.failure.step, outcome.failure.failure);
-        this.deps.onChange();
+        this.deps.onFailure(outcome.step, outcome.failure);
         return false;
       }
       if (outcome.kind === 'stopped') {
+        this.follow(new SetupProgress(this.options.steps));
         continue;
       }
       const after = watching ? await this.fingerprint() : undefined;
@@ -150,40 +156,52 @@ export class PreviewSetup {
       }
       if (before !== after && reruns < SETUP_RERUNS_FOR_CHANGES) {
         reruns += 1;
+        this.follow(new SetupProgress(this.options.steps));
         continue;
       }
       this.fingerprintDone = after;
       if (watching) {
         this.watch();
       }
-      this.current = { kind: 'done' };
-      this.deps.onChange();
       return true;
     }
   }
 
-  private show(step: string): void {
-    if (!this.ended) {
-      this.current = { kind: 'running', step };
-      this.deps.onChange();
+  /** Follows a run of the setup: its changes and its output reach the preview, which starts over on what it holds. */
+  private follow(progress: SetupProgress): void {
+    if (progress === this.progress && this.unfollow !== undefined) {
+      return;
     }
+    this.unfollow?.();
+    this.progress = progress;
+    const stopChanges = progress.onChange(() => this.deps.onChange());
+    const stopOutput = progress.onOutput((step, event) => this.deps.onOutput(step, event));
+    this.unfollow = () => {
+      stopChanges();
+      stopOutput();
+    };
+    this.options.steps.forEach(step => this.deps.onOutput(step.name, { kind: 'reset' }));
+    this.deps.onChange();
   }
 
-  private async runSteps(report: (step: string) => void): Promise<SetupOutcome> {
+  private async runSteps(progress: SetupProgress): Promise<SetupOutcome> {
     for (const step of this.options.steps) {
-      this.tail.clear();
-      report(step.name);
-      const outcome = await this.runStep(step);
+      progress.begin(step.name);
+      const outcome = await this.runStep(step, progress.output(step.name)!);
+      if (outcome.kind === 'failed') {
+        progress.fail(step.name, outcome.failure);
+      }
       if (outcome.kind !== 'done') {
         return outcome;
       }
+      progress.finish(step.name);
     }
     return { kind: 'done' };
   }
 
-  private async runStep(step: PreviewSetupStep): Promise<SetupOutcome> {
+  private async runStep(step: PreviewSetupStep, log: OutputLog): Promise<SetupOutcome> {
     const code = await runToEnd(this.deps.processes, {
-      tail: this.tail,
+      log,
       folder: this.options.folder,
       directory: directoryIn(this.options.folder, step.directory),
       command: step.command,
@@ -204,7 +222,7 @@ export class PreviewSetup {
       : code === null
         ? messageOf('preview.setupStopped', { step: step.name })
         : messageOf('preview.setupStoppedWithCode', { step: step.name, code });
-    return { kind: 'failed', failure: { step: step.name, failure, logs: [...this.tail.lines], logsCut: this.tail.isCut } };
+    return { kind: 'failed', step: step.name, failure };
   }
 
   private watchedFolders(): readonly string[] {

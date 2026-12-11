@@ -1,5 +1,5 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
-import type { PreviewMode, PreviewRunState, PreviewServicePhase, PreviewServiceState } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewOutputSource, PreviewRunState, PreviewServicePhase, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 import { join } from 'node:path';
 
@@ -11,9 +11,9 @@ import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import type { IPreviewProxy, IPreviewProxyPort } from '../ports/preview-proxy.port.js';
-import { directoryIn, errorText } from '../utils/preview-run.util.js';
+import { codedError, directoryIn, errorText } from '../utils/preview-run.util.js';
 
-import { OutputTail } from './output-tail.js';
+import { OutputLog, type OutputLogEvent } from './output-log.js';
 import { PreviewSetup, type PreviewSetupDependencies } from './preview-setup.js';
 import { runToEnd } from './run-to-end.js';
 
@@ -32,6 +32,8 @@ export type PreviewRunDependencies = {
   readonly coordinateSetup: PreviewSetupDependencies['coordinateSetup'];
   /** The state changed. */
   readonly onChange: () => void;
+  /** The output of a setup step or of a phase of a service changed; a `reset` starts it over with what it holds now. */
+  readonly onOutput: (source: PreviewOutputSource, event: OutputLogEvent) => void;
   /** Someone used a page of the preview, or a service became ready: the preview is in use. */
   readonly onActivity: () => void;
   /** A setup step or a service failed. */
@@ -55,12 +57,15 @@ export type PreviewRunOptions = {
 
 type ServiceRun = {
   readonly definition: PreviewService;
+  /** The fields of its state that say which service it is. */
+  readonly identity: ServiceIdentity;
   state: PreviewServiceState;
   /** Bumped on every start, so the callbacks of an earlier start change nothing. */
   generation: number;
   ready: Promise<boolean>;
   settle: (ready: boolean) => void;
-  readonly tail: OutputTail;
+  /** The output of each of its phases. */
+  readonly logs: ReadonlyMap<PreviewServicePhase, OutputLog>;
   process?: IPreviewProcess;
   port?: number;
   proxy?: IPreviewProxy;
@@ -89,6 +94,7 @@ export class PreviewRun {
         folderWatch: deps.folderWatch,
         coordinateSetup: deps.coordinateSetup,
         onChange: deps.onChange,
+        onOutput: (step, event) => deps.onOutput({ kind: 'setup', step }, event),
         onFailure: deps.onFailure,
         onManifestsWritten: () => void this.onManifestsWritten(),
       },
@@ -100,18 +106,12 @@ export class PreviewRun {
   }
 
   snapshot(): PreviewRunState {
-    const services = [...this.services.values()].map(service => service.state);
-    const phase = this.setup.phase;
-    switch (phase.kind) {
-      case 'running':
-        return { status: 'starting', step: phase.step, services };
-      case 'failed': {
-        const { step, failure, logs, logsCut } = phase.failure;
-        return { status: 'failed', step, ...codedError(failure), logs: [...logs], logsCut, services };
-      }
-      case 'done':
-        return { status: 'running', services };
-    }
+    return { status: 'active', setup: this.setup.snapshot(), services: [...this.services.values()].map(service => service.state) };
+  }
+
+  /** The output of a setup step or of a phase of a service the run has. */
+  output(source: PreviewOutputSource): OutputLog | undefined {
+    return source.kind === 'setup' ? this.setup.output(source.step) : this.services.get(source.service)?.logs.get(source.phase);
   }
 
   /**
@@ -129,7 +129,7 @@ export class PreviewRun {
 
   /** Starts again what failed in the preview of `service`: the setup and everything after it, or its failed services. */
   retry(service: string): void {
-    if (this.setup.phase.kind === 'failed') {
+    if (this.setup.failed) {
       this.setup.restart();
       for (const run of this.services.values()) {
         this.launch(run);
@@ -187,6 +187,14 @@ export class PreviewRun {
     await Promise.all([this.setup.stop(), ...[...this.services.values()].map(run => this.end(run))]);
   }
 
+  /** The phases a service goes through in this mode, in order. */
+  private phasesOf(definition: PreviewService): PreviewServicePhase[] {
+    if (this.options.mode === 'bundled') {
+      return ['build'];
+    }
+    return definition.prepareCommand === null ? ['start'] : ['prepare', 'start'];
+  }
+
   private servicesOf(service: string): readonly PreviewService[] {
     if (this.options.mode === 'bundled') {
       return this.options.preview.services.filter(definition => definition.name === service);
@@ -195,13 +203,20 @@ export class PreviewRun {
   }
 
   private register(definition: PreviewService): ServiceRun {
+    const identity: ServiceIdentity = { name: definition.name, web: definition.web, dependsOn: [...definition.dependsOn], phases: this.phasesOf(definition) };
+    const logs = new Map(identity.phases.map((phase) => {
+      const log = new OutputLog();
+      log.onEvent(event => this.deps.onOutput({ kind: 'service', service: definition.name, phase }, event));
+      return [phase, log] as const;
+    }));
     const run: ServiceRun = {
       definition,
-      state: { ...identityOf(definition), status: 'waiting' },
+      identity,
+      state: { ...identity, status: 'waiting' },
       generation: 0,
       ready: Promise.resolve(false),
       settle: () => undefined,
-      tail: new OutputTail(),
+      logs,
     };
     this.services.set(definition.name, run);
     return run;
@@ -215,8 +230,8 @@ export class PreviewRun {
   private launch(run: ServiceRun): void {
     const generation = ++run.generation;
     run.settle(false);
-    run.tail.clear();
-    this.setState(run, { ...identityOf(run.definition), status: 'waiting' });
+    run.logs.forEach(log => log.clear());
+    this.setState(run, { ...run.identity, status: 'waiting' });
     run.ready = new Promise((resolve) => {
       run.settle = resolve;
     });
@@ -249,10 +264,10 @@ export class PreviewRun {
 
   /** Runs the service's preparation to its end; `false` when it failed or the start it belongs to is over. */
   private async prepare(run: ServiceRun, generation: number, command: string): Promise<boolean> {
-    this.setState(run, { ...identityOf(run.definition), status: 'starting', phase: 'prepare' });
+    this.setState(run, { ...run.identity, status: 'starting', phase: 'prepare' });
     const servicePorts = this.dependencyPorts(run.definition);
     const code = await runToEnd(this.deps.processes, {
-      tail: run.tail,
+      log: run.logs.get('prepare')!,
       folder: this.options.folder,
       directory: directoryIn(this.options.folder, run.definition.directory),
       command: withPorts(command, null, servicePorts),
@@ -277,7 +292,7 @@ export class PreviewRun {
 
   private async startProcess(run: ServiceRun, generation: number): Promise<void> {
     const { definition } = run;
-    this.setState(run, { ...identityOf(definition), status: 'starting', phase: 'start' });
+    this.setState(run, { ...run.identity, status: 'starting', phase: 'start' });
     let port: number | null = null;
     try {
       if (usesOwnPort(definition.command)) {
@@ -306,11 +321,13 @@ export class PreviewRun {
     }
     run.process = process;
     run.port = port ?? undefined;
-    process.onOutput(text => run.tail.append(text));
+    const log = run.logs.get('start')!;
+    process.onOutput(text => log.append(text));
     process.onExit((code) => {
       if (this.isStale(run, generation) || run.process !== process) {
         return;
       }
+      log.end();
       run.process = undefined;
       const early = run.state.status !== 'running';
       this.fail(run, 'start', code === null
@@ -372,10 +389,11 @@ export class PreviewRun {
     const revision = run.state.status === 'running' ? run.state.revision : 0;
     const directory = directoryIn(this.options.folder, definition.directory);
     run.bundleDirectory = join(directory, definition.outputDir ?? DEFAULT_OUTPUT_DIR);
-    run.tail.clear();
-    this.setState(run, { ...identityOf(definition), status: 'starting', phase: 'build' });
+    const log = run.logs.get('build')!;
+    log.clear();
+    this.setState(run, { ...run.identity, status: 'starting', phase: 'build' });
     const code = await runToEnd(this.deps.processes, {
-      tail: run.tail,
+      log,
       folder: this.options.folder,
       directory,
       command: definition.buildCommand!,
@@ -404,14 +422,14 @@ export class PreviewRun {
       this.fail(run, 'build', messageOf('preview.buildWroteNoIndex', { directory: run.bundleDirectory }));
       return;
     }
-    this.setState(run, { ...identityOf(definition), status: 'running', revision: revision + 1 });
+    this.setState(run, { ...run.identity, status: 'running', revision: revision + 1 });
     run.settle(true);
     this.deps.onActivity();
   }
 
   private becomeRunning(run: ServiceRun, proxyPort: number | undefined): void {
     this.setState(run, {
-      ...identityOf(run.definition),
+      ...run.identity,
       status: 'running',
       ...(proxyPort !== undefined && { proxyPort }),
       revision: 0,
@@ -423,12 +441,10 @@ export class PreviewRun {
   private fail(run: ServiceRun, phase: PreviewServicePhase, failure: CodedText<MessageCode>): void {
     this.deps.onFailure(run.definition.name, failure);
     this.setState(run, {
-      ...identityOf(run.definition),
+      ...run.identity,
       status: 'failed',
       phase,
       ...codedError(failure),
-      logs: [...run.tail.lines],
-      logsCut: run.tail.isCut,
     });
     run.settle(false);
     const proxy = run.proxy;
@@ -516,11 +532,4 @@ export function withPorts(command: string, port: number | null, servicePorts: Re
   return own.replace(/\{port:([^}]*)\}/g, (token, name: string) => (name in servicePorts ? String(servicePorts[name]) : token));
 }
 
-/** The fields of a service's state that say which service it is. */
-function identityOf(definition: PreviewService): Pick<PreviewServiceState, 'name' | 'web' | 'dependsOn'> {
-  return { name: definition.name, web: definition.web, dependsOn: [...definition.dependsOn] };
-}
-
-function codedError(failure: CodedText<MessageCode>): { readonly error: string; readonly code: MessageCode; readonly params?: CodedText<MessageCode>['params'] } {
-  return { error: failure.text, code: failure.code, ...(failure.params && { params: failure.params }) };
-}
+type ServiceIdentity = Pick<PreviewServiceState, 'name' | 'web' | 'dependsOn' | 'phases'>;
