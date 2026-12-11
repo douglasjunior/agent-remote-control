@@ -118,7 +118,7 @@ describe('Agent tools over MCP (e2e)', () => {
   it('should list the tools of the CEO', () => {
     const tools: { name: string }[] = ceo.exchanges[2]?.body.result.tools;
 
-    expect(tools.map(tool => tool.name)).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'skill_list', 'skill_write', 'project_create', 'project_set_preview', 'preview_show', 'task_undo']);
+    expect(tools.map(tool => tool.name)).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'skill_list', 'skill_write', 'project_create', 'preview_show', 'task_undo']);
   });
 
   it('should carry out a tool call on the board of the conversation and refuse what the tag path refuses', async () => {
