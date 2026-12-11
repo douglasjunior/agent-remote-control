@@ -31,7 +31,9 @@ it when the server stops. A module that starts a process imports `ChildProcesses
 A child gets what a program started from the user's terminal gets, even when the server runs from the desktop app,
 which a Finder, Start menu or launcher start leaves without the terminal's variables and functions. That includes the
 variables the user's startup files export, tokens among them (`GITHUB_TOKEN`), as a CLI opened in a terminal
-inherits them: a decision, not a leak. The server's own variables (the settings catalog) never reach a child.
+inherits them: a decision, not a leak. The server's own variables (the settings catalog) never reach a child. The
+snapshot copies alias values and function bodies as written, a token in one included, into `DATA_DIR`, private to the
+user, until the next read replaces them.
 
 `IUserShellPort` (`UserShellService`):
 
@@ -42,8 +44,9 @@ inherits them: a decision, not a leak. The server's own variables (the settings 
   Windows included (the native Claude Code installer puts `claude.exe` there, and the Cursor and Antigravity scripts
   install there; neither a login shell nor the Windows `PATH` always lists it), each folder once, the earliest
   position kept so a CLI the user put earlier wins (case-insensitive and without the trailing slash on Windows).
-- `environment()`: the server's `process.env` over what the shell exports without `PATH`, `SHLVL`, `_`, `PWD` and
-  `OLDPWD`, the base of every child's environment. `commandShell()`: the shell and snapshot a command line runs with.
+- `environment()`: the server's `process.env` without what started it (`withoutLauncherVariables`) over what the
+  shell exports without `PATH`, `SHLVL`, `_`, `PWD` and `OLDPWD`, the base of every child's environment; a variable
+  the user exports by a launcher's name (`npm_config_prefix`, `FORCE_COLOR`) reaches the children. `commandShell()`: the shell and snapshot a command line runs with.
   `problem()`: why there is none. `onRead(listener)` hears every read.
 - A failed read keeps the folders, variables and command shell already there, and the problem too while an earlier
   command shell stays.
@@ -51,7 +54,8 @@ inherits them: a decision, not a leak. The server's own variables (the settings 
 `IUserShellSourcePort` reads them. `LoginShellSourceAdapter` runs `$SHELL` with the flags of its row in `SHELLS`
 (`-ilc`, which reads what a terminal does; `-c` for csh and tcsh, which accept `-l` only alone and read their rc
 anyway), stdin closed, as a registered group leader without the server's own variables (`withoutServerVariables`),
-ended through the registry past 10 s or when the server stops:
+ended through the registry past 10 s, past 4 MiB of output or when the server stops. It is the one child not started
+through `IChildSpawnerPort`, whose command lines and environments come from this read:
 
 - For zsh and bash, with `umask 077`, it writes the snapshot to `DATA_DIR/shell/snapshot.<shell>.tmp` with `>|`
   (over a file an earlier read left, whatever `noclobber` says). It holds the regular aliases (`alias -rL` in zsh:
@@ -60,8 +64,9 @@ ended through the registry past 10 s or when the server stops:
   load, and the ones the shell calls by itself are left out (`_*` completion, the zsh hooks `precmd`, `preexec`,
   `chpwd`, `periodic`, `zshaddhistory`, `zshexit`, the handlers of a missing command). zsh drops the `TRAP*`
   functions of the read's own shell first, since one runs while the snapshot is written.
-- Node.js (`process.execPath`) prints the environment as JSON between a start and an end marker, without the
-  `ARC_SHELL_*` variables the script and the file travel in. The read answers once the end marker arrives, without
+- Node.js (`process.execPath`) prints the environment as JSON between `<token>:start` and `<token>:end`, the token
+  new on each read and passed as a variable, so neither marker is in an environment a startup file could print; the
+  `ARC_SHELL_*` variables the script, the file and the token travel in are left out. The read answers once the end marker arrives, without
   waiting for the output to close (a program a startup file leaves in the background holds it); what a logout file
   prints after it is ignored.
 - A read that ends well makes the file `0600` and renames it into place, in `DATA_DIR/shell` (`0700`).
@@ -80,12 +85,12 @@ to load. These three files and `paths` are where the server reads `process.env` 
 environment of one child:
 
 1. `IUserShellPort.environment()` (above): the server's `process.env` over what the user's login shell exports
-   (`NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`), through `withoutServerVariables` (`utils/server-variables.util.ts`),
-   which removes every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
-   everything else the server reads for itself) and without `PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD` and the `npm_*`
-   variables that the shell and the package manager that started the server exported, nor `FORCE_COLOR`, which
-   `pnpm dev` sets for the server's own output (a child's output reaches the server through a pipe). A secret or a
-   setting added to the catalog is held back with no further step.
+   (`NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`), through `withoutCatalogVariables` (`utils/server-variables.util.ts`),
+   which removes every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and everything else the
+   server reads for itself), whichever source has it. The server's own part comes without `PWD`, `OLDPWD`, `INIT_CWD`,
+   `PROJECT_CWD` and the `npm_*` variables that the shell and the package manager that started the server exported,
+   nor `FORCE_COLOR`, which `pnpm dev` sets for the server's own output (a child's output reaches the server through
+   a pipe). A secret or a setting added to the catalog is held back with no further step.
 2. `settings`: the catalog settings the child needs, passed under the name of their variable, with the value the
    server started with (`IRuntimeSettingsPort.started`). An empty value and a secret are never passed.
 3. `cwd` becomes `PWD`.

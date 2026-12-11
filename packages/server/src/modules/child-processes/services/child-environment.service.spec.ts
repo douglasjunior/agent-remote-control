@@ -39,19 +39,6 @@ describe('ChildEnvironmentService', () => {
     expect(SETTING_KEYS.some(key => SETTINGS_CATALOG[key].kind === 'secret')).toBe(true);
   });
 
-  it('should withhold the variables of the shell and the package manager that started the server', () => {
-    rs.stubEnv('FORCE_COLOR', '1');
-    rs.stubEnv('PWD', '/home/user/host-app');
-    rs.stubEnv('OLDPWD', '/home/user');
-    rs.stubEnv('INIT_CWD', '/home/user/host-app');
-    rs.stubEnv('PROJECT_CWD', '/home/user/host-app');
-    rs.stubEnv('npm_package_name', 'host-app');
-
-    const env = service().build();
-
-    expect(Object.keys(env).filter(name => ['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD', 'FORCE_COLOR'].includes(name) || name.startsWith('npm_'))).toEqual([]);
-  });
-
   it('should point PWD at the directory of the child', () => {
     expect(service().build({ cwd: '/work' }).PWD).toBe('/work');
   });

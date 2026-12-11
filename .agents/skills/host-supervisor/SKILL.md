@@ -53,7 +53,7 @@ that module importing the orchestrator would be a cycle.
 
 ## Shutdown
 
-`main.ts` calls `bindLifecycle(() => app.close(), code => process.exit(code))`. The first `shutdown` closes the
+`main.ts` calls `bindLifecycle(() => app.close(), code => process.exit(code))` before the read of the user's shell, so a `shutdown` sent while it runs is heard. The first `shutdown` closes the
 application, so the Nest shutdown hooks stop previews and `ChildProcessRegistryService` ends every child process still
 running (agent CLIs, logins, dev servers, set-up and workspace commands) with the processes they started, then exits with 0, or with 1 when closing
 throws. Windows cannot deliver a signal a child process handles, so the app ends the server this way on every system.

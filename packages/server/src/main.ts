@@ -26,11 +26,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get<IAppLoggerPort>(IAppLoggerPort));
   app.enableShutdownHooks();
+  const supervisor = app.get(HostSupervisorService, { strict: false });
+  supervisor.bindLifecycle(() => app.close(), code => process.exit(code));
   // Commands run in the user's shell and with its variables, so the server takes requests only once it has read them.
   await app.get<IUserShellPort>(IUserShellPort, { strict: false }).refresh().catch(error => logger.error(`user_shell_refresh_failed: ${error instanceof Error ? error.message : String(error)}`));
   const environment = app.get(ServerEnvironmentService, { strict: false });
-  const supervisor = app.get(HostSupervisorService, { strict: false });
-  supervisor.bindLifecycle(() => app.close(), code => process.exit(code));
   await app.listen(environment.port(), environment.host());
   supervisor.reportListening();
   await app.get(WayInService, { strict: false }).announce();

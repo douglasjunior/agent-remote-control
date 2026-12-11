@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { type CommandShell, IUserShellSourcePort } from '../ports/user-shell-source.port.js';
 import type { IUserShellPort } from '../ports/user-shell.port.js';
+import { withoutLauncherVariables } from '../utils/server-variables.util.js';
 
 
 /** A missing agent CLI triggers a read at most this often. */
@@ -43,7 +44,7 @@ export class UserShellService implements IUserShellPort {
   }
 
   environment(): NodeJS.ProcessEnv {
-    return { ...this.shellVariables, ...process.env };
+    return { ...this.shellVariables, ...withoutLauncherVariables(process.env) };
   }
 
   commandShell(): CommandShell | null {

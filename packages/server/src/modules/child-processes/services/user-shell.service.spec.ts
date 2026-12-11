@@ -162,6 +162,22 @@ describe('UserShellService', () => {
     expect(reads).toBe(2);
   });
 
+  it('should withhold what started the server, and keep what the user\'s shell exports by the same names', async () => {
+    rs.stubEnv('FORCE_COLOR', '1');
+    rs.stubEnv('PWD', '/home/user/host-app');
+    rs.stubEnv('OLDPWD', '/home/user');
+    rs.stubEnv('INIT_CWD', '/home/user/host-app');
+    rs.stubEnv('PROJECT_CWD', '/home/user/host-app');
+    rs.stubEnv('npm_package_name', 'host-app');
+    const service = create(new StubUserShellSource([shellRead('/opt/bin', { variables: { PATH: '/opt/bin', npm_config_prefix: '/home/me/.npm-global' } })]));
+
+    await service.refresh();
+    const environment = service.environment();
+
+    expect(Object.keys(environment).filter(name => ['PWD', 'OLDPWD', 'INIT_CWD', 'PROJECT_CWD', 'FORCE_COLOR', 'npm_package_name'].includes(name))).toEqual([]);
+    expect(environment).toMatchObject({ npm_config_prefix: '/home/me/.npm-global' });
+  });
+
   it('should report the problem of a failed read when no earlier read gave a command shell', async () => {
     const problem = { shell: 'zsh', reason: 'failed' } as const;
     const service = create(new StubUserShellSource([{ variables: null, commandShell: null, problem }]));

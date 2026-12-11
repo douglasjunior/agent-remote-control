@@ -28,11 +28,13 @@ const mkdirMock = rs.mocked(mkdir);
 const chmodMock = rs.mocked(chmod);
 const renameMock = rs.mocked(rename);
 
-const START = '__ARC_SHELL_VARIABLES__';
-const END = '__ARC_SHELL_VARIABLES_END__';
+/** The token of the read in flight, which its markers hold. */
+const token = () => (spawnMock.mock.calls.at(-1) as unknown as [string, string[], { env: NodeJS.ProcessEnv }])[2].env.ARC_SHELL_TOKEN!;
+const start = () => `${token()}:start`;
+const end = () => `${token()}:end`;
 
-/** What the shell prints: text of its startup files, then the variables between the markers. */
-const printed = (variables: Record<string, unknown>) => `Welcome!\n${START}${JSON.stringify(variables)}${END}\n`;
+/** What the shell prints: text of its startup files, then the variables between the markers of the read. */
+const printed = (variables: Record<string, unknown>) => `Welcome!\n${start()}${JSON.stringify(variables)}${end()}\n`;
 
 type SpawnCall = [string, string[], { stdio: unknown; detached: boolean; env: NodeJS.ProcessEnv }];
 
@@ -96,7 +98,8 @@ describe('LoginShellSourceAdapter', () => {
     expect(args[1]).toContain('&& "$ARC_SHELL_NODE" -e "$ARC_SHELL_PRINT"');
     expect(options).toMatchObject({ stdio: ['ignore', 'pipe', 'ignore'], detached: true });
     expect(options.env).toMatchObject({ ARC_SHELL_SNAPSHOT: '/data/shell/snapshot.zsh.tmp', ARC_SHELL_NODE: process.execPath });
-    expect(options.env.ARC_SHELL_PRINT).toContain(END);
+    expect(options.env.ARC_SHELL_PRINT).toContain('ARC_SHELL_TOKEN');
+    expect(options.env.ARC_SHELL_TOKEN).toMatch(/^[0-9a-f-]{36}$/);
     expect(registry.registered).toEqual([{ child, registration: { leadsGroup: true } }]);
   });
 
@@ -152,20 +155,45 @@ describe('LoginShellSourceAdapter', () => {
   });
 
   it.each([
-    ['no variables', 'Welcome!\n'],
-    ['no end of the variables', `${START}{}`],
-    ['variables that are not JSON', `${START}{${END}`],
+    ['no variables', () => 'Welcome!\n'],
+    ['no end of the variables', () => `${start()}{}`],
+    ['variables that are not JSON', () => `${start()}{${end()}`],
   ])('should fail a read that printed %s', async (_case, output) => {
     rs.stubEnv('SHELL', '/bin/zsh');
 
     const result = await read((shell) => {
-      shell.stdout.emit('data', output);
+      shell.stdout.emit('data', output());
       shell.emit('close', 1);
     });
 
     expect(result).toEqual({ variables: null, commandShell: null, problem: { shell: 'zsh', reason: 'failed' } });
     expect(warn).toHaveBeenCalledWith('user_shell_read_failed: /bin/zsh printed no variables');
     expect(renameMock).not.toHaveBeenCalled();
+  });
+
+  it('should take the printed variables when a startup file prints the environment of the read first', async () => {
+    rs.stubEnv('SHELL', '/bin/zsh');
+
+    const result = await read((shell) => {
+      shell.stdout.emit('data', `ARC_SHELL_TOKEN=${token()}\nARC_SHELL_PRINT=...\n`);
+      shell.stdout.emit('data', printed({ PATH: '/usr/bin' }));
+    });
+
+    expect(result.variables).toEqual({ PATH: '/usr/bin' });
+  });
+
+  it('should end and fail a read whose startup files print more than any environment', async () => {
+    rs.stubEnv('SHELL', '/bin/zsh');
+
+    const result = await read((shell) => {
+      shell.stdout.emit('data', 'x'.repeat(4 * 1024 * 1024));
+      shell.stdout.emit('data', 'x');
+      shell.stdout.emit('data', printed({ PATH: '/usr/bin' }));
+    });
+
+    expect(result).toEqual({ variables: null, commandShell: null, problem: { shell: 'zsh', reason: 'failed' } });
+    expect(registry.terminated).toEqual([child as unknown as ChildProcess]);
+    expect(warn).toHaveBeenCalledWith('user_shell_read_failed: /bin/zsh printed more than 4194304 characters');
   });
 
   it('should fail a read whose shell cannot start', async () => {
@@ -185,7 +213,7 @@ describe('LoginShellSourceAdapter', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const result = adapter.read();
     await rs.waitFor(() => expect(spawnMock).toHaveBeenCalled());
-    child.stdout.emit('data', `Welcome!\n${START}{"PATH":"/partial"`);
+    child.stdout.emit('data', `Welcome!\n${start()}{"PATH":"/partial"`);
 
     await rs.advanceTimersByTimeAsync(10_000);
 

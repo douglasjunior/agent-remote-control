@@ -50,14 +50,14 @@ export function fixPreviewPrompt({ preview, project, taskId, step, name, error, 
     ? `The end of the log (the last ${shown.length} lines; earlier output was cut)`
     : logsCut ? 'The end of the log (earlier output was cut)' : 'The log';
   const where = taskId === undefined ? `the project "${project}"` : `the folder of task ${taskId} of the project "${project}"`;
-  const which = preview === null ? 'The preview' : `The preview "${preview}"`;
-  const lines = [`${which} of ${where} failed while ${STEP_NAMES[step](name)}.`];
+  const named = preview === null ? '' : ` "${preview}"`;
+  const lines = [`The preview${named} of ${where} failed while ${STEP_NAMES[step](name)}.`];
   lines.push('', `Error: ${error}`);
   if (shown.length > 0) {
     const text = shown.join('\n');
     const fence = fenceFor(text);
     lines.push('', `${heading}:`, fence, text, fence);
   }
-  lines.push('', `Find the cause, fix it and show ${preview === null ? 'the preview' : `the preview "${preview}"`} again.`);
+  lines.push('', `Find the cause, fix it and show the preview${named} again.`);
   return lines.join('\n');
 }

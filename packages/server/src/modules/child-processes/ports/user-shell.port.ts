@@ -24,7 +24,8 @@ export interface IUserShellPort {
   refreshStale(): void;
   /**
    * The environment of a program started from the user's terminal: the server's own variables, its merged `PATH`
-   * among them, over what the user's shell exports, without what the shell sets about itself.
+   * among them and without those of what started it (`withoutLauncherVariables`), over what the user's shell exports,
+   * without what the shell sets about itself.
    */
   environment(): NodeJS.ProcessEnv;
   /** The shell a command line runs in, with its functions and aliases; `null` for the platform's shell. */

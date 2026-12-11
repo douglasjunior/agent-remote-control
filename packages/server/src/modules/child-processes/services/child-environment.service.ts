@@ -4,7 +4,7 @@ import { SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.cons
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import type { ChildEnvironmentOptions, IChildEnvironmentPort } from '../ports/child-environment.port.js';
 import { IUserShellPort } from '../ports/user-shell.port.js';
-import { withoutServerVariables } from '../utils/server-variables.util.js';
+import { withoutCatalogVariables } from '../utils/server-variables.util.js';
 
 
 @Injectable()
@@ -15,7 +15,7 @@ export class ChildEnvironmentService implements IChildEnvironmentPort {
   ) {}
 
   build({ settings = [], defaults = {}, variables = {}, cwd }: ChildEnvironmentOptions = {}): NodeJS.ProcessEnv {
-    const env = withoutServerVariables(this.userShell.environment());
+    const env = withoutCatalogVariables(this.userShell.environment());
     for (const key of settings) {
       const { kind, env: name } = SETTINGS_CATALOG[key];
       const text = String(this.settings.started(key));
