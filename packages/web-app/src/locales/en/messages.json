@@ -169,7 +169,9 @@
     "buildTimedOut": "The build did not end within {{minutes}} minutes",
     "buildStopped": "The build stopped",
     "buildStoppedWithCode": "The build stopped with exit code {{code}}",
-    "buildWroteNoIndex": "The build wrote no index.html in {{directory}}"
+    "buildWroteNoIndex": "The build wrote no index.html in {{directory}}",
+    "unknownOutput": "This preview has no output named \"{{source}}\"",
+    "tooManyWatches": "At most {{max}} outputs can be read at once"
   },
   "project": {
     "nameInvalid": "Use letters or numbers in the project name",

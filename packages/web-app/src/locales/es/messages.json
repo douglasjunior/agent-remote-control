@@ -169,7 +169,9 @@
     "buildTimedOut": "El build no terminó en {{minutes}} minutos",
     "buildStopped": "El build se detuvo",
     "buildStoppedWithCode": "El build se detuvo con el código de salida {{code}}",
-    "buildWroteNoIndex": "El build no generó ningún index.html en {{directory}}"
+    "buildWroteNoIndex": "El build no generó ningún index.html en {{directory}}",
+    "unknownOutput": "Esta vista previa no tiene una salida llamada \"{{source}}\"",
+    "tooManyWatches": "Como máximo se pueden leer {{max}} salidas a la vez"
   },
   "project": {
     "nameInvalid": "Usa letras o números en el nombre del proyecto",

@@ -63,13 +63,13 @@ export function noteOf<Code extends MessageCode>(code: Code, ...args: MessageArg
 }
 
 /** A failure as the `reason` of a refusal. */
-export function reasonFrom({ error, ...coded }: Failure): { readonly reason: string } & CodedFields<MessageCode> {
-  return { reason: error, ...coded };
+export function reasonFrom({ error, code, params }: Failure): { readonly reason: string } & CodedFields<MessageCode> {
+  return { reason: error, ...(code !== undefined && { code }), ...(params !== undefined && { params }) };
 }
 
 /** An `error` event's text from a failure, keeping its code and parameters. */
-export function noteFrom({ error, ...coded }: Failure): { readonly message: string } & CodedFields<MessageCode> {
-  return { message: error, ...coded };
+export function noteFrom({ error, code, params }: Failure): { readonly message: string } & CodedFields<MessageCode> {
+  return { message: error, ...(code !== undefined && { code }), ...(params !== undefined && { params }) };
 }
 
 /** An error that carries the code and parameters of its message, so whoever shows it can translate it. */

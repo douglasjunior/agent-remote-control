@@ -99,16 +99,22 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   its setup and services start, so the old processes have let go of the ports; `duringRelease` waits for those ends
   too before the folder is released. `state(folder, project,
   mode, task?)` answers `PreviewState { folder, project, task?, mode, run }`, where `run` is a `PreviewRunState`:
-  `stopped` with `reason`, `starting` with the setup `step` that runs, `failed` with the setup `step`, `error`, the coded
-  fields, `logs` and `logsCut`, or `running`; the last three carry `services`, one `PreviewServiceState` per opened
-  service, each with its `name`, `web` and `dependsOn` (`waiting` for the setup or its dependencies, `starting` in `phase` `prepare`, `start` or `build`, `running` with
-  `revision` and, for a dev web service, its `proxyPort`, `failed` with `phase`, `error`, `logs` and `logsCut`).
+  `stopped` with `reason`, or `active` with `setup`, one `PreviewSetupStepState` per step (`waiting`, `running`, `done`
+  or `failed` with `error` and the coded fields), and `services`, one `PreviewServiceState` per opened service, each with
+  its `name`, `web`, `dependsOn` and `phases`, the phases it goes through in order (`prepare` and `start` in dev, `start`
+  alone without a `prepareCommand`, `build` in bundled): `waiting` for the setup or its dependencies, `starting` in a
+  `phase`, `running` with `revision` and, for a dev web service, its `proxyPort`, or `failed` in a `phase` with `error`
+  and the coded fields. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
+  output: it is read through `watchOutput` (below).
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
-  per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too); while they run the
-  run is `starting` with the step. `coordinateSetup` lets one setup of a folder run at a time (`SharedSetup`): a run that asks while another runs
-  it shares its outcome and hears the step that runs, and one whose shared setup was cut short (`stopped`) runs its own. A step that ends with a code, by a signal,
-  cannot start, or passes `STEP_TIMEOUT_MS` (10 minutes) fails the run at that step, and its services keep waiting
-  until a retry, which runs the setup again and every service after it.
+  per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too). Each run of the steps
+  is a `SetupProgress` (`setup-progress.ts`): the status, the failure and the `OutputLog` of each step, with listeners
+  for both. `coordinateSetup(folder, progress, setup)` lets one setup of a folder run at a time (`SharedSetupRun`): a run
+  that asks while another runs follows that run's progress and outcome, and one whose shared setup was cut short
+  (`stopped`) runs its own with a new progress; so does a rerun for changed manifests and a restart. Following a new
+  progress resets the readers of every step. A step that ends with a code, by a signal, cannot start, or passes
+  `STEP_TIMEOUT_MS` (10 minutes) fails at that step, the later ones stay `waiting`, and its services keep waiting until
+  a retry, which runs the setup again and every service after it.
 - Services: each starts once its dependencies are ready; a dependency that fails fails it with `preview.dependencyFailed`
   naming the dependency. In dev, a service with a `prepareCommand` is then `starting` in `phase` `prepare` while it runs
   through `runToEnd` in the service's directory, with `{port:<name>}` and `ARC_PORT_<NAME>` of its dependencies, on
@@ -126,9 +132,21 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 - Starting a service again (`launch`) sets it `waiting` with an empty log at once, before the earlier process has
   ended, so nobody reads the failure it had. Every start of a service bumps its generation, so the callbacks of an earlier start (an exit, a port, a proxy, a
   build) change nothing; `stop` ends the run, so nothing that ends after it changes it either.
-- Each setup step and service keeps its own `OutputTail`: the end of its output within `LOG_BYTES_KEPT` (64 KiB, ANSI
-  sequences removed), with `logsCut` when earlier output was dropped; a single line over the cap keeps its end by bytes,
-  on a character boundary.
+- Each setup step and each phase of a service keeps its own `OutputLog` (`output-log.ts`): the end of its output within
+  `LOG_BYTES_KEPT` (64 KiB, ANSI sequences, trailing blanks and empty lines removed), `cut` when earlier output was
+  dropped; a single line over the cap keeps its end by bytes, on a character boundary. A line is kept once its newline
+  arrives, the process ends (`end`, which `runToEnd` and a service's exit call) or it passes `PENDING_LINE_BYTES` (4 KiB),
+  so a line that arrives in pieces stays whole, and of a line a carriage return rewrote only what was written last.
+  `onEvent` hears `append` with the kept lines and `reset` on `clear`. Starting a service again clears every phase; a
+  build clears `build`.
+- Output readers: `PreviewRunsService.watchOutput(folder, mode, source, listener)` (`source` a `PreviewOutputSource`:
+  `{ kind: 'setup', step }` or `{ kind: 'service', service, phase }`) gives the listener a `reset` with what the source
+  holds (empty with no run or no such source), then each `append`, and a `reset` with what it holds whenever it starts
+  over: a new run of the folder and mode, a new setup progress, a service started again. `output(folder, mode, source)`
+  answers what it holds now; `ShowPreviewUseCase` answers a failure with the output of the step or phase that failed.
+  `WatchPreviewOutputUseCase` resolves the target and refuses (`preview.unknownOutput`) a source the recorded preview
+  does not have in that mode: a setup step it lacks, `prepare` of a service without a `prepareCommand`, `build` in dev or
+  of a service that shows no page, and `prepare` or `start` in bundled. Reading counts as nobody looking.
 - Dependency watching: a dev run with setup steps fingerprints the manifests and lockfiles (`DEPENDENCY_MANIFEST_FILES`)
   of the folder and of each step's directory (`IFolderWatchPort`) before and after its setup, runs the setup again when
   they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a setup that rewrites them every run goes on
@@ -169,7 +187,13 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`host` is the hostname the page used to reach the server, with brackets for IPv6). They answer the requester with
   `preview.state`, `preview.refused { requestId?, project, task?, mode?, service?, reason, code?, params? }`,
   `preview.targets { conversationId, taskIds }` or `preview.ticket { requestId, project, task?, service, port, ticket }`
-  (the answer echoes the command's `requestId`). `WebPreviewService` also broadcasts `preview.state { project, task?,
+  (the answer echoes the command's `requestId`). `preview.output.watch { watchId, project, task?, mode, source }` starts a
+  reading of output for the connection and `preview.output.unwatch { watchId }` ends it (`WebPreviewOutputService`, which
+  the handler also closes with the connection): at most `MAX_PREVIEW_OUTPUT_WATCHES` (4) per connection, a repeated
+  `watchId` replacing its reading, a refusal as `preview.output.refused { watchId, reason, code?, params? }`
+  (`preview.tooManyWatches`, `preview.unknownOutput`, the target's refusals). What a reading hears gathers for
+  `PREVIEW_OUTPUT_FLUSH_MS` (250 ms) and goes out as one `preview.output { watchId, reset, lines, cut }`; past
+  `PREVIEW_OUTPUT_EVENT_BYTES` (32 KiB) the event becomes a `reset` with the end of it and `cut`. `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, configured, previews, state }` to every connection on each change, so a second browser and the idle stop stay in
   sync; `previews` and `configured` come from the recorded preview (`previewChoices`). It subscribes to
   `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target, service }` when a preview is shown
@@ -223,20 +247,27 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 - `PreviewBody` renders every state but a running shown service, the same for both panels: checking ("Checking the
   preview…" until the first answer), not set up (`configured: false`: "This app isn't ready to preview yet" and "Ask to
   set up the preview", which hands `setUpPreviewPrompt(project)` to the composer of the conversation through
-  `onDraft`), starting (a spinner: `Running "<step>"…` during setup, "Starting the preview…" while stopped, `Waiting for
-  the services "<name>" needs…`, `Preparing "<name>"…`, `Starting "<name>"…` or `Building "<name>"…`, and `ServiceList` with the state of
-  each service when there are several), and failed: the failed setup step, or the failed services among the ones the
-  shown service needs (`neededBy`, through the `dependsOn` of each state), the shown one first, each a `FailureAlert` with what
-  failed (`The setup step "<name>" failed.`, `Preparing "<name>" failed.`, `"<name>" failed.` or `Building "<name>" failed.`), the error,
-  the whole log in a collapsible block with "Copy the log" and "Request a fix", which hands `fixPreviewPrompt` to the
-  composer (the preview shown, the project and task folder, the step or service, the error and the last 150 lines in a
-  fenced block, then the request to fix that preview and show it again; how to fix it is the agents' `project-preview`
-  skill, never the message),
-  under one "Try again". When the shown service runs while one it needs failed (a database that stopped after the
-  front started), the frame stays and those failures show above it, under "The app is running, but a service it needs
-  stopped.", with the same "Try again". A service the shown one does not need failing shows only in the list. A `refusal` shows above
-  them as "The preview can't be shown right now." with the reason, and "Try again" when no state has arrived yet. The
-  running state is the panel's own content.
+  `onDraft`), starting (a status line with a spinner: `Running "<step>"…` while a setup step is not done, "Starting the
+  preview…" while stopped, `Waiting for the services "<name>" needs…`, `Preparing "<name>"…`, `Starting "<name>"…` or
+  `Building "<name>"…`), and failed (an alert naming the first failure: `The setup step "<name>" failed.`, `Preparing
+  "<name>" failed.`, `"<name>" failed.` or `Building "<name>" failed.`, and "Try again"). Under the line, the
+  `PreviewTimeline` (`preview-timeline.tsx`): one row per setup step, then per phase of each service in run order
+  (`timelineOf` in `preview-timeline-model.ts`: the phases before the current one `done`, the later ones `waiting`), each a
+  collapsible with an icon and a written status (Waiting, In progress, Done, Running for a `start` that is up, Failed),
+  the name, the phase and "not needed by this app", dimmed, for a service the shown one does not need (`neededBy`).
+  Opening a row reads its output live (`usePreviewOutput`, while the panel is `active` and the connection open; a new
+  reading with a new id after a reconnection, an `unwatch` when the row closes, the panel hides or the source changes;
+  at most 4,096 lines kept) in `PreviewLog`: a `role="log"` block that follows new lines while scrolled to its end and
+  otherwise offers "Jump to the latest output", "No output yet.", the cut note, "Copy the log" and a refusal. A failed
+  row also shows its error and "Request a fix", which hands `fixPreviewPrompt` to the composer (the preview shown, the
+  project and task folder, the step or phase, the error and the last 150 lines of what the row read in a fenced block,
+  then the request to fix that preview and show it again; how to fix it is the agents' `project-preview` skill, never
+  the message). The first failure the shown service suffers (`failedEntries`: its own first, then the setup and its
+  dependencies) opens by itself; the rest open on demand. When the shown service runs while one it needs failed (a
+  database that stopped after the front started), the frame stays and the timeline of those failures shows above it,
+  under "The app is running, but a service it needs stopped.", with the same "Try again". A service the shown one does
+  not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."
+  with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and

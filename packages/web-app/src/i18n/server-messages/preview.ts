@@ -33,4 +33,6 @@ export const PREVIEW_TEXTS: Readonly<Record<keyof typeof PREVIEW_MESSAGES, (para
   'preview.buildStopped': params => i18n.t('preview.buildStopped', { ...params, ns: 'messages' }),
   'preview.buildStoppedWithCode': params => i18n.t('preview.buildStoppedWithCode', { ...params, ns: 'messages' }),
   'preview.buildWroteNoIndex': params => i18n.t('preview.buildWroteNoIndex', { ...params, ns: 'messages' }),
+  'preview.unknownOutput': params => i18n.t('preview.unknownOutput', { ...params, ns: 'messages' }),
+  'preview.tooManyWatches': params => i18n.t('preview.tooManyWatches', { ...params, ns: 'messages' }),
 };

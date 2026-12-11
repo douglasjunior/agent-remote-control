@@ -1,4 +1,4 @@
-import type { PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewOutputSource, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { startOrder } from '../../projects/utils/project-preview.util.js';
@@ -30,7 +30,7 @@ export type ShowPreviewOutcome =
 type Settlement =
   | { readonly kind: 'starting' }
   | { readonly kind: 'running' }
-  | { readonly kind: 'failed'; readonly error: string; readonly logs: readonly string[] }
+  | { readonly kind: 'failed'; readonly error: string; readonly source: PreviewOutputSource }
   | { readonly kind: 'stopped' };
 
 /**
@@ -82,7 +82,7 @@ export class ShowPreviewUseCase {
         this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
         return answer;
       case 'failed':
-        return { ok: false, error: settled.error, logs: settled.logs };
+        return { ok: false, error: settled.error, logs: this.runs.output(target.folder, 'dev', settled.source).lines };
       case 'stopped':
         return { ok: false, error: 'The preview stopped before it was ready.' };
     }
@@ -126,19 +126,20 @@ export class ShowPreviewUseCase {
 
 /**
  * Where the preview of `service` is: failed at a setup step or at the first of the `needed` services that failed (a
- * dependency's failure says the most), running once `service` runs, else starting.
+ * dependency's failure says the most), with the output that failed, running once `service` runs, else starting.
  */
 function settlementOf({ run }: PreviewState, service: string, needed: readonly string[]): Settlement {
   if (run.status === 'stopped') {
     return { kind: 'stopped' };
   }
-  if (run.status === 'failed') {
-    return { kind: 'failed', error: `Setup step "${run.step}": ${run.error}`, logs: run.logs };
+  const step = run.setup.find(candidate => candidate.status === 'failed');
+  if (step?.status === 'failed') {
+    return { kind: 'failed', error: `Setup step "${step.name}": ${step.error}`, source: { kind: 'setup', step: step.name } };
   }
   for (const name of needed) {
     const state = run.services.find(candidate => candidate.name === name);
     if (state?.status === 'failed') {
-      return { kind: 'failed', error: `Service "${name}": ${state.error}`, logs: state.logs };
+      return { kind: 'failed', error: `Service "${name}": ${state.error}`, source: { kind: 'service', service: name, phase: state.phase } };
     }
   }
   return run.services.find(candidate => candidate.name === service)?.status === 'running' ? { kind: 'running' } : { kind: 'starting' };

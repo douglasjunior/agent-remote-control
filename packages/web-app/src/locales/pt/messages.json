@@ -169,7 +169,9 @@
     "buildTimedOut": "O build não terminou em {{minutes}} minutos",
     "buildStopped": "O build parou",
     "buildStoppedWithCode": "O build parou com o código de saída {{code}}",
-    "buildWroteNoIndex": "O build não gerou nenhum index.html em {{directory}}"
+    "buildWroteNoIndex": "O build não gerou nenhum index.html em {{directory}}",
+    "unknownOutput": "Esta prévia não tem uma saída chamada \"{{source}}\"",
+    "tooManyWatches": "No máximo {{max}} saídas podem ser lidas ao mesmo tempo"
   },
   "project": {
     "nameInvalid": "Use letras ou números no nome do projeto",

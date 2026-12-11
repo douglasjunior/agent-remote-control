@@ -31,8 +31,8 @@ function state({ task, mode = 'bundled', configured = true, run = { status: 'sto
   return { type: 'preview.state', project: 'shop', ...(task !== undefined && { task }), mode, configured, previews: configured ? ['web'] : [], state: run };
 }
 
-const web = (service: PreviewServiceState): PreviewRunState => ({ status: 'running', services: [service] });
-const builtRevision = (revision: number): PreviewRunState => web({ name: 'web', web: true, dependsOn: [], status: 'running', revision });
+const web = (service: PreviewServiceState): PreviewRunState => ({ status: 'active', setup: [], services: [service] });
+const builtRevision = (revision: number): PreviewRunState => web({ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'running', revision });
 
 const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 const fromHost = (channel: FakePreviewChannel, type: PreviewFrameType, requestId = 0, payload?: Uint8Array | object) =>
@@ -114,7 +114,7 @@ describe('TunnelPreview', () => {
       const { app, panel } = await openRemote();
       await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' }));
 
-      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'build' }) })));
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], phases: ['build'], status: 'starting', phase: 'build' }) })));
 
       expect(within(panel).getByRole('status')).toHaveTextContent('Building "web"…');
       expect(within(panel).queryByRole('button', { name: /start preview|Stop preview/i })).not.toBeInTheDocument();
@@ -133,21 +133,26 @@ describe('TunnelPreview', () => {
     it('should show the build that failed and the refusal of the server', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'failed', phase: 'build', error: 'The build stopped with exit code 2', logs: ['error TS2322'], logsCut: false }) })));
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], phases: ['build'], status: 'failed', phase: 'build', error: 'The build stopped with exit code 2' }) })));
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', reason: 'no build command' }));
 
-      expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('The build stopped with exit code 2');
-      expect(within(panel).getByLabelText('Log of web')).toHaveTextContent('error TS2322');
+      const watch = app.connection.sent.findLast(command => command.type === 'preview.output.watch');
+      expect(watch).toEqual({ type: 'preview.output.watch', watchId: expect.any(String), project: 'shop', mode: 'bundled', source: { kind: 'service', service: 'web', phase: 'build' } });
+      act(() => app.connection.emitEvent({ type: 'preview.output', watchId: watch?.type === 'preview.output.watch' ? watch.watchId : '', reset: true, lines: ['error TS2322'], cut: false }));
+
+      expect(within(panel).getAllByRole('alert')[1]).toHaveTextContent('Building "web" failed.');
+      expect(within(panel).getByText('The build stopped with exit code 2')).toBeInTheDocument();
+      expect(within(panel).getByRole('log', { name: 'Log of web' })).toHaveTextContent('error TS2322');
       expect(within(panel).getAllByRole('alert')[0]).toHaveTextContent('no build command');
     });
 
     it('should say which setup step runs, then that the preview builds', async () => {
       const { app, panel } = await openRemote();
 
-      act(() => app.connection.emitEvent(state({ run: { status: 'starting', step: 'install', services: [{ name: 'web', web: true, dependsOn: [], status: 'waiting' }] } })));
+      act(() => app.connection.emitEvent(state({ run: { status: 'active', setup: [{ name: 'install', status: 'running' }], services: [{ name: 'web', web: true, dependsOn: [], phases: ['build'], status: 'waiting' }] } })));
       expect(within(panel).getByRole('status')).toHaveTextContent('Running "install"…');
 
-      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'build' }) })));
+      act(() => app.connection.emitEvent(state({ run: web({ name: 'web', web: true, dependsOn: [], phases: ['build'], status: 'starting', phase: 'build' }) })));
       expect(within(panel).getByRole('status')).toHaveTextContent('Building "web"…');
     });
 
@@ -180,7 +185,7 @@ describe('TunnelPreview', () => {
       await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
       await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'dev' }));
       act(() => app.connection.emitEvent(state({ mode: 'dev' })));
-      act(() => app.connection.emitEvent(state({ mode: 'dev', run: web({ name: 'web', web: true, dependsOn: [], status: 'starting', phase: 'start' }) })));
+      act(() => app.connection.emitEvent(state({ mode: 'dev', run: web({ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'starting', phase: 'start' }) })));
 
       expect(within(panel).getByRole('status')).toHaveTextContent('Starting "web"…');
     });

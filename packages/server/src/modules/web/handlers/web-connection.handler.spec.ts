@@ -36,6 +36,7 @@ import { WebAgentQuotaService } from '../services/web-agent-quota.service.js';
 import { WebArtifactsService } from '../services/web-artifacts.service.js';
 import { WebConversationUploadsService } from '../services/web-conversation-uploads.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebShellStatusService } from '../services/web-shell-status.service.js';
@@ -153,6 +154,7 @@ describe('WebConnectionHandler', () => {
       new RetryConversationTurnUseCase(turnRetry, events),
       new ListPromptHistoryUseCase(promptHistory),
       new WebFileSearchSessionsService(fileSearch),
+      new WebPreviewOutputService(previewKit.watchOutput),
       new WebUploadSessionsService(uploads, settings.uploadLimits),
       settings.uploadLimits,
       new WebAgentQuotaService(agentTurn),
@@ -513,6 +515,15 @@ describe('WebConnectionHandler', () => {
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
       ]);
+    });
+
+    it('should route the readings of preview output', async () => {
+      connection.receive({ type: 'preview.output.watch', watchId: 'w1', project: 'shop', mode: 'dev', source: { kind: 'setup', step: 'install' } });
+      await settle();
+      connection.receive({ type: 'preview.output.unwatch', watchId: 'w1' });
+      await settle();
+
+      expect(sent()).toEqual([{ type: 'preview.output.refused', watchId: 'w1', reason: 'This preview has no output named "setup:install"', code: 'preview.unknownOutput', params: { source: 'setup:install' } }]);
     });
 
     it('should list the skills and read one, or tell that no skill has the name', async () => {

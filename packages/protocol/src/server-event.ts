@@ -12,7 +12,7 @@ import { conversationStateSchema, conversationSummarySchema } from './conversati
 import { lanAccessSchema } from './lan-access.js';
 import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewWatchIdSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
@@ -152,6 +152,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     reason: z.string(),
     ...codedFieldsShape,
   }),
+  /**
+   * Output of the reading `watchId`: with `reset`, `lines` is the whole output kept (empty when it starts over, as a new
+   * run does) and `cut` says its beginning was dropped; without, `lines` follow the ones sent before.
+   */
+  z.object({ type: z.literal('preview.output'), watchId: previewWatchIdSchema, reset: z.boolean(), lines: z.array(z.string()), cut: z.boolean() }),
+  /** Refuses a `preview.output.watch`: an unknown project, task or source, or too many readings at once. */
+  z.object({ type: z.literal('preview.output.refused'), watchId: previewWatchIdSchema, reason: z.string(), ...codedFieldsShape }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target and, when given, one of its previews. */

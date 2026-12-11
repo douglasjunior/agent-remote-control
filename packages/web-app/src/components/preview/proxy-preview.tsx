@@ -95,7 +95,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
       </div>
       {choice === null && <Notice>{t('notices.noApp')}</Notice>}
       {choice !== null && (
-        <PreviewBody view={view} service={service} refusal={refusal} project={choice.target.project} task={choice.target.task} onRetry={retry} onDraft={onDraft}>
+        <PreviewBody view={view} service={service} refusal={refusal} project={choice.target.project} task={choice.target.task} mode="dev" active={active} onRetry={retry} onDraft={onDraft}>
           {ticket !== null
             ? (
               <iframe

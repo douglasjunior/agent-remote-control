@@ -18,6 +18,7 @@ import { WebConnectionRegistryService } from '../services/web-connection-registr
 import { WebConversationEventsService } from '../services/web-conversation-events.service.js';
 import { WebDraftOwnersService } from '../services/web-draft-owners.service.js';
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
+import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebPushService } from '../services/web-push.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
@@ -106,6 +107,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly retryTurn: RetryConversationTurnUseCase,
     private readonly promptHistory: ListPromptHistoryUseCase,
     private readonly fileSearch: WebFileSearchSessionsService,
+    private readonly previewOutput: WebPreviewOutputService,
     private readonly uploads: WebUploadSessionsService,
     private readonly uploadLimits: WebUploadLimitsService,
     private readonly quota: WebAgentQuotaService,
@@ -154,6 +156,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     connection.onClose(() => {
       clearTimeout(timer);
       this.fileSearch.close(connection.id);
+      this.previewOutput.close(connection.id);
       void this.uploads.releaseConnection(connection.id);
       this.draftOwners.release(connection.id);
     });
@@ -236,6 +239,11 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'preview.targets':
       case 'preview.ticket':
         return this.previews.handle(connection, command);
+      case 'preview.output.watch':
+        return this.previewOutput.watch(connection, command);
+      case 'preview.output.unwatch':
+        this.previewOutput.unwatch(connection.id, command.watchId);
+        return;
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;

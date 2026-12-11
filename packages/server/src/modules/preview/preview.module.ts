@@ -31,6 +31,7 @@ import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case
 import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from './use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
+import { WatchPreviewOutputUseCase } from './use-cases/watch-preview-output.use-case.js';
 
 
 @Module({
@@ -53,6 +54,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
+    WatchPreviewOutputUseCase,
   ],
   exports: [
     IPreviewFocusNotifierPort,
@@ -65,6 +67,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
+    WatchPreviewOutputUseCase,
   ],
 })
 export class PreviewModule {}

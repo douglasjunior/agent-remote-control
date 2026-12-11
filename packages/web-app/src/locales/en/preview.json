@@ -19,26 +19,37 @@
     "label": "Preview app",
     "placeholder": "Select app"
   },
-  "services": {
-    "label": "Services",
-    "waiting": "waiting",
-    "preparing": "preparing",
-    "starting": "starting",
-    "building": "building",
-    "running": "running",
-    "failed": "failed"
+  "timeline": {
+    "label": "Progress of the preview",
+    "status": {
+      "waiting": "Waiting",
+      "running": "In progress",
+      "done": "Done",
+      "up": "Running",
+      "failed": "Failed"
+    },
+    "phase": {
+      "setup": "setup",
+      "prepare": "prepare",
+      "start": "start",
+      "build": "build"
+    },
+    "notNeeded": "not needed by this app"
+  },
+  "log": {
+    "label": "Log of {{name}}",
+    "empty": "No output yet.",
+    "cut": "The beginning of the log was cut.",
+    "jumpToLatest": "Jump to the latest output",
+    "copy": "Copy the log",
+    "copyFailed": "Could not copy. Select the log and copy it by hand."
   },
   "failure": {
     "setupFailed": "The setup step \"{{name}}\" failed.",
     "prepareFailed": "Preparing \"{{name}}\" failed.",
     "serviceFailed": "\"{{name}}\" failed.",
     "buildFailed": "Building \"{{name}}\" failed.",
-    "showLog": "Show the log",
-    "logCut": "The beginning of the log was cut.",
-    "requestFix": "Request a fix",
-    "copyLog": "Copy the log",
-    "copyFailed": "Could not copy. Select the log and copy it by hand.",
-    "logOf": "Log of {{name}}"
+    "requestFix": "Request a fix"
   },
   "refusal": {
     "title": "The preview can't be shown right now."

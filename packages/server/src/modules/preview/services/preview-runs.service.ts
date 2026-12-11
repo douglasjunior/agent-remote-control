@@ -1,10 +1,11 @@
-import type { PreviewMode, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { outputSourceKey, type PreviewMode, type PreviewOutputSource, type PreviewStopReason, type PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import type { PreviewOutputChange } from '../models/preview-output.model.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
@@ -14,7 +15,8 @@ import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
 import { errorText } from '../utils/preview-run.util.js';
 
 import { PreviewRun } from './preview-run.js';
-import type { SetupOutcome } from './preview-setup.js';
+import type { SetupOutcome, SharedSetupRun } from './preview-setup.js';
+import type { SetupProgress } from './setup-progress.js';
 
 
 const PROXY_SESSION_FALLBACK_TTL_MS = 86_400_000;
@@ -34,24 +36,8 @@ export type PreviewStartRequest = {
   readonly onPortAllocated?: (service: string, port: number) => void;
 };
 
-/** The setup of a folder while it runs: its outcome, and the step that runs for the previews that share it. */
-class SharedSetup {
-  step?: string;
-  readonly listeners = new Set<(step: string) => void>();
-  readonly outcome: Promise<SetupOutcome>;
-
-  constructor(onStep: (step: string) => void, setup: (report: (step: string) => void) => Promise<SetupOutcome>) {
-    this.listeners.add(onStep);
-    this.outcome = setup(step => this.report(step));
-  }
-
-  private report(step: string): void {
-    this.step = step;
-    this.listeners.forEach(listener => listener(step));
-  }
-}
-
 const MODES: readonly PreviewMode[] = ['dev', 'bundled'];
+
 
 type Entry = {
   readonly folder: string;
@@ -72,11 +58,13 @@ type Entry = {
 export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort {
   private readonly logger = new Logger(PreviewRunsService.name);
   private readonly entries = new Map<string, Entry>();
-  private readonly activeSetups = new Map<string, SharedSetup>();
+  private readonly activeSetups = new Map<string, SharedSetupRun>();
   private readonly releasingFolders = new Map<string, number>();
   /** The end of each run that stopped and is still ending, by folder and mode, which the next run there waits for. */
   private readonly endings = new Map<string, Promise<void>>();
   private readonly listeners = new Set<(state: PreviewState) => void>();
+  /** The readers of output, by folder, mode and source. */
+  private readonly outputReaders = new Map<string, Set<(change: PreviewOutputChange) => void>>();
   private closing = false;
 
   constructor(
@@ -143,6 +131,30 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   onChange(listener: (state: PreviewState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * `listener` hears the output of a source of the folder's preview in `mode`: at once what it holds, then the lines it
+   * adds, and a `reset` with what it holds whenever it starts over (a new run of the preview, a step or a service that
+   * runs again). A source the run does not have, or no run, reads as empty. The returned function stops it.
+   */
+  watchOutput(folder: string, mode: PreviewMode, source: PreviewOutputSource, listener: (change: PreviewOutputChange) => void): () => void {
+    const readerKey = outputKey(folder, mode, source);
+    const readers = this.outputReaders.get(readerKey) ?? new Set();
+    readers.add(listener);
+    this.outputReaders.set(readerKey, readers);
+    listener(this.outputReset(folder, mode, source));
+    return () => {
+      readers.delete(listener);
+      if (readers.size === 0 && this.outputReaders.get(readerKey) === readers) {
+        this.outputReaders.delete(readerKey);
+      }
+    };
+  }
+
+  /** What a source of the folder's preview in `mode` holds now: empty for a source the run does not have, or no run. */
+  output(folder: string, mode: PreviewMode, source: PreviewOutputSource): Extract<PreviewOutputChange, { kind: 'reset' }> {
+    return this.outputReset(folder, mode, source);
   }
 
   state(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): PreviewState {
@@ -253,12 +265,17 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         folderWatch: this.folderWatch,
         proxyHost: this.settings.started('HOST'),
         proxySessionTtlMs: () => this.proxySessionTtlMs(),
-        coordinateSetup: (setupFolder, onStep, setup) => this.coordinateSetup(setupFolder, onStep, setup),
+        coordinateSetup: (setupFolder, progress, setup) => this.coordinateSetup(setupFolder, progress, setup),
         // A preview that stopped is reported once, by `stop`; what its processes do while they end is not news.
         onChange: () => {
           const current = this.entries.get(key(folder, mode));
           if (current?.run === run) {
             this.notify(stateOf(current));
+          }
+        },
+        onOutput: (source, event) => {
+          if (this.entries.get(key(folder, mode))?.run === run) {
+            this.publishOutput(folder, mode, source, event.kind === 'append' ? event : this.outputReset(folder, mode, source));
           }
         },
         onActivity: () => this.touch(folder, mode),
@@ -267,36 +284,39 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     );
     const entry: Entry = { folder, project, ...(task !== undefined && { task }), mode, run };
     this.entries.set(key(folder, mode), entry);
+    const prefix = `${key(folder, mode)}|`;
+    for (const [readerKey, readers] of this.outputReaders) {
+      if (readerKey.startsWith(prefix)) {
+        readers.forEach(reader => reader({ kind: 'reset', lines: [], cut: false }));
+      }
+    }
     return entry;
   }
 
-  /**
-   * The setup of a folder runs once at a time: a preview that asks while it runs shares its outcome and hears its steps.
-   */
-  private async coordinateSetup(
-    folder: string,
-    onStep: (step: string) => void,
-    setup: (report: (step: string) => void) => Promise<SetupOutcome>,
-  ): Promise<SetupOutcome> {
+  /** The setup of a folder runs once at a time: a preview that asks while it runs shares its progress and outcome. */
+  private coordinateSetup(folder: string, progress: SetupProgress, setup: (progress: SetupProgress) => Promise<SetupOutcome>): SharedSetupRun {
     const running = this.activeSetups.get(folder);
     if (running !== undefined) {
-      running.listeners.add(onStep);
-      if (running.step !== undefined) {
-        onStep(running.step);
-      }
-      try {
-        return await running.outcome;
-      } finally {
-        running.listeners.delete(onStep);
-      }
+      return running;
     }
-    const shared = new SharedSetup(onStep, setup);
+    const shared: SharedSetupRun = { progress, outcome: setup(progress) };
     this.activeSetups.set(folder, shared);
-    try {
-      return await shared.outcome;
-    } finally {
-      this.activeSetups.delete(folder);
-    }
+    const forget = () => {
+      if (this.activeSetups.get(folder) === shared) {
+        this.activeSetups.delete(folder);
+      }
+    };
+    void shared.outcome.then(forget, forget);
+    return shared;
+  }
+
+  private outputReset(folder: string, mode: PreviewMode, source: PreviewOutputSource): Extract<PreviewOutputChange, { kind: 'reset' }> {
+    const snapshot = this.entries.get(key(folder, mode))?.run.output(source)?.snapshot();
+    return { kind: 'reset', lines: snapshot?.lines ?? [], cut: snapshot?.cut ?? false };
+  }
+
+  private publishOutput(folder: string, mode: PreviewMode, source: PreviewOutputSource, change: PreviewOutputChange): void {
+    this.outputReaders.get(outputKey(folder, mode, source))?.forEach(reader => reader(change));
   }
 
   /** A browser session of a proxy lives as long as the preview may stay idle; a disabled idle stop falls back to a day. */
@@ -330,6 +350,10 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
 
 function key(folder: string, mode: PreviewMode): string {
   return `${mode}:${folder}`;
+}
+
+function outputKey(folder: string, mode: PreviewMode, source: PreviewOutputSource): string {
+  return `${key(folder, mode)}|${outputSourceKey(source)}`;
 }
 
 function stateOf(entry: Entry): PreviewState {

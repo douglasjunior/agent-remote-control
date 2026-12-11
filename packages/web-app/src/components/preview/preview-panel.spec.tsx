@@ -1,5 +1,5 @@
 import type { ClientCommand } from '@agent-remote-control/protocol/client-command';
-import type { PreviewRunState, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { outputSourceKey, type PreviewRunState, type PreviewServiceState, type PreviewTask } from '@agent-remote-control/protocol/preview';
 import type { ServerEvent } from '@agent-remote-control/protocol/server-event';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -34,13 +34,25 @@ const stopped = (reason: Extract<PreviewRunState, { status: 'stopped' }>['reason
 
 /** A running preview whose services are as given; `web` runs behind the proxy on `port` by default. */
 function services(...states: PreviewServiceState[]): PreviewRunState {
-  return { status: 'running', services: states };
+  return { status: 'active', setup: [], services: states };
 }
 
-const running = (port = PROXY_PORT, name = 'web'): PreviewServiceState => ({ name, web: true, dependsOn: [], status: 'running', proxyPort: port, revision: 0 });
+const running = (port = PROXY_PORT, name = 'web'): PreviewServiceState => ({ name, web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: port, revision: 0 });
 
 function failed(fields: Partial<Extract<PreviewServiceState, { status: 'failed' }>> = {}): PreviewServiceState {
-  return { name: 'web', web: true, dependsOn: [], status: 'failed', phase: 'start', error: 'It stopped', logs: ['boom'], logsCut: false, ...fields };
+  return { name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'failed', phase: 'start', error: 'It stopped', ...fields };
+}
+
+/** A preview whose setup step `install` failed. */
+const setupFailed = (error = 'It stopped'): PreviewRunState => ({ status: 'active', setup: [{ name: 'install', status: 'failed', error }], services: [] });
+
+/** Answers the panel's latest reading of `source` (`setup:<step>` or `service:<name>:<phase>`) with `lines`. */
+function emitOutput(app: AppHarness, source: string, lines: string[], cut = false): void {
+  const watch = sentOf(app, 'preview.output.watch').findLast(command => command.type === 'preview.output.watch' && outputSourceKey(command.source) === source);
+  if (watch?.type !== 'preview.output.watch') {
+    throw new Error(`The panel reads no output of ${source}`);
+  }
+  act(() => app.connection.emitEvent({ type: 'preview.output', watchId: watch.watchId, reset: true, lines, cut }));
 }
 
 async function openPanel(projects: string[] = ['shop', 'blog'], withBoard = projects.length > 0, host?: AppHost) {
@@ -81,7 +93,7 @@ describe('PreviewPanel', () => {
     const { app, panel } = await openPanel();
     expect(sentOf(app, 'preview.open')).toEqual([{ type: 'preview.open', project: 'shop', mode: 'dev' }]);
 
-    act(() => app.connection.emitEvent(state({ run: services({ name: 'web', web: true, dependsOn: ['api'], status: 'starting', phase: 'start' }) })));
+    act(() => app.connection.emitEvent(state({ run: services({ name: 'web', web: true, dependsOn: ['api'], phases: ['start'], status: 'starting', phase: 'start' }) })));
 
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting "web"…');
     expect(within(panel).queryByRole('button', { name: /Start preview|Stop preview/ })).not.toBeInTheDocument();
@@ -150,21 +162,21 @@ describe('PreviewPanel', () => {
   it('should show the setup step that runs, a service that waits for the ones it needs and the state of each, without the failure of a preview it does not need', async () => {
     const { app, panel } = await openPanel();
 
-    act(() => app.connection.emitEvent(state({ run: { status: 'starting', step: 'install', services: [{ name: 'web', web: true, dependsOn: ['api'], status: 'waiting' }] } })));
+    act(() => app.connection.emitEvent(state({ run: { status: 'active', setup: [{ name: 'install', status: 'running' }], services: [{ name: 'web', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' }] } })));
     expect(within(panel).getAllByRole('status')[0]).toHaveTextContent('Running "install"…');
 
     act(() => app.connection.emitEvent(state({
       run: services(
-        { name: 'db', web: false, dependsOn: [], status: 'running', revision: 0 },
-        { name: 'api', web: false, dependsOn: ['db'], status: 'starting', phase: 'start' },
-        { name: 'web', web: true, dependsOn: ['api'], status: 'waiting' },
+        { name: 'db', web: false, dependsOn: [], phases: ['start'], status: 'running', revision: 0 },
+        { name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'starting', phase: 'start' },
+        { name: 'web', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' },
         failed({ name: 'admin' }),
       ),
     })));
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(panel).getAllByRole('status')[0]).toHaveTextContent('Waiting for the services "web" needs…');
-    const list = within(panel).getByRole('list', { name: 'Services' });
-    expect(within(list).getAllByRole('listitem').map(item => [...item.children].map(part => part.textContent))).toEqual([['db', 'running'], ['api', 'starting'], ['web', 'waiting'], ['admin', 'failed']]);
+    const list = within(panel).getByRole('list', { name: 'Progress of the preview' });
+    expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(['dbstartRunning', 'apistartIn progress', 'webstartWaiting', 'adminstartnot needed by this appFailed']);
 
     act(() => app.connection.emitEvent(state({ run: stopped('idle') })));
     expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
@@ -324,18 +336,18 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('alert')).toHaveTextContent('The preview did not answer. Try again.');
   });
 
-  it('should explain a failure in plain words, keep the whole log to read and copy, and let the user try again', async () => {
+  it('should explain a failure in plain words, open its log to read and copy, and let the user try again', async () => {
     const { user, app, panel } = await openPanel();
     const writeText = rs.fn(async () => undefined);
     stubClipboard({ secure: true, writeText });
 
-    act(() => app.connection.emitEvent(state({ run: services(failed({ error: 'The service stopped with exit code 1', logs: ['first line', 'error: port in use'], logsCut: true })) })));
+    act(() => app.connection.emitEvent(state({ run: services(failed({ error: 'The service stopped with exit code 1' })) })));
+    emitOutput(app, 'service:web:start', ['first line', 'error: port in use'], true);
 
-    const alert = within(panel).getByRole('alert');
-    expect(alert).toHaveTextContent('"web" failed.');
-    expect(alert).toHaveTextContent('The service stopped with exit code 1');
-    expect(alert).toHaveTextContent('The beginning of the log was cut.');
-    expect(within(panel).getByLabelText('Log of web')).toHaveTextContent('first line error: port in use');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('"web" failed.');
+    expect(within(panel).getByText('The service stopped with exit code 1')).toBeInTheDocument();
+    expect(within(panel).getByText('The beginning of the log was cut.')).toBeInTheDocument();
+    expect(within(panel).getByRole('log', { name: 'Log of web' })).toHaveTextContent('first line error: port in use');
     await user.click(within(panel).getByRole('button', { name: 'Copy the log' }));
     expect(writeText).toHaveBeenCalledWith('first line\nerror: port in use');
     expect(within(panel).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
@@ -343,10 +355,23 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
 
+  it('should stop reading an output once the panel is hidden, and read it again when shown', async () => {
+    const { user, app } = await openPanel();
+    act(() => app.connection.emitEvent(state({ run: services(failed()) })));
+    const [first] = sentOf(app, 'preview.output.watch');
+
+    await user.click(screen.getByRole('button', { name: 'Hide preview' }));
+    await user.click(screen.getByRole('button', { name: 'Show preview' }));
+
+    expect(sentOf(app, 'preview.output.unwatch')).toEqual([{ type: 'preview.output.unwatch', watchId: first.type === 'preview.output.watch' ? first.watchId : '' }]);
+    expect(sentOf(app, 'preview.output.watch')).toHaveLength(2);
+  });
+
   it('should say when the log could not be copied', async () => {
     const { user, app, panel } = await openPanel();
     stubClipboard({ secure: false });
     act(() => app.connection.emitEvent(state({ run: services(failed()) })));
+    emitOutput(app, 'service:web:start', ['boom']);
 
     await user.click(within(panel).getByRole('button', { name: 'Copy the log' }));
 
@@ -355,34 +380,38 @@ describe('PreviewPanel', () => {
   });
 
   it.each([
-    ['setup step', { status: 'failed', step: 'install', error: 'It stopped', logs: ['boom'], logsCut: false, services: [] } as PreviewRunState, 'The setup step "install" failed.', 'Log of install'],
-    ['build', services(failed({ phase: 'build' })), 'Building "web" failed.', 'Log of web'],
-  ] as const)('should name the %s that failed', async (_name, run, text, log) => {
+    ['setup step', setupFailed(), 'The setup step "install" failed.', 'setup:install', 'Log of install'],
+    ['preparation', services(failed({ phases: ['prepare', 'start'], phase: 'prepare' })), 'Preparing "web" failed.', 'service:web:prepare', 'Log of web'],
+    ['build', services(failed({ phases: ['build'], phase: 'build' })), 'Building "web" failed.', 'service:web:build', 'Log of web'],
+  ] as const)('should name the %s that failed and open its log', async (_name, run, text, source, log) => {
     const { app, panel } = await openPanel();
 
     act(() => app.connection.emitEvent(state({ run })));
+    emitOutput(app, source, ['boom']);
 
     expect(within(panel).getByRole('alert')).toHaveTextContent(text);
-    expect(within(panel).getByLabelText(log)).toHaveTextContent('boom');
+    expect(within(panel).getByRole('log', { name: log })).toHaveTextContent('boom');
   });
 
-  it('should show a service that failed with the services it needs that failed first, under one retry', async () => {
+  it('should open the failure of the shown service first, and the log of another failure on demand', async () => {
     const { user, app, panel } = await openPanel();
 
     act(() => app.connection.emitEvent(state({
       run: services(
-        failed({ name: 'db', web: false, error: 'The service stopped with exit code 1 before it was ready', logs: ['port 5432 is taken'] }),
-        failed({ dependsOn: ['db'], error: 'The "db" service it needs did not start', code: 'preview.dependencyFailed', params: { dependency: 'db' }, logs: [] }),
-        { name: 'admin', web: true, dependsOn: [], status: 'running', proxyPort: 5301, revision: 0 },
+        failed({ name: 'db', web: false, error: 'The service stopped with exit code 1 before it was ready' }),
+        failed({ dependsOn: ['db'], error: 'The "db" service it needs did not start', code: 'preview.dependencyFailed', params: { dependency: 'db' } }),
+        { name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: 5301, revision: 0 },
       ),
     })));
 
-    const alerts = within(panel).getAllByRole('alert');
-    expect(alerts.map(alert => alert.textContent)).toEqual([
-      expect.stringContaining('"web" failed.The "db" service it needs did not start'),
-      expect.stringContaining('"db" failed.The service stopped with exit code 1 before it was ready'),
-    ]);
-    expect(within(panel).getByLabelText('Log of db')).toHaveTextContent('port 5432 is taken');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('"web" failed.');
+    expect(within(panel).getByText('The "db" service it needs did not start')).toBeInTheDocument();
+    expect(within(panel).queryByText('The service stopped with exit code 1 before it was ready')).not.toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: /^dbstart/ }));
+    emitOutput(app, 'service:db:start', ['port 5432 is taken']);
+    expect(within(panel).getByRole('log', { name: 'Log of db' })).toHaveTextContent('port 5432 is taken');
+    await user.click(within(panel).getByRole('button', { name: /^dbstart/ }));
+    expect(sentOf(app, 'preview.output.unwatch')).toContainEqual({ type: 'preview.output.unwatch', watchId: expect.any(String) });
     await user.click(within(panel).getByRole('button', { name: 'Try again' }));
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
@@ -392,8 +421,8 @@ describe('PreviewPanel', () => {
 
     act(() => app.connection.emitEvent(state({
       run: services(
-        failed({ name: 'db', web: false, error: 'The service stopped with exit code 1', logs: ['ECONNRESET'] }),
-        { name: 'api', web: false, dependsOn: ['db'], status: 'running', revision: 0 },
+        failed({ name: 'db', web: false, error: 'The service stopped with exit code 1' }),
+        { name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'running', revision: 0 },
         { ...running(), dependsOn: ['api'] },
         failed({ name: 'admin', error: 'The service stopped' }),
       ),
@@ -401,8 +430,8 @@ describe('PreviewPanel', () => {
     await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
 
     expect(within(panel).getByTitle('Preview of shop · web')).toBeInTheDocument();
-    expect(within(panel).getByText('The app is running, but a service it needs stopped.')).toBeInTheDocument();
-    expect(within(panel).getAllByRole('alert').map(alert => alert.textContent)).toEqual([expect.stringContaining('"db" failed.')]);
+    expect(within(panel).getByRole('alert')).toHaveTextContent('The app is running, but a service it needs stopped.');
+    expect(within(within(panel).getByRole('list', { name: 'Progress of the preview' })).getAllByRole('listitem').map(item => item.textContent)).toEqual([expect.stringMatching(/^dbstart/)]);
     await user.click(within(panel).getByRole('button', { name: 'Try again' }));
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
@@ -418,7 +447,8 @@ describe('PreviewPanel', () => {
 
   it('should ask the CEO to fix a failure through the composer, with the log in the message', async () => {
     const { user, app, panel } = await openPanel();
-    act(() => app.connection.emitEvent(state({ run: { status: 'failed', step: 'install', error: 'The setup step "install" stopped with exit code 1', logs: ['ERR_PNPM_NO_LOCKFILE'], logsCut: false, services: [] } })));
+    act(() => app.connection.emitEvent(state({ run: setupFailed('The setup step "install" stopped with exit code 1') })));
+    emitOutput(app, 'setup:install', ['ERR_PNPM_NO_LOCKFILE']);
 
     await user.click(within(panel).getByRole('button', { name: 'Request a fix' }));
 
@@ -429,13 +459,17 @@ describe('PreviewPanel', () => {
     expect(composer).toHaveFocus();
   });
 
-  it('should show a failure that left no output', async () => {
+  it('should show a failure that left no output, and why the server would not give an output', async () => {
     const { app, panel } = await openPanel();
 
-    act(() => app.connection.emitEvent(state({ run: services(failed({ error: 'The preview could not start: no port', logs: [] })) })));
+    act(() => app.connection.emitEvent(state({ run: services(failed({ error: 'The preview could not start: no port' })) })));
 
-    expect(within(panel).getByRole('alert')).toHaveTextContent('could not start');
-    expect(within(panel).queryByLabelText('Log of web')).not.toBeInTheDocument();
+    expect(within(panel).getByText('The preview could not start: no port')).toBeInTheDocument();
+    expect(within(panel).getByText('No output yet.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('log')).not.toBeInTheDocument();
+    const watch = sentOf(app, 'preview.output.watch').at(-1)!;
+    act(() => app.connection.emitEvent({ type: 'preview.output.refused', watchId: watch.type === 'preview.output.watch' ? watch.watchId : '', reason: 'x', code: 'preview.tooManyWatches', params: { max: 4 } }));
+    expect(within(panel).getAllByRole('alert').at(-1)).toHaveTextContent('At most 4 outputs can be read at once');
   });
 
   it('should show why the server refused a start, until a new state arrives', async () => {
@@ -465,7 +499,7 @@ describe('PreviewPanel', () => {
 
     it('should show the first preview, and open the one the person picks, remembered per project', async () => {
       const { user, app, panel } = await openPanel();
-      act(() => app.connection.emitEvent(state({ ...SEVERAL, run: services({ name: 'api', web: false, dependsOn: ['db'], status: 'running', revision: 0 }, running(PROXY_PORT, 'store')) })));
+      act(() => app.connection.emitEvent(state({ ...SEVERAL, run: services({ name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'running', revision: 0 }, running(PROXY_PORT, 'store')) })));
       expect(sentOf(app, 'preview.ticket').at(-1)).toMatchObject({ service: 'store' });
 
       await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));

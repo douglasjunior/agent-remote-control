@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import type { PreviewOutputChange } from '../models/preview-output.model.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
@@ -76,8 +77,8 @@ describe('PreviewRunsService', () => {
     const state = runs.start(request());
     await settle();
 
-    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', run: { status: 'starting', step: 'install', services: [{ name: 'web', web: true, dependsOn: [], status: 'waiting' }] } });
-    expect(runs.state(FOLDER, 'shop', 'dev')).toEqual(state);
+    expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', run: { status: 'active', setup: [{ name: 'install', status: 'waiting' }], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'waiting' }] } });
+    expect(runs.state(FOLDER, 'shop', 'dev').run).toMatchObject({ status: 'active', setup: [{ name: 'install', status: 'running' }] });
     expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
   });
 
@@ -96,7 +97,7 @@ describe('PreviewRunsService', () => {
 
     await running({ folder: TASK_FOLDER, task });
 
-    expect(changes.at(-1)).toEqual({ folder: TASK_FOLDER, project: 'shop', task, mode: 'dev', run: { status: 'running', services: [{ name: 'web', web: true, dependsOn: [], status: 'running', proxyPort: 6200, revision: 0 }] } });
+    expect(changes.at(-1)).toEqual({ folder: TASK_FOLDER, project: 'shop', task, mode: 'dev', run: { status: 'active', setup: [{ name: 'install', status: 'done' }], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: 6200, revision: 0 }] } });
   });
 
   it('should keep one preview per folder and mode, and run the setup of a folder once for both modes', async () => {
@@ -145,7 +146,7 @@ describe('PreviewRunsService', () => {
     await rs.advanceTimersByTimeAsync(IDLE_MS - 1);
     runs.touch(FOLDER, 'dev');
     await rs.advanceTimersByTimeAsync(IDLE_MS - 1);
-    expect(runs.state(FOLDER, 'shop', 'dev').run.status).toBe('running');
+    expect(runs.state(FOLDER, 'shop', 'dev').run.status).toBe('active');
 
     await rs.advanceTimersByTimeAsync(1);
     await settle();
@@ -161,7 +162,7 @@ describe('PreviewRunsService', () => {
 
     await rs.advanceTimersByTimeAsync(IDLE_MS * 100);
 
-    expect(runs.state(FOLDER, 'shop', 'dev').run.status).toBe('running');
+    expect(runs.state(FOLDER, 'shop', 'dev').run.status).toBe('active');
     expect(proxies.started[0].options.sessionTtlMs).toBe(86_400_000);
   });
 
@@ -236,7 +237,7 @@ describe('PreviewRunsService', () => {
       [FOLDER, { status: 'stopped', reason: 'changed' }],
       [TASK_FOLDER, { status: 'stopped', reason: 'changed' }],
     ]);
-    expect(runs.state('/workspaces/blog', 'blog', 'dev').run.status).toBe('starting');
+    expect(runs.state('/workspaces/blog', 'blog', 'dev').run.status).toBe('active');
   });
 
   it('should stop every preview and start none once the server shuts down', async () => {
@@ -247,6 +248,69 @@ describe('PreviewRunsService', () => {
     expect(runs.isClosing).toBe(true);
     expect(changes.at(-1)!.run).toEqual({ status: 'stopped', reason: 'shutdown' });
     expect(runs.start(request()).run).toEqual({ status: 'stopped', reason: 'shutdown' });
+  });
+
+  describe('output', () => {
+    const INSTALL = { kind: 'setup', step: 'install' } as const;
+
+    it('should give a reader what a source holds, then what it adds, until it stops reading', async () => {
+      const heard: PreviewOutputChange[] = [];
+      const unwatch = runs.watchOutput(FOLDER, 'dev', INSTALL, change => heard.push(change));
+      runs.start(request());
+      await settle();
+
+      const install = processes.started[0];
+      install.print('resolving\n');
+      install.print('added 3 packages\n');
+      expect(runs.output(FOLDER, 'dev', INSTALL)).toEqual({ kind: 'reset', lines: ['resolving', 'added 3 packages'], cut: false });
+      unwatch();
+      unwatch();
+      install.print('done\n');
+
+      expect(heard).toEqual([
+        { kind: 'reset', lines: [], cut: false },
+        { kind: 'reset', lines: [], cut: false },
+        { kind: 'reset', lines: [], cut: false },
+        { kind: 'append', lines: ['resolving'] },
+        { kind: 'append', lines: ['added 3 packages'] },
+      ]);
+    });
+
+    it('should start a reader over when the preview runs again, and when a service starts again', async () => {
+      await running();
+      const source = { kind: 'service', service: 'web', phase: 'start' } as const;
+      processes.started.at(-1)!.print('ready\n');
+      const heard: PreviewOutputChange[] = [];
+      runs.watchOutput(FOLDER, 'dev', source, change => heard.push(change));
+
+      processes.started.at(-1)!.exit(1);
+      await settle();
+      runs.start(request({ action: 'retry' }));
+      await settle();
+      await runs.stop(FOLDER, 'dev', 'idle');
+      runs.start(request());
+      await settle();
+
+      expect(heard[0]).toEqual({ kind: 'reset', lines: ['ready'], cut: false });
+      expect(heard.slice(1).every(change => change.kind === 'reset' && change.lines.length === 0)).toBe(true);
+      expect(heard.length).toBeGreaterThan(2);
+    });
+
+    it('should let a reader of one mode hear the setup it shares with the other', async () => {
+      const heard: PreviewOutputChange[] = [];
+      runs.start(request());
+      runs.start(request({ mode: 'bundled' }));
+      await settle();
+      runs.watchOutput(FOLDER, 'bundled', INSTALL, change => heard.push(change));
+
+      processes.started.find(process => process.options.command === 'pnpm install')!.print('shared\n');
+
+      expect(heard.at(-1)).toEqual({ kind: 'append', lines: ['shared'] });
+    });
+
+    it('should read a source no run has as empty', () => {
+      expect(runs.output(FOLDER, 'dev', { kind: 'service', service: 'web', phase: 'prepare' })).toEqual({ kind: 'reset', lines: [], cut: false });
+    });
   });
 
   describe('a run that replaces another', () => {
@@ -331,8 +395,9 @@ describe('PreviewRunsService', () => {
       processes.started.find(process => process.options.command === 'pnpm install')!.exit(0);
       await settle();
 
-      expect(runs.state(FOLDER, 'shop', 'bundled').run).toMatchObject({ status: 'starting', step: 'generate' });
-      expect(runs.state(FOLDER, 'shop', 'dev').run).toMatchObject({ status: 'starting', step: 'generate' });
+      const progress = { setup: [{ name: 'install', status: 'done' }, { name: 'generate', status: 'running' }] };
+      expect(runs.state(FOLDER, 'shop', 'bundled').run).toMatchObject(progress);
+      expect(runs.state(FOLDER, 'shop', 'dev').run).toMatchObject(progress);
     });
   });
 
@@ -408,6 +473,6 @@ describe('PreviewRunsService', () => {
 
     expect(warn).toHaveBeenCalledWith('[Preview Failed] shop install: The setup step "install" stopped with exit code 1');
     expect(error).toHaveBeenCalledWith('preview_listener_failed: socket closed');
-    expect(heard.at(-1)!.run.status).toBe('failed');
+    expect(heard.at(-1)!.run).toMatchObject({ setup: [{ name: 'install', status: 'failed' }] });
   });
 });

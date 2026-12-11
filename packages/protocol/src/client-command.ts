@@ -13,7 +13,7 @@ import {
   MAX_UPLOAD_MB,
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
-import { previewHostSchema, previewModeSchema, previewNameSchema, previewTaskSchema } from './preview.js';
+import { previewHostSchema, previewModeSchema, previewNameSchema, previewOutputSourceSchema, previewWatchIdSchema, previewTaskSchema } from './preview.js';
 import { pushSubscriptionSchema } from './push.js';
 import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -86,6 +86,19 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preview.retry'), project: z.string().min(1), task: previewTaskSchema.optional(), mode: previewModeSchema.optional(), service: previewNameSchema.optional() }),
   /** Builds a service of a bundled preview again, which is how its page shows the changes made since the last build. */
   z.object({ type: z.literal('preview.rebuild'), project: z.string().min(1), task: previewTaskSchema.optional(), service: previewNameSchema }),
+  /**
+   * Starts reading the output of a `source` of the preview of a folder in `mode`: a `preview.output` with what it holds,
+   * then one with what it adds, until `preview.output.unwatch` or the connection closes. `watchId` names the reading.
+   */
+  z.object({
+    type: z.literal('preview.output.watch'),
+    watchId: previewWatchIdSchema,
+    project: z.string().min(1),
+    task: previewTaskSchema.optional(),
+    mode: previewModeSchema,
+    source: previewOutputSourceSchema,
+  }),
+  z.object({ type: z.literal('preview.output.unwatch'), watchId: previewWatchIdSchema }),
   /** Asks which tasks of the conversation have a folder to preview. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**

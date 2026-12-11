@@ -66,6 +66,8 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
             refusal={refusal}
             project={choice.target.project}
             task={choice.target.task}
+            mode={mode}
+            active={active}
             onRetry={retry}
             onDraft={onDraft}
           >
