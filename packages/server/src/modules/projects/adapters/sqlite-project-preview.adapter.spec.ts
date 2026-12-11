@@ -13,7 +13,6 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   directory: null,
   web: true,
   dependsOn: [],
-  readyPort: null,
   prepareCommand: null,
   buildCommand: null,
   outputDir: null,
@@ -84,6 +83,13 @@ describe('SqliteProjectPreviewAdapter', () => {
     await dataSource.query('INSERT INTO "project_preview" ("project", "preview") VALUES (?, ?)', ['shop', JSON.stringify({ devCommand: 'pnpm dev' })]);
 
     await expect(store.get('shop')).resolves.toBeNull();
+  });
+
+  it('should read a stored preview without the fields outside the schema', async () => {
+    const stored = { ...PREVIEW, services: PREVIEW.services.map(entry => ({ ...entry, readyPort: 5432 })) };
+    await dataSource.query('INSERT INTO "project_preview" ("project", "preview") VALUES (?, ?)', ['shop', JSON.stringify(stored)]);
+
+    await expect(store.get('shop')).resolves.toEqual(PREVIEW);
   });
 
   it('should count a stored preview that is not JSON as none', async () => {

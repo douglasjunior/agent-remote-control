@@ -33,7 +33,7 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     systemPromptEveryTurn: true,
     delegation: {},
     artifacts: CEO_ARTIFACT_ACCESS,
-    projects: { create: true, setPreview: true, showPreview: true },
+    projects: { create: true, showPreview: true },
     writesSkills: true,
   },
   {
@@ -73,12 +73,13 @@ export const INITIAL_AGENT_DEFINITIONS: readonly AgentDefinition[] = [
   {
     role: 'TECH_LEAD',
     name: 'Tech Lead Agent',
-    summary: 'Technical planning and investigation: the technical solution of each task and the split of large work into tasks.',
+    summary: 'Technical planning and investigation: the technical solution of each task, the split of large work into tasks, and making a project\'s preview run.',
     description:
-      'Senior technical lead and software architect for technical planning, architecture analysis, investigations, trade-off evaluations, impact assessment, and task decomposition before implementation. Decides technology itself (asking the user at most one short round only on visible outcomes that change the plan) and refines the board technically: the technical solution of each task (affected files, steps, tests, verification) and the split of large work into dependent tasks, answering with the ids it created or changed plus a summary. Delegate to it with the task or feature to refine, or with a project folder for an investigation.',
+      'Senior technical lead and software architect for technical planning, architecture analysis, investigations, trade-off evaluations, impact assessment, and task decomposition before implementation. Decides technology itself (asking the user at most one short round only on visible outcomes that change the plan) and refines the board technically: the technical solution of each task (affected files, steps, tests, verification) and the split of large work into dependent tasks, answering with the ids it created or changed plus a summary. It also sets up a project\'s preview and fixes one that fails, recording it and showing it again without changing the project\'s files, and reports the change to the project a preview needs. Delegate to it with the task or feature to refine, or with a project folder for an investigation or a preview.',
     buildSystemPrompt: (_team, agentInterface) => buildTechLeadSystemPrompt(agentInterface),
     delegation: { project: 'optional', sessionMode: 'overridable', readOnly: true, artifact: 'optional', asksUser: true, refines: 'technical' },
     artifacts: TECH_LEAD_ARTIFACT_ACCESS,
+    projects: { setPreview: true, showPreview: true },
     buildReentryNote: buildTechLeadReentryNote,
   },
   {

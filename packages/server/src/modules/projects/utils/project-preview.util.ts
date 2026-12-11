@@ -34,7 +34,6 @@ const serviceSchema = z.object({
   directory: folderSchema.nullable(),
   web: z.boolean(),
   dependsOn: z.array(nameSchema).max(MAX_PREVIEW_SERVICES - 1),
-  readyPort: z.number().int().min(1).max(65_535).nullable(),
   prepareCommand: commandSchema.nullable(),
   buildCommand: commandSchema.nullable(),
   outputDir: folderSchema.nullable(),
@@ -52,9 +51,8 @@ export function portReferences(command: string): readonly string[] {
 
 /**
  * A project's preview as an agent records it and as it is stored: names unique, dependencies known and without a
- * cycle, a web service listening on its own `{port}`, a fixed `readyPort` only for a service without one, a prepare
- * command without `{port}`, a `{port:<name>}` only for a dependency that takes a port, and a build only for a web
- * service, with no port token.
+ * cycle, a web service listening on its own `{port}`, a prepare command without `{port}`, a `{port:<name>}` only
+ * for a dependency that takes a port, and a build only for a web service, with no port token.
  */
 export const projectPreviewSchema = z.object({
   setup: z.array(setupStepSchema).max(MAX_SETUP_STEPS),
@@ -70,12 +68,8 @@ export const projectPreviewSchema = z.object({
     issue('Two services have the same name');
   }
   for (const service of preview.services) {
-    const ownPort = usesOwnPort(service.command);
-    if (service.web && !ownPort) {
+    if (service.web && !usesOwnPort(service.command)) {
       issue(`Service "${service.name}" shows a page, so its command must listen on ${OWN_PORT_TOKEN}`);
-    }
-    if (ownPort && service.readyPort !== null) {
-      issue(`Service "${service.name}" listens on ${OWN_PORT_TOKEN}, so it takes no ready port`);
     }
     if (service.prepareCommand !== null && usesOwnPort(service.prepareCommand)) {
       issue(`Service "${service.name}" prepares before it listens, so its prepare command takes no ${OWN_PORT_TOKEN}`);

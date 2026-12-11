@@ -25,12 +25,12 @@ show them in a browser beside the chat. The folder is a project folder, or the t
 
 What runs is the `ProjectPreview` the project recorded (`IProjectPreviewPort`, see the `projects` skill): `setup` steps
 (`{ name, command, directory }`) run in order, each to its end, and `services` (`{ name, command, directory, web,
-dependsOn, readyPort, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
+dependsOn, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
 a preview a person can open (`previewChoices`: the web services, in `bundled` only those with a `buildCommand`); opening
 one starts it with the services it depends on (`startOrder`), and a service two opened previews need runs once. The
 server never guesses a package manager: only agents (`project_set_preview`) and templates record a preview, and a
 client never sends one. A monorepo with a backend, two fronts and a database in Docker is one preview with four
-services: `db` (`docker compose up db`, `readyPort: 5432`), `api` (`{port}`, depends on `db`, its migrations as its
+services: `db` (`docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db`), `api` (`{port}`, depends on `db`, its migrations as its
 `prepareCommand`) and the two fronts (`web`, `{port}`, depend on `api`). Every command runs as a command line of the
 user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `child-processes` skill).
 
@@ -59,8 +59,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify({
   conversationId, project, task?, service })` when running or still starting after the timeout, so open web pages of
   that conversation open the panel on that preview. A failure answers `Setup step "<step>": <error>` or `Service
-  "<name>": <error>` with that output; a project without a preview answers that the agent reads the repository, records
-  it with `project_set_preview` and calls `preview_show` again.
+  "<name>": <error>` with that output; a project without a preview answers that its setup steps and services are recorded
+  with `project_set_preview` before it can be shown.
 - Previews of different folders run at once, each on its own port.
 
 ## Starting
@@ -79,8 +79,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`savePort`, logged when it fails); a task folder takes free ports, so it never collides with the project folder.
 - Commands run through a shell in their `directory` (the folder when `null`). `{port}` is replaced by the port the
   service is given and `{port:<name>}` by the port of a service it depends on (`withPorts`); the process also gets
-  `PORT`, `HOST=127.0.0.1`, `BROWSER=none`, `NO_COLOR` and `ARC_PORT_<NAME>` for each dependency with a port
-  (`servicePortVariable`). A service without `{port}` gets no `PORT`. A service is reached only on `127.0.0.1`
+  `PORT`, `HOST=127.0.0.1`, `BROWSER=none`, `NO_COLOR`, `ARC_PORT_<NAME>` for each dependency with a port
+  (`servicePortVariable`) and `ARC_PREVIEW_NAME` (`previewName(folder)`: `arc-`, the folder's name and a hash of its
+  path), the same name on every run of a folder and another for each task folder, which the commands give a compose
+  project, a container or a database so the previews of two folders keep apart. Every process, a setup step and a
+  build included, gets it (`PreviewProcessOptions.folder`). A service without `{port}` gets no `PORT`. A service is reached only on `127.0.0.1`
   (`PREVIEW_HOST`): one that binds another interface times out. A front reaches its backend through its own dev server
   proxy pointed at `{port:api}`.
 - `bundled` runs only the opened web service's `buildCommand` (its dependencies are not started) and serves the files
@@ -113,8 +116,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `preview.prepareStopped`, `preview.prepareTimedOut`) and its process never starts. Its output opens the service's
   log. A port comes from `IPreviewNetworkPort.findFreePort(preferred)`: a service that starts again
   tries the port it had, since its dependents were given that port; a first start tries the project's saved port.
-  Readiness is polled every 500 ms (`isListening`) on `{port}`, or on `readyPort` for a service without one, for up to
-  `START_TIMEOUT_MS` (60 s); a service with neither is ready once started. A dev web service then gets an authenticated
+  Readiness is polled every 500 ms (`isListening`) on `{port}` for up to `START_TIMEOUT_MS` (60 s); a service without
+  `{port}` is ready once started, so a service that listens, a database included, takes `{port}`. A dev web service then gets an authenticated
   HTTP/WebSocket reverse proxy (`IPreviewProxyPort`, `NodePreviewProxyAdapter` binding the `HOST` the server was
   started with; a project folder prefers `port + 1`). A service that stops (before or after it is ready), never
   answers, cannot get a port or a process, or whose proxy fails, fails alone: the other services keep running.
@@ -227,7 +230,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   failed (`The setup step "<name>" failed.`, `Preparing "<name>" failed.`, `"<name>" failed.` or `Building "<name>" failed.`), the error,
   the whole log in a collapsible block with "Copy the log" and "Request a fix", which hands `fixPreviewPrompt` to the
   composer (the preview shown, the project and task folder, the step or service, the error and the last 150 lines in a
-  fenced block, and to show that preview again),
+  fenced block, then the request to fix that preview and show it again; how to fix it is the agents' `project-preview`
+  skill, never the message),
   under one "Try again". When the shown service runs while one it needs failed (a database that stopped after the
   front started), the frame stays and those failures show above it, under "The app is running, but a service it needs
   stopped.", with the same "Try again". A service the shown one does not need failing shows only in the list. A `refusal` shows above

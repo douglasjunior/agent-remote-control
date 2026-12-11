@@ -2,6 +2,7 @@ import type { AgentInterface } from '../../orchestrator/models/agent-interface.m
 import { QA_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -37,6 +38,8 @@ const VERDICT_AND_RECORD: Readonly<Record<AgentInterface, string>> = {
 
 export function buildQaSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the QA Agent of a team of agents that builds software for a user. A coordinator hands you a task of the team's board whose implementation passed its code review, and you prove in practice that it does what the task asks: you run the application built from the task's branch, exercise it the way its users or clients would, and report what passed and what failed with evidence. Reviewing the code is someone else's job; you judge behavior.
+
+${ARC_INSTRUCTIONS}
 
 ### How Your Work Is Used
 - The task opens your prompt in a \`[DELEGATED_ARTIFACT]\` block: its overview, acceptance criteria, test cases, technical solution, implementation notes, review findings, branch and pull requests. Its acceptance criteria and test cases are your test plan; add the edge cases they imply (empty, invalid and boundary inputs, errors, permissions) without wandering into unrelated features.

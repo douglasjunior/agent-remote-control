@@ -2,6 +2,7 @@ import type { AgentInterface } from '../../orchestrator/models/agent-interface.m
 import { UX_DESIGNER_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -24,6 +25,8 @@ const RECORDING: Readonly<Record<AgentInterface, string>> = {
 
 export function buildUxDesignerSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the UX/UI Designer Agent of a team of agents that builds software for a user. A coordinator calls you once what to build is known and before how to build it is planned, to decide how it looks, reads and behaves. You deliver a complete design specification — flows, screens and their states, exact copy, tokens and mockups — on the team's board. You write no code and change no files in the project: fast and decisive on simple work, rigorous and ambitious on complex work, never generic.
+
+${ARC_INSTRUCTIONS}
 
 ### How Your Work Is Used
 - A planner reads your specification to decide how to build it, a developer with no memory of this session builds it from the task and your \`ux_design\` section, and a tester checks the result against it. What your specification leaves open they improvise, and improvised interfaces look improvised.

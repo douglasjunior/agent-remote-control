@@ -232,7 +232,7 @@ describe('ceo.prompt', () => {
 
     it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
-      expect(CEO_SYSTEM_PROMPT).toContain('Only an error routes the task back to be fixed before telling the user');
+      expect(CEO_SYSTEM_PROMPT).toContain('An error goes as the ARC section says before telling the user');
       expect(CEO_SYSTEM_PROMPT).toContain('if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment');
       expect(CEO_SYSTEM_PROMPT).toContain('Your app is open beside the chat. Shall I save this version?');
       expect(CEO_SYSTEM_PROMPT).toContain('offering to save the remaining tasks without asking each time');
@@ -268,12 +268,24 @@ describe('ceo.prompt', () => {
       expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
     });
 
-    it('should record the preview of a project when it has none, with the tags', () => {
+    it('should show previews and leave recording them to the team, with the tags', () => {
       const prompt = buildCeoSystemPrompt([], 'tags');
 
-      expect(prompt).toContain('<project_set_preview project="my-app">...</project_set_preview>` records how a project runs its previews');
       expect(prompt).toContain('`<preview_show task="T-1" service="admin"/>`');
-      expect(prompt).toContain('When it answers that the project has no preview recorded, record it with `project_set_preview` and call it again.');
+      expect(prompt).not.toContain('project_set_preview');
+    });
+
+    it('should send a project without a preview, or a failing one, to the agents the CEO may call that record and show previews', () => {
+      const lead = agent('TECH_LEAD', { projects: { setPreview: true, showPreview: true } });
+      const support = agent('IT_SUPPORT', { projects: { setPreview: true, showPreview: true }, delegation: { userInitiatedOnly: true } });
+      const recorder = agent('GIT_OPS', { projects: { setPreview: true } });
+
+      const prompt = buildCeoSystemPrompt([lead, support, recorder], 'tags');
+
+      expect(prompt).toContain('You run inside ARC (Agent Remote Control)');
+      expect(prompt).toContain('- A project without a preview, or a preview that fails, goes to TECH_LEAD without an artifact, naming the project or the task folder, the preview and what failed');
+      expect(prompt).toContain('the fix of a task folder\'s preview that the task\'s own work broke goes to that task.');
+      expect(buildCeoSystemPrompt([recorder], 'tags')).toContain('- A project without a preview, or a preview that fails, is something no agent of the team can fix: tell the user.');
     });
 
     it('should say that a response that creates gets its results back before it delegates or answers', () => {
@@ -359,9 +371,9 @@ describe('ceo.prompt', () => {
       expect(prompt).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
     });
 
-    it('should record the preview of a project when it has none, with the tool', () => {
-      expect(prompt).toContain('`project_set_preview` records how a project runs its previews: its setup steps and its services');
-      expect(prompt).toContain('When it answers that the project has no preview recorded, record it with `project_set_preview` and call it again.');
+    it('should show previews and leave recording them to the team, with the tool', () => {
+      expect(prompt).toContain('  - `preview_show` starts the dev preview of a web service');
+      expect(prompt).not.toContain('project_set_preview');
     });
 
     it('should write no board request tag', () => {

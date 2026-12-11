@@ -6,8 +6,8 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 const TAG_EXAMPLE = `<project_set_preview project="shop">
   <setup name="install" command="pnpm install"/>
-  <service name="db" command="docker compose up db" ready_port="5432"/>
-  <service name="api" directory="apps/api" command="pnpm dev --port {port}" depends_on="db" prepare_command="pnpm db:migrate"/>
+  <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
+  <service name="api" directory="apps/api" command="DATABASE_PORT={port:db} pnpm dev --port {port}" depends_on="db" prepare_command="DATABASE_PORT={port:db} pnpm db:migrate"/>
   <service name="store" directory="apps/store" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api" build_command="pnpm build" output_dir="dist"/>
   <service name="admin" directory="apps/admin" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api"/>
 </project_set_preview>`;
@@ -16,8 +16,8 @@ const TOOL_EXAMPLE = `{
 "project": "shop",
 "setup": [{"name": "install", "command": "pnpm install"}],
 "services": [
-{"name": "db", "command": "docker compose up db", "ready_port": 5432},
-{"name": "api", "directory": "apps/api", "command": "pnpm dev --port {port}", "depends_on": ["db"], "prepare_command": "pnpm db:migrate"},
+{"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"},
+{"name": "api", "directory": "apps/api", "command": "DATABASE_PORT={port:db} pnpm dev --port {port}", "depends_on": ["db"], "prepare_command": "DATABASE_PORT={port:db} pnpm db:migrate"},
 {"name": "store", "directory": "apps/store", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"], "build_command": "pnpm build", "output_dir": "dist"},
 {"name": "admin", "directory": "apps/admin", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"]}
 ]
@@ -25,11 +25,29 @@ const TOOL_EXAMPLE = `{
 
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,
-  description: 'Recording how a project runs its previews - finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
-  roles: ['CEO', 'GIT_OPS', 'TECH_LEAD', 'DEVELOPER', 'IT_SUPPORT'],
+  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
+  roles: ['GIT_OPS', 'TECH_LEAD', 'DEVELOPER', 'IT_SUPPORT'],
   buildContent: ({ agentInterface }) => `# Project Preview
 
 A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened.
+
+The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name, a configuration file the project already ignores) travels in the recorded commands. Making a preview run changes no file the project versions.
+
+## Check the Project Can Run as a Preview
+Before recording, check that the project as it is meets each of these:
+1. Every process that listens takes the port it is given, from a flag or a variable on its command line, on \`127.0.0.1\`, and fails when that port is taken rather than moving to another (a Vite dev server's \`--strictPort\`).
+2. Every container listens on a host port the command chooses: a port the compose file reads from a variable (\`\${DB_PORT:-5432}:5432\`), or one published by the command (\`docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db\`, \`docker run -p 127.0.0.1:{port}:5432\`). A fixed \`container_name\` or a \`network_mode: host\` cannot run twice on one machine.
+3. Every service can be told the address of the services it depends on from its command line.
+4. Every front reaches its backend through its own dev server (a proxy whose target a variable sets) or at a relative address: a browser on a phone or over remote access reaches the web services alone.
+5. What the project needs to start exists or comes from a template of the project, into a file it ignores (\`git check-ignore .env\`).
+6. Every command runs on its own, in the foreground, asking nothing.
+
+When one is not met, record nothing that works around it. Report which one in your answer, with the smallest change to the project that meets it, written as any developer of the project would accept it, with no mention of ARC or the preview: a port the compose file reads from a variable, a \`PORT\` the server reads, a dev server proxy whose target a variable sets. Such a change is a task of the board once the user agrees to it; a developer whose own task brings the gap meets the requirement inside that task. A change that would not belong in the project's README for every developer is a workaround: opening CORS to any origin, a second environment file or a variable that chooses one, a versioned file of made-up credentials, an exception in \`.gitignore\`, a variable named after ARC.
+
+## Values of One Run
+- A value that differs between runs goes on the command line as a variable (\`DATABASE_PORT={port:db} pnpm dev\`; \`set "DATABASE_PORT={port:db}" && pnpm dev\` in \`cmd.exe\`): a variable already set wins over what dotenv, Vite, Next.js and compose read from \`.env\`.
+- A missing \`.env\` that the project ignores is a setup step that copies the project's template, only when the file is missing: \`[ -f .env ] || cp .env.example .env\` (\`if not exist .env copy .env.example .env\` in \`cmd.exe\`).
+- \`ARC_PREVIEW_NAME\` is set in every command: a name of the folder the preview runs in, the same on every run and different for each task folder, made of lower case letters, digits and dashes. Name with it whatever a tool keeps by name, so a task folder's preview keeps its own: a compose project (\`docker compose -p $ARC_PREVIEW_NAME\`, \`%ARC_PREVIEW_NAME%\` in \`cmd.exe\`), a container, a database (with underscores for the dashes where its name must be an identifier).
 
 ## Find What the Repository Runs
 - Read the README, AGENTS.md, the root manifest and lockfile, the workspace file (\`pnpm-workspace.yaml\`, the \`workspaces\` of \`package.json\`, \`turbo.json\`, \`nx.json\`), the manifest of each app or package, and the compose files.
@@ -42,7 +60,7 @@ Every command (a setup step, a service, its preparation, its build) is a command
 ## One Entry per Step and Process
 Record each part of the start of a project as its own entry, never one script that runs several: the preview then knows when each part is ready, gives each its port and log, says which one failed, and ends them together.
 - Run once, before anything starts (installs, code generation): a setup step.
-- A process that stays up (a database, an API, a dev server): a service, in the foreground; a compose file starts each backing service as its own service (\`docker compose up db\`), never with \`-d\`.
+- A process that stays up (a database, an API, a dev server): a service, in the foreground; a compose file starts each backing service as its own service, on the port of the service (\`docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db\`), never with \`-d\`.
 - Needs a service running and ends (migrations, seeds, codegen from a running schema): the \`prepare_command\` of the service that needs it, which then depends on that service.
 
 ## Setup Steps
@@ -51,12 +69,11 @@ At most ${MAX_SETUP_STEPS}, run in order, each to its end, before any service st
 ## Services
 At most ${MAX_PREVIEW_SERVICES}. Each runs in the foreground while the preview lives; a command that starts something in the background and exits is a failure.
 - \`name\`: lower case letters, digits and dashes.
-- \`command\`: \`{port}\` is the port it must listen on, on \`127.0.0.1\`; pass it the way the tool takes it (\`--port {port}\`, \`PORT={port}\`, a dev server's \`--strictPort\`). \`{port:<name>}\` is the port of a service it depends on, also in the \`ARC_PORT_<NAME>\` variable (\`ARC_PORT_API\` for \`api\`).
+- \`command\`: \`{port}\` is the port it must listen on, on \`127.0.0.1\`; pass it the way the tool takes it (\`--port {port}\`, \`PORT={port}\`, a dev server's \`--strictPort\`). A service that listens, a database included, takes \`{port}\`: it is ready once that port answers, and a service without one is ready once it starts. \`{port:<name>}\` is the port of a service it depends on, also in the \`ARC_PORT_<NAME>\` variable (\`ARC_PORT_API\` for \`api\`).
 - \`directory\`: the folder inside the project it runs in; the project folder when left out.
 - \`web\`: it shows a page, so it is a preview the user opens; its command takes \`{port}\`.
 - \`depends_on\`: the services that must be ready before it starts. Opening a preview starts it with what it depends on; a service two previews depend on runs once.
-- \`ready_port\`: a service whose command takes no \`{port}\` (a database of a compose file, \`docker compose up db\` without \`-d\`) is ready once this fixed port listens.
-- \`prepare_command\`: runs to its end in a dev preview, on every start, once the services it depends on are ready and before \`command\`, with at most ${STEP_TIMEOUT_MS / 60_000} minutes; it takes \`{port:<name>}\` but no \`{port}\`. A command that runs it before the service in one line (\`migrate && dev\`) gives the migrations the ${START_TIMEOUT_MS / 1_000} seconds the service has to listen.
+- \`prepare_command\`: runs to its end in a dev preview, on every start, once the services it depends on are ready and before \`command\`, with at most ${STEP_TIMEOUT_MS / 60_000} minutes; it takes \`{port:<name>}\` but no \`{port}\`. A database container answers on its port before it accepts connections, so a preparation against a fresh one waits until it does (the tool's own retry, a \`pg_isready\` loop). A command that runs it before the service in one line (\`migrate && dev\`) gives the migrations the ${START_TIMEOUT_MS / 1_000} seconds the service has to listen.
 - \`build_command\` and \`output_dir\`: a web service's production build and where it writes its files, relative to its \`directory\`, for the bundled preview.
 
 A front reaches its backend through its own dev server: point its proxy at \`{port:api}\` (a variable its config reads, such as \`VITE_API_PORT={port:api}\`) rather than at a fixed port, so a task folder's preview reaches its own backend.
@@ -66,5 +83,5 @@ ${agentInterface === 'tools'
   ? `Call \`project_set_preview\` with the whole preview:\n\n\`\`\`json\n${TOOL_EXAMPLE}\n\`\`\``
   : `Write the whole preview in one request; \`depends_on\` is a comma-separated list:\n\n\`\`\`xml\n${TAG_EXAMPLE}\n\`\`\``}
 
-A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output: fix what it says (the code, or a command by recording the preview again) and call \`preview_show\` again, which starts what failed again.`,
+A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and, with \`preview_show\`, show it again, which starts what failed again; without it, answer that the preview is recorded. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.`,
 };

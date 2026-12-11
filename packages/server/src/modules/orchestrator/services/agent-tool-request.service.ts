@@ -19,7 +19,7 @@ import type {
 import type { AgentToolName } from '../constants/agent-tools.constant.js';
 import type { AgentRequest } from '../models/agent-request.model.js';
 import { isNoneValue, normalizeArtifactId, readArtifactReference } from '../utils/artifact-reference.util.js';
-import { readProjectPreview } from '../utils/project-preview-request.util.js';
+import { PREVIEW_SERVICE_KEYS, PREVIEW_SETUP_KEYS, readProjectPreview } from '../utils/project-preview-request.util.js';
 
 
 type Args = Readonly<Record<string, unknown>>;
@@ -154,8 +154,8 @@ export class AgentToolRequestService {
   private projectSetPreview(args: Args): AgentRequest {
     const project = this.required(args, 'project').trim();
     const preview = readProjectPreview(
-      this.objects(args, 'setup').map(item => (key: string) => item[key]),
-      this.objects(args, 'services').map(item => (key: string) => item[key]),
+      this.entries(args, 'setup', PREVIEW_SETUP_KEYS).map(item => (key: string) => item[key]),
+      this.entries(args, 'services', PREVIEW_SERVICE_KEYS).map(item => (key: string) => item[key]),
     );
     if ('fail' in preview) {
       throw new InvalidArgument(preview.fail);
@@ -276,6 +276,16 @@ export class AgentToolRequestService {
       throw new InvalidArgument(`${key} is a list of objects.`);
     }
     return value as Args[];
+  }
+
+  /** The objects of a list whose fields are all among `allowed`, as the tag of the same request requires of its attributes. */
+  private entries(args: Args, key: string, allowed: readonly string[]): Args[] {
+    const items = this.objects(args, key);
+    const unknown = items.flatMap(item => Object.keys(item)).find(field => !allowed.includes(field));
+    if (unknown !== undefined) {
+      throw new InvalidArgument(`Unknown field "${unknown}" in ${key}. Use only ${allowed.join(', ')}.`);
+    }
+    return items;
   }
 
   private oneOf<T extends string>(value: string, allowed: readonly T[], label: string): T {

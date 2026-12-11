@@ -9,11 +9,11 @@ export type PreviewEntryReader = (key: string) => unknown;
 export type PreviewEntryFail = { readonly fail: string };
 
 export const PREVIEW_SETUP_KEYS: readonly string[] = ['name', 'command', 'directory'];
-export const PREVIEW_SERVICE_KEYS: readonly string[] = ['name', 'command', 'directory', 'web', 'depends_on', 'ready_port', 'prepare_command', 'build_command', 'output_dir'];
+export const PREVIEW_SERVICE_KEYS: readonly string[] = ['name', 'command', 'directory', 'web', 'depends_on', 'prepare_command', 'build_command', 'output_dir'];
 
 /**
  * The preview an agent records, as written: the fields read with their types, a missing optional field as its default
- * (the project folder, no page, no dependency, no ready port, no preparation, no build). Whether it holds together is for
+ * (the project folder, no page, no dependency, no preparation, no build). Whether it holds together is for
  * `projectPreviewSchema` to say.
  */
 export function readProjectPreview(setup: readonly PreviewEntryReader[], services: readonly PreviewEntryReader[]): ProjectPreview | PreviewEntryFail {
@@ -44,7 +44,6 @@ function readService(read: PreviewEntryReader, label: string): PreviewService {
     directory: folder(read, 'directory', service),
     web: flag(read, 'web', service),
     dependsOn: list(read, 'depends_on', service),
-    readyPort: port(read, 'ready_port', service),
     prepareCommand: text(read, 'prepare_command', service) ?? null,
     buildCommand: text(read, 'build_command', service) ?? null,
     outputDir: text(read, 'output_dir', service) ?? null,
@@ -96,16 +95,4 @@ function list(read: PreviewEntryReader, key: string, label: string): readonly st
     throw new Error(`The ${key} of the ${label} is a list of service names.`);
   }
   return (items as string[]).map(item => item.trim()).filter(item => item !== '' && !isNoneValue(item));
-}
-
-function port(read: PreviewEntryReader, key: string, label: string): number | null {
-  const value = read(key);
-  if (value === undefined || value === null || (typeof value === 'string' && (value.trim() === '' || isNoneValue(value.trim())))) {
-    return null;
-  }
-  const number = typeof value === 'string' ? Number(value.trim()) : value;
-  if (typeof number !== 'number' || !Number.isInteger(number)) {
-    throw new Error(`The ${key} of the ${label} is a port number.`);
-  }
-  return number;
 }

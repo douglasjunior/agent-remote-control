@@ -62,16 +62,27 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 
 ### `project-preview`
 
-How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`): reading the README,
+How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`), read by GIT_OPS,
+TECH_LEAD, DEVELOPER and IT_SUPPORT: the preview is ARC's and changes no versioned file of the project; the check
+before recording that the project can run as one (every listening process takes the port it is given and fails when
+it is taken, every container on a host port the command chooses, every dependency's address given on the command line,
+a front reaching its backend through its dev server or a relative address, configuration from a template into an
+ignored file, every command unattended in the foreground), and when one fails, nothing recorded that works around it
+but the smallest change a developer of the project would accept, brought to the user and made a task once agreed (the
+README test and the workarounds it rules out); the values of one run on the command line (a variable set wins over
+`.env`), a missing ignored `.env` copied from the template by a setup step, and `ARC_PREVIEW_NAME` for what a tool
+keeps by name; reading the README,
 manifests, workspace file and compose files to find every app with a page (each front of a monorepo), its backends and
 its backing services; that every command is a command line of the user's login shell, with the functions and
 aliases of its startup files (a version manager chosen in the command, a missing version installed by a setup step);
 one entry per step and process, never one script that starts several (a setup step runs once, a service stays up, a
 `prepare_command` needs a running service and ends); the setup steps (at most `MAX_SETUP_STEPS`, one root install for
 a workspace); the services (at most `MAX_PREVIEW_SERVICES`) with `{port}`, `{port:<name>}` and `ARC_PORT_<NAME>`,
-`web`, `depends_on`, `ready_port` for a compose service, `prepare_command` (migrations, seeds; not `migrate && dev`,
+`web`, `depends_on`, `prepare_command` (migrations, seeds; not `migrate && dev`,
 which gives them the 60 s the service has to listen) and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
-grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface).
+grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface), whose database is
+a compose service started on its own `{port}`; and that a failure is fixed in the recorded preview, a cause in the
+project's files going to the user.
 
 ### `running-checks`
 

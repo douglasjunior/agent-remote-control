@@ -1,4 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
+
 
 import { IChildProcessRegistryPort } from '../../child-processes/ports/child-process-registry.port.js';
 import { IChildSpawnerPort } from '../../child-processes/ports/child-spawner.port.js';
@@ -25,6 +28,7 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         HOST: PREVIEW_HOST,
+        ARC_PREVIEW_NAME: previewName(options.folder),
         ...(options.port !== null && { PORT: String(options.port) }),
         ...Object.fromEntries(Object.entries(options.servicePorts ?? {}).map(([name, port]) => [servicePortVariable(name), String(port)])),
         BROWSER: 'none',
@@ -54,4 +58,15 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
 /** The variable a service's port travels in: `ARC_PORT_` and its name in upper case, dashes as underscores. */
 export function servicePortVariable(name: string): string {
   return `ARC_PORT_${name.toUpperCase().replaceAll('-', '_')}`;
+}
+
+/**
+ * A name that differs per folder and stays the same between runs, for a tool that keeps state by name (a compose
+ * project, a container, a database): `arc-`, the folder's name in lower case letters, digits and dashes, and a hash of
+ * its path.
+ */
+export function previewName(folder: string): string {
+  const label = basename(folder).toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').slice(0, 32).replaceAll(/^-+|-+$/g, '');
+  const hash = createHash('sha256').update(folder).digest('hex').slice(0, 8);
+  return label === '' ? `arc-${hash}` : `arc-${label}-${hash}`;
 }

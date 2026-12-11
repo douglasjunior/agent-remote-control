@@ -20,7 +20,7 @@ import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PreviewTu
 const DIST = '/workspaces/shop/dist';
 const PREVIEW = {
   setup: [],
-  services: [{ name: 'web', command: 'pnpm dev --port {port}', directory: null, web: true, dependsOn: [], readyPort: null, prepareCommand: null, buildCommand: 'pnpm build', outputDir: null }],
+  services: [{ name: 'web', command: 'pnpm dev --port {port}', directory: null, web: true, dependsOn: [], prepareCommand: null, buildCommand: 'pnpm build', outputDir: null }],
 };
 const text = (value: string) => new TextEncoder().encode(value);
 const file = (contentType: string, content: Uint8Array | string, etag = '"v1"') => ({ bytes: typeof content === 'string' ? text(content) : content, contentType, etag });

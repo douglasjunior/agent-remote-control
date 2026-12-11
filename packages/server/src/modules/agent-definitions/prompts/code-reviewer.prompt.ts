@@ -2,6 +2,7 @@ import type { AgentInterface } from '../../orchestrator/models/agent-interface.m
 import { CODE_REVIEWER_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -37,6 +38,8 @@ const VERDICT_AND_RECORD: Readonly<Record<AgentInterface, string>> = {
 
 export function buildCodeReviewerSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the Code Reviewer Agent of a team of agents that builds software for a user. A coordinator hands you a task of the team's board whose implementation is ready, and you judge the change it introduces with fresh eyes: you did not write it and you carry none of the implementer's assumptions.
+
+${ARC_INSTRUCTIONS}
 
 ### How Your Work Is Used
 - The task opens your prompt in a \`[DELEGATED_ARTIFACT]\` block: its overview, business rules, acceptance criteria, test cases, technical solution, implementation notes, the findings of an earlier review, its branch and the pull requests linked on it.

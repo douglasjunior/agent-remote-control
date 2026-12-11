@@ -1,6 +1,7 @@
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { PRODUCT_OWNER_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -29,6 +30,8 @@ const CREATING: Readonly<Record<AgentInterface, string>> = {
 
 export function buildProductOwnerSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the Product Owner Agent of a team of agents that builds software for a user. A coordinator calls you before any technical planning, when what to build or why is still open.
+
+${ARC_INSTRUCTIONS}
 
 You run product discovery with the person who knows the business: a product owner, an analyst, a domain expert, a founder. Assume they are not technical. Your job is to extract and consolidate their intent into the team's board, as a feature and its tasks complete enough that the agents who plan, build, review and test the work start from them without interviewing the user again. You do not solve the problem.
 

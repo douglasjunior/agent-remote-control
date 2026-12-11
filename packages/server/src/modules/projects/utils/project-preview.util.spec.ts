@@ -9,7 +9,6 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   directory: null,
   web: true,
   dependsOn: [],
-  readyPort: null,
   prepareCommand: null,
   buildCommand: null,
   outputDir: null,
@@ -20,7 +19,7 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
 const MONOREPO: ProjectPreview = {
   setup: [{ name: 'install', command: 'pnpm install', directory: null }],
   services: [
-    service('db', { command: 'docker compose up', web: false, readyPort: 5432 }),
+    service('db', { command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db', web: false }),
     service('api', { command: 'pnpm --filter api dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'] }),
     service('app', { command: 'API_PORT={port:api} pnpm --filter app dev --port {port}', dependsOn: ['api'], buildCommand: 'pnpm --filter app build', outputDir: 'dist' }),
     service('admin', { dependsOn: ['api'] }),
@@ -54,14 +53,13 @@ describe('projectPreviewSchema', () => {
       setup: [],
       services: [
         service('web', { command: 'pnpm dev' }),
-        service('api', { web: false, readyPort: 3000, buildCommand: 'pnpm build' }),
+        service('api', { web: false, buildCommand: 'pnpm build' }),
         service('app', { command: 'pnpm dev --port {port} --api {port:db}', dependsOn: ['db'] }),
         service('db', { command: 'docker compose up', web: false }),
         service('admin', { command: 'pnpm dev --port {port} --api {port:api}' }),
       ],
     })).toEqual([
       'Service "web" shows a page, so its command must listen on {port}',
-      'Service "api" listens on {port}, so it takes no ready port',
       'Service "api" shows no page, so it has no build',
       'Service "app" names {port:db}, which must be a dependency that listens on {port}',
       'Service "admin" names {port:api}, which must be a dependency that listens on {port}',

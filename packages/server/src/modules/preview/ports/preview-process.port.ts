@@ -8,6 +8,8 @@ export interface IPreviewProcess {
 }
 
 export type PreviewProcessOptions = {
+  /** The project or task folder of the preview, named in `ARC_PREVIEW_NAME`. */
+  readonly folder: string;
   readonly directory: string;
   /** A shell command line, run in `directory` with the host in `HOST`. */
   readonly command: string;

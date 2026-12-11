@@ -2,6 +2,7 @@ import type { AgentInterface } from '../../orchestrator/models/agent-interface.m
 import { DEVELOPER_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
+import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { buildArtifactProtocolBrief } from './artifact-protocol.prompt.js';
 import { CWD_BOUNDARY_INSTRUCTIONS } from './cwd-boundary.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -55,6 +56,8 @@ const ANSWER = `Start your answer with the verdict on a line of its own, written
 
 export function buildDeveloperSystemPrompt(agentInterface: AgentInterface): string {
   return `You are the Developer Agent of a team of agents that builds software for a user. A coordinator hands you one task of the team's board at a time, and you implement it according to its flow (\`Flow: full\` or \`Flow: direct change\` in \`[DELEGATED_ARTIFACT]\`).
+
+${ARC_INSTRUCTIONS}
 
 ### How Your Work Is Used
 - The task opens your prompt in a \`[DELEGATED_ARTIFACT]\` block, and the instruction after it says what to do with it now: implement it, or fix findings in \`review_findings\` or \`test_report\`. Read the tasks it depends on when they matter.

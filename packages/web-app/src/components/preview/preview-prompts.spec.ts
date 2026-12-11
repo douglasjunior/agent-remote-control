@@ -2,8 +2,8 @@ import { fixPreviewPrompt, setUpPreviewPrompt } from './preview-prompts.js';
 
 
 describe('setUpPreviewPrompt', () => {
-  it('should ask to find and record every app, backend and service of the named project', () => {
-    expect(setUpPreviewPrompt('shop')).toBe('Set up the preview of the project "shop": find every app, backend and service it runs and record its setup steps and services, with their builds.');
+  it('should ask to set up the preview of the named project', () => {
+    expect(setUpPreviewPrompt('shop')).toBe('Set up the preview of the project "shop".');
   });
 });
 
@@ -19,7 +19,7 @@ describe('fixPreviewPrompt', () => {
       'a\nb',
       '```',
       '',
-      'Find the cause, fix it and show the preview again.',
+      'Fix the preview of the project "shop" and show it again.',
     ].join('\n'));
   });
 
@@ -29,7 +29,7 @@ describe('fixPreviewPrompt', () => {
       '',
       'Error: It stopped',
       '',
-      'Find the cause, fix it and show the preview again.',
+      'Fix the preview of the folder of task T-3 of the project "shop" and show it again.',
     ].join('\n'));
     expect(fixPreviewPrompt({ preview: null, project: 'shop', step: 'setup', name: 'install', error: 'x', logs: [], logsCut: false })).toContain('while running the setup step "install"');
   });
@@ -40,7 +40,7 @@ describe('fixPreviewPrompt', () => {
       '',
       'Error: x',
       '',
-      'Find the cause, fix it and show the preview "admin" again.',
+      'Fix the preview "admin" of the project "shop" and show it again.',
     ].join('\n'));
   });
 
