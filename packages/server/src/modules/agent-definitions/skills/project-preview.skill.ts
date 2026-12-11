@@ -5,7 +5,7 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 
 const TAG_EXAMPLE = `<project_set_preview project="shop">
-  <setup name="install" command="pnpm install"/>
+  <setup name="install" command="pnpm install --frozen-lockfile"/>
   <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
   <service name="api" directory="apps/api" command="DATABASE_PORT={port:db} pnpm dev --port {port}" depends_on="db" prepare_command="DATABASE_PORT={port:db} pnpm db:migrate"/>
   <service name="store" directory="apps/store" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api" build_command="pnpm build" output_dir="dist"/>
@@ -14,7 +14,7 @@ const TAG_EXAMPLE = `<project_set_preview project="shop">
 
 const TOOL_EXAMPLE = `{
 "project": "shop",
-"setup": [{"name": "install", "command": "pnpm install"}],
+"setup": [{"name": "install", "command": "pnpm install --frozen-lockfile"}],
 "services": [
 {"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"},
 {"name": "api", "directory": "apps/api", "command": "DATABASE_PORT={port:db} pnpm dev --port {port}", "depends_on": ["db"], "prepare_command": "DATABASE_PORT={port:db} pnpm db:migrate"},
@@ -46,6 +46,7 @@ When one is not met, record nothing that works around it. Report which one in yo
 
 ## Values of One Run
 - A value that differs between runs goes on the command line as a variable (\`DATABASE_PORT={port:db} pnpm dev\`; \`set "DATABASE_PORT={port:db}" && pnpm dev\` in \`cmd.exe\`): a variable already set wins over what dotenv, Vite, Next.js and compose read from \`.env\`.
+- An install uses the lockfile as it is, in the mode of its manager that never rewrites it (\`npm ci\`, \`pnpm install --frozen-lockfile\`, \`yarn install --frozen-lockfile\`, \`bun install --frozen-lockfile\`, \`uv sync --locked\`, \`poetry install\`, \`BUNDLE_FROZEN=true bundle install\`). A lockfile that does not match the manifests fails the step: updating it is a change of the project, or of the task whose folder it is.
 - A missing \`.env\` that the project ignores is a setup step that copies the project's template, only when the file is missing: \`[ -f .env ] || cp .env.example .env\` (\`if not exist .env copy .env.example .env\` in \`cmd.exe\`).
 - \`ARC_PREVIEW_NAME\` is set in every command: a name of the folder the preview runs in, the same on every run and different for each task folder, made of lower case letters, digits and dashes. Name with it whatever a tool keeps by name, so a task folder's preview keeps its own: a compose project (\`docker compose -p $ARC_PREVIEW_NAME\`, \`%ARC_PREVIEW_NAME%\` in \`cmd.exe\`), a container, a database (with underscores for the dashes where its name must be an identifier).
 
@@ -55,7 +56,7 @@ When one is not met, record nothing that works around it. Report which one in yo
 - Use the project's own scripts and lockfile; never guess a package manager.
 
 ## How Commands Run
-Every command (a setup step, a service, its preparation, its build) is a command line. On macOS and Linux it gets the variables the user's login shell exports, and when that shell is zsh or bash, the line runs in it with the functions and aliases its startup files define, a version manager among them (\`nvm use && pnpm install\` reads \`.nvmrc\`); with another shell it runs in \`/bin/sh\`, and a function of the user's startup files is not there. On Windows it runs in \`cmd.exe\` with the user's \`PATH\`. Choose the version a project pins (\`.nvmrc\`, \`.node-version\`, \`.python-version\`, \`packageManager\`) in the command that needs it, with the manager the user has; a version the log says is not installed is installed by a setup step of that manager (\`nvm install\`) placed before the steps that need it.
+Every command (a setup step, a service, its preparation, its build) is a command line. On macOS and Linux it gets the variables the user's login shell exports, and when that shell is zsh or bash, the line runs in it with the functions and aliases its startup files define, a version manager among them (\`nvm use && pnpm install --frozen-lockfile\` reads \`.nvmrc\`); with another shell it runs in \`/bin/sh\`, and a function of the user's startup files is not there. On Windows it runs in \`cmd.exe\` with the user's \`PATH\`. Choose the version a project pins (\`.nvmrc\`, \`.node-version\`, \`.python-version\`, \`packageManager\`) in the command that needs it, with the manager the user has; a version the log says is not installed is installed by a setup step of that manager (\`nvm install\`) placed before the steps that need it.
 
 ## One Entry per Step and Process
 Record each part of the start of a project as its own entry, never one script that runs several: the preview then knows when each part is ready, gives each its port and log, says which one failed, and ends them together.

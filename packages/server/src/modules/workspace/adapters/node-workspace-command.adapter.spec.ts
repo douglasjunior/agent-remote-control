@@ -76,6 +76,12 @@ describe('NodeWorkspaceCommandAdapter', () => {
     expect(register.mock.calls.at(-1)?.[0].pid).toEqual(expect.any(Number));
   });
 
+  it('should give a command line the variables it asks for', async () => {
+    const result = await adapter.runShell(tmpdir(), `"${process.execPath}" -e "process.stdout.write(process.env.ARC_PROBE)"`, { env: { ARC_PROBE: 'frozen' } });
+
+    expect(result.output).toBe('frozen');
+  });
+
   it('should run a command line through the shell', async () => {
     const result = await adapter.runShell(tmpdir(), 'echo one && echo two');
 

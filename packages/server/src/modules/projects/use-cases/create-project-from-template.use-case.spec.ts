@@ -34,7 +34,7 @@ describe('CreateProjectFromTemplateUseCase', () => {
     expect(templates.copied).toEqual([{ template: 'web-app', directory: '/workspaces/my-shop' }]);
     expect(repository.initialized).toEqual(['/workspaces/my-shop']);
     expect(await previews.get('my-shop')).toEqual(PROJECT_TEMPLATES['web-app'].preview);
-    expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install' }]);
+    expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install --frozen-lockfile' }]);
     expect(notifier.notifications).toBe(1);
   });
 

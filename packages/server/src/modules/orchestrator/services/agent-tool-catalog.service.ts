@@ -203,7 +203,7 @@ export class AgentToolCatalogService {
           description: 'Commands that make the project ready to run, in order (e.g. installing dependencies). Each runs to its end.',
           items: object({
             name: string('Lower case letters, digits and dashes (e.g. "install").'),
-            command: string('e.g. "pnpm install".'),
+            command: string('e.g. "pnpm install --frozen-lockfile".'),
             directory,
           }, ['name', 'command']),
         },

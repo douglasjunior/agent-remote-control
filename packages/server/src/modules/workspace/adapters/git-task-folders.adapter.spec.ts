@@ -11,7 +11,7 @@ import { StubUserShell } from '../../child-processes/testing/stub-user-shell.js'
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
-import { IWorkspaceCommandPort, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
+import { IWorkspaceCommandPort, type WorkspaceCommandOptions, type WorkspaceCommandResult } from '../ports/workspace-command.port.js';
 import { ProjectTaskFolderConfigService } from '../services/project-task-folder-config.service.js';
 import { TaskFoldersChangeNotifierService } from '../services/task-folders-change-notifier.service.js';
 
@@ -59,7 +59,7 @@ const registry = new StubChildProcessRegistry();
 
 /** Runs the real commands, except that the set-up commands are recorded and not run. */
 class RecordingCommands implements IWorkspaceCommandPort {
-  readonly shell: { cwd: string; command: string }[] = [];
+  readonly shell: { cwd: string; command: string; env?: Readonly<Record<string, string>> }[] = [];
   exitCode = 0;
   /** Git commands, by their first arguments, that fail instead of running. */
   failing: string[] = [];
@@ -78,8 +78,8 @@ class RecordingCommands implements IWorkspaceCommandPort {
     return this.real.run(cwd, command, args, options);
   }
 
-  async runShell(cwd: string, command: string): Promise<WorkspaceCommandResult> {
-    this.shell.push({ cwd, command });
+  async runShell(cwd: string, command: string, options?: WorkspaceCommandOptions): Promise<WorkspaceCommandResult> {
+    this.shell.push({ cwd, command, ...(options?.env !== undefined && { env: options.env }) });
     return { exitCode: this.exitCode, output: this.exitCode === 0 ? '' : 'install failed' };
   }
 }
@@ -222,6 +222,16 @@ describe('GitTaskFoldersAdapter', () => {
       await adapter.prepare(request({ name: 'T-5', branch: 'feat/t-5' }));
 
       expect(commands.shell.map(({ command }) => command)).toEqual(['pnpm install --frozen-lockfile', 'pnpm install --frozen-lockfile', 'pnpm install --frozen-lockfile']);
+    });
+
+    it('should run an inferred install with the variables it needs', async () => {
+      writeFileSync(join(project('shop'), 'Gemfile.lock'), '');
+      git(project('shop'), 'add', '.');
+      git(project('shop'), 'commit', '-q', '-m', 'lockfile');
+
+      const folder = await adapter.prepare(request());
+
+      expect(commands.shell).toEqual([{ cwd: folder.path, command: 'bundle install', env: { BUNDLE_FROZEN: 'true' } }]);
     });
 
     it('should report a failing set-up command and a copy that fails, and keep the folder', async () => {

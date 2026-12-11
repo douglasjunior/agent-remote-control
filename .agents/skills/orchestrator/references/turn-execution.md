@@ -32,9 +32,10 @@ A role whose contract has `worktree: 'task'` runs in a task folder instead of th
 
 - `.arc/project.json` in the project folder lists `copy` (git-ignored paths, relative to the project folder, copied into
   a new task folder when they exist; a path that leaves the folder is ignored) and `setup` (a command run once in it).
-  Without `setup`, the command the lockfile implies runs (`pnpm install --frozen-lockfile`, `npm ci`, `yarn install`,
-  `bun install --frozen-lockfile`, `uv sync`, `poetry install`, `bundle install`, `composer install`), and none without a
-  lockfile; the server never assumes a package manager. A failing copy or set-up does not fail the folder.
+  Without `setup`, the install the lockfile implies runs, in the mode of its manager that never rewrites the lockfile
+  (`inferSetupCommand`: `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --frozen-lockfile`,
+  `bun install --frozen-lockfile`, `uv sync --locked`, `poetry install`, `bundle install` with `BUNDLE_FROZEN=true`,
+  `composer install`, the variables passed through `WorkspaceCommandOptions.env`), and none without a lockfile; the server never assumes a package manager. A failing copy or set-up does not fail the folder.
 - Git operations on one clone run one at a time behind a lock per clone, and the storage file lock covers a second process.
 - Release removes inner worktrees first and stops at the first refusal, because removing an outer worktree deletes the
   files of the clones it ignores with no check. A squash merge is told by `git cherry`, a merge by `git merge-base --is-ancestor`.

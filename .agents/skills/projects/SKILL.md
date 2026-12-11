@@ -23,7 +23,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
 
 - `PROJECT_TEMPLATES` (`constants/project-templates.constant.ts`) is keyed by `PROJECT_TEMPLATE_IDS` of the protocol
   (`project.ts`) and gives each template its `folder`, `preview` (a `ProjectPreview`) and `description`. `web-app`
-  records the setup step `install` (`pnpm install`) and the web service `web` (`pnpm dev -- --host 127.0.0.1 --port
+  records the setup step `install` (`pnpm install --frozen-lockfile`) and the web service `web` (`pnpm dev -- --host 127.0.0.1 --port
   {port} --strictPort`, built with `pnpm build` into `dist`), describes its Vite/React/Tailwind/shadcn/Vitest skeleton, loads React Grab from `src/main.tsx` in development only, and ignores `node_modules`, `dist`, `*.tsbuildinfo`, `.DS_Store`, `Thumbs.db`, `.vitest` and `coverage` (what the template's tests write) in `.gitignore`.
 - `LocalProjectTemplatesAdapter` (`IProjectTemplatesPort`) resolves `packages/server/templates` four levels above
   itself, which is the same place from `src/` and from the built `dist/`, where the Docker image copies the

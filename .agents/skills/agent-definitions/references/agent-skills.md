@@ -70,8 +70,9 @@ a front reaching its backend through its dev server or a relative address, confi
 ignored file, every command unattended in the foreground), and when one fails, nothing recorded that works around it
 but the smallest change a developer of the project would accept, brought to the user and made a task once agreed (the
 README test and the workarounds it rules out); the values of one run on the command line (a variable set wins over
-`.env`), a missing ignored `.env` copied from the template by a setup step, and `ARC_PREVIEW_NAME` for what a tool
-keeps by name; reading the README,
+`.env`), installs that never rewrite the lockfile (each manager's frozen mode; a lockfile out of step is a change of the
+project or of the task), a missing ignored `.env` copied from the template by a setup step, and `ARC_PREVIEW_NAME`
+for what a tool keeps by name; reading the README,
 manifests, workspace file and compose files to find every app with a page (each front of a monorepo), its backends and
 its backing services; that every command is a command line of the user's login shell, with the functions and
 aliases of its startup files (a version manager chosen in the command, a missing version installed by a setup step);
