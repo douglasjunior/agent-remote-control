@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 
 import { RuntimeSettingsModule } from '../settings/runtime-settings.module.js';
 
-import { LoginShellPathSourceAdapter } from './adapters/login-shell-path-source.adapter.js';
-import { WindowsRegistryPathSourceAdapter } from './adapters/windows-registry-path-source.adapter.js';
-import { IUserPathSourcePort } from './ports/user-path-source.port.js';
-import { IUserPathPort } from './ports/user-path.port.js';
+import { LoginShellSourceAdapter } from './adapters/login-shell-source.adapter.js';
+import { WindowsRegistryShellSourceAdapter } from './adapters/windows-registry-shell-source.adapter.js';
+import { IUserShellSourcePort } from './ports/user-shell-source.port.js';
+import { IUserShellPort } from './ports/user-shell.port.js';
 import { DataDirectoryService } from './services/data-directory.service.js';
 import { ServerEnvironmentService } from './services/server-environment.service.js';
-import { UserPathService } from './services/user-path.service.js';
+import { UserShellService } from './services/user-shell.service.js';
 import { WorkspaceDirectoryService } from './services/workspace-directory.service.js';
 
 
@@ -19,11 +19,13 @@ import { WorkspaceDirectoryService } from './services/workspace-directory.servic
     ServerEnvironmentService,
     WorkspaceDirectoryService,
     {
-      provide: IUserPathSourcePort,
-      useFactory: (): IUserPathSourcePort => (process.platform === 'win32' ? new WindowsRegistryPathSourceAdapter() : new LoginShellPathSourceAdapter()),
+      provide: IUserShellSourcePort,
+      inject: [DataDirectoryService],
+      useFactory: (dataDirectory: DataDirectoryService): IUserShellSourcePort =>
+        (process.platform === 'win32' ? new WindowsRegistryShellSourceAdapter() : new LoginShellSourceAdapter(dataDirectory)),
     },
-    { provide: IUserPathPort, useClass: UserPathService },
+    { provide: IUserShellPort, useClass: UserShellService },
   ],
-  exports: [DataDirectoryService, ServerEnvironmentService, WorkspaceDirectoryService, IUserPathPort],
+  exports: [DataDirectoryService, ServerEnvironmentService, WorkspaceDirectoryService, IUserShellPort],
 })
 export class PathsModule {}

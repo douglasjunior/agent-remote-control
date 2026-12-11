@@ -1,11 +1,11 @@
 import { createTestingModule } from '../../../test/testing-module.js';
 
-import { LoginShellPathSourceAdapter } from './adapters/login-shell-path-source.adapter.js';
-import { WindowsRegistryPathSourceAdapter } from './adapters/windows-registry-path-source.adapter.js';
+import { LoginShellSourceAdapter } from './adapters/login-shell-source.adapter.js';
+import { WindowsRegistryShellSourceAdapter } from './adapters/windows-registry-shell-source.adapter.js';
 import { PathsModule } from './paths.module.js';
-import { IUserPathSourcePort } from './ports/user-path-source.port.js';
-import { IUserPathPort } from './ports/user-path.port.js';
-import { UserPathService } from './services/user-path.service.js';
+import { IUserShellSourcePort } from './ports/user-shell-source.port.js';
+import { IUserShellPort } from './ports/user-shell.port.js';
+import { UserShellService } from './services/user-shell.service.js';
 
 
 describe('PathsModule', () => {
@@ -16,15 +16,15 @@ describe('PathsModule', () => {
   });
 
   it.each([
-    ['linux', LoginShellPathSourceAdapter],
-    ['darwin', LoginShellPathSourceAdapter],
-    ['win32', WindowsRegistryPathSourceAdapter],
-  ])('should read the user PATH on %s with the matching source', async (name, source) => {
+    ['linux', LoginShellSourceAdapter],
+    ['darwin', LoginShellSourceAdapter],
+    ['win32', WindowsRegistryShellSourceAdapter],
+  ])('should read the user shell on %s with the matching source', async (name, source) => {
     Object.defineProperty(process, 'platform', { value: name });
     const module = await createTestingModule({ imports: [PathsModule] }).compile();
 
-    expect(module.get(IUserPathSourcePort)).toBeInstanceOf(source);
-    expect(module.get(IUserPathPort)).toBeInstanceOf(UserPathService);
+    expect(module.get(IUserShellSourcePort)).toBeInstanceOf(source);
+    expect(module.get(IUserShellPort)).toBeInstanceOf(UserShellService);
     await module.close();
   });
 });

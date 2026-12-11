@@ -1,3 +1,4 @@
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { SETTING_KEYS, SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 
@@ -5,7 +6,8 @@ import { ChildEnvironmentService } from './child-environment.service.js';
 
 
 describe('ChildEnvironmentService', () => {
-  const service = (values: ConstructorParameters<typeof StubRuntimeSettings>[0] = {}) => new ChildEnvironmentService(new StubRuntimeSettings(values));
+  const service = (values: ConstructorParameters<typeof StubRuntimeSettings>[0] = {}, shell = new StubUserShell()) =>
+    new ChildEnvironmentService(new StubRuntimeSettings(values), shell);
 
   afterEach(() => {
     rs.unstubAllEnvs();
@@ -16,6 +18,14 @@ describe('ChildEnvironmentService', () => {
     rs.stubEnv('PATH', '/usr/bin');
 
     expect(service().build()).toMatchObject({ SSH_AUTH_SOCK: '/tmp/ssh-agent.socket', PATH: '/usr/bin' });
+  });
+
+  it('should add what the user\'s shell exports under the server\'s own variables, without the catalog', () => {
+    rs.stubEnv('JAVA_HOME', '/server/java');
+    const shell = new StubUserShell({ TOOL_HOME_OF_SHELL: '/home/me/.tool', JAVA_HOME: '/shell/java', DISCORD_BOT_TOKEN: 'secret' });
+
+    expect(service({}, shell).build()).toMatchObject({ TOOL_HOME_OF_SHELL: '/home/me/.tool', JAVA_HOME: '/server/java' });
+    expect(service({}, shell).build()).not.toHaveProperty('DISCORD_BOT_TOKEN');
   });
 
   it('should withhold every variable of the catalog, secrets included', () => {

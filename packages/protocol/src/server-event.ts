@@ -18,6 +18,7 @@ import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
 import { speechDeviceSchema, speechModelOptionSchema, speechSetupStateSchema } from './speech.js';
 import { appliedSquadSchema, squadSchema } from './squad.js';
+import { userShellProblemSchema } from './user-shell.js';
 
 
 export const interruptedWorkSchema = z.object({
@@ -240,6 +241,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** `process.platform` of the host, for the wording of the steps. */
     platform: z.string(),
   }),
+  /** How the host runs the commands of the projects and agents: `null` when with the functions and aliases of the user's shell. */
+  z.object({ type: z.literal('shell.status'), problem: userShellProblemSchema.nullable() }),
   z.object({ type: z.literal('models.list'), agentId: z.string(), models: z.array(agentOptionSchema) }),
   z.object({
     type: z.literal('efforts.list'),

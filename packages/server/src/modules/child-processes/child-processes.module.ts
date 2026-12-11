@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { PathsModule } from '../paths/paths.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 
 import { ManagedProcessRunnerAdapter } from './adapters/managed-process-runner.adapter.js';
@@ -13,7 +14,7 @@ import { ChildSpawnerService } from './services/child-spawner.service.js';
 
 
 @Module({
-  imports: [SettingsModule],
+  imports: [PathsModule, SettingsModule],
   providers: [
     { provide: IChildEnvironmentPort, useClass: ChildEnvironmentService },
     { provide: IChildProcessRegistryPort, useClass: ChildProcessRegistryService },

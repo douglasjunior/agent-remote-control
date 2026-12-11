@@ -103,8 +103,8 @@ describe('AgentSkillsService', () => {
     const { service, userSkills } = setup();
     userSkills.skills = [userSkill('cypress', ['QA'])];
 
-    expect((await service.list('TECH_LEAD')).map(skill => skill.name)).not.toContain('project-preview');
-    expect(await service.read('TECH_LEAD', 'project-preview', 'tools')).toMatchObject({ name: 'project-preview', content: expect.stringContaining('Call `project_set_preview`') });
+    expect((await service.list('QA')).map(skill => skill.name)).not.toContain('project-preview');
+    expect(await service.read('QA', 'project-preview', 'tools')).toMatchObject({ name: 'project-preview', content: expect.stringContaining('Call `project_set_preview`') });
     expect(await service.read('CEO', 'cypress', 'tags')).toMatchObject({ content: 'Run it.' });
     expect((await service.read('QA', 'agent-team', 'tags'))?.content).toContain('### CEO');
     expect(await service.read('QA', 'missing', 'tags')).toBeUndefined();

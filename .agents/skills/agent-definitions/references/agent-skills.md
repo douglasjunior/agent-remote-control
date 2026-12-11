@@ -20,7 +20,7 @@ prompts and other skills take the names too), listed in `BUILT_IN_SKILLS` (`cons
 | CEO, PRODUCT_OWNER, UX_DESIGNER, TECH_LEAD, IT_SUPPORT | `asking-the-user` |
 | DEVELOPER, GIT_OPS | `git-remote` |
 | GIT_OPS | `repository-setup` |
-| CEO, GIT_OPS, DEVELOPER, IT_SUPPORT | `project-preview` |
+| CEO, GIT_OPS, TECH_LEAD, DEVELOPER, IT_SUPPORT | `project-preview` |
 | CODE_REVIEWER | `review-publishing` |
 | DEVELOPER, CODE_REVIEWER, QA | `running-checks` |
 | QA | `running-the-app`, `web-ui-testing`, `api-testing`, `mobile-testing` |
@@ -64,9 +64,13 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 
 How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`): reading the README,
 manifests, workspace file and compose files to find every app with a page (each front of a monorepo), its backends and
-its backing services; the setup steps (at most `MAX_SETUP_STEPS`, one root install for a workspace); the services (at
-most `MAX_PREVIEW_SERVICES`) with `{port}`, `{port:<name>}` and `ARC_PORT_<NAME>`, `web`, `depends_on`, `ready_port`
-for a compose service and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
+its backing services; that every command is a command line of the user's login shell, with the functions and
+aliases of its startup files (a version manager chosen in the command, a missing version installed by a setup step);
+one entry per step and process, never one script that starts several (a setup step runs once, a service stays up, a
+`prepare_command` needs a running service and ends); the setup steps (at most `MAX_SETUP_STEPS`, one root install for
+a workspace); the services (at most `MAX_PREVIEW_SERVICES`) with `{port}`, `{port:<name>}` and `ARC_PORT_<NAME>`,
+`web`, `depends_on`, `ready_port` for a compose service, `prepare_command` (migrations, seeds; not `migrate && dev`,
+which gives them the 60 s the service has to listen) and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
 grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface).
 
 ### `running-checks`

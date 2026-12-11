@@ -12,7 +12,7 @@ import { StubAgentPortFactory } from '../../orchestrator/testing/stub-agent-port
 import { buildStubProfile } from '../../orchestrator/testing/stub-agent-settings-store.js';
 import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skills.port.js';
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
-import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -38,6 +38,7 @@ import { WebConversationUploadsService } from '../services/web-conversation-uplo
 import { WebFileSearchSessionsService } from '../services/web-file-search-sessions.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
+import { WebShellStatusService } from '../services/web-shell-status.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -170,14 +171,15 @@ describe('WebConnectionHandler', () => {
       new ListPendingQuestionsUseCase(events, store),
       push.service,
       previews,
-      new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserPath()), webAgentAuth),
+      new WebAgentAvailabilityService(new ListAgentAvailabilityUseCase(agentFactory, new StubUserShell()), webAgentAuth),
       new WebRequirementsService(
-        new CheckRequirementsUseCase(new StubFileSystem(), new StubUserPath(), new StubProcessRunner(), new StubGitAvailability(), new StubRequirementCatalog('linux')),
+        new CheckRequirementsUseCase(new StubFileSystem(), new StubUserShell(), new StubProcessRunner(), new StubGitAvailability(), new StubRequirementCatalog('linux')),
         new InstallRequirementUseCase(new StubProcessRunner(), new StubRequirementCatalog('linux')),
       ),
       webSpeech,
       new DiscardDraftConversationUseCase(store, uploads, harness.draftOwners),
       harness.draftOwners,
+      new WebShellStatusService(new StubUserShell(), harness.registry),
     );
     handler.onModuleInit();
     connection = new FakeClientConnection();
@@ -189,19 +191,20 @@ describe('WebConnectionHandler', () => {
     rs.unstubAllEnvs();
   });
 
-  it('should authenticate a correct token, tell it the upload limits and register the connection', () => {
+  it('should authenticate a correct token, tell it the upload limits and the shell status and register the connection', async () => {
     connection.receive({ type: 'auth', token: 'secret' });
+    await rs.advanceTimersByTimeAsync(0);
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS, { type: 'shell.status', problem: null }]);
     expect(harness.registry.size).toBe(OBSERVER_AND_CLIENT);
   });
 
   it('should answer the heartbeat of an authenticated connection', async () => {
     connection.receive({ type: 'auth', token: 'secret' });
-    connection.receive({ type: 'ping' });
     await rs.advanceTimersByTimeAsync(0);
+    connection.receive({ type: 'ping' });
 
-    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS, { type: 'pong' }]);
+    expect(connection.sent).toEqual([{ type: 'auth.ok' }, UPLOAD_LIMITS, SPEECH_STATUS, { type: 'shell.status', problem: null }, { type: 'pong' }]);
   });
 
   it('should not close an authenticated connection when the timeout elapses', () => {
@@ -262,10 +265,11 @@ describe('WebConnectionHandler', () => {
         await rs.advanceTimersByTimeAsync(0);
       }
     };
-    const sent = () => connection.sent.slice(3);
+    const sent = () => connection.sent.slice(4);
 
-    beforeEach(() => {
+    beforeEach(async () => {
       connection.receive({ type: 'auth', token: 'secret' });
+      await settle();
     });
 
     it('should answer questions.pending with the questions waiting in every conversation', async () => {
@@ -274,7 +278,7 @@ describe('WebConnectionHandler', () => {
         id: 'q1', at: '2026-01-01T00:00:00.000Z', type: 'question', askerRole: 'DEVELOPER', askerRoleName: 'Developer',
         text: 'Which branch?', options: [], number: 1, total: 1, closed: false,
       });
-      connection.sent.length = 3;
+      connection.sent.length = 4;
 
       connection.receive({ type: 'questions.pending' });
       await settle();
@@ -309,10 +313,11 @@ describe('WebConnectionHandler', () => {
       const elsewhere = Object.assign(new FakeClientConnection('elsewhere'), traits);
       transport.connect(elsewhere);
       elsewhere.receive({ type: 'auth', token: 'secret' });
+      await settle();
       elsewhere.receive({ type: 'lan.access.get' });
       await settle();
 
-      expect(elsewhere.sent.slice(3)).toEqual([{ type: 'lan.access', access: { state: 'withheld' } }]);
+      expect(elsewhere.sent.slice(4)).toEqual([{ type: 'lan.access', access: { state: 'withheld' } }]);
     });
 
     it('should answer quota.get to the requester with the reports and their time', async () => {

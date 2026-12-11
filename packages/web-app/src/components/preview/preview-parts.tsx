@@ -1,5 +1,5 @@
 import type { MessageParams } from '@agent-remote-control/protocol/message-text';
-import type { PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewServicePhase, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
 import type { TFunction } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -13,6 +13,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { fixPreviewPrompt, type PreviewFailureStep, setUpPreviewPrompt } from './preview-prompts.js';
 import { type PreviewView, serviceStateOf } from './preview-view.js';
 import type { TargetChoice } from './use-target-choices.js';
+
+
+const PHASE_TEXTS = { prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
 
 
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
@@ -112,7 +115,7 @@ function ServiceList({ services }: { readonly services: readonly PreviewServiceS
       case 'waiting':
         return t('services.waiting');
       case 'starting':
-        return service.phase === 'build' ? t('services.building') : t('services.starting');
+        return t(`services.${PHASE_TEXTS[service.phase]}`);
       case 'running':
         return t('services.running');
       case 'failed':
@@ -149,8 +152,9 @@ type Failure = {
  * Why a setup step or a service failed, in plain words, with its whole output to read or copy, and a button that hands
  * the composer a message asking the CEO to fix it.
  */
-function FailureAlert({ failure, project, task, onDraft }: {
+function FailureAlert({ failure, preview, project, task, onDraft }: {
   readonly failure: Failure;
+  readonly preview: string | null;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly onDraft: (draft: string) => void;
@@ -159,11 +163,12 @@ function FailureAlert({ failure, project, task, onDraft }: {
   const { step, name, error, logs, logsCut } = failure;
   const failed: Record<PreviewFailureStep, string> = {
     setup: t('failure.setupFailed', { name }),
+    prepare: t('failure.prepareFailed', { name }),
     start: t('failure.serviceFailed', { name }),
     build: t('failure.buildFailed', { name }),
   };
   const log = logs.join('\n');
-  const fix = () => onDraft(fixPreviewPrompt({ project, taskId: task?.taskId, step, name, error, logs, logsCut }));
+  const fix = () => onDraft(fixPreviewPrompt({ preview, project, taskId: task?.taskId, step, name, error, logs, logsCut }));
 
   return (
     <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
@@ -238,7 +243,7 @@ export function PreviewBody({ view, service, refusal, project, task, onRetry, on
   const failures = failuresOf(view, service);
   const failureAlerts = (
     <>
-      {failures.map(failure => <FailureAlert key={`${failure.step}:${failure.name}`} failure={failure} project={project} task={task} onDraft={onDraft} />)}
+      {failures.map(failure => <FailureAlert key={`${failure.step}:${failure.name}`} failure={failure} preview={service} project={project} task={task} onDraft={onDraft} />)}
       <Button className="self-start" onClick={onRetry}>{t('actions.retry', { ns: 'common' })}</Button>
     </>
   );
@@ -291,7 +296,7 @@ function startingText(t: TFunction<'preview'>, view: PreviewView, shown: Preview
     return t('body.waitingFor', { name: shown.name });
   }
   if (shown?.status === 'starting') {
-    return shown.phase === 'build' ? t('body.building', { name: shown.name }) : t('body.starting', { name: shown.name });
+    return t(`body.${PHASE_TEXTS[shown.phase]}`, { name: shown.name });
   }
   return t('body.startingPreview');
 }

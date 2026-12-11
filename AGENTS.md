@@ -36,7 +36,7 @@ agent-remote-control/
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
 │       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
-│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService), and the user's PATH merged into the process PATH (IUserPathPort)
+│       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService), and the user's shell (IUserShellPort): its PATH merged into the process PATH, the variables it exports and the snapshot of its functions and aliases that command lines run with
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
 │       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, the preview of each project: its setup steps and services (IProjectPreviewPort)

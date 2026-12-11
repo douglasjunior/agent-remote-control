@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
 
 import type { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { StubFileSystem } from '../../storage/testing/stub-file-system.port.js';
 import { StubAgentCliResolver } from '../testing/stub-agent-cli-resolver.js';
 
@@ -17,16 +17,16 @@ import { OpenCodeAdapter } from './opencode.adapter.js';
 describe('AcpAgentPortFactoryAdapter', () => {
   let resolver: StubAgentCliResolver;
   let factory: AcpAgentPortFactoryAdapter;
-  let userPath: StubUserPath;
+  let userShell: StubUserShell;
 
   beforeEach(() => {
     resolver = new StubAgentCliResolver();
-    userPath = new StubUserPath();
+    userShell = new StubUserShell();
     factory = new AcpAgentPortFactoryAdapter(
       resolver,
       new StubFileSystem(),
       {} as IProcessRunnerPort,
-      userPath,
+      userShell,
     );
   });
 
@@ -71,12 +71,12 @@ describe('AcpAgentPortFactoryAdapter', () => {
 
     it('should see an agent installed after the factory was created, reading the user PATH again when it is missing', () => {
       expect(factory.isAgentAvailable('copilot')).toBe(false);
-      expect(userPath.staleRefreshes).toBe(1);
+      expect(userShell.staleRefreshes).toBe(1);
 
       resolver.paths.copilot = '/bin/copilot';
 
       expect(factory.isAgentAvailable('copilot')).toBe(true);
-      expect(userPath.staleRefreshes).toBe(1);
+      expect(userShell.staleRefreshes).toBe(1);
     });
 
     it('should create an agent whose CLI does not resolve', () => {

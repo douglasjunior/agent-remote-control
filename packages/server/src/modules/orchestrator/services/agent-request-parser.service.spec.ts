@@ -268,7 +268,7 @@ describe('AgentRequestParserService', () => {
     const tag = `<project_set_preview project="shop">
   <setup name="install" command="pnpm install"/>
   <service name="db" command="docker compose up db" ready_port="5432"/>
-  <service name="api" command="pnpm dev --port {port}" directory="apps/api" depends_on="db"/>
+  <service name="api" command="pnpm dev --port {port}" directory="apps/api" depends_on="db" prepare_command="pnpm migrate"/>
   <service name="store" command="vite --port {port}" directory="apps/store" web="true" depends_on="api, none" build_command="pnpm build" output_dir="."/>
 </project_set_preview>`;
     expect(parser.parse(tag)).toEqual({
@@ -280,9 +280,9 @@ describe('AgentRequestParserService', () => {
           preview: {
             setup: [{ name: 'install', command: 'pnpm install', directory: null }],
             services: [
-              { name: 'db', command: 'docker compose up db', directory: null, web: false, dependsOn: [], readyPort: 5432, buildCommand: null, outputDir: null },
-              { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'], readyPort: null, buildCommand: null, outputDir: null },
-              { name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'], readyPort: null, buildCommand: 'pnpm build', outputDir: '.' },
+              { name: 'db', command: 'docker compose up db', directory: null, web: false, dependsOn: [], readyPort: 5432, prepareCommand: null, buildCommand: null, outputDir: null },
+              { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'], readyPort: null, prepareCommand: 'pnpm migrate', buildCommand: null, outputDir: null },
+              { name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'], readyPort: null, prepareCommand: null, buildCommand: 'pnpm build', outputDir: '.' },
             ],
           },
         },

@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { tmpdir } from 'node:os';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IUserPathPort } from '../../paths/ports/user-path.port.js';
+import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { NODE_MINIMUM_MAJOR, PNPM_MINIMUM_MAJOR, type RequirementHint } from '../constants/requirements.constant.js';
 import type { RequirementRequester } from '../models/requirement-requester.model.js';
@@ -31,14 +31,14 @@ type VersionedTool = {
 export class CheckRequirementsUseCase {
   constructor(
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
-    @Inject(IUserPathPort) private readonly userPath: IUserPathPort,
+    @Inject(IUserShellPort) private readonly userShell: IUserShellPort,
     @Inject(IProcessRunnerPort) private readonly processRunner: IProcessRunnerPort,
     @Inject(IGitAvailabilityPort) private readonly git: IGitAvailabilityPort,
     private readonly catalog: RequirementCatalogService,
   ) {}
 
   async execute({ refresh = false, onServerMachine }: RequirementRequester & { readonly refresh?: boolean }): Promise<RequirementsReport> {
-    await (refresh ? this.userPath.refresh() : this.userPath.settled());
+    await (refresh ? this.userShell.refresh() : this.userShell.settled());
     const git = await this.git.isAvailable() ? { ok: true } : { ok: false, ...this.catalog.gitHint() };
     return {
       git,

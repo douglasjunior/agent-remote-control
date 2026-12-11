@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { OWN_PORT_TOKEN, startOrder, usesOwnPort } from '../../projects/utils/project-preview.util.js';
 import type { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import { START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
@@ -14,11 +15,10 @@ import { directoryIn, errorText } from '../utils/preview-run.util.js';
 
 import { OutputTail } from './output-tail.js';
 import { PreviewSetup, type PreviewSetupDependencies } from './preview-setup.js';
-import { runToEnd, STEP_TIMEOUT_MS } from './run-to-end.js';
+import { runToEnd } from './run-to-end.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
-export const START_TIMEOUT_MS = 60_000;
 export const DEFAULT_OUTPUT_DIR = 'dist';
 export type PreviewRunDependencies = {
   readonly processes: IPreviewProcessPort;
@@ -69,7 +69,8 @@ type ServiceRun = {
 
 /**
  * The preview of one folder in one mode: the setup steps run once, in order, then the services the opened previews
- * need start, each once its dependencies are ready, with a process, a port, a log and, for a page, a proxy of its own.
+ * need start, each once its dependencies are ready and its preparation ended, with a process, a port, a log and, for a
+ * page, a proxy of its own.
  * A service that fails leaves the others running. A dev preview with setup steps watches the manifests and lockfiles
  * of their folders and, when they change, runs the setup again and restarts its services.
  */
@@ -240,7 +241,37 @@ export class PreviewRun {
         return;
       }
     }
+    if (run.definition.prepareCommand !== null && !await this.prepare(run, generation, run.definition.prepareCommand)) {
+      return;
+    }
     await this.startProcess(run, generation);
+  }
+
+  /** Runs the service's preparation to its end; `false` when it failed or the start it belongs to is over. */
+  private async prepare(run: ServiceRun, generation: number, command: string): Promise<boolean> {
+    this.setState(run, { ...identityOf(run.definition), status: 'starting', phase: 'prepare' });
+    const servicePorts = this.dependencyPorts(run.definition);
+    const code = await runToEnd(this.deps.processes, {
+      tail: run.tail,
+      directory: directoryIn(this.options.folder, run.definition.directory),
+      command: withPorts(command, null, servicePorts),
+      servicePorts,
+      started: (process) => {
+        run.process = process;
+      },
+      stopped: () => this.isStale(run, generation),
+    });
+    if (this.isStale(run, generation)) {
+      return false;
+    }
+    run.process = undefined;
+    if (code === 0) {
+      return true;
+    }
+    this.fail(run, 'prepare', code === 'timeout'
+      ? messageOf('preview.prepareTimedOut', { minutes: STEP_TIMEOUT_MS / 60_000 })
+      : code === null ? messageOf('preview.prepareStopped') : messageOf('preview.prepareStoppedWithCode', { code }));
+    return false;
   }
 
   private async startProcess(run: ServiceRun, generation: number): Promise<void> {

@@ -244,5 +244,11 @@
     "high": "Alto",
     "xhigh": "Extra alto",
     "max": "Máximo"
+  },
+  "shellNotice": {
+    "title": "Los comandos se ejecutan sin la configuración de tu {{shell}}",
+    "unsupported": "ARC carga las funciones y los alias solo de zsh y bash, así que los comandos de los proyectos y de los agentes se ejecutan sin los de {{shell}}, como nvm. Las variables que exporta siguen aplicándose.",
+    "failed": "ARC no pudo ejecutar los archivos de inicio de {{shell}}, así que los comandos de los proyectos y de los agentes se ejecutan sin sus funciones y alias, como nvm. Revisa esos archivos y reinicia ARC.",
+    "timedOut": "Los archivos de inicio de {{shell}} tardaron más de {{seconds}} segundos, así que los comandos de los proyectos y de los agentes se ejecutan sin sus funciones y alias, como nvm. Hazlos más rápidos y reinicia ARC."
   }
 }

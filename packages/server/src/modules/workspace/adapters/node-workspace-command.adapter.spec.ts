@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { ChildProcessRegistryService } from '../../child-processes/services/child-process-registry.service.js';
 import { ChildSpawnerService } from '../../child-processes/services/child-spawner.service.js';
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 
 import { NodeWorkspaceCommandAdapter } from './node-workspace-command.adapter.js';
 
@@ -13,7 +14,7 @@ import { NodeWorkspaceCommandAdapter } from './node-workspace-command.adapter.js
 describe('NodeWorkspaceCommandAdapter', () => {
   const registry = new ChildProcessRegistryService();
   const register = rs.spyOn(registry, 'register');
-  const adapter = new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry);
+  const adapter = new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry, new StubUserShell()), registry);
 
   it('should run a program in a folder and return what it wrote', async () => {
     const folder = realpathSync(mkdtempSync(join(tmpdir(), 'arc-command-')));
@@ -61,7 +62,7 @@ describe('NodeWorkspaceCommandAdapter', () => {
 
   it('should run a program with the environment built for it', async () => {
     const environment = new StubChildEnvironment({ ARC_PROBE: 'base' });
-    const result = await new NodeWorkspaceCommandAdapter(new ChildSpawnerService(environment, registry), registry)
+    const result = await new NodeWorkspaceCommandAdapter(new ChildSpawnerService(environment, registry, new StubUserShell()), registry)
       .run(tmpdir(), process.execPath, ['-e', 'process.stdout.write(`${process.env.ARC_PROBE}${process.env.GIT_TERMINAL_PROMPT}${process.env.HOME}`)']);
 
     expect(result.output).toBe('base0undefined');

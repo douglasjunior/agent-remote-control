@@ -25,6 +25,7 @@ import { SettingsViewsProvider } from './server-settings/settings-views-provider
 import { SETTINGS_PATH, settingsState } from './settings-hub/settings-paths.js';
 import { RemoteLinkProvider } from './share/remote-link-provider.js';
 import { ShareDialog } from './share/share-dialog.js';
+import { ShellProblemToast } from './shell/shell-problem-toast.js';
 import { Button, buttonVariants } from './ui/button.js';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet.js';
 import { Toaster } from './ui/sonner.js';
@@ -51,6 +52,7 @@ export function AppLayout() {
               <FirstRun />
               <Toaster position="bottom-right" toastOptions={{ closeButtonAriaLabel: t('actions.close') }} />
               <DesktopUpdateToast />
+              <ShellProblemToast />
             </RemoteLinkProvider>
           </SettingsViewsProvider>
         </AgentAuthProvider>

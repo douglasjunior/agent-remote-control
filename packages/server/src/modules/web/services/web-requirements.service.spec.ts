@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { StubProcessRunner } from '../../child-processes/testing/stub-process-runner.port.js';
-import { StubUserPath } from '../../paths/testing/stub-user-path.js';
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
@@ -27,7 +27,7 @@ describe('WebRequirementsService', () => {
     connection = new FakeClientConnection('requester');
     const catalog = new StubRequirementCatalog('darwin');
     service = new WebRequirementsService(
-      new CheckRequirementsUseCase(fileSystem, new StubUserPath(), new StubProcessRunner(), git, catalog),
+      new CheckRequirementsUseCase(fileSystem, new StubUserShell(), new StubProcessRunner(), git, catalog),
       new InstallRequirementUseCase(runner, catalog),
     );
   });

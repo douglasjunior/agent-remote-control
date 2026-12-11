@@ -23,6 +23,7 @@ import { WebPushService } from '../services/web-push.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebSettingsService } from '../services/web-settings.service.js';
+import { WebShellStatusService } from '../services/web-shell-status.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
 import { WebSpeechService } from '../services/web-speech.service.js';
 import { WebSquadsService } from '../services/web-squads.service.js';
@@ -128,6 +129,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly speech: WebSpeechService,
     private readonly discardDraft: DiscardDraftConversationUseCase,
     private readonly draftOwners: WebDraftOwnersService,
+    private readonly shellStatus: WebShellStatusService,
   ) {}
 
   onModuleInit(): void {
@@ -168,6 +170,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
           connection.send({ type: 'auth.ok' });
           connection.send(this.uploadLimits.event());
           connection.send(this.speech.status());
+          void this.shellStatus.sendTo(connection);
           this.registry.register(connection);
         } else {
           reject();

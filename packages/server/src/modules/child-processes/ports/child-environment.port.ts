@@ -13,9 +13,10 @@ export type ChildEnvironmentOptions = {
 };
 
 /**
- * The environment of every child process the server starts. It begins with the server's own environment, without the
- * variables of the catalog (the secrets and everything else the server reads for itself) and without the ones the
- * shell or the package manager that started the server exported, then adds what the child asks for.
+ * The environment of every child process the server starts. It begins with the server's own environment over what
+ * the user's shell exports (`IUserShellPort`), without the variables of the catalog (the secrets and everything else
+ * the server reads for itself) and without the ones the shell or the package manager that started the server
+ * exported, then adds what the child asks for.
  */
 export interface IChildEnvironmentPort {
   build(options?: ChildEnvironmentOptions): NodeJS.ProcessEnv;

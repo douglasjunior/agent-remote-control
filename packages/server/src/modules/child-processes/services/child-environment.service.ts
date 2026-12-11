@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
 import { SETTING_KEYS, SETTINGS_CATALOG } from '../../settings/constants/settings-catalog.constant.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import type { ChildEnvironmentOptions, IChildEnvironmentPort } from '../ports/child-environment.port.js';
@@ -18,12 +19,15 @@ const LAUNCHER_PREFIX = 'npm_';
 
 @Injectable()
 export class ChildEnvironmentService implements IChildEnvironmentPort {
-  constructor(@Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort) {}
+  constructor(
+    @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
+    @Inject(IUserShellPort) private readonly userShell: IUserShellPort,
+  ) {}
 
   build({ settings = [], defaults = {}, variables = {}, cwd }: ChildEnvironmentOptions = {}): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = {};
     // eslint-disable-next-line no-restricted-properties -- the base of every child's environment, minus the catalog
-    for (const [name, value] of Object.entries(process.env)) {
+    for (const [name, value] of Object.entries({ ...this.userShell.variables(), ...process.env })) {
       if (!CATALOG_VARIABLES.has(name) && !LAUNCHER_VARIABLES.has(name) && !name.startsWith(LAUNCHER_PREFIX)) {
         env[name] = value;
       }

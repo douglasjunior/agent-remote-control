@@ -8,6 +8,7 @@ import { ChildSpawnerService } from '../../child-processes/services/child-spawne
 import { StubChildEnvironment } from '../../child-processes/testing/stub-child-environment.js';
 import { StubChildProcessRegistry } from '../../child-processes/testing/stub-child-process-registry.js';
 import { workspaceDirectoryAt } from '../../paths/testing/fixed-directories.js';
+import { StubUserShell } from '../../paths/testing/stub-user-shell.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { createNodeFileLock } from '../../storage/testing/node-locked-files.js';
 import type { IWorkspaceCommandPort, WorkspaceCommandResult } from '../ports/workspace-command.port.js';
@@ -54,7 +55,7 @@ describe('GitProjectAdapter', () => {
     gitAvailability = new StubGitAvailability();
     adapter = new GitProjectAdapter(
       new LocalWorkspaceAdapter(workspaceDirectoryAt(root)),
-      new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry), registry),
+      new NodeWorkspaceCommandAdapter(new ChildSpawnerService(new StubChildEnvironment(process.env), registry, new StubUserShell()), registry),
       createNodeFileLock(),
       gitAvailability,
     );

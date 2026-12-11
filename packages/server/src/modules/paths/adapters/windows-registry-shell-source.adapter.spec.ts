@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 
-import { WindowsRegistryPathSourceAdapter } from './windows-registry-path-source.adapter.js';
+import { WindowsRegistryShellSourceAdapter } from './windows-registry-shell-source.adapter.js';
 
 
 type Callback = (error: Error | null, stdout: string) => void;
@@ -15,8 +15,8 @@ rs.mock('node:child_process', () => ({
 const { execFile } = await import('node:child_process');
 const execFileMock = rs.mocked(execFile);
 
-describe('WindowsRegistryPathSourceAdapter', () => {
-  const adapter = new WindowsRegistryPathSourceAdapter();
+describe('WindowsRegistryShellSourceAdapter', () => {
+  const adapter = new WindowsRegistryShellSourceAdapter();
   let warn: ReturnType<typeof rs.spyOn>;
 
   beforeEach(() => {
@@ -40,7 +40,11 @@ describe('WindowsRegistryPathSourceAdapter', () => {
       }),
     };
 
-    await expect(adapter.read()).resolves.toBe('C:\\Windows\\system32;C:\\Users\\Zoë\\tools\\bin;C:\\Users\\Zoë\\.local\\bin;%MISSING%\\x');
+    await expect(adapter.read()).resolves.toEqual({
+      variables: { PATH: 'C:\\Windows\\system32;C:\\Users\\Zoë\\tools\\bin;C:\\Users\\Zoë\\.local\\bin;%MISSING%\\x' },
+      commandShell: null,
+      problem: null,
+    });
     expect(adapter.windows).toBe(true);
     const [file, args, options] = execFileMock.mock.calls[0];
     expect(file).toBe('powershell.exe');
@@ -51,15 +55,16 @@ describe('WindowsRegistryPathSourceAdapter', () => {
   it('should take an empty Path where a scope has none', async () => {
     answer = { error: null, stdout: JSON.stringify({ user: { Path: 'C:\\bin' } }) };
 
-    await expect(adapter.read()).resolves.toBe('C:\\bin');
+    await expect(adapter.read()).resolves.toMatchObject({ variables: { PATH: 'C:\\bin' } });
   });
 
-  it('should answer null when PowerShell fails or prints no JSON', async () => {
+  it('should read no variables when PowerShell fails or prints no JSON', async () => {
+    const none = { variables: null, commandShell: null, problem: null };
     answer = { error: new Error('timed out'), stdout: '' };
-    await expect(adapter.read()).resolves.toBeNull();
-    expect(warn).toHaveBeenCalledWith('user_path_read_failed: timed out');
+    await expect(adapter.read()).resolves.toEqual(none);
+    expect(warn).toHaveBeenCalledWith('user_shell_read_failed: timed out');
 
     answer = { error: null, stdout: 'not json' };
-    await expect(adapter.read()).resolves.toBeNull();
+    await expect(adapter.read()).resolves.toEqual(none);
   });
 });

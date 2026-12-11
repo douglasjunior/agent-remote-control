@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IProcessRunnerPort } from '../../child-processes/ports/process-runner.port.js';
-import { IUserPathPort } from '../../paths/ports/user-path.port.js';
+import { IUserShellPort } from '../../paths/ports/user-shell.port.js';
 import { IFileSystemPort } from '../../storage/ports/file-system.port.js';
 import { AGENT_CLIS } from '../constants/agent-clis.constant.js';
 import { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js';
@@ -36,8 +36,8 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     private readonly fileSystem: IFileSystemPort,
     @Inject(IProcessRunnerPort)
     private readonly processRunner: IProcessRunnerPort,
-    @Inject(IUserPathPort)
-    private readonly userPath: IUserPathPort,
+    @Inject(IUserShellPort)
+    private readonly userShell: IUserShellPort,
   ) {
     this.providers = [
       this.provider('agy', () => new AntigravityAdapter(this.cliResolver, this.processRunner)),
@@ -76,7 +76,7 @@ export class AcpAgentPortFactoryAdapter implements IAgentPortFactory {
     }
     const available = this.cliResolver.resolve(agentId) !== null;
     if (!available) {
-      this.userPath.refreshStale();
+      this.userShell.refreshStale();
     }
     return available;
   }

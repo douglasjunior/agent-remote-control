@@ -2,9 +2,10 @@
 name: child-processes
 description: >
   Every child process the server starts: the child-processes module, the environment each child gets
-  (IChildEnvironmentPort, ChildEnvironmentService: the server's environment without the settings catalog and the
-  variables of the shell that launched it, plus what the child asks for), IChildSpawnerPort, the one way to start a
-  child (environment, process group and Windows policy, registration), ManagedProcessRunnerAdapter, the
+  (IChildEnvironmentPort, ChildEnvironmentService: the server's environment over what the user's shell exports, without
+  the settings catalog and the variables of the shell that launched it, plus what the child asks for),
+  IChildSpawnerPort, the one way to start a child (environment, the user's shell for a command line, process group and
+  Windows policy, registration), ManagedProcessRunnerAdapter, the
   IProcessRunnerPort built on it, and the registry that ends every child with its process tree when the server shuts
   down (IChildProcessRegistryPort). Use when starting a process (spawn, execFile, a shell command), when a child needs
   a variable or a setting, or when a new secret or setting is added to the catalog.
@@ -27,7 +28,9 @@ it when the server stops. A module that starts a process imports `ChildProcesses
 `IChildEnvironmentPort.build({ settings?, defaults?, variables?, cwd? })` (`ChildEnvironmentService`) returns the
 environment of one child:
 
-1. The server's `process.env`, without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
+1. The server's `process.env` over what the user's login shell exports (`IUserShellPort.variables()`, the `paths`
+   module, see the `host-supervisor` skill: `NVM_DIR`, `JAVA_HOME`, `ANDROID_HOME`, which an app opened from the Finder
+   or a launcher lacks), without every variable of `SETTINGS_CATALOG` (the `env` of each setting, secrets and
    everything else the server reads for itself) and without `PWD`, `OLDPWD`, `INIT_CWD`, `PROJECT_CWD` and the `npm_*`
    variables that the shell and the package manager that started the server exported, nor `FORCE_COLOR`, which
    `pnpm dev` sets for the server's own output (a child's output reaches the server through a pipe). A secret or a
@@ -53,7 +56,13 @@ it keeps. It owns every platform decision (`utils/platform.util.ts`, `isWindows(
 4. The child is registered with `IChildProcessRegistryPort` with `leadsGroup` as decided. No caller passes it.
 
 `shell: true` runs `command` as a command line of the shell (the dev, set-up and workspace commands, which are written
-by the user or discovered in the project and are not always pnpm); `timeout` and `signal` pass through.
+by the user or discovered in the project and are not always pnpm); `signal` passes through, and `timeout` ends the child
+with its tree through `IChildProcessRegistryPort.terminate` (the shell below does not exec the last command, so a
+signal to the shell alone would leave it running). Off Windows,
+when `IUserShellPort.commandShell()` has the user's shell (zsh or bash), the line runs there as in their terminal:
+`<shell> -c '. "$1"; eval "$2"' arc <snapshot> <line>` loads the snapshot of their functions and aliases (version
+managers such as nvm are functions) and `eval` parses the line after it, since zsh parses a `-c` script whole and
+expands an alias only while parsing. Without one (Windows, another shell, a failed read) the platform's shell runs it.
 
 ## Running a command
 

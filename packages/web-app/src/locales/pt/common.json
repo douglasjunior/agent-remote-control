@@ -244,5 +244,11 @@
     "high": "Alto",
     "xhigh": "Extra alto",
     "max": "Máximo"
+  },
+  "shellNotice": {
+    "title": "Os comandos rodam sem a configuração do seu {{shell}}",
+    "unsupported": "O ARC carrega as funções e os aliases só do zsh e do bash, então os comandos dos projetos e dos agentes rodam sem os do {{shell}}, como o nvm. As variáveis que ele exporta continuam valendo.",
+    "failed": "O ARC não conseguiu rodar os arquivos de inicialização do {{shell}}, então os comandos dos projetos e dos agentes rodam sem as funções e os aliases dele, como o nvm. Confira esses arquivos e reinicie o ARC.",
+    "timedOut": "Os arquivos de inicialização do {{shell}} levaram mais de {{seconds}} segundos, então os comandos dos projetos e dos agentes rodam sem as funções e os aliases dele, como o nvm. Deixe-os mais rápidos e reinicie o ARC."
   }
 }

@@ -244,5 +244,11 @@
     "high": "High",
     "xhigh": "Extra high",
     "max": "Max"
+  },
+  "shellNotice": {
+    "title": "Commands run without your {{shell}} setup",
+    "unsupported": "ARC loads the functions and aliases of zsh and bash only, so the commands of the projects and agents run without those of {{shell}}, such as nvm. Its exported variables still apply.",
+    "failed": "ARC could not run the startup files of {{shell}}, so the commands of the projects and agents run without its functions and aliases, such as nvm. Check those files and restart ARC.",
+    "timedOut": "The startup files of {{shell}} took longer than {{seconds}} seconds, so the commands of the projects and agents run without its functions and aliases, such as nvm. Make them faster and restart ARC."
   }
 }

@@ -46,6 +46,7 @@ import { WebPushService } from './services/web-push.service.js';
 import { WebRemoteLinkService } from './services/web-remote-link.service.js';
 import { WebRequirementsService } from './services/web-requirements.service.js';
 import { WebSettingsService } from './services/web-settings.service.js';
+import { WebShellStatusService } from './services/web-shell-status.service.js';
 import { WebSkillsService } from './services/web-skills.service.js';
 import { WebSpeechService } from './services/web-speech.service.js';
 import { WebSquadsService } from './services/web-squads.service.js';
@@ -118,6 +119,7 @@ import { WebStaticModule } from './web-static.module.js';
     WebSquadsService,
     WebSettingsService,
     WebSpeechService,
+    WebShellStatusService,
     WebDraftOwnersService,
     WebPushService,
     WebConnectionRegistryService,

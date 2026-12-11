@@ -58,7 +58,7 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 
 `ProjectPreview` (`models/project-preview.model.ts`) is how a project runs its previews: `setup`, the steps
 (`PreviewSetupStep { name, command, directory }`) that run in order, each to its end, and `services` (`PreviewService {
-name, command, directory, web, dependsOn, readyPort, buildCommand, outputDir }`), each a process that runs in the
+name, command, directory, web, dependsOn, readyPort, prepareCommand, buildCommand, outputDir }`), each a process that runs in the
 foreground while the preview lives. `directory` is relative to the project folder (`null` for the folder itself);
 `outputDir` is relative to the service's directory (`.` for the directory itself, `dist` when `null`). The `preview`
 skill runs it.
@@ -68,7 +68,7 @@ skill runs it.
   digits and dashes starting with a letter, unique among steps and among services; folders inside the project (no
   absolute path, no `..`, posix and Windows alike); dependencies that are services and form no cycle; a `web` service
   whose command takes `{port}` (`OWN_PORT_TOKEN`); a `readyPort` only for a service whose command takes no `{port}`; a
-  build only for a `web` service, with no `{port}` or `{port:<name>}` (a build runs alone, with no port); and `{port:<name>}` only for a direct dependency that takes `{port}`. Every broken
+  `prepareCommand` (run by a dev preview once the dependencies are ready, before `command`) with no `{port}`; a build only for a `web` service, with no `{port}` or `{port:<name>}` (a build runs alone, with no port); and `{port:<name>}`, in the command or the prepare command, only for a direct dependency that takes `{port}`. Every broken
   rule is an issue of its own, so an agent reads them all at once.
 - `startOrder(preview, name)` is the service and what it needs, each after its dependencies; `webServices(preview)` the
   services a person can open; `usesOwnPort` and `portReferences` read a command.

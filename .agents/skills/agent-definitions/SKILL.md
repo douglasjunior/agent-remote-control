@@ -192,7 +192,7 @@ built-in one of the same name. `AgentSkillsService` (`IAgentSkillsPort`) merges 
 writes. Which role reads which skill, and the details: [references/agent-skills.md](references/agent-skills.md).
 
 Every executor but IT_SUPPORT reads `board-requests`; every executor reads `role-guide`. The procedures a role needs only
-sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS), `project-preview` (CEO, GIT_OPS, DEVELOPER, IT_SUPPORT),
+sometimes are skills of that role: `git-remote` (DEVELOPER, GIT_OPS), `repository-setup` (GIT_OPS), `project-preview` (CEO, GIT_OPS, TECH_LEAD, DEVELOPER, IT_SUPPORT),
 `review-publishing` (CODE_REVIEWER), `running-checks` (DEVELOPER, CODE_REVIEWER, QA), the testing skills (QA),
 `running-the-app` (QA), the design skills (UX_DESIGNER, four of them also DEVELOPER).
 
