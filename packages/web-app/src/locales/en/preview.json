@@ -19,26 +19,37 @@
     "label": "Preview app",
     "placeholder": "Select app"
   },
-  "services": {
-    "label": "Services",
-    "waiting": "waiting",
-    "preparing": "preparing",
-    "starting": "starting",
-    "building": "building",
-    "running": "running",
-    "failed": "failed"
+  "timeline": {
+    "label": "Progress of the preview",
+    "status": {
+      "waiting": "Waiting",
+      "running": "In progress",
+      "done": "Done",
+      "up": "Running",
+      "failed": "Failed"
+    },
+    "phase": {
+      "setup": "setup",
+      "prepare": "prepare",
+      "start": "start",
+      "build": "build"
+    },
+    "notNeeded": "not needed by this app"
+  },
+  "log": {
+    "label": "Log of {{name}}",
+    "empty": "No output yet.",
+    "cut": "The beginning of the log was cut.",
+    "jumpToLatest": "Jump to the latest output",
+    "copy": "Copy the log",
+    "copyFailed": "Could not copy. Select the log and copy it by hand."
   },
   "failure": {
     "setupFailed": "The setup step \"{{name}}\" failed.",
     "prepareFailed": "Preparing \"{{name}}\" failed.",
     "serviceFailed": "\"{{name}}\" failed.",
     "buildFailed": "Building \"{{name}}\" failed.",
-    "showLog": "Show the log",
-    "logCut": "The beginning of the log was cut.",
-    "requestFix": "Request a fix",
-    "copyLog": "Copy the log",
-    "copyFailed": "Could not copy. Select the log and copy it by hand.",
-    "logOf": "Log of {{name}}"
+    "requestFix": "Request a fix"
   },
   "refusal": {
     "title": "The preview can't be shown right now."
@@ -85,5 +96,22 @@
     "disable": "Stop notifying this device",
     "hostDidNotAnswer": "The host did not answer",
     "incompleteSubscription": "The browser gave an incomplete subscription"
+  },
+  "editor": {
+    "open": "Preview commands",
+    "title": "Preview commands",
+    "description": "The commands the previews of \"{{project}}\" run. Saving starts its running previews again with them, its task folders included.",
+    "loading": "Loading the commands…",
+    "notRecorded": "This project has no preview recorded yet.",
+    "setup": "Setup steps",
+    "services": "Services",
+    "command": "Command",
+    "prepare": "Preparation (optional, runs before the command)",
+    "build": "Build (optional, for the bundled preview)",
+    "issues": "Fix these before saving:",
+    "changed": "These commands changed since you opened them.",
+    "loadLatest": "Load the latest",
+    "saved": "Saved. The previews of this project start again with these commands.",
+    "connectionClosed": "The connection closed before the server answered. Try again."
   }
 }

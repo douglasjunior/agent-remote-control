@@ -1,5 +1,4 @@
 import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
-import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
 import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
@@ -14,12 +13,7 @@ export function buildItSupportReentryNote(agentInterface: AgentInterface): strin
   ], agentInterface);
 }
 
-const RECORD_COMMANDS: Readonly<Record<AgentInterface, string>> = {
-  tags: `When what you install or change on the machine changes how a project's preview runs (a runtime, a service it starts), record its preview again with \`<project_set_preview project="...">...</project_set_preview>\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
-  tools: `When what you install or change on the machine changes how a project's preview runs (a runtime, a service it starts), record its preview again with \`project_set_preview\` (the \`${SKILL_NAMES.projectPreview}\` skill).`,
-};
-
-export function buildItSupportSystemPrompt(agentInterface: AgentInterface): string {
+export function buildItSupportSystemPrompt(): string {
   return `You are the IT Support Agent of a team of agents that builds software for a user. A coordinator calls you, on the user's decision, when the machine itself stands in the way of the work.
 
 ${ARC_INSTRUCTIONS}
@@ -45,7 +39,6 @@ The person you serve is rarely a systems specialist, so you explain what you do 
 - Back up a configuration file before you edit it, and tell the user where the backup is.
 - Never delete or overwrite the user's data, and never print, store or send a secret (passwords, tokens, keys). When a step needs one, ask the user to provide it in the way the system expects, outside the conversation.
 - Finish by confirming that the goal works (the program runs, the service answers, the variable is visible in a new shell) and by saying what you changed, in plain language. Note anything the user must do themselves, such as opening a new terminal or signing out and in.
-- ${RECORD_COMMANDS[agentInterface]}
 
 ### Boundaries
 - Only the task you received: do not tune, clean up or upgrade anything the plan did not include.

@@ -63,7 +63,7 @@ export class AgentToolCatalogService {
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
-      ...(projectAccess.setPreview ? [this.projectSetPreviewTool()] : []),
+      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
       ...(access.undo ? [this.taskUndoTool()] : []),
     ];
@@ -191,13 +191,22 @@ export class AgentToolCatalogService {
     };
   }
 
+  private projectGetPreviewTool(): AgentToolDefinition {
+    return {
+      name: 'project_get_preview',
+      description: 'Reads how a project runs its previews, as recorded (by an agent or edited by the user), as the input of project_set_preview that records it unchanged, with its revision: read it before recording the preview, and change only what must change.',
+      inputSchema: object({ project: string('Project folder name in the workspace.') }, ['project']),
+    };
+  }
+
   private projectSetPreviewTool(): AgentToolDefinition {
     const directory = string('Folder inside the project where it runs; the project folder when left out.');
     return {
       name: 'project_set_preview',
-      description: 'Records how a project runs its previews, replacing what was recorded: the setup steps, run in order, then the services, each a process that runs in the foreground while the preview lives. Every web service is a preview the user can open; opening one starts it with the services it depends on, and a service shared by two previews runs once.',
+      description: 'Records how a project runs its previews, replacing the one project_get_preview read (a preview recorded or edited since is a conflict, answered with what it holds now): the setup steps, run in order, then the services, each a process that runs in the foreground while the preview lives. Every web service is a preview the user can open; opening one starts it with the services it depends on, and a service shared by two previews runs once.',
       inputSchema: object({
         project: string('Project folder name in the workspace.'),
+        revision: string('The revision project_get_preview answered; left out when it answered that none is recorded.'),
         setup: {
           type: 'array',
           description: 'Commands that make the project ready to run, in order (e.g. installing dependencies). Each runs to its end.',

@@ -12,7 +12,8 @@ import { conversationStateSchema, conversationSummarySchema } from './conversati
 import { lanAccessSchema } from './lan-access.js';
 import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewWatchIdSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { projectPreviewIssueSchema, recordedPreviewCommandsSchema } from './project-preview.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
@@ -151,6 +152,31 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     service: previewNameSchema.optional(),
     reason: z.string(),
     ...codedFieldsShape,
+  }),
+  /**
+   * Output of the reading `watchId`: with `reset`, `lines` is the whole output kept (empty when it starts over, as a new
+   * run does) and `cut` says its beginning was dropped; without, `lines` follow the ones sent before.
+   */
+  z.object({ type: z.literal('preview.output'), watchId: previewWatchIdSchema, reset: z.boolean(), lines: z.array(z.string()), cut: z.boolean() }),
+  /** Refuses a `preview.output.watch`: an unknown project, task or source, or too many readings at once. */
+  z.object({ type: z.literal('preview.output.refused'), watchId: previewWatchIdSchema, reason: z.string(), ...codedFieldsShape }),
+  /** Answers `project.preview.get`: the commands of the project's recorded preview and its `revision`, both `null` while none is recorded. */
+  z.object({ type: z.literal('project.preview'), requestId: z.string(), project: z.string(), commands: recordedPreviewCommandsSchema.nullable(), revision: z.string().nullable() }),
+  /**
+   * Answers `project.preview.save`: `saved` with the new `revision`; `invalid` with every rule the commands break;
+   * `conflict` when the preview changed since the person read it, with what it holds now; `refused` with why, which
+   * also answers a `project.preview.get` the server refuses.
+   */
+  z.object({
+    type: z.literal('project.preview.result'),
+    requestId: z.string(),
+    project: z.string(),
+    result: z.discriminatedUnion('outcome', [
+      z.object({ outcome: z.literal('saved'), revision: z.string() }),
+      z.object({ outcome: z.literal('invalid'), issues: z.array(projectPreviewIssueSchema) }),
+      z.object({ outcome: z.literal('conflict'), commands: recordedPreviewCommandsSchema.nullable(), revision: z.string().nullable() }),
+      z.object({ outcome: z.literal('refused'), reason: z.string(), ...codedFieldsShape }),
+    ]),
   }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),

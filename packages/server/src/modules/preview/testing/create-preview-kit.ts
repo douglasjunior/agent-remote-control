@@ -5,6 +5,7 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
+import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
@@ -12,6 +13,7 @@ import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-cas
 import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../use-cases/start-preview.use-case.js';
+import { WatchPreviewOutputUseCase } from '../use-cases/watch-preview-output.use-case.js';
 
 import {
   StubPreviewBundlePort,
@@ -50,7 +52,8 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     ],
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
-  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, folderWatch);
+  const outputs = new PreviewOutputService();
+  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, folderWatch, outputs);
   const targets = new PreviewTargetService(workspace, projectPreviews, artifacts, taskFolders);
   const start = new StartPreviewUseCase(targets, runs);
   return {
@@ -65,12 +68,14 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     folderWatch,
     focusNotifier,
     reloadNotifier,
+    outputs,
     runs,
     targets,
     start,
-    show: new ShowPreviewUseCase(targets, runs, start, focusNotifier),
+    show: new ShowPreviewUseCase(targets, runs, start, focusNotifier, outputs),
     open: new OpenPreviewUseCase(targets, runs, start),
     listTasks: new ListPreviewTasksUseCase(targets),
     issueTicket: new IssuePreviewTicketUseCase(targets, runs),
+    watchOutput: new WatchPreviewOutputUseCase(targets, outputs),
   };
 }

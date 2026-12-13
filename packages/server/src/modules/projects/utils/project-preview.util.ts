@@ -1,3 +1,5 @@
+import type { MessageArguments } from '@agent-remote-control/protocol/message-text';
+import { type MessageCode, messageOf, type SERVER_MESSAGES } from '@agent-remote-control/protocol/server-message';
 import { posix, win32 } from 'node:path';
 import { z } from 'zod';
 
@@ -6,7 +8,7 @@ import type { PreviewService, ProjectPreview } from '../models/project-preview.m
 
 export const MAX_SETUP_STEPS = 8;
 export const MAX_PREVIEW_SERVICES = 8;
-const MAX_COMMAND_LENGTH = 500;
+export const MAX_COMMAND_LENGTH = 500;
 const MAX_FOLDER_LENGTH = 200;
 
 /** The token of a service's command that the port it is given replaces. */
@@ -19,7 +21,22 @@ function isInsideProject(path: string): boolean {
 }
 
 const nameSchema = z.string().trim().regex(NAME_PATTERN, 'A name is lower case letters, digits and dashes, starting with a letter (at most 32)');
-const commandSchema = z.string().trim().min(1).max(MAX_COMMAND_LENGTH);
+/**
+ * Adds an issue whose params carry the code and parameters of its message, which `previewIssues` reads back so the
+ * person is told it in their language.
+ */
+function addCodedIssue<Code extends MessageCode>(context: z.RefinementCtx, path: readonly (string | number)[], code: Code, ...args: MessageArguments<typeof SERVER_MESSAGES, Code>): void {
+  const coded = messageOf(code, ...args);
+  context.addIssue({ code: 'custom', message: coded.text, path: [...path], params: { code: coded.code, ...(coded.params && { params: coded.params }) } });
+}
+
+const commandSchema = z.string().trim().superRefine((command, context) => {
+  if (command === '') {
+    addCodedIssue(context, [], 'projectPreview.commandRequired');
+  } else if (command.length > MAX_COMMAND_LENGTH) {
+    addCodedIssue(context, [], 'projectPreview.commandTooLong', { max: MAX_COMMAND_LENGTH });
+  }
+});
 const folderSchema = z.string().trim().min(1).max(MAX_FOLDER_LENGTH).refine(isInsideProject, 'A folder must be inside the project');
 
 const setupStepSchema = z.object({
@@ -44,6 +61,12 @@ export function usesOwnPort(command: string): boolean {
   return command.includes(OWN_PORT_TOKEN);
 }
 
+/** The command with `{port}` and every `{port:<name>}` of a service in `servicePorts` replaced by its port. */
+export function withPorts(command: string, port: number | null, servicePorts: Readonly<Record<string, number>>): string {
+  const own = port === null ? command : command.replaceAll(OWN_PORT_TOKEN, String(port));
+  return own.replace(PORT_REFERENCE, (token, name: string) => (name in servicePorts ? String(servicePorts[name]) : token));
+}
+
 /** The services whose port the command names with `{port:<name>}`. */
 export function portReferences(command: string): readonly string[] {
   return [...command.matchAll(PORT_REFERENCE)].map(match => match[1]);
@@ -58,43 +81,46 @@ export const projectPreviewSchema = z.object({
   setup: z.array(setupStepSchema).max(MAX_SETUP_STEPS),
   services: z.array(serviceSchema).min(1).max(MAX_PREVIEW_SERVICES),
 }).superRefine((preview, context) => {
-  const issue = (message: string) => context.addIssue({ code: 'custom', message });
-  const setupNames = preview.setup.map(step => step.name);
-  if (new Set(setupNames).size !== setupNames.length) {
-    issue('Two setup steps have the same name');
-  }
+  preview.setup.forEach((step, index) => {
+    if (preview.setup.findIndex(other => other.name === step.name) < index) {
+      addCodedIssue(context, ['setup', index, 'name'], 'projectPreview.duplicateStepName');
+    }
+  });
   const services = new Map(preview.services.map(service => [service.name, service]));
-  if (services.size !== preview.services.length) {
-    issue('Two services have the same name');
-  }
-  for (const service of preview.services) {
+  preview.services.forEach((service, index) => {
+    const at = (field: string) => ['services', index, field];
+    if (preview.services.findIndex(other => other.name === service.name) < index) {
+      addCodedIssue(context, at('name'), 'projectPreview.duplicateServiceName');
+    }
     if (service.web && !usesOwnPort(service.command)) {
-      issue(`Service "${service.name}" shows a page, so its command must listen on ${OWN_PORT_TOKEN}`);
+      addCodedIssue(context, at('command'), 'projectPreview.webNeedsPort', { service: service.name });
     }
     if (service.prepareCommand !== null && usesOwnPort(service.prepareCommand)) {
-      issue(`Service "${service.name}" prepares before it listens, so its prepare command takes no ${OWN_PORT_TOKEN}`);
+      addCodedIssue(context, at('prepareCommand'), 'projectPreview.prepareTakesNoPort', { service: service.name });
     }
     if (!service.web && (service.buildCommand !== null || service.outputDir !== null)) {
-      issue(`Service "${service.name}" shows no page, so it has no build`);
+      addCodedIssue(context, at('buildCommand'), 'projectPreview.buildOnlyForWeb', { service: service.name });
     }
     if (service.buildCommand !== null && (usesOwnPort(service.buildCommand) || portReferences(service.buildCommand).length > 0)) {
-      issue(`Service "${service.name}" builds without a port, so its build command takes no ${OWN_PORT_TOKEN} or {port:<name>}`);
+      addCodedIssue(context, at('buildCommand'), 'projectPreview.buildTakesNoPort', { service: service.name });
     }
     for (const dependency of service.dependsOn) {
       if (!services.has(dependency)) {
-        issue(`Service "${service.name}" depends on "${dependency}", which is not a service`);
+        addCodedIssue(context, at('dependsOn'), 'projectPreview.unknownDependency', { service: service.name, dependency });
       }
     }
-    for (const reference of new Set([...portReferences(service.command), ...portReferences(service.prepareCommand ?? '')])) {
-      const target = services.get(reference);
-      if (!service.dependsOn.includes(reference) || target === undefined || !usesOwnPort(target.command)) {
-        issue(`Service "${service.name}" names {port:${reference}}, which must be a dependency that listens on ${OWN_PORT_TOKEN}`);
+    for (const [field, command] of [['command', service.command], ['prepareCommand', service.prepareCommand ?? '']] as const) {
+      for (const reference of new Set(portReferences(command))) {
+        const target = services.get(reference);
+        if (!service.dependsOn.includes(reference) || target === undefined || !usesOwnPort(target.command)) {
+          addCodedIssue(context, at(field), 'projectPreview.badPortReference', { service: service.name, reference });
+        }
       }
     }
-  }
-  const cycle = preview.services.find(service => reachesItself(service.name, services));
-  if (cycle !== undefined) {
-    issue(`Service "${cycle.name}" depends on itself through its dependencies`);
+  });
+  const cycle = preview.services.findIndex(service => reachesItself(service.name, services));
+  if (cycle !== -1) {
+    addCodedIssue(context, ['services', cycle, 'dependsOn'], 'projectPreview.cycle', { service: preview.services[cycle].name });
   }
 });
 

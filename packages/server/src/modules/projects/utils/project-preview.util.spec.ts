@@ -1,6 +1,6 @@
 import type { PreviewService, ProjectPreview } from '../models/project-preview.model.js';
 
-import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS, portReferences, projectPreviewSchema, startOrder, usesOwnPort, webServices } from './project-preview.util.js';
+import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS, portReferences, projectPreviewSchema, startOrder, usesOwnPort, webServices, withPorts } from './project-preview.util.js';
 
 
 const service = (name: string, overrides: Partial<PreviewService> = {}): PreviewService => ({
@@ -124,5 +124,12 @@ describe('the ports of a command', () => {
 describe('webServices', () => {
   it('should list the services that show a page', () => {
     expect(webServices(MONOREPO).map(web => web.name)).toEqual(['app', 'admin']);
+  });
+});
+
+describe('withPorts', () => {
+  it('should replace its own port and the ports of the services it names, and leave the others', () => {
+    expect(withPorts('serve --port {port} --api {port:api} --db {port:db}', 5200, { api: 5300 })).toBe('serve --port 5200 --api 5300 --db {port:db}');
+    expect(withPorts('serve --port {port}', null, {})).toBe('serve --port {port}');
   });
 });

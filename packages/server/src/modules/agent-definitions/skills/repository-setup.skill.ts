@@ -7,7 +7,7 @@ export const REPOSITORY_SETUP_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.repositorySetup,
   description: `Adding a repository to the workspace - the ${WORKSPACE_MANIFEST_FILE} that maps repository URLs to project folders, folder naming, cloning over SSH or HTTPS, SSH key setup, and initializing a new repository. Read before the first clone or initialization of a session, and when a clone fails to authenticate.`,
   roles: ['GIT_OPS'],
-  buildContent: ({ workspaceDir, agentInterface }) => `# Repository Setup
+  buildContent: ({ workspaceDir }) => `# Repository Setup
 
 ## Workspace Manifest
 \`${workspaceDir}/${WORKSPACE_MANIFEST_FILE}\` maps repository URLs to folder names. You are its only writer; the orchestrator also reads it to locate repositories. It is a JSON array, and an absent file means an empty workspace:
@@ -34,7 +34,7 @@ Derive the folder name from the repository URL: the last path segment without th
 ## Cloning
 1. Run SSH clones with \`GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"\`, so the first connection to a host does not block waiting for host key confirmation.
 2. From the workspaces root, clone into the derived folder name. From inside an assigned empty project folder, clone into it with \`git clone <url> .\`.
-3. Record the repository in the manifest, inspect its manifest and lockfile (such as \`package.json\`, \`pnpm-lock.yaml\`, \`package-lock.json\`, \`yarn.lock\`) to record its preview (${agentInterface === 'tools' ? '`project_set_preview`' : '`<project_set_preview>`'}, the \`${SKILL_NAMES.projectPreview}\` skill), then report the folder name.
+3. Record the repository in the manifest, then report the folder name.
 
 ## SSH Key Setup
 - Before the first SSH clone, check whether \`$HOME/.ssh/id_rsa.pub\` exists.

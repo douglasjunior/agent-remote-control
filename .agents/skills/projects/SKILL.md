@@ -74,13 +74,40 @@ skill runs it.
   services a person can open; `usesOwnPort` and `portReferences` read a command.
 - `IProjectPreviewPort` (`SqliteProjectPreviewAdapter`) keeps it by folder name in `project_preview` (`project`, the
   preview as JSON) and the ports its services had last in `project_preview_port` (`project`, `service`, `port`):
+  `update(project, decide)` (reads the preview, `null` when none, and acts on the `ProjectPreviewDecision { save?,
+  result }` that `decide` makes of it in one `SqliteTransactionService.run`: writes `save`, if any, and resolves with
+  `result`; a decision without `save` tells nobody; `save` is an `update` that saves a given preview),
   `get(project)` (`null` when none is recorded, or when the stored JSON no longer reads as a preview, which is logged;
   a field outside the schema is dropped),
   `save(project, preview)` (replaces it and drops the ports of services it no longer has, in one
   `SqliteTransactionService.run`, then calls the `onChange` listeners), `ports(project)` and `savePort(project, service,
   port)` (no listener hears a port).
-- Only agents with `projects.setPreview` (`project_set_preview`) and templates record a preview; the web never does.
-- The module exports `IProjectPreviewPort`, `IProjectsChangeNotifierPort` and `CreateProjectFromTemplateUseCase`, so the
+- Agents with `projects.setPreview` (`project_set_preview`, the Tech Lead), templates and the person record a preview:
+  the agent the whole preview (`RecordProjectPreviewUseCase`), the person only the commands
+  (`EditPreviewCommandsUseCase`). Both write at the revision the writer read, so neither overwrites a change it has not
+  seen.
+- Each broken rule of `projectPreviewSchema` (`utils/project-preview.util.ts`), a blank or too long command included,
+  is a custom issue with the path of its field (`services.1.command`) and, in its params, the code of its message
+  (`projectPreview.*` of the protocol's `PROJECT_MESSAGES`); a built-in rule (a malformed name) keeps its English reason
+  alone. `utils/project-preview-write.util.ts`: `previewIssues(error)` answers them as the protocol's
+  `ProjectPreviewIssue { path, reason, code?, params? }`, which agents read too, prefixed by the path;
+  `previewRevision(preview)` is the first 16 hex digits of the sha256 of its JSON, fields in name order: the version a
+  writer read, which needs no column of its own; `writeAtRevision(current, revision, candidate)` is the decision both
+  writes make: a `current` no longer at `revision` (`null`: none recorded) or no candidate is a `conflict` with what
+  `current` holds, a candidate that breaks a rule is `invalid` with every issue, and a valid one is saved.
+- Both writes answer a `ProjectPreviewWrite` (`models/project-preview-write.model.ts`): `saved { preview, revision }`,
+  `invalid { issues }`, `conflict { preview, revision }` (both `null` when none is recorded) or `refused` with a
+  `Failure` (`preview.unknownProject`). `ReadProjectPreviewUseCase.execute(project)` answers the recorded preview and
+  its revision (`null` both while none is recorded) or `preview.unknownProject`.
+  `RecordProjectPreviewUseCase.execute({ project, preview, revision })` saves the preview an agent wrote over the one
+  it read (`revision` `null` when none was). `EditPreviewCommandsUseCase.execute({ project, revision, commands })`
+  saves the commands a person edited (`PreviewCommands` of the protocol: each setup step's `command`, each service's
+  `command`, `prepareCommand` and `buildCommand`, in order, by name; a blank preparation or build is none) and keeps
+  every other field; other steps or services than the recorded ones are a conflict. Each runs in one
+  `IProjectPreviewPort.update`, so nothing is written between the read and the write, and a save notifies the
+  `onChange` listeners, which stop the project's running previews.
+- The module exports `IProjectPreviewPort`, `IProjectsChangeNotifierPort`, `CreateProjectFromTemplateUseCase` and the
+  three preview use cases, so the
   preview, orchestrator and web modules import `ProjectsModule`.
 
 ## Web channel and web app

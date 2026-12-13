@@ -57,7 +57,7 @@ describe('the preview use cases', () => {
           mode: 'dev',
           configured: true,
           previews: ['store', 'admin'],
-          run: { status: 'running', services: [{ name: 'api', web: false, dependsOn: [], status: 'waiting' }, { name: 'store', web: true, dependsOn: ['api'], status: 'waiting' }] },
+          run: { status: 'active', setup: [], services: [{ name: 'api', web: false, dependsOn: [], phases: ['start'], status: 'waiting' }, { name: 'store', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' }] },
         },
       });
       expect(commands()).toEqual(['api --port 5200', 'store --port 5201']);
@@ -214,7 +214,7 @@ describe('the preview use cases', () => {
 
       const outcome = await kit.open.execute({ project: 'shop' });
 
-      expect(outcome).toMatchObject({ ok: true, view: { run: { status: 'running', services: [{ name: 'api' }, { name: 'store', status: 'failed' }] } } });
+      expect(outcome).toMatchObject({ ok: true, view: { run: { status: 'active', services: [{ name: 'api' }, { name: 'store', status: 'failed' }] } } });
       expect(commands()).toHaveLength(2);
     });
 

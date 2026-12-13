@@ -2,18 +2,18 @@ import { STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { errorText } from '../utils/preview-run.util.js';
 
-import type { OutputTail } from './output-tail.js';
+import type { OutputLog } from './output-log.js';
 
 
 /** How a command run to its end ended: its exit code, `null` for a signal or a process that could not start, or a timeout. */
 type RunToEndOutcome = number | null | 'timeout';
 
 /**
- * Runs a command that takes no port until it ends or `STEP_TIMEOUT_MS` passes, keeping its output in `tail`; it ends
+ * Runs a command that takes no port until it ends or `STEP_TIMEOUT_MS` passes, keeping its output in `log`; it ends
  * the process on a timeout, and answers `null` when `stopped` turned true while it waited.
  */
-export function runToEnd(processes: IPreviewProcessPort, { tail, folder, directory, command, servicePorts, started, stopped }: {
-  readonly tail: OutputTail;
+export function runToEnd(processes: IPreviewProcessPort, { log, folder, directory, command, servicePorts, started, stopped }: {
+  readonly log: OutputLog;
   readonly folder: string;
   readonly directory: string;
   readonly command: string;
@@ -27,12 +27,13 @@ export function runToEnd(processes: IPreviewProcessPort, { tail, folder, directo
     try {
       process = processes.start({ folder, directory, command, port: null, ...(servicePorts !== undefined && { servicePorts }) });
     } catch (error) {
-      tail.append(errorText(error));
+      log.append(errorText(error));
+      log.end();
       resolve(null);
       return;
     }
     started(process);
-    process.onOutput(text => tail.append(text));
+    process.onOutput(text => log.append(text));
     const timer = setTimeout(() => {
       void process.stop();
       resolve('timeout');
@@ -40,6 +41,7 @@ export function runToEnd(processes: IPreviewProcessPort, { tail, folder, directo
     timer.unref();
     process.onExit((code) => {
       clearTimeout(timer);
+      log.end();
       resolve(stopped() ? null : code);
     });
   });

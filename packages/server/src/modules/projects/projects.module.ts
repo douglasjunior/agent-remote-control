@@ -16,6 +16,9 @@ import { IProjectTemplatesPort } from './ports/project-templates.port.js';
 import { IProjectsChangeNotifierPort } from './ports/projects-change-notifier.port.js';
 import { ProjectsChangeNotifierService } from './services/projects-change-notifier.service.js';
 import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-from-template.use-case.js';
+import { EditPreviewCommandsUseCase } from './use-cases/edit-preview-commands.use-case.js';
+import { ReadProjectPreviewUseCase } from './use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from './use-cases/record-project-preview.use-case.js';
 
 
 @Module({
@@ -27,7 +30,10 @@ import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-fro
     { provide: IProjectPreviewPort, useClass: SqliteProjectPreviewAdapter },
     { provide: IProjectsChangeNotifierPort, useClass: ProjectsChangeNotifierService },
     CreateProjectFromTemplateUseCase,
+    ReadProjectPreviewUseCase,
+    EditPreviewCommandsUseCase,
+    RecordProjectPreviewUseCase,
   ],
-  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase],
+  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase, ReadProjectPreviewUseCase, EditPreviewCommandsUseCase, RecordProjectPreviewUseCase],
 })
 export class ProjectsModule {}

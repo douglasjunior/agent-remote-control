@@ -11,10 +11,13 @@ import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { IPreviewProxyPort } from '../ports/preview-proxy.port.js';
 import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
+import { previewKey } from '../utils/preview-key.util.js';
 import { errorText } from '../utils/preview-run.util.js';
 
+import { PreviewOutputService } from './preview-output.service.js';
 import { PreviewRun } from './preview-run.js';
-import type { SetupOutcome } from './preview-setup.js';
+import type { SetupOutcome, SharedSetupRun } from './preview-setup.js';
+import type { SetupProgress } from './setup-progress.js';
 
 
 const PROXY_SESSION_FALLBACK_TTL_MS = 86_400_000;
@@ -34,24 +37,8 @@ export type PreviewStartRequest = {
   readonly onPortAllocated?: (service: string, port: number) => void;
 };
 
-/** The setup of a folder while it runs: its outcome, and the step that runs for the previews that share it. */
-class SharedSetup {
-  step?: string;
-  readonly listeners = new Set<(step: string) => void>();
-  readonly outcome: Promise<SetupOutcome>;
-
-  constructor(onStep: (step: string) => void, setup: (report: (step: string) => void) => Promise<SetupOutcome>) {
-    this.listeners.add(onStep);
-    this.outcome = setup(step => this.report(step));
-  }
-
-  private report(step: string): void {
-    this.step = step;
-    this.listeners.forEach(listener => listener(step));
-  }
-}
-
 const MODES: readonly PreviewMode[] = ['dev', 'bundled'];
+
 
 type Entry = {
   readonly folder: string;
@@ -72,7 +59,7 @@ type Entry = {
 export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort {
   private readonly logger = new Logger(PreviewRunsService.name);
   private readonly entries = new Map<string, Entry>();
-  private readonly activeSetups = new Map<string, SharedSetup>();
+  private readonly activeSetups = new Map<string, SharedSetupRun>();
   private readonly releasingFolders = new Map<string, number>();
   /** The end of each run that stopped and is still ending, by folder and mode, which the next run there waits for. */
   private readonly endings = new Map<string, Promise<void>>();
@@ -86,6 +73,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Inject(IFolderWatchPort) private readonly folderWatch: IFolderWatchPort,
+    private readonly outputs: PreviewOutputService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -116,7 +104,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     try {
       const outcomes = await Promise.all(MODES.map(mode => this.stop(folder, mode, 'idle')));
       stopped.push(...outcomes.filter((state): state is PreviewState => state !== undefined));
-      await Promise.all(MODES.map(mode => this.endings.get(key(folder, mode))));
+      await Promise.all(MODES.map(mode => this.endings.get(previewKey(folder, mode))));
       const result = await work();
       released = result.released;
       return result;
@@ -146,23 +134,23 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   }
 
   state(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): PreviewState {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     return entry === undefined ? stoppedState(folder, project, mode, 'not-started', task) : stateOf(entry);
   }
 
   /** Where a service of the folder's dev preview listens, while it runs. */
   servicePort(folder: string, service: string): number | undefined {
-    return this.entries.get(key(folder, 'dev'))?.run.servicePort(service);
+    return this.entries.get(previewKey(folder, 'dev'))?.run.servicePort(service);
   }
 
   /** The directory a web service of the folder's bundled preview is served from, while it runs. */
   bundleDirectory(folder: string, service: string): string | undefined {
-    return this.entries.get(key(folder, 'bundled'))?.run.bundleDirectory(service);
+    return this.entries.get(previewKey(folder, 'bundled'))?.run.bundleDirectory(service);
   }
 
   /** Issues a single-use ticket for the authenticated proxy of a running web service of the folder's dev preview. */
   issueProxyTicket(folder: string, service: string, host: string): { readonly proxyPort: number; readonly ticket: string } | undefined {
-    const ticket = this.entries.get(key(folder, 'dev'))?.run.issueTicket(service, host);
+    const ticket = this.entries.get(previewKey(folder, 'dev'))?.run.issueTicket(service, host);
     if (ticket !== undefined) {
       this.touch(folder, 'dev');
     }
@@ -171,7 +159,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
 
   /** Counts as someone still looking: the idle timer starts over. */
   touch(folder: string, mode: PreviewMode): void {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     if (entry !== undefined) {
       this.scheduleIdleStop(entry);
     }
@@ -187,12 +175,12 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
       return stoppedState(folder, project, mode, 'released', task);
     }
     for (const other of MODES) {
-      const existing = this.entries.get(key(folder, other));
+      const existing = this.entries.get(previewKey(folder, other));
       if (existing !== undefined && !isDeepStrictEqual(existing.run.definition, request.preview)) {
         void this.stop(folder, other, 'changed');
       }
     }
-    const entry = this.entries.get(key(folder, mode)) ?? this.create(request);
+    const entry = this.entries.get(previewKey(folder, mode)) ?? this.create(request);
     switch (request.action) {
       case 'open':
         entry.run.open(request.service);
@@ -210,26 +198,27 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
 
   /** Stops the preview of the folder in `mode`, if any, and returns the stopped state, which says `reason`. */
   async stop(folder: string, mode: PreviewMode, reason: Exclude<PreviewStopReason, 'not-started'>): Promise<PreviewState | undefined> {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     if (entry === undefined) {
       return undefined;
     }
-    this.entries.delete(key(folder, mode));
+    this.entries.delete(previewKey(folder, mode));
+    this.outputs.detach(folder, mode, entry.run);
     clearTimeout(entry.idleTimer);
     const stopped = stoppedState(folder, entry.project, mode, reason, entry.task);
     this.notify(stopped);
     // An ending always resolves, so a run that failed to end never keeps the folder from starting again.
-    const ended = Promise.allSettled([this.endings.get(key(folder, mode)), entry.run.stop()]).then((outcomes) => {
+    const ended = Promise.allSettled([this.endings.get(previewKey(folder, mode)), entry.run.stop()]).then((outcomes) => {
       for (const outcome of outcomes) {
         if (outcome.status === 'rejected') {
           this.logger.error(`preview_stop_failed: ${entry.project}: ${errorText(outcome.reason)}`);
         }
       }
     });
-    this.endings.set(key(folder, mode), ended);
+    this.endings.set(previewKey(folder, mode), ended);
     await ended;
-    if (this.endings.get(key(folder, mode)) === ended) {
-      this.endings.delete(key(folder, mode));
+    if (this.endings.get(previewKey(folder, mode)) === ended) {
+      this.endings.delete(previewKey(folder, mode));
     }
     return stopped;
   }
@@ -243,7 +232,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         preview: request.preview,
         preferredPorts: request.preferredPorts,
         onPortAllocated: request.onPortAllocated,
-        previousEnded: this.endings.get(key(folder, mode)),
+        previousEnded: this.endings.get(previewKey(folder, mode)),
       },
       {
         processes: this.processes,
@@ -253,50 +242,40 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         folderWatch: this.folderWatch,
         proxyHost: this.settings.started('HOST'),
         proxySessionTtlMs: () => this.proxySessionTtlMs(),
-        coordinateSetup: (setupFolder, onStep, setup) => this.coordinateSetup(setupFolder, onStep, setup),
+        coordinateSetup: (setupFolder, progress, setup) => this.coordinateSetup(setupFolder, progress, setup),
         // A preview that stopped is reported once, by `stop`; what its processes do while they end is not news.
         onChange: () => {
-          const current = this.entries.get(key(folder, mode));
+          const current = this.entries.get(previewKey(folder, mode));
           if (current?.run === run) {
             this.notify(stateOf(current));
           }
         },
+        onOutput: (source, event) => this.outputs.publish(folder, mode, run, source, event),
         onActivity: () => this.touch(folder, mode),
         onFailure: (name, failure) => this.logger.warn(`[Preview Failed] ${project} ${name}: ${failure.text}`),
       },
     );
     const entry: Entry = { folder, project, ...(task !== undefined && { task }), mode, run };
-    this.entries.set(key(folder, mode), entry);
+    this.entries.set(previewKey(folder, mode), entry);
+    this.outputs.attach(folder, mode, run);
     return entry;
   }
 
-  /**
-   * The setup of a folder runs once at a time: a preview that asks while it runs shares its outcome and hears its steps.
-   */
-  private async coordinateSetup(
-    folder: string,
-    onStep: (step: string) => void,
-    setup: (report: (step: string) => void) => Promise<SetupOutcome>,
-  ): Promise<SetupOutcome> {
+  /** The setup of a folder runs once at a time: a preview that asks while it runs shares its progress and outcome. */
+  private coordinateSetup(folder: string, progress: SetupProgress, setup: (progress: SetupProgress) => Promise<SetupOutcome>): SharedSetupRun {
     const running = this.activeSetups.get(folder);
     if (running !== undefined) {
-      running.listeners.add(onStep);
-      if (running.step !== undefined) {
-        onStep(running.step);
-      }
-      try {
-        return await running.outcome;
-      } finally {
-        running.listeners.delete(onStep);
-      }
+      return running;
     }
-    const shared = new SharedSetup(onStep, setup);
+    const shared: SharedSetupRun = { progress, outcome: setup(progress) };
     this.activeSetups.set(folder, shared);
-    try {
-      return await shared.outcome;
-    } finally {
-      this.activeSetups.delete(folder);
-    }
+    const forget = () => {
+      if (this.activeSetups.get(folder) === shared) {
+        this.activeSetups.delete(folder);
+      }
+    };
+    void shared.outcome.then(forget, forget);
+    return shared;
   }
 
   /** A browser session of a proxy lives as long as the preview may stay idle; a disabled idle stop falls back to a day. */
@@ -326,10 +305,6 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
       }
     }
   }
-}
-
-function key(folder: string, mode: PreviewMode): string {
-  return `${mode}:${folder}`;
 }
 
 function stateOf(entry: Entry): PreviewState {

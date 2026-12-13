@@ -283,9 +283,9 @@ describe('ceo.prompt', () => {
       const prompt = buildCeoSystemPrompt([lead, support, recorder], 'tags');
 
       expect(prompt).toContain('You run inside ARC (Agent Remote Control)');
-      expect(prompt).toContain('- A project without a preview, or a preview that fails, goes to TECH_LEAD without an artifact, naming the project or the task folder, the preview and what failed');
+      expect(prompt).toContain('- A preview is recorded only when the user asks to set it up or change it, or when showing it fails (a project without one fails too): such a request or failure goes to TECH_LEAD without an artifact, naming the project or the task folder, the preview and what failed');
       expect(prompt).toContain('the fix of a task folder\'s preview that the task\'s own work broke goes to that task.');
-      expect(buildCeoSystemPrompt([recorder], 'tags')).toContain('- A project without a preview, or a preview that fails, is something no agent of the team can fix: tell the user.');
+      expect(buildCeoSystemPrompt([recorder], 'tags')).toContain('such a request or failure is something no agent of the team can fix: tell the user.');
     });
 
     it('should say that a response that creates gets its results back before it delegates or answers', () => {

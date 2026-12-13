@@ -19,26 +19,37 @@
     "label": "App da prévia",
     "placeholder": "Selecionar app"
   },
-  "services": {
-    "label": "Serviços",
-    "waiting": "aguardando",
-    "preparing": "preparando",
-    "starting": "iniciando",
-    "building": "fazendo o build",
-    "running": "em execução",
-    "failed": "falhou"
+  "timeline": {
+    "label": "Progresso da prévia",
+    "status": {
+      "waiting": "Aguardando",
+      "running": "Em andamento",
+      "done": "Concluído",
+      "up": "Em execução",
+      "failed": "Falhou"
+    },
+    "phase": {
+      "setup": "setup",
+      "prepare": "preparo",
+      "start": "início",
+      "build": "build"
+    },
+    "notNeeded": "não usado por este app"
+  },
+  "log": {
+    "label": "Log de {{name}}",
+    "empty": "Nenhuma saída ainda.",
+    "cut": "O começo do log foi cortado.",
+    "jumpToLatest": "Ir para a saída mais recente",
+    "copy": "Copiar o log",
+    "copyFailed": "Não foi possível copiar. Selecione o log e copie manualmente."
   },
   "failure": {
     "setupFailed": "A etapa de preparação \"{{name}}\" falhou.",
     "prepareFailed": "O preparo de \"{{name}}\" falhou.",
     "serviceFailed": "\"{{name}}\" falhou.",
     "buildFailed": "Falha no build de \"{{name}}\".",
-    "showLog": "Mostrar o log",
-    "logCut": "O início do log foi cortado.",
-    "requestFix": "Pedir uma correção",
-    "copyLog": "Copiar o log",
-    "copyFailed": "Não foi possível copiar. Selecione o log e copie manualmente.",
-    "logOf": "Log de {{name}}"
+    "requestFix": "Pedir uma correção"
   },
   "refusal": {
     "title": "A prévia não pode ser mostrada agora."
@@ -85,5 +96,22 @@
     "disable": "Parar de notificar este dispositivo",
     "hostDidNotAnswer": "O host não respondeu",
     "incompleteSubscription": "O navegador devolveu uma assinatura incompleta"
+  },
+  "editor": {
+    "open": "Comandos da prévia",
+    "title": "Comandos da prévia",
+    "description": "Os comandos que as prévias de \"{{project}}\" executam. Salvar reinicia as prévias em execução com eles, incluindo as das pastas de tarefa.",
+    "loading": "Carregando os comandos…",
+    "notRecorded": "Este projeto ainda não tem prévia gravada.",
+    "setup": "Passos de setup",
+    "services": "Serviços",
+    "command": "Comando",
+    "prepare": "Preparo (opcional, roda antes do comando)",
+    "build": "Build (opcional, para a prévia compilada)",
+    "issues": "Corrija antes de salvar:",
+    "changed": "Estes comandos mudaram desde que você os abriu.",
+    "loadLatest": "Carregar os mais recentes",
+    "saved": "Salvo. As prévias deste projeto reiniciam com estes comandos.",
+    "connectionClosed": "A conexão caiu antes de o servidor responder. Tente de novo."
   }
 }

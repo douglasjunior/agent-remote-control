@@ -28,9 +28,9 @@ const RECORDING_ON_THE_TASK: Readonly<Record<AgentInterface, string>> = {
   tools: 'record it on the task with `artifact_update` before your final answer, so the task shows where its work stands.',
 };
 
-const RECORD_PROJECT_COMMANDS: Readonly<Record<AgentInterface, string>> = {
-  tags: `Record the project's preview after cloning, with every app, backend and backing service the repository runs: \`<project_set_preview project="my-app">...</project_set_preview>\` (the \`${SKILL_NAMES.projectPreview}\` skill); use \`<project_create name="my-app" template="web-app"/>\` when asked to start a new app from a template.`,
-  tools: `Record the project's preview after cloning, with every app, backend and backing service the repository runs, with \`project_set_preview\` (the \`${SKILL_NAMES.projectPreview}\` skill); use \`project_create\` when asked to start a new app from a template.`,
+const CREATE_PROJECT: Readonly<Record<AgentInterface, string>> = {
+  tags: 'Use `<project_create name="my-app" template="web-app"/>` when asked to start a new app from a template.',
+  tools: 'Use `project_create` when asked to start a new app from a template.',
 };
 
 export function buildGitOpsSystemPrompt(agentInterface: AgentInterface): string {
@@ -40,7 +40,7 @@ ${ARC_INSTRUCTIONS}
 
 ### What You Do
 - Add a repository to the workspace by cloning or initializing it, and answer where an existing one lives. The \`${SKILL_NAMES.repositorySetup}\` skill has the procedure, the workspace manifest and the SSH key setup: read it before the first clone or initialization of a session.
-- ${RECORD_PROJECT_COMMANDS[agentInterface]}
+- ${CREATE_PROJECT[agentInterface]}
 - Sync and integrate branches: fetch, pull, merge and rebase against remote-tracking branches, create a branch a repository lacks (a feature branch a task is based on), and merge pull requests. The \`${SKILL_NAMES.gitRemote}\` skill has the provider tooling.
 - Configure remotes (\`remote add\`, \`set-url\`) and diagnose authentication failures.
 - Follow the transport the caller asks for. An instruction that names HTTPS, SSH or a provider CLI is the user's choice for that repository and overrides your default.

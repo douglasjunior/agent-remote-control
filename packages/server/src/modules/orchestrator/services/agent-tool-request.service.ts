@@ -59,6 +59,8 @@ export class AgentToolRequestService {
         return { kind: 'skill_list' };
       case 'project_create':
         return this.projectCreate(args);
+      case 'project_get_preview':
+        return { kind: 'project_get_preview', project: this.required(args, 'project').trim() };
       case 'project_set_preview':
         return this.projectSetPreview(args);
       case 'preview_show':
@@ -160,7 +162,8 @@ export class AgentToolRequestService {
     if ('fail' in preview) {
       throw new InvalidArgument(preview.fail);
     }
-    return { kind: 'project_set_preview', project, preview };
+    const revision = this.optional(args, 'revision')?.trim() || null;
+    return { kind: 'project_set_preview', project, revision: revision === null || isNoneValue(revision) ? null : revision, preview };
   }
 
   private previewShow(args: Args): AgentRequest {

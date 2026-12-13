@@ -22,6 +22,7 @@ import { IPreviewReloadNotifierPort } from './ports/preview-reload-notifier.port
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
 import { PreviewChangesService } from './services/preview-changes.service.js';
 import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
+import { PreviewOutputService } from './services/preview-output.service.js';
 import { PreviewReloadNotifierService } from './services/preview-reload-notifier.service.js';
 import { PreviewRunsService } from './services/preview-runs.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
@@ -31,6 +32,7 @@ import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case
 import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from './use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
+import { WatchPreviewOutputUseCase } from './use-cases/watch-preview-output.use-case.js';
 
 
 @Module({
@@ -43,6 +45,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     { provide: IPreviewReloadNotifierPort, useClass: PreviewReloadNotifierService },
+    PreviewOutputService,
     PreviewRunsService,
     { provide: IPreviewReleasePort, useExisting: PreviewRunsService },
     PreviewChangesService,
@@ -53,6 +56,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
+    WatchPreviewOutputUseCase,
   ],
   exports: [
     IPreviewFocusNotifierPort,
@@ -65,6 +69,7 @@ import { StartPreviewUseCase } from './use-cases/start-preview.use-case.js';
     OpenPreviewUseCase,
     ListPreviewTasksUseCase,
     IssuePreviewTicketUseCase,
+    WatchPreviewOutputUseCase,
   ],
 })
 export class PreviewModule {}

@@ -92,6 +92,28 @@ describe('SqliteProjectPreviewAdapter', () => {
     await expect(store.get('shop')).resolves.toEqual(PREVIEW);
   });
 
+  it('should save what a decision on the stored preview saves and answer its result, telling nobody when it saves nothing', async () => {
+    const heard: string[] = [];
+    store.onChange(project => heard.push(project));
+    await store.save('shop', PREVIEW);
+    const seen: (ProjectPreview | null)[] = [];
+
+    await expect(store.update('shop', (current) => {
+      seen.push(current);
+      return { result: 'kept' };
+    })).resolves.toBe('kept');
+    const next = { ...PREVIEW, setup: [] };
+    await expect(store.update('shop', () => ({ save: next, result: 'saved' }))).resolves.toBe('saved');
+    await expect(store.update('blog', (current) => {
+      seen.push(current);
+      return { result: 'none' };
+    })).resolves.toBe('none');
+
+    expect(seen).toEqual([PREVIEW, null]);
+    expect(await store.get('shop')).toEqual(next);
+    expect(heard).toEqual(['shop', 'shop']);
+  });
+
   it('should count a stored preview that is not JSON as none', async () => {
     await dataSource.query('INSERT INTO "project_preview" ("project", "preview") VALUES (?, ?)', ['shop', '{"setup": [']);
 

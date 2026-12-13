@@ -265,7 +265,7 @@ describe('AgentRequestParserService', () => {
       kind: 'requests',
       requests: [{ kind: 'invalid', reason: 'Unknown template "blog". Use one of: web-app.' }],
     });
-    const tag = `<project_set_preview project="shop">
+    const tag = `<project_set_preview project="shop" revision="0123abcd">
   <setup name="install" command="pnpm install"/>
   <service name="db" command="docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
   <service name="api" command="pnpm dev --port {port}" directory="apps/api" depends_on="db" prepare_command="pnpm migrate"/>
@@ -277,6 +277,7 @@ describe('AgentRequestParserService', () => {
         {
           kind: 'project_set_preview',
           project: 'shop',
+          revision: '0123abcd',
           preview: {
             setup: [{ name: 'install', command: 'pnpm install', directory: null }],
             services: [
@@ -308,6 +309,9 @@ describe('AgentRequestParserService', () => {
     expect(parser.parse('<project_set_preview project="shop"><service name="web" command="x" web="yes"/></project_set_preview>')).toMatchObject({
       requests: [{ kind: 'invalid', reason: 'The web of the service "web" is true or false.' }],
     });
+    expect(parser.parse('<project_set_preview project="shop" revision="none"><service name="web" command="x"/></project_set_preview>')).toMatchObject({ requests: [{ kind: 'project_set_preview', revision: null }] });
+    expect(parser.parse('<project_get_preview project="shop"/>')).toMatchObject({ requests: [{ kind: 'project_get_preview', project: 'shop' }] });
+    expect(parser.parse('<project_get_preview/>')).toMatchObject({ requests: [{ kind: 'invalid', reason: '<project_get_preview> needs a project attribute, as in <project_get_preview project="my-app"/>.' }] });
     expect(parser.parse('<preview_show project="shop" service="admin"/>')).toEqual({
       kind: 'requests',
       requests: [{ kind: 'preview_show', project: 'shop', service: 'admin' }],

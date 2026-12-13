@@ -6,7 +6,7 @@ import { PreviewRunsService } from './preview-runs.service.js';
 
 
 /**
- * A project whose preview an agent records again stops its running previews, as `changed`, so the next open runs the
+ * A project whose preview is recorded again (by an agent, or with the commands a person edited) stops its running previews, as `changed`, so the next open runs the
  * new setup steps and services instead of the ones it started with.
  */
 @Injectable()

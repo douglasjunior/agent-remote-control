@@ -18,7 +18,7 @@ const failedState: ServerEvent = {
   mode: 'dev',
   configured: true,
   previews: ['web'],
-  state: { status: 'running', services: [{ name: 'web', web: true, dependsOn: [], status: 'failed', phase: 'start', error: 'Port in use', logs: [], logsCut: false }] },
+  state: { status: 'active', setup: [], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'failed', phase: 'start', error: 'Port in use' }] },
 };
 const runningState: ServerEvent = {
   type: 'preview.state',
@@ -26,7 +26,7 @@ const runningState: ServerEvent = {
   mode: 'dev',
   configured: true,
   previews: ['web'],
-  state: { status: 'running', services: [{ name: 'web', web: true, dependsOn: [], status: 'running', proxyPort: 5201, revision: 0 }] },
+  state: { status: 'active', setup: [], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: 5201, revision: 0 }] },
 };
 
 function responsiveWindow(initialCompact: boolean) {
