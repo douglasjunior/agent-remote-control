@@ -92,7 +92,7 @@ describe('SqliteProjectPreviewAdapter', () => {
     await expect(store.get('shop')).resolves.toEqual(PREVIEW);
   });
 
-  it('should save what a change makes of the stored preview, and nothing, telling nobody, when it makes nothing', async () => {
+  it('should save what a decision on the stored preview saves and answer its result, telling nobody when it saves nothing', async () => {
     const heard: string[] = [];
     store.onChange(project => heard.push(project));
     await store.save('shop', PREVIEW);
@@ -100,14 +100,14 @@ describe('SqliteProjectPreviewAdapter', () => {
 
     await expect(store.update('shop', (current) => {
       seen.push(current);
-      return undefined;
-    })).resolves.toBeUndefined();
+      return { result: 'kept' };
+    })).resolves.toBe('kept');
     const next = { ...PREVIEW, setup: [] };
-    await expect(store.update('shop', () => next)).resolves.toEqual(next);
+    await expect(store.update('shop', () => ({ save: next, result: 'saved' }))).resolves.toBe('saved');
     await expect(store.update('blog', (current) => {
       seen.push(current);
-      return undefined;
-    })).resolves.toBeUndefined();
+      return { result: 'none' };
+    })).resolves.toBe('none');
 
     expect(seen).toEqual([PREVIEW, null]);
     expect(await store.get('shop')).toEqual(next);

@@ -50,7 +50,7 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   skill_write: ['name', 'roles', 'description'],
   project_create: ['name', 'template'],
   project_get_preview: ['project'],
-  project_set_preview: ['project'],
+  project_set_preview: ['project', 'revision'],
   preview_show: ['project', 'task', 'service'],
   task_undo: ['task'],
 };
@@ -271,7 +271,9 @@ export class AgentRequestParserService {
       return entries;
     }
     const preview = readProjectPreview(entries.setup, entries.services);
-    return 'fail' in preview ? preview : { kind: 'project_set_preview', project, preview };
+    const revision = attributes.get('revision')?.trim() || null;
+    const read = revision === null || isNoneValue(revision) ? null : revision;
+    return 'fail' in preview ? preview : { kind: 'project_set_preview', project, revision: read, preview };
   }
 
   /** The self-closing `<setup .../>` and `<service .../>` tags of a `<project_set_preview>`, in order. */

@@ -97,10 +97,15 @@ function list(read: PreviewEntryReader, key: string, label: string): readonly st
   return (items as string[]).map(item => item.trim()).filter(item => item !== '' && !isNoneValue(item));
 }
 
-/** The preview as `readProjectPreview` reads it back: snake_case fields, a field at its default left out. */
-export function previewAsRequest(preview: ProjectPreview): Record<string, unknown> {
+/**
+ * The input of `project_set_preview` that records `preview` of `project` unchanged at `revision`: snake_case fields,
+ * as `readProjectPreview` reads them back, a field at its default left out.
+ */
+export function previewAsRequest(project: string, revision: string, preview: ProjectPreview): Record<string, unknown> {
   const folder = (directory: string | null) => directory === null ? {} : { directory };
   return {
+    project,
+    revision,
     setup: preview.setup.map(({ name, command, directory }) => ({ name, command, ...folder(directory) })),
     services: preview.services.map(service => ({
       name: service.name,

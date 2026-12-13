@@ -13,7 +13,7 @@ type StepStatus =
   | { readonly status: 'failed'; readonly failure: CodedText<MessageCode> };
 
 type StepProgress = {
-  readonly name: string;
+  readonly step: PreviewSetupStep;
   readonly log: OutputLog;
   current: StepStatus;
 };
@@ -31,18 +31,23 @@ export class SetupProgress {
     this.steps = steps.map((step) => {
       const log = new OutputLog();
       log.onEvent(event => this.outputListeners.forEach(listener => listener(step.name, event)));
-      return { name: step.name, log, current: { status: 'waiting' } };
+      return { step, log, current: { status: 'waiting' } };
     });
   }
 
   snapshot(): PreviewSetupStepState[] {
-    return this.steps.map(({ name, current }) => current.status === 'failed'
+    return this.steps.map(({ step: { name }, current }) => current.status === 'failed'
       ? { name, status: 'failed', ...codedError(current.failure) }
       : { name, status: current.status });
   }
 
   get failed(): boolean {
     return this.steps.some(step => step.current.status === 'failed');
+  }
+
+  /** The steps in order, each with the log its run writes to. */
+  get entries(): readonly { readonly step: PreviewSetupStep; readonly log: OutputLog }[] {
+    return this.steps;
   }
 
   /** The output of a step, `undefined` for a step the setup does not have. */
@@ -75,7 +80,7 @@ export class SetupProgress {
   }
 
   private find(step: string): StepProgress | undefined {
-    return this.steps.find(candidate => candidate.name === step);
+    return this.steps.find(candidate => candidate.step.name === step);
   }
 
   /** Changes the status of a step the setup has: only its own steps run. */

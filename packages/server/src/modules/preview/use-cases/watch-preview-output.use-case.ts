@@ -4,7 +4,7 @@ import { Injectable } from '@nestjs/common';
 
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 import type { PreviewOutputChange } from '../models/preview-output.model.js';
-import { PreviewRunsService } from '../services/preview-runs.service.js';
+import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 
 
@@ -24,7 +24,7 @@ export type WatchPreviewOutputInput = {
 export class WatchPreviewOutputUseCase {
   constructor(
     private readonly targets: PreviewTargetService,
-    private readonly runs: PreviewRunsService,
+    private readonly outputs: PreviewOutputService,
   ) {}
 
   async execute(input: WatchPreviewOutputInput, listener: (change: PreviewOutputChange) => void): Promise<{ readonly ok: true; readonly unwatch: () => void } | Refused> {
@@ -36,7 +36,7 @@ export class WatchPreviewOutputUseCase {
     if (target.preview === null || !hasSource(target.preview, input.mode, input.source)) {
       return { ok: false, ...failureOf('preview.unknownOutput', { source: outputSourceKey(input.source) }) };
     }
-    return { ok: true, unwatch: this.runs.watchOutput(target.folder, input.mode, input.source, listener) };
+    return { ok: true, unwatch: this.outputs.watch(target.folder, input.mode, input.source, listener) };
   }
 }
 

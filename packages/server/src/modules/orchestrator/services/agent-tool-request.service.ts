@@ -162,7 +162,8 @@ export class AgentToolRequestService {
     if ('fail' in preview) {
       throw new InvalidArgument(preview.fail);
     }
-    return { kind: 'project_set_preview', project, preview };
+    const revision = this.optional(args, 'revision')?.trim() || null;
+    return { kind: 'project_set_preview', project, revision: revision === null || isNoneValue(revision) ? null : revision, preview };
   }
 
   private previewShow(args: Args): AgentRequest {

@@ -63,7 +63,7 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 ### `project-preview`
 
 How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`), read by TECH_LEAD:
-a preview is recorded again from what `project_get_preview` reads, since the user may edit its commands; the preview is ARC's and changes no versioned file of the project; the check
+a preview is recorded from what `project_get_preview` reads (the request that records it unchanged, with its revision), since the user may edit its commands, and one changed after that read records nothing and answers what it holds now; the preview is ARC's and changes no versioned file of the project; the check
 before recording that the project can run as one (every listening process takes the port it is given and fails when
 it is taken, every container on a host port the command chooses, every dependency's address given on the command line,
 a front reaching its backend through its dev server or a relative address, configuration from a template into an

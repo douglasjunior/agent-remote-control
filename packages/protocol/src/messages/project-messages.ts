@@ -5,7 +5,6 @@ export const PROJECT_MESSAGES = {
   'project.createFailed': 'The project could not be created: {{detail}}',
   'project.gitMissing': 'The project could not be created: Git is not installed on the computer that runs ARC. Settings › General says how to install it.',
   'skill.notCustom': 'No custom skill is named "{{name}}".',
-  'projectPreview.notRecorded': 'Project "{{project}}" has no preview recorded',
   'projectPreview.commandRequired': 'Write a command',
   'projectPreview.commandTooLong': 'A command has at most {{max}} characters',
   'projectPreview.duplicateStepName': 'Two setup steps have the same name',

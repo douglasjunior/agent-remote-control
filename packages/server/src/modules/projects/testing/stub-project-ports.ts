@@ -1,6 +1,6 @@
 import type { ProjectTemplate } from '../constants/project-templates.constant.js';
 import type { ProjectPreview } from '../models/project-preview.model.js';
-import type { IProjectPreviewPort } from '../ports/project-preview.port.js';
+import type { IProjectPreviewPort, ProjectPreviewDecision } from '../ports/project-preview.port.js';
 import type { IProjectRepositoryPort } from '../ports/project-repository.port.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 import type { IProjectTemplatesPort } from '../ports/project-templates.port.js';
@@ -56,13 +56,13 @@ export class StubProjectPreviewPort implements IProjectPreviewPort {
   }
 
   async save(project: string, preview: ProjectPreview): Promise<void> {
-    await this.update(project, () => preview);
+    await this.update(project, () => ({ save: preview, result: undefined }));
   }
 
-  async update(project: string, change: (current: ProjectPreview | null) => ProjectPreview | undefined): Promise<ProjectPreview | undefined> {
-    const preview = change(this.byProject.get(project) ?? null);
+  async update<Result>(project: string, decide: (current: ProjectPreview | null) => ProjectPreviewDecision<Result>): Promise<Result> {
+    const { save: preview, result } = decide(this.byProject.get(project) ?? null);
     if (preview === undefined) {
-      return undefined;
+      return result;
     }
     this.byProject.set(project, preview);
     const names = preview.services.map(service => service.name);
@@ -72,7 +72,7 @@ export class StubProjectPreviewPort implements IProjectPreviewPort {
       }
     }
     this.listeners.forEach(listener => listener(project));
-    return preview;
+    return result;
   }
 
   async ports(project: string): Promise<ReadonlyMap<string, number>> {

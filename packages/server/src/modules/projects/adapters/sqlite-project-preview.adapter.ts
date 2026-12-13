@@ -5,7 +5,7 @@ import { SqliteTransactionService } from '../../database/services/sqlite-transac
 import { ProjectPreviewPortEntity } from '../entities/project-preview-port.entity.js';
 import { ProjectPreviewEntity } from '../entities/project-preview.entity.js';
 import type { ProjectPreview } from '../models/project-preview.model.js';
-import type { IProjectPreviewPort } from '../ports/project-preview.port.js';
+import type { IProjectPreviewPort, ProjectPreviewDecision } from '../ports/project-preview.port.js';
 import { projectPreviewSchema } from '../utils/project-preview.util.js';
 
 
@@ -38,29 +38,28 @@ export class SqliteProjectPreviewAdapter implements IProjectPreviewPort {
   }
 
   async save(project: string, preview: ProjectPreview): Promise<void> {
-    await this.update(project, () => preview);
+    await this.update(project, () => ({ save: preview, result: undefined }));
   }
 
-  async update(project: string, change: (current: ProjectPreview | null) => ProjectPreview | undefined): Promise<ProjectPreview | undefined> {
-    const saved = this.transactions.run((statements) => {
+  async update<Result>(project: string, decide: (current: ProjectPreview | null) => ProjectPreviewDecision<Result>): Promise<Result> {
+    const decision = this.transactions.run((statements) => {
       const row = statements.get<{ readonly preview: string }>(SELECT_PREVIEW, project);
-      const next = change(row === undefined ? null : this.parse(project, row.preview));
-      if (next === undefined) {
-        return undefined;
+      const decided = decide(row === undefined ? null : this.parse(project, row.preview));
+      if (decided.save !== undefined) {
+        const names = decided.save.services.map(service => service.name);
+        statements.run(UPSERT_PREVIEW, project, JSON.stringify(decided.save));
+        statements.run(
+          `DELETE FROM "project_preview_port" WHERE "project" = ? AND "service" NOT IN (${names.map(() => '?').join(', ')})`,
+          project,
+          ...names,
+        );
       }
-      const names = next.services.map(service => service.name);
-      statements.run(UPSERT_PREVIEW, project, JSON.stringify(next));
-      statements.run(
-        `DELETE FROM "project_preview_port" WHERE "project" = ? AND "service" NOT IN (${names.map(() => '?').join(', ')})`,
-        project,
-        ...names,
-      );
-      return next;
+      return decided;
     });
-    if (saved !== undefined) {
+    if (decision.save !== undefined) {
       this.listeners.forEach(listener => listener(project));
     }
-    return saved;
+    return decision.result;
   }
 
   async ports(project: string): Promise<ReadonlyMap<string, number>> {

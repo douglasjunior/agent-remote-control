@@ -11,7 +11,7 @@ import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort }
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import type { OutputLogEvent } from './output-log.js';
-import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS, withPorts } from './preview-run.js';
+import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS } from './preview-run.js';
 import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
 
 
@@ -117,6 +117,12 @@ describe('PreviewRun', () => {
   }
 
   describe('dev', () => {
+    it('should refuse to open a service whose dependency the preview does not have', () => {
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'web', command: 'vite --port {port}', web: true, dependsOn: ['ghost'] })] } });
+
+      expect(() => run.open('web')).toThrow('Service "web" depends on "ghost", which the preview does not have');
+    });
+
     it('should start a web service after the services it depends on, each in its folder, with the ports it names', async () => {
       listenAll();
       const run = createRun();
@@ -791,6 +797,16 @@ describe('PreviewRun', () => {
       expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The build did not end within 10 minutes' });
     });
 
+    it('should fail a service that has no build command without starting a process', async () => {
+      const run = createRun({ mode: 'bundled', preview: { setup: [], services: [{ ...ADMIN, buildCommand: null }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(processes.started).toHaveLength(0);
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', phase: 'build', error: 'Service "admin" has no build command, so it has no bundled preview', code: 'preview.noBuildCommand', params: { service: 'admin' } });
+    });
+
     it('should ignore a build that ends after the preview stopped', async () => {
       bundles.entries.add(`${FOLDER}/apps/admin/dist`);
       const run = createRun({ mode: 'bundled' });
@@ -937,13 +953,6 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'vite --port 5200']);
-    });
-  });
-
-  describe('withPorts', () => {
-    it('should replace its own port and the ports of the services it names, and leave the others', () => {
-      expect(withPorts('serve --port {port} --api {port:api} --db {port:db}', 5200, { api: 5300 })).toBe('serve --port 5200 --api 5300 --db {port:db}');
-      expect(withPorts('docker compose up', null, {})).toBe('docker compose up');
     });
   });
 });

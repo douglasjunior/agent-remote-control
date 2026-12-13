@@ -18,6 +18,7 @@ import { ProjectsChangeNotifierService } from './services/projects-change-notifi
 import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-from-template.use-case.js';
 import { EditPreviewCommandsUseCase } from './use-cases/edit-preview-commands.use-case.js';
 import { ReadProjectPreviewUseCase } from './use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from './use-cases/record-project-preview.use-case.js';
 
 
 @Module({
@@ -31,7 +32,8 @@ import { ReadProjectPreviewUseCase } from './use-cases/read-project-preview.use-
     CreateProjectFromTemplateUseCase,
     ReadProjectPreviewUseCase,
     EditPreviewCommandsUseCase,
+    RecordProjectPreviewUseCase,
   ],
-  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase, ReadProjectPreviewUseCase, EditPreviewCommandsUseCase],
+  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase, ReadProjectPreviewUseCase, EditPreviewCommandsUseCase, RecordProjectPreviewUseCase],
 })
 export class ProjectsModule {}

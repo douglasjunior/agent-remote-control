@@ -9,6 +9,8 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
@@ -61,8 +63,8 @@ function setup() {
     skills,
     new AgentRequestParserService(),
     projects,
-    projectPreviews,
-    workspace,
+    new ReadProjectPreviewUseCase(workspace, projectPreviews),
+    new RecordProjectPreviewUseCase(workspace, projectPreviews),
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
     new TaskFlowService(new StubTaskFoldersPort()),
@@ -271,6 +273,11 @@ describe('RunAgentToolUseCase', () => {
       text: 'Unknown template "blog". Use one of: web-app. (in project_create)',
       isError: true,
     });
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', revision: 'none', services: [{ name: 'web', command: 'vite', web: true }] })).resolves.toEqual({
+      status: 'done',
+      text: 'Invalid preview:\n- services.0.command: Service "web" shows a page, so its command must listen on {port}',
+      isError: true,
+    });
     await expect(useCase.execute(techLead, 'project_set_preview', {
       project: 'my-app',
       setup: [{ name: 'install', command: 'pnpm install' }],
@@ -281,12 +288,11 @@ describe('RunAgentToolUseCase', () => {
       ],
     })).resolves.toEqual({
       status: 'done',
-      text: 'Recorded the preview of project "my-app". The user can open "web". Its running previews stopped and start again with it when opened.',
+      text: expect.stringMatching(/^Recorded the preview of project "my-app"\. The user can open "web"\. Its running previews stopped and start again with it when opened\. Its revision is "[0-9a-f]{16}": record later changes at it\.$/),
       isError: false,
     });
-    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite', web: true }] })).resolves.toEqual({
-      status: 'done',
-      text: 'Invalid preview:\n- services.0.command: Service "web" shows a page, so its command must listen on {port}',
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', revision: 'stale', services: [{ name: 'web', command: 'vite --port {port}', web: true }] })).resolves.toMatchObject({
+      text: expect.stringContaining('The preview of project "my-app" is not the one you read'),
       isError: true,
     });
     await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite --port {port}', depends_on: [1] }] })).resolves.toEqual({
@@ -304,7 +310,7 @@ describe('RunAgentToolUseCase', () => {
       text: 'The setup step 1 needs a command. (in project_set_preview)',
     });
     await expect(useCase.execute(techLead, 'project_get_preview', { project: 'my-app' })).resolves.toMatchObject({
-      text: expect.stringContaining('The recorded preview of project "my-app", in the input of project_set_preview'),
+      text: expect.stringContaining('The recorded preview of project "my-app", as the input of project_set_preview that records it unchanged'),
       isError: false,
     });
     await expect(useCase.execute(ceo, 'preview_show', { project: 'my-app', service: 'web' })).resolves.toMatchObject({ status: 'done' });

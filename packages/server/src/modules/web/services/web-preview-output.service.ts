@@ -73,13 +73,13 @@ export class WebPreviewOutputService {
   unwatch(connectionId: string, watchId: string): void {
     const readings = this.readings.get(connectionId);
     const reading = readings?.get(watchId);
-    if (reading === undefined) {
+    if (readings === undefined || reading === undefined) {
       return;
     }
     clearTimeout(reading.timer);
     reading.unwatch();
-    readings!.delete(watchId);
-    if (readings!.size === 0) {
+    readings.delete(watchId);
+    if (readings.size === 0) {
       this.readings.delete(connectionId);
     }
   }
@@ -101,8 +101,13 @@ export class WebPreviewOutputService {
       reading.lines.push(line);
       reading.bytes += Buffer.byteLength(line) + 1;
     }
-    while (reading.bytes > PREVIEW_OUTPUT_EVENT_BYTES && reading.lines.length > 1) {
-      reading.bytes -= Buffer.byteLength(reading.lines.shift()!) + 1;
+    let dropped = 0;
+    while (reading.bytes > PREVIEW_OUTPUT_EVENT_BYTES && reading.lines.length - dropped > 1) {
+      reading.bytes -= Buffer.byteLength(reading.lines[dropped]) + 1;
+      dropped += 1;
+    }
+    if (dropped > 0) {
+      reading.lines.splice(0, dropped);
       reading.reset = true;
       reading.cut = true;
     }

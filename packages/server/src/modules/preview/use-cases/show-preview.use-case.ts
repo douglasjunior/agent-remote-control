@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { startOrder } from '../../projects/utils/project-preview.util.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewFocusNotifierPort } from '../ports/preview-focus-notifier.port.js';
+import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { previewChoices } from '../utils/preview-choices.util.js';
@@ -45,6 +46,7 @@ export class ShowPreviewUseCase {
     private readonly runs: PreviewRunsService,
     private readonly startPreview: StartPreviewUseCase,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
+    private readonly outputs: PreviewOutputService,
   ) {}
 
   async execute(input: ShowPreviewInput): Promise<ShowPreviewOutcome> {
@@ -82,7 +84,7 @@ export class ShowPreviewUseCase {
         this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
         return answer;
       case 'failed':
-        return { ok: false, error: settled.error, logs: this.runs.output(target.folder, 'dev', settled.source).lines };
+        return { ok: false, error: settled.error, logs: this.outputs.snapshot(target.folder, 'dev', settled.source).lines };
       case 'stopped':
         return { ok: false, error: 'The preview stopped before it was ready.' };
     }

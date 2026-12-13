@@ -169,6 +169,7 @@
     "buildTimedOut": "O build não terminou em {{minutes}} minutos",
     "buildStopped": "O build parou",
     "buildStoppedWithCode": "O build parou com o código de saída {{code}}",
+    "noBuildCommand": "O serviço \"{{service}}\" não tem comando de build, então não tem prévia compilada",
     "buildWroteNoIndex": "O build não gerou nenhum index.html em {{directory}}",
     "unknownOutput": "Esta prévia não tem uma saída chamada \"{{source}}\"",
     "tooManyWatches": "No máximo {{max}} saídas podem ser lidas ao mesmo tempo"
@@ -256,7 +257,6 @@
     "unknownEffort": "Esforço desconhecido"
   },
   "projectPreview": {
-    "notRecorded": "O projeto \"{{project}}\" não tem prévia gravada",
     "commandRequired": "Escreva um comando",
     "commandTooLong": "Um comando tem no máximo {{max}} caracteres",
     "duplicateStepName": "Dois passos de setup têm o mesmo nome",

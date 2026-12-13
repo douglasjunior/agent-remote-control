@@ -529,7 +529,7 @@ describe('WebConnectionHandler', () => {
 
       expect(sent()).toEqual([
         { type: 'project.preview', requestId: 'r1', project: 'notes', commands: null, revision: null },
-        { type: 'project.preview.result', requestId: 'r2', project: 'notes', result: { outcome: 'refused', reason: 'Project "notes" has no preview recorded', code: 'projectPreview.notRecorded', params: { project: 'notes' } } },
+        { type: 'project.preview.result', requestId: 'r2', project: 'notes', result: { outcome: 'conflict', commands: null, revision: null } },
       ]);
     });
 

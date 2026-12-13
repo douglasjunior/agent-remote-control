@@ -7,10 +7,12 @@ import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
-import { IProjectPreviewPort } from '../../projects/ports/project-preview.port.js';
+import type { RecordedProjectPreview } from '../../projects/models/project-preview-write.model.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
-import { projectPreviewSchema, webServices } from '../../projects/utils/project-preview.util.js';
-import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
+import { webServices } from '../../projects/utils/project-preview.util.js';
+import type { AgentInterface } from '../models/agent-interface.model.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { ResolvedResponse } from '../models/pending-request-results.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
@@ -75,8 +77,8 @@ export class RunAgentRequestsUseCase {
     @Inject(IAgentSkillsPort) private readonly skills: IAgentSkillsPort,
     private readonly requestParser: AgentRequestParserService,
     private readonly projects: CreateProjectFromTemplateUseCase,
-    @Inject(IProjectPreviewPort) private readonly projectPreviews: IProjectPreviewPort,
-    @Inject(IWorkspacePort) private readonly workspace: IWorkspacePort,
+    private readonly readPreview: ReadProjectPreviewUseCase,
+    private readonly recordPreview: RecordProjectPreviewUseCase,
     private readonly showPreview: ShowPreviewUseCase,
     private readonly undoDirectChange: UndoDirectChangeUseCase,
     private readonly taskFlow: TaskFlowService,
@@ -264,40 +266,36 @@ export class RunAgentRequestsUseCase {
       : { request: 'project_create', name, failed: true, body: result.error };
   }
 
-  private async getProjectPreview(request: Extract<AgentRequest, { kind: 'project_get_preview' }>, { role }: AgentRequester): Promise<Result> {
+  private async getProjectPreview(request: Extract<AgentRequest, { kind: 'project_get_preview' }>, { role, agentInterface }: AgentRequester): Promise<Result> {
     const fail = (body: string): Result => ({ request: 'project_get_preview', name: request.project, failed: true, body });
     if (!this.agentRegistry.getProjectAccess(role).setPreview) {
       return fail('You cannot read project previews.');
     }
-    if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
-      return fail(`Unknown project "${request.project}".`);
-    }
-    const preview = await this.projectPreviews.get(request.project);
-    return {
-      request: 'project_get_preview',
-      name: request.project,
-      body: preview === null
-        ? `Project "${request.project}" has no preview recorded.`
-        : `The recorded preview of project "${request.project}", in the input of project_set_preview:\n\n\`\`\`json\n${JSON.stringify(previewAsRequest(preview), null, 2)}\n\`\`\``,
-    };
+    const recorded = await this.readPreview.execute(request.project);
+    return recorded.ok
+      ? { request: 'project_get_preview', name: request.project, body: recordedPreviewText(request.project, recorded, agentInterface) }
+      : fail(recorded.error);
   }
 
-  private async setProjectPreview(request: Extract<AgentRequest, { kind: 'project_set_preview' }>, { role }: AgentRequester): Promise<Result> {
+  private async setProjectPreview(request: Extract<AgentRequest, { kind: 'project_set_preview' }>, { role, agentInterface }: AgentRequester): Promise<Result> {
     const fail = (body: string): Result => ({ request: 'project_set_preview', name: request.project, failed: true, body });
     if (!this.agentRegistry.getProjectAccess(role).setPreview) {
       return fail('You cannot record project previews.');
     }
-    if (!(await this.workspace.listProjectFolders()).includes(request.project)) {
-      return fail(`Unknown project "${request.project}".`);
+    const outcome = await this.recordPreview.execute({ project: request.project, revision: request.revision, preview: request.preview });
+    switch (outcome.outcome) {
+      case 'refused':
+        return fail(outcome.error);
+      case 'invalid':
+        return fail(`Invalid preview:\n${outcome.issues.map(issue => `- ${issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}${issue.reason}`).join('\n')}`);
+      case 'conflict':
+        return fail(`The preview of project "${request.project}" is not the one you read: it was recorded or edited since, and nothing was recorded. ${recordedPreviewText(request.project, outcome, agentInterface)}`);
+      case 'saved': {
+        const previews = webServices(outcome.preview).map(service => service.name);
+        const opens = previews.length > 0 ? `The user can open ${previews.map(name => `"${name}"`).join(', ')}.` : 'No service shows a page, so the user has no preview to open.';
+        return { request: 'project_set_preview', name: request.project, body: `Recorded the preview of project "${request.project}". ${opens} Its running previews stopped and start again with it when opened. Its revision is "${outcome.revision}": record later changes at it.` };
+      }
     }
-    const parsed = projectPreviewSchema.safeParse(request.preview);
-    if (!parsed.success) {
-      return fail(`Invalid preview:\n${parsed.error.issues.map(issue => `- ${issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}${issue.message}`).join('\n')}`);
-    }
-    await this.projectPreviews.save(request.project, parsed.data);
-    const previews = webServices(parsed.data).map(service => service.name);
-    const opens = previews.length > 0 ? `The user can open ${previews.map(name => `"${name}"`).join(', ')}.` : 'No service shows a page, so the user has no preview to open.';
-    return { request: 'project_set_preview', name: request.project, body: `Recorded the preview of project "${request.project}". ${opens} Its running previews stopped and start again with it when opened.` };
   }
 
   private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId }: AgentRequester): Promise<Result> {
@@ -556,4 +554,14 @@ export class RunAgentRequestsUseCase {
     ].join(' ');
     return `<request_result ${attributes}>\n${body}\n</request_result>`;
   }
+}
+
+/** What a project's preview holds now, as the request that records it unchanged, or that none is recorded. */
+function recordedPreviewText(project: string, recorded: RecordedProjectPreview, agentInterface: AgentInterface = 'tags'): string {
+  const form = agentInterface === 'tools'
+    ? 'as the input of project_set_preview that records it unchanged'
+    : 'as the attributes of the <project_set_preview>, <setup> and <service> tags that record it unchanged (depends_on comma-separated)';
+  return recorded.preview === null
+    ? `Project "${project}" has no preview recorded: record one without a revision.`
+    : `The recorded preview of project "${project}", ${form}:\n\n\`\`\`json\n${JSON.stringify(previewAsRequest(project, recorded.revision, recorded.preview), null, 2)}\n\`\`\``;
 }

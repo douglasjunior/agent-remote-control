@@ -8,6 +8,7 @@ import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
+import { PreviewOutputService } from './preview-output.service.js';
 import { type PreviewStartRequest, PreviewRunsService } from './preview-runs.service.js';
 
 
@@ -40,6 +41,7 @@ describe('PreviewRunsService', () => {
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
   let folderWatch: StubFolderWatchPort;
+  let outputs: PreviewOutputService;
   let runs: PreviewRunsService;
   let changes: PreviewState[];
 
@@ -52,7 +54,8 @@ describe('PreviewRunsService', () => {
     bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: IDLE_MS });
     folderWatch = new StubFolderWatchPort();
-    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, folderWatch);
+    outputs = new PreviewOutputService();
+    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, folderWatch, outputs);
     changes = [];
     runs.onChange(state => changes.push(state));
   });
@@ -255,14 +258,14 @@ describe('PreviewRunsService', () => {
 
     it('should give a reader what a source holds, then what it adds, until it stops reading', async () => {
       const heard: PreviewOutputChange[] = [];
-      const unwatch = runs.watchOutput(FOLDER, 'dev', INSTALL, change => heard.push(change));
+      const unwatch = outputs.watch(FOLDER, 'dev', INSTALL, change => heard.push(change));
       runs.start(request());
       await settle();
 
       const install = processes.started[0];
       install.print('resolving\n');
       install.print('added 3 packages\n');
-      expect(runs.output(FOLDER, 'dev', INSTALL)).toEqual({ kind: 'reset', lines: ['resolving', 'added 3 packages'], cut: false });
+      expect(outputs.snapshot(FOLDER, 'dev', INSTALL)).toEqual({ kind: 'reset', lines: ['resolving', 'added 3 packages'], cut: false });
       unwatch();
       unwatch();
       install.print('done\n');
@@ -281,7 +284,7 @@ describe('PreviewRunsService', () => {
       const source = { kind: 'service', service: 'web', phase: 'start' } as const;
       processes.started.at(-1)!.print('ready\n');
       const heard: PreviewOutputChange[] = [];
-      runs.watchOutput(FOLDER, 'dev', source, change => heard.push(change));
+      outputs.watch(FOLDER, 'dev', source, change => heard.push(change));
 
       processes.started.at(-1)!.exit(1);
       await settle();
@@ -301,15 +304,27 @@ describe('PreviewRunsService', () => {
       runs.start(request());
       runs.start(request({ mode: 'bundled' }));
       await settle();
-      runs.watchOutput(FOLDER, 'bundled', INSTALL, change => heard.push(change));
+      outputs.watch(FOLDER, 'bundled', INSTALL, change => heard.push(change));
 
       processes.started.find(process => process.options.command === 'pnpm install')!.print('shared\n');
 
       expect(heard.at(-1)).toEqual({ kind: 'append', lines: ['shared'] });
     });
 
-    it('should read a source no run has as empty', () => {
-      expect(runs.output(FOLDER, 'dev', { kind: 'service', service: 'web', phase: 'prepare' })).toEqual({ kind: 'reset', lines: [], cut: false });
+    it('should read a source no run has as empty, nor the output of a run that stopped', async () => {
+      expect(outputs.snapshot(FOLDER, 'dev', { kind: 'service', service: 'web', phase: 'prepare' })).toEqual({ kind: 'reset', lines: [], cut: false });
+      runs.start(request());
+      await settle();
+      processes.started[0].print('resolving\n');
+      const heard: PreviewOutputChange[] = [];
+      outputs.watch(FOLDER, 'dev', INSTALL, change => heard.push(change));
+
+      const stopping = runs.stop(FOLDER, 'dev', 'idle');
+      processes.started[0].print('late\n');
+      await stopping;
+
+      expect(heard).toEqual([{ kind: 'reset', lines: ['resolving'], cut: false }]);
+      expect(outputs.snapshot(FOLDER, 'dev', INSTALL)).toEqual({ kind: 'reset', lines: [], cut: false });
     });
   });
 

@@ -121,7 +121,7 @@ describe('PreviewCommandsDialog', () => {
     expect(sent(app, 'project.preview.save').at(-1)).toMatchObject({ revision: 'r3', commands: { setup: [{ name: 'install', command: 'npm ci --ignore-scripts' }] } });
   });
 
-  it('should read the commands again when they change elsewhere, unless the person edited them, then offer to', async () => {
+  it('should read the commands again when they change elsewhere, and over edits offer what it read', async () => {
     const { user, app, dialog } = await openDialog();
 
     act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
@@ -131,17 +131,25 @@ describe('PreviewCommandsDialog', () => {
 
     await user.type(within(dialog).getByLabelText('install'), ' --frozen-lockfile');
     act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
-    expect(sent(app, 'project.preview.get')).toHaveLength(2);
+    act(() => app.connection.emitEvent({ type: 'project.preview', requestId: sent(app, 'project.preview.get')[2].requestId, project: 'shop', commands: { ...COMMANDS, setup: [{ name: 'install', command: 'yarn' }] }, revision: 'r2' }));
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('install')).toHaveValue('yarn --frozen-lockfile');
+
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'project.preview', requestId: sent(app, 'project.preview.get')[3].requestId, project: 'shop', commands: { ...COMMANDS, setup: [{ name: 'install', command: 'bun install' }] }, revision: 'r4' }));
+    expect(within(dialog).getByLabelText('install')).toHaveValue('yarn --frozen-lockfile');
     await user.click(within(dialog).getByRole('button', { name: 'Load the latest' }));
-    expect(sent(app, 'project.preview.get')).toHaveLength(3);
+
+    expect(within(dialog).getByLabelText('install')).toHaveValue('bun install');
+    expect(sent(app, 'project.preview.get')).toHaveLength(4);
   });
 
   it('should say why a save failed, and that the connection closed before the server answered', async () => {
     const { user, app, dialog } = await openDialog();
     await user.type(within(dialog).getByLabelText('install'), ' ');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    answer(app, { outcome: 'refused', reason: 'Project "shop" has no preview recorded', code: 'projectPreview.notRecorded', params: { project: 'shop' } });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Project "shop" has no preview recorded');
+    answer(app, { outcome: 'refused', reason: 'Unknown project "shop"', code: 'preview.unknownProject', params: { project: 'shop' } });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Unknown project "shop"');
 
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     act(() => app.connection.emitStatus('closed'));

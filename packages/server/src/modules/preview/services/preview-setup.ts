@@ -185,9 +185,9 @@ export class PreviewSetup {
   }
 
   private async runSteps(progress: SetupProgress): Promise<SetupOutcome> {
-    for (const step of this.options.steps) {
+    for (const { step, log } of progress.entries) {
       progress.begin(step.name);
-      const outcome = await this.runStep(step, progress.output(step.name)!);
+      const outcome = await this.runStep(step, log);
       if (outcome.kind === 'failed') {
         progress.fail(step.name, outcome.failure);
       }

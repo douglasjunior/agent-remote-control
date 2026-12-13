@@ -4,7 +4,7 @@ import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
 
 
-const TAG_EXAMPLE = `<project_set_preview project="shop">
+const TAG_EXAMPLE = `<project_set_preview project="shop" revision="3f2a9c1e0b7d4a65">
   <setup name="install" command="pnpm install --frozen-lockfile"/>
   <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
   <service name="api" directory="apps/api" command="DATABASE_PORT={port:db} pnpm dev --port {port}" depends_on="db" prepare_command="DATABASE_PORT={port:db} pnpm db:migrate"/>
@@ -14,6 +14,7 @@ const TAG_EXAMPLE = `<project_set_preview project="shop">
 
 const TOOL_EXAMPLE = `{
 "project": "shop",
+"revision": "3f2a9c1e0b7d4a65",
 "setup": [{"name": "install", "command": "pnpm install --frozen-lockfile"}],
 "services": [
 {"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"},
@@ -29,7 +30,9 @@ export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   roles: ['TECH_LEAD'],
   buildContent: ({ agentInterface }) => `# Project Preview
 
-A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened. The user may edit its commands from the preview panel, so a preview is recorded again from what \`project_get_preview\` reads, changing only what must change.
+A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened.
+
+The user may edit its commands from the preview panel, so a preview is recorded from what \`project_get_preview\` reads: the request that records it unchanged, with its \`revision\`. Change only what must change and keep the revision; a recording answers the new one, which the next recording uses. A preview recorded or edited after that read records nothing and answers what it holds now, to start again from; a project with no preview recorded is recorded without a revision.
 
 The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name, a configuration file the project already ignores) travels in the recorded commands. Making a preview run changes no file the project versions.
 

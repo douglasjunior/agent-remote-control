@@ -11,7 +11,6 @@ export const PROJECT_TEXTS: Readonly<Record<keyof typeof PROJECT_MESSAGES, (para
   'project.createFailed': params => i18n.t('project.createFailed', { ...params, ns: 'messages' }),
   'project.gitMissing': params => i18n.t('project.gitMissing', { ...params, ns: 'messages' }),
   'skill.notCustom': params => i18n.t('skill.notCustom', { ...params, ns: 'messages' }),
-  'projectPreview.notRecorded': params => i18n.t('projectPreview.notRecorded', { ...params, ns: 'messages' }),
   'projectPreview.commandRequired': params => i18n.t('projectPreview.commandRequired', { ...params, ns: 'messages' }),
   'projectPreview.commandTooLong': params => i18n.t('projectPreview.commandTooLong', { ...params, ns: 'messages' }),
   'projectPreview.duplicateStepName': params => i18n.t('projectPreview.duplicateStepName', { ...params, ns: 'messages' }),

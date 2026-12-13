@@ -2,10 +2,11 @@ import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.j
 import type { ProjectPreview } from '../models/project-preview.model.js';
 import { previewService } from '../testing/project-preview.fixture.js';
 import { StubProjectPreviewPort } from '../testing/stub-project-ports.js';
-import { previewRevision } from '../utils/project-preview.util.js';
+import { previewRevision } from '../utils/project-preview-write.util.js';
 
 import { EditPreviewCommandsUseCase } from './edit-preview-commands.use-case.js';
 import { ReadProjectPreviewUseCase } from './read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from './record-project-preview.use-case.js';
 
 
 const PREVIEW: ProjectPreview = {
@@ -28,6 +29,7 @@ describe('the preview commands use cases', () => {
   let previews: StubProjectPreviewPort;
   let edit: EditPreviewCommandsUseCase;
   let read: ReadProjectPreviewUseCase;
+  let record: RecordProjectPreviewUseCase;
   let changes: string[];
 
   beforeEach(async () => {
@@ -38,6 +40,7 @@ describe('the preview commands use cases', () => {
     previews.onChange(project => changes.push(project));
     edit = new EditPreviewCommandsUseCase(workspace, previews);
     read = new ReadProjectPreviewUseCase(workspace, previews);
+    record = new RecordProjectPreviewUseCase(workspace, previews);
   });
 
   it('should read the recorded preview of a project with its revision, none for a project without one', async () => {
@@ -57,7 +60,7 @@ describe('the preview commands use cases', () => {
         PREVIEW.services[1],
       ],
     });
-    expect(outcome).toEqual({ outcome: 'saved', revision: previewRevision(saved!) });
+    expect(outcome).toEqual({ outcome: 'saved', preview: saved, revision: previewRevision(saved!) });
     expect(changes).toEqual(['shop']);
   });
 
@@ -87,8 +90,19 @@ describe('the preview commands use cases', () => {
     expect(await previews.get('shop')).toEqual(PREVIEW);
   });
 
-  it('should refuse a project without a preview and an unknown one', async () => {
-    await expect(edit.execute({ project: 'notes', revision: 'r', commands: COMMANDS })).resolves.toMatchObject({ ok: false, code: 'projectPreview.notRecorded', params: { project: 'notes' } });
-    await expect(edit.execute({ project: 'missing', revision: 'r', commands: COMMANDS })).resolves.toMatchObject({ ok: false, code: 'preview.unknownProject' });
+  it('should answer a conflict for a project without a preview and refuse an unknown one', async () => {
+    await expect(edit.execute({ project: 'notes', revision: 'r', commands: COMMANDS })).resolves.toEqual({ outcome: 'conflict', preview: null, revision: null });
+    await expect(edit.execute({ project: 'missing', revision: 'r', commands: COMMANDS })).resolves.toMatchObject({ outcome: 'refused', code: 'preview.unknownProject' });
+  });
+
+  it('should record an agent\'s preview over the one it read, a first one included, and nothing over a newer one', async () => {
+    const recorded = { ...PREVIEW, setup: [] };
+
+    await expect(record.execute({ project: 'notes', revision: null, preview: recorded })).resolves.toEqual({ outcome: 'saved', preview: recorded, revision: previewRevision(recorded) });
+    await expect(record.execute({ project: 'shop', revision: null, preview: recorded })).resolves.toEqual({ outcome: 'conflict', preview: PREVIEW, revision: previewRevision(PREVIEW) });
+    await expect(record.execute({ project: 'shop', revision: previewRevision(PREVIEW), preview: recorded })).resolves.toMatchObject({ outcome: 'saved' });
+    await expect(record.execute({ project: 'missing', revision: null, preview: recorded })).resolves.toMatchObject({ outcome: 'refused', code: 'preview.unknownProject' });
+    expect(await previews.get('shop')).toEqual(recorded);
+    expect(changes).toEqual(['notes', 'shop']);
   });
 });

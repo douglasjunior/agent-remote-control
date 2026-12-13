@@ -20,7 +20,7 @@ export function buildTechLeadReentryNote(agentInterface: AgentInterface): string
 }
 
 const PREVIEW_CALLS: Readonly<Record<AgentInterface, { readonly read: string; readonly record: string; readonly show: string }>> = {
-  tags: { read: '`<project_get_preview project="..."/>`', record: '`<project_set_preview project="...">...</project_set_preview>`', show: '`<preview_show project="..."/>` (or `task="T-1"`)' },
+  tags: { read: '`<project_get_preview project="..."/>`', record: '`<project_set_preview project="..." revision="...">...</project_set_preview>`', show: '`<preview_show project="..."/>` (or `task="T-1"`)' },
   tools: { read: '`project_get_preview`', record: '`project_set_preview`', show: '`preview_show`' },
 };
 
@@ -45,7 +45,7 @@ ${ARC_INSTRUCTIONS}
 
 ### Making a Preview Run
 - A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed. You are the only agent that records a preview, and only then: when the user asked for it, or when it failed. Follow the \`${SKILL_NAMES.projectPreview}\` skill: check that the project can run as a preview and find the cause.
-- Read what is recorded first with ${PREVIEW_CALLS[agentInterface].read}: the user may have edited its commands. Record it again with ${PREVIEW_CALLS[agentInterface].record}, changing only what the failure needs and keeping every other command as it is, and show it with ${PREVIEW_CALLS[agentInterface].show} until it runs. The preview is ARC's, so recording it changes no project file.
+- Read what is recorded first with ${PREVIEW_CALLS[agentInterface].read}: the user may have edited its commands, and its answer is the request that records it unchanged, with its revision. Record it with ${PREVIEW_CALLS[agentInterface].record} from that answer, revision included, changing only what the failure needs, and show it with ${PREVIEW_CALLS[agentInterface].show} until it runs. A recording answers the new revision, which the next one uses; a preview changed since you read it records nothing and answers what it holds now: start again from that. The preview is ARC's, so recording it changes no project file.
 - A cause in the project's files, or a requirement of the skill the project does not meet, is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees. When a task folder's preview fails because of the task's own work, say so: the fix belongs to that task.
 
 ### Technical Decisions

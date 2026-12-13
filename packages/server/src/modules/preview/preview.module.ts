@@ -22,6 +22,7 @@ import { IPreviewReloadNotifierPort } from './ports/preview-reload-notifier.port
 import { IPreviewUpstreamPort } from './ports/preview-upstream.port.js';
 import { PreviewChangesService } from './services/preview-changes.service.js';
 import { PreviewFocusNotifierService } from './services/preview-focus-notifier.service.js';
+import { PreviewOutputService } from './services/preview-output.service.js';
 import { PreviewReloadNotifierService } from './services/preview-reload-notifier.service.js';
 import { PreviewRunsService } from './services/preview-runs.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
@@ -44,6 +45,7 @@ import { WatchPreviewOutputUseCase } from './use-cases/watch-preview-output.use-
     { provide: IPreviewUpstreamPort, useClass: NodePreviewUpstreamAdapter },
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     { provide: IPreviewReloadNotifierPort, useClass: PreviewReloadNotifierService },
+    PreviewOutputService,
     PreviewRunsService,
     { provide: IPreviewReleasePort, useExisting: PreviewRunsService },
     PreviewChangesService,

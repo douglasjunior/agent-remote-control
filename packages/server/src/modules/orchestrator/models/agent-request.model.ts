@@ -68,8 +68,11 @@ export type AgentRequest =
   }
   | { readonly kind: 'project_create'; readonly name: string; readonly template: ProjectTemplateId }
   | { readonly kind: 'project_get_preview'; readonly project: string }
-  /** The preview as written, checked against `projectPreviewSchema` when it runs. */
-  | { readonly kind: 'project_set_preview'; readonly project: string; readonly preview: ProjectPreview }
+  /**
+   * The preview as written, checked against `projectPreviewSchema` when it runs, and the revision the agent read
+   * (`null`: none was recorded), which the recorded preview must still have.
+   */
+  | { readonly kind: 'project_set_preview'; readonly project: string; readonly revision: string | null; readonly preview: ProjectPreview }
   | {
     readonly kind: 'preview_show';
     readonly project?: string;

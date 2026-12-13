@@ -169,6 +169,7 @@
     "buildTimedOut": "El build no terminó en {{minutes}} minutos",
     "buildStopped": "El build se detuvo",
     "buildStoppedWithCode": "El build se detuvo con el código de salida {{code}}",
+    "noBuildCommand": "El servicio \"{{service}}\" no tiene comando de compilación, así que no tiene vista previa compilada",
     "buildWroteNoIndex": "El build no generó ningún index.html en {{directory}}",
     "unknownOutput": "Esta vista previa no tiene una salida llamada \"{{source}}\"",
     "tooManyWatches": "Como máximo se pueden leer {{max}} salidas a la vez"
@@ -256,7 +257,6 @@
     "unknownEffort": "Esfuerzo desconocido"
   },
   "projectPreview": {
-    "notRecorded": "El proyecto \"{{project}}\" no tiene una vista previa registrada",
     "commandRequired": "Escribe un comando",
     "commandTooLong": "Un comando tiene como máximo {{max}} caracteres",
     "duplicateStepName": "Dos pasos de preparación tienen el mismo nombre",

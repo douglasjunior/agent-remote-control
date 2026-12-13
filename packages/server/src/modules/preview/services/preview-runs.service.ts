@@ -1,19 +1,20 @@
-import { outputSourceKey, type PreviewMode, type PreviewOutputSource, type PreviewStopReason, type PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewStopReason, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
 import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
-import type { PreviewOutputChange } from '../models/preview-output.model.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import { IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { IPreviewProxyPort } from '../ports/preview-proxy.port.js';
 import type { IPreviewReleasePort } from '../ports/preview-release.port.js';
+import { previewKey } from '../utils/preview-key.util.js';
 import { errorText } from '../utils/preview-run.util.js';
 
+import { PreviewOutputService } from './preview-output.service.js';
 import { PreviewRun } from './preview-run.js';
 import type { SetupOutcome, SharedSetupRun } from './preview-setup.js';
 import type { SetupProgress } from './setup-progress.js';
@@ -63,8 +64,6 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   /** The end of each run that stopped and is still ending, by folder and mode, which the next run there waits for. */
   private readonly endings = new Map<string, Promise<void>>();
   private readonly listeners = new Set<(state: PreviewState) => void>();
-  /** The readers of output, by folder, mode and source. */
-  private readonly outputReaders = new Map<string, Set<(change: PreviewOutputChange) => void>>();
   private closing = false;
 
   constructor(
@@ -74,6 +73,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Inject(IFolderWatchPort) private readonly folderWatch: IFolderWatchPort,
+    private readonly outputs: PreviewOutputService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -104,7 +104,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     try {
       const outcomes = await Promise.all(MODES.map(mode => this.stop(folder, mode, 'idle')));
       stopped.push(...outcomes.filter((state): state is PreviewState => state !== undefined));
-      await Promise.all(MODES.map(mode => this.endings.get(key(folder, mode))));
+      await Promise.all(MODES.map(mode => this.endings.get(previewKey(folder, mode))));
       const result = await work();
       released = result.released;
       return result;
@@ -133,48 +133,24 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * `listener` hears the output of a source of the folder's preview in `mode`: at once what it holds, then the lines it
-   * adds, and a `reset` with what it holds whenever it starts over (a new run of the preview, a step or a service that
-   * runs again). A source the run does not have, or no run, reads as empty. The returned function stops it.
-   */
-  watchOutput(folder: string, mode: PreviewMode, source: PreviewOutputSource, listener: (change: PreviewOutputChange) => void): () => void {
-    const readerKey = outputKey(folder, mode, source);
-    const readers = this.outputReaders.get(readerKey) ?? new Set();
-    readers.add(listener);
-    this.outputReaders.set(readerKey, readers);
-    listener(this.outputReset(folder, mode, source));
-    return () => {
-      readers.delete(listener);
-      if (readers.size === 0 && this.outputReaders.get(readerKey) === readers) {
-        this.outputReaders.delete(readerKey);
-      }
-    };
-  }
-
-  /** What a source of the folder's preview in `mode` holds now: empty for a source the run does not have, or no run. */
-  output(folder: string, mode: PreviewMode, source: PreviewOutputSource): Extract<PreviewOutputChange, { kind: 'reset' }> {
-    return this.outputReset(folder, mode, source);
-  }
-
   state(folder: string, project: string, mode: PreviewMode, task?: PreviewTask): PreviewState {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     return entry === undefined ? stoppedState(folder, project, mode, 'not-started', task) : stateOf(entry);
   }
 
   /** Where a service of the folder's dev preview listens, while it runs. */
   servicePort(folder: string, service: string): number | undefined {
-    return this.entries.get(key(folder, 'dev'))?.run.servicePort(service);
+    return this.entries.get(previewKey(folder, 'dev'))?.run.servicePort(service);
   }
 
   /** The directory a web service of the folder's bundled preview is served from, while it runs. */
   bundleDirectory(folder: string, service: string): string | undefined {
-    return this.entries.get(key(folder, 'bundled'))?.run.bundleDirectory(service);
+    return this.entries.get(previewKey(folder, 'bundled'))?.run.bundleDirectory(service);
   }
 
   /** Issues a single-use ticket for the authenticated proxy of a running web service of the folder's dev preview. */
   issueProxyTicket(folder: string, service: string, host: string): { readonly proxyPort: number; readonly ticket: string } | undefined {
-    const ticket = this.entries.get(key(folder, 'dev'))?.run.issueTicket(service, host);
+    const ticket = this.entries.get(previewKey(folder, 'dev'))?.run.issueTicket(service, host);
     if (ticket !== undefined) {
       this.touch(folder, 'dev');
     }
@@ -183,7 +159,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
 
   /** Counts as someone still looking: the idle timer starts over. */
   touch(folder: string, mode: PreviewMode): void {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     if (entry !== undefined) {
       this.scheduleIdleStop(entry);
     }
@@ -199,12 +175,12 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
       return stoppedState(folder, project, mode, 'released', task);
     }
     for (const other of MODES) {
-      const existing = this.entries.get(key(folder, other));
+      const existing = this.entries.get(previewKey(folder, other));
       if (existing !== undefined && !isDeepStrictEqual(existing.run.definition, request.preview)) {
         void this.stop(folder, other, 'changed');
       }
     }
-    const entry = this.entries.get(key(folder, mode)) ?? this.create(request);
+    const entry = this.entries.get(previewKey(folder, mode)) ?? this.create(request);
     switch (request.action) {
       case 'open':
         entry.run.open(request.service);
@@ -222,26 +198,27 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
 
   /** Stops the preview of the folder in `mode`, if any, and returns the stopped state, which says `reason`. */
   async stop(folder: string, mode: PreviewMode, reason: Exclude<PreviewStopReason, 'not-started'>): Promise<PreviewState | undefined> {
-    const entry = this.entries.get(key(folder, mode));
+    const entry = this.entries.get(previewKey(folder, mode));
     if (entry === undefined) {
       return undefined;
     }
-    this.entries.delete(key(folder, mode));
+    this.entries.delete(previewKey(folder, mode));
+    this.outputs.detach(folder, mode, entry.run);
     clearTimeout(entry.idleTimer);
     const stopped = stoppedState(folder, entry.project, mode, reason, entry.task);
     this.notify(stopped);
     // An ending always resolves, so a run that failed to end never keeps the folder from starting again.
-    const ended = Promise.allSettled([this.endings.get(key(folder, mode)), entry.run.stop()]).then((outcomes) => {
+    const ended = Promise.allSettled([this.endings.get(previewKey(folder, mode)), entry.run.stop()]).then((outcomes) => {
       for (const outcome of outcomes) {
         if (outcome.status === 'rejected') {
           this.logger.error(`preview_stop_failed: ${entry.project}: ${errorText(outcome.reason)}`);
         }
       }
     });
-    this.endings.set(key(folder, mode), ended);
+    this.endings.set(previewKey(folder, mode), ended);
     await ended;
-    if (this.endings.get(key(folder, mode)) === ended) {
-      this.endings.delete(key(folder, mode));
+    if (this.endings.get(previewKey(folder, mode)) === ended) {
+      this.endings.delete(previewKey(folder, mode));
     }
     return stopped;
   }
@@ -255,7 +232,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         preview: request.preview,
         preferredPorts: request.preferredPorts,
         onPortAllocated: request.onPortAllocated,
-        previousEnded: this.endings.get(key(folder, mode)),
+        previousEnded: this.endings.get(previewKey(folder, mode)),
       },
       {
         processes: this.processes,
@@ -268,28 +245,19 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         coordinateSetup: (setupFolder, progress, setup) => this.coordinateSetup(setupFolder, progress, setup),
         // A preview that stopped is reported once, by `stop`; what its processes do while they end is not news.
         onChange: () => {
-          const current = this.entries.get(key(folder, mode));
+          const current = this.entries.get(previewKey(folder, mode));
           if (current?.run === run) {
             this.notify(stateOf(current));
           }
         },
-        onOutput: (source, event) => {
-          if (this.entries.get(key(folder, mode))?.run === run) {
-            this.publishOutput(folder, mode, source, event.kind === 'append' ? event : this.outputReset(folder, mode, source));
-          }
-        },
+        onOutput: (source, event) => this.outputs.publish(folder, mode, run, source, event),
         onActivity: () => this.touch(folder, mode),
         onFailure: (name, failure) => this.logger.warn(`[Preview Failed] ${project} ${name}: ${failure.text}`),
       },
     );
     const entry: Entry = { folder, project, ...(task !== undefined && { task }), mode, run };
-    this.entries.set(key(folder, mode), entry);
-    const prefix = `${key(folder, mode)}|`;
-    for (const [readerKey, readers] of this.outputReaders) {
-      if (readerKey.startsWith(prefix)) {
-        readers.forEach(reader => reader({ kind: 'reset', lines: [], cut: false }));
-      }
-    }
+    this.entries.set(previewKey(folder, mode), entry);
+    this.outputs.attach(folder, mode, run);
     return entry;
   }
 
@@ -308,15 +276,6 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     };
     void shared.outcome.then(forget, forget);
     return shared;
-  }
-
-  private outputReset(folder: string, mode: PreviewMode, source: PreviewOutputSource): Extract<PreviewOutputChange, { kind: 'reset' }> {
-    const snapshot = this.entries.get(key(folder, mode))?.run.output(source)?.snapshot();
-    return { kind: 'reset', lines: snapshot?.lines ?? [], cut: snapshot?.cut ?? false };
-  }
-
-  private publishOutput(folder: string, mode: PreviewMode, source: PreviewOutputSource, change: PreviewOutputChange): void {
-    this.outputReaders.get(outputKey(folder, mode, source))?.forEach(reader => reader(change));
   }
 
   /** A browser session of a proxy lives as long as the preview may stay idle; a disabled idle stop falls back to a day. */
@@ -346,14 +305,6 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
       }
     }
   }
-}
-
-function key(folder: string, mode: PreviewMode): string {
-  return `${mode}:${folder}`;
-}
-
-function outputKey(folder: string, mode: PreviewMode, source: PreviewOutputSource): string {
-  return `${key(folder, mode)}|${outputSourceKey(source)}`;
 }
 
 function stateOf(entry: Entry): PreviewState {

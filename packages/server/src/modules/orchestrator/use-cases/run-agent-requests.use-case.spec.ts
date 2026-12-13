@@ -6,6 +6,7 @@ import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { PreviewFocusNotifierService } from '../../preview/services/preview-focus-notifier.service.js';
+import { PreviewOutputService } from '../../preview/services/preview-output.service.js';
 import { PreviewRunsService } from '../../preview/services/preview-runs.service.js';
 import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
@@ -15,6 +16,9 @@ import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-c
 import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
+import { previewRevision } from '../../projects/utils/project-preview-write.util.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
@@ -53,15 +57,16 @@ function setup(initialProjects: string[] = ['shop']) {
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, projectSetup, notifier, new StubGitAvailability());
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
-  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewOutputs = new PreviewOutputService();
+  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort(), previewOutputs);
   const taskFolders = new StubTaskFoldersPort();
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
-  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), previewFocus);
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), previewFocus, previewOutputs);
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const undoDirectChange = new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime);
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectPreviews, workspace, showPreview, undoDirectChange, new TaskFlowService(taskFolders));
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(taskFolders));
   return { useCase, artifacts, workspace, projectPreviews, projectSetup, notifier, previewProcesses, previewNetwork, previewRuns, taskFolders, previewFocus, showPreview, projectGit, undoDirectChange };
 }
 
@@ -71,12 +76,12 @@ function setupSkills() {
   const workspace = new StubWorkspacePort([]);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
-  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort());
+  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort(), new PreviewOutputService());
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, new StubTaskFoldersPort());
-  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService());
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService(), new PreviewOutputService());
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, projectPreviews, workspace, showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()));
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()));
   return { useCase, skills };
 }
 
@@ -287,7 +292,7 @@ describe('RunAgentRequestsUseCase', () => {
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
       const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, projectPreviews, workspace, showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -510,8 +515,8 @@ describe('RunAgentRequestsUseCase', () => {
       expect(refused).toContain('<request_result request="project_create" name="Blog" status="error">\nYou cannot create projects from a template.');
     });
 
-    it('should record the preview of a project with its setup steps and services, and refuse one that does not hold together', async () => {
-      const { useCase, projectPreviews } = setup(['shop']);
+    it('should record the preview of a project at the revision the agent read, and refuse one that does not hold together', async () => {
+      const { useCase, projectPreviews } = setup(['shop', 'notes']);
       const preview = {
         setup: [{ name: 'install', command: 'pnpm install', directory: null }],
         services: [
@@ -522,26 +527,44 @@ describe('RunAgentRequestsUseCase', () => {
         ],
       };
 
-      const ok = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview }], as('TECH_LEAD', { roleName: 'Tech Lead Agent' }))).text;
+      const ok = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', revision: null, preview }], as('TECH_LEAD', { roleName: 'Tech Lead Agent' }))).text;
 
-      expect(ok).toContain('<request_result request="project_set_preview" name="shop" status="ok">\nRecorded the preview of project "shop". The user can open "store", "admin". Its running previews stopped and start again with it when opened.');
+      expect(ok).toContain('<request_result request="project_set_preview" name="shop" status="ok">\nRecorded the preview of project "shop". The user can open "store", "admin". Its running previews stopped and start again with it when opened. Its revision is "');
+      const revision = /Its revision is "([0-9a-f]{16})"/.exec(ok)![1];
       expect(await projectPreviews.get('shop')).toEqual(preview);
 
-      const pageless = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview: { setup: [], services: [preview.services[0]] } }], as('TECH_LEAD'))).text;
+      const pageless = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', revision, preview: { setup: [], services: [preview.services[0]] } }], as('TECH_LEAD'))).text;
       expect(pageless).toContain('No service shows a page, so the user has no preview to open.');
 
-      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'shop', preview }], as('CODE_REVIEWER'))).text).toContain('You cannot record project previews.');
-      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'missing', preview }], as('TECH_LEAD'))).text).toContain('Unknown project "missing".');
+      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'shop', revision: null, preview }], as('CODE_REVIEWER'))).text).toContain('You cannot record project previews.');
+      expect((await useCase.execute([{ kind: 'project_set_preview', project: 'missing', revision: null, preview }], as('TECH_LEAD'))).text).toContain('Unknown project "missing"');
       const invalid = (await useCase.execute([
         {
           kind: 'project_set_preview',
-          project: 'shop',
+          project: 'notes',
+          revision: null,
           preview: { setup: [], services: [previewService({ name: 'Web', command: 'vite', web: true, dependsOn: ['api'] })] },
         },
       ], as('TECH_LEAD'))).text;
       expect(invalid).toContain('Invalid preview:\n- services.0.name: A name is lower case letters');
       expect(invalid).toContain('- services.0.command: Service "Web" shows a page, so its command must listen on {port}');
       expect(invalid).toContain('- services.0.dependsOn: Service "Web" depends on "api", which is not a service');
+    });
+
+    it('should record nothing over a preview recorded or edited since the agent read it, answering what it holds now', async () => {
+      const { useCase, projectPreviews } = setup(['shop']);
+      await projectPreviews.save('shop', WEB_PREVIEW);
+      const edited = { setup: [], services: [previewService({ name: 'web', command: 'pnpm lint && vite --port {port}', web: true })] };
+
+      const blind = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', revision: null, preview: edited }], as('TECH_LEAD'))).text;
+      const stale = (await useCase.execute([{ kind: 'project_set_preview', project: 'shop', revision: 'old', preview: edited }], as('TECH_LEAD', { agentInterface: 'tools' }))).text;
+
+      expect(blind).toContain('status="error"');
+      expect(blind).toContain('The preview of project "shop" is not the one you read: it was recorded or edited since, and nothing was recorded.');
+      expect(blind).toContain('as the attributes of the <project_set_preview>, <setup> and <service> tags that record it unchanged');
+      expect(blind).toContain(`"revision": "${previewRevision(WEB_PREVIEW)}"`);
+      expect(stale).toContain('as the input of project_set_preview that records it unchanged');
+      expect(await projectPreviews.get('shop')).toEqual(WEB_PREVIEW);
     });
 
     it('should carry out project_set_preview with an answer without prompting again', async () => {
@@ -561,7 +584,7 @@ describe('RunAgentRequestsUseCase', () => {
       expect(await projectPreviews.get('shop')).toEqual({ setup: [], services: [previewService({ name: 'web', command: 'vite --port {port}', web: true })] });
     });
 
-    it('should read the recorded preview of a project in the input of project_set_preview, for the roles that record it', async () => {
+    it('should read the recorded preview of a project as the request that records it unchanged, for the roles that record it', async () => {
       const { useCase, projectPreviews } = setup(['shop', 'notes']);
       await projectPreviews.save('shop', {
         setup: [{ name: 'install', command: 'pnpm install', directory: null }],
@@ -576,14 +599,16 @@ describe('RunAgentRequestsUseCase', () => {
       const json = JSON.parse(recorded.slice(recorded.indexOf('```json\n') + 8, recorded.lastIndexOf('\n```')));
 
       expect(json).toEqual({
+        project: 'shop',
+        revision: previewRevision((await projectPreviews.get('shop'))!),
         setup: [{ name: 'install', command: 'pnpm install' }],
         services: [
           { name: 'api', command: 'api --port {port}', directory: 'apps/api', prepare_command: 'pnpm migrate' },
           { name: 'web', command: 'vite --port {port}', web: true, depends_on: ['api'], build_command: 'pnpm build', output_dir: 'out' },
         ],
       });
-      expect(await read('notes')).toContain('Project "notes" has no preview recorded.');
-      expect(await read('missing')).toContain('Unknown project "missing".');
+      expect(await read('notes')).toContain('Project "notes" has no preview recorded: record one without a revision.');
+      expect(await read('missing')).toContain('Unknown project "missing"');
       expect(await read('shop', 'DEVELOPER')).toContain('You cannot read project previews.');
     });
 

@@ -1,11 +1,12 @@
 import type { PreviewCommands } from '@agent-remote-control/protocol/project-preview';
-import { failureOf, type Refused } from '@agent-remote-control/protocol/server-message';
+import { failureOf } from '@agent-remote-control/protocol/server-message';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { IWorkspacePort } from '../../workspace/ports/workspace.port.js';
+import type { ProjectPreviewWrite } from '../models/project-preview-write.model.js';
 import type { ProjectPreview } from '../models/project-preview.model.js';
 import { IProjectPreviewPort } from '../ports/project-preview.port.js';
-import { previewIssues, previewRevision, type ProjectPreviewIssue, projectPreviewSchema } from '../utils/project-preview.util.js';
+import { writeAtRevision } from '../utils/project-preview-write.util.js';
 
 
 export type EditPreviewCommandsInput = {
@@ -15,18 +16,11 @@ export type EditPreviewCommandsInput = {
   readonly commands: PreviewCommands;
 };
 
-export type EditPreviewCommandsOutcome =
-  | { readonly outcome: 'saved'; readonly revision: string }
-  | { readonly outcome: 'invalid'; readonly issues: readonly ProjectPreviewIssue[] }
-  | { readonly outcome: 'conflict'; readonly preview: ProjectPreview | null; readonly revision: string | null }
-  | Refused;
-
 /**
  * Saves the commands a person edited in the recorded preview of a project: the commands of its setup steps and the
  * command, preparation and build of its services, matched by name and order; everything else stays as recorded. The
  * preview must still be the one the person read (the same revision, the same steps and services), or the edit is a
- * conflict that answers what it holds now; commands that break a rule of the preview save nothing and answer every
- * issue. Saving stops the running previews of the project, which open again with it.
+ * conflict. Saving stops the running previews of the project, which open again with it.
  */
 @Injectable()
 export class EditPreviewCommandsUseCase {
@@ -35,28 +29,11 @@ export class EditPreviewCommandsUseCase {
     @Inject(IProjectPreviewPort) private readonly previews: IProjectPreviewPort,
   ) {}
 
-  async execute(input: EditPreviewCommandsInput): Promise<EditPreviewCommandsOutcome> {
-    if (!(await this.workspace.listProjectFolders()).includes(input.project)) {
-      return { ok: false, ...failureOf('preview.unknownProject', { project: input.project }) };
+  async execute({ project, revision, commands }: EditPreviewCommandsInput): Promise<ProjectPreviewWrite> {
+    if (!(await this.workspace.listProjectFolders()).includes(project)) {
+      return { outcome: 'refused', ...failureOf('preview.unknownProject', { project }) };
     }
-    let outcome: EditPreviewCommandsOutcome = { ok: false, ...failureOf('projectPreview.notRecorded', { project: input.project }) };
-    const saved = await this.previews.update(input.project, (current) => {
-      if (current === null) {
-        return undefined;
-      }
-      const edited = withCommands(current, input.commands);
-      if (previewRevision(current) !== input.revision || edited === undefined) {
-        outcome = { outcome: 'conflict', preview: current, revision: previewRevision(current) };
-        return undefined;
-      }
-      const parsed = projectPreviewSchema.safeParse(edited);
-      if (!parsed.success) {
-        outcome = { outcome: 'invalid', issues: previewIssues(parsed.error) };
-        return undefined;
-      }
-      return parsed.data;
-    });
-    return saved === undefined ? outcome : { outcome: 'saved', revision: previewRevision(saved) };
+    return this.previews.update(project, current => writeAtRevision(current, revision, current === null ? undefined : withCommands(current, commands)));
   }
 }
 

@@ -87,7 +87,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`PREVIEW_HOST`): one that binds another interface times out. A front reaches its backend through its own dev server
   proxy pointed at `{port:api}`.
 - `bundled` runs only the opened web service's `buildCommand` (its dependencies are not started) and serves the files
-  it writes in `outputDir`, relative to its `directory` (`dist` when none is set).
+  it writes in `outputDir`, relative to its `directory` (`dist` when none is set). The build is `buildBundle`
+  (`bundle-build.ts`); a bundled service without a `buildCommand` fails in `build` with `preview.noBuildCommand`.
 
 ## Runs (`PreviewRunsService`, `PreviewRun`)
 
@@ -105,7 +106,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   alone without a `prepareCommand`, `build` in bundled): `waiting` for the setup or its dependencies, `starting` in a
   `phase`, `running` with `revision` and, for a dev web service, its `proxyPort`, or `failed` in a `phase` with `error`
   and the coded fields. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
-  output: it is read through `watchOutput` (below).
+  output: it is read through `PreviewOutputService` (below).
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
   per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too). Each run of the steps
   is a `SetupProgress` (`setup-progress.ts`): the status, the failure and the `OutputLog` of each step, with listeners
@@ -115,7 +116,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   progress resets the readers of every step. A step that ends with a code, by a signal, cannot start, or passes
   `STEP_TIMEOUT_MS` (10 minutes) fails at that step, the later ones stay `waiting`, and its services keep waiting until
   a retry, which runs the setup again and every service after it.
-- Services: each starts once its dependencies are ready; a dependency that fails fails it with `preview.dependencyFailed`
+- Services: a `ServiceRun` (`service-run.ts`) holds each one's state, logs, process, port and proxy, and the `ServiceRun`s of
+  its dependencies (none in `bundled`), which `PreviewRun` registers in `startOrder`; each starts once its dependencies are ready; a dependency that fails fails it with `preview.dependencyFailed`
   naming the dependency. In dev, a service with a `prepareCommand` is then `starting` in `phase` `prepare` while it runs
   through `runToEnd` in the service's directory, with `{port:<name>}` and `ARC_PORT_<NAME>` of its dependencies, on
   every start; a code, a signal or `STEP_TIMEOUT_MS` fails the service in that phase (`preview.prepareStoppedWithCode`,
@@ -139,11 +141,16 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   so a line that arrives in pieces stays whole, and of a line a carriage return rewrote only what was written last.
   `onEvent` hears `append` with the kept lines and `reset` on `clear`. Starting a service again clears every phase; a
   build clears `build`.
-- Output readers: `PreviewRunsService.watchOutput(folder, mode, source, listener)` (`source` a `PreviewOutputSource`:
-  `{ kind: 'setup', step }` or `{ kind: 'service', service, phase }`) gives the listener a `reset` with what the source
-  holds (empty with no run or no such source), then each `append`, and a `reset` with what it holds whenever it starts
-  over: a new run of the folder and mode, a new setup progress, a service started again. `output(folder, mode, source)`
-  answers what it holds now; `ShowPreviewUseCase` answers a failure with the output of the step or phase that failed.
+- Output readers: `PreviewOutputService` (`preview-output.service.ts`) keeps, by folder and mode, the run that holds
+  the output and its readers by source. `PreviewRunsService` attaches each run as it creates it (every reader starts
+  over with what the new run holds) and detaches it as it stops it; the run's `onOutput` is published, and only the
+  attached run's changes reach readers, so what a stopping run still writes is not news. `watch(folder, mode, source,
+  listener)` (`source` a `PreviewOutputSource`: `{ kind: 'setup', step }` or `{ kind: 'service', service, phase }`)
+  gives the listener a `reset` with what the source holds (empty with no run or no such source), then each `append`,
+  and a `reset` with what it holds whenever it starts over: a new run of the folder and mode, a new setup progress, a
+  service started again. `snapshot(folder, mode, source)` answers what it holds now; `ShowPreviewUseCase` answers a
+  failure with the output of the step or phase that failed. A service keeps a log for each phase
+  (`Record<PreviewServicePhase, OutputLog>`); `PreviewRun.output` answers only the phases it goes through in its mode.
   `WatchPreviewOutputUseCase` resolves the target and refuses (`preview.unknownOutput`) a source the recorded preview
   does not have in that mode: a setup step it lacks, `prepare` of a service without a `prepareCommand`, `build` in dev or
   of a service that shows no page, and `prepare` or `start` in bundled. Reading counts as nobody looking.
@@ -270,12 +277,16 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - The commands of the recorded preview: both panels' headers show a "Preview commands" button
   (`PreviewCommandsButton`, `preview-commands-dialog.tsx`) once the target's project is `configured`. Its dialog reads
-  the commands with `project.preview.get` (`usePreviewCommands`) and shows each setup step's command and, per service (a
+  the commands with `project.preview.get` (`usePreviewCommands`, over the `editorReducer` of
+  `preview-commands-editor.ts`, which holds the commands read, the draft, whether it was edited and newer commands
+  read over edits, `latest`) and shows each setup step's command and, per service (a
   `fieldset` named after it), its command, preparation and, for a page, build, in monospace text areas; which steps and
   services there are stays as recorded. "Save" (enabled once something changed) sends `project.preview.save` with the
   revision read; `saved` closes it with a toast, `invalid` shows each issue under its field (`aria-invalid`,
-  `aria-describedby`) and the ones of no field in a list above, `conflict` and a `preview.changed` while edited offer
-  "Load the latest", which drops the edits, and a `preview.changed` with nothing edited reads the commands again. A
+  `aria-describedby`; `draftFields` lists the fields once, for the form and for the issues of no field) and the ones of
+  no field in a list above. A `preview.changed` reads the commands again unless a save of the dialog is pending (that save answers a conflict with newer commands): with nothing edited
+  they become the draft; over edits, at another revision, they wait as `latest`, like the commands a `conflict`
+  answers, and "Load the latest" takes them, dropping the edits. A
   refusal, a failure to read and a connection that closes before the answer show as alerts.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it

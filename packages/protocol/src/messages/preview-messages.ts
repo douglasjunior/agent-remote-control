@@ -26,6 +26,7 @@ export const PREVIEW_MESSAGES = {
   'preview.buildTimedOut': 'The build did not end within {{minutes}} minutes',
   'preview.buildStopped': 'The build stopped',
   'preview.buildStoppedWithCode': 'The build stopped with exit code {{code}}',
+  'preview.noBuildCommand': 'Service "{{service}}" has no build command, so it has no bundled preview',
   'preview.buildWroteNoIndex': 'The build wrote no index.html in {{directory}}',
   'preview.unknownOutput': 'This preview has no output named "{{source}}"',
   'preview.tooManyWatches': 'At most {{max}} outputs can be read at once',

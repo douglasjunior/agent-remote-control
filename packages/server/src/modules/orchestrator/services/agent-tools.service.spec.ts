@@ -7,6 +7,8 @@ import { ConversationLogContextService } from '../../logging/services/conversati
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
+import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
@@ -46,8 +48,8 @@ function setup() {
     skills,
     new AgentRequestParserService(),
     projects,
-    projectPreviews,
-    workspace,
+    new ReadProjectPreviewUseCase(workspace, projectPreviews),
+    new RecordProjectPreviewUseCase(workspace, projectPreviews),
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts, projectGit, runtime),
     new TaskFlowService(new StubTaskFoldersPort()),
