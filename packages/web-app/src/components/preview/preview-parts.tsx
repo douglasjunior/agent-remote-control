@@ -14,7 +14,7 @@ import { type PreviewView, serviceStateOf } from './preview-view.js';
 import type { TargetChoice } from './use-target-choices.js';
 
 
-const PHASE_TEXTS = { prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
+const PHASE_TEXTS = { cleanup: 'cleaningUp', prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
 
 
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
@@ -130,8 +130,8 @@ export function RefusalAlert({ reason, onRetry }: { readonly reason: string; rea
 /**
  * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. The running
  * `service` is the `children`, which each panel draws its own way, under the services it needs that failed while it
- * runs. The server keeps a set-up preview open, so there is no start button: the only action on a preview is to try
- * again after a failure or a refusal. While it starts or after it failed, a line says where it is above the timeline
+ * runs, or under a note that its dependencies changed. The server keeps a set-up preview open, so there is no start
+ * button: the only action on a preview is to try again after a failure or a refusal, or once its dependencies changed. While it starts or after it failed, a line says where it is above the timeline
  * of its setup steps and the phases of its services, the first failure the shown service suffers open.
  */
 export function PreviewBody({ view, service, refusal, project, task, mode, active, onRetry, onDraft, children }: {
@@ -163,6 +163,17 @@ export function PreviewBody({ view, service, refusal, project, task, mode, activ
   );
   const retryButton = <Button className="self-start" onClick={onRetry}>{t('actions.retry', { ns: 'common' })}</Button>;
   if (shown?.status === 'running') {
+    if (failed.length === 0 && view?.state.status === 'active' && view.state.dependenciesChanged) {
+      return (
+        <>
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b p-4">
+            <p role="status" className="text-sm text-muted-foreground">{t('body.dependenciesChanged')}</p>
+            <Button size="sm" variant="outline" onClick={onRetry}>{t('body.updateDependencies')}</Button>
+          </div>
+          {children}
+        </>
+      );
+    }
     return failed.length === 0
       ? children
       : (
@@ -215,6 +226,8 @@ function failureText(t: TFunction<'preview'>, entry: TimelineEntry): string {
   switch (entry.phase) {
     case undefined:
       return t('failure.setupFailed', { name: entry.name });
+    case 'cleanup':
+      return t('failure.cleanupFailed', { name: entry.name });
     case 'prepare':
       return t('failure.prepareFailed', { name: entry.name });
     case 'start':

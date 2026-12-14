@@ -267,7 +267,7 @@ describe('AgentRequestParserService', () => {
     });
     const tag = `<project_set_preview project="shop" revision="0123abcd">
   <setup name="install" command="pnpm install"/>
-  <service name="db" command="docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
+  <service name="db" command="docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db" cleanup_command="docker rm -f shop-db"/>
   <service name="api" command="pnpm dev --port {port}" directory="apps/api" depends_on="db" prepare_command="pnpm migrate"/>
   <service name="store" command="vite --port {port}" directory="apps/store" web="true" depends_on="api, none" build_command="pnpm build" output_dir="."/>
 </project_set_preview>`;
@@ -281,9 +281,9 @@ describe('AgentRequestParserService', () => {
           preview: {
             setup: [{ name: 'install', command: 'pnpm install', directory: null }],
             services: [
-              { name: 'db', command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db', directory: null, web: false, dependsOn: [], prepareCommand: null, buildCommand: null, outputDir: null },
-              { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'], prepareCommand: 'pnpm migrate', buildCommand: null, outputDir: null },
-              { name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'], prepareCommand: null, buildCommand: 'pnpm build', outputDir: '.' },
+              { name: 'db', command: 'docker compose run --rm --no-deps -p 127.0.0.1:{port}:5432 db', directory: null, web: false, dependsOn: [], cleanupCommand: 'docker rm -f shop-db', prepareCommand: null, buildCommand: null, outputDir: null },
+              { name: 'api', command: 'pnpm dev --port {port}', directory: 'apps/api', web: false, dependsOn: ['db'], cleanupCommand: null, prepareCommand: 'pnpm migrate', buildCommand: null, outputDir: null },
+              { name: 'store', command: 'vite --port {port}', directory: 'apps/store', web: true, dependsOn: ['api'], cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build', outputDir: '.' },
             ],
           },
         },

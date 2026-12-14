@@ -47,8 +47,8 @@ function withCommands(preview: ProjectPreview, commands: PreviewCommands): Proje
   return {
     setup: preview.setup.map((step, index) => ({ ...step, command: commands.setup[index].command })),
     services: preview.services.map((service, index) => {
-      const { command, prepareCommand, buildCommand } = commands.services[index];
-      return { ...service, command, prepareCommand: blankAsNull(prepareCommand), buildCommand: blankAsNull(buildCommand) };
+      const { command, cleanupCommand, prepareCommand, buildCommand } = commands.services[index];
+      return { ...service, command, cleanupCommand: blankAsNull(cleanupCommand), prepareCommand: blankAsNull(prepareCommand), buildCommand: blankAsNull(buildCommand) };
     }),
   };
 }

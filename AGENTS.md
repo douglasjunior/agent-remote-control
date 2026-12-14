@@ -46,7 +46,7 @@ agent-remote-control/
 │       │   │   ├── speech-to-text/         # Voice message transcription (ISpeechToTextPort, whisper.cpp adapter) and its setup: ISpeechSetupPort, the downloads and their checksums, binary resolution, install-speech.ts
 │       │   │   ├── storage/                # File locks (IFileLockPort) and locked JSON/text files (ILockedFilesPort) through which every file store in DATA_DIR reads and changes its files, and the file system (IFileSystemPort) for the files that are only read, written once or deleted and for PATH lookups
 │       │   │   ├── way-in/                 # How to reach the web app (local, LAN and remote links with the access token), announced to the terminal banner (ITerminalPort, never the logs), and the LAN links a page on the server's machine asks for (GetLanAccessUseCase)
-│       │   │   └── workspace/              # Workspace directory, file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
+│       │   │   └── workspace/              # Workspace directory and the news of its project folders (IProjectFoldersChangeNotifierPort), file search and uploads, and the task folders: one git worktree per task under .worktrees/ (ITaskFoldersPort)
 │       │   │
 │       │   │   Internal folders of a module (each module uses only the ones it needs):
 │       │   │       ├── adapters/           # Secondary/technology adapters (*.adapter.ts)

@@ -18,7 +18,7 @@ import { QuestionTimeoutConfigService } from './question-timeout-config.service.
 
 type QuestionRequest = {
   readonly asker: QuestionAsker;
-  readonly message: string;
+  readonly message: string | undefined;
   readonly questions: readonly UserQuestion[];
   readonly answers: AnsweredQuestion[];
   readonly listener: QuestionListener;
@@ -58,7 +58,7 @@ export class UserQuestionQueueService {
   ask(
     conversationKey: string,
     asker: QuestionAsker,
-    message: string,
+    message: string | undefined,
     questions: readonly UserQuestion[],
     listener: QuestionListener,
   ): Promise<readonly AnsweredQuestion[]> {

@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import type { PreviewOutputChange } from '../models/preview-output.model.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
@@ -22,6 +22,7 @@ const WEB: PreviewService = {
   directory: null,
   web: true,
   dependsOn: [],
+  cleanupCommand: null,
   prepareCommand: null,
   buildCommand: 'pnpm build',
   outputDir: null,
@@ -40,7 +41,7 @@ describe('PreviewRunsService', () => {
   let proxies: StubPreviewProxyPort;
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
-  let folderWatch: StubFolderWatchPort;
+  let fingerprints: StubFileFingerprintPort;
   let outputs: PreviewOutputService;
   let runs: PreviewRunsService;
   let changes: PreviewState[];
@@ -53,9 +54,9 @@ describe('PreviewRunsService', () => {
     proxies = new StubPreviewProxyPort();
     bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: IDLE_MS });
-    folderWatch = new StubFolderWatchPort();
+    fingerprints = new StubFileFingerprintPort();
     outputs = new PreviewOutputService();
-    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, folderWatch, outputs);
+    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, fingerprints, outputs);
     changes = [];
     runs.onChange(state => changes.push(state));
   });
@@ -70,14 +71,28 @@ describe('PreviewRunsService', () => {
   }
 
   async function running(fields: Partial<PreviewStartRequest> = {}): Promise<void> {
-    runs.start(request(fields));
+    await runs.start(request(fields));
     await settle();
     processes.started.filter(process => process.options.command === 'pnpm install').at(-1)?.exit(0);
     await settle();
   }
 
+  it('should answer why a preview stopped while a retry read its manifests', async () => {
+    await running();
+    let read!: (fingerprint: string) => void;
+    rs.spyOn(fingerprints, 'fingerprint').mockReturnValue(new Promise((resolve) => {
+      read = resolve;
+    }));
+
+    const retrying = runs.start(request({ action: 'retry' }));
+    await runs.stop(FOLDER, 'dev', 'changed');
+    read('fp-changed');
+
+    expect((await retrying).run).toEqual({ status: 'stopped', reason: 'changed' });
+  });
+
   it('should start a preview of the folder and answer its state right after', async () => {
-    const state = runs.start(request());
+    const state = await runs.start(request());
     await settle();
 
     expect(state).toEqual({ folder: FOLDER, project: 'shop', mode: 'dev', run: { status: 'active', setup: [{ name: 'install', status: 'waiting' }], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'waiting' }] } });
@@ -104,9 +119,9 @@ describe('PreviewRunsService', () => {
   });
 
   it('should keep one preview per folder and mode, and run the setup of a folder once for both modes', async () => {
-    runs.start(request());
-    runs.start(request({ mode: 'bundled' }));
-    runs.start(request());
+    await runs.start(request());
+    await runs.start(request({ mode: 'bundled' }));
+    await runs.start(request());
     await settle();
 
     expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
@@ -122,14 +137,14 @@ describe('PreviewRunsService', () => {
     processes.started.at(-1)!.exit(0);
     await settle();
 
-    runs.start(request({ mode: 'bundled', action: 'rebuild' }));
+    await runs.start(request({ mode: 'bundled', action: 'rebuild' }));
     await settle();
     processes.started.at(-1)!.exit(0);
     await settle();
     expect(runs.bundleDirectory(FOLDER, 'web')).toBe(`${FOLDER}/dist`);
     expect(runs.state(FOLDER, 'shop', 'bundled').run).toMatchObject({ services: [{ status: 'running', revision: 2 }] });
 
-    runs.start(request({ mode: 'bundled', action: 'retry' }));
+    await runs.start(request({ mode: 'bundled', action: 'retry' }));
     expect(processes.started.filter(process => process.options.command === 'pnpm build')).toHaveLength(2);
   });
 
@@ -184,7 +199,7 @@ describe('PreviewRunsService', () => {
     }));
     const changed = { setup: [], services: [{ ...WEB, command: 'vite --port {port} --open=false' }] };
 
-    runs.start(request({ preview: changed, preferredPorts: new Map([['web', 5200]]) }));
+    await runs.start(request({ preview: changed, preferredPorts: new Map([['web', 5200]]) }));
     await settle();
 
     expect(changes.some(state => state.run.status === 'stopped' && state.run.reason === 'changed')).toBe(true);
@@ -196,7 +211,7 @@ describe('PreviewRunsService', () => {
 
   it('should stop as idle a preview whose services all failed', async () => {
     network.listening.clear();
-    runs.start(request({ preview: { setup: [], services: [WEB] } }));
+    await runs.start(request({ preview: { setup: [], services: [WEB] } }));
     await settle();
     processes.started[0].exit(1);
     await settle();
@@ -218,7 +233,7 @@ describe('PreviewRunsService', () => {
   });
 
   it('should say nothing more about a preview that stopped while its processes end', async () => {
-    runs.start(request());
+    await runs.start(request());
     await settle();
     await runs.stop(FOLDER, 'dev', 'idle');
     const heard = changes.length;
@@ -230,9 +245,9 @@ describe('PreviewRunsService', () => {
   });
 
   it('should stop every preview of a project as changed when its preview is recorded again', async () => {
-    runs.start(request());
-    runs.start(request({ folder: TASK_FOLDER, task: { conversationId: 'web-1', taskId: 'T-1' } }));
-    runs.start(request({ folder: '/workspaces/blog', project: 'blog' }));
+    await runs.start(request());
+    await runs.start(request({ folder: TASK_FOLDER, task: { conversationId: 'web-1', taskId: 'T-1' } }));
+    await runs.start(request({ folder: '/workspaces/blog', project: 'blog' }));
 
     await runs.stopProject('shop');
 
@@ -244,13 +259,13 @@ describe('PreviewRunsService', () => {
   });
 
   it('should stop every preview and start none once the server shuts down', async () => {
-    runs.start(request());
+    await runs.start(request());
 
     await runs.onModuleDestroy();
 
     expect(runs.isClosing).toBe(true);
     expect(changes.at(-1)!.run).toEqual({ status: 'stopped', reason: 'shutdown' });
-    expect(runs.start(request()).run).toEqual({ status: 'stopped', reason: 'shutdown' });
+    expect((await runs.start(request())).run).toEqual({ status: 'stopped', reason: 'shutdown' });
   });
 
   describe('output', () => {
@@ -259,7 +274,7 @@ describe('PreviewRunsService', () => {
     it('should give a reader what a source holds, then what it adds, until it stops reading', async () => {
       const heard: PreviewOutputChange[] = [];
       const unwatch = outputs.watch(FOLDER, 'dev', INSTALL, change => heard.push(change));
-      runs.start(request());
+      await runs.start(request());
       await settle();
 
       const install = processes.started[0];
@@ -288,10 +303,10 @@ describe('PreviewRunsService', () => {
 
       processes.started.at(-1)!.exit(1);
       await settle();
-      runs.start(request({ action: 'retry' }));
+      await runs.start(request({ action: 'retry' }));
       await settle();
       await runs.stop(FOLDER, 'dev', 'idle');
-      runs.start(request());
+      await runs.start(request());
       await settle();
 
       expect(heard[0]).toEqual({ kind: 'reset', lines: ['ready'], cut: false });
@@ -301,8 +316,8 @@ describe('PreviewRunsService', () => {
 
     it('should let a reader of one mode hear the setup it shares with the other', async () => {
       const heard: PreviewOutputChange[] = [];
-      runs.start(request());
-      runs.start(request({ mode: 'bundled' }));
+      await runs.start(request());
+      await runs.start(request({ mode: 'bundled' }));
       await settle();
       outputs.watch(FOLDER, 'bundled', INSTALL, change => heard.push(change));
 
@@ -313,7 +328,7 @@ describe('PreviewRunsService', () => {
 
     it('should read a source no run has as empty, nor the output of a run that stopped', async () => {
       expect(outputs.snapshot(FOLDER, 'dev', { kind: 'service', service: 'web', phase: 'prepare' })).toEqual({ kind: 'reset', lines: [], cut: false });
-      runs.start(request());
+      await runs.start(request());
       await settle();
       processes.started[0].print('resolving\n');
       const heard: PreviewOutputChange[] = [];
@@ -374,11 +389,11 @@ describe('PreviewRunsService', () => {
       await running();
       const end = slowStop();
       void runs.stop(FOLDER, 'dev', 'idle');
-      runs.start(request());
+      await runs.start(request());
       const stopping = runs.stop(FOLDER, 'dev', 'changed');
       const before = processes.started.length;
 
-      runs.start(request());
+      await runs.start(request());
       await settle();
       expect(processes.started).toHaveLength(before);
 
@@ -389,11 +404,11 @@ describe('PreviewRunsService', () => {
     });
 
     it('should stop the runs of both modes of the folder when the recorded preview changed', async () => {
-      runs.start(request());
-      runs.start(request({ mode: 'bundled' }));
+      await runs.start(request());
+      await runs.start(request({ mode: 'bundled' }));
       const changed = { ...PREVIEW, setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile', directory: null }] };
 
-      runs.start(request({ preview: changed }));
+      await runs.start(request({ preview: changed }));
 
       expect(changes.filter(state => state.run.status === 'stopped').map(state => [state.mode, state.run])).toEqual([
         ['dev', { status: 'stopped', reason: 'changed' }],
@@ -403,8 +418,8 @@ describe('PreviewRunsService', () => {
 
     it('should show the step of a setup it shares with the other mode', async () => {
       const twoSteps = { ...PREVIEW, setup: [...PREVIEW.setup, { name: 'generate', command: 'pnpm generate', directory: null }] };
-      runs.start(request({ preview: twoSteps }));
-      runs.start(request({ mode: 'bundled', preview: twoSteps }));
+      await runs.start(request({ preview: twoSteps }));
+      await runs.start(request({ mode: 'bundled', preview: twoSteps }));
       await settle();
 
       processes.started.find(process => process.options.command === 'pnpm install')!.exit(0);
@@ -437,13 +452,13 @@ describe('PreviewRunsService', () => {
     });
 
     it('should stop the previews of the folder, refuse new ones while the work runs, and report them released', async () => {
-      runs.start(request({ folder: TASK_FOLDER }));
-      runs.start(request({ folder: TASK_FOLDER, mode: 'bundled' }));
+      await runs.start(request({ folder: TASK_FOLDER }));
+      await runs.start(request({ folder: TASK_FOLDER, mode: 'bundled' }));
       let during: PreviewState | undefined;
 
       const result = await runs.duringRelease(TASK_FOLDER, async () => {
         expect(runs.isReleasing(TASK_FOLDER)).toBe(true);
-        during = runs.start(request({ folder: TASK_FOLDER }));
+        during = await runs.start(request({ folder: TASK_FOLDER }));
         return { released: true };
       });
 
@@ -457,7 +472,7 @@ describe('PreviewRunsService', () => {
     });
 
     it('should report the previews idle when the folder stays or the work fails, and count nested releases', async () => {
-      runs.start(request({ folder: TASK_FOLDER }));
+      await runs.start(request({ folder: TASK_FOLDER }));
 
       await expect(runs.duringRelease(TASK_FOLDER, async () => {
         await runs.duringRelease(TASK_FOLDER, async () => ({ released: false }));
@@ -479,7 +494,7 @@ describe('PreviewRunsService', () => {
     });
     const unsubscribe = runs.onChange(state => heard.push(state));
 
-    runs.start(request());
+    await runs.start(request());
     await settle();
     processes.started[0].exit(1);
     await settle();

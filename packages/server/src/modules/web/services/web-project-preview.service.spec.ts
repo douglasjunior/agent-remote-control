@@ -16,7 +16,7 @@ const PREVIEW: ProjectPreview = {
 };
 const COMMANDS = {
   setup: [{ name: 'install', command: 'pnpm install' }],
-  services: [{ name: 'web', command: 'vite --port {port}', prepareCommand: null, buildCommand: 'pnpm build' }],
+  services: [{ name: 'web', command: 'vite --port {port}', cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build' }],
 };
 
 describe('WebProjectPreviewService', () => {

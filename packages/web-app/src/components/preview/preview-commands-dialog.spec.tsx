@@ -11,8 +11,8 @@ import { openConversation, type AppHarness } from '../../test/render-app.js';
 const COMMANDS: RecordedPreviewCommands = {
   setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile' }],
   services: [
-    { name: 'api', web: false, command: 'pnpm start --port {port}', prepareCommand: 'pnpm migrate', buildCommand: null },
-    { name: 'web', web: true, command: 'vite --port {port}', prepareCommand: null, buildCommand: 'pnpm build' },
+    { name: 'api', web: false, command: 'pnpm start --port {port}', cleanupCommand: null, prepareCommand: 'pnpm migrate', buildCommand: null },
+    { name: 'web', web: true, command: 'vite --port {port}', cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build' },
   ],
 };
 
@@ -71,8 +71,8 @@ describe('PreviewCommandsDialog', () => {
         commands: {
           setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile' }],
           services: [
-            { name: 'api', command: 'pnpm lint && pnpm start --port {port}', prepareCommand: '', buildCommand: null },
-            { name: 'web', command: 'vite --port {port}', prepareCommand: '', buildCommand: 'pnpm build' },
+            { name: 'api', command: 'pnpm lint && pnpm start --port {port}', cleanupCommand: '', prepareCommand: '', buildCommand: null },
+            { name: 'web', command: 'vite --port {port}', cleanupCommand: '', prepareCommand: '', buildCommand: 'pnpm build' },
           ],
         },
       },

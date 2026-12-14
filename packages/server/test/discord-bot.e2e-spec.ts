@@ -894,7 +894,8 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       await messageHandler.handleMessage(threadMessage(thread, 'R$ 500'));
       await turn;
 
-      expect(threadMessages.find(content => content.includes('Question 1/2'))).toMatch(/^I understood refunds need approval\.\n\n❓/);
+      expect(threadMessages.find(content => content.includes('Question 1/2'))).toMatch(/^❓/);
+      expect(threadMessages.some(content => content.includes('I understood refunds need approval.'))).toBe(false);
       expect(threadMessages.some(content => content.startsWith('⚠️ Invalid option'))).toBe(true);
       expect(threadMessages.some(content => content.includes('❓ **Question 2/2**'))).toBe(true);
       expect(threadMessages).toContain('✅ Answers sent to **Product Owner Agent**.');

@@ -4,7 +4,7 @@ import { type MessageCode, messageOf } from '@agent-remote-control/protocol/serv
 
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { startOrder, usesOwnPort, withPorts } from '../../projects/utils/project-preview.util.js';
-import type { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import type { IFileFingerprintPort } from '../../workspace/ports/file-fingerprint.port.js';
 import { START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
@@ -20,9 +20,18 @@ import { ServiceRun } from './service-run.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
+
+/** The phases of a dev service that run to their end before its process starts. */
+type EndingPhase = Extract<PreviewServicePhase, 'cleanup' | 'prepare'>;
+
+const ENDING_PHASE_CODES = {
+  cleanup: { timedOut: 'preview.cleanupTimedOut', stopped: 'preview.cleanupStopped', stoppedWithCode: 'preview.cleanupStoppedWithCode' },
+  prepare: { timedOut: 'preview.prepareTimedOut', stopped: 'preview.prepareStopped', stoppedWithCode: 'preview.prepareStoppedWithCode' },
+} as const satisfies Record<EndingPhase, Record<string, MessageCode>>;
+
 export type PreviewRunDependencies = {
   readonly processes: IPreviewProcessPort;
-  readonly folderWatch: IFolderWatchPort;
+  readonly fingerprints: IFileFingerprintPort;
   readonly network: IPreviewNetworkPort;
   readonly proxies: IPreviewProxyPort;
   readonly bundles: IPreviewBundlePort;
@@ -59,27 +68,24 @@ export type PreviewRunOptions = {
  * The preview of one folder in one mode: the setup steps run once, in order, then the services the opened previews
  * need start, each once its dependencies are ready and its preparation ended, with a process, a port, a log and, for a
  * page, a proxy of its own.
- * A service that fails leaves the others running. A dev preview with setup steps watches the manifests and lockfiles
- * of their folders and, when they change, runs the setup again and restarts its services.
+ * A service that fails leaves the others running.
  */
 export class PreviewRun {
   private readonly services = new Map<string, ServiceRun>();
   private readonly setup: PreviewSetup;
   private ended = false;
-  private restarting = false;
-  private restartAgain = false;
+  private dependenciesChanged = false;
 
   constructor(private readonly options: PreviewRunOptions, private readonly deps: PreviewRunDependencies) {
     this.setup = new PreviewSetup(
       { folder: options.folder, mode: options.mode, steps: options.preview.setup, previousEnded: options.previousEnded },
       {
         processes: deps.processes,
-        folderWatch: deps.folderWatch,
+        fingerprints: deps.fingerprints,
         coordinateSetup: deps.coordinateSetup,
         onChange: deps.onChange,
         onOutput: (step, event) => deps.onOutput({ kind: 'setup', step }, event),
         onFailure: deps.onFailure,
-        onManifestsWritten: () => void this.onManifestsWritten(),
       },
     );
   }
@@ -89,7 +95,12 @@ export class PreviewRun {
   }
 
   snapshot(): PreviewRunState {
-    return { status: 'active', setup: this.setup.snapshot(), services: [...this.services.values()].map(service => service.state) };
+    return {
+      status: 'active',
+      setup: this.setup.snapshot(),
+      services: [...this.services.values()].map(service => service.state),
+      ...(this.dependenciesChanged && { dependenciesChanged: true }),
+    };
   }
 
   /** The output of a setup step or of a phase of a service the run has. */
@@ -105,28 +116,61 @@ export class PreviewRun {
    * Opens the preview of a web `service`: the setup steps run once, then, in dev, the service and the ones it depends
    * on start (the ones already started stay as they are); a bundled preview builds that service alone.
    */
+  /** Starts what is missing of the preview of `service`, and tells whether its dependencies changed since its setup. */
   open(service: string): void {
     this.setup.start();
     this.opened(service);
+    void this.checkDependencies();
   }
 
-  /** Starts again what failed in the preview of `service`: the setup and everything after it, or its failed services. */
-  retry(service: string): void {
+  /**
+   * Starts again what failed in the preview of `service`. A failed setup runs again with every service after it.
+   * Manifests or lockfiles changed since the setup was done (a pull or a merge that no install followed, or an install
+   * an agent ran) run the setup again while the services that run keep running, since an install that has nothing to
+   * do is quick and a bundler takes in what it installs; the services that failed start again after it.
+   */
+  async retry(service: string): Promise<void> {
     if (this.setup.failed) {
+      this.setDependenciesChanged(false);
       this.setup.restart();
       for (const run of this.services.values()) {
         this.launch(run);
       }
-      this.open(service);
+      this.opened(service);
       return;
     }
-    this.setup.start();
+    const changed = await this.setup.dependenciesChanged();
+    if (this.ended) {
+      return;
+    }
+    if (changed) {
+      this.setDependenciesChanged(false);
+      this.setup.restart();
+    } else {
+      this.setup.start();
+    }
     for (const run of this.opened(service)) {
       if (run.state.status === 'failed') {
         this.launch(run);
       }
     }
   }
+
+  /** Whether the manifests or lockfiles differ from what a finished setup read; the panel offers a retry when they do. */
+  private async checkDependencies(): Promise<void> {
+    const changed = await this.setup.dependenciesChanged();
+    if (!this.ended) {
+      this.setDependenciesChanged(changed);
+    }
+  }
+
+  private setDependenciesChanged(changed: boolean): void {
+    if (this.dependenciesChanged !== changed) {
+      this.dependenciesChanged = changed;
+      this.deps.onChange();
+    }
+  }
+
 
   /** Builds a bundled service again, which is how its page catches up with the changes made since its last build. */
   rebuild(service: string): void {
@@ -174,7 +218,11 @@ export class PreviewRun {
     if (this.options.mode === 'bundled') {
       return ['build'];
     }
-    return definition.prepareCommand === null ? ['start'] : ['prepare', 'start'];
+    return [
+      ...(definition.cleanupCommand === null ? [] : ['cleanup' as const]),
+      ...(definition.prepareCommand === null ? [] : ['prepare' as const]),
+      'start',
+    ];
   }
 
   /**
@@ -245,6 +293,14 @@ export class PreviewRun {
       await this.buildBundled(run, generation);
       return;
     }
+    if (run.definition.cleanupCommand !== null) {
+      if (!await this.runToEndIn(run, generation, 'cleanup', run.definition.cleanupCommand, {})) {
+        return;
+      }
+      if (run.dependencies.length > 0) {
+        this.setState(run, { ...run.identity, status: 'waiting' });
+      }
+    }
     for (const dependency of run.dependencies) {
       const ready = await dependency.ready;
       if (this.isStale(run, generation)) {
@@ -255,18 +311,23 @@ export class PreviewRun {
         return;
       }
     }
-    if (run.definition.prepareCommand !== null && !await this.prepare(run, generation, run.definition.prepareCommand)) {
+    if (run.definition.prepareCommand !== null && !await this.runToEndIn(run, generation, 'prepare', run.definition.prepareCommand, run.dependencyPorts())) {
       return;
     }
     await this.startProcess(run, generation);
   }
 
-  /** Runs the service's preparation to its end; `false` when it failed or the start it belongs to is over. */
-  private async prepare(run: ServiceRun, generation: number, command: string): Promise<boolean> {
-    this.setState(run, { ...run.identity, status: 'starting', phase: 'prepare' });
-    const servicePorts = run.dependencyPorts();
+  /** Runs the cleanup or the preparation of the service to its end; `false` when it failed or its start is over. */
+  private async runToEndIn(
+    run: ServiceRun,
+    generation: number,
+    phase: EndingPhase,
+    command: string,
+    servicePorts: Readonly<Record<string, number>>,
+  ): Promise<boolean> {
+    this.setState(run, { ...run.identity, status: 'starting', phase });
     const code = await runToEnd(this.deps.processes, {
-      log: run.logs.prepare,
+      log: run.logs[phase],
       folder: this.options.folder,
       directory: directoryIn(this.options.folder, run.definition.directory),
       command: withPorts(command, null, servicePorts),
@@ -283,9 +344,10 @@ export class PreviewRun {
     if (code === 0) {
       return true;
     }
-    this.fail(run, 'prepare', code === 'timeout'
-      ? messageOf('preview.prepareTimedOut', { minutes: STEP_TIMEOUT_MS / 60_000 })
-      : code === null ? messageOf('preview.prepareStopped') : messageOf('preview.prepareStoppedWithCode', { code }));
+    const codes = ENDING_PHASE_CODES[phase];
+    this.fail(run, phase, code === 'timeout'
+      ? messageOf(codes.timedOut, { minutes: STEP_TIMEOUT_MS / 60_000 })
+      : code === null ? messageOf(codes.stopped) : messageOf(codes.stoppedWithCode, { code }));
     return false;
   }
 
@@ -450,35 +512,5 @@ export class PreviewRun {
       this.options.onPortAllocated?.(name, port);
     }
     return port;
-  }
-
-  /** The manifests or lockfiles changed: the setup runs again and every service of the preview starts again after it. */
-  private async onManifestsWritten(): Promise<void> {
-    if (this.restarting) {
-      this.restartAgain = true;
-      return;
-    }
-    this.restarting = true;
-    try {
-      do {
-        this.restartAgain = false;
-        const changed = await this.setup.manifestsChanged();
-        if (this.ended || !changed) {
-          continue;
-        }
-        await Promise.all([...this.services.values()].map(run => run.end()));
-        if (this.ended) {
-          return;
-        }
-        this.setup.restart();
-        for (const run of this.services.values()) {
-          this.launch(run);
-        }
-        await this.setup.ready;
-      } while (!this.ended && this.restartAgain);
-    } finally {
-      this.restarting = false;
-      this.restartAgain = false;
-    }
   }
 }

@@ -10,6 +10,7 @@ export const PROJECT_MESSAGES = {
   'projectPreview.duplicateStepName': 'Two setup steps have the same name',
   'projectPreview.duplicateServiceName': 'Two services have the same name',
   'projectPreview.webNeedsPort': 'Service "{{service}}" shows a page, so its command must listen on {port}',
+  'projectPreview.cleanupTakesNoPort': 'Service "{{service}}" cleans up before anything it needs runs, so its cleanup command takes no port',
   'projectPreview.prepareTakesNoPort': 'Service "{{service}}" prepares before it listens, so its prepare command takes no {port}',
   'projectPreview.buildOnlyForWeb': 'Service "{{service}}" shows no page, so it has no build',
   'projectPreview.buildTakesNoPort': 'Service "{{service}}" builds without a port, so its build command takes no {port} or {port:<name>}',

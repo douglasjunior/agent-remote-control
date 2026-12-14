@@ -51,6 +51,7 @@ const serviceSchema = z.object({
   directory: folderSchema.nullable(),
   web: z.boolean(),
   dependsOn: z.array(nameSchema).max(MAX_PREVIEW_SERVICES - 1),
+  cleanupCommand: commandSchema.nullable(),
   prepareCommand: commandSchema.nullable(),
   buildCommand: commandSchema.nullable(),
   outputDir: folderSchema.nullable(),
@@ -74,8 +75,9 @@ export function portReferences(command: string): readonly string[] {
 
 /**
  * A project's preview as an agent records it and as it is stored: names unique, dependencies known and without a
- * cycle, a web service listening on its own `{port}`, a prepare command without `{port}`, a `{port:<name>}` only
- * for a dependency that takes a port, and a build only for a web service, with no port token.
+ * cycle, a web service listening on its own `{port}`, a cleanup command without any port, a prepare command without
+ * `{port}`, a `{port:<name>}` only for a dependency that takes a port, and a build only for a web service, with no port
+ * token.
  */
 export const projectPreviewSchema = z.object({
   setup: z.array(setupStepSchema).max(MAX_SETUP_STEPS),
@@ -94,6 +96,9 @@ export const projectPreviewSchema = z.object({
     }
     if (service.web && !usesOwnPort(service.command)) {
       addCodedIssue(context, at('command'), 'projectPreview.webNeedsPort', { service: service.name });
+    }
+    if (service.cleanupCommand !== null && (usesOwnPort(service.cleanupCommand) || portReferences(service.cleanupCommand).length > 0)) {
+      addCodedIssue(context, at('cleanupCommand'), 'projectPreview.cleanupTakesNoPort', { service: service.name });
     }
     if (service.prepareCommand !== null && usesOwnPort(service.prepareCommand)) {
       addCodedIssue(context, at('prepareCommand'), 'projectPreview.prepareTakesNoPort', { service: service.name });

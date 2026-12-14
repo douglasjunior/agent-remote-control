@@ -14,10 +14,11 @@ const sentCommandSchema = z.string().max(MAX_SENT_COMMAND_LENGTH);
 /** The command of a setup step of a project's recorded preview. */
 export const previewStepCommandSchema = z.object({ name: previewNameSchema, command: sentCommandSchema });
 
-/** The commands of a service of a project's recorded preview: its own, its preparation's and its build's. */
+/** The commands of a service of a project's recorded preview: its own, its cleanup's, its preparation's and its build's. */
 export const previewServiceCommandsSchema = z.object({
   name: previewNameSchema,
   command: sentCommandSchema,
+  cleanupCommand: sentCommandSchema.nullable(),
   prepareCommand: sentCommandSchema.nullable(),
   buildCommand: sentCommandSchema.nullable(),
 });

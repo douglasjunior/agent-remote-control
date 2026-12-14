@@ -79,11 +79,19 @@ aliases of its startup files (a version manager chosen in the command, a missing
 one entry per step and process, never one script that starts several (a setup step runs once, a service stays up, a
 `prepare_command` needs a running service and ends); the setup steps (at most `MAX_SETUP_STEPS`, one root install for
 a workspace); the services (at most `MAX_PREVIEW_SERVICES`) with `{port}`, `{port:<name>}` and `ARC_PORT_<NAME>`,
-`web`, `depends_on`, `prepare_command` (migrations, seeds; not `migrate && dev`,
+`web`, `depends_on`, `cleanup_command` (clears only its own service's leftovers of a crashed run: a container run with
+`--name $ARC_PREVIEW_NAME-<service>` removed by `docker rm -f`; no port), `prepare_command` (migrations, seeds; not `migrate && dev`,
 which gives them the 60 s the service has to listen) and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
 grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface), whose database is
-a compose service started on its own `{port}`; and that a failure is fixed in the recorded preview, a cause in the
-project's files going to the user.
+a compose service started on its own `{port}` under a name of the run, with its cleanup; that a failure is fixed in the
+recorded preview, a cause in the project's files going to the user; that homologation and stage credentials go in the
+file the project ignores, never in a command, the board or a versioned file, the missing ones asked of the user in one
+round of questions without options (typed or attached) and written only there, one left unanswered leaving its
+integration off and named with its variable and file, and fetching one from elsewhere needing the user's consent; that
+steps and services run only through the preview, never by hand; that a preview still starting is shown again to keep
+waiting, after `SHOW_PREVIEW_TIMEOUT_MS` on the tags interface and `SHOW_PREVIEW_TOOL_TIMEOUT_MS` on the tools one; and
+that what `preview_show` answers is what the user sees, so the user is never asked to check or reload the preview or
+ARC, nor handed a `127.0.0.1` address.
 
 ### `running-checks`
 

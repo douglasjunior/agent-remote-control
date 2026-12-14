@@ -18,6 +18,11 @@ export type PreviewService = {
   /** The services that must be ready before it starts. */
   readonly dependsOn: readonly string[];
   /**
+   * Runs to its end in a dev preview before every start, before the services it depends on are awaited: clears what an
+   * earlier run left when it ended without its own cleanup, such as the container of a server that crashed. No port.
+   */
+  readonly cleanupCommand: string | null;
+  /**
    * Runs to its end in a dev preview once the services it depends on are ready and before `command`, on every start:
    * migrations or seeds against a database the service depends on. `{port:<name>}` stands for a dependency's port.
    */

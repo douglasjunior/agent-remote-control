@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { IRuntimeSettingsPort } from '../../settings/ports/runtime-settings.port.js';
-import { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import { IFileFingerprintPort } from '../../workspace/ports/file-fingerprint.port.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import { IPreviewNetworkPort } from '../ports/preview-network.port.js';
@@ -47,6 +47,8 @@ type Entry = {
   readonly mode: PreviewMode;
   readonly run: PreviewRun;
   idleTimer?: ReturnType<typeof setTimeout>;
+  /** Why it stopped, once it did. */
+  stoppedFor?: Exclude<PreviewStopReason, 'not-started'>;
 };
 
 /**
@@ -72,7 +74,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     @Inject(IPreviewProxyPort) private readonly proxies: IPreviewProxyPort,
     @Inject(IPreviewBundlePort) private readonly bundles: IPreviewBundlePort,
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
-    @Inject(IFolderWatchPort) private readonly folderWatch: IFolderWatchPort,
+    @Inject(IFileFingerprintPort) private readonly fingerprints: IFileFingerprintPort,
     private readonly outputs: PreviewOutputService,
   ) {}
 
@@ -166,7 +168,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   }
 
   /** Opens, retries or rebuilds a service of the folder's preview; returns the state right after. */
-  start(request: PreviewStartRequest): PreviewState {
+  async start(request: PreviewStartRequest): Promise<PreviewState> {
     const { folder, project, task, mode } = request;
     if (this.closing) {
       return stoppedState(folder, project, mode, 'shutdown', task);
@@ -186,11 +188,14 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         entry.run.open(request.service);
         break;
       case 'retry':
-        entry.run.retry(request.service);
+        await entry.run.retry(request.service);
         break;
       case 'rebuild':
         entry.run.rebuild(request.service);
         break;
+    }
+    if (entry.stoppedFor !== undefined) {
+      return stoppedState(folder, project, mode, entry.stoppedFor, task);
     }
     this.touch(folder, mode);
     return stateOf(entry);
@@ -203,6 +208,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
       return undefined;
     }
     this.entries.delete(previewKey(folder, mode));
+    entry.stoppedFor = reason;
     this.outputs.detach(folder, mode, entry.run);
     clearTimeout(entry.idleTimer);
     const stopped = stoppedState(folder, entry.project, mode, reason, entry.task);
@@ -239,7 +245,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         network: this.network,
         proxies: this.proxies,
         bundles: this.bundles,
-        folderWatch: this.folderWatch,
+        fingerprints: this.fingerprints,
         proxyHost: this.settings.started('HOST'),
         proxySessionTtlMs: () => this.proxySessionTtlMs(),
         coordinateSetup: (setupFolder, progress, setup) => this.coordinateSetup(setupFolder, progress, setup),

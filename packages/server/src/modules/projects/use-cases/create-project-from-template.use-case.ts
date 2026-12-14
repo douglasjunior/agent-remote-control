@@ -10,7 +10,6 @@ import { IProjectPreviewPort } from '../ports/project-preview.port.js';
 import { IProjectRepositoryPort } from '../ports/project-repository.port.js';
 import { IProjectSetupPort } from '../ports/project-setup.port.js';
 import { IProjectTemplatesPort } from '../ports/project-templates.port.js';
-import { IProjectsChangeNotifierPort } from '../ports/projects-change-notifier.port.js';
 import { projectSlug } from '../utils/project-slug.util.js';
 
 
@@ -33,7 +32,6 @@ export class CreateProjectFromTemplateUseCase {
     @Inject(IProjectRepositoryPort) private readonly repository: IProjectRepositoryPort,
     @Inject(IProjectPreviewPort) private readonly previews: IProjectPreviewPort,
     @Inject(IProjectSetupPort) private readonly setup: IProjectSetupPort,
-    @Inject(IProjectsChangeNotifierPort) private readonly notifier: IProjectsChangeNotifierPort,
     @Inject(IGitAvailabilityPort) private readonly git: IGitAvailabilityPort,
   ) {}
 
@@ -64,7 +62,6 @@ export class CreateProjectFromTemplateUseCase {
       return { ok: false, ...failureOf('project.createFailed', { detail: errorMessage(error) }) };
     }
     this.logger.log(`[Project Created] ${project} from ${template.id}`);
-    this.notifier.notify();
 
     if (input.runSetup === false) {
       return { ok: true, project };

@@ -42,7 +42,7 @@ export class ServiceRun {
       log.onEvent(event => onOutput(phase, event));
       return log;
     };
-    this.logs = { prepare: logOf('prepare'), start: logOf('start'), build: logOf('build') };
+    this.logs = { cleanup: logOf('cleanup'), prepare: logOf('prepare'), start: logOf('start'), build: logOf('build') };
   }
 
   /** Tells whoever waits for the service whether it got ready; only the first answer of a start counts. */

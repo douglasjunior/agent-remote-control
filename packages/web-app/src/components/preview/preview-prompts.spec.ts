@@ -32,6 +32,7 @@ describe('fixPreviewPrompt', () => {
       'Fix the preview of the folder of task T-3 of the project "shop" and show it again.',
     ].join('\n'));
     expect(fixPreviewPrompt({ preview: null, project: 'shop', step: 'setup', name: 'install', error: 'x', logs: [], logsCut: false })).toContain('while running the setup step "install"');
+    expect(fixPreviewPrompt({ preview: null, project: 'shop', step: 'cleanup', name: 'db', error: 'x', logs: [], logsCut: false })).toContain('while cleaning up the service "db"');
   });
 
   it('should name the preview shown, to show it again, and a service that failed while preparing', () => {

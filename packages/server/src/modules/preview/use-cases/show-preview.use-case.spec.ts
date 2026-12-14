@@ -1,8 +1,8 @@
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { previewService } from '../../projects/testing/project-preview.fixture.js';
+import { SHOW_PREVIEW_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-preview-kit.js';
 
-import { SHOW_PREVIEW_TIMEOUT_MS } from './show-preview.use-case.js';
 import { PREVIEW_RELEASING_ERROR } from './start-preview.use-case.js';
 
 
@@ -126,13 +126,22 @@ describe('ShowPreviewUseCase', () => {
     await expect(pending).resolves.toEqual({ ok: false, error: 'The preview stopped before it was ready.' });
   });
 
-  it('should return still-starting and focus it when the wait times out', async () => {
+  it('should return still-starting with the setup step that runs, and focus it, when the wait times out', async () => {
     await kit.projectPreviews.save('shop', { ...PREVIEW, setup: [{ name: 'install', command: 'pnpm install', directory: null }] });
     const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
     await rs.advanceTimersByTimeAsync(SHOW_PREVIEW_TIMEOUT_MS);
 
-    await expect(pending).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store', starting: true });
+    await expect(pending).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store', starting: { progress: 'setup step "install" is running' } });
     expect(kit.focusNotifier.events).toEqual([{ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'store' }]);
+  });
+
+  it('should name the first service it needs that does not run yet, the shown one last', async () => {
+    kit.network.listening.add(5200);
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(2));
+    await rs.advanceTimersByTimeAsync(1_000);
+
+    await expect(pending).resolves.toMatchObject({ starting: { progress: 'service "store" is in its start phase' } });
   });
 
   it('should release its listener when cancelled, without focusing', async () => {
@@ -142,10 +151,10 @@ describe('ShowPreviewUseCase', () => {
     await rs.advanceTimersByTimeAsync(0);
     controller.abort();
 
-    await expect(pending).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store', starting: true });
+    await expect(pending).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store', starting: { progress: 'service "api" is in its start phase' } });
     const preAborted = new AbortController();
     preAborted.abort();
-    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', signal: preAborted.signal })).resolves.toMatchObject({ starting: true });
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', signal: preAborted.signal })).resolves.toMatchObject({ starting: { progress: 'service "api" is in its start phase' } });
     expect(kit.focusNotifier.events).toEqual([]);
   });
 

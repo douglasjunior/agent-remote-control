@@ -60,7 +60,7 @@ export class StartPreviewUseCase {
       return { ok: false, ...failureOf('preview.unknownService', { project: target.project, service }) };
     }
     const keepsPorts = mode === 'dev' && target.task === undefined;
-    const state = this.runs.start({
+    const state = await this.runs.start({
       folder: target.folder,
       project: target.project,
       task: target.task,

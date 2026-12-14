@@ -12,7 +12,7 @@ export const previewStopReasonSchema = z.enum(['not-started', 'idle', 'shutdown'
 export type PreviewStopReason = z.infer<typeof previewStopReasonSchema>;
 
 /** What a service of a preview is doing: running its preparation, starting its process, or building its page for the bundled preview. */
-export const previewServicePhaseSchema = z.enum(['prepare', 'start', 'build']);
+export const previewServicePhaseSchema = z.enum(['cleanup', 'prepare', 'start', 'build']);
 export type PreviewServicePhase = z.infer<typeof previewServicePhaseSchema>;
 
 /** The name of a setup step or a service of a project's preview. */
@@ -59,11 +59,17 @@ export type PreviewServiceState = z.infer<typeof previewServiceStateSchema>;
 
 /**
  * What the preview of a folder and mode is doing: `stopped`, with why, or `active`, with where each of its `setup`
- * steps is and each of its `services` (the ones the opened previews need).
+ * steps is and each of its `services` (the ones the opened previews need). `dependenciesChanged` says the manifests or
+ * lockfiles differ from what its finished setup read, so a retry runs the setup again.
  */
 export const previewRunStateSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('stopped'), reason: previewStopReasonSchema }),
-  z.object({ status: z.literal('active'), setup: z.array(previewSetupStepStateSchema), services: z.array(previewServiceStateSchema) }),
+  z.object({
+    status: z.literal('active'),
+    setup: z.array(previewSetupStepStateSchema),
+    services: z.array(previewServiceStateSchema),
+    dependenciesChanged: z.literal(true).optional(),
+  }),
 ]);
 export type PreviewRunState = z.infer<typeof previewRunStateSchema>;
 export type ActivePreviewRunState = Extract<PreviewRunState, { status: 'active' }>;

@@ -3,7 +3,7 @@ import type { PreviewService, ProjectPreview } from '../models/project-preview.m
 
 /** A service with what a spec does not name at its default: the project folder, no page, no dependency, no preparation, no build. */
 export function previewService(fields: Partial<PreviewService> & Pick<PreviewService, 'name' | 'command'>): PreviewService {
-  return { directory: null, web: false, dependsOn: [], prepareCommand: null, buildCommand: null, outputDir: null, ...fields };
+  return { directory: null, web: false, dependsOn: [], cleanupCommand: null, prepareCommand: null, buildCommand: null, outputDir: null, ...fields };
 }
 
 /** A preview with no setup and one page, `web`, on its own port. */

@@ -7,7 +7,7 @@ import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fix
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
@@ -51,7 +51,7 @@ function setup() {
   skills.writers = ['CEO'];
   const workspace = new StubWorkspacePort(['my-app']);
   const projectPreviews = new StubProjectPreviewPort();
-  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
+  const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
   const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
@@ -304,7 +304,7 @@ describe('RunAgentToolUseCase', () => {
       text: 'The command of the service "web" is a string. (in project_set_preview)',
     });
     await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432 }] })).resolves.toMatchObject({
-      text: 'Unknown field "ready_port" in services. Use only name, command, directory, web, depends_on, prepare_command, build_command, output_dir. (in project_set_preview)',
+      text: 'Unknown field "ready_port" in services. Use only name, command, directory, web, depends_on, cleanup_command, prepare_command, build_command, output_dir. (in project_set_preview)',
     });
     await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', setup: [{ name: 'install' }], services: [] })).resolves.toMatchObject({
       text: 'The setup step 1 needs a command. (in project_set_preview)',

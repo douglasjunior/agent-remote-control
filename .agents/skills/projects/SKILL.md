@@ -47,8 +47,7 @@ uses for it (`projects.list`, an artifact's `projectName`).
    already have, and commits everything once with `commit.gpgsign` off, running git through `IProcessRunnerPort`. The
    commit or the preview write failing removes the folder.
 4. The template's preview is recorded (`IProjectPreviewPort.save`).
-5. `IProjectsChangeNotifierPort` (`ProjectsChangeNotifierService`) notifies listeners (`notify()`), so subscribed channels broadcast the updated project list.
-6. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup steps in order, each through a shell in its directory through `IChildSpawnerPort` (a shutdown ends it with everything it started), with `CI=true`
+5. When `runSetup` is not `false` (`true` by default), `IProjectSetupPort` (`ShellProjectSetupAdapter`) runs the setup steps in order, each through a shell in its directory through `IChildSpawnerPort` (a shutdown ends it with everything it started), with `CI=true`
    and a 10 minute limit. The first failure stops there and does not remove the project: the result is `{ ok: true,
    project, setupError }` with `<step>: <end of the output>`, and the preview stays recorded to run the steps again.
 
@@ -58,7 +57,7 @@ The result is `{ ok: true, project, setupError? }` or `{ ok: false, error }`; no
 
 `ProjectPreview` (`models/project-preview.model.ts`) is how a project runs its previews: `setup`, the steps
 (`PreviewSetupStep { name, command, directory }`) that run in order, each to its end, and `services` (`PreviewService {
-name, command, directory, web, dependsOn, prepareCommand, buildCommand, outputDir }`), each a process that runs in the
+name, command, directory, web, dependsOn, cleanupCommand, prepareCommand, buildCommand, outputDir }`), each a process that runs in the
 foreground while the preview lives. `directory` is relative to the project folder (`null` for the folder itself);
 `outputDir` is relative to the service's directory (`.` for the directory itself, `dist` when `null`). The `preview`
 skill runs it.
@@ -68,6 +67,7 @@ skill runs it.
   digits and dashes starting with a letter, unique among steps and among services; folders inside the project (no
   absolute path, no `..`, posix and Windows alike); dependencies that are services and form no cycle; a `web` service
   whose command takes `{port}` (`OWN_PORT_TOKEN`); a
+  `cleanupCommand` (run by a dev preview before every start, before the dependencies are awaited) with no port at all; a
   `prepareCommand` (run by a dev preview once the dependencies are ready, before `command`) with no `{port}`; a build only for a `web` service, with no `{port}` or `{port:<name>}` (a build runs alone, with no port); and `{port:<name>}`, in the command or the prepare command, only for a direct dependency that takes `{port}`. Every broken
   rule is an issue of its own, so an agent reads them all at once.
 - `startOrder(preview, name)` is the service and what it needs, each after its dependencies; `webServices(preview)` the
@@ -102,15 +102,27 @@ skill runs it.
   `RecordProjectPreviewUseCase.execute({ project, preview, revision })` saves the preview an agent wrote over the one
   it read (`revision` `null` when none was). `EditPreviewCommandsUseCase.execute({ project, revision, commands })`
   saves the commands a person edited (`PreviewCommands` of the protocol: each setup step's `command`, each service's
-  `command`, `prepareCommand` and `buildCommand`, in order, by name; a blank preparation or build is none) and keeps
+  `command`, `cleanupCommand`, `prepareCommand` and `buildCommand`, in order, by name; a blank cleanup, preparation or
+  build is none) and keeps
   every other field; other steps or services than the recorded ones are a conflict. Each runs in one
   `IProjectPreviewPort.update`, so nothing is written between the read and the write, and a save notifies the
   `onChange` listeners, which stop the project's running previews.
-- The module exports `IProjectPreviewPort`, `IProjectsChangeNotifierPort`, `CreateProjectFromTemplateUseCase` and the
+- The module exports `IProjectPreviewPort`, `CreateProjectFromTemplateUseCase` and the
   three preview use cases, so the
   preview, orchestrator and web modules import `ProjectsModule`.
 
 ## Web channel and web app
 
 - The person asks the CEO for a project (for example "create a web app") and the CEO creates it from a template with its `project_create` tool; the first-run wizard suggests that request.
-- `WebProjectsService` broadcasts `projects.list` to every connection on every `IProjectsChangeNotifierPort` notification.
+- `WebProjectsService` broadcasts `projects.list` to every connection whenever the project folders of the workspace change
+  (`IProjectFoldersChangeNotifierPort` of the workspace module, `ProjectFoldersWatchService`: it watches the entries of the
+  workspace directory through `IFolderWatchPort.watchEntries` from before its first listing, lists the project folders
+  again after each burst of changes, one listing at a time, and tells the list whenever it differs from the last one;
+  `watchEntries` answers `null` for a path that is not a directory it can watch, renews its watch on the directory the
+  path holds after each burst (a directory deleted and made again may reuse the inode of the one it replaced, whose watch
+  hears nothing more), and calls `onLost` once when the path stops being a directory or its watcher fails; the service
+  then makes it again, watches it anew and lists again, and tries a directory it cannot watch again after
+  `WATCH_RETRY_FIRST_MS`, doubling up to `WATCH_RETRY_MAX_MS`, warning once per run of failures, until it is destroyed;
+  a failure is logged and never stops the server). A replacement is noticed through an event in the watched directory,
+  so a symlinked workspace path pointed elsewhere goes unnoticed until a restart. A project created from a template, cloned by an agent or moved in by the user reaches open pages
+  the same way.

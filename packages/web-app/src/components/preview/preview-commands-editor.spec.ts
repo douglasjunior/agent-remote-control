@@ -6,8 +6,8 @@ import { commandsOf, draftFields, editorReducer, type EditorState, INITIAL_EDITO
 const COMMANDS: RecordedPreviewCommands = {
   setup: [{ name: 'install', command: 'pnpm install' }],
   services: [
-    { name: 'api', web: false, command: 'api --port {port}', prepareCommand: null, buildCommand: null },
-    { name: 'web', web: true, command: 'vite --port {port}', prepareCommand: null, buildCommand: 'pnpm build' },
+    { name: 'api', web: false, command: 'api --port {port}', cleanupCommand: null, prepareCommand: null, buildCommand: null },
+    { name: 'web', web: true, command: 'vite --port {port}', cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build' },
   ],
 };
 
@@ -54,14 +54,14 @@ describe('draftFields and commandsOf', () => {
 
     expect(fields.setup.map(field => [field.key, field.label, field.value])).toEqual([['setup.0.command', { kind: 'step', name: 'install' }, 'npm ci']]);
     expect(fields.services.map(service => [service.name, service.fields.map(field => field.key)])).toEqual([
-      ['api', ['services.0.command', 'services.0.prepareCommand']],
-      ['web', ['services.1.command', 'services.1.prepareCommand', 'services.1.buildCommand']],
+      ['api', ['services.0.command', 'services.0.cleanupCommand', 'services.0.prepareCommand']],
+      ['web', ['services.1.command', 'services.1.cleanupCommand', 'services.1.prepareCommand', 'services.1.buildCommand']],
     ]);
     expect(commandsOf(draft!)).toEqual({
       setup: [{ name: 'install', command: 'npm ci' }],
       services: [
-        { name: 'api', command: 'api --port {port}', prepareCommand: '', buildCommand: null },
-        { name: 'web', command: 'vite --port {port}', prepareCommand: '', buildCommand: 'pnpm build' },
+        { name: 'api', command: 'api --port {port}', cleanupCommand: '', prepareCommand: '', buildCommand: null },
+        { name: 'web', command: 'vite --port {port}', cleanupCommand: '', prepareCommand: '', buildCommand: 'pnpm build' },
       ],
     });
   });

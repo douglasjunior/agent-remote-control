@@ -20,8 +20,8 @@ const PREVIEW: ProjectPreview = {
 const COMMANDS = {
   setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile' }],
   services: [
-    { name: 'api', command: 'pnpm lint && api --port {port}', prepareCommand: ' ', buildCommand: null },
-    { name: 'web', command: 'vite --port {port}', prepareCommand: null, buildCommand: 'pnpm build' },
+    { name: 'api', command: 'pnpm lint && api --port {port}', cleanupCommand: ' ', prepareCommand: ' ', buildCommand: null },
+    { name: 'web', command: 'vite --port {port}', cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build' },
   ],
 };
 

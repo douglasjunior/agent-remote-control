@@ -1,10 +1,10 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
-import type { PreviewMode, PreviewOutputSource, PreviewServiceState } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewOutputSource, PreviewRunState, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 
 import type { PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { previewService } from '../../projects/testing/project-preview.fixture.js';
-import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import { START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
@@ -12,7 +12,7 @@ import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import type { OutputLogEvent } from './output-log.js';
 import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS } from './preview-run.js';
-import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
+import { SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -53,8 +53,9 @@ describe('PreviewRun', () => {
   let network: StubPreviewNetworkPort;
   let proxies: StubPreviewProxyPort;
   let bundles: StubPreviewBundlePort;
-  let folderWatch: StubFolderWatchPort;
+  let fingerprints: StubFileFingerprintPort;
   let changes: number;
+  let snapshots: PreviewRunState[];
   let activity: number;
   let failures: { readonly service: string; readonly failure: CodedText<MessageCode> }[];
   let allocated: [string, number][];
@@ -66,8 +67,9 @@ describe('PreviewRun', () => {
     network = new StubPreviewNetworkPort();
     proxies = new StubPreviewProxyPort();
     bundles = new StubPreviewBundlePort();
-    folderWatch = new StubFolderWatchPort();
+    fingerprints = new StubFileFingerprintPort();
     changes = 0;
+    snapshots = [];
     activity = 0;
     failures = [];
     allocated = [];
@@ -85,20 +87,21 @@ describe('PreviewRun', () => {
     readonly preferredPorts?: ReadonlyMap<string, number>;
     readonly coordinateSetup?: PreviewRunDependencies['coordinateSetup'];
   } = {}): PreviewRun {
-    return new PreviewRun(
+    const run: PreviewRun = new PreviewRun(
       { folder: FOLDER, mode, preview, ...(preferredPorts !== undefined && { preferredPorts, onPortAllocated: (name, port) => allocated.push([name, port]) }) },
       {
         processes,
         network,
         proxies,
         bundles,
-        folderWatch,
+        fingerprints,
         proxyHost: '127.0.0.1',
         proxySessionTtlMs: () => 1_000,
         coordinateSetup: coordinateSetup ?? ((_folder, progress, setup) => ({ progress, outcome: setup(progress) })),
         onOutput: (source, event) => outputs.push({ source, event }),
         onChange: () => {
           changes += 1;
+          snapshots.push(run.snapshot());
         },
         onActivity: () => {
           activity += 1;
@@ -106,6 +109,7 @@ describe('PreviewRun', () => {
         onFailure: (name, failure) => failures.push({ service: name, failure }),
       },
     );
+    return run;
   }
 
   function processOf(command: string) {
@@ -217,6 +221,79 @@ describe('PreviewRun', () => {
       await settle();
       expect(preparation.stopped).toBe(true);
       expect(processes.started.at(-1)).toBe(preparation);
+    });
+
+    it('should clean up a service on every start, before awaiting what it needs, with no port and a log of its own', async () => {
+      const api = previewService({ ...API, cleanupCommand: 'docker rm -f shop-api', prepareCommand: 'pnpm migrate' });
+      const run = createRun({ preview: { setup: [], services: [DB, api] } });
+
+      run.open('api');
+      await settle();
+      expect(stateOf(run, 'db')).toMatchObject({ status: 'starting', phase: 'start' });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['cleanup', 'prepare', 'start'], status: 'starting', phase: 'cleanup' });
+      expect(processOf('docker rm -f shop-api').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'docker rm -f shop-api', port: null, servicePorts: {} });
+
+      processOf('docker rm -f shop-api').print('removed\n');
+      processOf('docker rm -f shop-api').exit(0);
+      await settle();
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'waiting' });
+      expect(processes.started.map(process => process.options.command)).not.toContain('pnpm migrate');
+
+      listenAll();
+      await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
+      await settle();
+      processOf('pnpm migrate').exit(0);
+      await settle();
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'running' });
+      expect(run.output({ kind: 'service', service: 'api', phase: 'cleanup' })?.snapshot().lines).toEqual(['removed']);
+
+      processOf('pnpm dev --port 5201').exit(1);
+      await settle();
+      await run.retry('api');
+      await settle();
+      expect(processes.started.filter(process => process.options.command === 'docker rm -f shop-api')).toHaveLength(2);
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'starting', phase: 'cleanup' });
+    });
+
+    it.each([
+      [3, 'The service\'s cleanup stopped with exit code 3', 'preview.cleanupStoppedWithCode'],
+      [null, 'The service\'s cleanup stopped', 'preview.cleanupStopped'],
+    ])('should fail a service whose cleanup ends with %s, and never prepare or start it', async (code, error, messageCode) => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db', prepareCommand: 'db-init' })] } });
+
+      run.open('db');
+      await settle();
+      processOf('docker rm -f shop-db').exit(code);
+      await settle();
+
+      expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], phases: ['cleanup', 'prepare', 'start'], status: 'failed', phase: 'cleanup', error, code: messageCode, ...(code !== null && { params: { code } }) });
+      expect(processes.started).toHaveLength(1);
+    });
+
+    it('should go from its cleanup straight on when it needs no other service', async () => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db' })] } });
+
+      run.open('db');
+      await settle();
+      processOf('docker rm -f shop-db').exit(0);
+      await settle();
+
+      const states = snapshots.flatMap(state => (state.status === 'active' ? state.services.map(service => service.status) : []));
+      expect(states).toContain('running');
+      expect(states.slice(states.indexOf('starting'))).not.toContain('waiting');
+    });
+
+    it('should end a cleanup that runs too long', async () => {
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db' })] } });
+      run.open('db');
+      await settle();
+      await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
+      await settle();
+
+      expect(stateOf(run, 'db')).toMatchObject({ status: 'failed', phase: 'cleanup', code: 'preview.cleanupTimedOut', error: 'The service\'s cleanup did not end within 10 minutes' });
+      expect(processOf('docker rm -f shop-db').stopped).toBe(true);
     });
 
     it('should run a backend two previews share once, and serve only the pages', async () => {
@@ -339,7 +416,7 @@ describe('PreviewRun', () => {
       await settle();
       listenAll();
 
-      run.retry('store');
+      await run.retry('store');
       await settle();
 
       expect(processes.started.map(process => process.options.command)).toEqual([
@@ -360,7 +437,7 @@ describe('PreviewRun', () => {
       first.exit(1);
       await settle();
 
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       first.exit(2);
 
@@ -521,7 +598,7 @@ describe('PreviewRun', () => {
       expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['ERR_PNPM_FETCH_404']);
       expect(failures.map(failure => failure.service)).toEqual(['install']);
 
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       processOf('pnpm install').exit(0);
       await settle();
@@ -543,7 +620,7 @@ describe('PreviewRun', () => {
       rs.spyOn(processes, 'start').mockImplementation(() => {
         throw new Error('spawn sh ENOENT');
       });
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'failed' }, { status: 'waiting' }] });
       expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['spawn sh ENOENT']);
@@ -614,7 +691,7 @@ describe('PreviewRun', () => {
     it('should go on after a few runs of a setup that rewrites a manifest every time', async () => {
       listenAll();
       let stamp = 0;
-      rs.spyOn(folderWatch, 'fingerprint').mockImplementation(async () => `fp-${stamp++}`);
+      rs.spyOn(fingerprints, 'fingerprint').mockImplementation(async () => `fp-${stamp++}`);
       const run = createRun({ preview: { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] } });
       run.open('admin');
 
@@ -634,7 +711,7 @@ describe('PreviewRun', () => {
       run.open('admin');
       await settle();
 
-      folderWatch.defaultFingerprint = 'fp-changed';
+      fingerprints.defaultFingerprint = 'fp-changed';
       processOf('pnpm install').exit(0);
       await settle();
       expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'pnpm install']);
@@ -645,7 +722,7 @@ describe('PreviewRun', () => {
     });
   });
 
-  describe('dependency watch', () => {
+  describe('dependencies that change', () => {
     const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
 
     async function runningRun(): Promise<PreviewRun> {
@@ -660,80 +737,116 @@ describe('PreviewRun', () => {
       return run;
     }
 
-    it('should watch the manifests of the project folder and of each setup step folder', async () => {
-      await runningRun();
-
-      expect(folderWatch.watchers.map(({ folder, files }) => ({ folder, files }))).toEqual([
-        { folder: FOLDER, files: DEPENDENCY_MANIFEST_FILES },
-        { folder: `${FOLDER}/apps/api`, files: DEPENDENCY_MANIFEST_FILES },
-      ]);
-    });
-
-    it('should run the setup again and restart the services when a manifest changes', async () => {
+    it('should run the setup again on a retry once the manifests changed since it was done, keeping the services that run', async () => {
       const run = await runningRun();
       const first = processOf('vite --port 5200');
 
-      folderWatch.defaultFingerprint = 'fp-changed';
-      folderWatch.trigger(`${FOLDER}/apps/api`);
+      fingerprints.byFolder.set(`${FOLDER}/apps/api`, 'fp-changed');
+      await run.retry('admin');
       await settle();
 
-      expect(first.stopped).toBe(true);
-      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'running' }, { status: 'waiting' }], services: [{ name: 'admin', status: 'waiting' }] });
+      expect(first.stopped).toBe(false);
+      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'running' }, { status: 'waiting' }], services: [{ name: 'admin', status: 'running' }] });
       processOf('pnpm install').exit(0);
       await settle();
       processOf('pnpm prisma generate').exit(0);
       await settle();
-      expect(stateOf(run, 'admin').status).toBe('running');
-      expect(processes.started.map(process => process.options.command).filter(command => command.startsWith('vite'))).toEqual(['vite --port 5200', 'vite --port 5200']);
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'pnpm prisma generate', 'vite --port 5200', 'pnpm install', 'pnpm prisma generate']);
     });
 
-    it('should do nothing when the manifests read the same', async () => {
-      await runningRun();
+    it('should start again after the new setup the services that had failed', async () => {
+      const run = await runningRun();
+      processOf('vite --port 5200').exit(1);
+      await settle();
 
-      folderWatch.trigger(FOLDER);
+      fingerprints.defaultFingerprint = 'fp-changed';
+      await run.retry('admin');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'vite --port 5200')).toHaveLength(2);
+      expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should tell when it opens that the dependencies changed, and stop telling once a retry runs the setup again', async () => {
+      const run = await runningRun();
+      run.open('admin');
+      await settle();
+      expect(run.snapshot()).not.toHaveProperty('dependenciesChanged');
+
+      fingerprints.defaultFingerprint = 'fp-changed';
+      const before = changes;
+      run.open('admin');
+      await settle();
+      expect(run.snapshot()).toMatchObject({ dependenciesChanged: true });
+      expect(changes).toBe(before + 1);
+      run.open('admin');
+      await settle();
+      expect(changes).toBe(before + 1);
+
+      await run.retry('admin');
+      expect(run.snapshot()).not.toHaveProperty('dependenciesChanged');
+    });
+
+    it('should not run the setup yet again on a retry while the setup it ran again still runs', async () => {
+      const run = await runningRun();
+      fingerprints.defaultFingerprint = 'fp-changed';
+
+      await run.retry('admin');
+      await settle();
+      await run.retry('admin');
+      run.open('admin');
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(2);
+      expect(run.snapshot()).not.toHaveProperty('dependenciesChanged');
+    });
+
+    it('should start nothing again on a retry when the manifests read the same and nothing failed', async () => {
+      const run = await runningRun();
+
+      await run.retry('admin');
       await settle();
 
       expect(processes.started).toHaveLength(3);
     });
 
-    it('should go round once more for a change that comes while it restarts', async () => {
-      const run = await runningRun();
-
-      folderWatch.defaultFingerprint = 'fp-1';
-      folderWatch.trigger(FOLDER);
-      await settle();
-      folderWatch.defaultFingerprint = 'fp-2';
-      folderWatch.trigger(FOLDER);
-      processOf('pnpm install').exit(0);
-      await settle();
-      processOf('pnpm prisma generate').exit(0);
+    it('should not take manifests that change while the setup runs for a change since it was done', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
       await settle();
 
-      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(3);
-      processOf('pnpm install').exit(0);
+      fingerprints.defaultFingerprint = 'fp-changed';
+      await run.retry('admin');
       await settle();
-      processOf('pnpm prisma generate').exit(0);
-      await settle();
-      expect(stateOf(run, 'admin').status).toBe('running');
+
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
     });
 
-    it('should stop restarting once the preview stopped', async () => {
+    it('should start nothing when it stopped while it read the manifests for a retry', async () => {
       const run = await runningRun();
-      folderWatch.defaultFingerprint = 'fp-changed';
+      const read = deferred<string>();
+      rs.spyOn(fingerprints, 'fingerprint').mockReturnValue(read.promise);
 
-      folderWatch.trigger(FOLDER);
+      const retrying = run.retry('admin');
       await run.stop();
+      const changesWhenStopped = changes;
+      read.resolve('fp-changed');
+      await retrying;
       await settle();
 
-      expect(folderWatch.watchers.every(watcher => watcher.closed)).toBe(true);
       expect(processes.started).toHaveLength(3);
+      expect(changes).toBe(changesWhenStopped);
     });
   });
 
   describe('bundled', () => {
-    it('should build the opened web service alone and serve what it wrote', async () => {
+    it('should build the opened web service alone, with no cleanup, and serve what it wrote', async () => {
       bundles.entries.add(`${FOLDER}/apps/store/out`);
-      const run = createRun({ mode: 'bundled', preview: { setup: [INSTALL], services: [DB, API, STORE, ADMIN] } });
+      const run = createRun({ mode: 'bundled', preview: { setup: [INSTALL], services: [DB, API, { ...STORE, cleanupCommand: 'docker rm -f shop-store' }, ADMIN] } });
 
       run.open('store');
       await settle();
@@ -750,7 +863,11 @@ describe('PreviewRun', () => {
       ]);
       expect(run.snapshot()).toEqual({ status: 'active', setup: [{ name: 'install', status: 'done' }], services: [{ name: 'store', web: true, dependsOn: ['api'], phases: ['build'], status: 'running', revision: 1 }] });
       expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
-      expect(folderWatch.watchers).toHaveLength(0);
+
+      fingerprints.defaultFingerprint = 'fp-changed';
+      await run.retry('store');
+      await settle();
+      expect(processes.started).toHaveLength(2);
     });
 
     it('should count each rebuild, and open a service that does not run yet', async () => {
@@ -778,19 +895,19 @@ describe('PreviewRun', () => {
       await settle();
       expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', phase: 'build', error: 'The build stopped with exit code 2' });
 
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       processOf('pnpm build').exit(null);
       await settle();
       expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The build stopped' });
 
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       processOf('pnpm build').exit(0);
       await settle();
       expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: `The build wrote no index.html in ${FOLDER}/apps/admin/dist` });
 
-      run.retry('admin');
+      await run.retry('admin');
       await settle();
       await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
       await settle();
@@ -826,7 +943,7 @@ describe('PreviewRun', () => {
     const ended = deferred<void>();
     const run = new PreviewRun(
       { folder: FOLDER, mode: 'dev', preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] }, previousEnded: ended.promise },
-      { processes, network, proxies, bundles, folderWatch, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: setup(progress) }), onChange: () => undefined, onOutput: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
+      { processes, network, proxies, bundles, fingerprints, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: setup(progress) }), onChange: () => undefined, onOutput: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
     );
 
     run.open('admin');
@@ -849,7 +966,7 @@ describe('PreviewRun', () => {
     await settle();
     network.listening.delete(5200);
 
-    run.retry('api');
+    await run.retry('api');
     await settle();
     processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').exit(1);
     await settle();
@@ -918,12 +1035,12 @@ describe('PreviewRun', () => {
       expect(run.bundleDirectory('admin')).toBeUndefined();
     });
 
-    it('should not watch manifests read after it stopped', async () => {
+    it('should start no service when it stopped while it read the manifests after its setup', async () => {
       const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
       run.open('admin');
       await settle();
       const read = deferred<string>();
-      rs.spyOn(folderWatch, 'fingerprint').mockReturnValue(read.promise);
+      rs.spyOn(fingerprints, 'fingerprint').mockReturnValue(read.promise);
       processOf('pnpm install').exit(0);
       await settle();
 
@@ -931,28 +1048,7 @@ describe('PreviewRun', () => {
       read.resolve('fp-initial');
       await settle();
 
-      expect(folderWatch.watchers).toHaveLength(0);
-    });
-
-    it('should not run the setup again when it stopped while its services ended for a manifest change', async () => {
-      listenAll();
-      const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
-      run.open('admin');
-      await settle();
-      processOf('pnpm install').exit(0);
-      await settle();
-      const ended = deferred<void>();
-      rs.spyOn(processOf('vite --port 5200'), 'stop').mockReturnValue(ended.promise);
-
-      folderWatch.defaultFingerprint = 'fp-changed';
-      folderWatch.trigger(FOLDER);
-      await settle();
-      const stopping = run.stop();
-      ended.resolve();
-      await stopping;
-      await settle();
-
-      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'vite --port 5200']);
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
     });
   });
 });

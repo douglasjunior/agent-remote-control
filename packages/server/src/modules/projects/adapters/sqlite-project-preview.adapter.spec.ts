@@ -13,6 +13,7 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   directory: null,
   web: true,
   dependsOn: [],
+  cleanupCommand: null,
   prepareCommand: null,
   buildCommand: null,
   outputDir: null,

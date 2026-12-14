@@ -1,82 +1,117 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'node:crypto';
-import { watch, type FSWatcher } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { statSync, watch, type FSWatcher } from 'node:fs';
+import { stat } from 'node:fs/promises';
 
-import type { FolderWatchCallback, IFolderWatchPort } from '../ports/folder-watch.port.js';
+import type { FolderEntriesHandlers, IFolderWatchPort } from '../ports/folder-watch.port.js';
 
 
 const DEFAULT_DEBOUNCE_MS = 500;
+
+type Watching = { stop(): void };
 
 @Injectable()
 export class NodeFolderWatchAdapter implements IFolderWatchPort {
   private readonly logger = new Logger(NodeFolderWatchAdapter.name);
 
-  watch(folder: string, files: readonly string[], onChange: FolderWatchCallback, debounceMs = DEFAULT_DEBOUNCE_MS): () => void {
-    const targetSet = new Set(files);
-    const pending = new Set<string>();
+  watchEntries(folder: string, { onChange, onLost }: FolderEntriesHandlers, debounceMs = DEFAULT_DEBOUNCE_MS): (() => void) | null {
+    try {
+      if (!statSync(folder).isDirectory()) {
+        this.logger.warn(`folder_watch_failed: ${folder}: not a directory`);
+        return null;
+      }
+    } catch (error) {
+      this.logger.warn(`folder_watch_failed: ${folder}: ${errorText(error)}`);
+      return null;
+    }
+    let ended = false;
+    let watching: Watching | null = null;
+    const lose = () => {
+      ended = true;
+      onLost();
+    };
+    // A folder deleted and made again may get the inode of the one it replaced, whose watch no longer hears anything,
+    // so every burst renews the watch on the folder the path holds now instead of telling the two apart.
+    const arm = (): boolean => {
+      const current: Watching | null = this.observe(folder, debounceMs, () => {
+        void this.isDirectory(folder).then((directory) => {
+          if (ended || current !== watching) {
+            return;
+          }
+          watching?.stop();
+          if (directory && arm()) {
+            onChange();
+            return;
+          }
+          lose();
+        });
+      }, lose);
+      watching = current;
+      return current !== null;
+    };
+    if (!arm()) {
+      return null;
+    }
+    return () => {
+      ended = true;
+      watching?.stop();
+    };
+  }
+
+  /**
+   * Watches `folder` and calls `settle` once its events stop arriving for `debounceMs`. A watcher error ends the watch
+   * and calls `onError`. `null` when the folder cannot be watched.
+   */
+  private observe(
+    folder: string,
+    debounceMs: number,
+    settle: () => void,
+    onError: () => void,
+  ): Watching | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let closed = false;
+    let open = true;
     let watcher: FSWatcher;
 
     try {
-      watcher = watch(folder, { persistent: false }, (_eventType, filename) => {
-        if (closed) {
+      watcher = watch(folder, { persistent: false }, () => {
+        if (!open) {
           return;
         }
-        if (filename === null || filename === undefined) {
-          for (const file of files) {
-            pending.add(file);
-          }
-        } else {
-          const name = String(filename);
-          if (!targetSet.has(name)) {
-            return;
-          }
-          pending.add(name);
-        }
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          const changed = [...pending];
-          pending.clear();
-          onChange(changed);
-        }, debounceMs);
+        timer = setTimeout(settle, debounceMs);
         timer.unref();
       });
     } catch (error) {
-      this.logger.warn(`folder_watch_failed: ${folder}: ${error instanceof Error ? error.message : String(error)}`);
-      return () => undefined;
+      this.logger.warn(`folder_watch_failed: ${folder}: ${errorText(error)}`);
+      return null;
     }
 
     const stop = () => {
-      if (closed) {
+      if (!open) {
         return;
       }
-      closed = true;
+      open = false;
       clearTimeout(timer);
-      pending.clear();
       watcher.close();
     };
 
     watcher.on('error', (error: unknown) => {
-      this.logger.warn(`folder_watch_error: ${folder}: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`folder_watch_error: ${folder}: ${errorText(error)}`);
       stop();
+      onError();
     });
 
-    return stop;
+    return { stop };
   }
 
-  async fingerprint(folder: string, files: readonly string[]): Promise<string> {
-    const hash = createHash('sha256');
-    for (const file of [...files].sort()) {
-      try {
-        const content = await readFile(join(folder, file));
-        hash.update(file).update('\0').update(content).update('\0');
-      } catch {
-        // Missing or unreadable files are omitted from the fingerprint.
-      }
+  private async isDirectory(folder: string): Promise<boolean> {
+    try {
+      return (await stat(folder)).isDirectory();
+    } catch {
+      return false;
     }
-    return hash.digest('hex');
   }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

@@ -13,6 +13,7 @@ const PROMPT_LOG_LINES = 150;
 
 const STEP_NAMES: Readonly<Record<PreviewFailureStep, (name: string) => string>> = {
   setup: name => `running the setup step "${name}"`,
+  cleanup: name => `cleaning up the service "${name}"`,
   prepare: name => `preparing the service "${name}"`,
   start: name => `starting the service "${name}"`,
   build: name => `building the service "${name}"`,

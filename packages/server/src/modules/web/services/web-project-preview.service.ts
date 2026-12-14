@@ -55,6 +55,6 @@ function commandsOf(preview: ProjectPreview | null): RecordedPreviewCommands | n
     ? null
     : {
       setup: preview.setup.map(({ name, command }) => ({ name, command })),
-      services: preview.services.map(({ name, web, command, prepareCommand, buildCommand }) => ({ name, web, command, prepareCommand, buildCommand })),
+      services: preview.services.map(({ name, web, command, cleanupCommand, prepareCommand, buildCommand }) => ({ name, web, command, cleanupCommand, prepareCommand, buildCommand })),
     };
 }

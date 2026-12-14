@@ -1,7 +1,8 @@
-import type { PreviewOutputSource, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { ActivePreviewRunState, PreviewOutputSource, PreviewTask } from '@agent-remote-control/protocol/preview';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { startOrder } from '../../projects/utils/project-preview.util.js';
+import { SHOW_PREVIEW_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { IPreviewFocusNotifierPort } from '../ports/preview-focus-notifier.port.js';
 import { PreviewOutputService } from '../services/preview-output.service.js';
@@ -11,8 +12,6 @@ import { previewChoices } from '../utils/preview-choices.util.js';
 
 import { StartPreviewUseCase } from './start-preview.use-case.js';
 
-
-export const SHOW_PREVIEW_TIMEOUT_MS = 90_000;
 
 export type ShowPreviewInput = {
   readonly conversationId: string;
@@ -25,11 +24,11 @@ export type ShowPreviewInput = {
 };
 
 export type ShowPreviewOutcome =
-  | { readonly ok: true; readonly targetLabel: string; readonly project: string; readonly task?: PreviewTask; readonly service: string; readonly starting?: boolean }
+  | { readonly ok: true; readonly targetLabel: string; readonly project: string; readonly task?: PreviewTask; readonly service: string; readonly starting?: { readonly progress: string } }
   | { readonly ok: false; readonly error: string; readonly logs?: readonly string[] };
 
 type Settlement =
-  | { readonly kind: 'starting' }
+  | { readonly kind: 'starting'; readonly progress: string }
   | { readonly kind: 'running' }
   | { readonly kind: 'failed'; readonly error: string; readonly source: PreviewOutputSource }
   | { readonly kind: 'stopped' };
@@ -79,7 +78,7 @@ export class ShowPreviewUseCase {
         if (!input.signal?.aborted) {
           this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
         }
-        return { ...answer, starting: true };
+        return { ...answer, starting: { progress: settled.progress } };
       case 'running':
         this.focusNotifier.notify({ conversationId: input.conversationId, ...shown });
         return answer;
@@ -128,7 +127,8 @@ export class ShowPreviewUseCase {
 
 /**
  * Where the preview of `service` is: failed at a setup step or at the first of the `needed` services that failed (a
- * dependency's failure says the most), with the output that failed, running once `service` runs, else starting.
+ * dependency's failure says the most), with the output that failed, running once `service` runs, else starting, with
+ * what it is doing now.
  */
 function settlementOf({ run }: PreviewState, service: string, needed: readonly string[]): Settlement {
   if (run.status === 'stopped') {
@@ -144,5 +144,20 @@ function settlementOf({ run }: PreviewState, service: string, needed: readonly s
       return { kind: 'failed', error: `Service "${name}": ${state.error}`, source: { kind: 'service', service: name, phase: state.phase } };
     }
   }
-  return run.services.find(candidate => candidate.name === service)?.status === 'running' ? { kind: 'running' } : { kind: 'starting' };
+  if (run.services.find(candidate => candidate.name === service)?.status === 'running') {
+    return { kind: 'running' };
+  }
+  return { kind: 'starting', progress: progressOf(run, service, needed) };
+}
+
+/** The setup step that is not done, else the first dependency of `service` that does not run yet, else `service`. */
+function progressOf(run: ActivePreviewRunState, service: string, needed: readonly string[]): string {
+  const step = run.setup.find(candidate => candidate.status !== 'done');
+  if (step !== undefined) {
+    return `setup step "${step.name}" is ${step.status}`;
+  }
+  const stateOf = (name: string) => run.services.find(candidate => candidate.name === name);
+  const name = needed.find(candidate => candidate !== service && stateOf(candidate)?.status !== 'running') ?? service;
+  const state = stateOf(name);
+  return state?.status === 'starting' ? `service "${name}" is in its ${state.phase} phase` : `service "${name}" is waiting`;
 }

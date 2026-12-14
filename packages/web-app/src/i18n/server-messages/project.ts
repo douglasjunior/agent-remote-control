@@ -16,6 +16,7 @@ export const PROJECT_TEXTS: Readonly<Record<keyof typeof PROJECT_MESSAGES, (para
   'projectPreview.duplicateStepName': params => i18n.t('projectPreview.duplicateStepName', { ...params, ns: 'messages' }),
   'projectPreview.duplicateServiceName': params => i18n.t('projectPreview.duplicateServiceName', { ...params, ns: 'messages' }),
   'projectPreview.webNeedsPort': params => i18n.t('projectPreview.webNeedsPort', { ...params, ns: 'messages' }),
+  'projectPreview.cleanupTakesNoPort': params => i18n.t('projectPreview.cleanupTakesNoPort', { ...params, ns: 'messages' }),
   'projectPreview.prepareTakesNoPort': params => i18n.t('projectPreview.prepareTakesNoPort', { ...params, ns: 'messages' }),
   'projectPreview.buildOnlyForWeb': params => i18n.t('projectPreview.buildOnlyForWeb', { ...params, ns: 'messages' }),
   'projectPreview.buildTakesNoPort': params => i18n.t('projectPreview.buildTakesNoPort', { ...params, ns: 'messages' }),

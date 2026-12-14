@@ -381,6 +381,7 @@ describe('PreviewPanel', () => {
 
   it.each([
     ['setup step', setupFailed(), 'The setup step "install" failed.', 'setup:install', 'Log of install'],
+    ['cleanup', services(failed({ phases: ['cleanup', 'start'], phase: 'cleanup' })), 'Cleaning up "web" failed.', 'service:web:cleanup', 'Log of web'],
     ['preparation', services(failed({ phases: ['prepare', 'start'], phase: 'prepare' })), 'Preparing "web" failed.', 'service:web:prepare', 'Log of web'],
     ['build', services(failed({ phases: ['build'], phase: 'build' })), 'Building "web" failed.', 'service:web:build', 'Log of web'],
   ] as const)('should name the %s that failed and open its log', async (_name, run, text, source, log) => {
@@ -434,6 +435,18 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('alert')).toHaveTextContent('The app is running, but a service it needs stopped.');
     expect(within(within(panel).getByRole('list', { name: 'Progress of the preview' })).getAllByRole('listitem').map(item => item.textContent)).toEqual([expect.stringMatching(/^dbstart/)]);
     await user.click(within(panel).getByRole('button', { name: 'Try again' }));
+    expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
+  });
+
+  it('should offer to update the dependencies of a running preview once they changed, keeping it shown', async () => {
+    const { user, app, panel } = await openPanel();
+
+    act(() => app.connection.emitEvent(state({ run: { status: 'active', setup: [], services: [running()], dependenciesChanged: true } })));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
+
+    expect(within(panel).getByTitle('Preview of shop · web')).toBeInTheDocument();
+    expect(within(panel).getByRole('status')).toHaveTextContent('The app\'s dependencies changed since its setup ran.');
+    await user.click(within(panel).getByRole('button', { name: 'Update dependencies' }));
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
 

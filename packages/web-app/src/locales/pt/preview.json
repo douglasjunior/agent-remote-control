@@ -30,6 +30,7 @@
     },
     "phase": {
       "setup": "setup",
+      "cleanup": "limpeza",
       "prepare": "preparo",
       "start": "início",
       "build": "build"
@@ -46,6 +47,7 @@
   },
   "failure": {
     "setupFailed": "A etapa de preparação \"{{name}}\" falhou.",
+    "cleanupFailed": "A limpeza de \"{{name}}\" falhou.",
     "prepareFailed": "O preparo de \"{{name}}\" falhou.",
     "serviceFailed": "\"{{name}}\" falhou.",
     "buildFailed": "Falha no build de \"{{name}}\".",
@@ -61,9 +63,12 @@
     "startingPreview": "Iniciando a prévia…",
     "runningStep": "Executando \"{{step}}\"…",
     "waitingFor": "Aguardando os serviços de que \"{{name}}\" precisa…",
+    "cleaningUp": "Limpando \"{{name}}\"…",
     "preparing": "Preparando \"{{name}}\"…",
     "building": "Fazendo o build de \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
+    "dependenciesChanged": "As dependências do app mudaram desde o último setup.",
+    "updateDependencies": "Atualizar dependências",
     "runningWithout": "O app está rodando, mas um serviço de que ele precisa parou."
   },
   "frame": {
@@ -106,6 +111,7 @@
     "setup": "Passos de setup",
     "services": "Serviços",
     "command": "Comando",
+    "cleanup": "Limpeza (opcional, roda antes de cada início para apagar o que uma execução anterior deixou)",
     "prepare": "Preparo (opcional, roda antes do comando)",
     "build": "Build (opcional, para a prévia compilada)",
     "issues": "Corrija antes de salvar:",
