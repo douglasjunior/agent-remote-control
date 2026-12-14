@@ -12,7 +12,7 @@ import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import type { OutputLogEvent } from './output-log.js';
 import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS } from './preview-run.js';
-import { DEPENDENCY_MANIFEST_FILES, SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
+import { SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -722,7 +722,7 @@ describe('PreviewRun', () => {
     });
   });
 
-  describe('dependency watch', () => {
+  describe('dependencies that change', () => {
     const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
 
     async function runningRun(): Promise<PreviewRun> {
@@ -737,21 +737,12 @@ describe('PreviewRun', () => {
       return run;
     }
 
-    it('should watch the manifests of the project folder and of each setup step folder', async () => {
-      await runningRun();
-
-      expect(folderWatch.watchers.map(({ folder, files }) => ({ folder, files }))).toEqual([
-        { folder: FOLDER, files: DEPENDENCY_MANIFEST_FILES },
-        { folder: `${FOLDER}/apps/api`, files: DEPENDENCY_MANIFEST_FILES },
-      ]);
-    });
-
-    it('should run the setup again and restart the services when a manifest changes', async () => {
+    it('should run the setup again and start every service again on a retry once the manifests changed since it was done', async () => {
       const run = await runningRun();
       const first = processOf('vite --port 5200');
 
-      folderWatch.defaultFingerprint = 'fp-changed';
-      folderWatch.trigger(`${FOLDER}/apps/api`);
+      folderWatch.fingerprints.set(`${FOLDER}/apps/api`, 'fp-changed');
+      await run.retry('admin');
       await settle();
 
       expect(first.stopped).toBe(true);
@@ -764,46 +755,41 @@ describe('PreviewRun', () => {
       expect(processes.started.map(process => process.options.command).filter(command => command.startsWith('vite'))).toEqual(['vite --port 5200', 'vite --port 5200']);
     });
 
-    it('should do nothing when the manifests read the same', async () => {
-      await runningRun();
+    it('should start nothing again on a retry when the manifests read the same and nothing failed', async () => {
+      const run = await runningRun();
 
-      folderWatch.trigger(FOLDER);
+      await run.retry('admin');
       await settle();
 
       expect(processes.started).toHaveLength(3);
     });
 
-    it('should go round once more for a change that comes while it restarts', async () => {
-      const run = await runningRun();
-
-      folderWatch.defaultFingerprint = 'fp-1';
-      folderWatch.trigger(FOLDER);
-      await settle();
-      folderWatch.defaultFingerprint = 'fp-2';
-      folderWatch.trigger(FOLDER);
-      processOf('pnpm install').exit(0);
-      await settle();
-      processOf('pnpm prisma generate').exit(0);
+    it('should not take manifests that change while the setup runs for a change since it was done', async () => {
+      const run = createRun({ preview });
+      run.open('admin');
       await settle();
 
-      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(3);
-      processOf('pnpm install').exit(0);
-      await settle();
-      processOf('pnpm prisma generate').exit(0);
-      await settle();
-      expect(stateOf(run, 'admin').status).toBe('running');
-    });
-
-    it('should stop restarting once the preview stopped', async () => {
-      const run = await runningRun();
       folderWatch.defaultFingerprint = 'fp-changed';
-
-      folderWatch.trigger(FOLDER);
-      await run.stop();
+      await run.retry('admin');
       await settle();
 
-      expect(folderWatch.watchers.every(watcher => watcher.closed)).toBe(true);
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
+    });
+
+    it('should start nothing when it stopped while it read the manifests for a retry', async () => {
+      const run = await runningRun();
+      const read = deferred<string>();
+      rs.spyOn(folderWatch, 'fingerprint').mockReturnValue(read.promise);
+
+      const retrying = run.retry('admin');
+      await run.stop();
+      const changesWhenStopped = changes;
+      read.resolve('fp-changed');
+      await retrying;
+      await settle();
+
       expect(processes.started).toHaveLength(3);
+      expect(changes).toBe(changesWhenStopped);
     });
   });
 
@@ -827,7 +813,11 @@ describe('PreviewRun', () => {
       ]);
       expect(run.snapshot()).toEqual({ status: 'active', setup: [{ name: 'install', status: 'done' }], services: [{ name: 'store', web: true, dependsOn: ['api'], phases: ['build'], status: 'running', revision: 1 }] });
       expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
-      expect(folderWatch.watchers).toHaveLength(0);
+
+      folderWatch.defaultFingerprint = 'fp-changed';
+      await run.retry('store');
+      await settle();
+      expect(processes.started).toHaveLength(2);
     });
 
     it('should count each rebuild, and open a service that does not run yet', async () => {
@@ -995,7 +985,7 @@ describe('PreviewRun', () => {
       expect(run.bundleDirectory('admin')).toBeUndefined();
     });
 
-    it('should not watch manifests read after it stopped', async () => {
+    it('should start no service when it stopped while it read the manifests after its setup', async () => {
       const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
       run.open('admin');
       await settle();
@@ -1008,28 +998,7 @@ describe('PreviewRun', () => {
       read.resolve('fp-initial');
       await settle();
 
-      expect(folderWatch.watchers).toHaveLength(0);
-    });
-
-    it('should not run the setup again when it stopped while its services ended for a manifest change', async () => {
-      listenAll();
-      const run = createRun({ preview: { setup: [INSTALL], services: preview.services } });
-      run.open('admin');
-      await settle();
-      processOf('pnpm install').exit(0);
-      await settle();
-      const ended = deferred<void>();
-      rs.spyOn(processOf('vite --port 5200'), 'stop').mockReturnValue(ended.promise);
-
-      folderWatch.defaultFingerprint = 'fp-changed';
-      folderWatch.trigger(FOLDER);
-      await settle();
-      const stopping = run.stop();
-      ended.resolve();
-      await stopping;
-      await settle();
-
-      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install', 'vite --port 5200']);
+      expect(processes.started.map(process => process.options.command)).toEqual(['pnpm install']);
     });
   });
 });

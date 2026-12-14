@@ -166,7 +166,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   }
 
   /** Opens, retries or rebuilds a service of the folder's preview; returns the state right after. */
-  start(request: PreviewStartRequest): PreviewState {
+  async start(request: PreviewStartRequest): Promise<PreviewState> {
     const { folder, project, task, mode } = request;
     if (this.closing) {
       return stoppedState(folder, project, mode, 'shutdown', task);
@@ -186,7 +186,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         entry.run.open(request.service);
         break;
       case 'retry':
-        entry.run.retry(request.service);
+        await entry.run.retry(request.service);
         break;
       case 'rebuild':
         entry.run.rebuild(request.service);

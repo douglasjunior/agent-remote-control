@@ -58,60 +58,6 @@ describe('NodeFolderWatchAdapter', () => {
     rs.useRealTimers();
   });
 
-  describe('watch', () => {
-    it('should debounce matching file changes and ignore unrelated files', async () => {
-      const changes: (readonly string[])[] = [];
-      const stop = adapter.watch('/workspaces/shop', ['package.json', 'pnpm-lock.yaml'], files => changes.push(files), 200);
-
-      currentListener?.('change', 'src/index.ts');
-      await rs.advanceTimersByTimeAsync(200);
-      expect(changes).toEqual([]);
-
-      currentListener?.('change', 'package.json');
-      currentListener?.('change', 'pnpm-lock.yaml');
-      await rs.advanceTimersByTimeAsync(199);
-      expect(changes).toEqual([]);
-
-      await rs.advanceTimersByTimeAsync(1);
-      expect(changes).toEqual([['package.json', 'pnpm-lock.yaml']]);
-
-      stop!();
-      expect(currentWatcher.closed).toBe(true);
-    });
-
-    it('should treat a missing filename as all watched files', async () => {
-      const changes: (readonly string[])[] = [];
-      const stop = adapter.watch('/workspaces/shop', ['package.json', 'pnpm-lock.yaml'], files => changes.push(files), 100);
-
-      currentListener?.('change', null);
-      await rs.advanceTimersByTimeAsync(100);
-
-      expect(changes).toEqual([['package.json', 'pnpm-lock.yaml']]);
-      stop!();
-    });
-
-    it('should stop watching and ignore further events when the watcher emits an error', async () => {
-      const changes: (readonly string[])[] = [];
-      const stop = adapter.watch('/workspaces/shop', ['package.json'], files => changes.push(files), 100);
-
-      currentListener?.('change', 'package.json');
-      currentWatcher.emit('error', new Error('EPERM'));
-      expect(currentWatcher.closed).toBe(true);
-
-      currentListener?.('change', 'package.json');
-      await rs.advanceTimersByTimeAsync(200);
-      expect(changes).toEqual([]);
-
-      stop!();
-    });
-
-    it('should answer null for a folder it cannot watch', () => {
-      watchError = new Error('ENOENT');
-
-      expect(adapter.watch('/missing', ['package.json'], () => undefined)).toBeNull();
-    });
-  });
-
   describe('watchEntries', () => {
     let dir: string;
     let handlers: { onChange: ReturnType<typeof rs.fn>; onLost: ReturnType<typeof rs.fn> };
@@ -188,13 +134,15 @@ describe('NodeFolderWatchAdapter', () => {
       expect(currentWatcher.closed).toBe(true);
     });
 
-    it('should end the watch and call onLost when the watcher fails', () => {
-      adapter.watchEntries(dir, handlers, 100);
+    it('should end the watch and call onLost when the watcher fails, closing it once', () => {
+      stop = adapter.watchEntries(dir, handlers, 100);
+      const close = rs.spyOn(currentWatcher, 'close');
 
       currentWatcher.emit('error', new Error('EPERM'));
+      stop!();
 
       expect(handlers.onLost).toHaveBeenCalledTimes(1);
-      expect(currentWatcher.closed).toBe(true);
+      expect(close).toHaveBeenCalledTimes(1);
     });
 
     it.each([

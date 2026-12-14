@@ -163,11 +163,14 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `WatchPreviewOutputUseCase` resolves the target and refuses (`preview.unknownOutput`) a source the recorded preview
   does not have in that mode: a setup step it lacks, `cleanup` or `prepare` of a service without that command, `build`
   in dev or of a service that shows no page, and `cleanup`, `prepare` or `start` in bundled. Reading counts as nobody looking.
-- Dependency watching: a dev run with setup steps fingerprints the manifests and lockfiles (`DEPENDENCY_MANIFEST_FILES`)
-  of the folder and of each step's directory (`IFolderWatchPort`) before and after its setup, runs the setup again when
-  they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a setup that rewrites them every run goes on
-  with what it wrote last), and watches them while it lives: a change ends its services, runs the setup again and starts
-  them again (going round once more for a change that comes meanwhile). A bundled run never watches.
+- Dependencies that change: a dev run with setup steps fingerprints the manifests and lockfiles
+  (`DEPENDENCY_MANIFEST_FILES`) of the folder and of each step's directory (`IFolderWatchPort.fingerprint`) before and
+  after its setup, runs the setup again when they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a
+  setup that rewrites them every run goes on with what it wrote last), and keeps what it read once done. Nothing watches
+  them while the run lives: an agent that adds a dependency installs it, and the bundler takes it in. A retry (a
+  `preview_show` or "Try again"; `PreviewRunsService.start` awaits it) whose fingerprint differs from the one of a setup
+  that is done, as after a pull or a merge no install followed, runs the setup again and every service after it, as a
+  failed setup does; the periodic `preview.open` of the panel never does. A bundled run keeps no fingerprint.
 - `servicePort(folder, service)` (a running web service only: a page is all a browser may reach),
   `bundleDirectory(folder, service)` and `issueProxyTicket(folder, service, host)` tell where a running service is
   served from. `onChange(listener)` hears every change of a run that has not stopped; a

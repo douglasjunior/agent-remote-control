@@ -49,14 +49,12 @@ export type PreviewSetupDependencies = {
   /** A step's output changed; a `reset` also comes when the setup runs again, with what its new run holds. */
   readonly onOutput: (step: string, event: OutputLogEvent) => void;
   readonly onFailure: (step: string, failure: CodedText<MessageCode>) => void;
-  /** A dev setup is done and a manifest or lockfile it watches was written. */
-  readonly onManifestsWritten: () => void;
 };
 
 /**
  * The setup steps of a preview: they run in order, each to its end, once per start, sharing the run of another
  * preview of the folder. A dev setup fingerprints the manifests and lockfiles of the folder and of each step's
- * directory before and after it runs, runs again when they changed meanwhile, and once done watches them.
+ * directory before and after it runs, runs again when they changed meanwhile, and keeps what it read once done.
  */
 export class PreviewSetup {
   private progress: SetupProgress;
@@ -66,7 +64,6 @@ export class PreviewSetup {
   private ended = false;
   private process?: IPreviewProcess;
   private fingerprintDone?: string;
-  private stopWatching?: () => void;
 
   constructor(private readonly options: PreviewSetupOptions, private readonly deps: PreviewSetupDependencies) {
     this.progress = new SetupProgress(options.steps);
@@ -112,27 +109,28 @@ export class PreviewSetup {
     this.start();
   }
 
-  /** Whether the manifests and lockfiles differ from what they were when the setup was done. */
-  async manifestsChanged(): Promise<boolean> {
-    return await this.fingerprint() !== this.fingerprintDone;
+  /**
+   * Whether a dev setup that is done reads other manifests or lockfiles than when it was done, as after a pull or a
+   * merge that no install followed; `false` while no dev setup is done.
+   */
+  async dependenciesChanged(): Promise<boolean> {
+    return this.fingerprintDone !== undefined && await this.fingerprint() !== this.fingerprintDone;
   }
 
   async stop(): Promise<void> {
     this.ended = true;
     this.unfollow?.();
     this.unfollow = undefined;
-    this.stopWatching?.();
-    this.stopWatching = undefined;
     const process = this.process;
     this.process = undefined;
     await process?.stop();
   }
 
   private async run(): Promise<boolean> {
-    const watching = this.options.mode === 'dev';
+    const fingerprints = this.options.mode === 'dev';
     let reruns = 0;
     for (;;) {
-      const before = watching ? await this.fingerprint() : undefined;
+      const before = fingerprints ? await this.fingerprint() : undefined;
       if (this.ended) {
         return false;
       }
@@ -150,7 +148,7 @@ export class PreviewSetup {
         this.follow(new SetupProgress(this.options.steps));
         continue;
       }
-      const after = watching ? await this.fingerprint() : undefined;
+      const after = fingerprints ? await this.fingerprint() : undefined;
       if (this.ended) {
         return false;
       }
@@ -160,9 +158,6 @@ export class PreviewSetup {
         continue;
       }
       this.fingerprintDone = after;
-      if (watching) {
-        this.watch();
-      }
       return true;
     }
   }
@@ -225,21 +220,12 @@ export class PreviewSetup {
     return { kind: 'failed', step: step.name, failure };
   }
 
-  private watchedFolders(): readonly string[] {
+  private manifestFolders(): readonly string[] {
     return [...new Set([this.options.folder, ...this.options.steps.map(step => directoryIn(this.options.folder, step.directory))])];
   }
 
   private async fingerprint(): Promise<string> {
-    const parts = await Promise.all(this.watchedFolders().map(folder => this.deps.folderWatch.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)));
+    const parts = await Promise.all(this.manifestFolders().map(folder => this.deps.folderWatch.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)));
     return parts.join(':');
-  }
-
-  private watch(): void {
-    if (this.stopWatching !== undefined) {
-      return;
-    }
-    const unsubscribes = this.watchedFolders().map(folder =>
-      this.deps.folderWatch.watch(folder, DEPENDENCY_MANIFEST_FILES, () => this.deps.onManifestsWritten()));
-    this.stopWatching = () => unsubscribes.forEach(unsubscribe => unsubscribe?.());
   }
 }

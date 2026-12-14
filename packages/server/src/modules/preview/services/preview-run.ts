@@ -75,8 +75,6 @@ export class PreviewRun {
   private readonly services = new Map<string, ServiceRun>();
   private readonly setup: PreviewSetup;
   private ended = false;
-  private restarting = false;
-  private restartAgain = false;
 
   constructor(private readonly options: PreviewRunOptions, private readonly deps: PreviewRunDependencies) {
     this.setup = new PreviewSetup(
@@ -88,7 +86,6 @@ export class PreviewRun {
         onChange: deps.onChange,
         onOutput: (step, event) => deps.onOutput({ kind: 'setup', step }, event),
         onFailure: deps.onFailure,
-        onManifestsWritten: () => void this.onManifestsWritten(),
       },
     );
   }
@@ -119,9 +116,17 @@ export class PreviewRun {
     this.opened(service);
   }
 
-  /** Starts again what failed in the preview of `service`: the setup and everything after it, or its failed services. */
-  retry(service: string): void {
-    if (this.setup.failed) {
+  /**
+   * Starts again what failed in the preview of `service`: the setup and everything after it, or its failed services.
+   * Manifests or lockfiles changed since the setup was done (a pull or a merge that no install followed) count as a
+   * failed setup, so the setup and every service run again.
+   */
+  async retry(service: string): Promise<void> {
+    const setupAgain = this.setup.failed || await this.setup.dependenciesChanged();
+    if (this.ended) {
+      return;
+    }
+    if (setupAgain) {
       this.setup.restart();
       for (const run of this.services.values()) {
         this.launch(run);
@@ -477,35 +482,5 @@ export class PreviewRun {
       this.options.onPortAllocated?.(name, port);
     }
     return port;
-  }
-
-  /** The manifests or lockfiles changed: the setup runs again and every service of the preview starts again after it. */
-  private async onManifestsWritten(): Promise<void> {
-    if (this.restarting) {
-      this.restartAgain = true;
-      return;
-    }
-    this.restarting = true;
-    try {
-      do {
-        this.restartAgain = false;
-        const changed = await this.setup.manifestsChanged();
-        if (this.ended || !changed) {
-          continue;
-        }
-        await Promise.all([...this.services.values()].map(run => run.end()));
-        if (this.ended) {
-          return;
-        }
-        this.setup.restart();
-        for (const run of this.services.values()) {
-          this.launch(run);
-        }
-        await this.setup.ready;
-      } while (!this.ended && this.restartAgain);
-    } finally {
-      this.restarting = false;
-      this.restartAgain = false;
-    }
   }
 }
