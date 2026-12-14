@@ -725,6 +725,10 @@ describe('PreviewRun', () => {
   describe('dependencies that change', () => {
     const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
 
+    function changeDependencies(): void {
+      fingerprints.defaultFingerprint = 'fp-changed';
+    }
+
     async function runningRun(): Promise<PreviewRun> {
       listenAll();
       const run = createRun({ preview });
@@ -769,6 +773,75 @@ describe('PreviewRun', () => {
 
       expect(processes.started.filter(process => process.options.command === 'vite --port 5200')).toHaveLength(2);
       expect(stateOf(run, 'admin').status).toBe('running');
+    });
+
+    it('should start again a service that failed while the setup ran again, once it ends', async () => {
+      const run = await runningRun();
+      changeDependencies();
+
+      await run.retry('admin');
+      await settle();
+      processOf('vite --port 5200').exit(1);
+      await settle();
+      expect(stateOf(run, 'admin').status).toBe('failed');
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('pnpm prisma generate').exit(0);
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'vite --port 5200')).toHaveLength(2);
+    });
+
+    it('should start nothing again when the setup run again fails, keeping what runs', async () => {
+      const run = await runningRun();
+      processOf('vite --port 5200').exit(1);
+      await settle();
+      changeDependencies();
+
+      await run.retry('admin');
+      await settle();
+      processOf('pnpm install').exit(1);
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'vite --port 5200')).toHaveLength(1);
+      expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'failed' }, { status: 'waiting' }] });
+    });
+
+    it('should run the setup again once for two retries that overlap', async () => {
+      const run = await runningRun();
+      changeDependencies();
+
+      await Promise.all([run.retry('admin'), run.retry('admin')]);
+      await settle();
+
+      expect(processes.started.filter(process => process.options.command === 'pnpm install')).toHaveLength(2);
+    });
+
+    it('should not tell that the dependencies changed from a check a retry overtook', async () => {
+      const run = await runningRun();
+      const read = deferred<string>();
+      rs.spyOn(fingerprints, 'fingerprint').mockReturnValueOnce(read.promise);
+
+      run.open('admin');
+      changeDependencies();
+      await run.retry('admin');
+      read.resolve('fp-changed');
+      await settle();
+
+      expect(run.snapshot()).not.toHaveProperty('dependenciesChanged');
+    });
+
+    it('should stop telling that the dependencies changed after a retry that finds them as the setup left them', async () => {
+      const run = await runningRun();
+      changeDependencies();
+      run.open('admin');
+      await settle();
+      expect(run.snapshot()).toMatchObject({ dependenciesChanged: true });
+
+      fingerprints.defaultFingerprint = 'fp-initial';
+      await run.retry('admin');
+
+      expect(run.snapshot()).not.toHaveProperty('dependenciesChanged');
     });
 
     it('should tell when it opens that the dependencies changed, and stop telling once a retry runs the setup again', async () => {

@@ -126,9 +126,10 @@ export class ShowPreviewUseCase {
 }
 
 /**
- * Where the preview of `service` is: failed at a setup step or at the first of the `needed` services that failed (a
- * dependency's failure says the most), with the output that failed, running once `service` runs, else starting, with
- * what it is doing now.
+ * Where the preview of `service` is: failed at a setup step, starting while a setup step is not done (a setup run again
+ * leaves the services running and starts again the ones that fail meanwhile), failed at the first of the `needed`
+ * services that failed (a dependency's failure says the most), with the output that failed, running once `service`
+ * runs, else starting, with what it is doing now.
  */
 function settlementOf({ run }: PreviewState, service: string, needed: readonly string[]): Settlement {
   if (run.status === 'stopped') {
@@ -137,6 +138,9 @@ function settlementOf({ run }: PreviewState, service: string, needed: readonly s
   const step = run.setup.find(candidate => candidate.status === 'failed');
   if (step?.status === 'failed') {
     return { kind: 'failed', error: `Setup step "${step.name}": ${step.error}`, source: { kind: 'setup', step: step.name } };
+  }
+  if (run.setup.some(candidate => candidate.status !== 'done')) {
+    return { kind: 'starting', progress: progressOf(run, service, needed) };
   }
   for (const name of needed) {
     const state = run.services.find(candidate => candidate.name === name);

@@ -112,10 +112,28 @@ export class PreviewSetup {
 
   /**
    * Whether a dev setup that is done reads other manifests or lockfiles than when it was done, as after a pull or a
-   * merge that no install followed; `false` while no dev setup is done.
+   * merge that no install followed; `false` while no dev setup is done, and when it ran again during the read.
    */
   async dependenciesChanged(): Promise<boolean> {
-    return this.fingerprintDone !== undefined && await this.fingerprint() !== this.fingerprintDone;
+    const done = this.fingerprintDone;
+    return done !== undefined && this.changedSince(done, await this.fingerprint());
+  }
+
+  /**
+   * Runs the setup again when the manifests or lockfiles changed since it was done, and tells whether it did. The
+   * comparison and the restart happen at once, so of two calls that overlap only the first runs it again.
+   */
+  async restartIfDependenciesChanged(): Promise<boolean> {
+    const done = this.fingerprintDone;
+    if (done === undefined) {
+      return false;
+    }
+    const current = await this.fingerprint();
+    if (this.ended || !this.changedSince(done, current)) {
+      return false;
+    }
+    this.restart();
+    return true;
   }
 
   async stop(): Promise<void> {
@@ -219,6 +237,11 @@ export class PreviewSetup {
         ? messageOf('preview.setupStopped', { step: step.name })
         : messageOf('preview.setupStoppedWithCode', { step: step.name, code });
     return { kind: 'failed', step: step.name, failure };
+  }
+
+  /** `current` differs from the fingerprint of the setup done that `done` still is. */
+  private changedSince(done: string, current: string): boolean {
+    return this.fingerprintDone === done && current !== done;
   }
 
   private manifestFolders(): readonly string[] {
