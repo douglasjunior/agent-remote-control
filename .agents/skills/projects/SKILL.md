@@ -121,7 +121,7 @@ skill runs it.
   `watchEntries` remembers the directory's inode, answers `null` for a path that is not a directory it can watch, and
   calls `onLost` once when the directory goes away, is replaced or its watcher fails; the service then makes it again,
   watches it anew and lists again, and tries a directory it cannot watch again after `WATCH_RETRY_FIRST_MS`, doubling up
-  to `WATCH_RETRY_MAX_MS`, until it is destroyed; a failure is logged and never stops the server). A replacement is
+  to `WATCH_RETRY_MAX_MS`, warning once per run of failures, until it is destroyed; a failure is logged and never stops the server). A replacement is
   noticed through an event in the watched directory, so a symlinked workspace path pointed elsewhere goes unnoticed
   until a restart. A project created from a template, cloned by an agent or moved in by the user reaches open pages
   the same way.

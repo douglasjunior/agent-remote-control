@@ -41,7 +41,7 @@ export const openWorkSchema: z.ZodType<OpenWork> = z.object({
   round: z.number().int(),
   root: z.boolean(),
   questions: z.object({
-    message: z.string(),
+    message: z.string().optional(),
     questions: z.array(userQuestionSchema),
     /** An answer stored without a number is positional: its number is its place among the answers. */
     answers: z.array(answeredQuestionSchema).transform(answers =>

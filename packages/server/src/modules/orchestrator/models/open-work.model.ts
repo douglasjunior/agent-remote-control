@@ -2,7 +2,8 @@ import type { AnsweredQuestion, UserQuestion } from './user-question.model.js';
 
 
 export type OpenWorkQuestions = {
-  readonly message: string;
+  /** What the asker wrote before its first question, shown with it; the CEO's only. */
+  readonly message?: string;
   readonly questions: readonly UserQuestion[];
   readonly answers: readonly AnsweredQuestion[];
 };

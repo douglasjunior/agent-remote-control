@@ -240,6 +240,6 @@ export class PreviewSetup {
     }
     const unsubscribes = this.watchedFolders().map(folder =>
       this.deps.folderWatch.watch(folder, DEPENDENCY_MANIFEST_FILES, () => this.deps.onManifestsWritten()));
-    this.stopWatching = () => unsubscribes.forEach(unsubscribe => unsubscribe());
+    this.stopWatching = () => unsubscribes.forEach(unsubscribe => unsubscribe?.());
   }
 }

@@ -49,6 +49,9 @@ export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifier
   }
 
   private async watch(): Promise<void> {
+    if (this.destroyed) {
+      return;
+    }
     const directory = this.workspace.getBaseDirectory();
     try {
       await this.workspace.ensureDirectory(directory);
@@ -68,8 +71,11 @@ export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifier
     this.refresh();
   }
 
+  /** Warns once per run of failures: a directory that stays unwatchable is tried again quietly. */
   private scheduleRetry(): void {
-    this.logger.warn(`project_folders_watch_failed: trying again in ${this.retryDelayMs} ms`);
+    if (this.retryDelayMs === WATCH_RETRY_FIRST_MS) {
+      this.logger.warn(`project_folders_watch_failed: trying again, waiting up to ${WATCH_RETRY_MAX_MS} ms between tries`);
+    }
     this.retry = setTimeout(() => void this.watch(), this.retryDelayMs);
     this.retry.unref();
     this.retryDelayMs = Math.min(this.retryDelayMs * 2, WATCH_RETRY_MAX_MS);

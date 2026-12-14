@@ -1,5 +1,5 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
-import type { PreviewMode, PreviewOutputSource, PreviewServiceState } from '@agent-remote-control/protocol/preview';
+import type { PreviewMode, PreviewOutputSource, PreviewRunState, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import type { MessageCode } from '@agent-remote-control/protocol/server-message';
 
 import type { PreviewSetupStep, ProjectPreview } from '../../projects/models/project-preview.model.js';
@@ -55,6 +55,7 @@ describe('PreviewRun', () => {
   let bundles: StubPreviewBundlePort;
   let folderWatch: StubFolderWatchPort;
   let changes: number;
+  let snapshots: PreviewRunState[];
   let activity: number;
   let failures: { readonly service: string; readonly failure: CodedText<MessageCode> }[];
   let allocated: [string, number][];
@@ -68,6 +69,7 @@ describe('PreviewRun', () => {
     bundles = new StubPreviewBundlePort();
     folderWatch = new StubFolderWatchPort();
     changes = 0;
+    snapshots = [];
     activity = 0;
     failures = [];
     allocated = [];
@@ -85,7 +87,7 @@ describe('PreviewRun', () => {
     readonly preferredPorts?: ReadonlyMap<string, number>;
     readonly coordinateSetup?: PreviewRunDependencies['coordinateSetup'];
   } = {}): PreviewRun {
-    return new PreviewRun(
+    const run: PreviewRun = new PreviewRun(
       { folder: FOLDER, mode, preview, ...(preferredPorts !== undefined && { preferredPorts, onPortAllocated: (name, port) => allocated.push([name, port]) }) },
       {
         processes,
@@ -99,6 +101,7 @@ describe('PreviewRun', () => {
         onOutput: (source, event) => outputs.push({ source, event }),
         onChange: () => {
           changes += 1;
+          snapshots.push(run.snapshot());
         },
         onActivity: () => {
           activity += 1;
@@ -106,6 +109,7 @@ describe('PreviewRun', () => {
         onFailure: (name, failure) => failures.push({ service: name, failure }),
       },
     );
+    return run;
   }
 
   function processOf(command: string) {
@@ -265,6 +269,20 @@ describe('PreviewRun', () => {
 
       expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], phases: ['cleanup', 'prepare', 'start'], status: 'failed', phase: 'cleanup', error, code: messageCode, ...(code !== null && { params: { code } }) });
       expect(processes.started).toHaveLength(1);
+    });
+
+    it('should go from its cleanup straight on when it needs no other service', async () => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db' })] } });
+
+      run.open('db');
+      await settle();
+      processOf('docker rm -f shop-db').exit(0);
+      await settle();
+
+      const states = snapshots.flatMap(state => (state.status === 'active' ? state.services.map(service => service.status) : []));
+      expect(states).toContain('running');
+      expect(states.slice(states.indexOf('starting'))).not.toContain('waiting');
     });
 
     it('should end a cleanup that runs too long', async () => {

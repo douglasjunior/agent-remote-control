@@ -139,24 +139,25 @@ describe('ProjectFoldersWatchService', () => {
     expect(folders.entryWatchers).toHaveLength(1);
   });
 
-  it('should try a directory that cannot be watched again, waiting twice as long each time up to a limit, and list it once watched', async () => {
+  it('should try a directory that cannot be watched again, waiting twice as long each time up to a limit, warning once per run of failures, and list it once watched', async () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const tries = rs.spyOn(folders, 'watchEntries');
     folders.unwatchable.add('/workspaces');
     await service.onModuleInit();
     expect(heard).toEqual([]);
 
-    let waited = WATCH_RETRY_FIRST_MS;
-    const delays: number[] = [];
-    while (delays.length < 8) {
-      delays.push(waited);
-      await rs.advanceTimersByTimeAsync(waited);
-      waited = Math.min(waited * 2, WATCH_RETRY_MAX_MS);
+    let delay = WATCH_RETRY_FIRST_MS;
+    for (let attempt = 2; attempt <= 9; attempt++) {
+      await rs.advanceTimersByTimeAsync(delay - 1);
+      expect(tries).toHaveBeenCalledTimes(attempt - 1);
+      await rs.advanceTimersByTimeAsync(1);
+      expect(tries).toHaveBeenCalledTimes(attempt);
+      delay = Math.min(delay * 2, WATCH_RETRY_MAX_MS);
     }
-    expect(warn.mock.calls.map(([message]) => message)).toEqual(
-      [...delays, waited].map(delay => `project_folders_watch_failed: trying again in ${delay} ms`),
-    );
-    expect(delays.at(-1)).toBe(WATCH_RETRY_MAX_MS);
+    expect(delay).toBe(WATCH_RETRY_MAX_MS);
+    const failed = `project_folders_watch_failed: trying again, waiting up to ${WATCH_RETRY_MAX_MS} ms between tries`;
+    expect(warn.mock.calls).toEqual([[failed]]);
 
     folders.unwatchable.delete('/workspaces');
     await rs.advanceTimersByTimeAsync(WATCH_RETRY_MAX_MS);
@@ -166,7 +167,24 @@ describe('ProjectFoldersWatchService', () => {
     folders.loseEntries('/workspaces');
     folders.unwatchable.add('/workspaces');
     await rs.advanceTimersByTimeAsync(0);
-    expect(warn).toHaveBeenLastCalledWith(`project_folders_watch_failed: trying again in ${WATCH_RETRY_FIRST_MS} ms`);
+    expect(warn).toHaveBeenLastCalledWith(failed);
+    await rs.advanceTimersByTimeAsync(WATCH_RETRY_FIRST_MS - 1);
+    expect(tries).toHaveBeenCalledTimes(11);
+    await rs.advanceTimersByTimeAsync(1);
+    expect(tries).toHaveBeenCalledTimes(12);
+  });
+
+
+  it('should neither make nor watch the directory for a loss heard after it was destroyed', async () => {
+    rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await service.onModuleInit();
+    service.onModuleDestroy();
+
+    folders.entryWatchers[0]!.handlers.onLost();
+    await Promise.resolve();
+
+    expect(workspace.ensuredDirectories).toEqual(['/workspaces']);
+    expect(folders.entryWatchers).toHaveLength(1);
   });
 
   it('should try no more once destroyed', async () => {

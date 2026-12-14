@@ -4,25 +4,43 @@ import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
 
 
-const TAG_EXAMPLE = `<project_set_preview project="shop" revision="3f2a9c1e0b7d4a65">
-  <setup name="install" command="pnpm install --frozen-lockfile"/>
-  <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps --name $ARC_PREVIEW_NAME-db -p 127.0.0.1:{port}:5432 db" cleanup_command="docker rm -f $ARC_PREVIEW_NAME-db"/>
-  <service name="api" directory="apps/api" command="DATABASE_PORT={port:db} pnpm dev --port {port}" depends_on="db" prepare_command="DATABASE_PORT={port:db} pnpm db:migrate"/>
-  <service name="store" directory="apps/store" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api" build_command="pnpm build" output_dir="dist"/>
-  <service name="admin" directory="apps/admin" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api"/>
-</project_set_preview>`;
+type ExampleEntry = Readonly<Record<string, string | boolean | readonly string[]>>;
 
-const TOOL_EXAMPLE = `{
-"project": "shop",
-"revision": "3f2a9c1e0b7d4a65",
-"setup": [{"name": "install", "command": "pnpm install --frozen-lockfile"}],
-"services": [
-{"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps --name $ARC_PREVIEW_NAME-db -p 127.0.0.1:{port}:5432 db"},
-{"name": "api", "directory": "apps/api", "command": "DATABASE_PORT={port:db} pnpm dev --port {port}", "depends_on": ["db"], "prepare_command": "DATABASE_PORT={port:db} pnpm db:migrate"},
-{"name": "store", "directory": "apps/store", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"], "build_command": "pnpm build", "output_dir": "dist"},
-{"name": "admin", "directory": "apps/admin", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"]}
-]
-}`;
+/** One monorepo preview, written as the tag on the tags interface and as the tool input on the tools one. */
+const EXAMPLE = {
+  project: 'shop',
+  revision: '3f2a9c1e0b7d4a65',
+  setup: [{ name: 'install', command: 'pnpm install --frozen-lockfile' }],
+  services: [
+    { name: 'db', command: 'docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps --name $ARC_PREVIEW_NAME-db -p 127.0.0.1:{port}:5432 db', cleanup_command: 'docker rm -f $ARC_PREVIEW_NAME-db' },
+    { name: 'api', directory: 'apps/api', command: 'DATABASE_PORT={port:db} pnpm dev --port {port}', depends_on: ['db'], prepare_command: 'DATABASE_PORT={port:db} pnpm db:migrate' },
+    { name: 'store', directory: 'apps/store', command: 'pnpm dev --host 127.0.0.1 --port {port} --strictPort', web: true, depends_on: ['api'], build_command: 'pnpm build', output_dir: 'dist' },
+    { name: 'admin', directory: 'apps/admin', command: 'pnpm dev --host 127.0.0.1 --port {port} --strictPort', web: true, depends_on: ['api'] },
+  ],
+} as const satisfies { project: string; revision: string; setup: readonly ExampleEntry[]; services: readonly ExampleEntry[] };
+
+function tagOf(name: string, entry: ExampleEntry): string {
+  const attributes = Object.entries(entry).map(([key, value]) => `${key}="${Array.isArray(value) ? value.join(',') : String(value)}"`);
+  return `  <${name} ${attributes.join(' ')}/>`;
+}
+
+const TAG_EXAMPLE = [
+  `<project_set_preview project="${EXAMPLE.project}" revision="${EXAMPLE.revision}">`,
+  ...EXAMPLE.setup.map(step => tagOf('setup', step)),
+  ...EXAMPLE.services.map(service => tagOf('service', service)),
+  '</project_set_preview>',
+].join('\n');
+
+const TOOL_EXAMPLE = [
+  '{',
+  `"project": "${EXAMPLE.project}",`,
+  `"revision": "${EXAMPLE.revision}",`,
+  `"setup": [${EXAMPLE.setup.map(step => JSON.stringify(step)).join(',')}],`,
+  '"services": [',
+  EXAMPLE.services.map(service => JSON.stringify(service)).join(',\n'),
+  ']',
+  '}',
+].join('\n');
 
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,

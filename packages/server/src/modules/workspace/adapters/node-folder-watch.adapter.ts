@@ -13,30 +13,18 @@ const DEFAULT_DEBOUNCE_MS = 500;
 export class NodeFolderWatchAdapter implements IFolderWatchPort {
   private readonly logger = new Logger(NodeFolderWatchAdapter.name);
 
-  watch(folder: string, files: readonly string[], onChange: FolderWatchCallback, debounceMs = DEFAULT_DEBOUNCE_MS): () => void {
+  watch(folder: string, files: readonly string[], onChange: FolderWatchCallback, debounceMs = DEFAULT_DEBOUNCE_MS): (() => void) | null {
     const targets = new Set(files);
-    const pending = new Set<string>();
-    const watching = this.observe(folder, debounceMs, (filename) => {
-      if (filename === null) {
-        files.forEach(file => pending.add(file));
-        return true;
-      }
-      if (!targets.has(filename)) {
-        return false;
-      }
-      pending.add(filename);
-      return true;
-    }, () => {
-      const changed = [...pending];
-      pending.clear();
-      onChange(changed);
+    const watching = this.observe(folder, debounceMs, filename => filename === null || targets.has(filename), (names) => {
+      onChange(names.includes(null) ? [...files] : [...new Set(names.filter(name => name !== null))]);
     });
-    return watching === null ? () => undefined : () => watching.stop();
+    return watching === null ? null : () => watching.stop();
   }
 
   watchEntries(folder: string, { onChange, onLost }: FolderEntriesHandlers, debounceMs = DEFAULT_DEBOUNCE_MS): (() => void) | null {
     let identity: number;
     try {
+      // Read as the watch starts, so a folder replaced right after it is told apart from it.
       const current = statSync(folder);
       if (!current.isDirectory()) {
         this.logger.warn(`folder_watch_failed: ${folder}: not a directory`);
@@ -64,28 +52,35 @@ export class NodeFolderWatchAdapter implements IFolderWatchPort {
   }
 
   /**
-   * Watches `folder` and calls `settle` once events stop arriving for `debounceMs`, counting only the events `accept`
-   * takes (`null` when the platform does not name the entry). A watcher error ends the watch and calls `onError`. The
-   * watch is over, for every caller alike, once `open` is `false`. `null` when the folder cannot be watched.
+   * Watches `folder` and calls `settle` with the names `accept` took (`null` when the platform does not name the entry)
+   * once events stop arriving for `debounceMs`. A watcher error ends the watch and calls `onError`. The watch is over,
+   * for every caller alike, once `open` is `false`. `null` when the folder cannot be watched.
    */
   private observe(
     folder: string,
     debounceMs: number,
     accept: (filename: string | null) => boolean,
-    settle: () => void,
+    settle: (names: readonly (string | null)[]) => void,
     onError?: () => void,
   ): { readonly open: boolean; stop(): void } | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let names: (string | null)[] = [];
     let open = true;
     let watcher: FSWatcher;
 
     try {
       watcher = watch(folder, { persistent: false }, (_eventType, filename) => {
-        if (!open || !accept(filename === null || filename === undefined ? null : String(filename))) {
+        const name = filename === null || filename === undefined ? null : String(filename);
+        if (!open || !accept(name)) {
           return;
         }
+        names.push(name);
         clearTimeout(timer);
-        timer = setTimeout(settle, debounceMs);
+        timer = setTimeout(() => {
+          const settled = names;
+          names = [];
+          settle(settled);
+        }, debounceMs);
         timer.unref();
       });
     } catch (error) {

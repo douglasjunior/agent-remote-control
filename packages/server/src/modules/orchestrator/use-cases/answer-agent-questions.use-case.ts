@@ -64,21 +64,22 @@ export class AnswerAgentQuestionsUseCase {
         continue;
       }
       repairs = 0;
-      const answers = await this.ask(request, asker, '', parsed.questions, workId);
+      const answers = await this.ask(request, asker, parsed.questions, workId);
       response = await runAgent(buildUserAnswersPrompt(answers));
     }
   }
 
   /**
-   * Queues the questions for the user and keeps them on the open work, so a restart can ask them again. An answer the
-   * timeout assumed is written on the artifact the asker holds, where every later agent and the user find it.
+   * Queues the questions for the user, with the asker's `message` shown before the first, and keeps them on the open
+   * work, so a restart can ask them again. An answer the timeout assumed is written on the artifact the asker holds,
+   * where every later agent and the user find it.
    */
   async ask(
     request: TurnRequest,
     asker: QuestionAsker,
-    message: string,
     questions: readonly UserQuestion[],
     workId: string | undefined,
+    message?: string,
   ): Promise<readonly AnsweredQuestion[]> {
     this.logger.log(`[Questions Asked] Conversation=${request.conversationId}, Role=${asker.role}, Questions=${questions.length}`);
     const { conversationId } = request;

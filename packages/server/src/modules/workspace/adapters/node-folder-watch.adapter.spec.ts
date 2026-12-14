@@ -71,7 +71,7 @@ describe('NodeFolderWatchAdapter', () => {
       await rs.advanceTimersByTimeAsync(1);
       expect(changes).toEqual([['package.json', 'pnpm-lock.yaml']]);
 
-      stop();
+      stop!();
       expect(currentWatcher.closed).toBe(true);
     });
 
@@ -83,7 +83,7 @@ describe('NodeFolderWatchAdapter', () => {
       await rs.advanceTimersByTimeAsync(100);
 
       expect(changes).toEqual([['package.json', 'pnpm-lock.yaml']]);
-      stop();
+      stop!();
     });
 
     it('should stop watching and ignore further events when the watcher emits an error', async () => {
@@ -98,15 +98,13 @@ describe('NodeFolderWatchAdapter', () => {
       await rs.advanceTimersByTimeAsync(200);
       expect(changes).toEqual([]);
 
-      stop();
+      stop!();
     });
 
-    it('should return a no-op unsubscribe when watch throws synchronously', () => {
+    it('should answer null for a folder it cannot watch', () => {
       watchError = new Error('ENOENT');
 
-      const stop = adapter.watch('/missing', ['package.json'], () => undefined);
-
-      expect(stop()).toBeUndefined();
+      expect(adapter.watch('/missing', ['package.json'], () => undefined)).toBeNull();
     });
   });
 

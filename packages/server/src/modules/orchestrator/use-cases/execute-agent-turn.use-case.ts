@@ -636,7 +636,7 @@ export class ExecuteAgentTurnUseCase {
         return { response: settled.response, decision: settled.decision, ...(requestResults ? { requestResults } : {}) };
       }
 
-      const answers = await this.agentQuestions.ask(request, this.agentQuestions.askerFor(request.agentRole, undefined), settled.decision.message, settled.decision.questions, workId);
+      const answers = await this.agentQuestions.ask(request, this.agentQuestions.askerFor(request.agentRole, undefined), settled.decision.questions, workId, settled.decision.message);
       userInitiated = true;
       return settle(await runCeo(buildUserAnswersPrompt(answers), true));
     };

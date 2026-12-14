@@ -262,7 +262,9 @@ export class PreviewRun {
       if (!await this.runToEndIn(run, generation, 'cleanup', run.definition.cleanupCommand, {})) {
         return;
       }
-      this.setState(run, { ...run.identity, status: 'waiting' });
+      if (run.dependencies.length > 0) {
+        this.setState(run, { ...run.identity, status: 'waiting' });
+      }
     }
     for (const dependency of run.dependencies) {
       const ready = await dependency.ready;
