@@ -219,6 +219,65 @@ describe('PreviewRun', () => {
       expect(processes.started.at(-1)).toBe(preparation);
     });
 
+    it('should clean up a service on every start, before awaiting what it needs, with no port and a log of its own', async () => {
+      const api = previewService({ ...API, cleanupCommand: 'docker rm -f shop-api', prepareCommand: 'pnpm migrate' });
+      const run = createRun({ preview: { setup: [], services: [DB, api] } });
+
+      run.open('api');
+      await settle();
+      expect(stateOf(run, 'db')).toMatchObject({ status: 'starting', phase: 'start' });
+      expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['cleanup', 'prepare', 'start'], status: 'starting', phase: 'cleanup' });
+      expect(processOf('docker rm -f shop-api').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'docker rm -f shop-api', port: null, servicePorts: {} });
+
+      processOf('docker rm -f shop-api').print('removed\n');
+      processOf('docker rm -f shop-api').exit(0);
+      await settle();
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'waiting' });
+      expect(processes.started.map(process => process.options.command)).not.toContain('pnpm migrate');
+
+      listenAll();
+      await rs.advanceTimersByTimeAsync(READY_POLL_INTERVAL_MS);
+      await settle();
+      processOf('pnpm migrate').exit(0);
+      await settle();
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'running' });
+      expect(run.output({ kind: 'service', service: 'api', phase: 'cleanup' })?.snapshot().lines).toEqual(['removed']);
+
+      processOf('pnpm dev --port 5201').exit(1);
+      await settle();
+      run.retry('api');
+      await settle();
+      expect(processes.started.filter(process => process.options.command === 'docker rm -f shop-api')).toHaveLength(2);
+      expect(stateOf(run, 'api')).toMatchObject({ status: 'starting', phase: 'cleanup' });
+    });
+
+    it.each([
+      [3, 'The service\'s cleanup stopped with exit code 3', 'preview.cleanupStoppedWithCode'],
+      [null, 'The service\'s cleanup stopped', 'preview.cleanupStopped'],
+    ])('should fail a service whose cleanup ends with %s, and never prepare or start it', async (code, error, messageCode) => {
+      listenAll();
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db', prepareCommand: 'db-init' })] } });
+
+      run.open('db');
+      await settle();
+      processOf('docker rm -f shop-db').exit(code);
+      await settle();
+
+      expect(stateOf(run, 'db')).toEqual({ name: 'db', web: false, dependsOn: [], phases: ['cleanup', 'prepare', 'start'], status: 'failed', phase: 'cleanup', error, code: messageCode, ...(code !== null && { params: { code } }) });
+      expect(processes.started).toHaveLength(1);
+    });
+
+    it('should end a cleanup that runs too long', async () => {
+      const run = createRun({ preview: { setup: [], services: [previewService({ name: 'db', command: 'db --port {port}', cleanupCommand: 'docker rm -f shop-db' })] } });
+      run.open('db');
+      await settle();
+      await rs.advanceTimersByTimeAsync(STEP_TIMEOUT_MS);
+      await settle();
+
+      expect(stateOf(run, 'db')).toMatchObject({ status: 'failed', phase: 'cleanup', code: 'preview.cleanupTimedOut', error: 'The service\'s cleanup did not end within 10 minutes' });
+      expect(processOf('docker rm -f shop-db').stopped).toBe(true);
+    });
+
     it('should run a backend two previews share once, and serve only the pages', async () => {
       listenAll();
       const run = createRun();
@@ -731,9 +790,9 @@ describe('PreviewRun', () => {
   });
 
   describe('bundled', () => {
-    it('should build the opened web service alone and serve what it wrote', async () => {
+    it('should build the opened web service alone, with no cleanup, and serve what it wrote', async () => {
       bundles.entries.add(`${FOLDER}/apps/store/out`);
-      const run = createRun({ mode: 'bundled', preview: { setup: [INSTALL], services: [DB, API, STORE, ADMIN] } });
+      const run = createRun({ mode: 'bundled', preview: { setup: [INSTALL], services: [DB, API, { ...STORE, cleanupCommand: 'docker rm -f shop-store' }, ADMIN] } });
 
       run.open('store');
       await settle();

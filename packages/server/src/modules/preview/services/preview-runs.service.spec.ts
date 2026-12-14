@@ -22,6 +22,7 @@ const WEB: PreviewService = {
   directory: null,
   web: true,
   dependsOn: [],
+  cleanupCommand: null,
   prepareCommand: null,
   buildCommand: 'pnpm build',
   outputDir: null,

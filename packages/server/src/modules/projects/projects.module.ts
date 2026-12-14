@@ -13,8 +13,6 @@ import { IProjectPreviewPort } from './ports/project-preview.port.js';
 import { IProjectRepositoryPort } from './ports/project-repository.port.js';
 import { IProjectSetupPort } from './ports/project-setup.port.js';
 import { IProjectTemplatesPort } from './ports/project-templates.port.js';
-import { IProjectsChangeNotifierPort } from './ports/projects-change-notifier.port.js';
-import { ProjectsChangeNotifierService } from './services/projects-change-notifier.service.js';
 import { CreateProjectFromTemplateUseCase } from './use-cases/create-project-from-template.use-case.js';
 import { EditPreviewCommandsUseCase } from './use-cases/edit-preview-commands.use-case.js';
 import { ReadProjectPreviewUseCase } from './use-cases/read-project-preview.use-case.js';
@@ -28,12 +26,11 @@ import { RecordProjectPreviewUseCase } from './use-cases/record-project-preview.
     { provide: IProjectRepositoryPort, useClass: GitProjectRepositoryAdapter },
     { provide: IProjectSetupPort, useClass: ShellProjectSetupAdapter },
     { provide: IProjectPreviewPort, useClass: SqliteProjectPreviewAdapter },
-    { provide: IProjectsChangeNotifierPort, useClass: ProjectsChangeNotifierService },
     CreateProjectFromTemplateUseCase,
     ReadProjectPreviewUseCase,
     EditPreviewCommandsUseCase,
     RecordProjectPreviewUseCase,
   ],
-  exports: [IProjectPreviewPort, IProjectsChangeNotifierPort, CreateProjectFromTemplateUseCase, ReadProjectPreviewUseCase, EditPreviewCommandsUseCase, RecordProjectPreviewUseCase],
+  exports: [IProjectPreviewPort, CreateProjectFromTemplateUseCase, ReadProjectPreviewUseCase, EditPreviewCommandsUseCase, RecordProjectPreviewUseCase],
 })
 export class ProjectsModule {}

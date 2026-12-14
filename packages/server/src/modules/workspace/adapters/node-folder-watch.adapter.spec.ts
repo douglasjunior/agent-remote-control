@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as actualFs from 'node:fs' with { rstest: 'importActual' };
+import * as actualFsPromises from 'node:fs/promises' with { rstest: 'importActual' };
+import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,6 +32,11 @@ rs.mock('node:fs', () => ({
     currentListener = listener;
     return currentWatcher;
   }),
+}));
+
+rs.mock('node:fs/promises', () => ({
+  ...actualFsPromises,
+  stat: rs.fn(actualFsPromises.stat),
 }));
 
 describe('NodeFolderWatchAdapter', () => {
@@ -100,6 +107,114 @@ describe('NodeFolderWatchAdapter', () => {
       const stop = adapter.watch('/missing', ['package.json'], () => undefined);
 
       expect(stop()).toBeUndefined();
+    });
+  });
+
+  describe('watchEntries', () => {
+    let dir: string;
+    let handlers: { onChange: ReturnType<typeof rs.fn>; onLost: ReturnType<typeof rs.fn> };
+    let stop: (() => void) | null;
+
+    function holdNextCheck() {
+      let reject!: (error: Error) => void;
+      rs.mocked(stat).mockImplementationOnce(() => new Promise((_resolve, fail) => {
+        reject = fail;
+      }));
+      return { reject: (error: Error) => reject(error) };
+    }
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'folder-entries-'));
+      handlers = { onChange: rs.fn(), onLost: rs.fn() };
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('should call onChange once events of any entry stop arriving, named or not, and nothing after it stops', async () => {
+      stop = adapter.watchEntries(dir, handlers, 100);
+
+      currentListener?.('rename', 'shop');
+      currentListener?.('rename', null);
+      await rs.advanceTimersByTimeAsync(99);
+      expect(handlers.onChange).not.toHaveBeenCalled();
+      await rs.advanceTimersByTimeAsync(1);
+      await rs.waitFor(() => expect(handlers.onChange).toHaveBeenCalledTimes(1));
+
+      stop!();
+      currentListener?.('rename', 'blog');
+      await rs.advanceTimersByTimeAsync(100);
+      expect(handlers.onChange).toHaveBeenCalledTimes(1);
+      expect(handlers.onLost).not.toHaveBeenCalled();
+      expect(currentWatcher.closed).toBe(true);
+    });
+
+    it.each([
+      ['goes away', (folder: string) => rmSync(folder, { recursive: true })],
+      [
+        'is replaced by another folder', (folder: string) => {
+          rmSync(folder, { recursive: true });
+          mkdirSync(folder);
+        },
+      ],
+      [
+        'is replaced by a file', (folder: string) => {
+          rmSync(folder, { recursive: true });
+          writeFileSync(folder, 'not a folder');
+        },
+      ],
+    ])('should end the watch and call onLost when the folder %s', async (_name, change) => {
+      adapter.watchEntries(dir, handlers, 100);
+
+      change(dir);
+      currentListener?.('rename', null);
+      await rs.advanceTimersByTimeAsync(100);
+
+      await rs.waitFor(() => expect(handlers.onLost).toHaveBeenCalledTimes(1));
+      expect(handlers.onChange).not.toHaveBeenCalled();
+      expect(currentWatcher.closed).toBe(true);
+    });
+
+    it('should end the watch and call onLost when the watcher fails', () => {
+      adapter.watchEntries(dir, handlers, 100);
+
+      currentWatcher.emit('error', new Error('EPERM'));
+
+      expect(handlers.onLost).toHaveBeenCalledTimes(1);
+      expect(currentWatcher.closed).toBe(true);
+    });
+
+    it.each([
+      ['the caller stops it', () => stop!(), 0],
+      ['the watcher fails', () => currentWatcher.emit('error', new Error('EPERM')), 1],
+    ])('should take no check that settles after %s as news', async (_name, endWatch, losses) => {
+      const answer = holdNextCheck();
+      stop = adapter.watchEntries(dir, handlers, 100);
+
+      currentListener?.('rename', 'shop');
+      await rs.advanceTimersByTimeAsync(100);
+      endWatch();
+      rmSync(dir, { recursive: true });
+      answer.reject(new Error('ENOENT'));
+      await rs.advanceTimersByTimeAsync(0);
+
+      expect(handlers.onChange).not.toHaveBeenCalled();
+      expect(handlers.onLost).toHaveBeenCalledTimes(losses);
+      expect(currentWatcher.closed).toBe(true);
+    });
+
+    it.each([
+      ['does not exist', (folder: string) => join(folder, 'missing')],
+      [
+        'is a file', (folder: string) => {
+          writeFileSync(join(folder, 'file.txt'), 'text');
+          return join(folder, 'file.txt');
+        },
+      ],
+    ])('should not watch a folder that %s', (_name, pathOf) => {
+      expect(adapter.watchEntries(pathOf(dir), handlers)).toBeNull();
+      expect(handlers.onLost).not.toHaveBeenCalled();
     });
   });
 

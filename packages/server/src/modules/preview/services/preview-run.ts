@@ -20,6 +20,15 @@ import { ServiceRun } from './service-run.js';
 
 
 export const READY_POLL_INTERVAL_MS = 500;
+
+/** The phases of a dev service that run to their end before its process starts. */
+type EndingPhase = Extract<PreviewServicePhase, 'cleanup' | 'prepare'>;
+
+const ENDING_PHASE_CODES = {
+  cleanup: { timedOut: 'preview.cleanupTimedOut', stopped: 'preview.cleanupStopped', stoppedWithCode: 'preview.cleanupStoppedWithCode' },
+  prepare: { timedOut: 'preview.prepareTimedOut', stopped: 'preview.prepareStopped', stoppedWithCode: 'preview.prepareStoppedWithCode' },
+} as const satisfies Record<EndingPhase, Record<string, MessageCode>>;
+
 export type PreviewRunDependencies = {
   readonly processes: IPreviewProcessPort;
   readonly folderWatch: IFolderWatchPort;
@@ -174,7 +183,11 @@ export class PreviewRun {
     if (this.options.mode === 'bundled') {
       return ['build'];
     }
-    return definition.prepareCommand === null ? ['start'] : ['prepare', 'start'];
+    return [
+      ...(definition.cleanupCommand === null ? [] : ['cleanup' as const]),
+      ...(definition.prepareCommand === null ? [] : ['prepare' as const]),
+      'start',
+    ];
   }
 
   /**
@@ -245,6 +258,12 @@ export class PreviewRun {
       await this.buildBundled(run, generation);
       return;
     }
+    if (run.definition.cleanupCommand !== null) {
+      if (!await this.runToEndIn(run, generation, 'cleanup', run.definition.cleanupCommand, {})) {
+        return;
+      }
+      this.setState(run, { ...run.identity, status: 'waiting' });
+    }
     for (const dependency of run.dependencies) {
       const ready = await dependency.ready;
       if (this.isStale(run, generation)) {
@@ -255,18 +274,23 @@ export class PreviewRun {
         return;
       }
     }
-    if (run.definition.prepareCommand !== null && !await this.prepare(run, generation, run.definition.prepareCommand)) {
+    if (run.definition.prepareCommand !== null && !await this.runToEndIn(run, generation, 'prepare', run.definition.prepareCommand, run.dependencyPorts())) {
       return;
     }
     await this.startProcess(run, generation);
   }
 
-  /** Runs the service's preparation to its end; `false` when it failed or the start it belongs to is over. */
-  private async prepare(run: ServiceRun, generation: number, command: string): Promise<boolean> {
-    this.setState(run, { ...run.identity, status: 'starting', phase: 'prepare' });
-    const servicePorts = run.dependencyPorts();
+  /** Runs the cleanup or the preparation of the service to its end; `false` when it failed or its start is over. */
+  private async runToEndIn(
+    run: ServiceRun,
+    generation: number,
+    phase: EndingPhase,
+    command: string,
+    servicePorts: Readonly<Record<string, number>>,
+  ): Promise<boolean> {
+    this.setState(run, { ...run.identity, status: 'starting', phase });
     const code = await runToEnd(this.deps.processes, {
-      log: run.logs.prepare,
+      log: run.logs[phase],
       folder: this.options.folder,
       directory: directoryIn(this.options.folder, run.definition.directory),
       command: withPorts(command, null, servicePorts),
@@ -283,9 +307,10 @@ export class PreviewRun {
     if (code === 0) {
       return true;
     }
-    this.fail(run, 'prepare', code === 'timeout'
-      ? messageOf('preview.prepareTimedOut', { minutes: STEP_TIMEOUT_MS / 60_000 })
-      : code === null ? messageOf('preview.prepareStopped') : messageOf('preview.prepareStoppedWithCode', { code }));
+    const codes = ENDING_PHASE_CODES[phase];
+    this.fail(run, phase, code === 'timeout'
+      ? messageOf(codes.timedOut, { minutes: STEP_TIMEOUT_MS / 60_000 })
+      : code === null ? messageOf(codes.stopped) : messageOf(codes.stoppedWithCode, { code }));
     return false;
   }
 

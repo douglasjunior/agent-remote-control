@@ -9,6 +9,7 @@ const service = (name: string, overrides: Partial<PreviewService> = {}): Preview
   directory: null,
   web: true,
   dependsOn: [],
+  cleanupCommand: null,
   prepareCommand: null,
   buildCommand: null,
   outputDir: null,
@@ -77,6 +78,16 @@ describe('projectPreviewSchema', () => {
     })).toEqual([
       'Service "admin" prepares before it listens, so its prepare command takes no {port}',
       'Service "admin" names {port:db}, which must be a dependency that listens on {port}',
+    ]);
+  });
+
+  it('should refuse a cleanup that takes a port', () => {
+    expect(errors({
+      setup: [],
+      services: [service('db', { web: false }), service('api', { web: false, dependsOn: ['db'], cleanupCommand: 'reset --db {port:db}' }), service('web', { cleanupCommand: 'kill-port {port}' })],
+    })).toEqual([
+      'Service "api" cleans up before anything it needs runs, so its cleanup command takes no port',
+      'Service "web" cleans up before anything it needs runs, so its cleanup command takes no port',
     ]);
   });
 

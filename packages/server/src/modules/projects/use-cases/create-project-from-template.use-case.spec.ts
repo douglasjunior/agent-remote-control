@@ -1,7 +1,7 @@
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PROJECT_TEMPLATES } from '../constants/project-templates.constant.js';
-import { StubProjectRepositoryPort, StubProjectPreviewPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../testing/stub-project-ports.js';
+import { StubProjectRepositoryPort, StubProjectPreviewPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../testing/stub-project-ports.js';
 
 import { CreateProjectFromTemplateUseCase } from './create-project-from-template.use-case.js';
 
@@ -12,7 +12,6 @@ describe('CreateProjectFromTemplateUseCase', () => {
   let repository: StubProjectRepositoryPort;
   let previews: StubProjectPreviewPort;
   let setup: StubProjectSetupPort;
-  let notifier: StubProjectsChangeNotifierPort;
   let git: StubGitAvailability;
   let useCase: CreateProjectFromTemplateUseCase;
 
@@ -22,9 +21,8 @@ describe('CreateProjectFromTemplateUseCase', () => {
     repository = new StubProjectRepositoryPort();
     previews = new StubProjectPreviewPort();
     setup = new StubProjectSetupPort();
-    notifier = new StubProjectsChangeNotifierPort();
     git = new StubGitAvailability();
-    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, previews, setup, notifier, git);
+    useCase = new CreateProjectFromTemplateUseCase(workspace, templates, repository, previews, setup, git);
   });
 
   it('should copy the template, start the repository, record its preview and run its setup steps', async () => {
@@ -35,15 +33,13 @@ describe('CreateProjectFromTemplateUseCase', () => {
     expect(repository.initialized).toEqual(['/workspaces/my-shop']);
     expect(await previews.get('my-shop')).toEqual(PROJECT_TEMPLATES['web-app'].preview);
     expect(setup.runs).toEqual([{ directory: '/workspaces/my-shop', command: 'pnpm install --frozen-lockfile' }]);
-    expect(notifier.notifications).toBe(1);
   });
 
-  it('should skip running setup when runSetup is false and still notify', async () => {
+  it('should skip running setup when runSetup is false', async () => {
     const result = await useCase.execute({ template: 'web-app', name: 'My Shop', runSetup: false });
 
     expect(result).toEqual({ ok: true, project: 'my-shop' });
     expect(setup.runs).toHaveLength(0);
-    expect(notifier.notifications).toBe(1);
   });
 
   it('should refuse a name without letters or numbers', async () => {
@@ -69,7 +65,6 @@ describe('CreateProjectFromTemplateUseCase', () => {
     await expect(useCase.execute({ template: 'web-app', name: 'shop' })).resolves.toMatchObject({ ok: false, error: 'The project could not be created: git init failed' });
     expect(templates.discarded).toEqual(['/workspaces/shop']);
     expect(setup.runs).toHaveLength(0);
-    expect(notifier.notifications).toBe(0);
   });
 
   it('should refuse without a git that runs, in words the web app translates, before copying anything', async () => {

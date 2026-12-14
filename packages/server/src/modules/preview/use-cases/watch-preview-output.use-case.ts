@@ -52,5 +52,7 @@ function hasSource(preview: ProjectPreview, mode: PreviewMode, source: PreviewOu
   if (mode === 'bundled') {
     return source.phase === 'build' && service.web;
   }
-  return source.phase === 'start' || (source.phase === 'prepare' && service.prepareCommand !== null);
+  return source.phase === 'start'
+    || (source.phase === 'cleanup' && service.cleanupCommand !== null)
+    || (source.phase === 'prepare' && service.prepareCommand !== null);
 }

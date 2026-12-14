@@ -73,26 +73,41 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
     }
 
     options.onActivity();
+    this.forward(request, response, options.targetPort, session.setCookie);
+  }
+
+  /** The upstream request lives as long as the answer to the client: a client that leaves aborts it. */
+  private forward(request: IncomingMessage, response: ServerResponse, targetPort: number, setCookie: string): void {
+    const exchange = new AbortController();
+    response.once('close', () => exchange.abort());
     const upstream = httpRequest(
       {
         host: PREVIEW_HOST,
-        port: options.targetPort,
+        port: targetPort,
         path: request.url ?? '/',
         method: request.method,
-        headers: forwardHeaders(request.headers, options.targetPort),
+        headers: forwardHeaders(request.headers, targetPort),
+        signal: exchange.signal,
       },
       (upstreamResponse) => {
         const headers: Record<string, string | string[] | undefined> = { ...upstreamResponse.headers };
         if (typeof headers.location === 'string') {
-          headers.location = rewriteLocation(headers.location, options.targetPort);
+          headers.location = rewriteLocation(headers.location, targetPort);
         }
-        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], session.setCookie];
+        headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], setCookie];
         response.writeHead(upstreamResponse.statusCode ?? 502, headers);
         pipeline(upstreamResponse, response, ignoreError);
       },
     );
 
     upstream.on('error', () => {
+      if (exchange.signal.aborted) {
+        return;
+      }
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
       if (isDocumentRequest(request.method ?? 'GET', headerText(request.headers['sec-fetch-dest']), headerText(request.headers.accept))) {
         response.writeHead(RESTARTING_PAGE_STATUS, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(RESTARTING_PAGE_HTML);
@@ -115,13 +130,10 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
     trackSocket(socket, sockets);
     trackSocket(upstream, sockets);
 
-    upstream.once('connect', () => {
-      upstream.write(buildUpgradeHead(request, options.targetPort));
-      upstream.write(head);
-      pipeline(socket, upstream, ignoreError);
-      pipeline(upstream, socket, ignoreError);
-    });
-    upstream.once('error', () => socket.destroy());
+    upstream.write(buildUpgradeHead(request, options.targetPort));
+    upstream.write(head);
+    pipeline(socket, upstream, ignoreError);
+    pipeline(upstream, socket, ignoreError);
   }
 }
 

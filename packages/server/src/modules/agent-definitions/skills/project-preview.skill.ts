@@ -1,4 +1,4 @@
-import { START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
+import { SHOW_PREVIEW_TIMEOUT_MS, SHOW_PREVIEW_TOOL_TIMEOUT_MS, START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
 import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS } from '../../projects/utils/project-preview.util.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
@@ -6,7 +6,7 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 const TAG_EXAMPLE = `<project_set_preview project="shop" revision="3f2a9c1e0b7d4a65">
   <setup name="install" command="pnpm install --frozen-lockfile"/>
-  <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"/>
+  <service name="db" command="docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps --name $ARC_PREVIEW_NAME-db -p 127.0.0.1:{port}:5432 db" cleanup_command="docker rm -f $ARC_PREVIEW_NAME-db"/>
   <service name="api" directory="apps/api" command="DATABASE_PORT={port:db} pnpm dev --port {port}" depends_on="db" prepare_command="DATABASE_PORT={port:db} pnpm db:migrate"/>
   <service name="store" directory="apps/store" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api" build_command="pnpm build" output_dir="dist"/>
   <service name="admin" directory="apps/admin" command="pnpm dev --host 127.0.0.1 --port {port} --strictPort" web="true" depends_on="api"/>
@@ -17,7 +17,7 @@ const TOOL_EXAMPLE = `{
 "revision": "3f2a9c1e0b7d4a65",
 "setup": [{"name": "install", "command": "pnpm install --frozen-lockfile"}],
 "services": [
-{"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps -p 127.0.0.1:{port}:5432 db"},
+{"name": "db", "command": "docker compose -p $ARC_PREVIEW_NAME run --rm --no-deps --name $ARC_PREVIEW_NAME-db -p 127.0.0.1:{port}:5432 db"},
 {"name": "api", "directory": "apps/api", "command": "DATABASE_PORT={port:db} pnpm dev --port {port}", "depends_on": ["db"], "prepare_command": "DATABASE_PORT={port:db} pnpm db:migrate"},
 {"name": "store", "directory": "apps/store", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"], "build_command": "pnpm build", "output_dir": "dist"},
 {"name": "admin", "directory": "apps/admin", "command": "pnpm dev --host 127.0.0.1 --port {port} --strictPort", "web": true, "depends_on": ["api"]}
@@ -26,7 +26,7 @@ const TOOL_EXAMPLE = `{
 
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,
-  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
+  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, cleanups of what a crashed run left, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
   roles: ['TECH_LEAD'],
   buildContent: ({ agentInterface }) => `# Project Preview
 
@@ -52,6 +52,7 @@ When one is not met, record nothing that works around it. Report which one in yo
 - An install uses the lockfile as it is, in the mode of its manager that never rewrites it (\`npm ci\`, \`pnpm install --frozen-lockfile\`, \`yarn install --frozen-lockfile\`, \`bun install --frozen-lockfile\`, \`uv sync --locked\`, \`poetry install\`, \`BUNDLE_FROZEN=true bundle install\`). A lockfile that does not match the manifests fails the step: updating it is a change of the project, or of the task whose folder it is.
 - A missing \`.env\` that the project ignores is a setup step that copies the project's template, only when the file is missing: \`[ -f .env ] || cp .env.example .env\` (\`if not exist .env copy .env.example .env\` in \`cmd.exe\`).
 - \`ARC_PREVIEW_NAME\` is set in every command: a name of the folder the preview runs in, the same on every run and different for each task folder, made of lower case letters, digits and dashes. Name with it whatever a tool keeps by name, so a task folder's preview keeps its own: a compose project (\`docker compose -p $ARC_PREVIEW_NAME\`, \`%ARC_PREVIEW_NAME%\` in \`cmd.exe\`), a container, a database (with underscores for the dashes where its name must be an identifier).
+- Credentials of homologation or stage environments (reCAPTCHA, Firebase, Stripe test keys and the like) belong in a preview: they go in the file the project ignores and its template names (\`.env\`), which the commands already read, never in a recorded command, the chat or a versioned file. A credential the user already put there is used as it is. Ask the user for the ones missing, in one round of questions without options, each saying which integration it enables and from which environment it comes; the user types it or attaches its file (a Firebase service account JSON, say). Write what they answer into that ignored file and nowhere else, and never repeat it in your answer, the board or a log. A credential left unanswered blocks nothing else: the preview runs with that integration off, or with the test value the project itself ships, and your answer names it with its variable and file. Fetching one from elsewhere (a stage server, a secrets manager) needs the user's consent, asked as a question with no recommended option.
 
 ## Find What the Repository Runs
 - Read the README, AGENTS.md, the root manifest and lockfile, the workspace file (\`pnpm-workspace.yaml\`, the \`workspaces\` of \`package.json\`, \`turbo.json\`, \`nx.json\`), the manifest of each app or package, and the compose files.
@@ -77,6 +78,7 @@ At most ${MAX_PREVIEW_SERVICES}. Each runs in the foreground while the preview l
 - \`directory\`: the folder inside the project it runs in; the project folder when left out.
 - \`web\`: it shows a page, so it is a preview the user opens; its command takes \`{port}\`.
 - \`depends_on\`: the services that must be ready before it starts. Opening a preview starts it with what it depends on; a service two previews depend on runs once.
+- \`cleanup_command\`: runs to its end in a dev preview before every start, before the services it depends on are awaited, with at most ${STEP_TIMEOUT_MS / 60_000} minutes and no port: it clears what a run that ended without its own cleanup left, such as the container of a crashed run that still holds a port or a data folder. A service whose process outlives a killed command (a container started with \`docker compose run\`, a daemon) has one. \`docker compose run\` names its container at random, so give it a name of the run (\`--name $ARC_PREVIEW_NAME-db\`) and remove that name (\`docker rm -f $ARC_PREVIEW_NAME-db\`), which succeeds when there is nothing to remove; \`docker compose rm\` and \`down\` leave such a container running. A cleanup clears only its own service's leftovers: it runs again when that service alone is retried, while the services it depends on keep running, so a cleanup that stops them (\`docker compose down\`) breaks the services that need them.
 - \`prepare_command\`: runs to its end in a dev preview, on every start, once the services it depends on are ready and before \`command\`, with at most ${STEP_TIMEOUT_MS / 60_000} minutes; it takes \`{port:<name>}\` but no \`{port}\`. A database container answers on its port before it accepts connections, so a preparation against a fresh one waits until it does (the tool's own retry, a \`pg_isready\` loop). A command that runs it before the service in one line (\`migrate && dev\`) gives the migrations the ${START_TIMEOUT_MS / 1_000} seconds the service has to listen.
 - \`build_command\` and \`output_dir\`: a web service's production build and where it writes its files, relative to its \`directory\`, for the bundled preview.
 
@@ -87,5 +89,10 @@ ${agentInterface === 'tools'
   ? `Call \`project_set_preview\` with the whole preview:\n\n\`\`\`json\n${TOOL_EXAMPLE}\n\`\`\``
   : `Write the whole preview in one request; \`depends_on\` is a comma-separated list:\n\n\`\`\`xml\n${TAG_EXAMPLE}\n\`\`\``}
 
-A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again with \`preview_show\`, which starts what failed again. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.`,
+A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again with \`preview_show\`, which starts what failed again. A preview still starting after ${(agentInterface === 'tools' ? SHOW_PREVIEW_TOOL_TIMEOUT_MS : SHOW_PREVIEW_TIMEOUT_MS) / 1_000} seconds answers with what it is doing (the setup step that runs, or the service and its phase); show it again to keep waiting, rather than reading its processes, ports or logs from the shell. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.
+
+Setup steps and services run only through the preview. To learn why one fails, read the output \`preview_show\` answers with; never run a step or a service yourself, which leaves processes, containers and files the preview does not know of.
+
+## What the User Sees
+A \`preview_show\` that answers the preview is running and shown is what the user sees beside the chat. Never ask the user to open, check or reload the preview or ARC, or to describe their screen, and never hand them a \`127.0.0.1\` address, which works only on the machine ARC runs on. A fault of ARC you suspect, such as a preview shown that the user says they cannot see, goes in your answer with what you observed.`,
 };

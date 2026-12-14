@@ -7,7 +7,7 @@ import { createPreviewKit, PREVIEW_CONVERSATION } from '../testing/create-previe
 const PREVIEW: ProjectPreview = {
   setup: [{ name: 'install', command: 'pnpm install', directory: null }],
   services: [
-    previewService({ name: 'api', command: 'api --port {port}', prepareCommand: 'pnpm migrate' }),
+    previewService({ name: 'api', command: 'api --port {port}', cleanupCommand: 'docker rm -f shop-api', prepareCommand: 'pnpm migrate' }),
     previewService({ name: 'store', command: 'store --port {port}', web: true, dependsOn: ['api'], buildCommand: 'pnpm build' }),
   ],
 };
@@ -24,6 +24,7 @@ describe('WatchPreviewOutputUseCase', () => {
     const heard: PreviewOutputChange[] = [];
     const sources = [
       { mode: 'dev', source: { kind: 'setup', step: 'install' } },
+      { mode: 'dev', source: { kind: 'service', service: 'api', phase: 'cleanup' } },
       { mode: 'dev', source: { kind: 'service', service: 'api', phase: 'prepare' } },
       { mode: 'dev', source: { kind: 'service', service: 'store', phase: 'start' } },
       { mode: 'bundled', source: { kind: 'service', service: 'store', phase: 'build' } },
@@ -42,6 +43,7 @@ describe('WatchPreviewOutputUseCase', () => {
   it('should refuse a source the project does not have in the mode, a project without a preview and an unknown one', async () => {
     const refused = [
       { mode: 'dev', source: { kind: 'setup', step: 'generate' } },
+      { mode: 'dev', source: { kind: 'service', service: 'store', phase: 'cleanup' } },
       { mode: 'dev', source: { kind: 'service', service: 'store', phase: 'prepare' } },
       { mode: 'dev', source: { kind: 'service', service: 'store', phase: 'build' } },
       { mode: 'dev', source: { kind: 'service', service: 'queue', phase: 'start' } },

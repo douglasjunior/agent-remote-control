@@ -1,8 +1,16 @@
 export type FolderWatchCallback = (changedFiles: readonly string[]) => void;
 
-/** Watches specific files of a folder for changes and hashes their contents. */
+export type FolderEntriesHandlers = { readonly onChange: () => void; readonly onLost: () => void };
+
+/** Watches a folder for changes and hashes the contents of its files. */
 export interface IFolderWatchPort {
   watch(folder: string, files: readonly string[], onChange: FolderWatchCallback, debounceMs?: number): () => void;
+  /**
+   * Hears an entry of `folder` itself appear, go away or be renamed, not what happens inside its subfolders. When
+   * `folder` goes away, is replaced by another folder or can no longer be watched, the watch ends and `onLost` is called
+   * once. Answers how to stop the watch, or `null` when `folder` is not a directory that can be watched.
+   */
+  watchEntries(folder: string, handlers: FolderEntriesHandlers, debounceMs?: number): (() => void) | null;
   fingerprint(folder: string, files: readonly string[]): Promise<string>;
 }
 

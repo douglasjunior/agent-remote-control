@@ -225,6 +225,7 @@ export class AgentToolCatalogService {
             directory,
             web: { type: 'boolean', description: 'It shows a page, so it is a preview the user opens; its command listens on {port}.' },
             depends_on: stringList('Services that must be ready before it starts.'),
+            cleanup_command: string('Runs to its end before every start, before the services it depends on are awaited: clears only this service\'s leftovers of a run that ended without its own cleanup, such as the container of a crashed run: a container run with "--name $ARC_PREVIEW_NAME-db" is removed by "docker rm -f $ARC_PREVIEW_NAME-db", which succeeds when there is nothing to remove. Takes no port.'),
             prepare_command: string('Runs to its end once the services it depends on are ready and before command, on every start: migrations or seeds (e.g. "pnpm db:migrate"). Takes {port:<name>} but not {port}.'),
             build_command: string('A web service\'s production build, for the bundled preview (e.g. "pnpm build").'),
             output_dir: string('Where that build writes its files, relative to directory (e.g. "dist").'),

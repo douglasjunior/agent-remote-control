@@ -381,6 +381,7 @@ describe('PreviewPanel', () => {
 
   it.each([
     ['setup step', setupFailed(), 'The setup step "install" failed.', 'setup:install', 'Log of install'],
+    ['cleanup', services(failed({ phases: ['cleanup', 'start'], phase: 'cleanup' })), 'Cleaning up "web" failed.', 'service:web:cleanup', 'Log of web'],
     ['preparation', services(failed({ phases: ['prepare', 'start'], phase: 'prepare' })), 'Preparing "web" failed.', 'service:web:prepare', 'Log of web'],
     ['build', services(failed({ phases: ['build'], phase: 'build' })), 'Building "web" failed.', 'service:web:build', 'Log of web'],
   ] as const)('should name the %s that failed and open its log', async (_name, run, text, source, log) => {

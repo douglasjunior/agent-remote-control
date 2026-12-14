@@ -14,7 +14,7 @@ import { type PreviewView, serviceStateOf } from './preview-view.js';
 import type { TargetChoice } from './use-target-choices.js';
 
 
-const PHASE_TEXTS = { prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
+const PHASE_TEXTS = { cleanup: 'cleaningUp', prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
 
 
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
@@ -215,6 +215,8 @@ function failureText(t: TFunction<'preview'>, entry: TimelineEntry): string {
   switch (entry.phase) {
     case undefined:
       return t('failure.setupFailed', { name: entry.name });
+    case 'cleanup':
+      return t('failure.cleanupFailed', { name: entry.name });
     case 'prepare':
       return t('failure.prepareFailed', { name: entry.name });
     case 'start':

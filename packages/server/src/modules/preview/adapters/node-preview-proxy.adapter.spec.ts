@@ -1,5 +1,5 @@
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
-import { createServer as createNetServer, Server as NetServer, type AddressInfo } from 'node:net';
+import { createServer as createNetServer, Server as NetServer, type AddressInfo, type Socket as NetSocket } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
@@ -33,6 +33,11 @@ describe('NodePreviewProxyAdapter', () => {
       req.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8');
         requests.push({ method: req.method ?? 'GET', url: req.url ?? '/', headers: req.headers, body });
+        if (req.url === '/reset') {
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.write('partial', () => req.socket.resetAndDestroy());
+          return;
+        }
         if (req.url === '/abort') {
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.write('partial', () => req.socket.destroy());
@@ -270,6 +275,58 @@ describe('NodePreviewProxyAdapter', () => {
     expect(aborted).toBe(true);
   });
 
+  it('should cut the answer and keep serving when the upstream resets after it started answering', async () => {
+    const upstream = await startUpstream();
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: upstream.port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
+
+    const cut = await new Promise<{ status: number; complete: boolean }>((resolve) => {
+      const req = httpRequest({ host: '127.0.0.1', port: proxy.port, path: '/reset', headers: { Cookie: cookiePair, 'Sec-Fetch-Dest': 'document' } }, (res) => {
+        res.resume();
+        res.on('error', () => undefined);
+        res.on('close', () => resolve({ status: res.statusCode ?? 0, complete: res.complete }));
+      });
+      req.on('error', () => resolve({ status: 0, complete: false }));
+      req.end();
+    });
+
+    expect(cut).toEqual({ status: 200, complete: false });
+    await expect(httpGet(proxy.port, '/after', { Cookie: cookiePair })).resolves.toMatchObject({ status: 200, body: 'ok:/after:' });
+  });
+
+  it('should drop the upstream request of a client that left before the answer and keep serving', async () => {
+    const pending: { answer?: () => void; aborted: boolean } = { aborted: false };
+    const slow = createServer((req, res) => {
+      if (req.url !== '/slow') {
+        res.end('ok');
+        return;
+      }
+      res.on('close', () => {
+        pending.aborted = !res.writableFinished;
+      });
+      pending.answer = () => res.end('late');
+    });
+    await new Promise<void>(resolve => slow.listen(0, '127.0.0.1', resolve));
+    cleanups.push(() => new Promise<void>(resolve => slow.close(() => resolve())));
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: (slow.address() as AddressInfo).port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
+
+    const left = httpRequest({ host: '127.0.0.1', port: proxy.port, path: '/slow', headers: { Cookie: cookiePair } });
+    left.on('error', () => undefined);
+    left.end();
+    await rs.waitFor(() => expect(pending.answer).toBeDefined());
+    left.destroy();
+
+    await rs.waitFor(() => expect(pending.aborted).toBe(true));
+    pending.answer!();
+    const next = await httpGet(proxy.port, '/after', { Cookie: cookiePair });
+    expect(next).toMatchObject({ status: 200, body: 'ok' });
+  });
+
   it('should drop an upgrade whose upstream is unreachable', async () => {
     const dead = createNetServer();
     await new Promise<void>(resolve => dead.listen(0, '127.0.0.1', resolve));
@@ -286,6 +343,38 @@ describe('NodePreviewProxyAdapter', () => {
     });
 
     expect(failed).toBe(true);
+  });
+
+  it('should close the upstream socket of a client that leaves an upgrade and keep serving', async () => {
+    const upstreamSockets: { socket: NetSocket; closed: boolean }[] = [];
+    const raw = createNetServer((socket) => {
+      const entry = { socket, closed: false };
+      upstreamSockets.push(entry);
+      socket.on('close', () => {
+        entry.closed = true;
+      });
+      socket.resume();
+    });
+    await new Promise<void>(resolve => raw.listen(0, '127.0.0.1', resolve));
+    cleanups.push(() => new Promise<void>((resolve) => {
+      upstreamSockets.forEach(({ socket }) => socket.destroy());
+      raw.close(() => resolve());
+    }));
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: (raw.address() as AddressInfo).port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+    const exchange = await httpGet(proxy.port, `/?__arc_ticket=${encodeURIComponent(proxy.issueTicket(LOOPBACK))}`);
+    const cookiePair = exchange.headers['set-cookie']![0]!.split(';')[0]!;
+
+    const left = new WebSocket(`ws://127.0.0.1:${proxy.port}/hmr`, { headers: { Cookie: cookiePair } });
+    left.on('error', () => undefined);
+    await rs.waitFor(() => expect(upstreamSockets).toHaveLength(1));
+    left.terminate();
+
+    await rs.waitFor(() => expect(upstreamSockets[0]!.closed).toBe(true));
+    const again = new WebSocket(`ws://127.0.0.1:${proxy.port}/hmr`, { headers: { Cookie: cookiePair } });
+    again.on('error', () => undefined);
+    cleanups.push(async () => again.terminate());
+    await rs.waitFor(() => expect(upstreamSockets).toHaveLength(2));
   });
 
   it('should proxy authenticated WebSocket upgrades and reject unauthenticated upgrades', async () => {

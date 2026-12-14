@@ -25,7 +25,7 @@ show them in a browser beside the chat. The folder is a project folder, or the t
 
 What runs is the `ProjectPreview` the project recorded (`IProjectPreviewPort`, see the `projects` skill): `setup` steps
 (`{ name, command, directory }`) run in order, each to its end, and `services` (`{ name, command, directory, web,
-dependsOn, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
+dependsOn, cleanupCommand, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
 a preview a person can open (`previewChoices`: the web services, in `bundled` only those with a `buildCommand`); opening
 one starts it with the services it depends on (`startOrder`), and a service two opened previews need runs once. The
 server never guesses a package manager: the Tech Lead (`project_set_preview`) and templates record a preview, and a
@@ -56,9 +56,13 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, timeoutMs?, signal? })` resolves the target,
   starts the dev preview of `service` (the first web service when left out; one the project does not offer is refused
   with the list) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
-  `SHOW_PREVIEW_TIMEOUT_MS`, 90 s, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify({
-  conversationId, project, task?, service })` when running or still starting after the timeout, so open web pages of
-  that conversation open the panel on that preview. A failure answers `Setup step "<step>": <error>` or `Service
+  `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out, or until `signal` aborts; an agent on the tools interface
+  passes `SHOW_PREVIEW_TOOL_TIMEOUT_MS`, 30 s, well under the 60 s an agent CLI waits for a tool; both live in
+  `constants/preview-limits.constant.ts`), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
+  service })` when running or still starting after the timeout, so open web pages of that conversation open the panel
+  on that preview. Still starting answers `starting: { progress }`: the setup step that is not done, else the first
+  dependency of the service that does not run yet, else the service itself, with its phase; the agent shows it again to
+  keep waiting. A failure answers `Setup step "<step>": <error>` or `Service
   "<name>": <error>` with that output; a project without a preview answers that its setup steps and services are recorded
   with `project_set_preview` before it can be shown.
 - Previews of different folders run at once, each on its own port.
@@ -102,8 +106,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   mode, task?)` answers `PreviewState { folder, project, task?, mode, run }`, where `run` is a `PreviewRunState`:
   `stopped` with `reason`, or `active` with `setup`, one `PreviewSetupStepState` per step (`waiting`, `running`, `done`
   or `failed` with `error` and the coded fields), and `services`, one `PreviewServiceState` per opened service, each with
-  its `name`, `web`, `dependsOn` and `phases`, the phases it goes through in order (`prepare` and `start` in dev, `start`
-  alone without a `prepareCommand`, `build` in bundled): `waiting` for the setup or its dependencies, `starting` in a
+  its `name`, `web`, `dependsOn` and `phases`, the phases it goes through in order (`cleanup` with a `cleanupCommand`,
+  `prepare` with a `prepareCommand`, then `start`, in dev; `build` in bundled): `waiting` for the setup or its dependencies, `starting` in a
   `phase`, `running` with `revision` and, for a dev web service, its `proxyPort`, or `failed` in a `phase` with `error`
   and the coded fields. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
   output: it is read through `PreviewOutputService` (below).
@@ -117,8 +121,13 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `STEP_TIMEOUT_MS` (10 minutes) fails at that step, the later ones stay `waiting`, and its services keep waiting until
   a retry, which runs the setup again and every service after it.
 - Services: a `ServiceRun` (`service-run.ts`) holds each one's state, logs, process, port and proxy, and the `ServiceRun`s of
-  its dependencies (none in `bundled`), which `PreviewRun` registers in `startOrder`; each starts once its dependencies are ready; a dependency that fails fails it with `preview.dependencyFailed`
-  naming the dependency. In dev, a service with a `prepareCommand` is then `starting` in `phase` `prepare` while it runs
+  its dependencies (none in `bundled`), which `PreviewRun` registers in `startOrder`. In dev, a service with a
+  `cleanupCommand` is first `starting` in `phase` `cleanup` while it runs through `runToEnd` in the service's directory,
+  with no port, on every start and before its dependencies are awaited, so what a run that ended without its own
+  cleanup left (the container of a server that crashed) is cleared before anything starts; a code, a signal or
+  `STEP_TIMEOUT_MS` fails the service in that phase (`preview.cleanupStoppedWithCode`, `preview.cleanupStopped`,
+  `preview.cleanupTimedOut`); a cleanup that ended leaves it `waiting` for its dependencies. Each starts once its dependencies are ready; a dependency that fails fails it with
+  `preview.dependencyFailed` naming the dependency. A service with a `prepareCommand` is then `starting` in `phase` `prepare` while it runs
   through `runToEnd` in the service's directory, with `{port:<name>}` and `ARC_PORT_<NAME>` of its dependencies, on
   every start; a code, a signal or `STEP_TIMEOUT_MS` fails the service in that phase (`preview.prepareStoppedWithCode`,
   `preview.prepareStopped`, `preview.prepareTimedOut`) and its process never starts. Its output opens the service's
@@ -152,8 +161,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   failure with the output of the step or phase that failed. A service keeps a log for each phase
   (`Record<PreviewServicePhase, OutputLog>`); `PreviewRun.output` answers only the phases it goes through in its mode.
   `WatchPreviewOutputUseCase` resolves the target and refuses (`preview.unknownOutput`) a source the recorded preview
-  does not have in that mode: a setup step it lacks, `prepare` of a service without a `prepareCommand`, `build` in dev or
-  of a service that shows no page, and `prepare` or `start` in bundled. Reading counts as nobody looking.
+  does not have in that mode: a setup step it lacks, `cleanup` or `prepare` of a service without that command, `build`
+  in dev or of a service that shows no page, and `cleanup`, `prepare` or `start` in bundled. Reading counts as nobody looking.
 - Dependency watching: a dev run with setup steps fingerprints the manifests and lockfiles (`DEPENDENCY_MANIFEST_FILES`)
   of the folder and of each step's directory (`IFolderWatchPort`) before and after its setup, runs the setup again when
   they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a setup that rewrites them every run goes on
@@ -280,7 +289,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   the commands with `project.preview.get` (`usePreviewCommands`, over the `editorReducer` of
   `preview-commands-editor.ts`, which holds the commands read, the draft, whether it was edited and newer commands
   read over edits, `latest`) and shows each setup step's command and, per service (a
-  `fieldset` named after it), its command, preparation and, for a page, build, in monospace text areas; which steps and
+  `fieldset` named after it), its command, cleanup, preparation and, for a page, build, in monospace text areas; which steps and
   services there are stays as recorded. "Save" (enabled once something changed) sends `project.preview.save` with the
   revision read; `saved` closes it with a toast, `invalid` shows each issue under its field (`aria-invalid`,
   `aria-describedby`; `draftFields` lists the fields once, for the form and for the issues of no field) and the ones of
@@ -363,8 +372,11 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
   address stays relative. The tunnel upstream serves only a session of the data channel and has no ticket or cookie.
   The WebSocket transport does not use it: `IPreviewProxyPort` (`NodePreviewProxyAdapter`, started by
   `PreviewRun` when a dev web service answers) listens on a port of its own and pipes bytes to the dev server,
-  upgrades included. The adapter only forwards HTTP and WebSocket traffic and answers the restarting page; who may use
-  the proxy is `PreviewProxyAccess` (`services/preview-proxy-access.ts`, one per proxy, tested without sockets): it
+  upgrades included. Each relayed request lives as long as the answer to its client (an `AbortController` aborted
+  when that answer closes), an upstream failure after the answer started cuts it instead of answering again, and an
+  upgrade pipes the two sockets at once, so a client that leaves ends what it opened upstream and the proxy never
+  writes to an answer that is gone. The adapter only forwards HTTP and WebSocket traffic and answers the restarting
+  page; who may use the proxy is `PreviewProxyAccess` (`services/preview-proxy-access.ts`, one per proxy, tested without sockets): it
   issues tickets and redeems them into sessions (`redeem`), authenticates a request by its cookie and `Host`
   (`authenticate`) and formats the cookie, over two `CappedExpiringStore`s (`services/capped-expiring-store.ts`: a lifetime
   per value and a capacity that drops the expired, then the oldest).

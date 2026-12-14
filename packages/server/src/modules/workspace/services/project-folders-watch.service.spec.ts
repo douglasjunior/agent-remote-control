@@ -1,0 +1,216 @@
+import { Logger } from '@nestjs/common';
+
+import { StubFolderWatchPort } from '../testing/stub-folder-watch.port.js';
+import { StubWorkspacePort } from '../testing/stub-workspace.port.js';
+
+import { ProjectFoldersWatchService, WATCH_RETRY_FIRST_MS, WATCH_RETRY_MAX_MS } from './project-folders-watch.service.js';
+
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe('ProjectFoldersWatchService', () => {
+  let workspace: StubWorkspacePort;
+  let folders: StubFolderWatchPort;
+  let service: ProjectFoldersWatchService;
+  let heard: (readonly string[])[];
+
+  beforeEach(() => {
+    workspace = new StubWorkspacePort(['shop']);
+    folders = new StubFolderWatchPort();
+    service = new ProjectFoldersWatchService(workspace, folders);
+    heard = [];
+    service.onChange((projects) => {
+      heard.push(projects);
+    });
+  });
+
+  afterEach(() => {
+    service.onModuleDestroy();
+    rs.useRealTimers();
+    rs.restoreAllMocks();
+  });
+
+  it('should make sure the workspace directory exists, watch its entries and tell the first listing', async () => {
+    await service.onModuleInit();
+
+    expect(workspace.ensuredDirectories).toEqual(['/workspaces']);
+    expect(folders.entryWatchers).toMatchObject([{ folder: '/workspaces', closed: false }]);
+    expect(heard).toEqual([['shop']]);
+  });
+
+  it('should tell listeners the project folders when a folder appears or goes away, whoever made it', async () => {
+    await service.onModuleInit();
+
+    workspace.folders = ['klist', 'shop'];
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['klist', 'shop']]));
+
+    workspace.folders = ['klist'];
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['klist', 'shop'], ['klist']]));
+  });
+
+  it('should stay quiet when an entry changed but the project folders did not', async () => {
+    await service.onModuleInit();
+    const listed = rs.spyOn(workspace, 'listProjectFolders');
+
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(listed).toHaveBeenCalledTimes(1));
+    workspace.folders = ['shop', 'blog'];
+    folders.triggerEntries('/workspaces');
+
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['shop', 'blog']]));
+  });
+
+  it('should not miss a folder made while the first listing runs', async () => {
+    const first = deferred<readonly string[]>();
+    rs.spyOn(workspace, 'listProjectFolders').mockReturnValueOnce(first.promise);
+    const started = service.onModuleInit();
+    await rs.waitFor(() => expect(folders.entryWatchers).toHaveLength(1));
+
+    workspace.folders = ['klist', 'shop'];
+    folders.triggerEntries('/workspaces');
+    first.resolve(['shop']);
+    await started;
+
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['klist', 'shop']]));
+  });
+
+  it('should never let a slow listing overwrite a newer one', async () => {
+    await service.onModuleInit();
+    const slow = deferred<readonly string[]>();
+    rs.spyOn(workspace, 'listProjectFolders').mockReturnValueOnce(slow.promise).mockResolvedValueOnce(['blog', 'shop']);
+
+    folders.triggerEntries('/workspaces');
+    folders.triggerEntries('/workspaces');
+    slow.resolve(['old']);
+
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['old'], ['blog', 'shop']]));
+  });
+
+  it('should start even when the directory cannot be made or listed, and tell the folders once a change lists them', async () => {
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    rs.spyOn(workspace, 'ensureDirectory').mockRejectedValueOnce(new Error('EROFS'));
+    rs.spyOn(workspace, 'listProjectFolders').mockRejectedValueOnce('denied');
+
+    await service.onModuleInit();
+    expect(error).toHaveBeenCalledWith('project_folders_directory_failed: EROFS');
+    expect(error).toHaveBeenCalledWith('project_folders_list_failed: denied');
+
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop']]));
+  });
+
+  it('should make the workspace directory again and watch it anew when it goes away or is replaced', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await service.onModuleInit();
+
+    workspace.folders = [];
+    folders.loseEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], []]));
+    expect(warn).toHaveBeenCalledWith('project_folders_watch_lost: watching the workspace directory again');
+    expect(workspace.ensuredDirectories).toEqual(['/workspaces', '/workspaces']);
+    expect(folders.entryWatchers.map(watcher => watcher.closed)).toEqual([true, false]);
+
+    workspace.folders = ['klist'];
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], [], ['klist']]));
+  });
+
+  it('should not watch again once destroyed while the directory was being made again', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await service.onModuleInit();
+    const made = deferred<void>();
+    rs.spyOn(workspace, 'ensureDirectory').mockReturnValueOnce(made.promise);
+
+    folders.loseEntries('/workspaces');
+    service.onModuleDestroy();
+    made.resolve();
+    await rs.advanceTimersByTimeAsync(0);
+
+    expect(workspace.ensureDirectory).toHaveBeenCalledTimes(1);
+    expect(folders.entryWatchers).toHaveLength(1);
+  });
+
+  it('should try a directory that cannot be watched again, waiting twice as long each time up to a limit, and list it once watched', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    folders.unwatchable.add('/workspaces');
+    await service.onModuleInit();
+    expect(heard).toEqual([]);
+
+    let waited = WATCH_RETRY_FIRST_MS;
+    const delays: number[] = [];
+    while (delays.length < 8) {
+      delays.push(waited);
+      await rs.advanceTimersByTimeAsync(waited);
+      waited = Math.min(waited * 2, WATCH_RETRY_MAX_MS);
+    }
+    expect(warn.mock.calls.map(([message]) => message)).toEqual(
+      [...delays, waited].map(delay => `project_folders_watch_failed: trying again in ${delay} ms`),
+    );
+    expect(delays.at(-1)).toBe(WATCH_RETRY_MAX_MS);
+
+    folders.unwatchable.delete('/workspaces');
+    await rs.advanceTimersByTimeAsync(WATCH_RETRY_MAX_MS);
+    expect(folders.entryWatchers).toHaveLength(1);
+    expect(heard).toEqual([['shop']]);
+
+    folders.loseEntries('/workspaces');
+    folders.unwatchable.add('/workspaces');
+    await rs.advanceTimersByTimeAsync(0);
+    expect(warn).toHaveBeenLastCalledWith(`project_folders_watch_failed: trying again in ${WATCH_RETRY_FIRST_MS} ms`);
+  });
+
+  it('should try no more once destroyed', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    folders.unwatchable.add('/workspaces');
+    await service.onModuleInit();
+    folders.unwatchable.delete('/workspaces');
+
+    service.onModuleDestroy();
+    await rs.advanceTimersByTimeAsync(WATCH_RETRY_FIRST_MS);
+
+    expect(workspace.ensuredDirectories).toEqual(['/workspaces']);
+    expect(folders.entryWatchers).toHaveLength(0);
+  });
+
+  it('should log a listener that fails and keep telling the others', async () => {
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    service.onChange(() => {
+      throw new Error('socket gone');
+    });
+    await service.onModuleInit();
+
+    workspace.folders = ['shop', 'blog'];
+    folders.triggerEntries('/workspaces');
+
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['shop', 'blog']]));
+    expect(error).toHaveBeenCalledWith('project_folders_listener_failed: socket gone');
+  });
+
+  it('should stop telling a listener that unsubscribed, and stop watching on destroy', async () => {
+    const late: (readonly string[])[] = [];
+    const unsubscribe = service.onChange((projects) => {
+      late.push(projects);
+    });
+    await service.onModuleInit();
+    unsubscribe();
+
+    workspace.folders = ['shop', 'blog'];
+    folders.triggerEntries('/workspaces');
+    await rs.waitFor(() => expect(heard).toEqual([['shop'], ['shop', 'blog']]));
+    expect(late).toEqual([['shop']]);
+
+    service.onModuleDestroy();
+    expect(folders.entryWatchers[0]!.closed).toBe(true);
+  });
+});

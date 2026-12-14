@@ -5,6 +5,7 @@ import { FROZEN_STATUS } from '../../artifacts/constants/artifact-catalog.consta
 import type { Artifact, ArtifactActor, ArtifactChanges, ArtifactOutcome, ArtifactSection } from '../../artifacts/models/artifact.model.js';
 import { IArtifactsPort } from '../../artifacts/ports/artifacts.port.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
+import { SHOW_PREVIEW_TOOL_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
 import type { RecordedProjectPreview } from '../../projects/models/project-preview-write.model.js';
@@ -298,18 +299,24 @@ export class RunAgentRequestsUseCase {
     }
   }
 
-  private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId }: AgentRequester): Promise<Result> {
+  private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId, agentInterface = 'tags' }: AgentRequester): Promise<Result> {
     const targetName = request.task ?? request.project ?? '';
     if (!this.agentRegistry.getProjectAccess(role).showPreview) {
       return { request: 'preview_show', name: targetName, failed: true, body: 'You cannot show previews.' };
     }
-    const outcome = await this.showPreview.execute({ conversationId, project: request.project, taskId: request.task, service: request.service });
+    const outcome = await this.showPreview.execute({
+      conversationId,
+      project: request.project,
+      taskId: request.task,
+      service: request.service,
+      ...(agentInterface === 'tools' && { timeoutMs: SHOW_PREVIEW_TOOL_TIMEOUT_MS }),
+    });
     if (outcome.ok) {
       return {
         request: 'preview_show',
         name: targetName,
         body: outcome.starting
-          ? `The preview "${outcome.service}" of ${outcome.targetLabel} is still starting; it is shown to the user and will appear when ready.`
+          ? `The preview "${outcome.service}" of ${outcome.targetLabel} is still starting (${outcome.starting.progress}); it is shown to the user and appears when ready. ${agentInterface === 'tools' ? 'Call preview_show again' : 'Write the <preview_show> tag again'} to keep waiting for it.`
           : `The preview "${outcome.service}" of ${outcome.targetLabel} is running and shown to the user.`,
       };
     }

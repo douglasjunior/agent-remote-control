@@ -13,6 +13,7 @@ import { LocalWorkspaceAdapter } from './adapters/local-workspace.adapter.js';
 import { NodeFolderWatchAdapter } from './adapters/node-folder-watch.adapter.js';
 import { NodeWorkspaceCommandAdapter } from './adapters/node-workspace-command.adapter.js';
 import { IFolderWatchPort } from './ports/folder-watch.port.js';
+import { IProjectFoldersChangeNotifierPort } from './ports/project-folders-change-notifier.port.js';
 import { IProjectGitPort } from './ports/project-git.port.js';
 import { ITaskFoldersChangeNotifierPort } from './ports/task-folders-change-notifier.port.js';
 import { ITaskFoldersPort } from './ports/task-folders.port.js';
@@ -20,6 +21,7 @@ import { IWorkspaceCommandPort } from './ports/workspace-command.port.js';
 import { IWorkspaceFileSearchPort } from './ports/workspace-file-search.port.js';
 import { IWorkspaceUploadPort } from './ports/workspace-upload.port.js';
 import { IWorkspacePort } from './ports/workspace.port.js';
+import { ProjectFoldersWatchService } from './services/project-folders-watch.service.js';
 import { ProjectTaskFolderConfigService } from './services/project-task-folder-config.service.js';
 import { TaskFoldersChangeNotifierService } from './services/task-folders-change-notifier.service.js';
 
@@ -56,8 +58,9 @@ import { TaskFoldersChangeNotifierService } from './services/task-folders-change
       useClass: NodeFolderWatchAdapter,
     },
     { provide: ITaskFoldersChangeNotifierPort, useClass: TaskFoldersChangeNotifierService },
+    { provide: IProjectFoldersChangeNotifierPort, useClass: ProjectFoldersWatchService },
     ProjectTaskFolderConfigService,
   ],
-  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort, ITaskFoldersPort, IProjectGitPort, ITaskFoldersChangeNotifierPort, IFolderWatchPort],
+  exports: [IWorkspacePort, IWorkspaceFileSearchPort, IWorkspaceUploadPort, ITaskFoldersPort, IProjectGitPort, ITaskFoldersChangeNotifierPort, IFolderWatchPort, IProjectFoldersChangeNotifierPort],
 })
 export class WorkspaceModule {}

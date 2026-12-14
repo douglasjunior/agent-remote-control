@@ -12,7 +12,7 @@ export const previewStopReasonSchema = z.enum(['not-started', 'idle', 'shutdown'
 export type PreviewStopReason = z.infer<typeof previewStopReasonSchema>;
 
 /** What a service of a preview is doing: running its preparation, starting its process, or building its page for the bundled preview. */
-export const previewServicePhaseSchema = z.enum(['prepare', 'start', 'build']);
+export const previewServicePhaseSchema = z.enum(['cleanup', 'prepare', 'start', 'build']);
 export type PreviewServicePhase = z.infer<typeof previewServicePhaseSchema>;
 
 /** The name of a setup step or a service of a project's preview. */

@@ -10,7 +10,7 @@ import { createArtifactsService } from '../../artifacts/testing/artifacts-servic
 import type { InMemoryArtifactStoreFake } from '../../artifacts/testing/in-memory-artifact-store.fake.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectsChangeNotifierPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
@@ -214,7 +214,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const formatter = new ArtifactPromptFormatterService();
     agentSkills = new StubAgentSkillsPort();
     const projectPreviews = new StubProjectPreviewPort();
-    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubProjectsChangeNotifierPort(), new StubGitAvailability());
+    const projects = new CreateProjectFromTemplateUseCase(workspacePort, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
     const previewKit = createPreviewKit();
     const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
@@ -4138,7 +4138,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       });
     };
 
-    it('should hand the user answers to the asking delegate and deliver only its final result to the CEO', async () => {
+    it('should show the user only the questions of a delegate, hand the answers back to it and deliver only its final result to the CEO', async () => {
       stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Discover it.</delegate>', 'Here is the document.'];
       delegateStubPort.mockResponses = [
         'I understood X.\n<question rationale="Defines the flow.">Who approves?<option>Manager</option><option>Finance</option></question>\n<question>What is the "limit"?</question>',
@@ -4163,7 +4163,6 @@ describe('ExecuteAgentTurnUseCase', () => {
           question: { text: 'Who approves?', rationale: 'Defines the flow.', options: ['Manager', 'Finance'] },
           number: 1,
           total: 2,
-          message: 'I understood X.',
           waitingAskers: 0,
         },
         {
@@ -4322,12 +4321,22 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(delegateStubPort.promptCalls).toHaveLength(1);
     });
 
-    it('should hand the user answers to the CEO with its system prompt and finish with its next answer', async () => {
+    it('should show the CEO\'s text with its first question, hand the answers to the CEO with its system prompt and finish with its next answer', async () => {
       agentRegistry.isSystemPromptEveryTurn.mockReturnValue(true);
       stubAgentPort.mockResponses = ['Before I start:\n<question>Which project?<option>Backend</option></question>', 'Starting on the backend.'];
+      const prompts: QuestionPrompt[] = [];
+      const answer = answerWith('1');
 
-      const result = await useCase.execute(turnRequest({ onQuestion: answerWith('1') }));
+      const result = await useCase.execute(turnRequest({
+        onQuestion: (event) => {
+          if (event.kind === 'asked') {
+            prompts.push(...event.prompts);
+          }
+          answer();
+        },
+      }));
 
+      expect(prompts).toMatchObject([{ number: 1, message: 'Before I start:', question: { text: 'Which project?' } }]);
       expect(result).toMatchObject({ status: 'completed', response: 'Starting on the backend.' });
       expect(stubAgentPort.promptCalls[1]).toBe(toCeo(
         'Mock system prompt.\n\n<user_answers>\n<answer question="Which project?" option="1">Backend</answer>\n</user_answers>',

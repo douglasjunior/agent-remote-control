@@ -30,6 +30,7 @@
     },
     "phase": {
       "setup": "preparación inicial",
+      "cleanup": "limpieza",
       "prepare": "preparación",
       "start": "inicio",
       "build": "compilación"
@@ -46,6 +47,7 @@
   },
   "failure": {
     "setupFailed": "El paso de preparación \"{{name}}\" falló.",
+    "cleanupFailed": "La limpieza de \"{{name}}\" falló.",
     "prepareFailed": "La preparación de \"{{name}}\" falló.",
     "serviceFailed": "\"{{name}}\" falló.",
     "buildFailed": "No se pudo compilar \"{{name}}\".",
@@ -61,6 +63,7 @@
     "startingPreview": "Iniciando la vista previa…",
     "runningStep": "Ejecutando \"{{step}}\"…",
     "waitingFor": "Esperando los servicios que \"{{name}}\" necesita…",
+    "cleaningUp": "Limpiando \"{{name}}\"…",
     "preparing": "Preparando \"{{name}}\"…",
     "building": "Compilando \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
@@ -106,6 +109,7 @@
     "setup": "Pasos de preparación",
     "services": "Servicios",
     "command": "Comando",
+    "cleanup": "Limpieza (opcional, se ejecuta antes de cada inicio para borrar lo que dejó una ejecución anterior)",
     "prepare": "Preparación (opcional, se ejecuta antes del comando)",
     "build": "Compilación (opcional, para la vista previa compilada)",
     "issues": "Corrige esto antes de guardar:",

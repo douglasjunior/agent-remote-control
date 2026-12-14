@@ -33,9 +33,10 @@ export class AnswerAgentQuestionsUseCase {
   ) {}
 
   /**
-   * Answers the questions in an agent response until it gives one without them: valid questions of a role that asks
-   * the user go to the user and the answers back to the agent; invalid ones, or any from a role that does not ask,
-   * get one repair prompt.
+   * Answers the questions in the response of a delegated agent until it gives one without them: valid questions of a
+   * role that asks the user go to the user and the answers back to the agent; invalid ones, or any from a role that does
+   * not ask, get one repair prompt. Only the questions reach the user: a delegated agent's text outside the tags is
+   * meant for its coordinator, who alone speaks to the user in prose.
    */
   async execute(
     firstResponse: string,
@@ -63,7 +64,7 @@ export class AnswerAgentQuestionsUseCase {
         continue;
       }
       repairs = 0;
-      const answers = await this.ask(request, asker, parsed.message, parsed.questions, workId);
+      const answers = await this.ask(request, asker, '', parsed.questions, workId);
       response = await runAgent(buildUserAnswersPrompt(answers));
     }
   }
