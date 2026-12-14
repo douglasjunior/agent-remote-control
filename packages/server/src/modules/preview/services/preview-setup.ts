@@ -3,7 +3,7 @@ import type { PreviewMode, PreviewSetupStepState } from '@agent-remote-control/p
 import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
 
 import type { PreviewSetupStep } from '../../projects/models/project-preview.model.js';
-import type { IFolderWatchPort } from '../../workspace/ports/folder-watch.port.js';
+import type { IFileFingerprintPort } from '../../workspace/ports/file-fingerprint.port.js';
 import { STEP_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import { directoryIn } from '../utils/preview-run.util.js';
@@ -39,7 +39,7 @@ type PreviewSetupOptions = {
 
 export type PreviewSetupDependencies = {
   readonly processes: IPreviewProcessPort;
-  readonly folderWatch: IFolderWatchPort;
+  readonly fingerprints: IFileFingerprintPort;
   /**
    * Runs `setup` with `progress` unless the setup of the folder already runs for another preview, whose progress and
    * outcome it then shares.
@@ -105,6 +105,7 @@ export class PreviewSetup {
   /** Runs the setup again from its first step. */
   restart(): void {
     this.started = false;
+    this.fingerprintDone = undefined;
     this.follow(new SetupProgress(this.options.steps));
     this.start();
   }
@@ -225,7 +226,7 @@ export class PreviewSetup {
   }
 
   private async fingerprint(): Promise<string> {
-    const parts = await Promise.all(this.manifestFolders().map(folder => this.deps.folderWatch.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)));
+    const parts = await Promise.all(this.manifestFolders().map(folder => this.deps.fingerprints.fingerprint(folder, DEPENDENCY_MANIFEST_FILES)));
     return parts.join(':');
   }
 }

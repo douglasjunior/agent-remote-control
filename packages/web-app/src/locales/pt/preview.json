@@ -67,6 +67,8 @@
     "preparing": "Preparando \"{{name}}\"…",
     "building": "Fazendo o build de \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
+    "dependenciesChanged": "As dependências do app mudaram desde o último setup.",
+    "updateDependencies": "Atualizar dependências",
     "runningWithout": "O app está rodando, mas um serviço de que ele precisa parou."
   },
   "frame": {

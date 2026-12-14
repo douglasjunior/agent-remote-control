@@ -67,6 +67,8 @@
     "preparing": "Preparando \"{{name}}\"…",
     "building": "Compilando \"{{name}}\"…",
     "starting": "Iniciando \"{{name}}\"…",
+    "dependenciesChanged": "Las dependencias de la app cambiaron desde la última preparación.",
+    "updateDependencies": "Actualizar dependencias",
     "runningWithout": "La app está en ejecución, pero un servicio que necesita se detuvo."
   },
   "frame": {

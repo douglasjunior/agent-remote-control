@@ -438,6 +438,18 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
 
+  it('should offer to update the dependencies of a running preview once they changed, keeping it shown', async () => {
+    const { user, app, panel } = await openPanel();
+
+    act(() => app.connection.emitEvent(state({ run: { status: 'active', setup: [], services: [running()], dependenciesChanged: true } })));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
+
+    expect(within(panel).getByTitle('Preview of shop · web')).toBeInTheDocument();
+    expect(within(panel).getByRole('status')).toHaveTextContent('The app\'s dependencies changed since its setup ran.');
+    await user.click(within(panel).getByRole('button', { name: 'Update dependencies' }));
+    expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
+  });
+
   it('should show a running preview alone when only a service it does not need failed', async () => {
     const { app, panel } = await openPanel();
 

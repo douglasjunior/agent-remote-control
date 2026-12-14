@@ -87,7 +87,7 @@ Record each part of the start of a project as its own entry, never one script th
 - Needs a service running and ends (migrations, seeds, codegen from a running schema): the \`prepare_command\` of the service that needs it, which then depends on that service.
 
 ## Setup Steps
-At most ${MAX_SETUP_STEPS}, run in order, each to its end, before any service starts: installing dependencies, generating code from the files of the repository. When a manifest or lockfile of its folder changed since the steps ran (a pull, a merge), showing the preview again runs them again first; install what you add yourself, as you work. One install at the root of a workspace serves every package; give a step a \`directory\` only when that folder installs on its own.
+At most ${MAX_SETUP_STEPS}, run in order, each to its end, before any service starts: installing dependencies, generating code from the files of the repository. When a manifest or lockfile of its folder changed since the steps ran (a pull, a merge), showing the preview again runs them again while its services keep running; install what you add yourself, as you work. One install at the root of a workspace serves every package; give a step a \`directory\` only when that folder installs on its own.
 
 ## Services
 At most ${MAX_PREVIEW_SERVICES}. Each runs in the foreground while the preview lives; a command that starts something in the background and exits is a failure.

@@ -23,7 +23,7 @@ import { previewRevision } from '../../projects/utils/project-preview-write.util
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
-import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
@@ -58,7 +58,7 @@ function setup(initialProjects: string[] = ['shop']) {
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
   const previewOutputs = new PreviewOutputService();
-  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort(), previewOutputs);
+  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), previewOutputs);
   const taskFolders = new StubTaskFoldersPort();
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
@@ -76,7 +76,7 @@ function setupSkills() {
   const workspace = new StubWorkspacePort([]);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
-  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFolderWatchPort(), new PreviewOutputService());
+  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), new PreviewOutputService());
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService(), new PreviewOutputService());
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());

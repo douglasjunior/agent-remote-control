@@ -109,7 +109,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   its `name`, `web`, `dependsOn` and `phases`, the phases it goes through in order (`cleanup` with a `cleanupCommand`,
   `prepare` with a `prepareCommand`, then `start`, in dev; `build` in bundled): `waiting` for the setup or its dependencies, `starting` in a
   `phase`, `running` with `revision` and, for a dev web service, its `proxyPort`, or `failed` in a `phase` with `error`
-  and the coded fields. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
+  and the coded fields. An active state also carries `dependenciesChanged: true` once the manifests or lockfiles differ
+  from what its finished setup read. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
   output: it is read through `PreviewOutputService` (below).
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
   per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too). Each run of the steps
@@ -164,13 +165,17 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   does not have in that mode: a setup step it lacks, `cleanup` or `prepare` of a service without that command, `build`
   in dev or of a service that shows no page, and `cleanup`, `prepare` or `start` in bundled. Reading counts as nobody looking.
 - Dependencies that change: a dev run with setup steps fingerprints the manifests and lockfiles
-  (`DEPENDENCY_MANIFEST_FILES`) of the folder and of each step's directory (`IFolderWatchPort.fingerprint`) before and
-  after its setup, runs the setup again when they changed meanwhile (at most `SETUP_RERUNS_FOR_CHANGES` times, so a
-  setup that rewrites them every run goes on with what it wrote last), and keeps what it read once done. Nothing watches
-  them while the run lives: an agent that adds a dependency installs it, and the bundler takes it in. A retry (a
-  `preview_show` or "Try again"; `PreviewRunsService.start` awaits it) whose fingerprint differs from the one of a setup
-  that is done, as after a pull or a merge no install followed, runs the setup again and every service after it, as a
-  failed setup does; the periodic `preview.open` of the panel never does. A bundled run keeps no fingerprint.
+  (`DEPENDENCY_MANIFEST_FILES`) of the folder and of each step's directory (`IFileFingerprintPort`, the workspace
+  module's) before and after its setup, runs the setup again when they changed meanwhile (at most
+  `SETUP_RERUNS_FOR_CHANGES` times, so a setup that rewrites them every run goes on with what it wrote last), and keeps
+  what it read once done. Nothing watches them while the run lives: an agent that adds a dependency installs it, and the
+  bundler takes it in. Every `open` (the panel asks every minute) compares them with what the finished setup read and
+  says so in the state (`dependenciesChanged: true`), installing nothing. A retry (a `preview_show`, "Try again" or the
+  panel's "Update dependencies"; `PreviewRunsService.start` awaits it) that finds them changed, as after a pull or a
+  merge that no install followed, runs the setup again while the services that run keep running (an install with
+  nothing to do is quick), then starts again the ones that failed; a failed setup runs again with every service after
+  it. Running the setup again forgets what it read, so a second retry while it runs does not start it once more. A run
+  stopped during a retry answers its stop reason. A bundled run keeps no fingerprint.
 - `servicePort(folder, service)` (a running web service only: a page is all a browser may reach),
   `bundleDirectory(folder, service)` and `issueProxyTicket(folder, service, host)` tell where a running service is
   served from. `onChange(listener)` hears every change of a run that has not stopped; a
@@ -284,7 +289,9 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   the message). The first failure the shown service suffers (`failedEntries`: the causes first, a
   `preview.dependencyFailed` after them, and the shown service's own first within each) opens by itself; the rest open on demand. When the shown service runs while one it needs failed (a
   database that stopped after the front started), the frame stays and the timeline of those failures shows above it,
-  under "The app is running, but a service it needs stopped.", with the same "Try again". A service the shown one does
+  under "The app is running, but a service it needs stopped.", with the same "Try again". A running shown service whose state says
+  `dependenciesChanged`, with nothing it needs failed, shows above the frame "The app's dependencies changed since its
+  setup ran." and "Update dependencies", which sends `preview.retry`. A service the shown one does
   not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - The commands of the recorded preview: both panels' headers show a "Preview commands" button

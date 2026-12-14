@@ -1,6 +1,6 @@
 export type FolderEntriesHandlers = { readonly onChange: () => void; readonly onLost: () => void };
 
-/** Watches the entries of a folder and hashes the contents of files. */
+/** Watches the entries of a folder. */
 export interface IFolderWatchPort {
   /**
    * Hears an entry of `folder` itself appear, go away or be renamed, not what happens inside its subfolders; a folder
@@ -9,7 +9,6 @@ export interface IFolderWatchPort {
    * that can be watched.
    */
   watchEntries(folder: string, handlers: FolderEntriesHandlers, debounceMs?: number): (() => void) | null;
-  fingerprint(folder: string, files: readonly string[]): Promise<string>;
 }
 
 export const IFolderWatchPort = Symbol('IFolderWatchPort');

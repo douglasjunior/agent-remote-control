@@ -1,8 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { statSync, watch, type FSWatcher } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 
 import type { FolderEntriesHandlers, IFolderWatchPort } from '../ports/folder-watch.port.js';
 
@@ -111,19 +109,6 @@ export class NodeFolderWatchAdapter implements IFolderWatchPort {
     } catch {
       return false;
     }
-  }
-
-  async fingerprint(folder: string, files: readonly string[]): Promise<string> {
-    const hash = createHash('sha256');
-    for (const file of [...files].sort()) {
-      try {
-        const content = await readFile(join(folder, file));
-        hash.update(file).update('\0').update(content).update('\0');
-      } catch {
-        // Missing or unreadable files are omitted from the fingerprint.
-      }
-    }
-    return hash.digest('hex');
   }
 }
 

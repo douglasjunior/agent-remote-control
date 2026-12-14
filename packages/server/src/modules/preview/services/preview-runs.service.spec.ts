@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import type { PreviewOutputChange } from '../models/preview-output.model.js';
 import type { PreviewState } from '../models/preview-state.model.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../testing/stub-preview-ports.js';
@@ -41,7 +41,7 @@ describe('PreviewRunsService', () => {
   let proxies: StubPreviewProxyPort;
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
-  let folderWatch: StubFolderWatchPort;
+  let fingerprints: StubFileFingerprintPort;
   let outputs: PreviewOutputService;
   let runs: PreviewRunsService;
   let changes: PreviewState[];
@@ -54,9 +54,9 @@ describe('PreviewRunsService', () => {
     proxies = new StubPreviewProxyPort();
     bundles = new StubPreviewBundlePort();
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: IDLE_MS });
-    folderWatch = new StubFolderWatchPort();
+    fingerprints = new StubFileFingerprintPort();
     outputs = new PreviewOutputService();
-    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, folderWatch, outputs);
+    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, fingerprints, outputs);
     changes = [];
     runs.onChange(state => changes.push(state));
   });
@@ -76,6 +76,20 @@ describe('PreviewRunsService', () => {
     processes.started.filter(process => process.options.command === 'pnpm install').at(-1)?.exit(0);
     await settle();
   }
+
+  it('should answer why a preview stopped while a retry read its manifests', async () => {
+    await running();
+    let read!: (fingerprint: string) => void;
+    rs.spyOn(fingerprints, 'fingerprint').mockReturnValue(new Promise((resolve) => {
+      read = resolve;
+    }));
+
+    const retrying = runs.start(request({ action: 'retry' }));
+    await runs.stop(FOLDER, 'dev', 'changed');
+    read('fp-changed');
+
+    expect((await retrying).run).toEqual({ status: 'stopped', reason: 'changed' });
+  });
 
   it('should start a preview of the folder and answer its state right after', async () => {
     const state = await runs.start(request());

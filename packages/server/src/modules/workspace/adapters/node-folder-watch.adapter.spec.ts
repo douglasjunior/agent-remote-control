@@ -184,22 +184,4 @@ describe('NodeFolderWatchAdapter', () => {
       expect(handlers.onLost).not.toHaveBeenCalled();
     });
   });
-
-  describe('fingerprint', () => {
-    it('should hash the contents of existing files and change when any watched file changes', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'folder-watch-'));
-      try {
-        writeFileSync(join(dir, 'package.json'), '{"name":"shop"}');
-        const first = await adapter.fingerprint(dir, ['package.json', 'pnpm-lock.yaml']);
-        const same = await adapter.fingerprint(dir, ['pnpm-lock.yaml', 'package.json']);
-        expect(same).toBe(first);
-
-        writeFileSync(join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0');
-        const second = await adapter.fingerprint(dir, ['package.json', 'pnpm-lock.yaml']);
-        expect(second).not.toBe(first);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-  });
 });

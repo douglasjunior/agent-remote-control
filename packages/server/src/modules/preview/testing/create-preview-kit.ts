@@ -2,7 +2,7 @@ import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { StubProjectPreviewPort } from '../../projects/testing/stub-project-ports.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
-import { StubFolderWatchPort } from '../../workspace/testing/stub-folder-watch.port.js';
+import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
 import { PreviewOutputService } from '../services/preview-output.service.js';
@@ -40,7 +40,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const projectPreviews = new StubProjectPreviewPort();
   const workspace = new StubWorkspacePort(folders);
   const taskFolders = new StubTaskFoldersPort();
-  const folderWatch = new StubFolderWatchPort();
+  const fingerprints = new StubFileFingerprintPort();
   const focusNotifier = new StubPreviewFocusNotifierPort();
   const reloadNotifier = new StubPreviewReloadNotifierPort();
   const { service: artifacts } = createArtifactsService({
@@ -53,7 +53,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
   const outputs = new PreviewOutputService();
-  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, folderWatch, outputs);
+  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, fingerprints, outputs);
   const targets = new PreviewTargetService(workspace, projectPreviews, artifacts, taskFolders);
   const start = new StartPreviewUseCase(targets, runs);
   return {
@@ -65,7 +65,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     projectPreviews,
     workspace,
     taskFolders,
-    folderWatch,
+    fingerprints,
     focusNotifier,
     reloadNotifier,
     outputs,

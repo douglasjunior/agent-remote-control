@@ -64,7 +64,7 @@ export class AnswerAgentQuestionsUseCase {
         continue;
       }
       repairs = 0;
-      const answers = await this.ask(request, asker, parsed.questions, workId);
+      const answers = await this.ask(request, asker, parsed.questions, { workId });
       response = await runAgent(buildUserAnswersPrompt(answers));
     }
   }
@@ -78,8 +78,7 @@ export class AnswerAgentQuestionsUseCase {
     request: TurnRequest,
     asker: QuestionAsker,
     questions: readonly UserQuestion[],
-    workId: string | undefined,
-    message?: string,
+    { workId, message }: { readonly workId?: string; readonly message?: string },
   ): Promise<readonly AnsweredQuestion[]> {
     this.logger.log(`[Questions Asked] Conversation=${request.conversationId}, Role=${asker.role}, Questions=${questions.length}`);
     const { conversationId } = request;

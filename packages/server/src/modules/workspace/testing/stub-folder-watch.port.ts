@@ -11,8 +11,6 @@ export class StubFolderWatchPort implements IFolderWatchPort {
   readonly entryWatchers: RecordedEntriesWatch[] = [];
   /** Folders whose entries cannot be watched, as a missing folder or a file cannot. */
   readonly unwatchable = new Set<string>();
-  readonly fingerprints = new Map<string, string>();
-  defaultFingerprint = 'fp-initial';
 
   watchEntries(folder: string, handlers: FolderEntriesHandlers): (() => void) | null {
     if (this.unwatchable.has(folder)) {
@@ -23,10 +21,6 @@ export class StubFolderWatchPort implements IFolderWatchPort {
     return () => {
       entry.closed = true;
     };
-  }
-
-  async fingerprint(folder: string): Promise<string> {
-    return this.fingerprints.get(folder) ?? this.defaultFingerprint;
   }
 
   triggerEntries(folder: string): void {
