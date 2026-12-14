@@ -44,6 +44,21 @@ describe('ShowPreviewUseCase', () => {
     expect(kit.focusNotifier.events).toEqual([{ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'store' }]);
   });
 
+  it('should wait for a setup run again under a service that runs, and say so when the wait ends first', async () => {
+    await kit.projectPreviews.save('shop', { ...PREVIEW, setup: [{ name: 'install', command: 'pnpm install', directory: null }] });
+    listen();
+    const first = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
+    kit.processes.started[0].exit(0);
+    await expect(first).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store' });
+
+    kit.fingerprints.defaultFingerprint = 'fp-changed';
+    const second = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
+    await rs.advanceTimersByTimeAsync(1_000);
+
+    await expect(second).resolves.toMatchObject({ ok: true, starting: { progress: 'setup step "install" is running' } });
+  });
+
   it('should show the preview it is asked for in the folder of a task', async () => {
     listen();
 

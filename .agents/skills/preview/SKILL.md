@@ -56,7 +56,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, timeoutMs?, signal? })` resolves the target,
   starts the dev preview of `service` (the first web service when left out; one the project does not offer is refused
   with the list) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
-  `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out, or until `signal` aborts; an agent on the tools interface
+  `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out; a setup step that is not done counts as starting even under
+  a service that runs, so a setup run again is waited for, or until `signal` aborts; an agent on the tools interface
   passes `SHOW_PREVIEW_TOOL_TIMEOUT_MS`, 30 s, well under the 60 s an agent CLI waits for a tool; both live in
   `constants/preview-limits.constant.ts`), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
   service })` when running or still starting after the timeout, so open web pages of that conversation open the panel
@@ -173,9 +174,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   says so in the state (`dependenciesChanged: true`), installing nothing. A retry (a `preview_show`, "Try again" or the
   panel's "Update dependencies"; `PreviewRunsService.start` awaits it) that finds them changed, as after a pull or a
   merge that no install followed, runs the setup again while the services that run keep running (an install with
-  nothing to do is quick), then starts again the ones that failed; a failed setup runs again with every service after
-  it. Running the setup again forgets what it read, so a second retry while it runs does not start it once more. A run
-  stopped during a retry answers its stop reason. A bundled run keeps no fingerprint.
+  nothing to do is quick), and once it ends well starts again every service that failed, before it or while it ran; a
+  failed setup runs again with every service after it. `PreviewSetup.restartIfDependenciesChanged` compares and restarts
+  at once, and running the setup again forgets what it read, so of two retries that overlap only the first runs it, and
+  an `open` check that a retry overtook tells nothing; a retry that finds nothing changed clears the flag. A run stopped
+  during a retry answers its stop reason. A bundled run keeps no fingerprint.
 - `servicePort(folder, service)` (a running web service only: a page is all a browser may reach),
   `bundleDirectory(folder, service)` and `issueProxyTicket(folder, service, host)` tell where a running service is
   served from. `onChange(listener)` hears every change of a run that has not stopped; a
@@ -289,9 +292,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   the message). The first failure the shown service suffers (`failedEntries`: the causes first, a
   `preview.dependencyFailed` after them, and the shown service's own first within each) opens by itself; the rest open on demand. When the shown service runs while one it needs failed (a
   database that stopped after the front started), the frame stays and the timeline of those failures shows above it,
-  under "The app is running, but a service it needs stopped.", with the same "Try again". A running shown service whose state says
-  `dependenciesChanged`, with nothing it needs failed, shows above the frame "The app's dependencies changed since its
-  setup ran." and "Update dependencies", which sends `preview.retry`. A service the shown one does
+  under "The app is running, but a service it needs stopped.", with the same "Try again". A setup step that failed under a running
+  service is named instead (`The setup step "<name>" failed.`). With nothing it needs failed, a running shown service
+  shows above the frame `Running "<step>"…` while a setup step runs again, else, when its state says
+  `dependenciesChanged`, "The app's dependencies changed since its setup ran." and "Update dependencies", which sends
+  `preview.retry`. A service the shown one does
   not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - The commands of the recorded preview: both panels' headers show a "Preview commands" button

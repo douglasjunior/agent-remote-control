@@ -130,8 +130,9 @@ export function RefusalAlert({ reason, onRetry }: { readonly reason: string; rea
 /**
  * What the panel shows for a preview that is not running: checking, not set up, starting, or failed. The running
  * `service` is the `children`, which each panel draws its own way, under the services it needs that failed while it
- * runs, or under a note that its dependencies changed. The server keeps a set-up preview open, so there is no start
- * button: the only action on a preview is to try again after a failure or a refusal, or once its dependencies changed. While it starts or after it failed, a line says where it is above the timeline
+ * runs, the setup step that runs again or a note that its dependencies changed. The server keeps a set-up preview
+ * open, so there is no start button: the only action on a preview is to try again after a failure or a refusal, or
+ * once its dependencies changed. While it starts or after it failed, a line says where it is above the timeline
  * of its setup steps and the phases of its services, the first failure the shown service suffers open.
  */
 export function PreviewBody({ view, service, refusal, project, task, mode, active, onRetry, onDraft, children }: {
@@ -163,30 +164,42 @@ export function PreviewBody({ view, service, refusal, project, task, mode, activ
   );
   const retryButton = <Button className="self-start" onClick={onRetry}>{t('actions.retry', { ns: 'common' })}</Button>;
   if (shown?.status === 'running') {
-    if (failed.length === 0 && view?.state.status === 'active' && view.state.dependenciesChanged) {
-      return (
-        <>
-          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b p-4">
-            <p role="status" className="text-sm text-muted-foreground">{t('body.dependenciesChanged')}</p>
-            <Button size="sm" variant="outline" onClick={onRetry}>{t('body.updateDependencies')}</Button>
-          </div>
-          {children}
-        </>
+    const active = view?.state.status === 'active' ? view.state : undefined;
+    const runningStep = active?.setup.find(step => step.status === 'running');
+    let note: ReactNode = null;
+    if (failed.length > 0) {
+      note = (
+        <div className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto border-b p-4">
+          <p role="alert" className="text-sm text-muted-foreground">
+            {failed[0].phase === undefined ? failureText(t, failed[0]) : t('body.runningWithout')}
+          </p>
+          {timeline(failed)}
+          {retryButton}
+        </div>
+      );
+    } else if (runningStep !== undefined) {
+      note = (
+        <p role="status" className="flex shrink-0 items-center gap-2 border-b p-4 text-sm text-muted-foreground">
+          <Loader2 aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+          {t('body.runningStep', { step: runningStep.name })}
+        </p>
+      );
+    } else if (active?.dependenciesChanged) {
+      note = (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b p-4">
+          <p role="status" className="text-sm text-muted-foreground">{t('body.dependenciesChanged')}</p>
+          <Button size="sm" variant="outline" onClick={onRetry}>{t('body.updateDependencies')}</Button>
+        </div>
       );
     }
-    return failed.length === 0
-      ? children
-      : (
-        <>
-          <div className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto border-b p-4">
-            <p role="alert" className="text-sm text-muted-foreground">{t('body.runningWithout')}</p>
-            {timeline(failed)}
-            {retryButton}
-          </div>
-          {children}
-        </>
-      );
+    return (
+      <>
+        {note}
+        {children}
+      </>
+    );
   }
+
   let content: ReactNode = null;
   if (view === null) {
     content = refusal === null ? <Loading text={t('body.checking')} /> : null;

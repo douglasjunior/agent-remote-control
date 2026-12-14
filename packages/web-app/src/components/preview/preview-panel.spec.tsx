@@ -438,6 +438,19 @@ describe('PreviewPanel', () => {
     expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'dev' }]);
   });
 
+  it.each([
+    ['runs again', { name: 'install', status: 'running' }, 'status', 'Running "install"…'],
+    ['failed', { name: 'install', status: 'failed', error: 'exit 1' }, 'alert', 'The setup step "install" failed.'],
+  ] as const)('should say above a running preview that its setup step %s', async (_name, step, role, text) => {
+    const { app, panel } = await openPanel();
+
+    act(() => app.connection.emitEvent(state({ run: { status: 'active', setup: [step], services: [running()] } })));
+    await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't1', PROXY_PORT)));
+
+    expect(within(panel).getByTitle('Preview of shop · web')).toBeInTheDocument();
+    expect(within(panel).getByRole(role)).toHaveTextContent(text);
+  });
+
   it('should offer to update the dependencies of a running preview once they changed, keeping it shown', async () => {
     const { user, app, panel } = await openPanel();
 

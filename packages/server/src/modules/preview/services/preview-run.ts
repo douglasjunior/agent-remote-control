@@ -65,10 +65,9 @@ export type PreviewRunOptions = {
 };
 
 /**
- * The preview of one folder in one mode: the setup steps run once, in order, then the services the opened previews
- * need start, each once its dependencies are ready and its preparation ended, with a process, a port, a log and, for a
- * page, a proxy of its own.
- * A service that fails leaves the others running.
+ * The preview of one folder in one mode: the setup steps run in order, then the services the opened previews need
+ * start, each once its dependencies are ready and its preparation ended, with a process, a port, a log and, for a
+ * page, a proxy of its own. A service that fails leaves the others running.
  */
 export class PreviewRun {
   private readonly services = new Map<string, ServiceRun>();
@@ -113,10 +112,10 @@ export class PreviewRun {
   }
 
   /**
-   * Opens the preview of a web `service`: the setup steps run once, then, in dev, the service and the ones it depends
-   * on start (the ones already started stay as they are); a bundled preview builds that service alone.
+   * Opens the preview of a web `service`: the setup steps run unless they did, then, in dev, the service and the ones
+   * it depends on start (the ones already started stay as they are); a bundled preview builds that service alone. It
+   * also tells whether the dependencies changed since the setup was done.
    */
-  /** Starts what is missing of the preview of `service`, and tells whether its dependencies changed since its setup. */
   open(service: string): void {
     this.setup.start();
     this.opened(service);
@@ -139,17 +138,30 @@ export class PreviewRun {
       this.opened(service);
       return;
     }
-    const changed = await this.setup.dependenciesChanged();
+    const setupAgain = await this.setup.restartIfDependenciesChanged();
     if (this.ended) {
       return;
     }
-    if (changed) {
-      this.setDependenciesChanged(false);
-      this.setup.restart();
-    } else {
-      this.setup.start();
+    this.setDependenciesChanged(false);
+    if (setupAgain) {
+      this.opened(service);
+      void this.startFailedAfterSetup();
+      return;
     }
+    this.setup.start();
     for (const run of this.opened(service)) {
+      if (run.state.status === 'failed') {
+        this.launch(run);
+      }
+    }
+  }
+
+  /** Once the setup run again ends well, starts again every service that failed, before it or while it ran. */
+  private async startFailedAfterSetup(): Promise<void> {
+    if (!await this.setup.ready || this.ended) {
+      return;
+    }
+    for (const run of this.services.values()) {
       if (run.state.status === 'failed') {
         this.launch(run);
       }
@@ -170,7 +182,6 @@ export class PreviewRun {
       this.deps.onChange();
     }
   }
-
 
   /** Builds a bundled service again, which is how its page catches up with the changes made since its last build. */
   rebuild(service: string): void {
