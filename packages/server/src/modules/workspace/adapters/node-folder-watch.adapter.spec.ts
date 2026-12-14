@@ -20,6 +20,7 @@ class FakeWatcher extends EventEmitter {
 type WatchListener = (eventType: string, filename: string | Buffer | null) => void;
 
 let currentWatcher: FakeWatcher;
+let watchers: FakeWatcher[] = [];
 let currentListener: WatchListener | undefined;
 let watchError: Error | null = null;
 
@@ -30,6 +31,8 @@ rs.mock('node:fs', () => ({
       throw watchError;
     }
     currentListener = listener;
+    currentWatcher = new FakeWatcher();
+    watchers.push(currentWatcher);
     return currentWatcher;
   }),
 }));
@@ -46,6 +49,7 @@ describe('NodeFolderWatchAdapter', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     adapter = new NodeFolderWatchAdapter();
     currentWatcher = new FakeWatcher();
+    watchers = [];
     currentListener = undefined;
     watchError = null;
   });
@@ -148,21 +152,31 @@ describe('NodeFolderWatchAdapter', () => {
       expect(currentWatcher.closed).toBe(true);
     });
 
+    it('should follow a folder made again at the same path, renewing the watch after each burst', async () => {
+      adapter.watchEntries(dir, handlers, 100);
+
+      rmSync(dir, { recursive: true });
+      mkdirSync(dir);
+      currentListener?.('rename', null);
+      await rs.advanceTimersByTimeAsync(100);
+      await rs.waitFor(() => expect(handlers.onChange).toHaveBeenCalledTimes(1));
+
+      expect(handlers.onLost).not.toHaveBeenCalled();
+      expect(watchers.map(watcher => watcher.closed)).toEqual([true, false]);
+      currentListener?.('rename', 'shop');
+      await rs.advanceTimersByTimeAsync(100);
+      await rs.waitFor(() => expect(handlers.onChange).toHaveBeenCalledTimes(2));
+    });
+
     it.each([
       ['goes away', (folder: string) => rmSync(folder, { recursive: true })],
-      [
-        'is replaced by another folder', (folder: string) => {
-          rmSync(folder, { recursive: true });
-          mkdirSync(folder);
-        },
-      ],
       [
         'is replaced by a file', (folder: string) => {
           rmSync(folder, { recursive: true });
           writeFileSync(folder, 'not a folder');
         },
       ],
-    ])('should end the watch and call onLost when the folder %s', async (_name, change) => {
+    ])('should end the watch and call onLost when the path %s', async (_name, change) => {
       adapter.watchEntries(dir, handlers, 100);
 
       change(dir);
@@ -212,6 +226,13 @@ describe('NodeFolderWatchAdapter', () => {
       ],
     ])('should not watch a folder that %s', (_name, pathOf) => {
       expect(adapter.watchEntries(pathOf(dir), handlers)).toBeNull();
+      expect(handlers.onLost).not.toHaveBeenCalled();
+    });
+
+    it('should not watch a folder the platform refuses to watch', () => {
+      watchError = new Error('ENOSPC');
+
+      expect(adapter.watchEntries(dir, handlers)).toBeNull();
       expect(handlers.onLost).not.toHaveBeenCalled();
     });
   });

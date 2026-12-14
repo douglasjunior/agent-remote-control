@@ -9,6 +9,8 @@ import type { FolderEntriesHandlers, FolderWatchCallback, IFolderWatchPort } fro
 
 const DEFAULT_DEBOUNCE_MS = 500;
 
+type Watching = { stop(): void };
+
 @Injectable()
 export class NodeFolderWatchAdapter implements IFolderWatchPort {
   private readonly logger = new Logger(NodeFolderWatchAdapter.name);
@@ -22,39 +24,53 @@ export class NodeFolderWatchAdapter implements IFolderWatchPort {
   }
 
   watchEntries(folder: string, { onChange, onLost }: FolderEntriesHandlers, debounceMs = DEFAULT_DEBOUNCE_MS): (() => void) | null {
-    let identity: number;
     try {
-      // Read as the watch starts, so a folder replaced right after it is told apart from it.
-      const current = statSync(folder);
-      if (!current.isDirectory()) {
+      if (!statSync(folder).isDirectory()) {
         this.logger.warn(`folder_watch_failed: ${folder}: not a directory`);
         return null;
       }
-      identity = current.ino;
     } catch (error) {
       this.logger.warn(`folder_watch_failed: ${folder}: ${errorText(error)}`);
       return null;
     }
-    const watching = this.observe(folder, debounceMs, () => true, () => {
-      void this.sameFolder(folder, identity).then((same) => {
-        if (!watching?.open) {
-          return;
-        }
-        if (same) {
-          onChange();
-          return;
-        }
-        watching.stop();
-        onLost();
-      });
-    }, onLost);
-    return watching === null ? null : () => watching.stop();
+    let ended = false;
+    let watching: Watching | null = null;
+    const lose = () => {
+      ended = true;
+      onLost();
+    };
+    // A folder deleted and made again may get the inode of the one it replaced, whose watch no longer hears anything,
+    // so every burst renews the watch on the folder the path holds now instead of telling the two apart.
+    const arm = (): boolean => {
+      const current: Watching | null = this.observe(folder, debounceMs, () => true, () => {
+        void this.isDirectory(folder).then((directory) => {
+          if (ended || current !== watching) {
+            return;
+          }
+          watching?.stop();
+          if (directory && arm()) {
+            onChange();
+            return;
+          }
+          lose();
+        });
+      }, lose);
+      watching = current;
+      return current !== null;
+    };
+    if (!arm()) {
+      return null;
+    }
+    return () => {
+      ended = true;
+      watching?.stop();
+    };
   }
 
   /**
    * Watches `folder` and calls `settle` with the names `accept` took (`null` when the platform does not name the entry)
-   * once events stop arriving for `debounceMs`. A watcher error ends the watch and calls `onError`. The watch is over,
-   * for every caller alike, once `open` is `false`. `null` when the folder cannot be watched.
+   * once events stop arriving for `debounceMs`. A watcher error ends the watch and calls `onError`. `null` when the
+   * folder cannot be watched.
    */
   private observe(
     folder: string,
@@ -62,7 +78,7 @@ export class NodeFolderWatchAdapter implements IFolderWatchPort {
     accept: (filename: string | null) => boolean,
     settle: (names: readonly (string | null)[]) => void,
     onError?: () => void,
-  ): { readonly open: boolean; stop(): void } | null {
+  ): Watching | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let names: (string | null)[] = [];
     let open = true;
@@ -103,18 +119,12 @@ export class NodeFolderWatchAdapter implements IFolderWatchPort {
       onError?.();
     });
 
-    return {
-      get open() {
-        return open;
-      },
-      stop,
-    };
+    return { stop };
   }
 
-  private async sameFolder(folder: string, identity: number): Promise<boolean> {
+  private async isDirectory(folder: string): Promise<boolean> {
     try {
-      const current = await stat(folder);
-      return current.isDirectory() && current.ino === identity;
+      return (await stat(folder)).isDirectory();
     } catch {
       return false;
     }
