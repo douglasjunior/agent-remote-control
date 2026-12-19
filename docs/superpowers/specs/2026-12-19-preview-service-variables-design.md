@@ -53,10 +53,10 @@ ARC keeps values out of its own channels (chat, conversation entries, logs, prev
 
 ### Keys and values
 
-- A service never holds duplicate keys (compared ignoring case). Adding a key that exists changes nothing. Within one request, the first spelling of a key wins. An add is all-or-nothing: if any key of the request is invalid or reserved, nothing is added.
+- A service never holds duplicate keys (compared ignoring case). Adding a key that exists changes nothing. Within one request, the first spelling of a key wins. An add is all-or-nothing: if any key of the request is invalid or reserved, or the add would take the service past 64 keys (refused with `tooManyKeys`), nothing is added.
 - Reserved keys are compared ignoring case: `PORT`, `HOST`, `BROWSER`, `FORCE_COLOR`, `NO_COLOR`, `PWD` (set for every child in `child-processes/services/child-environment.service.ts`) and any key starting with `ARC_`.
 - A value is text, may span several lines (for example a service-account JSON). An empty value means no value. A value refuses NUL and the C0 control characters other than tab, LF and CR (an issue in the form and in the save use case).
-- Limits: a value is at most 16 KiB in UTF-8 bytes (which also keeps it under Windows' 32,767-character limit per variable); a service holds at most 64 keys; the serialized save of a project is at most 192 KiB (commands are capped at 256 KiB on both transports: `web/adapters/ws-client-transport.adapter.ts`, `remote/adapters/data-channel-client-connection.ts`). The form checks them before sending.
+- Limits: a value is at most 16 KiB in UTF-8 bytes (which also keeps it under Windows' 32,767-character limit per variable); a service holds at most 64 keys; the save command, as sent, is at most 192 KiB (the UTF-8 bytes of the `JSON.stringify` of the whole command; the server refuses a larger one with `saveTooLarge`) (commands are capped at 256 KiB on both transports: `web/adapters/ws-client-transport.adapter.ts`, `remote/adapters/data-channel-client-connection.ts`). The form checks them before sending.
 - A key without a value when a service starts: the service starts and the key is not passed to its processes, so the app's own default applies (passing it empty would override the app's `.env` value).
 - Form values are literal. Port markers (`{port}`, `{port:<name>}`) stay in commands.
 - Every issue and refusal has a `code` in the protocol messages and translated texts: invalid key, reserved key, duplicate key, value too long, control character, too many keys, save too large, unknown project, unknown service, no recorded preview.
@@ -72,7 +72,7 @@ Call sites, all through the process port options of the `preview` module:
 - `.../bundle-build.ts`: the bundled `buildCommand` passes them.
 - `.../adapters/shell-preview-process.adapter.ts`: merges the variables into the child environment under ARC's own variables.
 
-A failure to start a process carries only the error code (for example `ENOENT`, `E2BIG`, `ERR_INVALID_ARG_VALUE`), never the raw error text, in `preview.startFailed` (the start failure in `preview-run.ts`) and in everything derived from it: the `[Preview Failed]` log line, the state error that `ShowPreviewUseCase` returns and `[Agent Request Failed]`.
+A failure to start a process carries only the error code (for example `ENOENT`, `E2BIG`, `ERR_INVALID_ARG_VALUE`), never the raw error text, in `preview.startFailed` (the start failure in `preview-run.ts`) and in everything derived from it: the `[Preview Failed]` log line, the state error that `ShowPreviewUseCase` returns and `[Agent Request Failed]`. The same holds for every other report of a failure to start a process: the catch in `run-to-end.ts` that writes `errorText` to the log and the adapter's `error`-event output in `shell-preview-process.adapter.ts`. Each carries only the error's `code` when it is a string, and the fixed code `UNKNOWN` otherwise, never the error message. The port-allocation use of `preview.startFailed` involves no variables and keeps its current detail.
 
 Generating a config file from variables belongs in the service's `prepareCommand`; a file generated from variables is one the project ignores (`git check-ignore`), never versioned.
 
@@ -88,7 +88,7 @@ When the person saves, only the services whose passed environment changed (key s
 ### Masking
 
 - Every output log of a run masks every stored value of the project, hidden services included, as a substring, longest value first, in `OutputLog.keep()` after `cleanLine` and before the per-line byte cap (`packages/server/src/modules/preview/services/output-log.ts`). A masker is passed to the `OutputLog` constructor (created in `service-run.ts` and `setup-progress.ts`), built from the project snapshot of "Ownership and flow". The web log, `preview_show` failure output and "Request a fix" all carry masked text, the developer's log view included, because "Request a fix" copies the page's lines.
-- The mask is `•••`. A value, or a line of a multi-line value (trimmed), with more than 4 characters is masked; 4 or fewer is not, so logs are not corrupted by `1`, `on`, `true`.
+- The mask is `•••`. A value, or a line of a multi-line value, is trimmed (a single-line value the same way as each line), and when the trimmed text has more than 4 characters it is masked; 4 or fewer is not, so logs are not corrupted by `1`, `on`, `true`. Characters are counted as the JavaScript string length (UTF-16 code units), and the masked text is the trimmed value or line.
 - When values change, the kept lines are masked again and readers get a `reset`.
 - Known limit: a value split by the 4 KiB pending-line flush may escape the mask.
 - The processes agents run themselves (their own shells) do not receive the values.
@@ -162,6 +162,10 @@ Decisions of the designer, listed so the person can veto them:
 27. An add is all-or-nothing; within one request the first spelling of a key wins.
 28. Every issue and refusal has a `code` with texts in the three locales.
 29. The CEO ends its turn and tells the person to fill the keys in Preview → Variables when the TL reports keys waiting for values.
+30. Every report of a failure to start a process (`preview.startFailed` from the process start in `preview-run.ts`, the catch in `run-to-end.ts` that writes `errorText`, the adapter's `error`-event output) carries only the error's `code` when it is a string, and the fixed code `UNKNOWN` otherwise, never the error message. The port-allocation use of `preview.startFailed` involves no variables and keeps its current detail.
+31. The masking threshold counts characters as the JavaScript string length (UTF-16 code units) after trimming; a single-line value is trimmed like each line of a multi-line value, and the masked text is the trimmed value or line.
+32. The 192 KiB limit counts the UTF-8 bytes of the save command's JSON as sent (`JSON.stringify` of the whole command); the server refuses a larger save with `saveTooLarge` and the form checks the same before sending.
+33. `project_add_variables` that would take a service past 64 keys is refused with `tooManyKeys`, all-or-nothing, like the other refusals.
 
 ## Questions asked and decisions made
 
