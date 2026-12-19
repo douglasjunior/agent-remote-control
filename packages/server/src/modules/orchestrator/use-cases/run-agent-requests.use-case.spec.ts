@@ -10,13 +10,16 @@ import { PreviewFocusNotifierService } from '../../preview/services/preview-focu
 import { PreviewOutputService } from '../../preview/services/preview-output.service.js';
 import { PreviewRunsService } from '../../preview/services/preview-runs.service.js';
 import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
+import { PreviewVariablesService } from '../../preview/services/preview-variables.service.js';
 import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../../preview/testing/stub-preview-proxy.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
 import { previewService } from '../../projects/testing/project-preview.fixture.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { previewRevision } from '../../projects/utils/project-preview-write.util.js';
@@ -54,11 +57,12 @@ function setup(initialProjects: string[] = ['shop']) {
   const workspace = new StubWorkspacePort(initialProjects);
   const projectPreviews = new StubProjectPreviewPort();
   const projectSetup = new StubProjectSetupPort();
+  const projectVariables = new StubProjectVariablesPort(projectPreviews);
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, projectSetup, new StubGitAvailability());
   const previewProcesses = new StubPreviewProcessPort();
   const previewNetwork = new StubPreviewNetworkPort();
   const previewOutputs = new PreviewOutputService();
-  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), previewOutputs);
+  const previewRuns = new PreviewRunsService(previewProcesses, previewNetwork, new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), previewOutputs, new PreviewVariablesService(projectVariables));
   const taskFolders = new StubTaskFoldersPort();
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
@@ -66,8 +70,8 @@ function setup(initialProjects: string[] = ['shop']) {
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const undoDirectChange = new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime);
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(taskFolders));
-  return { useCase, artifacts, workspace, projectPreviews, projectSetup, previewProcesses, previewNetwork, previewRuns, taskFolders, previewFocus, showPreview, projectGit, undoDirectChange };
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(taskFolders), new ListVariableKeysUseCase(workspace, projectVariables), new AddVariableKeysUseCase(workspace, projectVariables));
+  return { useCase, artifacts, workspace, projectPreviews, projectVariables, projectSetup, previewProcesses, previewNetwork, previewRuns, taskFolders, previewFocus, showPreview, projectGit, undoDirectChange };
 }
 
 function setupSkills() {
@@ -76,12 +80,12 @@ function setupSkills() {
   const workspace = new StubWorkspacePort([]);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
-  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), new PreviewOutputService());
+  const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), new PreviewOutputService(), new PreviewVariablesService(new StubProjectVariablesPort(projectPreviews)));
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, new StubTaskFoldersPort());
   const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService(), new PreviewOutputService());
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
-  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()));
+  const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()), new ListVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)));
   return { useCase, skills };
 }
 
@@ -292,7 +296,7 @@ describe('RunAgentRequestsUseCase', () => {
       const registry = new AgentRegistryService();
       registry.registerDefinition({ ...registry.getDefinition('PRODUCT_OWNER')!, artifacts: { scope: 'tree', create: true, sections: [], fields: [] } });
       const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
-      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()));
+      const restricted = new RunAgentRequestsUseCase(artifacts.service, registry, new ArtifactPromptFormatterService(), new StubAgentSkillsPort(), new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, undoDirectChange, new TaskFlowService(new StubTaskFoldersPort()), new ListVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)));
 
       const results = (await restricted.execute([{ kind: 'create', ref: 'r', type: 'task', title: 'X', project: 'shop', refinement: { business: 'done' }, sections: [] }], as('PRODUCT_OWNER'))).text;
 
@@ -609,6 +613,106 @@ describe('RunAgentRequestsUseCase', () => {
       expect(await read('notes')).toContain('Project "notes" has no preview recorded: record one without a revision.');
       expect(await read('missing')).toContain('Unknown project "missing"');
       expect(await read('shop', 'DEVELOPER')).toContain('You cannot read project previews.');
+    });
+
+    describe('variables', () => {
+      const PREVIEW = { setup: [], services: [previewService({ name: 'api', command: 'api --port {port}' }), previewService({ name: 'admin', command: 'vite', web: true }), previewService({ name: 'mysql', command: 'mysqld' })] };
+      const prepare = async () => {
+        const context = setup(['shop', 'notes']);
+        await context.projectPreviews.save('shop', PREVIEW);
+        await context.projectVariables.update('shop', () => ({ change: { services: ['api'], rows: [{ service: 'api', key: 'A', value: 's3cret-value' }, { service: 'api', key: 'B', value: '' }] }, result: null }));
+        const text = async (request: AgentRequest, requester = as('TECH_LEAD')) => (await context.useCase.execute([request], requester)).text;
+        return { ...context, text };
+      };
+      const add = (service: string, keys: string[], project = 'shop'): AgentRequest => ({ kind: 'project_add_variables', project, service, keys });
+
+      it('should list the keys of each service and whether each has a value, never a value', async () => {
+        const { text } = await prepare();
+
+        const listed = await text({ kind: 'project_get_variables', project: 'shop' });
+
+        expect(listed).toContain('<request_result request="project_get_variables" name="shop" status="ok">');
+        expect(listed).toContain('- api: A (has a value), B (no value)\n- admin: no keys\n- mysql: no keys');
+        expect(listed).not.toContain('s3cret-value');
+      });
+
+      it('should add the keys a service lacks, keeping the spelling of a stored key and the first spelling of a request', async () => {
+        const { text, projectVariables } = await prepare();
+
+        const same = await text(add('api', ['a', 'A']));
+        const first = await text(add('api', ['Token', 'TOKEN', 'token']));
+
+        expect(same).toContain('- api: A (has a value), B (no value)\n');
+        expect(first).toContain('- api: A (has a value), B (no value), Token (no value)\n');
+        expect(first).not.toContain('s3cret-value');
+        expect(projectVariables.rows('shop').map(row => `${row.key}=${row.value}`)).toEqual(['A=s3cret-value', 'B=', 'Token=']);
+      });
+
+      it.each([
+        [['PORT'], 'The key "PORT" is reserved by ARC (code: projectVariables.reservedKey)'],
+        [['ARC_X'], 'reserved by ARC (code: projectVariables.reservedKey)'],
+        [['pwd'], 'reserved by ARC (code: projectVariables.reservedKey)'],
+        [['bad-key'], 'The key "bad-key" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most 128 characters (code: projectVariables.invalidKey)'],
+        [['OK_KEY', 'PORT'], 'The key "PORT" is reserved by ARC (code: projectVariables.reservedKey)'],
+      ])('should refuse the keys %j with the reason and its code and add nothing', async (keys, reason) => {
+        const { text, projectVariables } = await prepare();
+
+        const refused = await text(add('api', keys));
+
+        expect(refused).toContain('status="error"');
+        expect(refused).toContain(reason);
+        expect(projectVariables.rows('shop').map(row => row.key)).toEqual(['A', 'B']);
+      });
+
+      it('should refuse an addition that takes a service past 64 keys, adding none of them', async () => {
+        const { text, projectVariables } = await prepare();
+
+        const refused = await text(add('mysql', Array.from({ length: 65 }, (_, index) => `K${index}`)));
+
+        expect(refused).toContain('A service has at most 64 keys (code: projectVariables.tooManyKeys)');
+        expect(projectVariables.rows('shop').filter(row => row.service === 'mysql')).toEqual([]);
+      });
+
+      it('should refuse an unknown project or service and a project with no recorded preview', async () => {
+        const { text, projectVariables } = await prepare();
+
+        expect(await text(add('nope', ['A']))).toContain('Project "shop" has no service named "nope" (code: projectVariables.unknownService)');
+        expect(await text(add('api', ['A'], 'missing'))).toContain('(code: preview.unknownProject)');
+        expect(await text({ kind: 'project_get_variables', project: 'missing' })).toContain('(code: preview.unknownProject)');
+        expect(await text({ kind: 'project_get_variables', project: 'notes' })).toContain('Project "notes" has no recorded preview (code: projectVariables.noRecordedPreview)');
+        expect(await text(add('api', ['A'], 'notes'))).toContain('Project "notes" has no recorded preview (code: projectVariables.noRecordedPreview)');
+        expect(projectVariables.rows('notes')).toEqual([]);
+      });
+
+      it('should refuse a role that does not record previews', async () => {
+        const { text } = await prepare();
+
+        expect(await text({ kind: 'project_get_variables', project: 'shop' }, as('CEO'))).toContain('You cannot read project variables.');
+        expect(await text(add('api', ['A']), as('DEVELOPER'))).toContain('You cannot add project variables.');
+      });
+
+      it('should answer the same through the tags, whose results the agent reads before its answer', async () => {
+        const { useCase } = await prepare();
+        const runAgent = rs.fn(async () => 'Done.');
+
+        const resolved = await useCase.resolve('Checking.\n<project_add_variables project="shop" service="api" keys="Token"/>', runAgent, as('TECH_LEAD'), () => false, () => undefined);
+
+        expect(runAgent).toHaveBeenCalledWith(expect.stringContaining('- api: A (has a value), B (no value), Token (no value)'));
+        expect(resolved.response).toBe('Done.');
+      });
+    });
+
+    it('should fail a preview_show whose process cannot start with the error code only', async () => {
+      const { useCase, projectPreviews, previewProcesses } = setup(['shop']);
+      await projectPreviews.save('shop', WEB_PREVIEW);
+      rs.spyOn(previewProcesses, 'start').mockImplementation(() => {
+        throw Object.assign(new Error('spawn E2BIG with s3cret-value'), { code: 'E2BIG' });
+      });
+
+      const text = (await useCase.execute([{ kind: 'preview_show', project: 'shop' }], as('CEO'))).text;
+
+      expect(text).toContain('Service "web": The preview could not start: E2BIG');
+      expect(text).not.toContain('s3cret-value');
     });
 
     it('should run preview_show for CEO on a project or task, refuse non-CEO roles, and return failure logs', async () => {

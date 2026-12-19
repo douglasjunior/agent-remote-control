@@ -4,6 +4,7 @@ description: >
   Live preview of a project or of one of its task folders: the preview module (PreviewRunsService and PreviewRun, the
   IPreviewProcessPort, IPreviewNetworkPort and IPreviewBundlePort adapters, the open, start, show and list use cases),
   the project's preview (setup steps and services, several web services as several previews, dependencies, ports),
+  the variables each service's processes receive and the masking of their values in every output,
   the dev and bundled modes, readiness polling, one run per folder and mode, keeping a set-up preview open, stopping on
   idle, on a new recording and on shutdown, the preview.* commands and events of the web channel, and the web preview
   panel with its target and preview selects and iframe. Use when working with the dev servers or the builds of a
@@ -15,7 +16,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever a rule described here changes: how a setup step, a service or a build starts or stops,
-> the states, the commands and events, the idle rule or the panel. A refactor that keeps the described behaviour leaves it
+> the variables its processes receive and their masking, the states, the commands and events, the idle rule or the panel. A refactor that keeps the described behaviour leaves it
 > alone.
 
 `packages/server/src/modules/preview/` runs the services or the builds of a folder on this machine so the web app can
@@ -91,6 +92,16 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   build included, gets it (`PreviewProcessOptions.folder`). A service without `{port}` gets no `PORT`. A service is reached only on `127.0.0.1`
   (`PREVIEW_HOST`): one that binds another interface times out. A front reaches its backend through its own dev server
   proxy pointed at `{port:api}`.
+- The variables of the project's services (see the `projects` skill) reach every process a service runs: `cleanupCommand`,
+  `prepareCommand`, `command` and, in `bundled`, `buildCommand`. They are `PreviewProcessOptions.variables`, required (a setup
+  step passes `{}`, so setup steps get none), and `ShellPreviewProcessAdapter` merges them into the child environment
+  over the user's shell environment and under ARC's own variables, which a key can never take (reserved keys). A key
+  without a value is not in the set. A task folder uses the values of its project. An assignment written in the command
+  itself still wins (shell semantics). A process that cannot start fails with only its error code (`code` when it is a
+  string, `UNKNOWN` otherwise), never the error text: in `preview.startFailed` and everything derived from it (the
+  `[Preview Failed]` line, the state error `ShowPreviewUseCase` answers, `[Agent Request Failed]`), in the `errorText` that
+  `runToEnd` writes to the log and in the output of the adapter's `error` event. The port allocation use of
+  `preview.startFailed` involves no variables and keeps its detail.
 - `bundled` runs only the opened web service's `buildCommand` (its dependencies are not started) and serves the files
   it writes in `outputDir`, relative to its `directory` (`dist` when none is set). The build is `buildBundle`
   (`bundle-build.ts`); a bundled service without a `buildCommand` fails in `build` with `preview.noBuildCommand`.
@@ -99,7 +110,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 
 - One `PreviewRun` per folder and mode, created by the first `start` and kept until it stops; a `start` whose recorded
   preview differs from a run of the folder (`isDeepStrictEqual`) stops the runs of both modes as `changed` and creates
-  another, so the runs that share a setup share a definition. A run that replaces a stopped one waits for its end
+  another, so the runs that share a setup share a definition (the variables are never part of that definition, so a
+  change of variables never stops a run as `changed`). A run that replaces a stopped one waits for its end
   (`previousEnded`, from the `endings` of `PreviewRunsService`, where each end includes the end it followed and always
   resolves, a failure to end being logged) before
   its setup and services start, so the old processes have let go of the ports; `duringRelease` waits for those ends
@@ -113,6 +125,22 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   and the coded fields. An active state also carries `dependenciesChanged: true` once the manifests or lockfiles differ
   from what its finished setup read. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
   output: it is read through `PreviewOutputService` (below).
+- Variables: `PreviewVariablesService` owns them per project: the in-memory snapshot of every stored value, hidden
+  services included (loaded once from `IProjectVariablesPort`, the starts that arrive meanwhile sharing the read:
+  `load`), the numbered reads (`refresh`: a stale read never overwrites a newer snapshot), the project's `OutputMasker`
+  (`maskerOf`) and the variables a service's processes receive (`of`: only values that `hasValue`). `refresh` tells
+  whether the masked texts changed. `PreviewRunsService` only asks it: `start` loads the project before its first
+  start and hands each run `of` and `maskerOf`.
+  `PreviewVariablesChangesService` (mirroring `PreviewChangesService`) listens to `IProjectVariablesPort.onChange`, which
+  carries the project and never values, and calls `PreviewRunsService.applyVariables(project)`: it refreshes the
+  snapshot and the masker, then, on every run of the project (the project folder and its task folders), masks the kept
+  output again when the refresh says the masked texts changed and calls `PreviewRun.applyVariables`. Each `ServiceRun` records the variables its current start passed, and only a service
+  whose passed set (the keys with a value) differs from that record relaunches, through the path of a retry: a service
+  `waiting`, `starting` in any phase or `running` relaunches, a `failed` one stays failed until a retry, the others keep
+  running. In `bundled` a service that is building or running is built again and a failed one stays failed. A service run with no record yet
+  (not started) is left alone, since it reads the fresh values when it starts. Adding a key without a value changes
+  nothing passed and restarts nothing. `PreviewVariablesChangesService` logs a failed apply as
+  `preview_variables_apply_failed: <project>` with the error code only, never a value.
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
   per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too). Each run of the steps
   is a `SetupProgress` (`setup-progress.ts`): the status, the failure and the `OutputLog` of each step, with listeners
@@ -150,7 +178,14 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   dropped; a single line over the cap keeps its end by bytes, on a character boundary. A line is kept once its newline
   arrives, the process ends (`end`, which `runToEnd` and a service's exit call) or it passes `PENDING_LINE_BYTES` (4 KiB),
   so a line that arrives in pieces stays whole, and of a line a carriage return rewrote only what was written last.
-  `onEvent` hears `append` with the kept lines and `reset` on `clear`. Starting a service again clears every phase; a
+  `onEvent` hears `append` with the kept lines and `reset` on `clear`. The project's `OutputMasker`, which `PreviewRunsService` passes
+  through `PreviewRunDependencies.masker`, the `PreviewSetup` options and the `ServiceRun` constructor to each log, masks in `keep()`, after `cleanLine` and before
+  the per-line byte cap, every stored value of the project, those of hidden services included, as a substring, longest
+  value first, with `•••`. A value, or each trimmed line of a multi-line value, is masked when its trimmed text has more
+  than 4 characters (UTF-16 code units), so `1`, `on` or `true` stay readable; the masked text is the trimmed value or
+  line. When the masked texts change the kept lines are masked again and readers get a `reset`. A value split by the 4 KiB
+  pending-line flush may escape the mask. The web log, `preview_show` failure output and "Request a fix" all carry masked
+  text. Starting a service again clears every phase; a
   build clears `build`.
 - Output readers: `PreviewOutputService` (`preview-output.service.ts`) keeps, by folder and mode, the run that holds
   the output and its readers by source. `PreviewRunsService` attaches each run as it creates it (every reader starts
@@ -205,7 +240,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
   (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,
   and when the server exits without running its shutdown hooks. A setup step and a build run through it too, with
-  `port: null`.
+  `port: null`. It merges `PreviewProcessOptions.variables` into the child environment under ARC's own variables.
 
 ## Web channel
 
@@ -301,9 +336,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - The commands of the recorded preview: both panels' headers show a "Preview commands" button
   (`PreviewCommandsButton`, `preview-commands-dialog.tsx`) once the target's project is `configured`. Its dialog reads
-  the commands with `project.preview.get` (`usePreviewCommands`, over the `editorReducer` of
-  `preview-commands-editor.ts`, which holds the commands read, the draft, whether it was edited and newer commands
-  read over edits, `latest`) and shows each setup step's command and, per service (a
+  the commands with `project.preview.get` (`usePreviewCommands`, which runs `useRecordedDocument`
+  (`use-recorded-document.ts`: the read, the save and its answers, the read again on a change, the connection lost
+  mid-save) over the `editorReducer` of `preview-commands-editor.ts`, itself built on the shared `documentReducer` of
+  `recorded-document-editor.ts`, which holds the document read (`base`), the draft, whether it was edited and newer
+  content read over edits, `latest`; `DocumentNotices` of `recorded-document-notices.tsx` shows the alerts every such dialog has) and shows each setup step's command and, per service (a
   `fieldset` named after it), its command, cleanup, preparation and, for a page, build, in monospace text areas; which steps and
   services there are stays as recorded. "Save" (enabled once something changed) sends `project.preview.save` with the
   revision read; `saved` closes it with a toast, `invalid` shows each issue under its field (`aria-invalid`,
@@ -312,6 +349,18 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   they become the draft; over edits, at another revision, they wait as `latest`, like the commands a `conflict`
   answers, and "Load the latest" takes them, dropping the edits. A
   refusal, a failure to read and a connection that closes before the answer show as alerts.
+- The variables of the services: both panels' headers also show a "Variables" button (`PreviewVariablesButton`,
+  `preview-variables-dialog.tsx`) beside "Preview commands", under the same condition (the target's project is
+  `configured`, for the project folder and its task folders alike). Its dialog reads and saves through `usePreviewVariables`, which runs the same `useRecordedDocument` over the
+  `editorReducer` of `preview-variables-editor.ts` (also built on `documentReducer`, with the same `DocumentNotices`), and is
+  a form with one block per service of the
+  recorded preview and two columns, key and value, in plain text, with add and delete row and multi-line values; the
+  form checks the rules of `packages/protocol/src/project-variables.ts` before sending `project.variables.save`. The
+  button shows an attention marker while any key of the shown project's services has no value, computed from the
+  value-free `project.variables.keys` read and the `missing` flag of `project.variables.changed`; in the form the keys
+  without a value are highlighted. Values live only in the dialog's memory, never in `localStorage` or `sessionStorage`,
+  are dropped when it closes, and value fields set `spellcheck="false"` and `autocomplete="off"`. A change broadcast
+  reloads a form with no edits and leaves one with edits.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and

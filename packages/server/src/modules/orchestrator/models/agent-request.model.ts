@@ -73,6 +73,8 @@ export type AgentRequest =
    * (`null`: none was recorded), which the recorded preview must still have.
    */
   | { readonly kind: 'project_set_preview'; readonly project: string; readonly revision: string | null; readonly preview: ProjectPreview }
+  | { readonly kind: 'project_get_variables'; readonly project: string }
+  | { readonly kind: 'project_add_variables'; readonly project: string; readonly service: string; readonly keys: readonly string[] }
   | {
     readonly kind: 'preview_show';
     readonly project?: string;

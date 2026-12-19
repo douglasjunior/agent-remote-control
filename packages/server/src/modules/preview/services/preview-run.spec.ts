@@ -11,6 +11,7 @@ import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort }
 import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import type { OutputLogEvent } from './output-log.js';
+import { OutputMasker } from './output-masker.js';
 import { PreviewRun, type PreviewRunDependencies, READY_POLL_INTERVAL_MS } from './preview-run.js';
 import { SETUP_RERUNS_FOR_CHANGES, type SetupOutcome } from './preview-setup.js';
 
@@ -59,6 +60,8 @@ describe('PreviewRun', () => {
   let activity: number;
   let failures: { readonly service: string; readonly failure: CodedText<MessageCode> }[];
   let allocated: [string, number][];
+  let variables: Record<string, Record<string, string>>;
+  let masker: OutputMasker;
   let outputs: { readonly source: PreviewOutputSource; readonly event: OutputLogEvent }[];
 
   beforeEach(() => {
@@ -74,6 +77,8 @@ describe('PreviewRun', () => {
     failures = [];
     allocated = [];
     outputs = [];
+    variables = {};
+    masker = new OutputMasker();
   });
 
   afterEach(() => {
@@ -97,6 +102,8 @@ describe('PreviewRun', () => {
         fingerprints,
         proxyHost: '127.0.0.1',
         proxySessionTtlMs: () => 1_000,
+        variables: service => variables[service] ?? {},
+        masker,
         coordinateSetup: coordinateSetup ?? ((_folder, progress, setup) => ({ progress, outcome: setup(progress) })),
         onOutput: (source, event) => outputs.push({ source, event }),
         onChange: () => {
@@ -135,9 +142,9 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options)).toEqual([
-        { folder: FOLDER, directory: FOLDER, command: 'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db', port: 5200, servicePorts: {} },
-        { folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm dev --port 5201', port: 5201, servicePorts: { db: 5200 } },
-        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'vite --port 5202 --api 5201', port: 5202, servicePorts: { api: 5201 } },
+        { folder: FOLDER, directory: FOLDER, command: 'docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db', port: 5200, servicePorts: {}, variables: {} },
+        { folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm dev --port 5201', port: 5201, servicePorts: { db: 5200 }, variables: {} },
+        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'vite --port 5202 --api 5201', port: 5202, servicePorts: { api: 5201 }, variables: {} },
       ]);
       expect(run.snapshot()).toEqual({
         status: 'active',
@@ -163,13 +170,13 @@ describe('PreviewRun', () => {
       run.open('store');
       await settle();
       expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['prepare', 'start'], status: 'starting', phase: 'prepare' });
-      expect(processOf('pnpm migrate').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: { db: 5200 } });
+      expect(processOf('pnpm migrate').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'pnpm migrate', port: null, servicePorts: { db: 5200 }, variables: {} });
       expect(processes.started.map(process => process.options.command)).not.toContain('pnpm dev --port 5201');
 
       processOf('pnpm migrate').print('migrated\n');
       processOf('pnpm migrate').exit(0);
       await settle();
-      expect(processOf('pnpm seed --api 5201').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm seed --api 5201', port: null, servicePorts: { api: 5201 } });
+      expect(processOf('pnpm seed --api 5201').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm seed --api 5201', port: null, servicePorts: { api: 5201 }, variables: {} });
       processOf('pnpm seed --api 5201').exit(0);
       await settle();
 
@@ -231,7 +238,7 @@ describe('PreviewRun', () => {
       await settle();
       expect(stateOf(run, 'db')).toMatchObject({ status: 'starting', phase: 'start' });
       expect(stateOf(run, 'api')).toEqual({ name: 'api', web: false, dependsOn: ['db'], phases: ['cleanup', 'prepare', 'start'], status: 'starting', phase: 'cleanup' });
-      expect(processOf('docker rm -f shop-api').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'docker rm -f shop-api', port: null, servicePorts: {} });
+      expect(processOf('docker rm -f shop-api').options).toEqual({ folder: FOLDER, directory: `${FOLDER}/apps/api`, command: 'docker rm -f shop-api', port: null, servicePorts: {}, variables: {} });
 
       processOf('docker rm -f shop-api').print('removed\n');
       processOf('docker rm -f shop-api').exit(0);
@@ -458,14 +465,28 @@ describe('PreviewRun', () => {
 
     it('should fail a service whose process cannot start', async () => {
       rs.spyOn(processes, 'start').mockImplementation(() => {
-        throw new Error('spawn sh ENOENT');
+        throw Object.assign(new Error('spawn E2BIG with s3cret-value'), { code: 'E2BIG' });
       });
       const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
 
       run.open('admin');
       await settle();
 
-      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview could not start: spawn sh ENOENT' });
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview could not start: E2BIG', code: 'preview.startFailed' });
+      expect(JSON.stringify([run.snapshot(), failures])).not.toContain('s3cret-value');
+      expect(failures).toEqual([{ service: 'admin', failure: expect.objectContaining({ text: 'The preview could not start: E2BIG' }) }]);
+    });
+
+    it('should report UNKNOWN for a process that cannot start with an error that has no string code', async () => {
+      rs.spyOn(processes, 'start').mockImplementation(() => {
+        throw new Error('spawn failed with s3cret-value');
+      });
+      const run = createRun({ preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] } });
+
+      run.open('admin');
+      await settle();
+
+      expect(stateOf(run, 'admin')).toMatchObject({ status: 'failed', error: 'The preview could not start: UNKNOWN' });
     });
 
     it('should fail and end a service that never listens', async () => {
@@ -551,6 +572,347 @@ describe('PreviewRun', () => {
     });
   });
 
+  describe('variables', () => {
+    const preview: ProjectPreview = {
+      setup: [INSTALL],
+      services: [DB, { ...API, cleanupCommand: 'docker rm -f shop-api', prepareCommand: 'pnpm migrate' }, { ...STORE, dependsOn: [] }],
+    };
+
+    async function openApi(run: PreviewRun): Promise<void> {
+      run.open('api');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('docker rm -f shop-api').exit(0);
+      await settle();
+      processOf('pnpm migrate').exit(0);
+      await settle();
+    }
+
+    it('should give the cleanup, the preparation and the command of a service its variables and no other service', async () => {
+      listenAll();
+      variables = { api: { DATABASE_URL: 'mysql://db', STRIPE_KEY: 'sk_test' }, store: { VITE_KEY: 'public' } };
+      const run = createRun({ preview });
+
+      await openApi(run);
+
+      expect(processOf('docker rm -f shop-api').options.variables).toEqual({ DATABASE_URL: 'mysql://db', STRIPE_KEY: 'sk_test' });
+      expect(processOf('pnpm migrate').options.variables).toEqual({ DATABASE_URL: 'mysql://db', STRIPE_KEY: 'sk_test' });
+      expect(processOf('pnpm dev --port 5201').options.variables).toEqual({ DATABASE_URL: 'mysql://db', STRIPE_KEY: 'sk_test' });
+      expect(processOf('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db').options.variables).toEqual({});
+      expect(processes.started.map(process => process.options.command)).not.toContain('vite --port 5202 --api 5201');
+    });
+
+    it('should give a setup step no variables', async () => {
+      variables = { api: { STRIPE_KEY: 'sk_test' }, store: { VITE_KEY: 'public' } };
+      const run = createRun({ preview });
+
+      run.open('api');
+      await settle();
+
+      expect(processOf('pnpm install').options.variables).toEqual({});
+    });
+
+    it('should pass equal variables to the cleanup, the preparation and the command of a start, and the new values on a retry', async () => {
+      listenAll();
+      variables = { api: { STRIPE_KEY: 'sk_test' } };
+      const run = createRun({ preview });
+      await openApi(run);
+      const passed = processOf('pnpm dev --port 5201').options.variables;
+
+      expect(passed).toEqual({ STRIPE_KEY: 'sk_test' });
+      expect(processOf('pnpm migrate').options.variables).toEqual(passed);
+
+      variables = { api: { STRIPE_KEY: 'sk_live' } };
+      processOf('pnpm dev --port 5201').exit(1);
+      await settle();
+      network.listening.delete(5201);
+      await run.retry('api');
+
+      expect(stateOf(run, 'api').status).toBe('waiting');
+      await settle();
+      processOf('docker rm -f shop-api').exit(0);
+      await settle();
+      expect(processOf('docker rm -f shop-api').options.variables).toEqual({ STRIPE_KEY: 'sk_live' });
+    });
+
+    it('should give the build of a bundled service its variables', async () => {
+      variables = { store: { VITE_RECAPTCHA_SITE_KEY: 'site' } };
+      const run = createRun({ mode: 'bundled', preview });
+
+      run.open('store');
+      await settle();
+      processOf('pnpm install').exit(0);
+      await settle();
+
+      expect(processOf('pnpm build').options.variables).toEqual({ VITE_RECAPTCHA_SITE_KEY: 'site' });
+    });
+
+    describe('applied', () => {
+      const secret = (value: string) => ({ api: { STRIPE_KEY: value } });
+      const startsOf = (command: string) => processes.started.filter(process => process.options.command === command);
+
+      it('should start a running dev service again with the new variables, leaving the others and the definition alone', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        await openApi(run);
+        const before = processOf('pnpm dev --port 5201');
+        const startedBefore = processes.started.length;
+
+        variables = secret('sk_live');
+        run.applyVariables();
+        expect(stateOf(run, 'api').status).toBe('waiting');
+        await settle();
+        processOf('docker rm -f shop-api').exit(0);
+        await settle();
+        processOf('pnpm migrate').exit(0);
+        await settle();
+
+        expect(before.stopped).toBe(true);
+        expect(startsOf('pnpm dev --port 5201')).toHaveLength(2);
+        expect(processOf('pnpm dev --port 5201').options.variables).toEqual({ STRIPE_KEY: 'sk_live' });
+        expect(processes.started.slice(startedBefore).map(process => process.options.command)).not.toContain('docker compose run --rm --no-deps -p 127.0.0.1:5200:5432 db');
+        expect(stateOf(run, 'db').status).toBe('running');
+        expect(run.definition).toBe(preview);
+      });
+
+      it('should start nothing again while the variables its current start passed are the ones it would pass now', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        await openApi(run);
+        const startedBefore = processes.started.length;
+
+        variables = secret('sk_test');
+        run.applyVariables();
+        variables = { ...secret('sk_test'), ghost: { OTHER: 'x' } };
+        run.applyVariables();
+        await settle();
+
+        expect(processes.started).toHaveLength(startedBefore);
+        expect(stateOf(run, 'api').status).toBe('running');
+      });
+
+      it('should start again every time the passed variables change, a value removed and put back included', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        await openApi(run);
+
+        variables = { api: {} };
+        run.applyVariables();
+        await settle();
+        processOf('docker rm -f shop-api').exit(0);
+        await settle();
+        processOf('pnpm migrate').exit(0);
+        await settle();
+        expect(processOf('pnpm dev --port 5201').options.variables).toEqual({});
+
+        variables = secret('sk_test');
+        run.applyVariables();
+        await settle();
+        processOf('docker rm -f shop-api').exit(0);
+        await settle();
+        processOf('pnpm migrate').exit(0);
+        await settle();
+        expect(startsOf('pnpm dev --port 5201')).toHaveLength(3);
+        expect(processOf('pnpm dev --port 5201').options.variables).toEqual({ STRIPE_KEY: 'sk_test' });
+      });
+
+      it('should start again a service in its cleanup or in its preparation', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        run.open('api');
+        await settle();
+        processOf('pnpm install').exit(0);
+        await settle();
+        expect(stateOf(run, 'api')).toMatchObject({ status: 'starting', phase: 'cleanup' });
+
+        variables = secret('sk_live');
+        run.applyVariables();
+        await settle();
+        const cleanups = startsOf('docker rm -f shop-api');
+        expect(cleanups).toHaveLength(2);
+        expect(cleanups[0].stopped).toBe(true);
+        expect(cleanups[1].options.variables).toEqual({ STRIPE_KEY: 'sk_live' });
+
+        cleanups[1].exit(0);
+        await settle();
+        expect(stateOf(run, 'api')).toMatchObject({ status: 'starting', phase: 'prepare' });
+        variables = secret('sk_test');
+        run.applyVariables();
+        await settle();
+        expect(startsOf('pnpm migrate')[0].stopped).toBe(true);
+        expect(startsOf('docker rm -f shop-api')).toHaveLength(3);
+      });
+
+      it('should leave a service that has not started a process alone, as it reads the new variables at its start', async () => {
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        run.open('api');
+        await settle();
+        expect(stateOf(run, 'api').status).toBe('waiting');
+
+        variables = secret('sk_live');
+        run.applyVariables();
+        await settle();
+        processOf('pnpm install').exit(0);
+        await settle();
+
+        expect(startsOf('docker rm -f shop-api')).toHaveLength(1);
+        expect(processOf('docker rm -f shop-api').options.variables).toEqual({ STRIPE_KEY: 'sk_live' });
+      });
+
+      it('should keep a failed service failed until a retry, which starts with the new variables', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        await openApi(run);
+        processOf('pnpm dev --port 5201').exit(1);
+        await settle();
+        const startedBefore = processes.started.length;
+
+        variables = secret('sk_live');
+        run.applyVariables();
+        await settle();
+        expect(stateOf(run, 'api').status).toBe('failed');
+        expect(processes.started).toHaveLength(startedBefore);
+
+        network.listening.delete(5201);
+        await run.retry('api');
+        await settle();
+        processOf('docker rm -f shop-api').exit(0);
+        await settle();
+        expect(processOf('docker rm -f shop-api').options.variables).toEqual({ STRIPE_KEY: 'sk_live' });
+      });
+
+      it('should build a running bundled service again with the new variables, counting a revision', async () => {
+        bundles.entries.add(`${FOLDER}/apps/store/out`);
+        variables = { store: { VITE_KEY: 'a' } };
+        const run = createRun({ mode: 'bundled', preview });
+        run.open('store');
+        await settle();
+        processOf('pnpm install').exit(0);
+        await settle();
+        processOf('pnpm build').exit(0);
+        await settle();
+        expect(stateOf(run, 'store')).toMatchObject({ status: 'running', revision: 1 });
+
+        variables = { store: { VITE_KEY: 'b' } };
+        run.applyVariables();
+        await settle();
+        expect(stateOf(run, 'store')).toMatchObject({ status: 'starting', phase: 'build' });
+        processOf('pnpm build').exit(0);
+        await settle();
+
+        expect(startsOf('pnpm build')).toHaveLength(2);
+        expect(processOf('pnpm build').options.variables).toEqual({ VITE_KEY: 'b' });
+        expect(stateOf(run, 'store')).toMatchObject({ status: 'running', revision: 2 });
+      });
+
+      it('should end a bundled build that is running and build again with the new variables', async () => {
+        variables = { store: { VITE_KEY: 'a' } };
+        const run = createRun({ mode: 'bundled', preview });
+        run.open('store');
+        await settle();
+        processOf('pnpm install').exit(0);
+        await settle();
+        const first = processOf('pnpm build');
+
+        variables = { store: { VITE_KEY: 'b' } };
+        run.applyVariables();
+        await settle();
+
+        expect(first.stopped).toBe(true);
+        expect(startsOf('pnpm build')).toHaveLength(2);
+        expect(processOf('pnpm build').options.variables).toEqual({ VITE_KEY: 'b' });
+      });
+
+      it('should keep a failed bundled build failed until a retry, which builds with the new variables', async () => {
+        listenAll();
+        variables = { store: { VITE_KEY: 'a' } };
+        const bundled = createRun({ mode: 'bundled', preview });
+        bundled.open('store');
+        await settle();
+        processOf('pnpm install').exit(0);
+        await settle();
+        processOf('pnpm build').exit(2);
+        await settle();
+        const builds = startsOf('pnpm build').length;
+
+        variables = { store: { VITE_KEY: 'b' } };
+        bundled.applyVariables();
+        await settle();
+
+        expect(stateOf(bundled, 'store').status).toBe('failed');
+        expect(startsOf('pnpm build')).toHaveLength(builds);
+        await bundled.retry('store');
+        await settle();
+        expect(processOf('pnpm build').options.variables).toEqual({ VITE_KEY: 'b' });
+      });
+
+      it('should do nothing once the run stopped', async () => {
+        listenAll();
+        variables = secret('sk_test');
+        const run = createRun({ preview });
+        await openApi(run);
+        await run.stop();
+        const startedBefore = processes.started.length;
+
+        variables = secret('sk_live');
+        run.applyVariables();
+        await settle();
+
+        expect(processes.started).toHaveLength(startedBefore);
+      });
+    });
+  });
+
+  describe('masking', () => {
+    const preview: ProjectPreview = { setup: [INSTALL], services: [{ ...ADMIN, dependsOn: [] }] };
+    const adminOutput = (run: PreviewRun) => run.output({ kind: 'service', service: 'admin', phase: 'start' })?.snapshot().lines;
+
+    it('should mask the values of the masker in the output of a setup step and of a service', async () => {
+      listenAll();
+      masker.replace(['s3cret-value']);
+      const run = createRun({ preview });
+
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').print('token s3cret-value\n');
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('vite --port 5200').print('using s3cret-value\n');
+
+      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['token •••']);
+      expect(adminOutput(run)).toEqual(['using •••']);
+    });
+
+    it('should mask again the output kept of the setup steps and of the services, telling the readers to start over', async () => {
+      listenAll();
+      const run = createRun({ preview });
+      run.open('admin');
+      await settle();
+      processOf('pnpm install').print('token other-secret\n');
+      processOf('pnpm install').exit(0);
+      await settle();
+      processOf('vite --port 5200').print('using other-secret\n');
+      outputs.length = 0;
+
+      masker.replace(['other-secret']);
+      run.remask();
+
+      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['token •••']);
+      expect(adminOutput(run)).toEqual(['using •••']);
+      expect(outputs).toEqual(expect.arrayContaining([
+        { source: { kind: 'setup', step: 'install' }, event: { kind: 'reset' } },
+        { source: { kind: 'service', service: 'admin', phase: 'start' }, event: { kind: 'reset' } },
+      ]));
+    });
+  });
+
   describe('setup', () => {
     const preview: ProjectPreview = { setup: [INSTALL, GENERATE], services: [{ ...ADMIN, dependsOn: [] }] };
 
@@ -565,7 +927,7 @@ describe('PreviewRun', () => {
         setup: [{ name: 'install', status: 'running' }, { name: 'generate', status: 'waiting' }],
         services: [{ name: 'admin', web: true, dependsOn: [], phases: ['start'], status: 'waiting' }],
       });
-      expect(processes.started.map(process => process.options)).toEqual([{ folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null }]);
+      expect(processes.started.map(process => process.options)).toEqual([{ folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null, variables: {} }]);
 
       processOf('pnpm install').exit(0);
       await settle();
@@ -618,12 +980,12 @@ describe('PreviewRun', () => {
       expect(run.snapshot()).toMatchObject({ setup: [{ status: 'failed', error: 'The setup step "install" stopped', code: 'preview.setupStopped' }, { status: 'waiting' }] });
 
       rs.spyOn(processes, 'start').mockImplementation(() => {
-        throw new Error('spawn sh ENOENT');
+        throw Object.assign(new Error('spawn sh ENOENT with s3cret-value'), { code: 'ENOENT' });
       });
       await run.retry('admin');
       await settle();
       expect(run.snapshot()).toMatchObject({ setup: [{ name: 'install', status: 'failed' }, { status: 'waiting' }] });
-      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['spawn sh ENOENT']);
+      expect(run.output({ kind: 'setup', step: 'install' })?.snapshot().lines).toEqual(['ENOENT']);
     });
 
     it('should end a step that runs too long', async () => {
@@ -931,8 +1293,8 @@ describe('PreviewRun', () => {
       await settle();
 
       expect(processes.started.map(process => process.options)).toEqual([
-        { folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null },
-        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null },
+        { folder: FOLDER, directory: FOLDER, command: 'pnpm install', port: null, variables: {} },
+        { folder: FOLDER, directory: `${FOLDER}/apps/store`, command: 'pnpm build', port: null, variables: {} },
       ]);
       expect(run.snapshot()).toEqual({ status: 'active', setup: [{ name: 'install', status: 'done' }], services: [{ name: 'store', web: true, dependsOn: ['api'], phases: ['build'], status: 'running', revision: 1 }] });
       expect(run.bundleDirectory('store')).toBe(`${FOLDER}/apps/store/out`);
@@ -1016,7 +1378,7 @@ describe('PreviewRun', () => {
     const ended = deferred<void>();
     const run = new PreviewRun(
       { folder: FOLDER, mode: 'dev', preview: { setup: [], services: [{ ...ADMIN, dependsOn: [] }] }, previousEnded: ended.promise },
-      { processes, network, proxies, bundles, fingerprints, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: setup(progress) }), onChange: () => undefined, onOutput: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
+      { processes, network, proxies, bundles, fingerprints, proxyHost: '127.0.0.1', proxySessionTtlMs: () => 1_000, variables: () => ({}), masker, coordinateSetup: (_folder, progress, setup) => ({ progress, outcome: setup(progress) }), onChange: () => undefined, onOutput: () => undefined, onActivity: () => undefined, onFailure: () => undefined },
     );
 
     run.open('admin');

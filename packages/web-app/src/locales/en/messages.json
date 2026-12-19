@@ -272,5 +272,16 @@
     "unknownDependency": "Service \"{{service}}\" depends on \"{{dependency}}\", which is not a service",
     "badPortReference": "Service \"{{service}}\" names {port:{{reference}}}, which must be a dependency that listens on {port}",
     "cycle": "Service \"{{service}}\" depends on itself through its dependencies"
+  },
+  "projectVariables": {
+    "invalidKey": "The key \"{{key}}\" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most {{max}} characters",
+    "reservedKey": "The key \"{{key}}\" is reserved by ARC",
+    "duplicateKey": "The key \"{{key}}\" is already in this service, ignoring case",
+    "valueTooLong": "A value has at most {{max}} bytes",
+    "controlCharacter": "A value cannot hold control characters other than tab and line breaks",
+    "tooManyKeys": "A service has at most {{max}} keys",
+    "saveTooLarge": "The variables take more than {{max}} KiB, which is the most a save holds",
+    "unknownService": "Project \"{{project}}\" has no service named \"{{service}}\"",
+    "noRecordedPreview": "Project \"{{project}}\" has no recorded preview"
   }
 }

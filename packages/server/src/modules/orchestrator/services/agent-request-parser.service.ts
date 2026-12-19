@@ -32,7 +32,7 @@ export type ParsedAgentRequests =
   | { readonly kind: 'none' }
   | { readonly kind: 'requests'; readonly requests: readonly AgentRequest[]; readonly rest: string; readonly raw: readonly string[] };
 
-const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_get_preview|project_set_preview|preview_show|task_undo)\b([^>]*)>/gi;
+const REQUEST_TAG = /<(\/?)(artifact_list|artifact_read|artifact_create|artifact_update|artifact_comment|skill_read|skill_list|skill_write|project_create|project_get_preview|project_set_preview|project_get_variables|project_add_variables|preview_show|task_undo)\b([^>]*)>/gi;
 const CHILD_TAG = /<(\/?)(section|pull_request)\b([^>]*)>/gi;
 const PREVIEW_CHILD_TAG = /<(\/?)(setup|service)\b([^>]*)>/gi;
 const DELEGATE_BLOCK = /<delegate\b[^>]*>[\s\S]*?<\/delegate>/gi;
@@ -51,6 +51,8 @@ const ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   project_create: ['name', 'template'],
   project_get_preview: ['project'],
   project_set_preview: ['project', 'revision'],
+  project_get_variables: ['project'],
+  project_add_variables: ['project', 'service', 'keys'],
   preview_show: ['project', 'task', 'service'],
   task_undo: ['task'],
 };
@@ -135,6 +137,12 @@ export class AgentRequestParserService {
       }
       case 'project_set_preview':
         return this.readProjectSetPreview(attributes, content);
+      case 'project_get_variables': {
+        const project = attributes.get('project')?.trim();
+        return project ? { kind: 'project_get_variables', project } : { fail: '<project_get_variables> needs a project attribute, as in <project_get_variables project="my-app"/>.' };
+      }
+      case 'project_add_variables':
+        return this.readProjectAddVariables(attributes);
       case 'preview_show':
         return this.readPreviewShow(attributes);
       case 'task_undo':
@@ -301,6 +309,15 @@ export class AgentRequestParserService {
     return outside.trim()
       ? { fail: 'A <project_set_preview> holds only <setup .../> and <service .../> tags.' }
       : { setup, services };
+  }
+
+  private readProjectAddVariables(attributes: TagAttributes): AgentRequest | Fail {
+    const project = attributes.get('project')?.trim();
+    const service = attributes.get('service')?.trim();
+    const keys = (attributes.get('keys') ?? '').split(',').map(key => key.trim()).filter(Boolean);
+    return project && service && keys.length > 0
+      ? { kind: 'project_add_variables', project, service, keys }
+      : { fail: '<project_add_variables> needs a project, a service and the keys to add, as in <project_add_variables project="my-app" service="api" keys="STRIPE_KEY,RECAPTCHA_SECRET"/>.' };
   }
 
   private readPreviewShow(attributes: TagAttributes): AgentRequest | Fail {

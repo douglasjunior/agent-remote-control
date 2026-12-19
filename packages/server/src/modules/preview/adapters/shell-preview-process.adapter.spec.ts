@@ -4,7 +4,7 @@ import { StubChildSpawner } from '../../child-processes/testing/stub-child-spawn
 import { previewName, ShellPreviewProcessAdapter } from './shell-preview-process.adapter.js';
 
 
-const OPTIONS = { folder: '/workspaces/shop', directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200', port: 5200 };
+const OPTIONS = { folder: '/workspaces/shop', directory: '/workspaces/shop', command: 'pnpm dev -- --port 5200', port: 5200, variables: {} };
 
 describe('ShellPreviewProcessAdapter', () => {
   let spawner: StubChildSpawner;
@@ -32,13 +32,46 @@ describe('ShellPreviewProcessAdapter', () => {
   });
 
   it('should give a process without a port of its own none, and the ports of the services it names', () => {
-    adapter.start({ folder: '/workspaces/shop/.worktrees/T-1', directory: '/workspaces/shop/.worktrees/T-1', command: 'docker compose up', port: null, servicePorts: { api: 4100, 'admin-api': 4200 } });
+    adapter.start({ folder: '/workspaces/shop/.worktrees/T-1', directory: '/workspaces/shop/.worktrees/T-1', command: 'docker compose up', port: null, servicePorts: { api: 4100, 'admin-api': 4200 }, variables: {} });
 
     expect(spawner.spawned[0]!.options!.env).toEqual({
       HOST: '127.0.0.1',
       ARC_PREVIEW_NAME: previewName('/workspaces/shop/.worktrees/T-1'),
       ARC_PORT_API: '4100',
       ARC_PORT_ADMIN_API: '4200',
+      BROWSER: 'none',
+      FORCE_COLOR: '0',
+      NO_COLOR: '1',
+    });
+  });
+
+  it('should give the process the variables it is given', () => {
+    adapter.start({ ...OPTIONS, variables: { STRIPE_KEY: 'sk_test', RECAPTCHA_SITE_KEY: 'site' } });
+
+    expect(spawner.spawned[0]!.options!.env).toEqual({
+      STRIPE_KEY: 'sk_test',
+      RECAPTCHA_SITE_KEY: 'site',
+      HOST: '127.0.0.1',
+      ARC_PREVIEW_NAME: previewName('/workspaces/shop'),
+      PORT: '5200',
+      BROWSER: 'none',
+      FORCE_COLOR: '0',
+      NO_COLOR: '1',
+    });
+  });
+
+  it('should keep its own variables over a variable of the same name', () => {
+    adapter.start({
+      ...OPTIONS,
+      servicePorts: { api: 4100 },
+      variables: { PORT: '1', HOST: '0.0.0.0', ARC_PREVIEW_NAME: 'x', ARC_PORT_API: '2', BROWSER: 'firefox', FORCE_COLOR: '1', NO_COLOR: '0' },
+    });
+
+    expect(spawner.spawned[0]!.options!.env).toEqual({
+      HOST: '127.0.0.1',
+      ARC_PREVIEW_NAME: previewName('/workspaces/shop'),
+      PORT: '5200',
+      ARC_PORT_API: '4100',
       BROWSER: 'none',
       FORCE_COLOR: '0',
       NO_COLOR: '1',
@@ -54,10 +87,11 @@ describe('ShellPreviewProcessAdapter', () => {
 
     spawner.last.stdout.emit('data', Buffer.from('ready\n'));
     spawner.last.stderr.emit('data', Buffer.from('warn\n'));
-    spawner.last.emit('error', new Error('spawn sh ENOENT'));
+    spawner.last.emit('error', Object.assign(new Error('spawn sh ENOENT with s3cret-value'), { code: 'ENOENT' }));
+    spawner.last.emit('error', new Error('no code with s3cret-value'));
     spawner.last.emit('close', 0);
 
-    expect(output).toEqual(['ready\n', 'warn\n', 'spawn sh ENOENT\n']);
+    expect(output).toEqual(['ready\n', 'warn\n', 'ENOENT\n', 'UNKNOWN\n']);
     expect(exits).toEqual([0]);
   });
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { PathsModule } from '../paths/paths.module.js';
 import { DataDirectoryService } from '../paths/services/data-directory.service.js';
+import { IFileSystemPort } from '../storage/ports/file-system.port.js';
 import { StorageModule } from '../storage/storage.module.js';
 
 import { DATABASE_ENTITIES, DATABASE_MIGRATIONS } from './constants/database-schema.constant.js';
@@ -16,17 +17,27 @@ import { SqliteTransactionService } from './services/sqlite-transaction.service.
     PathsModule,
     StorageModule,
     TypeOrmModule.forRootAsync({
-      imports: [PathsModule],
-      inject: [DataDirectoryService],
-      useFactory: (dataDirectory: DataDirectoryService) => ({
-        type: 'better-sqlite3',
-        database: join(dataDirectory.resolve(), 'arc.sqlite'),
-        entities: DATABASE_ENTITIES,
-        migrations: DATABASE_MIGRATIONS,
-        migrationsRun: true,
-        synchronize: false,
-        enableWAL: true,
-      }),
+      imports: [PathsModule, StorageModule],
+      inject: [DataDirectoryService, IFileSystemPort],
+      useFactory: async (dataDirectory: DataDirectoryService, fileSystem: IFileSystemPort) => {
+        const directory = dataDirectory.resolve();
+        const database = join(directory, 'arc.sqlite');
+        await fileSystem.restrictToOwner([
+          { path: directory, kind: 'directory', create: true },
+          { path: database, kind: 'file', create: true },
+          { path: `${database}-wal`, kind: 'file', create: false },
+          { path: `${database}-shm`, kind: 'file', create: false },
+        ]);
+        return {
+          type: 'better-sqlite3' as const,
+          database,
+          entities: DATABASE_ENTITIES,
+          migrations: DATABASE_MIGRATIONS,
+          migrationsRun: true,
+          synchronize: false,
+          enableWAL: true,
+        };
+      },
     }),
   ],
   providers: [

@@ -312,6 +312,15 @@ describe('AgentRequestParserService', () => {
     expect(parser.parse('<project_set_preview project="shop" revision="none"><service name="web" command="x"/></project_set_preview>')).toMatchObject({ requests: [{ kind: 'project_set_preview', revision: null }] });
     expect(parser.parse('<project_get_preview project="shop"/>')).toMatchObject({ requests: [{ kind: 'project_get_preview', project: 'shop' }] });
     expect(parser.parse('<project_get_preview/>')).toMatchObject({ requests: [{ kind: 'invalid', reason: '<project_get_preview> needs a project attribute, as in <project_get_preview project="my-app"/>.' }] });
+    expect(parser.parse('<project_get_variables project="shop"/>')).toMatchObject({ requests: [{ kind: 'project_get_variables', project: 'shop' }] });
+    expect(parser.parse('<project_get_variables/>')).toMatchObject({ requests: [{ kind: 'invalid', reason: expect.stringContaining('<project_get_variables> needs a project attribute') }] });
+    expect(parser.parse('<project_add_variables project="shop" service="api" keys="A, B"/>')).toMatchObject({
+      requests: [{ kind: 'project_add_variables', project: 'shop', service: 'api', keys: ['A', 'B'] }],
+    });
+    for (const tag of ['<project_add_variables service="api" keys="A"/>', '<project_add_variables project="shop" keys="A"/>', '<project_add_variables project="shop" service="api"/>', '<project_add_variables project="shop" service="api" keys=" , "/>']) {
+      expect(parser.parse(tag)).toMatchObject({ requests: [{ kind: 'invalid', reason: expect.stringContaining('<project_add_variables> needs a project, a service and the keys to add') }] });
+    }
+    expect(parser.parse('Write `<project_add_variables project="shop" service="api" keys="A"/>` to add.')).toEqual({ kind: 'none' });
     expect(parser.parse('<preview_show project="shop" service="admin"/>')).toEqual({
       kind: 'requests',
       requests: [{ kind: 'preview_show', project: 'shop', service: 'admin' }],

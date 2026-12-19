@@ -69,8 +69,11 @@ it is taken, every container on a host port the command chooses, every dependenc
 a front reaching its backend through its dev server or a relative address, configuration from a template into an
 ignored file, every command unattended in the foreground), and when one fails, nothing recorded that works around it
 but the smallest change a developer of the project would accept, brought to the user and made a task once agreed (the
-README test and the workarounds it rules out); the values of one run on the command line (a variable set wins over
-`.env`), installs that never rewrite the lockfile (each manager's frozen mode; a lockfile out of step is a change of the
+README test and the workarounds it rules out); that a command sets no environment variable unless the app needs it and cannot get it from its own configuration or from
+what ARC sets (the usual exception is a dependency's port the app reads under its own name, `DB_PORT={port:mysql}`; port
+markers stay in commands and app defaults stay in the app's own configuration), that a service that listens keeps `{port}`
+where its tool takes it (`--port {port}`, or `PORT={port}` when the app reads only `PORT`, a `HOST=` assignment being
+redundant), installs that never rewrite the lockfile (each manager's frozen mode; a lockfile out of step is a change of the
 project or of the task), a missing ignored `.env` copied from the template by a setup step, and `ARC_PREVIEW_NAME`
 for what a tool keeps by name; reading the README,
 manifests, workspace file and compose files to find every app with a page (each front of a monorepo), its backends and
@@ -84,10 +87,12 @@ a workspace); the services (at most `MAX_PREVIEW_SERVICES`) with `{port}`, `{por
 which gives them the 60 s the service has to listen) and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
 grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface), whose database is
 a compose service started on its own `{port}` under a name of the run, with its cleanup; that a failure is fixed in the
-recorded preview, a cause in the project's files going to the user; that homologation and stage credentials go in the
-file the project ignores, never in a command, the board or a versioned file, the missing ones asked of the user in one
-round of questions without options (typed or attached) and written only there, one left unanswered leaving its
-integration off and named with its variable and file, and fetching one from elsewhere needing the user's consent; that
+recorded preview, a cause in the project's files going to the user; that homologation and stage credentials are
+variables of the service that reads them: it adds their keys with `project_add_variables` (the tag
+`<project_add_variables project service keys/>` on the tags interface), reads which keys exist and have a value with
+`project_get_variables`, tells the user in the chat to fill them in Preview → Variables and ends its turn, never asks for a
+value in the chat and never writes one to a file, a command, the board or a versioned file; that a file generated from variables in a `prepare_command` is one the project ignores
+(`git check-ignore`), never versioned; that
 steps and services run only through the preview, never by hand; that a preview still starting is shown again to keep
 waiting, after `SHOW_PREVIEW_TIMEOUT_MS` on the tags interface and `SHOW_PREVIEW_TOOL_TIMEOUT_MS` on the tools one; and
 that what `preview_show` answers is what the user sees, so the user is never asked to check or reload the preview or

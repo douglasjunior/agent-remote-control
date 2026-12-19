@@ -7,8 +7,11 @@ import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fix
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -52,6 +55,7 @@ function setup() {
   const workspace = new StubWorkspacePort(['my-app']);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
+  const projectVariables = new StubProjectVariablesPort(projectPreviews);
   const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
@@ -68,6 +72,8 @@ function setup() {
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
     new TaskFlowService(new StubTaskFoldersPort()),
+    new ListVariableKeysUseCase(workspace, projectVariables),
+    new AddVariableKeysUseCase(workspace, projectVariables),
   );
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
@@ -75,7 +81,7 @@ function setup() {
     port.supportsHttpMcp = true;
     return { port, credential: credentialOf(toolSessions.open(port, { requester, ...(onSkill ? { onSkill } : {}) })) };
   };
-  return { useCase, requests, artifacts, skills, toolSessions, open };
+  return { useCase, requests, artifacts, skills, toolSessions, open, projectPreviews, projectVariables };
 }
 
 /** The board without the times and ids each write stamps, which differ between two runs of the same change. */
@@ -139,6 +145,12 @@ describe('RunAgentToolUseCase', () => {
     ['the skills of every role', as('CEO'), 'skill_list', {}, '<skill_list/>', false],
     ['the skill list, refused to a role that does not write skills', developer, 'skill_list', {}, '<skill_list/>', true],
     ['a skill write', as('CEO'), 'skill_write', { name: 'deploy', description: 'Deploys.', roles: ['qa', 'developer'], content: ' Run it. ' }, '<skill_write name="deploy" roles="QA,DEVELOPER" description="Deploys.">Run it.</skill_write>', false],
+    ['a variables read with no recorded preview', as('TECH_LEAD'), 'project_get_variables', { project: 'my-app' }, '<project_get_variables project="my-app"/>', true],
+    ['a variables read of an unknown project', as('TECH_LEAD'), 'project_get_variables', { project: 'nope' }, '<project_get_variables project="nope"/>', true],
+    ['a variables read, refused to a role that does not record previews', developer, 'project_get_variables', { project: 'my-app' }, '<project_get_variables project="my-app"/>', true],
+    ['a key addition with no recorded preview', as('TECH_LEAD'), 'project_add_variables', { project: 'my-app', service: 'api', keys: ['STRIPE_KEY'] }, '<project_add_variables project="my-app" service="api" keys="STRIPE_KEY"/>', true],
+    ['a key addition of a comma-separated list', as('TECH_LEAD'), 'project_add_variables', { project: 'my-app', service: 'api', keys: 'A, B' }, '<project_add_variables project="my-app" service="api" keys="A,B"/>', true],
+    ['a key addition, refused to a role that does not record previews', developer, 'project_add_variables', { project: 'my-app', service: 'api', keys: ['A'] }, '<project_add_variables project="my-app" service="api" keys="A"/>', true],
   ])('should carry out %s exactly as the tag does', async (_label, requester, tool, args, tag, fails) => {
     const viaTag = setup();
     const viaTool = setup();
@@ -154,6 +166,24 @@ describe('RunAgentToolUseCase', () => {
     expect(result).toEqual({ status: 'done', text: expected.body, isError: fails });
     expect(await boardOf(viaTool)).toEqual(await boardOf(viaTag));
     expect(viaTool.skills.written).toEqual(viaTag.skills.written);
+  });
+
+  it('should read and add the keys of a service through the tools without any value in the answers', async () => {
+    const { useCase, open, projectPreviews, projectVariables } = setup();
+    await projectPreviews.save('my-app', { setup: [], services: [previewService({ name: 'api', command: 'api --port {port}' }), previewService({ name: 'admin', command: 'vite', web: true })] });
+    await projectVariables.update('my-app', () => ({ change: { services: ['api'], rows: [{ service: 'api', key: 'A', value: 's3cret-value' }, { service: 'api', key: 'B', value: '' }] }, result: null }));
+    const { credential } = open(as('TECH_LEAD'));
+
+    const listed = await useCase.execute(credential, 'project_get_variables', { project: 'my-app' });
+    expect(listed).toMatchObject({ isError: false, text: expect.stringContaining('- api: A (has a value), B (no value)\n- admin: no keys') });
+    expect(JSON.stringify(listed)).not.toContain('s3cret-value');
+
+    const added = await useCase.execute(credential, 'project_add_variables', { project: 'my-app', service: 'api', keys: ['a', 'Token', 'TOKEN'] });
+    expect(added).toMatchObject({ isError: false, text: expect.stringContaining('- api: A (has a value), B (no value), Token (no value)') });
+    expect(JSON.stringify(added)).not.toContain('s3cret-value');
+    expect(projectVariables.rows('my-app').find(row => row.key === 'A')).toEqual({ service: 'api', key: 'A', value: 's3cret-value' });
+
+    await expect(useCase.execute(credential, 'project_add_variables', { project: 'my-app', service: 'api', keys: [] })).resolves.toMatchObject({ isError: true, text: 'Name the keys to add in keys, as in ["STRIPE_KEY"]. (in project_add_variables)' });
   });
 
   it('should read a skill in the variant of the tools interface, which a tag reads on the tags interface', async () => {

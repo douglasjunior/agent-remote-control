@@ -10,8 +10,10 @@ import { createArtifactsService } from '../../artifacts/testing/artifacts-servic
 import type { InMemoryArtifactStoreFake } from '../../artifacts/testing/in-memory-artifact-store.fake.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -219,7 +221,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
     const taskFlow = new TaskFlowService(taskFolders);
-    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspacePort, projectPreviews), new RecordProjectPreviewUseCase(workspacePort, projectPreviews), previewKit.show, undoDirectChange, taskFlow);
+    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspacePort, projectPreviews), new RecordProjectPreviewUseCase(workspacePort, projectPreviews), previewKit.show, undoDirectChange, taskFlow, new ListVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)));
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);
     const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);

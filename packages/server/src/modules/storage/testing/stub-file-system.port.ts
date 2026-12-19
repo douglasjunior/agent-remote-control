@@ -1,4 +1,4 @@
-import type { IFileSystemPort } from '../ports/file-system.port.js';
+import type { IFileSystemPort, OwnerOnlyEntry } from '../ports/file-system.port.js';
 
 
 /** Backed by state where specs observe or steer the adapters: binaries in PATH, readable files, deleted files and read text. */
@@ -56,6 +56,13 @@ export class StubFileSystem implements IFileSystemPort {
 
   async deleteFile(filePath: string): Promise<void> {
     this.deletedFiles.push(filePath);
+  }
+
+  /** The entries of each `restrictToOwner` call, in order. */
+  readonly restricted: OwnerOnlyEntry[][] = [];
+
+  async restrictToOwner(entries: readonly OwnerOnlyEntry[]): Promise<void> {
+    this.restricted.push([...entries]);
   }
 
   joinPath(...segments: string[]): string {

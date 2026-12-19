@@ -63,6 +63,10 @@ export class AgentToolRequestService {
         return { kind: 'project_get_preview', project: this.required(args, 'project').trim() };
       case 'project_set_preview':
         return this.projectSetPreview(args);
+      case 'project_get_variables':
+        return { kind: 'project_get_variables', project: this.required(args, 'project').trim() };
+      case 'project_add_variables':
+        return this.projectAddVariables(args);
       case 'preview_show':
         return this.previewShow(args);
       case 'task_undo':
@@ -70,6 +74,14 @@ export class AgentToolRequestService {
       default:
         return this.skillWrite(args);
     }
+  }
+
+  private projectAddVariables(args: Args): AgentRequest {
+    const keys = this.strings(args, 'keys');
+    if (!keys?.length) {
+      throw new InvalidArgument('Name the keys to add in keys, as in ["STRIPE_KEY"].');
+    }
+    return { kind: 'project_add_variables', project: this.required(args, 'project').trim(), service: this.required(args, 'service').trim(), keys };
   }
 
   private list(args: Args): AgentRequest {

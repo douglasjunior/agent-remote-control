@@ -360,6 +360,98 @@ describe('NodeFileSystemAdapter', () => {
     });
   });
 
+  describe('restrictToOwner', () => {
+    let warnSpy: ReturnType<typeof rs.spyOn>;
+
+    function errno(code: string): NodeJS.ErrnoException {
+      const error = new Error(code) as NodeJS.ErrnoException;
+      error.code = code;
+      return error;
+    }
+
+    beforeEach(() => {
+      rs.mocked(chmod).mockReset();
+      rs.mocked(mkdir).mockReset();
+      rs.mocked(writeFile).mockReset();
+      warnSpy = rs.spyOn(Logger.prototype, 'warn').mockImplementation(rs.fn());
+    });
+
+    afterEach(() => {
+      warnSpy.mockRestore();
+    });
+
+    it('should create a directory with its parents and set it to the owner alone', async () => {
+      await new NodeFileSystemAdapter().restrictToOwner([{ path: '/data/arc', kind: 'directory', create: true }]);
+
+      expect(mkdir).toHaveBeenCalledWith('/data/arc', { recursive: true, mode: 0o700 });
+      expect(chmod).toHaveBeenCalledWith('/data/arc', 0o700);
+    });
+
+    it('should create a missing file empty without truncating an existing one and set it to the owner alone', async () => {
+      await new NodeFileSystemAdapter().restrictToOwner([{ path: '/data/arc.sqlite', kind: 'file', create: true }]);
+
+      expect(writeFile).toHaveBeenCalledWith('/data/arc.sqlite', '', { flag: 'a', mode: 0o600 });
+      expect(chmod).toHaveBeenCalledWith('/data/arc.sqlite', 0o600);
+    });
+
+    it('should tighten an existing entry without creating it', async () => {
+      await new NodeFileSystemAdapter().restrictToOwner([
+        { path: '/data/dir', kind: 'directory', create: false },
+        { path: '/data/arc.sqlite-wal', kind: 'file', create: false },
+      ]);
+
+      expect(mkdir).not.toHaveBeenCalled();
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(chmod).toHaveBeenNthCalledWith(1, '/data/dir', 0o700);
+      expect(chmod).toHaveBeenNthCalledWith(2, '/data/arc.sqlite-wal', 0o600);
+    });
+
+    it('should skip silently an entry that does not exist and is not created', async () => {
+      rs.mocked(chmod).mockRejectedValueOnce(enoent());
+
+      await new NodeFileSystemAdapter().restrictToOwner([
+        { path: '/data/arc.sqlite-shm', kind: 'file', create: false },
+        { path: '/data/next', kind: 'file', create: false },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(chmod).toHaveBeenCalledWith('/data/next', 0o600);
+    });
+
+    it.each(['EPERM', 'EROFS'])('should warn naming the path on %s and go on with the next entry', async (code) => {
+      rs.mocked(chmod).mockRejectedValueOnce(errno(code));
+
+      await new NodeFileSystemAdapter().restrictToOwner([
+        { path: '/data/refused', kind: 'directory', create: false },
+        { path: '/data/next', kind: 'file', create: false },
+      ]);
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0][0])).toContain('/data/refused');
+      expect(chmod).toHaveBeenCalledWith('/data/next', 0o600);
+    });
+
+    it('should reject on any other error', async () => {
+      rs.mocked(chmod).mockRejectedValueOnce(errno('EIO'));
+
+      await expect(new NodeFileSystemAdapter().restrictToOwner([{ path: '/data', kind: 'directory', create: false }])).rejects.toThrow('EIO');
+    });
+
+    it('should change nothing on Windows', async () => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      try {
+        await new NodeFileSystemAdapter().restrictToOwner([{ path: 'C:\\data', kind: 'directory', create: true }]);
+      } finally {
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+      }
+
+      expect(mkdir).not.toHaveBeenCalled();
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(chmod).not.toHaveBeenCalled();
+    });
+  });
+
   describe('deleteFile', () => {
     it('should remove the file forcing a no-op when it does not exist', async () => {
       rs.mocked(rm).mockResolvedValueOnce(undefined);

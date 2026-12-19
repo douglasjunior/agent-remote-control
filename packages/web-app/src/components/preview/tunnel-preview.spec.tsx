@@ -121,6 +121,16 @@ describe('TunnelPreview', () => {
       expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
     });
 
+    it('should offer the variables only once the project has a recorded preview', async () => {
+      const { app, panel } = await openRemote();
+      act(() => app.connection.emitEvent(state({ configured: false })));
+      expect(within(panel).queryByRole('button', { name: 'Variables' })).not.toBeInTheDocument();
+
+      act(() => app.connection.emitEvent(state()));
+
+      expect(await within(panel).findByRole('button', { name: 'Variables' })).toBeInTheDocument();
+    });
+
     it('should ask to set up a project that has no build command, in the chat', async () => {
       const { user, app, panel } = await openRemote();
       act(() => app.connection.emitEvent(state({ configured: false })));

@@ -27,6 +27,8 @@ import { PreviewReloadNotifierService } from './services/preview-reload-notifier
 import { PreviewRunsService } from './services/preview-runs.service.js';
 import { PreviewTargetService } from './services/preview-target.service.js';
 import { PreviewTunnelService } from './services/preview-tunnel.service.js';
+import { PreviewVariablesChangesService } from './services/preview-variables-changes.service.js';
+import { PreviewVariablesService } from './services/preview-variables.service.js';
 import { IssuePreviewTicketUseCase } from './use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from './use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from './use-cases/open-preview.use-case.js';
@@ -46,9 +48,11 @@ import { WatchPreviewOutputUseCase } from './use-cases/watch-preview-output.use-
     { provide: IPreviewFocusNotifierPort, useClass: PreviewFocusNotifierService },
     { provide: IPreviewReloadNotifierPort, useClass: PreviewReloadNotifierService },
     PreviewOutputService,
+    PreviewVariablesService,
     PreviewRunsService,
     { provide: IPreviewReleasePort, useExisting: PreviewRunsService },
     PreviewChangesService,
+    PreviewVariablesChangesService,
     PreviewTunnelService,
     PreviewTargetService,
     StartPreviewUseCase,

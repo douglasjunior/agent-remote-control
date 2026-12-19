@@ -1,6 +1,6 @@
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
-import { StubProjectPreviewPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
@@ -8,6 +8,7 @@ import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.j
 import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
+import { PreviewVariablesService } from '../services/preview-variables.service.js';
 import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
@@ -38,6 +39,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const bundles = new StubPreviewBundlePort();
   const runtimeSettings = new StubRuntimeSettings();
   const projectPreviews = new StubProjectPreviewPort();
+  const variablesPort = new StubProjectVariablesPort(projectPreviews);
   const workspace = new StubWorkspacePort(folders);
   const taskFolders = new StubTaskFoldersPort();
   const fingerprints = new StubFileFingerprintPort();
@@ -53,7 +55,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   });
   taskFolders.existing.add(taskFolders.resolvePath(PREVIEW_CONVERSATION, 'T-1'));
   const outputs = new PreviewOutputService();
-  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, fingerprints, outputs);
+  const runs = new PreviewRunsService(processes, network, proxies, bundles, runtimeSettings, fingerprints, outputs, new PreviewVariablesService(variablesPort));
   const targets = new PreviewTargetService(workspace, projectPreviews, artifacts, taskFolders);
   const start = new StartPreviewUseCase(targets, runs);
   return {
@@ -63,6 +65,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     bundles,
     runtimeSettings,
     projectPreviews,
+    variablesPort,
     workspace,
     taskFolders,
     fingerprints,

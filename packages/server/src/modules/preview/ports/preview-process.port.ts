@@ -17,6 +17,8 @@ export type PreviewProcessOptions = {
   readonly port: number | null;
   /** The ports of other services, given as `ARC_PORT_<NAME>` (the name in upper case, dashes as underscores). */
   readonly servicePorts?: Readonly<Record<string, number>>;
+  /** The service's variables with a value, set under ARC's own. */
+  readonly variables: Readonly<Record<string, string>>;
 };
 
 export interface IPreviewProcessPort {

@@ -100,6 +100,16 @@ describe('PreviewPanel', () => {
     expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('should offer the variables only once the project has a recorded preview', async () => {
+    const { app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ configured: false })));
+    expect(within(panel).queryByRole('button', { name: 'Variables' })).not.toBeInTheDocument();
+
+    act(() => app.connection.emitEvent(state()));
+
+    expect(within(panel).getByRole('button', { name: 'Variables' })).toBeInTheDocument();
+  });
+
   it('should ask the CEO to set up a project that has recorded no preview, through the composer', async () => {
     const { user, app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ configured: false })));

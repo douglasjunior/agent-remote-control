@@ -5,8 +5,10 @@ import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -37,6 +39,7 @@ function setup() {
   const workspace = new StubWorkspacePort(['my-app']);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
+  const projectVariables = new StubProjectVariablesPort(projectPreviews);
   const previewKit = createPreviewKit(['my-app']);
   const artifacts = createArtifactsService({ conversationId: 'c1' }).service;
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
@@ -53,6 +56,8 @@ function setup() {
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts, projectGit, runtime),
     new TaskFlowService(new StubTaskFoldersPort()),
+    new ListVariableKeysUseCase(workspace, projectVariables),
+    new AddVariableKeysUseCase(workspace, projectVariables),
   );
   const service = new AgentToolsService(
     toolSessions,

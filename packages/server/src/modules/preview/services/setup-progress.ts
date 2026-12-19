@@ -6,6 +6,7 @@ import type { PreviewSetupStep } from '../../projects/models/project-preview.mod
 import { codedError } from '../utils/preview-run.util.js';
 
 import { OutputLog, type OutputLogEvent } from './output-log.js';
+import type { OutputMasker } from './output-masker.js';
 
 
 type StepStatus =
@@ -27,9 +28,9 @@ export class SetupProgress {
   private readonly changeListeners = new Set<() => void>();
   private readonly outputListeners = new Set<(step: string, event: OutputLogEvent) => void>();
 
-  constructor(steps: readonly PreviewSetupStep[]) {
+  constructor(steps: readonly PreviewSetupStep[], masker: OutputMasker) {
     this.steps = steps.map((step) => {
-      const log = new OutputLog();
+      const log = new OutputLog(masker);
       log.onEvent(event => this.outputListeners.forEach(listener => listener(step.name, event)));
       return { step, log, current: { status: 'waiting' } };
     });
@@ -53,6 +54,11 @@ export class SetupProgress {
   /** The output of a step, `undefined` for a step the setup does not have. */
   output(step: string): OutputLog | undefined {
     return this.find(step)?.log;
+  }
+
+  /** Masks the output kept of every step again. */
+  remask(): void {
+    this.steps.forEach(({ log }) => log.remask());
   }
 
   begin(step: string): void {

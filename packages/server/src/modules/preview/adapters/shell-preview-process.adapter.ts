@@ -7,6 +7,7 @@ import { IChildProcessRegistryPort } from '../../child-processes/ports/child-pro
 import { IChildSpawnerPort } from '../../child-processes/ports/child-spawner.port.js';
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import { type IPreviewProcess, type IPreviewProcessPort, type PreviewProcessOptions } from '../ports/preview-process.port.js';
+import { errorCodeOf } from '../utils/preview-run.util.js';
 
 
 /**
@@ -27,6 +28,7 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
+        ...options.variables,
         HOST: PREVIEW_HOST,
         ARC_PREVIEW_NAME: previewName(options.folder),
         ...(options.port !== null && { PORT: String(options.port) }),
@@ -43,7 +45,7 @@ export class ShellPreviewProcessAdapter implements IPreviewProcessPort {
     child.stdout!.on('data', collect);
     child.stderr!.on('data', collect);
     child.on('error', (error) => {
-      outputListeners.forEach(listener => listener(`${error.message}\n`));
+      outputListeners.forEach(listener => listener(`${errorCodeOf(error)}\n`));
     });
     child.on('close', code => exitListeners.forEach(listener => listener(code)));
 

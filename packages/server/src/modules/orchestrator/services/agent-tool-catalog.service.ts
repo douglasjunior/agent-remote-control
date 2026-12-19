@@ -63,7 +63,7 @@ export class AgentToolCatalogService {
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
-      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool()] : []),
+      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool(), this.projectGetVariablesTool(), this.projectAddVariablesTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
       ...(access.undo ? [this.taskUndoTool()] : []),
     ];
@@ -196,6 +196,26 @@ export class AgentToolCatalogService {
       name: 'project_get_preview',
       description: 'Reads how a project runs its previews, as recorded (by an agent or edited by the user), as the input of project_set_preview that records it unchanged, with its revision: read it before recording the preview, and change only what must change.',
       inputSchema: object({ project: string('Project folder name in the workspace.') }, ['project']),
+    };
+  }
+
+  private projectGetVariablesTool(): AgentToolDefinition {
+    return {
+      name: 'project_get_variables',
+      description: 'Lists, for each service of a project\'s recorded preview, the keys of its environment variables and whether each has a value. Values are never shown.',
+      inputSchema: object({ project: string('Project folder name in the workspace.') }, ['project']),
+    };
+  }
+
+  private projectAddVariablesTool(): AgentToolDefinition {
+    return {
+      name: 'project_add_variables',
+      description: 'Adds keys, with no value, to the environment variables of a service of a project\'s recorded preview, for credentials the service reads; keys it already has stay as they are. The person fills the values in Preview → Variables: never ask for them or write them anywhere.',
+      inputSchema: object({
+        project: string('Project folder name in the workspace.'),
+        service: string('The service that reads the variables, as recorded in the preview.'),
+        keys: stringList('The keys to add, such as STRIPE_KEY.'),
+      }, ['project', 'service', 'keys']),
     };
   }
 

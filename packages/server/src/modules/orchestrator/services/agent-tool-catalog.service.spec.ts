@@ -30,12 +30,24 @@ describe('AgentToolCatalogService', () => {
     const names = (role: string) => catalog.tools(role).map(tool => tool.name);
 
     expect(names('CEO')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'skill_list', 'skill_write', 'project_create', 'preview_show', 'task_undo']);
-    expect(names('TECH_LEAD')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'project_get_preview', 'project_set_preview', 'preview_show']);
+    expect(names('TECH_LEAD')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read', 'project_get_preview', 'project_set_preview', 'project_get_variables', 'project_add_variables', 'preview_show']);
     expect(names('PRODUCT_OWNER')).toEqual(['artifact_list', 'artifact_read', 'artifact_create', 'artifact_update', 'artifact_comment', 'skill_read']);
     expect(names('GIT_OPS')).toEqual(['artifact_list', 'artifact_read', 'artifact_update', 'artifact_comment', 'skill_read', 'project_create']);
     expect(names('DEVELOPER')).toEqual(['artifact_list', 'artifact_read', 'artifact_update', 'artifact_comment', 'skill_read']);
     expect(names('CODE_REVIEWER')).toEqual(['artifact_list', 'artifact_read', 'artifact_update', 'artifact_comment', 'skill_read']);
     expect(names('IT_SUPPORT')).toEqual(['artifact_list', 'artifact_read', 'artifact_comment', 'skill_read']);
+  });
+
+  it('should give the variable tools only keys and no way to set, read or remove a value', () => {
+    const { catalog } = setup();
+
+    expect(propertiesOf(catalog, 'TECH_LEAD', 'project_get_variables')).toEqual(['project']);
+    expect(propertiesOf(catalog, 'TECH_LEAD', 'project_add_variables')).toEqual(['project', 'service', 'keys']);
+    expect(toolOf(catalog, 'TECH_LEAD', 'project_add_variables')?.inputSchema).toMatchObject({ required: ['project', 'service', 'keys'], properties: { keys: { type: 'array', items: { type: 'string' } } } });
+    for (const role of ['CEO', 'PRODUCT_OWNER', 'GIT_OPS', 'DEVELOPER', 'CODE_REVIEWER', 'IT_SUPPORT', 'QA', 'UX_DESIGNER']) {
+      expect(catalog.tools(role).map(tool => tool.name)).not.toContain('project_get_variables');
+      expect(catalog.tools(role).map(tool => tool.name)).not.toContain('project_add_variables');
+    }
   });
 
   it('should build the CEO update from the fields and the one section it writes, without the frozen status', () => {

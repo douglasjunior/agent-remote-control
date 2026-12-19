@@ -14,7 +14,8 @@ import {
   UPLOAD_CHUNK_BYTES,
 } from './limits.js';
 import { previewHostSchema, previewModeSchema, previewNameSchema, previewOutputSourceSchema, previewWatchIdSchema, previewTaskSchema } from './preview.js';
-import { previewCommandsSchema } from './project-preview.js';
+import { MAX_SENT_ENTRIES, previewCommandsSchema } from './project-preview.js';
+import { serviceVariablesSchema } from './project-variables.js';
 import { pushSubscriptionSchema } from './push.js';
 import { requirementInstallNameSchema } from './requirements.js';
 import { squadDescriptionSchema, squadNameSchema, squadProfileInputSchema } from './squad.js';
@@ -107,6 +108,15 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
    * the running previews of the project stop and open again with them.
    */
   z.object({ type: z.literal('project.preview.save'), requestId: z.string(), project: z.string().min(1), revision: z.string().min(1).max(64), commands: previewCommandsSchema }),
+  /** Asks for the variables of each service of a project's recorded preview, answered by `project.variables`. */
+  z.object({ type: z.literal('project.variables.get'), requestId: z.string(), project: z.string().min(1) }),
+  /** Asks for the keys of each service of a project and whether each has a value, answered by `project.variables.keyList`. */
+  z.object({ type: z.literal('project.variables.keys'), requestId: z.string(), project: z.string().min(1) }),
+  /**
+   * Saves the variables of the services of a project, read at `revision`, answered by `project.variables.result`. The
+   * keys and values are not bounded here so the server answers `invalid` with every rule they break.
+   */
+  z.object({ type: z.literal('project.variables.save'), requestId: z.string(), project: z.string().min(1), revision: z.string().min(1).max(64), services: z.array(serviceVariablesSchema).max(MAX_SENT_ENTRIES) }),
   /** Asks which tasks of the conversation have a folder to preview. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**

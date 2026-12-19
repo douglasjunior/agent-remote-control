@@ -14,6 +14,7 @@ import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
 import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewWatchIdSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { projectPreviewIssueSchema, recordedPreviewCommandsSchema } from './project-preview.js';
+import { projectVariableIssueSchema, serviceVariableKeysSchema, serviceVariablesSchema } from './project-variables.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
 import { settingsRestartSchema, settingViewSchema } from './settings.js';
 import { skillDetailSchema, skillSummarySchema } from './skill.js';
@@ -178,6 +179,28 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       z.object({ outcome: z.literal('refused'), reason: z.string(), ...codedFieldsShape }),
     ]),
   }),
+  /** Answers `project.variables.get`: the variables of each service of the recorded preview and the `revision` they were read at. */
+  z.object({ type: z.literal('project.variables'), requestId: z.string(), project: z.string(), services: z.array(serviceVariablesSchema), revision: z.string() }),
+  /** Answers `project.variables.keys`: the keys of each service with whether each has a value; `missing` when some key has none. */
+  z.object({ type: z.literal('project.variables.keyList'), requestId: z.string(), project: z.string(), services: z.array(serviceVariableKeysSchema), missing: z.boolean() }),
+  /**
+   * Answers `project.variables.save`: `saved` with the new `revision`; `invalid` with every rule the save breaks;
+   * `conflict` when the variables changed since the person read them, with what they hold now; `refused` with why,
+   * which also answers a `project.variables.get` or `project.variables.keys` the server refuses.
+   */
+  z.object({
+    type: z.literal('project.variables.result'),
+    requestId: z.string(),
+    project: z.string(),
+    result: z.discriminatedUnion('outcome', [
+      z.object({ outcome: z.literal('saved'), revision: z.string() }),
+      z.object({ outcome: z.literal('invalid'), issues: z.array(projectVariableIssueSchema) }),
+      z.object({ outcome: z.literal('conflict'), services: z.array(serviceVariablesSchema), revision: z.string() }),
+      z.object({ outcome: z.literal('refused'), reason: z.string(), ...codedFieldsShape }),
+    ]),
+  }),
+  /** Broadcast when the variables of a project change, without values: `missing` says whether some key has no value. */
+  z.object({ type: z.literal('project.variables.changed'), project: z.string(), missing: z.boolean() }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target and, when given, one of its previews. */

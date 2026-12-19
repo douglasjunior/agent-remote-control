@@ -4,8 +4,10 @@ description: >
   Projects created from a template and how each project runs its previews: the projects module
   (CreateProjectFromTemplateUseCase, the templates under packages/server/templates, git init with a first commit, the
   project preview store with the setup steps and services the preview runs, ProjectPreview, projectPreviewSchema,
-  startOrder), created when the CEO asks for it with its `project_create` tool. Use when adding a template, changing how
-  a project is created, or reading or validating the preview of a project.
+  startOrder), the per-service environment variables of a preview (IProjectVariablesPort, the read, save, list-keys and
+  add-keys use cases, key and value rules, reserved keys), created when the CEO asks for it with its `project_create`
+  tool. Use when adding a template, changing how a project is created, reading or validating the preview of a project, or
+  storing, reading or adding its variables.
 ---
 
 # Projects
@@ -13,7 +15,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever a rule described here changes: the templates, the creation steps, the project preview,
-> its validation or store, or the `projects.list` broadcast. A refactor that keeps the described behaviour leaves it alone.
+> its validation or store, the project variables, or the `projects.list` broadcast. A refactor that keeps the described behaviour leaves it alone.
 
 `packages/server/src/modules/projects/` makes project folders in `WORKSPACE_DIR` from the templates in
 `packages/server/templates/<folder>`. A project is a direct subfolder of the workspace, the name every other module
@@ -107,9 +109,63 @@ skill runs it.
   every other field; other steps or services than the recorded ones are a conflict. Each runs in one
   `IProjectPreviewPort.update`, so nothing is written between the read and the write, and a save notifies the
   `onChange` listeners, which stop the project's running previews.
-- The module exports `IProjectPreviewPort`, `CreateProjectFromTemplateUseCase` and the
-  three preview use cases, so the
+- The module exports `IProjectPreviewPort`, `IProjectVariablesPort`, `CreateProjectFromTemplateUseCase`, the
+  three preview use cases and the four variables use cases, so the
   preview, orchestrator and web modules import `ProjectsModule`.
+
+## Project variables
+
+The environment variables of each service of a project's preview, which a person fills in the web app and the `preview`
+skill passes to every process of the service. They hold credentials (reCAPTCHA, Firebase or Stripe keys), so an agent
+never reads a value.
+
+- Storage: the table `project_service_variable` (`ProjectServiceVariableEntity`, `entities/`): `project`, `service`,
+  `key` (`TEXT NOT NULL COLLATE NOCASE`, so a service never holds two keys that differ only by case; a key keeps the
+  spelling it was first given) and `value`, primary key `(project, service, key)`. A versioned migration of the `database`
+  module creates it. The values are readable in `arc.sqlite`, which only its owner can open (see the `database` skill).
+- `IProjectVariablesPort` (`SqliteProjectVariablesAdapter`): `all(project)` (every stored row, hidden services included,
+  by service then key ignoring case), `read(project, read)` (one transaction that hands the recorded preview and the
+  stored rows to `read` as a `VariablesContext` and returns what it returns, writing and telling nobody), `update(project,
+  decide)` (one `SqliteTransactionService.run` that reads `project_preview` and the stored rows, hands both to `decide`
+  as a `VariablesContext`, and applies the
+  `VariablesDecision { change?, result }`: `change` replaces every row of the services it names; a decision without
+  `change` writes and tells nobody) and `onChange(listener)`, which hears the project name and never values. There is no
+  cascade from `project_preview`: recording a preview again prunes only its ports.
+- Variables belong to (project, service name). Recording the preview again changes neither them nor their revision. A
+  service that a recording drops or renames keeps its rows, hidden while no service has that name, and they return when a
+  service with that name reappears. No use case deletes a row of a hidden service, and an agent can delete nothing.
+- The visible variables are those of the services of the recorded preview, in recorded order, each with its keys in
+  `compareVariableKeys` order (ASCII-folded, equal to `NOCASE`) and its values. The revision
+  (`variablesRevision`, `utils/project-variables.util.ts`) is the first 16 hex digits of the sha256 of that list, so
+  hidden rows never change it.
+- The rules live in `packages/protocol/src/project-variables.ts`, shared with the web form: a key matches
+  `^[A-Za-z_][A-Za-z0-9_]*$` and has at most 128 characters (`projectVariables.invalidKey`, naming the key); `hasValue` says whether a value is not empty; the reserved keys, compared
+  ignoring case, are `PORT`, `HOST`, `BROWSER`, `FORCE_COLOR`, `NO_COLOR`, `PWD` and any key starting with `ARC_`, which
+  the children's environment or ARC sets itself (`projectVariables.reservedKey`); keys of a service are unique ignoring
+  case (`duplicateKey`); a value is text of at most 16 KiB in UTF-8 bytes (`valueTooLong`), may span lines, and refuses NUL and
+  the C0 control characters other than tab, LF and CR (`controlCharacter`); a service holds at most 64 keys
+  (`tooManyKeys`); a save command, as sent, is at most 192 KiB, the UTF-8 bytes of the `JSON.stringify` of the whole command
+  (`saveTooLarge`). An empty value means no value: the key stays stored and is not passed to the service's processes, so the
+  app's own default applies. Form values are literal; port markers stay in commands.
+- `ReadProjectVariablesUseCase.execute(project)`: the visible services with keys and values, and the revision.
+  `SaveProjectVariablesUseCase.execute({ project, revision, services, commandBytes })` answers `saved { revision }`,
+  `invalid { issues }`, `conflict { services, revision }` or `refused`, in one `IProjectVariablesPort.update` (the read and
+  list-keys use cases use `read`): an unknown project (`preview.unknownProject`) and a project with no recorded preview
+  (`projectVariables.noRecordedPreview`) are refused, by `unknownProjectFailure` and `noRecordedPreviewFailure` of
+  `utils/project-variables.util.ts`, which the four use cases share; a revision, or a service set (names and order), that differs from
+  the visible one is a `conflict` with the latest; a broken rule is `invalid` with every issue, each with a `code`, and so is a save whose
+  `commandBytes` passes the limit (`projectVariables.saveTooLarge`, no field path), checked after the conflict check; a valid
+  save replaces only the rows of the visible services, and one identical to what is stored writes and tells nobody.
+- `ListVariableKeysUseCase.execute(project)`: per visible service its keys and `hasValue`, never a value, and `missing`
+  (a visible key has no value). `AddVariableKeysUseCase.execute({ project, service, keys })` adds the keys a service lacks
+  with no value and answers the resulting keys with `hasValue`. A key that exists (ignoring case) changes nothing, and the
+  first spelling of a key in one request wins. An unknown project or service (`projectVariables.unknownService`), no
+  recorded preview, a key that is invalid or reserved (the first one in request order is reported, with its code and the key, cut to 128 characters), or an
+  add that would take the service past 64 keys refuses with a reason and a `code` and adds nothing, all-or-nothing. An add
+  of keys that all exist changes nothing and tells nobody; an add that writes a key without a value notifies the `onChange`
+  listeners, which the attention marker relies on.
+- Agents with `projects.setPreview` reach the last two through the `project_get_variables` and `project_add_variables`
+  tools (see the `orchestrator` skill); the web channel calls all four (see the `web-channel` skill).
 
 ## Web channel and web app
 

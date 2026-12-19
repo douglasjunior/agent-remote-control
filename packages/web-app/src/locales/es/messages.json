@@ -272,5 +272,16 @@
     "unknownDependency": "El servicio \"{{service}}\" depende de \"{{dependency}}\", que no es un servicio",
     "badPortReference": "El servicio \"{{service}}\" nombra {port:{{reference}}}, que debe ser una dependencia que escuche en {port}",
     "cycle": "El servicio \"{{service}}\" depende de sí mismo a través de sus dependencias"
+  },
+  "projectVariables": {
+    "invalidKey": "La clave \"{{key}}\" no es válida: una clave empieza con una letra o un guion bajo, solo tiene letras, dígitos y guiones bajos, y como máximo {{max}} caracteres",
+    "reservedKey": "La clave \"{{key}}\" está reservada por ARC",
+    "duplicateKey": "La clave \"{{key}}\" ya está en este servicio, sin distinguir mayúsculas de minúsculas",
+    "valueTooLong": "Un valor tiene como máximo {{max}} bytes",
+    "controlCharacter": "Un valor no puede tener caracteres de control salvo tabulación y saltos de línea",
+    "tooManyKeys": "Un servicio tiene como máximo {{max}} claves",
+    "saveTooLarge": "Las variables ocupan más de {{max}} KiB, que es el máximo de un guardado",
+    "unknownService": "El proyecto \"{{project}}\" no tiene un servicio llamado \"{{service}}\"",
+    "noRecordedPreview": "El proyecto \"{{project}}\" no tiene una vista previa grabada"
   }
 }

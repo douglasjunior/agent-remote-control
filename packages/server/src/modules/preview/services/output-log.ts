@@ -1,5 +1,6 @@
 import { PREVIEW_OUTPUT_EVENT_BYTES } from '@agent-remote-control/protocol/preview';
 
+import type { OutputMasker } from './output-masker.js';
 
 /** The end of the output of one setup step or one phase of a service that is kept, in bytes. */
 export const LOG_BYTES_KEPT = 64 * 1024;
@@ -18,7 +19,7 @@ export type OutputLogSnapshot = { readonly lines: readonly string[]; readonly cu
 
 /**
  * The end of the output of one setup step or one phase of a service: whole lines, without ANSI sequences, trailing
- * blanks or empty lines, within `LOG_BYTES_KEPT`; a line longer than `LINE_BYTES_KEPT` keeps its end, on a character
+ * blanks or empty lines, with the values of the masker hidden, within `LOG_BYTES_KEPT`; a line longer than `LINE_BYTES_KEPT` keeps its end, on a character
  * boundary. A line is kept once its newline arrives, the process ends (`end`) or it passes `PENDING_LINE_BYTES`, and of
  * a line a carriage return rewrote (a progress bar) only what was written last. Listeners hear every change.
  */
@@ -28,6 +29,8 @@ export class OutputLog {
   private cut = false;
   private pending = '';
   private readonly listeners = new Set<(event: OutputLogEvent) => void>();
+
+  constructor(private readonly masker: OutputMasker) {}
 
   snapshot(): OutputLogSnapshot {
     return { lines: [...this.kept], cut: this.cut };
@@ -64,14 +67,19 @@ export class OutputLog {
     this.emit({ kind: 'reset' });
   }
 
-  private keep(parts: readonly string[]): void {
-    const lines = parts.map(cleanLine).filter(line => line !== '').map((line) => {
-      if (Buffer.byteLength(line) <= LINE_BYTES_KEPT) {
-        return line;
-      }
+  /** Masks the kept lines again, after the masker took other values, and tells the listeners to start over. */
+  remask(): void {
+    this.kept = this.kept.map(line => this.capped(this.masker.mask(line)));
+    this.bytes = this.kept.reduce((total, line) => total + Buffer.byteLength(line) + 1, 0);
+    while (this.bytes > LOG_BYTES_KEPT) {
+      this.bytes -= Buffer.byteLength(this.kept.shift()!) + 1;
       this.cut = true;
-      return tailBytes(line, LINE_BYTES_KEPT);
-    });
+    }
+    this.emit({ kind: 'reset' });
+  }
+
+  private keep(parts: readonly string[]): void {
+    const lines = parts.map(cleanLine).filter(line => line !== '').map(line => this.capped(this.masker.mask(line)));
     if (lines.length === 0) {
       return;
     }
@@ -84,6 +92,14 @@ export class OutputLog {
     this.kept = kept;
     this.bytes = bytes;
     this.emit({ kind: 'append', lines: kept.slice(-lines.length) });
+  }
+
+  private capped(line: string): string {
+    if (Buffer.byteLength(line) <= LINE_BYTES_KEPT) {
+      return line;
+    }
+    this.cut = true;
+    return tailBytes(line, LINE_BYTES_KEPT);
   }
 
   private emit(event: OutputLogEvent): void {

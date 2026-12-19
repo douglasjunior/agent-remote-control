@@ -8,6 +8,7 @@ import { Switch } from '../ui/switch.js';
 
 import { PreviewCommandsButton } from './preview-commands-dialog.js';
 import { Loading, Notice, PreviewBody, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
+import { PreviewVariablesButton } from './preview-variables-dialog.js';
 import { serviceStateOf } from './preview-view.js';
 import { TunnelFrame } from './tunnel-frame.js';
 import { usePreviewOrigin } from './use-preview-origin.js';
@@ -45,6 +46,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
         <ServiceSelect previews={view?.previews ?? []} service={service} onChange={selectService} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {choice !== null && view?.configured === true && <PreviewCommandsButton project={choice.target.project} />}
+          {choice !== null && view?.configured === true && <PreviewVariablesButton project={choice.target.project} />}
           <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
             {t('tunnel.liveReload')}
             <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label={t('tunnel.liveReload')} />

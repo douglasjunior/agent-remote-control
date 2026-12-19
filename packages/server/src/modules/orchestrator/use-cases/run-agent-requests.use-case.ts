@@ -9,7 +9,9 @@ import { SHOW_PREVIEW_TOOL_TIMEOUT_MS } from '../../preview/constants/preview-li
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { PROJECT_TEMPLATES } from '../../projects/constants/project-templates.constant.js';
 import type { RecordedProjectPreview } from '../../projects/models/project-preview-write.model.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { webServices } from '../../projects/utils/project-preview.util.js';
@@ -23,6 +25,7 @@ import { AgentRequestParserService } from '../services/agent-request-parser.serv
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { previewForLog } from '../utils/log-preview.util.js';
 import { previewAsRequest } from '../utils/project-preview-request.util.js';
+import { refusalText, variablesListText } from '../utils/project-variables-text.util.js';
 import { escapeTagAttribute } from '../utils/protocol-tag.util.js';
 
 import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
@@ -83,6 +86,8 @@ export class RunAgentRequestsUseCase {
     private readonly showPreview: ShowPreviewUseCase,
     private readonly undoDirectChange: UndoDirectChangeUseCase,
     private readonly taskFlow: TaskFlowService,
+    private readonly listVariableKeys: ListVariableKeysUseCase,
+    private readonly addVariableKeys: AddVariableKeysUseCase,
   ) {}
 
   /**
@@ -203,6 +208,10 @@ export class RunAgentRequestsUseCase {
         return this.getProjectPreview(request, requester);
       case 'project_set_preview':
         return this.setProjectPreview(request, requester);
+      case 'project_get_variables':
+        return this.getProjectVariables(request, requester);
+      case 'project_add_variables':
+        return this.addProjectVariables(request, requester);
       case 'preview_show':
         return this.runPreviewShow(request, requester);
       case 'task_undo':
@@ -297,6 +306,28 @@ export class RunAgentRequestsUseCase {
         return { request: 'project_set_preview', name: request.project, body: `Recorded the preview of project "${request.project}". ${opens} Its running previews stopped and start again with it when opened. Its revision is "${outcome.revision}": record later changes at it.` };
       }
     }
+  }
+
+  private async getProjectVariables({ project }: Extract<AgentRequest, { kind: 'project_get_variables' }>, { role }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_get_variables', name: project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setPreview) {
+      return fail('You cannot read project variables.');
+    }
+    const listed = await this.listVariableKeys.execute(project);
+    return listed.ok
+      ? { request: 'project_get_variables', name: project, body: variablesListText(project, listed.services) }
+      : fail(refusalText(listed));
+  }
+
+  private async addProjectVariables({ project, service, keys }: Extract<AgentRequest, { kind: 'project_add_variables' }>, { role }: AgentRequester): Promise<Result> {
+    const fail = (body: string): Result => ({ request: 'project_add_variables', name: project, failed: true, body });
+    if (!this.agentRegistry.getProjectAccess(role).setPreview) {
+      return fail('You cannot add project variables.');
+    }
+    const added = await this.addVariableKeys.execute({ project, service, keys });
+    return added.ok
+      ? { request: 'project_add_variables', name: project, body: variablesListText(project, [{ service, keys: added.keys }]) }
+      : fail(refusalText(added));
   }
 
   private async runPreviewShow(request: Extract<AgentRequest, { kind: 'preview_show' }>, { role, conversationId, agentInterface = 'tags' }: AgentRequester): Promise<Result> {

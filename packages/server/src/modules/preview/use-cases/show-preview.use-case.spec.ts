@@ -83,6 +83,33 @@ describe('ShowPreviewUseCase', () => {
     expect(kit.focusNotifier.events).toEqual([]);
   });
 
+  it('should answer with the logs of a failing service without the values stored for the project', async () => {
+    await kit.variablesPort.update('shop', () => ({
+      change: { services: ['api'], rows: [{ service: 'api', key: 'DATABASE_URL', value: 's3cret-value' }] },
+      result: undefined,
+    }));
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
+
+    kit.processes.started[0].print('connect failed: s3cret-value');
+    kit.processes.started[0].exit(1);
+
+    const outcome = await pending;
+    expect(outcome).toMatchObject({ ok: false, logs: ['connect failed: •••'] });
+    expect(JSON.stringify(outcome)).not.toContain('s3cret-value');
+  });
+
+  it('should answer with only the error code of a service whose process cannot start', async () => {
+    rs.spyOn(kit.processes, 'start').mockImplementation(() => {
+      throw Object.assign(new Error('spawn E2BIG with s3cret-value'), { code: 'E2BIG' });
+    });
+
+    const outcome = await kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+
+    expect(outcome).toMatchObject({ ok: false, error: 'Service "api": The preview could not start: E2BIG' });
+    expect(JSON.stringify(outcome)).not.toContain('s3cret-value');
+  });
+
   it('should answer with the failure of a setup step', async () => {
     await kit.projectPreviews.save('shop', { ...PREVIEW, setup: [{ name: 'install', command: 'pnpm install', directory: null }] });
     const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });

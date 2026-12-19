@@ -119,5 +119,23 @@
     "loadLatest": "Cargar los más recientes",
     "saved": "Guardado. Las vistas previas de este proyecto se reinician con estos comandos.",
     "connectionClosed": "La conexión se cerró antes de que el servidor respondiera. Inténtalo de nuevo."
+  },
+  "variables": {
+    "open": "Variables",
+    "openMissing": "Variables (una clave no tiene valor)",
+    "title": "Variables",
+    "description": "Las variables de entorno con las que arrancan los servicios de \"{{project}}\", mostradas aquí en texto plano. Guardar reinicia solo los servicios cuyas variables cambiaron, en las vistas previas en ejecución y en las carpetas de tareas; los demás siguen ejecutándose, y una clave sin valor no reinicia nada.",
+    "loading": "Cargando las variables…",
+    "noRows": "Aún no hay variables.",
+    "key": "Clave",
+    "value": "Valor",
+    "empty": "Esta clave aún no tiene valor. Complétala o elimina la fila.",
+    "addRow": "Añadir variable",
+    "deleteRow": "Eliminar variable",
+    "issues": "Corrige esto antes de guardar:",
+    "changed": "Estas variables cambiaron desde que las abriste.",
+    "loadLatest": "Cargar las más recientes",
+    "saved": "Guardado. Solo reinician los servicios cuyas variables cambiaron.",
+    "connectionClosed": "La conexión se cerró antes de que el servidor respondiera. Inténtalo de nuevo."
   }
 }

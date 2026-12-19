@@ -44,6 +44,24 @@ const planner = agent('PLANNER', { delegation: { project: 'optional', artifact: 
 const CEO_SYSTEM_PROMPT = buildCeoSystemPrompt([developer], 'tags');
 
 describe('ceo.prompt', () => {
+  it('should tell the user to fill keys waiting for values in Preview → Variables, for the agent that records previews, on both interfaces', () => {
+    const lead = agent('TECH_LEAD', { projects: { setPreview: true, showPreview: true } });
+    for (const agentInterface of ['tags', 'tools'] as const) {
+      const prompt = buildCeoSystemPrompt([lead, developer], agentInterface);
+      expect(prompt).toContain('When TECH_LEAD reports keys waiting for values');
+      expect(prompt).toContain('Preview → Variables');
+      expect(prompt).toContain('without delegating again');
+    }
+  });
+
+  it('should have no rule on keys waiting for values without an agent that records previews', () => {
+    expect(buildCeoSystemPrompt([developer], 'tags')).not.toContain('Preview → Variables');
+  });
+
+  it('should keep the permission to use the project\'s own `.env`', () => {
+    expect(CEO_SYSTEM_PROMPT).toContain('the project\'s own configuration files such as its `.env`: using them needs no permission from the user.');
+  });
+
   it('should wrap the instructions so they stand apart from the user message they precede', () => {
     expect(CEO_SYSTEM_PROMPT.startsWith('[ORCHESTRATOR_INSTRUCTIONS]')).toBe(true);
     expect(CEO_SYSTEM_PROMPT.endsWith('[/ORCHESTRATOR_INSTRUCTIONS]')).toBe(true);

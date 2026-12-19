@@ -1,6 +1,7 @@
 import type { CodedText } from '@agent-remote-control/protocol/message-text';
 import type { PreviewMode, PreviewOutputSource, PreviewRunState, PreviewServicePhase, PreviewServiceState } from '@agent-remote-control/protocol/preview';
 import { type MessageCode, messageOf } from '@agent-remote-control/protocol/server-message';
+import { isDeepStrictEqual } from 'node:util';
 
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
 import { startOrder, usesOwnPort, withPorts } from '../../projects/utils/project-preview.util.js';
@@ -10,10 +11,11 @@ import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-process.port.js';
 import type { IPreviewProxyPort } from '../ports/preview-proxy.port.js';
-import { codedError, directoryIn, errorText } from '../utils/preview-run.util.js';
+import { codedError, directoryIn, errorCodeOf, errorText } from '../utils/preview-run.util.js';
 
 import { buildBundle } from './bundle-build.js';
 import type { OutputLog, OutputLogEvent } from './output-log.js';
+import type { OutputMasker } from './output-masker.js';
 import { PreviewSetup, type PreviewSetupDependencies } from './preview-setup.js';
 import { runToEnd } from './run-to-end.js';
 import { ServiceRun } from './service-run.js';
@@ -38,6 +40,10 @@ export type PreviewRunDependencies = {
   /** The address a proxy listens on: where the server listens. */
   readonly proxyHost: string;
   readonly proxySessionTtlMs: () => number;
+  /** The variables of a service that have a value: what its processes receive. */
+  readonly variables: (service: string) => Readonly<Record<string, string>>;
+  /** Hides every stored value of the project in the output of the setup steps and of the services. */
+  readonly masker: OutputMasker;
   readonly coordinateSetup: PreviewSetupDependencies['coordinateSetup'];
   /** The state changed. */
   readonly onChange: () => void;
@@ -77,7 +83,7 @@ export class PreviewRun {
 
   constructor(private readonly options: PreviewRunOptions, private readonly deps: PreviewRunDependencies) {
     this.setup = new PreviewSetup(
-      { folder: options.folder, mode: options.mode, steps: options.preview.setup, previousEnded: options.previousEnded },
+      { folder: options.folder, mode: options.mode, steps: options.preview.setup, masker: deps.masker, previousEnded: options.previousEnded },
       {
         processes: deps.processes,
         fingerprints: deps.fingerprints,
@@ -194,6 +200,34 @@ export class PreviewRun {
     void this.buildBundled(run, generation);
   }
 
+  /** The masker took other values: the output kept is masked again and its readers start over. */
+  remask(): void {
+    this.setup.remask();
+    this.services.forEach(run => Object.values(run.logs).forEach(log => log.remask()));
+  }
+
+  /**
+   * The variables of the services changed: every service whose current start passed other variables than it would now
+   * starts again, a bundled one that is running builds again, and a failed one stays failed until a retry. A service that
+   * has not started a process yet reads the new variables at its start.
+   */
+  applyVariables(): void {
+    if (this.ended) {
+      return;
+    }
+    for (const run of this.services.values()) {
+      const { passedVariables } = run;
+      if (passedVariables === undefined || run.state.status === 'failed' || isDeepStrictEqual(passedVariables, this.deps.variables(run.definition.name))) {
+        continue;
+      }
+      if (this.options.mode === 'bundled' && run.state.status === 'running') {
+        void this.buildBundled(run, ++run.generation);
+      } else {
+        this.launch(run);
+      }
+    }
+  }
+
   /** Where a running web service listens: a page is all a browser may reach. */
   servicePort(service: string): number | undefined {
     const run = this.services.get(service);
@@ -280,6 +314,7 @@ export class PreviewRun {
       this.phasesOf(definition),
       dependencies,
       (phase, event) => this.deps.onOutput({ kind: 'service', service: definition.name, phase }, event),
+      this.deps.masker,
     );
     this.services.set(definition.name, run);
     return run;
@@ -343,6 +378,7 @@ export class PreviewRun {
       directory: directoryIn(this.options.folder, run.definition.directory),
       command: withPorts(command, null, servicePorts),
       servicePorts,
+      variables: this.passVariables(run),
       started: (process) => {
         run.process = process;
       },
@@ -386,9 +422,10 @@ export class PreviewRun {
         command: withPorts(definition.command, port, servicePorts),
         port,
         servicePorts,
+        variables: this.passVariables(run),
       });
     } catch (error) {
-      this.fail(run, 'start', messageOf('preview.startFailed', { detail: errorText(error) }));
+      this.fail(run, 'start', messageOf('preview.startFailed', { detail: errorCodeOf(error) }));
       return;
     }
     run.process = process;
@@ -466,6 +503,7 @@ export class PreviewRun {
       processes: this.deps.processes,
       bundles: this.deps.bundles,
       folder: this.options.folder,
+      variables: this.passVariables(run),
       stopped: () => this.isStale(run, generation),
       building: () => this.setState(run, { ...run.identity, status: 'starting', phase: 'build' }),
       built: (revision) => {
@@ -475,6 +513,12 @@ export class PreviewRun {
       },
       failed: failure => this.fail(run, 'build', failure),
     });
+  }
+
+  /** The variables the next process of the service receives, kept as what its current start passed. */
+  private passVariables(run: ServiceRun): Readonly<Record<string, string>> {
+    run.passedVariables = this.deps.variables(run.definition.name);
+    return run.passedVariables;
   }
 
   private becomeRunning(run: ServiceRun, proxyPort: number | undefined): void {

@@ -17,6 +17,7 @@ import { errorText } from '../utils/preview-run.util.js';
 import { PreviewOutputService } from './preview-output.service.js';
 import { PreviewRun } from './preview-run.js';
 import type { SetupOutcome, SharedSetupRun } from './preview-setup.js';
+import { PreviewVariablesService } from './preview-variables.service.js';
 import type { SetupProgress } from './setup-progress.js';
 
 
@@ -76,6 +77,7 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     @Inject(IRuntimeSettingsPort) private readonly settings: IRuntimeSettingsPort,
     @Inject(IFileFingerprintPort) private readonly fingerprints: IFileFingerprintPort,
     private readonly outputs: PreviewOutputService,
+    private readonly variables: PreviewVariablesService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -170,6 +172,10 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
   /** Opens, retries or rebuilds a service of the folder's preview; returns the state right after. */
   async start(request: PreviewStartRequest): Promise<PreviewState> {
     const { folder, project, task, mode } = request;
+    // Once the project's variables are loaded, `start` runs synchronously up to the preview's own start, as callers rely on.
+    if (!this.variables.isLoaded(project)) {
+      await this.variables.load(project);
+    }
     if (this.closing) {
       return stoppedState(folder, project, mode, 'shutdown', task);
     }
@@ -229,6 +235,26 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
     return stopped;
   }
 
+  /**
+   * The variables of `project` changed: the snapshot is read again and every active run of the project, project folder
+   * and task folders, relaunches the services whose passed variables differ. A project that never started a preview
+   * has no snapshot and nothing running, so its next start reads the stored values.
+   */
+  async applyVariables(project: string): Promise<void> {
+    if (!this.variables.isKnown(project)) {
+      return;
+    }
+    const remask = await this.variables.refresh(project);
+    for (const entry of this.entries.values()) {
+      if (entry.project === project) {
+        if (remask) {
+          entry.run.remask();
+        }
+        entry.run.applyVariables();
+      }
+    }
+  }
+
   private create(request: PreviewStartRequest): Entry {
     const { folder, project, task, mode } = request;
     const run: PreviewRun = new PreviewRun(
@@ -248,6 +274,8 @@ export class PreviewRunsService implements OnModuleDestroy, IPreviewReleasePort 
         fingerprints: this.fingerprints,
         proxyHost: this.settings.started('HOST'),
         proxySessionTtlMs: () => this.proxySessionTtlMs(),
+        variables: service => this.variables.of(project, service),
+        masker: this.variables.maskerOf(project),
         coordinateSetup: (setupFolder, progress, setup) => this.coordinateSetup(setupFolder, progress, setup),
         // A preview that stopped is reported once, by `stop`; what its processes do while they end is not news.
         onChange: () => {

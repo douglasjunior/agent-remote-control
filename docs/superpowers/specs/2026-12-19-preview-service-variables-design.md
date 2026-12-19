@@ -102,7 +102,7 @@ Mirrors the "Preview commands" flow (`project.preview.get` / `project.preview.sa
 - Read command: answers the project's visible services with keys and values plus a revision.
 - Value-free read for the panel: keys and `hasValue` per visible service (the same data as `ListVariableKeysUseCase`).
 - Save command with that revision: answers `saved` (new revision), `invalid` (issues per field, each with a `code`), `conflict` (with the latest variables and revision) or `refused`.
-- Broadcast that the project's variables changed, carrying `missing: boolean` (whether a visible key has no value) and no values: open forms reload unless edited, and the attention marker needs no values.
+- Broadcast that the project's visible variables changed (a save, or a recording of the preview that changes which services are visible), carrying `missing: boolean` (whether a visible key has no value) and no values: open forms reload unless edited, and the attention marker needs no values.
 - The protocol version increases (`PROTOCOL_VERSION` in `packages/protocol/src/protocol-version.ts`, 20 today).
 - Panel: a second button "Variables" next to "Preview commands". It opens a form with one block per service of the recorded preview, two columns, key on the left and value on the right, add and delete row, multi-line values. The person (a developer) sees and edits keys and values in plain text; nothing is masked for them.
 - Attention marker: while any key of the shown project's services has no value, the "Variables" button shows an attention marker, computed from the value-free read and the `missing` flag of the broadcast. In the form, keys without a value are highlighted; the person fills or deletes them.
@@ -122,8 +122,8 @@ The current rule that the agent writes credentials to the ignored `.env` or asks
 - Preview commands set no environment variable unless the app needs it and cannot get it from its own configuration or from what ARC already sets; the usual exception is a dependency's port the app reads under its own name (`DB_PORT={port:mysql}`). App defaults stay in the app's own configuration (for example a `.env` created from the example by a setup step and ignored by git).
 - A service that listens keeps `{port}` in its command, where the tool takes it (`--port {port}`, or `PORT={port}` when the app reads only `PORT`), since that is what makes ARC give it a port and set `PORT`. A `HOST=` assignment is redundant.
 - A file generated from variables (in `prepareCommand`) is one the project ignores (`git check-ignore`), never versioned.
-- Credentials are keys: add them with `project_add_variables` on the service that reads them, then tell the person in the chat to fill them in Preview → Variables and end the turn. No new question type. The agent never asks for credential values in chat and never writes them to files or commands.
-- The TL answers a coordinator (`prompts/tech-lead.prompt.ts`), so the CEO has a rule: when the TL reports keys waiting for values, the CEO tells the person to fill them in Preview → Variables and ends its turn without delegating again.
+- Credentials are keys: add them with `project_add_variables` on the service that reads them, then name in the answer the keys waiting for a value, which the person fills in Preview → Variables, and end the turn. No new question type. The agent never asks for credential values in chat and never writes them to files or commands.
+- The TL answers a coordinator (`prompts/tech-lead.prompt.ts`), whose "Making a preview run" says it reports the keys waiting for values and ends its turn, so the CEO has a rule: when the TL reports keys waiting for values, the CEO tells the person to fill them in Preview → Variables and ends its turn without delegating again.
 - Both interface readings (tools and tags) are updated. `packages/server/src/modules/agent-definitions/constants/built-in-skills.constant.spec.ts` (lines ~122-124) requires the tools reading of a skill to be no longer than its tags reading, so the added text is written to keep that true.
 
 ### Documentation and skills to update
@@ -166,6 +166,8 @@ Decisions of the designer, listed so the person can veto them:
 31. The masking threshold counts characters as the JavaScript string length (UTF-16 code units) after trimming; a single-line value is trimmed like each line of a multi-line value, and the masked text is the trimmed value or line.
 32. The 192 KiB limit counts the UTF-8 bytes of the save command's JSON as sent (`JSON.stringify` of the whole command); the server refuses a larger save with `saveTooLarge` and the form checks the same before sending.
 33. `project_add_variables` that would take a service past 64 keys is refused with `tooManyKeys`, all-or-nothing, like the other refusals.
+34. A row of the form whose key and value are both blank is a row the person added and left: the form does not send it.
+35. An edit of any row of the form clears the issues of the last save, since an issue names the position of its row in the command that was sent and adding or deleting a row moves the others.
 
 ## Questions asked and decisions made
 

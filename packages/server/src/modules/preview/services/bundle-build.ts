@@ -17,6 +17,8 @@ export type BundleBuildContext = {
   readonly processes: IPreviewProcessPort;
   readonly bundles: IPreviewBundlePort;
   readonly folder: string;
+  /** The variables of the service, which the build receives. */
+  readonly variables: Readonly<Record<string, string>>;
   /** The start the build belongs to is over. */
   readonly stopped: () => boolean;
   /** The build began: the service is starting its `build` phase. */
@@ -40,6 +42,7 @@ export async function buildBundle(run: ServiceRun, buildCommand: string, context
     folder: context.folder,
     directory,
     command: buildCommand,
+    variables: context.variables,
     started: (process) => {
       run.process = process;
     },

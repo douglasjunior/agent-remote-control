@@ -5,6 +5,7 @@ import type { IPreviewProcess } from '../ports/preview-process.port.js';
 import type { IPreviewProxy } from '../ports/preview-proxy.port.js';
 
 import { OutputLog, type OutputLogEvent } from './output-log.js';
+import type { OutputMasker } from './output-masker.js';
 
 
 /** The fields of a service's state that say which service it is. */
@@ -23,6 +24,8 @@ export class ServiceRun {
   port?: number;
   proxy?: IPreviewProxy;
   bundleDirectory?: string;
+  /** The variables the current start passed to its processes, once it started one; a new start clears it. */
+  passedVariables?: Readonly<Record<string, string>>;
   private settleReady: (ready: boolean) => void = () => undefined;
 
   /**
@@ -34,11 +37,12 @@ export class ServiceRun {
     phases: PreviewServicePhase[],
     readonly dependencies: readonly ServiceRun[],
     onOutput: (phase: PreviewServicePhase, event: OutputLogEvent) => void,
+    masker: OutputMasker,
   ) {
     this.identity = { name: definition.name, web: definition.web, dependsOn: [...definition.dependsOn], phases };
     this.state = { ...this.identity, status: 'waiting' };
     const logOf = (phase: PreviewServicePhase) => {
-      const log = new OutputLog();
+      const log = new OutputLog(masker);
       log.onEvent(event => onOutput(phase, event));
       return log;
     };
@@ -56,6 +60,7 @@ export class ServiceRun {
    */
   restart(): number {
     const generation = ++this.generation;
+    this.passedVariables = undefined;
     this.settle(false);
     Object.values(this.logs).forEach(log => log.clear());
     this.ready = new Promise((resolve) => {

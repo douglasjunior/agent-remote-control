@@ -1,9 +1,12 @@
+import { compareVariableKeys } from '@agent-remote-control/protocol/project-variables';
+
 import type { ProjectTemplate } from '../constants/project-templates.constant.js';
 import type { ProjectPreview } from '../models/project-preview.model.js';
 import type { IProjectPreviewPort, ProjectPreviewDecision } from '../ports/project-preview.port.js';
 import type { IProjectRepositoryPort } from '../ports/project-repository.port.js';
 import type { IProjectSetupPort, ProjectSetupResult } from '../ports/project-setup.port.js';
 import type { IProjectTemplatesPort } from '../ports/project-templates.port.js';
+import type { IProjectVariablesPort, StoredVariable, VariablesContext, VariablesDecision } from '../ports/project-variables.port.js';
 
 
 export class StubProjectTemplatesPort implements IProjectTemplatesPort {
@@ -85,5 +88,53 @@ export class StubProjectPreviewPort implements IProjectPreviewPort {
   onChange(listener: (project: string) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+}
+
+export class StubProjectVariablesPort implements IProjectVariablesPort {
+  private readonly byProject = new Map<string, StoredVariable[]>();
+  private readonly listeners = new Set<(project: string) => void>();
+
+  constructor(private readonly previews: StubProjectPreviewPort) {}
+
+  /** The rows of the project, in the order the adapter reads them. */
+  rows(project: string): readonly StoredVariable[] {
+    return [...this.byProject.get(project) ?? []].sort((a, b) => (a.service === b.service ? 0 : a.service < b.service ? -1 : 1) || compareVariableKeys(a.key, b.key));
+  }
+
+  async all(project: string): Promise<readonly StoredVariable[]> {
+    return this.rows(project);
+  }
+
+  async read<Result>(project: string, read: (context: VariablesContext) => Result): Promise<Result> {
+    return read(this.context(project));
+  }
+
+  async update<Result>(project: string, decide: (context: VariablesContext) => VariablesDecision<Result>): Promise<Result> {
+    const { change, result } = decide(this.context(project));
+    if (change === undefined) {
+      return result;
+    }
+    const seen = new Set<string>();
+    for (const { service, key } of change.rows) {
+      const identity = JSON.stringify([service, key.toLowerCase()]);
+      if (!change.services.includes(service) || seen.has(identity)) {
+        throw new Error(`The change holds the row "${service}"."${key}" outside its services or twice, which the database refuses`);
+      }
+      seen.add(identity);
+    }
+    const kept = (this.byProject.get(project) ?? []).filter(row => !change.services.includes(row.service));
+    this.byProject.set(project, [...kept, ...change.rows]);
+    this.listeners.forEach(listener => listener(project));
+    return result;
+  }
+
+  onChange(listener: (project: string) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private context(project: string): VariablesContext {
+    return { preview: this.previews.byProject.get(project) ?? null, stored: this.rows(project) };
   }
 }

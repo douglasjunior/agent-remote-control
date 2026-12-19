@@ -1,4 +1,4 @@
-/** What creating a project, changing its preview and managing skills tell the person when they cannot go ahead. */
+/** What creating a project, changing its preview and its variables, and managing skills tell the person when they cannot go ahead. */
 export const PROJECT_MESSAGES = {
   'project.nameInvalid': 'Use letters or numbers in the project name',
   'project.exists': 'A project named "{{project}}" already exists',
@@ -17,4 +17,13 @@ export const PROJECT_MESSAGES = {
   'projectPreview.unknownDependency': 'Service "{{service}}" depends on "{{dependency}}", which is not a service',
   'projectPreview.badPortReference': 'Service "{{service}}" names {port:{{reference}}}, which must be a dependency that listens on {port}',
   'projectPreview.cycle': 'Service "{{service}}" depends on itself through its dependencies',
+  'projectVariables.invalidKey': 'The key "{{key}}" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most {{max}} characters',
+  'projectVariables.reservedKey': 'The key "{{key}}" is reserved by ARC',
+  'projectVariables.duplicateKey': 'The key "{{key}}" is already in this service, ignoring case',
+  'projectVariables.valueTooLong': 'A value has at most {{max}} bytes',
+  'projectVariables.controlCharacter': 'A value cannot hold control characters other than tab and line breaks',
+  'projectVariables.tooManyKeys': 'A service has at most {{max}} keys',
+  'projectVariables.saveTooLarge': 'The variables take more than {{max}} KiB, which is the most a save holds',
+  'projectVariables.unknownService': 'Project "{{project}}" has no service named "{{service}}"',
+  'projectVariables.noRecordedPreview': 'Project "{{project}}" has no recorded preview',
 } as const;

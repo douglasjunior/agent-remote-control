@@ -14,7 +14,7 @@ Everything in the repository is written in **English**: source code, identifiers
 agent-remote-control/
 ├── .agents/                        # AI agent governance
 │   └── skills/                     # Catalog of on-demand skills (SKILL.md)
-├── data/                           # Runtime data persisted in DATA_DIR (outside Git): the SQLite database (arc.sqlite: web conversations, prompt history, global preferences such as the user language, per-conversation agent settings, agent sessions, open work and board, and the settings saved from the web), the user's own agent skills (skills/) and the JSON files the database imported (legacy-json-backup/)
+├── data/                           # Runtime data persisted in DATA_DIR (outside Git), readable by its owner alone on POSIX systems (the folder 0700, the database files 0600): the SQLite database (arc.sqlite: web conversations, prompt history, global preferences such as the user language, per-conversation agent settings, agent sessions, open work and board, and the settings saved from the web), the user's own agent skills (skills/) and the JSON files the database imported (legacy-json-backup/)
 ├── packages/
 │   ├── protocol/                   # @agent-remote-control/protocol: message contract (zod schemas) shared by server and web
 │   ├── web-app/                    # @agent-remote-control/web-app: the React interface both entries render (the host capabilities each entry provides, connection, conversations, components, pages, router, theme and its startup script, push, i18n and locale files, styles), exported by file subpath
@@ -39,7 +39,7 @@ agent-remote-control/
 │       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService)
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops
 │       │   │   ├── preview/                # Live preview: the dev server of a folder on a loopback port, its state, idle and shutdown stops
-│       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, the preview of each project: its setup steps and services (IProjectPreviewPort)
+│       │   │   ├── projects/               # Projects created from the templates in packages/server/templates: git init, the preview of each project: its setup steps and services (IProjectPreviewPort) and the environment variables of each service (IProjectVariablesPort and the use cases that read, save, list and add them)
 │       │   │   ├── remote/                 # Remote access: the host's identity, its signaling socket and the WebRTC transport of the web channel
 │       │   │   ├── requirements/           # The tools of the machine that the projects use (Git, Node.js, pnpm): whether they run (IGitAvailabilityPort), the requirements check and the installs this system offers
 │       │   │   ├── settings/               # Settings changed from the web while the server runs: catalog, saved values over environment variables over defaults, change notifications

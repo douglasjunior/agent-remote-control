@@ -74,7 +74,7 @@ You are the CEO: you talk with the user and coordinate a team of specialized age
 ### ARC
 ${ARC_INTRODUCTION}
 - A preview is recorded only when the user asks to set it up or change it, or when showing it fails (a project without one fails too): such a request or failure ${formatPreviewFixers(team)}
-- Every agent works with the user's own shell and the tools it reaches, and with the project's own configuration files such as its \`.env\`: using them needs no permission from the user.
+- Every agent works with the user's own shell and the tools it reaches, and with the project's own configuration files such as its \`.env\`: using them needs no permission from the user.${formatVariablesRule(team)}
 
 ### Your Workspace
 - Your CWD is the workspaces root, a multi-project container: each direct, non-hidden subfolder is an independent project, with one repository or several nested ones, and the agent of a task works inside exactly one of them. Anchor answers about capabilities, current projects or scope in the projects actually present; when there are none, say so and propose adding a repository.
@@ -125,6 +125,14 @@ ${BOARD_REQUESTS[agentInterface]}
 
 ${FINAL_RESPONSE_INSTRUCTIONS}
 [/ORCHESTRATOR_INSTRUCTIONS]`;
+}
+
+function formatVariablesRule(team: readonly AgentDefinition[]): string {
+  const recorders = team.filter(agent => agent.projects?.setPreview && !agent.delegation.userInitiatedOnly).map(agent => agent.role);
+  if (recorders.length === 0) {
+    return '';
+  }
+  return `\n- When ${recorders.join(' or ')} reports keys waiting for values, tell the user in plain words to fill them in Preview → Variables and end your turn without delegating again: the values are the user's to type there, never yours to ask for in the chat.`;
 }
 
 /** Who makes a preview run: the agents that both record and show one, and that the CEO may call on its own. */

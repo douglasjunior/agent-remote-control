@@ -7,7 +7,7 @@ import { previewNameSchema } from './preview.js';
 /** The longest command a person may send, in characters; the server holds a command to its own, shorter cap. */
 const MAX_SENT_COMMAND_LENGTH = 2_000;
 /** The most setup steps or services an edit may name. */
-const MAX_SENT_ENTRIES = 16;
+export const MAX_SENT_ENTRIES = 16;
 
 const sentCommandSchema = z.string().max(MAX_SENT_COMMAND_LENGTH);
 

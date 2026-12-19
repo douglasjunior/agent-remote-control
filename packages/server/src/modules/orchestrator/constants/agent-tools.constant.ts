@@ -14,6 +14,8 @@ export const AGENT_TOOL_NAMES = [
   'project_create',
   'project_get_preview',
   'project_set_preview',
+  'project_get_variables',
+  'project_add_variables',
   'preview_show',
   'task_undo',
 ] as const;

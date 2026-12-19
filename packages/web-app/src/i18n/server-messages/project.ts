@@ -23,4 +23,13 @@ export const PROJECT_TEXTS: Readonly<Record<keyof typeof PROJECT_MESSAGES, (para
   'projectPreview.unknownDependency': params => i18n.t('projectPreview.unknownDependency', { ...params, ns: 'messages' }),
   'projectPreview.badPortReference': params => i18n.t('projectPreview.badPortReference', { ...params, ns: 'messages' }),
   'projectPreview.cycle': params => i18n.t('projectPreview.cycle', { ...params, ns: 'messages' }),
+  'projectVariables.invalidKey': params => i18n.t('projectVariables.invalidKey', { ...params, ns: 'messages' }),
+  'projectVariables.reservedKey': params => i18n.t('projectVariables.reservedKey', { ...params, ns: 'messages' }),
+  'projectVariables.duplicateKey': params => i18n.t('projectVariables.duplicateKey', { ...params, ns: 'messages' }),
+  'projectVariables.valueTooLong': params => i18n.t('projectVariables.valueTooLong', { ...params, ns: 'messages' }),
+  'projectVariables.controlCharacter': params => i18n.t('projectVariables.controlCharacter', { ...params, ns: 'messages' }),
+  'projectVariables.tooManyKeys': params => i18n.t('projectVariables.tooManyKeys', { ...params, ns: 'messages' }),
+  'projectVariables.saveTooLarge': params => i18n.t('projectVariables.saveTooLarge', { ...params, ns: 'messages' }),
+  'projectVariables.unknownService': params => i18n.t('projectVariables.unknownService', { ...params, ns: 'messages' }),
+  'projectVariables.noRecordedPreview': params => i18n.t('projectVariables.noRecordedPreview', { ...params, ns: 'messages' }),
 };

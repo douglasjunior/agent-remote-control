@@ -12,7 +12,7 @@ import {
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 
-import type { IFileSystemPort } from '../ports/file-system.port.js';
+import type { IFileSystemPort, OwnerOnlyEntry } from '../ports/file-system.port.js';
 
 
 @Injectable()
@@ -101,6 +101,31 @@ export class NodeFileSystemAdapter implements IFileSystemPort {
 
   async deleteFile(filePath: string): Promise<void> {
     await rm(filePath, { force: true });
+  }
+
+  async restrictToOwner(entries: readonly OwnerOnlyEntry[]): Promise<void> {
+    if (process.platform === 'win32') {
+      return;
+    }
+
+    for (const entry of entries) {
+      const mode = entry.kind === 'directory' ? 0o700 : 0o600;
+      try {
+        if (entry.create && entry.kind === 'directory') {
+          await mkdir(entry.path, { recursive: true, mode });
+        } else if (entry.create) {
+          await writeFile(entry.path, '', { flag: 'a', mode });
+        }
+        await chmod(entry.path, mode);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException | undefined)?.code;
+        if (code === 'EPERM' || code === 'EROFS') {
+          this.logger.warn(`[Owner Only Refused] ${entry.path} (${code})`);
+        } else if (code !== 'ENOENT' || entry.create) {
+          throw error;
+        }
+      }
+    }
   }
 
   joinPath(...segments: string[]): string {

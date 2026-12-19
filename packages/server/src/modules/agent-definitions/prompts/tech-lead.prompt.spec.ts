@@ -26,6 +26,8 @@ describe('tech-lead.prompt', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('You are the only agent that records a preview, and only then: when the user asked for it, or when it failed.');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Read what is recorded first with `<project_get_preview project="..."/>`: the user may have edited its commands, and its answer is the request that records it unchanged, with its revision. Record it with `<project_set_preview project="..." revision="...">...</project_set_preview>` from that answer, revision included, changing only what the failure needs');
     expect(buildTechLeadSystemPrompt('tools')).toContain('Record it with `project_set_preview` from that answer, revision included');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('add their keys with `<project_add_variables project="..." service="..." keys="..."/>`, name the keys waiting for a value in your answer by service and key, for the user to fill in Preview → Variables, and end your turn.');
+    expect(buildTechLeadSystemPrompt('tools')).toContain('add their keys with `project_add_variables`, name the keys waiting');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A recording answers the new revision, which the next one uses; a preview changed since you read it records nothing and answers what it holds now: start again from that.');
     expect(buildTechLeadSystemPrompt('tools')).toContain('show it with `preview_show` until it runs');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees.');
