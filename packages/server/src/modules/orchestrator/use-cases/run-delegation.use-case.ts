@@ -15,7 +15,6 @@ import { ActiveTurn } from '../models/active-turn.model.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import type { OpenedAgentSession } from '../models/agent-session.model.js';
 import { DelegationControl, type DelegationEnd, type DelegationInstruction, type FollowUp } from '../models/delegation-control.model.js';
-import { PendingRequestResults } from '../models/pending-request-results.model.js';
 import type { DelegationOutcome, RunningDelegations, StartedDelegation } from '../models/running-delegations.model.js';
 import type { SessionContext } from '../models/session-context.model.js';
 import type { TaskFolderPlan } from '../models/task-folder-plan.model.js';
@@ -37,14 +36,12 @@ import { DelegationSlotService } from '../services/delegation-slot.service.js';
 import { DelegationStatusService } from '../services/delegation-status.service.js';
 import { type DirectChangeEndResult, DirectChangeService, type DirectChangeStart } from '../services/direct-change.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
-import { QuestionParserService } from '../services/question-parser.service.js';
 import { UserQuestionQueueService } from '../services/user-question-queue.service.js';
 import { startsNewTaskSession } from '../utils/delegation-session.util.js';
 import { previewForLog } from '../utils/log-preview.util.js';
 import { isPromptCancellation } from '../utils/prompt-cancellation.util.js';
 
 import { AnswerAgentQuestionsUseCase } from './answer-agent-questions.use-case.js';
-import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 
 
 /** A delegation this use case started, with what only its own runs need. */
@@ -116,12 +113,10 @@ export class RunDelegationUseCase {
     @Inject(IArtifactsPort) private readonly artifacts: IArtifactsPort,
     private readonly conversationRuntime: ConversationRuntimeService,
     private readonly questionQueue: UserQuestionQueueService,
-    private readonly questionParser: QuestionParserService,
     private readonly openWork: OpenWorkService,
     private readonly artifactFormatter: ArtifactPromptFormatterService,
     private readonly agentRound: AgentRoundService,
     private readonly agentQuestions: AnswerAgentQuestionsUseCase,
-    private readonly runAgentRequests: RunAgentRequestsUseCase,
     private readonly delegationStatus: DelegationStatusService,
     private readonly limits: DelegationLimitsConfigService,
     private readonly toolSessions: AgentToolSessionsService,
@@ -720,17 +715,9 @@ export class RunDelegationUseCase {
       answerDelivery: delivery,
       onPrompt: cost => costs.push(cost),
     });
-    const pending = new PendingRequestResults();
-    const resolveRequests = async (response: string) => pending.keep(await this.runAgentRequests.resolve(
-      response,
-      results => runRound(results),
-      { ...requester, agentInterface: this.agentRound.interfaceOf(agentPort) },
-      rest => this.questionParser.parse(rest).kind !== 'none',
-      activity => run.request.onActivity?.(activity, role),
-    ));
     const answer = async (prompt: AgentPrompt, delivery?: AnswerDelivery) => this.agentQuestions.execute(
-      await resolveRequests(await runRound(prompt, delivery)),
-      async text => resolveRequests(await runRound(pending.before(text))),
+      await runRound(prompt, delivery),
+      text => runRound(text),
       this.agentQuestions.askerFor(role, projectName, artifactId),
       run.request,
       live.openWorkId,

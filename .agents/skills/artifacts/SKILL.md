@@ -3,8 +3,8 @@ name: artifacts
 description: >
   Board of features and tasks of each conversation: the artifacts module, the IArtifactsPort and its rules
   (two levels, projects of features and tasks, dependencies, statuses, refinements, one holder per artifact, history),
-  the board tables of the SQLite store, and how agents read and write the board with artifact requests
-  (<artifact_list>, <artifact_read>, <artifact_create>, <artifact_update>, <artifact_comment>) under the access
+  the board tables of the SQLite store, and how agents read and write the board with the artifact tools
+  (artifact_list, artifact_read, artifact_create, artifact_update, artifact_comment) under the access
   of their role. Use when working with tasks, features, the board, artifact delegation or artifact permissions.
 ---
 
@@ -13,11 +13,11 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever any rule described here changes. The criterion is not
-> *which* rule — it is the nature of the change: a board invariant, port contract, request grammar or
+> *which* rule — it is the nature of the change: a board invariant, port contract, tool schema or
 > access rule changed → update; a technical refactor that preserves the described behavior → leave it alone.
 
 `packages/server/src/modules/artifacts/` keeps the board; the orchestrator lets agents use it through their
-responses, and every channel (web today, Discord later) reads and changes it through the same port.
+tools, and every channel (web today, Discord later) reads and changes it through the same port.
 
 ## Model
 
@@ -61,7 +61,7 @@ responses, and every channel (web today, Discord later) reads and changes it thr
   fixes the task finds them there.
 - **Creation**: a task that owes no refinement starts `ready` (a simple task straight to development); anything
   else starts in the `backlog`. A refinement left out takes its `DEFAULT_REFINEMENT_STATES` entry.
-- **Refinement kinds**: every rule, request attribute, tool property, prompt and channel iterates `REFINEMENT_KINDS`
+- **Refinement kinds**: every rule, tool property, prompt and channel iterates `REFINEMENT_KINDS`
   (the protocol exports the same list, checked by `artifact-catalog.constant.spec.ts`), so a new kind is added there, in
   `DEFAULT_REFINEMENT_STATES` and in the protocol only. `DEFAULT_REFINEMENT_STATES` is the state of a refinement nobody
   gave, left out of a creation or missing from an artifact stored before its kind existed: `business` and `technical`
@@ -126,33 +126,20 @@ Specs use `InMemoryArtifactStoreFake`, `buildArtifact`, `buildPopulatedArtifact`
 
 ## Agents and the board (orchestrator)
 
-- **Requests** go inside the final response and are read by `AgentRequestParserService`, ignoring Markdown code
-  and the body of `<delegate>` tags: `<artifact_list type status parent project/>`, `<artifact_read id="T-1,T-2" tree="true"/>`,
-  `<artifact_create type title project projects parent depends_on ref <kind>_refinement>` with
-  `<section name>` children, `<artifact_update id title status parent project projects depends_on branch note
-  <kind>_refinement>` (one `<kind>_refinement` attribute per refinement kind: `business_refinement`,
-  `design_refinement`, `technical_refinement`) with `<section name mode="replace|append">` and
-  `<pull_request url title repository state/>` children, `<artifact_comment id>text</artifact_comment>`, and `<task_undo task="T-1"/>` (CEO only, reverts/discards a task that holds a direct-change claim or recorded direct-change commits). `none` clears
-  `parent`, `depends_on` and `branch`; `ref` names an artifact created earlier in the same response. `project` is the project of a task and
-  `projects="a,b"` the projects of a feature (the tools take `project` and `projects: string[]`, both under the `project`
-  field of the role); the items of the `pull_requests` tool take `repository` too.
-- **Round trip**: `ExecuteAgentTurnUseCase` resolves the requests of every CEO and delegate response before anything
-  else reads it: `RunAgentRequestsUseCase` runs them in order and answers an `<request_results>` block (one
-  `<request_result request id ref status="ok|error">` each). The parser also returns the response without its requests
-  (`rest`). When that rest has an outcome (a `<delegate>` or `<question>` for the CEO, a `<question>` for a delegate),
-  it goes on as usual and the results open the agent's next prompt (`PendingRequestResults`), so the CEO sets a status
-  and delegates in one response. A response whose requests all update, comment or write a skill and succeeded, next to
-  the text of an answer, is that answer, delivered with them. Otherwise (a read, a creation, whose id the agent must read,
-  a failure, nothing but requests) the results come back right away with a note that the response was not the final
-  answer and asking for the whole final answer again, until a response carries none (at most 30 rounds); the CEO's draft is discarded first, and
-  `AgentProtocolService.visibleReply` hides the tags. The content an agent reads never passes through the CEO.
-- **Tools**: an agent whose CLI takes an HTTP MCP server also makes each request as a tool of the same name during its
-  turn; the orchestrator reads the tool's arguments into the same request and carries it out with the same checks and
-  messages, one request per call. The tags keep working alongside.
+- **Tools**: agents reach the board only through the tools of the `arc` MCP server, called during their turn:
+  `artifact_list`, `artifact_read`, `artifact_create`, `artifact_update`, `artifact_comment` and `task_undo` (CEO
+  only, reverts or discards a task that holds a direct-change claim or recorded direct-change commits).
+  `AgentToolRequestService` reads the arguments of each call into an `AgentRequest` and
+  `RunAgentRequestUseCase.execute` carries it out under the role's access and answers its result at once, so the CEO
+  sets a status or creates a task and delegates it in one response. `none` clears `parent` and `branch`, an empty
+  `depends_on` clears the dependencies; `project` is the project of a task and `projects` the projects of a feature
+  (both under the `project` field of the role); the items of `pull_requests` take `repository` too. The schemas of each
+  role are in the orchestrator's [agent tools reference](../orchestrator/references/agent-tools.md). The content an
+  agent reads never passes through the CEO.
 - **Access** (`ArtifactAccess` from `IAgentRegistryPort.getArtifactAccess`, declared per definition in
   `agent-definitions/constants/artifact-access.constant.ts`): `scope` `board` (CEO: lists everything, reads one
   artifact at a time, changes status, parent and refinements of a held artifact, and has `undo: true` for `task_undo`), `tree` (Product Owner, UX/UI Designer and Tech Lead:
-  `tree="true"` reads, writes any artifact nobody else holds) or `task` (Developer, Git Ops, Code Reviewer, QA: lists and
+  reads a feature with its tasks as a tree, writes any artifact nobody else holds) or `task` (Developer, Git Ops, Code Reviewer, QA: lists and
   reads tasks only, writes only the task it holds); `create`; `undo`; writable `sections`; writable `fields` (`title`,
   `parent`, `project`, `depends_on`, `status`, `refinement`, `branch`, `pull_requests`). Comments need only read access.
   An unknown role reads tasks only.

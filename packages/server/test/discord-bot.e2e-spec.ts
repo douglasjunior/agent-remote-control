@@ -12,7 +12,9 @@ import { type AgentProviderInfo, IAgentPortFactory } from '../src/modules/agent/
 import {
   type AgentActivity,
   type AgentEffortState,
+  type AgentMcpServer,
   type AgentModelState,
+  type AgentSessionOptions,
   type AgentUpdate,
   type AgentUsage,
   type IAgentPort,
@@ -49,13 +51,16 @@ class E2EAgentFake implements Partial<IAgentPort> {
   currentSessionId?: string;
   readonly sessionCwds: string[] = [];
   readonly prompts: string[] = [];
+  /** The agent tools server of the last session it created. */
+  toolsServer?: AgentMcpServer;
 
   async connect(): Promise<void> {
     return undefined;
   }
 
-  async createSession(cwd: string): Promise<void> {
+  async createSession(cwd: string, options?: AgentSessionOptions): Promise<void> {
     this.sessionCwds.push(cwd);
+    this.toolsServer = options?.mcpServers?.[0];
     this.currentSessionId = 'e2e-session-123';
   }
 
@@ -122,15 +127,36 @@ class E2EAgentFake implements Partial<IAgentPort> {
   }
 }
 
+/** A tool the agent calls over MCP during a prompt, by name with its arguments. */
+type ToolCall = readonly [name: string, args: Record<string, unknown>];
+
+/** Each prompt answers with the next response, after making its tool calls over MCP as an agent CLI does. */
 class ScriptedAgentFake extends E2EAgentFake {
-  constructor(private readonly responses: string[]) {
+  readonly toolResults: { readonly name: string; readonly text: string; readonly isError: boolean }[] = [];
+
+  constructor(private readonly responses: (string | { readonly calls: readonly ToolCall[]; readonly text: string })[]) {
     super();
   }
 
   override async* prompt(text: string): AsyncGenerator<AgentUpdate> {
     this.prompts.push(text);
-    this.lastAgentMessage = this.responses.shift() ?? '';
+    const next = this.responses.shift();
+    const response = typeof next === 'string' ? { calls: [], text: next } : next;
+    for (const [name, args] of response?.calls ?? []) {
+      this.toolResults.push({ name, ...await this.callTool(name, args) });
+    }
+    this.lastAgentMessage = response?.text ?? '';
     yield { kind: 'text', text: this.lastAgentMessage };
+  }
+
+  private async callTool(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+    const response = await fetch(this.toolsServer!.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', ...this.toolsServer!.headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: this.toolResults.length + 1, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const { result } = await response.json() as { result: { content: { text: string }[]; isError: boolean } };
+    return { text: result.content[0]!.text, isError: result.isError };
   }
 }
 
@@ -294,7 +320,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .compile();
 
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const discordClientService =
       moduleFixture.get<DiscordClientService>(DiscordClientService);
@@ -376,7 +402,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .compile();
 
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const discordClientService =
       moduleFixture.get<DiscordClientService>(DiscordClientService);
@@ -448,13 +474,18 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
     seedAgentSettings(dataDir, 'channel-delegation:thread-delegation');
     mkdirSync(join(workspaceDir, 'my-app'), { recursive: true });
     const ceo = new ScriptedAgentFake([
-      '<skill_read name="artifact-board"/>',
-      '<artifact_create type="feature" title="Auth" projects="my-app" ref="f"/>\n<artifact_create type="task" title="Login screen" parent="f" project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped"><section name="overview">Add login to my-app.</section></artifact_create>',
-      'On it.\n<artifact_update id="T-1" status="in_progress"/>\n<delegate role="DEVELOPER" summary="Doing the work" artifact="T-1">\nImplement T-1.\n</delegate>',
-      '<artifact_update id="T-1" status="done"/>',
-      'Login delivered.',
+      {
+        calls: [
+          ['skill_read', { names: ['artifact-board'] }],
+          ['artifact_create', { type: 'feature', title: 'Auth', projects: ['my-app'] }],
+          ['artifact_create', { type: 'task', title: 'Login screen', parent: 'F-1', project: 'my-app', business_refinement: 'skipped', design_refinement: 'skipped', technical_refinement: 'skipped', sections: [{ name: 'overview', content: 'Add login to my-app.' }] }],
+          ['artifact_update', { id: 'T-1', status: 'in_progress' }],
+        ],
+        text: 'On it.\n<delegate role="DEVELOPER" summary="Doing the work" artifact="T-1">\nImplement T-1.\n</delegate>',
+      },
+      { calls: [['artifact_update', { id: 'T-1', status: 'done' }]], text: 'Login delivered.' },
     ]);
-    const developer = new ScriptedAgentFake(['<artifact_update id="T-1" branch="feat/t-1-login"/>', 'Login screen implemented.']);
+    const developer = new ScriptedAgentFake([{ calls: [['artifact_update', { id: 'T-1', branch: 'feat/t-1-login' }]], text: 'Login screen implemented.' }]);
     const agents = [ceo, developer];
 
     const moduleFixture: TestingModule = await createTestingModule({
@@ -465,7 +496,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .compile();
 
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const discordClientService =
       moduleFixture.get<DiscordClientService>(DiscordClientService);
@@ -501,16 +532,21 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
     expect(ceo.prompts[0]).toContain('[ORCHESTRATOR_INSTRUCTIONS]');
     expect(ceo.prompts[0]).toMatch(/\[SKILLS\][\s\S]*- artifact-board: [\s\S]*- skill-authoring: [\s\S]*\[\/SKILLS\]/);
     expect(ceo.prompts[0]).not.toContain('- api-testing:');
-    expect(ceo.prompts[1]).toContain('<request_result request="skill_read" name="artifact-board" status="ok">\n# Skill: artifact-board\n\n# Artifact Board');
+    expect(ceo.toolResults.map(({ name, text, isError }) => [name, text.split('\n')[0], isError])).toEqual([
+      ['skill_read', '# Skill: artifact-board', false],
+      ['artifact_create', 'Created feature F-1 "Auth" in project my-app, status backlog.', false],
+      ['artifact_create', 'Created task T-1 "Login screen" in project my-app, status ready.', false],
+      ['artifact_update', 'Updated T-1; its status is in_progress.', false],
+      ['artifact_update', 'Updated T-1; its status is done.', false],
+    ]);
     expect(existsSync(join(workspaceDir, 'AGENTS.md'))).toBe(false);
-    expect(ceo.prompts[2]).toContain('<request_result request="create" id="T-1" status="ok">');
     expect(developer.sessionCwds).toEqual([join(workspaceDir, 'my-app')]);
     expect(developer.prompts[0]).toContain('Developer Agent');
     expect(developer.prompts[0]).toContain('[DELEGATED_ARTIFACT]\nYou hold T-1 while you work on it.\n\n# T-1 · Login screen');
     expect(developer.prompts[0]).toContain('Implement T-1.');
     expect(developer.prompts[0]).not.toContain('On it.');
-    expect(developer.prompts[1]).toContain('<request_result request="update" id="T-1" status="ok">');
-    expect(ceo.prompts[3]).toMatch(/^<request_results>[\s\S]*<\/request_results>\n\n<agent_result role="DEVELOPER" project="my-app" artifact="T-1" artifact_status="in_progress" agent="agy" model="Fast Model" effort="default">\nLogin screen implemented.\n<\/agent_result>/);
+    expect(developer.toolResults).toEqual([{ name: 'artifact_update', text: 'Updated T-1; its status is in_progress.', isError: false }]);
+    expect(ceo.prompts[1]).toMatch(/^<agent_result role="DEVELOPER" project="my-app" artifact="T-1" artifact_status="in_progress" agent="agy" model="Fast Model" effort="default">\nLogin screen implemented.\n<\/agent_result>/);
     expect(threadMessages.indexOf('On it.')).toBeLessThan(
       threadMessages.findIndex(content => content.startsWith('🔀 **Task delegated**')),
     );
@@ -543,7 +579,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       }))
       .compile();
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const messageHandler = moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler);
     (moduleFixture.get<DiscordClientService>(DiscordClientService).getClient() as any).user = {
@@ -618,7 +654,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .useValue(agentFactory(agentId => new SelectableAgentFake(agentId)))
       .compile();
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const interactionHandler = moduleFixture.get<DiscordInteractionHandler>(DiscordInteractionHandler);
     const messageHandler = moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler);
@@ -665,7 +701,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .useValue(agentFactory(agentId => new SelectableAgentFake(agentId)))
       .compile();
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const interactionHandler = moduleFixture.get<DiscordInteractionHandler>(DiscordInteractionHandler);
     const messageHandler = moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler);
@@ -726,7 +762,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       }))
       .compile();
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const interactionHandler = moduleFixture.get<DiscordInteractionHandler>(DiscordInteractionHandler);
     const messageHandler = moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler);
@@ -785,7 +821,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
       .useValue(agentFactory(() => agent))
       .compile();
     const app = moduleFixture.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
 
     const interactionHandler = moduleFixture.get<DiscordInteractionHandler>(DiscordInteractionHandler);
     const messageHandler = moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler);
@@ -845,7 +881,7 @@ describe('Discord Bot Driving Adapter (e2e)', () => {
         .useValue(agentFactory(() => agents.shift()))
         .compile();
       const app = moduleFixture.createNestApplication();
-      await app.init();
+      await app.listen(0, '127.0.0.1');
       (moduleFixture.get<DiscordClientService>(DiscordClientService).getClient() as any).user = { id: 'bot-e2e-id' };
       return { app, moduleFixture, messageHandler: moduleFixture.get<DiscordMessageHandler>(DiscordMessageHandler) };
     };

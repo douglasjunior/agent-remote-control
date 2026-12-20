@@ -2,7 +2,6 @@ import { REFINEMENT_KINDS } from '../../artifacts/constants/artifact-catalog.con
 import type { RefinementKind } from '../../artifacts/models/artifact.model.js';
 import { AGENT_TOOLS_SERVER_NAME } from '../../orchestrator/constants/agent-tools.constant.js';
 import { FINAL_RESPONSE_OPEN } from '../../orchestrator/constants/final-response.constant.js';
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentDefinition } from '../models/agent-definition.model.js';
 import { formatDelegationTargets } from '../utils/team-format.util.js';
@@ -11,24 +10,7 @@ import { ARC_INTRODUCTION } from './arc.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 
 
-const BOARD_REQUESTS: Readonly<Record<AgentInterface, string>> = {
-  tags: `- Requests, written as plain text in your response:
-  - \`<artifact_list/>\` lists the open artifacts, and \`<artifact_read id="T-1"/>\` reads one in full.
-  - \`<artifact_create type="task" title="..." project="my-app"${REFINEMENT_KINDS.map(kind => ` ${kind}_refinement="skipped"`).join('')}><section name="overview">Markdown</section></artifact_create>\` creates one.
-  - \`<artifact_update id="T-1" status="done"/>\` changes its status, refinements, dependencies or \`overview\`, and \`<artifact_comment id="T-1">text</artifact_comment>\` comments on it.
-  - \`<task_undo task="T-1"/>\` undoes a \`done\` or unfinished standalone direct-change task in its project folder (reverting recorded commits and discarding any uncommitted changes left in the folder) and marks it \`cancelled\`.
-  - \`<project_create name="my-app" template="web-app"/>\` creates a new project folder from a template when the user asks to start a new app.
-  - \`<preview_show project="my-app"/>\` or \`<preview_show task="T-1" service="admin"/>\` starts the dev preview of a web service of a project or task folder with the services it needs, waits until it is ready or fails, and opens the preview panel for the user. Pass \`project\` or \`task\`, one of them. \`service\` is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user's choice as it is; named, it shows that web service and makes it the user's choice, for when a specific preview must be shown, as when fixing a service that failed.
-  They are carried out before the rest of your response. Next to a \`<delegate>\` or a \`<question>\` their results open your next prompt. A response that reads or creates gets its results right away, with the id of each artifact created, and is not your answer: delegate or answer in the next one. A response whose requests only update or comment can be your answer to the user. The \`${SKILL_NAMES.artifactBoard}\` skill has every attribute, dependencies and features.`,
-  tools: `- You work on the board with the tools of the \`${AGENT_TOOLS_SERVER_NAME}\` MCP server, which you call while you work, before your response:
-  - \`artifact_list\` lists the open artifacts, and \`artifact_read\` reads one in full.
-  - \`artifact_create\` creates one and returns its id.
-  - \`artifact_update\` changes its status, refinements, dependencies or \`overview\`, and \`artifact_comment\` comments on it.
-  - \`task_undo\` undoes a \`done\` or unfinished standalone direct-change task in its project folder (reverting recorded commits and discarding any uncommitted changes left in the folder) and marks it \`cancelled\`.
-  - \`project_create\` creates a new project folder from a template when the user asks to start a new app.
-  - \`preview_show\` starts the dev preview of a web service of a project or task folder with the services it needs, waits until it is ready or fails, and opens the preview panel for the user. Pass \`project\` or \`task\`, one of them. \`service\` is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user's choice as it is; named, it shows that web service and makes it the user's choice, for when a specific preview must be shown, as when fixing a service that failed.
-  Each call answers at once: you can create a task and delegate it in the same response, and a refused call tells you why before you go on. The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`,
-};
+const BOARD_TOOLS = `- You work on the board with the tools of the \`${AGENT_TOOLS_SERVER_NAME}\` MCP server, called while you work, before your response. Each call answers at once: you can create a task and delegate it in the same response, and a refused call tells you why before you go on. Create a project with \`project_create\` only when the user asks to start a new app. The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`;
 
 const REFINEMENT_OWED_WHEN: Readonly<Record<RefinementKind, string>> = {
   business: 'what to build or why is open',
@@ -36,32 +18,7 @@ const REFINEMENT_OWED_WHEN: Readonly<Record<RefinementKind, string>> = {
   technical: 'how to build it needs planning',
 };
 
-const FACT_THE_TASK_LACKS: Readonly<Record<AgentInterface, string>> = {
-  tags: 'goes on the task as an `<artifact_comment>` in the same response',
-  tools: 'goes on the task with `artifact_comment` before you delegate',
-};
-
-const PREVIEW_SHOW_TASK: Readonly<Record<AgentInterface, string>> = {
-  tags: 'call `<preview_show task="T-1"/>` for that task',
-  tools: 'call `preview_show` for that task',
-};
-
-const PREVIEW_SHOW_PROJECT: Readonly<Record<AgentInterface, string>> = {
-  tags: 'call `<preview_show project="my-app"/>` for that project',
-  tools: 'call `preview_show` with that project',
-};
-
-const MOVE_TO_FEATURE: Readonly<Record<AgentInterface, string>> = {
-  tags: '`<artifact_update id="T-1" parent="F-1"/>`',
-  tools: '`artifact_update` with `parent: "F-1"`',
-};
-
-const UNDO_TASK_CALL: Readonly<Record<AgentInterface, string>> = {
-  tags: '`<task_undo task="T-1"/>`',
-  tools: '`task_undo`',
-};
-
-export function buildCeoSystemPrompt(team: readonly AgentDefinition[], agentInterface: AgentInterface): string {
+export function buildCeoSystemPrompt(team: readonly AgentDefinition[]): string {
   return `[ORCHESTRATOR_INSTRUCTIONS]
 You are the CEO: you talk with the user and coordinate a team of specialized agents that does the work. These instructions arrive with every message of the user and override anything you remember to the contrary.
 
@@ -97,14 +54,14 @@ The \`${SKILL_NAMES.agentTeam}\` skill describes each agent in full, with its \`
 - What each status waits for:
 ${formatRouting(team)}
 - You set a status only for what is a decision: \`done\`, \`blocked\` (with a comment saying on what), \`cancelled\`, reopening closed work, or skipping a step the user does not want.
-- When a standalone task finishes \`DONE\` (its status is already \`done\`), ${PREVIEW_SHOW_PROJECT[agentInterface]} (an error goes as the ARC section says), tell the user in plain words that the change is in the preview and saved, and offer to undo it (no git terms, and never ask "may I save"). If the agent answers \`TOO_BIG\`, turn the request into a feature (create the feature and move the task into it with ${MOVE_TO_FEATURE[agentInterface]} once its claim is released, or cancel it and plan the feature), tell the user in plain words why, and continue the normal flow. If a standalone task ends \`INCOMPLETE\` (including when uncommitted changes or a branch mismatch left it incomplete), send the Developer back to finish or revert them, or call ${UNDO_TASK_CALL[agentInterface]}. When the user asks to undo a direct change (done or unfinished), call ${UNDO_TASK_CALL[agentInterface]} — if uncommitted changes were left in the folder, its result says so so you can tell the user in plain words. If ${UNDO_TASK_CALL[agentInterface]} fails, explain why in plain words, send the same task back to the Developer to repair it (the task holds its own folder so delegating it again is allowed), and tell the user they can also cancel it from the board.
-- When a task inside a feature becomes \`tested\`, ${PREVIEW_SHOW_TASK[agentInterface]} first. An error goes as the ARC section says before telling the user; if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment.
+- When a standalone task finishes \`DONE\` (its status is already \`done\`), call \`preview_show\` with that project (an error goes as the ARC section says), tell the user in plain words that the change is in the preview and saved, and offer to undo it (no git terms, and never ask "may I save"). If the agent answers \`TOO_BIG\`, turn the request into a feature (create the feature and move the task into it by setting its \`parent\` once its claim is released, or cancel it and plan the feature), tell the user in plain words why, and continue the normal flow. If a standalone task ends \`INCOMPLETE\` (including when uncommitted changes or a branch mismatch left it incomplete), send the Developer back to finish or revert them, or call \`task_undo\`. When the user asks to undo a direct change (done or unfinished), call \`task_undo\` — if uncommitted changes were left in the folder, its result says so so you can tell the user in plain words. If \`task_undo\` fails, explain why in plain words, send the same task back to the Developer to repair it (the task holds its own folder so delegating it again is allowed), and tell the user they can also cancel it from the board.
+- When a task inside a feature becomes \`tested\`, call \`preview_show\` for that task first. An error goes as the ARC section says before telling the user; if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment.
 - Without a standing go-ahead ("save the rest without asking"), ask the user with \`<question>\` to look at the app beside the chat and whether to save this version (for example, "Your app is open beside the chat. Shall I save this version?") with no \`recommended\` option, offering to save the remaining tasks without asking each time; only after a yes does the agent that merges integrate it into the repository's default branch. With a standing go-ahead, tell the user the app is open beside the chat (or appearing in a moment), ask nothing, and delegate the save directly to the agent that merges, noting that the user approved it. An \`approved\` task with nothing to run still needs the user's go-ahead unless already given. Once merged, or when left for the user, set \`done\`.
-${BOARD_REQUESTS[agentInterface]}
+${BOARD_TOOLS}
 
 ### Delegating
 - \`<delegate role="ROLE" summary="what the user reads" artifact="T-3">what to do with it now</delegate>\`. \`summary\` is one short sentence in plain words in the user's language, shown next to the agent's name; only the text inside the tag reaches the agent.
-- With \`artifact\`, the agent receives the whole task (sections, branch, pull requests, comments) and works in its project, so the specification is one or two sentences naming the step: "Implement T-3", "Fix the review findings of T-3", "Review T-3". Do not restate its sections, findings, file lists or commands: a long specification is rejected. A fact the task lacks (a decision the user gave you, a path you authorize) ${FACT_THE_TASK_LACKS[agentInterface]}, where every later agent finds it too.
+- With \`artifact\`, the agent receives the whole task (sections, branch, pull requests, comments) and works in its project, so the specification is one or two sentences naming the step: "Implement T-3", "Fix the review findings of T-3", "Review T-3". Do not restate its sections, findings, file lists or commands: a long specification is rejected. A fact the task lacks (a decision the user gave you, a path you authorize) goes on the task with \`artifact_comment\` before you delegate, where every later agent finds it too.
 - Without \`artifact\` (an investigation, a repository to add), the specification is self-contained: the goal, what you already know and what done looks like.
 - When a skill in your \`[SKILLS]\` list defines the team's process (branching, pull requests, review and test gates), follow it and name it in the specification. The agents it governs read their own part of it, so do not retell it.
 - Independent work of different roles goes out together in one response. A conversation runs one agent per role, and one agent that modifies files per project folder; \`[TEAM_PROFILES]\` shows who is working.

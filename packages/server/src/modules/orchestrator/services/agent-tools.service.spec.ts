@@ -19,11 +19,10 @@ import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.j
 import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
-import { RunAgentRequestsUseCase } from '../use-cases/run-agent-requests.use-case.js';
+import { RunAgentRequestUseCase } from '../use-cases/run-agent-request.use-case.js';
 import { RunAgentToolUseCase } from '../use-cases/run-agent-tool.use-case.js';
 import { UndoDirectChangeUseCase } from '../use-cases/undo-direct-change.use-case.js';
 
-import { AgentRequestParserService } from './agent-request-parser.service.js';
 import { AgentToolCatalogService } from './agent-tool-catalog.service.js';
 import { AgentToolRequestService } from './agent-tool-request.service.js';
 import { AgentToolSessionsService } from './agent-tool-sessions.service.js';
@@ -44,12 +43,11 @@ function setup() {
   const artifacts = createArtifactsService({ conversationId: 'c1' }).service;
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
-  const requests = new RunAgentRequestsUseCase(
+  const requests = new RunAgentRequestUseCase(
     artifacts,
     registry,
     new ArtifactPromptFormatterService(),
     skills,
-    new AgentRequestParserService(),
     projects,
     new ReadProjectPreviewUseCase(workspace, projectPreviews),
     new RecordProjectPreviewUseCase(workspace, projectPreviews),
@@ -71,7 +69,6 @@ describe('AgentToolsService', () => {
   it('should open tool sessions only once it is served, and describe and run them by credential', async () => {
     const { service, toolSessions } = setup();
     const port = new StubAgentPort();
-    port.supportsHttpMcp = true;
     service.serveAt({ connection: credential => ({ url: 'http://127.0.0.1:1/mcp', headers: { 'x-credential': credential } }) });
     const [server] = toolSessions.open(port, { requester: { role: 'DEVELOPER', roleName: 'Developer', conversationId: 'c1' } });
     const credential = server!.headers['x-credential']!;

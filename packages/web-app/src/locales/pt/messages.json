@@ -2,6 +2,7 @@
   "agent": {
     "cliMissing": "{{name}} não está instalado neste computador. Instale-o e depois clique em Verificar de novo em Configurações › Agentes.",
     "authRequired": "O agente {{agentId}} não está conectado. Faça o login pela interface web ou com /agent-auth no Discord.\n{{detail}}",
+    "httpMcpUnsupported": "{{name}} não funciona aqui: a CLI dele não aceita servidores MCP por HTTP, que os agentes precisam para acessar o quadro, as skills e as prévias. Atualize o {{name}} ou escolha outro agente.",
     "binaryNotFound": "A CLI do agente {{agentId}} não foi encontrada no PATH ({{detail}}).",
     "noInterruptedWork": "Nenhum trabalho interrompido: {{workId}}"
   },

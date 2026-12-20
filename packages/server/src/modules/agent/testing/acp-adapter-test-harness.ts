@@ -425,7 +425,6 @@ export async function expectHttpMcpServerAttached(adapter: IAgentPort): Promise<
   await adapter.createSession('/repo', { mcpServers: [HTTP_MCP_SERVER] });
   await adapter.loadSession('/repo', 'session-1', { mcpServers: [HTTP_MCP_SERVER] });
 
-  expect(adapter.supportsHttpMcp).toBe(true);
   expect(acpHarness.connectionInstance?.newSession).toHaveBeenLastCalledWith({ cwd: '/repo', mcpServers: [ACP_HTTP_MCP_SERVER] });
   expect(acpHarness.connectionInstance?.loadSession).toHaveBeenCalledWith({
     sessionId: 'session-1',

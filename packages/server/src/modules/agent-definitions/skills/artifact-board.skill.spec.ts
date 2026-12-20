@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { ARTIFACT_STATUSES } from '../../artifacts/constants/artifact-catalog.constant.js';
 import { skillContext } from '../testing/skill-context.fixture.js';
 
 import { ARTIFACT_BOARD_SKILL } from './artifact-board.skill.js';
@@ -22,7 +21,7 @@ describe('artifact-board skill', () => {
   describe('adding a request', () => {
     it('should add a request to an open artifact whose status still allows it', () => {
       expect(skill).toContain('(`backlog`, `ready`, or `changes_requested` for a correction)');
-      expect(skill).toContain('`<section name="overview" mode="append">`');
+      expect(skill).toContain('append it to the `overview` when nobody holds the artifact');
     });
 
     it('should comment instead of appending when an agent holds the artifact', () => {
@@ -34,7 +33,7 @@ describe('artifact-board skill', () => {
     });
 
     it('should list the finished work too with the all status', () => {
-      expect(skill).toContain('`<artifact_list status="all"/>`');
+      expect(skill).toContain('`artifact_list` with the status `all` lists the finished work too');
     });
   });
 
@@ -54,7 +53,7 @@ describe('artifact-board skill', () => {
     });
 
     it('should skip a step the user does not want by setting the status that step would have left', () => {
-      expect(skill).toContain('<artifact_update id="T-3" status="approved" note="the user waived the review"/>');
+      expect(skill).toContain('set the status that step would have left with `artifact_update`, saying why in its `note`, such as `approved` with "the user waived the review"');
     });
 
     it('should say what blocked and frozen mean and who takes a task out of them', () => {
@@ -65,15 +64,6 @@ describe('artifact-board skill', () => {
     it('should close an artifact with done or cancelled and leave the status alone after a result without a verdict', () => {
       expect(skill).toContain('`done` and `cancelled` close an artifact');
       expect(skill).toContain('A failed result, or one without a verdict, leaves the status as it was.');
-    });
-
-    it('should name only statuses of the catalog', () => {
-      const named = [...skill.split('## Request Grammar')[0]!.matchAll(/status="([a-z_]+)"/g)].map(match => match[1]!).filter(status => status !== 'all');
-
-      expect(named.length).toBeGreaterThan(0);
-      for (const status of named) {
-        expect(ARTIFACT_STATUSES as readonly string[]).toContain(status);
-      }
     });
   });
 
@@ -89,29 +79,11 @@ describe('artifact-board skill', () => {
     });
   });
 
-  it('should carry the full request grammar written for the board access of the CEO', () => {
-    expect(skill).toContain('## Request Grammar');
-    expect(skill).toContain('`<artifact_list type="feature"');
-    expect(skill).toContain('<artifact_create type="task"');
-  });
-
-  describe('on the tools interface', () => {
-    const tools = ARTIFACT_BOARD_SKILL.buildContent(skillContext({ agentInterface: 'tools' }));
-
-    it('should keep the statuses and dependencies and name the tools instead of the requests', () => {
-      expect(tools).toContain('## Statuses');
-      expect(tools).toContain('## Dependencies and Parallel Work');
-      expect(tools).toContain('`artifact_list` with the status `all` lists the finished work too');
-      expect(tools).toContain('append it to the `overview` when nobody holds the artifact');
-      expect(tools).toContain('set the status that step would have left with `artifact_update`, saying why in its `note`');
-    });
-
-    it('should hold the tools of the CEO in place of the request grammar', () => {
-      expect(tools).toContain('## Working on the Board\nThe work of this conversation lives on a board');
-      expect(tools).toContain('You read and change the board with the tools of the `arc` MCP server');
-      expect(tools).toContain('- `artifact_create` creates a feature or a task and returns its id');
-      expect(tools).not.toContain('## Request Grammar');
-      expect(tools).not.toContain('<artifact_');
-    });
+  it('should hold the tools of the CEO, written for its board access, and no request tag', () => {
+    expect(skill).toContain('## Working on the Board\nThe work of this conversation lives on a board');
+    expect(skill).toContain('You read and change the board with the tools of the `arc` MCP server');
+    expect(skill).toContain('- `artifact_create` returns the id of the new artifact');
+    expect(skill).toContain('can be undone with `task_undo`');
+    expect(skill).not.toMatch(/<(artifact_|section|task_undo)/);
   });
 });

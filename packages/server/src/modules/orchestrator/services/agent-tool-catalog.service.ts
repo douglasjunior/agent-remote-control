@@ -113,7 +113,7 @@ export class AgentToolCatalogService {
         title: string(),
         parent: string('The feature a task belongs to.'),
         project: string('The project folder a task works in; one of its feature\'s, and left out only when the feature has a single project.'),
-        projects: stringList('The project folders a feature links, at least one.'),
+        projects: stringList('The project folders a feature links, at least one. Required for a feature.'),
         depends_on: stringList('Ids of the artifacts this one waits on.'),
         ...this.refinementProperties(access, kind => `Left out: ${DEFAULT_REFINEMENT_STATES[kind]}.`),
         sections: this.sectionsSchema(sections, false),
@@ -256,13 +256,14 @@ export class AgentToolCatalogService {
   }
 
   private previewShowTool(): AgentToolDefinition {
+    const oneOf = 'Pass exactly one of project and task.';
     return {
       name: 'preview_show',
-      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task, one of them. service is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user\'s choice as it is; named, it shows that web service and makes it the user\'s choice, for when a specific preview must be shown, as when fixing a service that failed.',
+      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. A failed service answers with the end of its output; a preview still starting answers with what it is doing: call again to keep waiting.',
       inputSchema: object({
-        project: string('Project folder name in the workspace. Pass exactly one of project and task.'),
-        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder. Pass exactly one of project and task.'),
-        service: string('Optional. Left out: the preview the user chose last in this conversation (the first recorded web service when they never chose one), and the user\'s choice stays as it is. Named: that web service, which becomes the user\'s choice; use it when a specific preview must be shown, as when fixing a service that failed.'),
+        project: string(`Project folder name in the workspace. ${oneOf}`),
+        task: string(`Task id on the conversation board (e.g. "T-1") to preview its task folder. ${oneOf}`),
+        service: string('Left out: the preview the user chose last in this conversation (the first recorded web service when they never chose one), and the user\'s choice stays as it is. Named: that web service, which becomes the user\'s choice, as when showing a service that failed.'),
       }),
     };
   }
@@ -270,7 +271,7 @@ export class AgentToolCatalogService {
   private taskUndoTool(): AgentToolDefinition {
     return {
       name: 'task_undo',
-      description: 'Undoes a direct change, done or unfinished, by reverting its recorded commits, discarding any uncommitted changes left in the folder, releasing the project folder, and marking the task cancelled.',
+      description: 'Undoes a standalone task worked as a direct change, done or unfinished: reverts its recorded commits, discards any uncommitted changes left in its folder, releases the project folder and marks the task cancelled.',
       inputSchema: object({
         task: string('Task id on the conversation board (e.g. "T-1").'),
       }, ['task']),

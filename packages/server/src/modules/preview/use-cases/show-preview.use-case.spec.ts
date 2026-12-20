@@ -53,8 +53,8 @@ describe('ShowPreviewUseCase', () => {
     await expect(first).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store' });
 
     kit.fingerprints.defaultFingerprint = 'fp-changed';
-    const second = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
-    await rs.advanceTimersByTimeAsync(1_000);
+    const second = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.advanceTimersByTimeAsync(SHOW_PREVIEW_TIMEOUT_MS);
 
     await expect(second).resolves.toMatchObject({ ok: true, starting: { progress: 'setup step "install" is running' } });
   });
@@ -218,9 +218,9 @@ describe('ShowPreviewUseCase', () => {
 
   it('should name the first service it needs that does not run yet, the shown one last', async () => {
     kit.network.listening.add(5200);
-    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
     await rs.waitFor(() => expect(kit.processes.started).toHaveLength(2));
-    await rs.advanceTimersByTimeAsync(1_000);
+    await rs.advanceTimersByTimeAsync(SHOW_PREVIEW_TIMEOUT_MS);
 
     await expect(pending).resolves.toMatchObject({ starting: { progress: 'service "store" is in its start phase' } });
   });

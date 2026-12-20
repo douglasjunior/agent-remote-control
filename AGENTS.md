@@ -34,7 +34,7 @@ agent-remote-control/
 │       │   │   ├── host-supervisor/        # The IPC channel to the app that forked the server (ISupervisorPort): ready, restart, notify, activity (the running turns), shutdown
 │       │   │   ├── legacy-import/          # The one-time import of the legacy JSON files of DATA_DIR, composed from the importers each owner module binds, finished before any module starts
 │       │   │   ├── logging/                # Application logger bound to Nest's LoggerService; conversation-tagged log files
-│       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board and skill requests) to agent CLIs
+│       │   │   ├── mcp/                    # MCP endpoint (/mcp) that serves the agent tools (board, skill, project and preview requests) to agent CLIs
 │       │   │   ├── orchestrator/           # Turns, per-conversation queue, delegation, cancellation and the agent tools behind the MCP endpoint
 │       │   │   ├── paths/                  # DATA_DIR and WORKSPACE_DIR resolution, the boot-only PORT, HOST and WEB_STATIC_DIR (ServerEnvironmentService)
 │       │   │   ├── push/                   # Web Push sent by the host: VAPID keys, device subscriptions, the sender and the notifier called when a question opens, a turn ends or an agent stops

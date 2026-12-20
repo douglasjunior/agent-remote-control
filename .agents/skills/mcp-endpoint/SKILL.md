@@ -2,7 +2,7 @@
 name: mcp-endpoint
 description: >
   The mcp module: the Streamable HTTP MCP endpoint at /mcp on the server's own port that serves the agent tools
-  (board and skill requests) to agent CLIs, its bearer credential check, the JSON-RPC methods it answers (initialize,
+  (board, skill, project and preview requests) to agent CLIs, its bearer credential check, the JSON-RPC methods it answers (initialize,
   tools/list, tools/call, ping), plain JSON responses, GET and DELETE. Use when working with
   the MCP endpoint, MCP JSON-RPC, the credential of a tool session or how an agent CLI reaches the tools.
 ---
@@ -54,13 +54,13 @@ when a credential opens and closes belong to the orchestrator.
 - **Logs**: a refused credential is logged at debug level only, since a CLI keeps calling a server whose session
   ended. Never log a credential.
 - **Server name**: agents know the server by the name the orchestrator attaches it under (`arc`), which the prompts
-  of the tools interface use; `MCP_SERVER_INFO.name` plays no part in them.
+  use; `MCP_SERVER_INFO.name` plays no part in them.
 
 ## Tests
 
 - `McpRpcService` with `StubAgentToolsPort`; `McpHttpHandler` on a real `node:http` server on `127.0.0.1:0`, driven
   with `fetch`, with an `HttpAdapterHost` that returns that server and a listener standing for Nest.
-- `test/agent-tools.e2e-spec.ts` boots `AppModule` with a stub agent factory whose CEO takes HTTP MCP servers, runs a
+- `test/agent-tools.e2e-spec.ts` boots `AppModule` with a stub agent factory, runs a
   turn through `IAgentTurnPort`, and drives `initialize`, `tools/list` and `tools/call` over real HTTP with the server
   the CEO received.
 

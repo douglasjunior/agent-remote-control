@@ -2,10 +2,9 @@
 
 Every skill is an `AgentSkillDefinition` (`models/agent-skill-definition.model.ts`): `name`, `description`, the `roles`
 whose catalog lists it, and `buildContent(context)`, built when read from a `SkillContext`: the `team` and the `artifacts`
-access of the reader, its `rolePrompt` (the role's full system prompt), the `agentInterface` of its session and the
-`workspaceDir`. A passage that teaches a board or skill request has a variant per interface (the tags with their
-grammar, the tools by bare name); the `<delegate>`, `<question>` and `<attachment>` grammar is the same on both, and a
-description, shown in the catalog of both interfaces, names no request tag.
+access of the reader, its `rolePrompt` (the role's full system prompt) and the `workspaceDir`. A passage about the
+board, the skills, the projects or the previews names the tools by bare name and says when to call them, leaving their
+arguments to the schemas; the `<delegate>`, `<question>` and `<attachment>` grammar is written in full.
 
 ## Built-in skills
 
@@ -30,8 +29,8 @@ prompts and other skills take the names too), listed in `BUILT_IN_SKILLS` (`cons
 ### `role-guide`
 
 Returns `SkillContext.rolePrompt`, the full system prompt of the reader's role (`AgentSkillsService` builds it with
-`getSystemPrompt(role, agentInterface)`, for the interface of the session reading it), for a session whose history
-has lost it. A reader that browses skills for the user (`readAny`) gets the tags prompt of the first role the skill names.
+`getSystemPrompt(role)`), for a session whose history has lost it. A reader that browses skills for the user
+(`readAny`) gets the prompt of the first role the skill names.
 
 ### `asking-the-user`
 
@@ -51,8 +50,8 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 
 - `git-remote` (DEVELOPER, GIT_OPS): finding the provider with `git remote -v` and using its MCP tools, then its
   official CLI, with no `curl` or raw REST fallback; pushing only the given branch; one pull request per repository the task changes, all from the task's branch name, titled
-  with the task id and title, described from the task and recorded on it with their `repository` (`<pull_request …/>` on the tags interface, the `pull_requests` of `artifact_update` on the tools); merging only on an
-  instruction, with checks green, and recording `state="merged"`; authentication failures reported with the exact error.
+  with the task id and title, described from the task and recorded on the task with `artifact_update`, with their repository; merging only on an
+  instruction, with checks green, and recording the `merged` state; authentication failures reported with the exact error.
 - `repository-setup` (GIT_OPS): the workspace manifest (`WORKSPACE_MANIFEST_FILE`, a JSON array of
   `{ url, folder, defaultBranch }`, GIT_OPS its only writer), folder naming from the URL, choosing the transport, cloning,
   SSH key setup (an existing key is never overwritten and the private key never printed) and initializing a new repository.
@@ -63,7 +62,7 @@ Procedures that touch a Git hosting provider, each for the roles that need it:
 ### `project-preview`
 
 How to record a project's preview with `project_set_preview` (`skills/project-preview.skill.ts`), read by TECH_LEAD:
-a preview is recorded from what `project_get_preview` reads (the request that records it unchanged, with its revision), since the user may edit its commands, and one changed after that read records nothing and answers what it holds now; the preview is ARC's and changes no versioned file of the project; the check
+a preview is recorded from what `project_get_preview` reads, changing only what must change, since the user may edit its commands, and one changed after that read records nothing; the preview is ARC's and changes no versioned file of the project; the check
 before recording that the project can run as one (every listening process takes the port it is given and fails when
 it is taken, every container on a host port the command chooses, every dependency's address given on the command line,
 a front reaching its backend through its dev server or a relative address, configuration from a template into an
@@ -85,16 +84,15 @@ a workspace); the services (at most `MAX_PREVIEW_SERVICES`) with `{port}`, `{por
 `web`, `depends_on`, `cleanup_command` (clears only its own service's leftovers of a crashed run: a container run with
 `--name $ARC_PREVIEW_NAME-<service>` removed by `docker rm -f`; no port), `prepare_command` (migrations, seeds; not `migrate && dev`,
 which gives them the 60 s the service has to listen) and the build; a front reaching its backend through its dev server proxy at `{port:api}`; and the
-grammar with a monorepo example (a tag on the tags interface, the JSON input on the tools interface), whose database is
+whole preview as a monorepo example of the JSON input of `project_set_preview`, whose database is
 a compose service started on its own `{port}` under a name of the run, with its cleanup; that a failure is fixed in the
 recorded preview, a cause in the project's files going to the user; that homologation and stage credentials are
-variables of the service that reads them: it adds their keys with `project_add_variables` (the tag
-`<project_add_variables project service keys/>` on the tags interface), reads which keys exist and have a value with
+variables of the service that reads them: it adds their keys with `project_add_variables`, sees which keys still wait for a value with
 `project_get_variables`, tells the user in the chat to fill them in Preview → Variables and ends its turn, never asks for a
 value in the chat and never writes one to a file, a command, the board or a versioned file; that a file generated from variables in a `prepare_command` is one the project ignores
 (`git check-ignore`), never versioned; that
-steps and services run only through the preview, never by hand; that a preview still starting is shown again to keep
-waiting, after `SHOW_PREVIEW_TIMEOUT_MS` on the tags interface and `SHOW_PREVIEW_TOOL_TIMEOUT_MS` on the tools one; and
+steps and services run only through the preview, never by hand; that a failed preview is shown again with `preview_show` naming the service that failed; that a preview still
+starting after `SHOW_PREVIEW_TIMEOUT_MS` is shown again to keep waiting; and
 that what `preview_show` answers is what the user sees, so the user is never asked to check or reload the preview or
 ARC, nor handed a `127.0.0.1` address.
 
@@ -162,8 +160,8 @@ edits apply without a restart.
 ## `AgentSkillsService` (`IAgentSkillsPort`)
 
 - Merges both sources, a user skill replacing a built-in one of the same name (case-insensitive), roles included, and
-  lists for each role the skills whose `roles` name it (`list`). `read(role, name, agentInterface)` reads any skill by
-  name for any role, built for the reader and the interface of its session: the CEO can point an agent at a skill of
+  lists for each role the skills whose `roles` name it (`list`). `read(role, name)` reads any skill by
+  name for any role, built for the reader: the CEO can point an agent at a skill of
   another role in a task, and `roles` decides what each agent finds by itself, not what it may read.
 - A role with `writesSkills` (the CEO) also lists every skill with its roles (`listAll`) and writes user skills
   (`write`). A channel acting for the user uses `listAll` and `readAny` (built for the first of its `roles`) to

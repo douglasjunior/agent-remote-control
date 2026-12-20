@@ -3,9 +3,8 @@ name: orchestrator
 description: >
   Channel-agnostic agent orchestration: turns, CEO delegation (<delegate>/<agent_result>),
   questions agents ask the user, ACP session resumption by role, project and task, per-conversation
-  agent/model/effort settings and squads, user language, agent requests (artifacts and skills read on
-  demand) and the same requests as agent tools over MCP (tool sessions, IAgentToolsPort), cancellation and
-  queueing. Agents only: menus and typed input belong to each channel. Use when implementing turns,
+  agent/model/effort settings and squads, user language, the board, skill, project and preview requests
+  agents make as agent tools over MCP (tool sessions, IAgentToolsPort), cancellation and queueing. Agents only: menus and typed input belong to each channel. Use when implementing turns,
   delegation, cancellation, session or settings persistence, agent configuration, squads, agent requests,
   agent tools or new channel interfaces.
 ---
@@ -36,8 +35,8 @@ Each class owns one part of a turn; channels reach them only through the public 
 | `ExecuteAgentTurnUseCase` | The CEO turn: one per conversation at a time, with the inbox of messages that join it (steered into the CEO's prompt running or read with its next one), its rounds and repairs, its questions, resumed work, the board check before its answer and the `TurnResult` |
 | `RunDelegationUseCase` | The delegated agents: start, reach an agent already at work as the CEO chose (see "Agents Already at Work"), run its follow-ups in the same session, hold the artifact and move its status, stop, record on the session binding when its work ended, and the `<agent_result>` of each, cut to a receipt when its verdict closed the step and it runs long |
 | `AnswerAgentQuestionsUseCase` | A round of an agent's questions to the user, answered together, and the answers back, with one repair for invalid or forbidden questions; an answer the timeout assumed is commented on the asker's artifact |
-| `RunAgentRequestsUseCase` | Board and skill requests: `execute` runs one response's requests, `resolve` repeats until a response has none or carries them with its outcome, or with its answer when they only update or comment, and `executeOne` runs a single request for a tool call with the same checks and result |
-| `RunAgentToolUseCase` | A tool call of a tool session: the request of the same name, carried out by `executeOne` for the session's requester, logged in its conversation |
+| `RunAgentRequestUseCase` | Board, skill, project, preview and undo requests: `execute` carries out the request of one tool call under the requester's access and returns its result |
+| `RunAgentToolUseCase` | A tool call of a tool session: the request of the same name, carried out by `RunAgentRequestUseCase.execute` for the session's requester, logged in its conversation |
 | `StopArtifactWorkUseCase` | Stops the agent holding an artifact the user moved to a work-ending status |
 | `ReleaseTaskFoldersUseCase` | Releases the task folder (`ITaskFoldersPort.exists`) once it is done, cancelled or removed and no agent holds it (`ITaskFoldersPort.release`), regardless of flow, inside `IPreviewReleasePort.duringRelease` so running previews stop and await exit and new starts are blocked before removal; a folder with uncommitted work stays and the next change of the task tries again; the adapter announces the folder it removes through `ITaskFoldersChangeNotifierPort`, which the web channel follows |
 | `UndoDirectChangeUseCase` | Restores a task that holds a direct-change claim or has recorded `directCommits` (whatever its flow is now) idempotently under an atomic board claim (`IArtifactsPort.claimDirectProject`): shares `checkDirectChangeGitState` with `DirectChangeService`, checks `ConversationRuntimeService.findActiveProjectFolderDelegation`, skips commits already reverted on HEAD (`IProjectGitPort.isReverted`), checks `isAncestor` and no merge commits, stashes uncommitted changes by SHA (`IProjectGitPort.stashPush`), reverts pending `directCommits` newest first, pops by SHA on revert failure, applies one atomic update (`cancelled`, `directCommits: []`, `directClaim: null`, note `"reverted"` — keeping the claim on update failure so retry completes it), and drops the stash by SHA on success (returning `leftoverStash` warning if drop fails) |
@@ -45,7 +44,7 @@ Each class owns one part of a turn; channels reach them only through the public 
 | `CancelAgentTurnUseCase`, `RestoreOpenWorkUseCase`, `ConfigureAgentProfilesUseCase`, `RunShellCommandUseCase`, `TranscribeAudioAttachmentsUseCase`, `GetAgentQuotaUseCase` | Cancellation, open work after a restart, profiles, the shell command, audio transcription and quotas |
 | `ListSquadsUseCase`, `SaveSquadUseCase`, `DeleteSquadUseCase`, `ApplySquadToConversationUseCase` | Squads: saved sets of role profiles a conversation copies in one go, and the default squad new conversations start with |
 | `RetryCeoRoundUseCase` | A failed prompt of the CEO: shows the failure, waits and sends the same prompt again, like a question waits for an answer (`TurnRetryService`, `TurnRetryConfigService`) |
-| `AgentRoundService` | One prompt of one agent in its session: connect, resume or create the session of its role, project and task, system prompt and `[SKILLS]` (new session, one still `unanswered`, or a resumed one whose recorded system prompt hash differs from the role's current one), re-entry note and current `[SKILLS]` (resumed session), each written for the interface of the session (`interfaceOf`), language, profile, requests written outside the envelope (each once), protocol repair, the cost of each prompt (`onPrompt`); the binding of a session stays `unanswered` until the agent shows itself at work on a prompt, and records there the hash of the system prompt the agent received; `recordWorkEnded` marks the binding of a session whose work on its artifact ended; a session it creates or loads gets the agent tools of its requester, and a live one hands them to the turn running now |
+| `AgentRoundService` | One prompt of one agent in its session: connect, resume or create the session of its role, project and task, system prompt and `[SKILLS]` (new session, one still `unanswered`, or a resumed one whose recorded system prompt hash differs from the role's current one), re-entry note and current `[SKILLS]` (resumed session), language, profile, protocol repair, the cost of each prompt (`onPrompt`); the binding of a session stays `unanswered` until the agent shows itself at work on a prompt, and records there the hash of the system prompt the agent received; `recordWorkEnded` marks the binding of a session whose work on its artifact ended; a session it creates or loads gets the agent tools of its requester, and a live one hands them to the turn running now |
 | `DelegationValidatorService` | Classifies a CEO response and checks each delegation against the team, the board, the workspace and the running agents; resolves the folder each one runs in (the task folder of a role with `worktree`) and counts the writers per working tree |
 | `TaskFolderPlannerService` | The task folder, branch and repositories a delegation of a role with `worktree` runs in, or none when it shares the project folder (see "Task folders" in the turn reference) |
 | `DelegationStatusService` | The status flow of a delegated task (`directStatusFlow` for a `'direct'` flow, else `statusFlow`; the callers resolve the flow once and pass it): `refusal` (a status the role does not take), `start` (moves the task to the role's start status from a status the role takes, and returns the status the delegation works in, none otherwise), `parseVerdict`, and `finish` (applies the status of `overrideVerdict ?? parseVerdict(answer)` while the task is still in that working status, and returns the verdict with whether it closed the step) |
@@ -56,29 +55,33 @@ Each class owns one part of a turn; channels reach them only through the public 
 | `TeamProfilesService`, `CeoBoardService` | The `[TEAM_PROFILES]` and `[BOARD]` blocks of the CEO prompt; `CeoBoardService.findStranded` also finds, among the tasks the turn delegated, those it would leave mid-flow |
 | `ConversationRuntimeService` | Live state per conversation: the CEO port, its one `ConversationTurn` with its inbox and the turns waiting to resume work, active delegations, pending CEO notices and agent receipts, and the count of running turns (`ITurnActivityPort`); closes the tool session of every port it disposes of |
 | `AgentToolSessionsService`, `AgentToolCatalogService`, `AgentToolRequestService` | The live tool sessions and their credentials, the tools and instructions of a role, and tool arguments read as requests |
-| `AgentProtocolService`, `DelegationDetectorService`, `QuestionParserService`, `AgentRequestParserService` | Reading agent output: the final response envelope, delegations, questions and requests |
+| `AgentProtocolService`, `DelegationDetectorService`, `QuestionParserService` | Reading agent output: the final response envelope, delegations and questions |
 | `prompts/*.prompt.ts` | Every text the orchestrator writes into a prompt (results, answers, attachments, repairs, notices, language, skills) |
 
 ## A Turn in Short
 
 1. The channel calls `IAgentTurnPort.executeTurn`. Audio attachments become text. A conversation runs one turn at a time: a message that finds one running joins it (see "Messages During a Turn"); no second turn starts.
 2. The CEO runs on its conversation port, one round at a time (`ConversationRuntimeService.runOnCeo`), with `[TEAM_PROFILES]`, `[BOARD]` (first round, and a round carrying a user message), pending notices, attachments, the messages of the inbox and the language block.
-3. Its board and skill requests run first; then its response is one outcome: a delegation, questions to the user, or the answer.
+3. It works on the board, the skills, the projects and the previews with its agent tools while it works; its response is one outcome: a delegation, questions to the user, or the answer.
 4. Delegations run in parallel, each agent in its project folder (the agent of a single-project feature in that project's folder; the agent of a feature with several projects at the workspaces root, limited to the feature's projects) and in the session of its task or feature (of its project, for work without an artifact), which `session="new"` replaces with a fresh one and which starts a new session when the stored `cwd` differs from the delegation's resolved `cwd`; the CEO gets each `<agent_result>` as it finishes and decides again. A delegation to a role already at work goes to that agent (see "Agents Already at Work").
 5. The turn ends with the CEO's answer once no delegation runs, or as failed or cancelled; delegations still running are stopped, and a message still in the inbox starts the next turn. An answer that leaves tasks the turn delegated mid-flow with nobody on them and unnamed is not delivered: the CEO goes back once with `[BOARD_CHECK]` and owes a complete answer, attachments included.
 
-Read [references/turn-execution.md](references/turn-execution.md) before changing any of these steps; it covers the directory hierarchy, the tag protocol, the CEO rounds, delegations and each agent round in detail.
+Read [references/turn-execution.md](references/turn-execution.md) before changing any of these steps; it covers the directory hierarchy, the response protocol, the CEO rounds, delegations and each agent round in detail.
 
 ### Agent Requests: Artifacts and Skills
 
-Every CEO and delegate response goes through `RunAgentRequestsUseCase.resolve` before it is classified: `AgentRequestParserService`
-reads the agent requests and the response without them, and `RunAgentRequestsUseCase` runs them in order: artifact requests on the board of the conversation
-under the access of the role (`IAgentRegistryPort.getArtifactAccess`), and the skill requests through `IAgentSkillsPort`:
-`<skill_read name="a,b"/>` (`read(role, name, agentInterface)`, built for the interface of the requester's session, the content returned as `<request_result request="skill_read" name="a,b">` with one `# Skill: <name>` block per skill; any skill reads by name, listed for the role or not; an unknown
-name fails the request and lists the skills of the role), and, for a role that writes skills (`writesSkills`), `<skill_list/>` (`listAll`, one line per skill with whether it is built-in, its roles and description)
-and `<skill_write name roles description>content</skill_write>` (`write`; the result says whether the skill was created or updated, or why it was refused). When any request of a response failed, the `<request_results>` block is followed by a note sending the agent to the grammar in its skills before writing them again. Each `<skill_read>` and `<skill_write>` also reaches the channel as a `skill` activity of the agent (`execute`'s `onSkill`, wired to `TurnRequest.onActivity`). The system prompt carries the `[SKILLS]` catalog wherever it is sent (`IAgentSkillsPort.list(role)`). A response whose rest has an outcome (a delegation or questions
-for the CEO, questions for a delegate), or whose requests are all `update`, `comment` or `skill_write` that succeeded next to the text of an answer, is classified from that rest and its `<request_results>` open the agent's next prompt
-(`PendingRequestResults`), so an answer that also moves its task arrives in one round. Any other one (a read, a creation, whose id the agent must read, a failed or invalid request, or nothing but requests) gets the results right away, followed by a note saying why the response was not taken as the final answer and asking for the whole final answer again, opened the way the agent's instructions say, until a response carries none (`MAX_REQUEST_ROUNDS`, 30). Each failed request is logged as `[Agent Request Failed]` with its reason. A role that creates artifacts (`create`) also writes the `overview` of what it creates, whatever its `sections`; an update stays within `sections`. A delegation with `artifact="T-1"` is validated against the board (`DelegationValidatorService`): known, of a type the
+Agents make their board, skill, project, preview and undo requests as agent tools (see "Agent Tools over MCP"), each
+carried out at once by `RunAgentRequestUseCase.execute`: artifact requests on the board of the conversation under the
+access of the role (`IAgentRegistryPort.getArtifactAccess`), and the skill requests through `IAgentSkillsPort`:
+`skill_read` (`read(role, name)`, one `# Skill: <name>` block per skill; any skill reads by name, listed for the role or
+not; an unknown name fails the request and lists the skills of the role), and, for a role that writes skills
+(`writesSkills`), `skill_list` (`listAll`, one line per skill with whether it is built-in, its roles and description)
+and `skill_write` (`write`; the result says whether the skill was created or updated, or why it was refused). Each
+`skill_read` and `skill_write` also reaches the channel as a `skill` activity of the agent (the tool session's
+`onSkill`, wired to `TurnRequest.onActivity`). The system prompt carries the `[SKILLS]` catalog wherever it is sent
+(`IAgentSkillsPort.list(role)`). Each failed request is logged as `[Agent Request Failed]` with its reason. A role that
+creates artifacts (`create`) also writes the `overview` of what it creates, whatever its `sections`; an update stays
+within `sections`. A delegation with `artifact="T-1"` is validated against the board (`DelegationValidatorService`): known, of a type the
 role works on, neither frozen nor closed, in a status the role takes (`DelegationStatusService.refusal`), with a pull request or a branch when the contract has `needsReviewableWork`, held by no agent of another role, and in its scope (a task's project, which becomes the delegation's folder; a feature's projects, all of which must exist in the workspace, with `project` refused, resolving `projectName` to that project for a single project or leaving it unset at the workspaces root for several), and with a specification no longer than `DELEGATION_SPEC_MAX_CHARS` unless it redirects the agent of that role already working on that artifact. `RunDelegationUseCase` creates the port and its agent info before assigning it, so a failure there leaves no artifact held, then assigns it, sets the role's start status (`start`), prefixes the first prompt with
 `[DELEGATED_ARTIFACT]`, applies the verdict of the final answer (`finish`) while it still holds the artifact and the task is in the status it worked in, releases it in `finally` with how the work ended, and records on the session binding when its work ended, once the agent answered a prompt of the delegation; an instruction reaches a running delegation without a new one only
 on its same artifact. The block holds the full content (`ArtifactPromptFormatterService.detail`) for a session new to the task, a resumed one whose binding records no end of work, and any feature, which also gets a line of its scope (`buildFeatureScopePrompt`, see "Feature scope" in [references/turn-execution.md](references/turn-execution.md)); a resumed session on a task whose binding records one gets the facts and only the sections changed and comments added since
@@ -128,7 +131,7 @@ starts the next turn:
 - **CEO in the middle of a prompt**: with the CEO's agent taking steering (`acceptsSteering`), the inbox is steered into
   the running prompt in one `sendSteeringPrompt` (`[TEAM_PROFILES]`, `[BOARD]`, receipts, a `[USER_MESSAGE]` block per
   message from `prompts/user-message.prompt.ts`, the language block), one steering at a time; the turn does not end while a steering is under way, so a
-  message it hands back is not lost. Otherwise, or when it does not land, the message waits (`onDelivery('queued')`) and every next CEO prompt of the turn (a round, request results,
+  message it hands back is not lost. Otherwise, or when it does not land, the message waits (`onDelivery('queued')`) and every next CEO prompt of the turn (a round,
   answers, a repair) carries the inbox as `[USER_MESSAGE]` blocks (`delivered`).
 - **CEO idle, waiting for its delegates**: the message wakes it (`RunningDelegations.nextResults(turn.arrival())`) and
   is read at once in a round of the same turn, with the results finished so far; a reply then is an interim message.
@@ -143,40 +146,36 @@ starts the next turn:
 
 ### Agent Tools over MCP
 
-An agent whose CLI takes a Streamable HTTP MCP server (`IAgentPort.supportsHttpMcp`) also gets the board, skill, project, preview and undo requests as
-tools it calls during its turn, with the same names: `artifact_list`, `artifact_read`, `artifact_create`,
-`artifact_update`, `artifact_comment`, `skill_read`, `skill_list`, `skill_write`, `project_create`, `project_get_preview`, `project_set_preview`, `project_get_variables`, `project_add_variables`, `preview_show` and `task_undo`. The tags keep working for every
-agent, the ones with tools included: a resumed session may have been taught only the tags, and every response still
-goes through `RunAgentRequestsUseCase.resolve`.
+Every agent gets the board, skill, project, preview and undo requests as tools it calls during its turn, over a
+Streamable HTTP MCP server: `artifact_list`, `artifact_read`, `artifact_create`, `artifact_update`, `artifact_comment`,
+`skill_read`, `skill_list`, `skill_write`, `project_create`, `project_get_preview`, `project_set_preview`,
+`project_get_variables`, `project_add_variables`, `preview_show` and `task_undo`. They are the only way an agent makes
+these requests, so an agent CLI that does not take HTTP MCP servers cannot run (see `createSession` in the `agent-port`
+skill).
 
 - **Tool sessions**: when `AgentRoundService` creates or loads a session, `AgentToolSessionsService.open` closes the
-  port's previous tool session, opens one for the round's `requester` (the same `AgentRequester` its tags act for,
-  delegation and artifact included) and returns the server to attach (`arc`, the URL and the `authorization: Bearer`
-  header with a credential of 32 random bytes); the failed load and the session created in its place share it. None is
-  opened for an agent without `supportsHttpMcp` or before the inbound adapter called
-  `IAgentToolsPort.serveAt`. A round on a live session hands the tool session to its own turn (`update`), so skill
-  activity reaches the channel of the turn running now.
+  port's previous tool session, opens one for the round's `requester` (`AgentRequester`, delegation and artifact
+  included) and returns the server to attach (`arc`, the URL and the `authorization: Bearer` header with a credential of
+  32 random bytes); the failed load and the session created in its place share it. While the inbound adapter has not
+  called `IAgentToolsPort.serveAt`, or its endpoint has no address yet, `open` throws and the session does not start,
+  so no turn runs without its tools. A round on a live session hands the tool session to its own turn (`update`), so
+  skill activity reaches the channel of the turn running now; a port holds its tool session as long as its session, so
+  `update` on a port without one throws.
 - **Closing**: the class that disposes of a port closes its tool session first: `RunDelegationUseCase` in the
   delegation's `finally` and when it replaces a running delegation, `ConversationRuntimeService` when the CEO agent
   changes, when the conversation expires and on shutdown. A closed or unknown credential is refused everywhere.
-- **One implementation**: a tool call becomes the `AgentRequest` its tag makes (`AgentToolRequestService`; unknown
-  arguments ignored, a list read from an array or a comma-separated string, unreadable input an `invalid` request)
-  and runs through `RunAgentRequestsUseCase.executeOne`, so the access checks and messages are the tag's. The result
-  is the request's body, flagged as an error when it failed. A tool the role was not given still runs and is refused
-  by those checks; a name outside the twelve is `unknown_tool`. `project_create` runs `CreateProjectFromTemplateUseCase`
-  with `runSetup: false` and returns the folder name, the template's `description` and a reminder to read the project's
-  `AGENTS.md`.
+- **One implementation**: a tool call becomes an `AgentRequest` (`AgentToolRequestService`; unknown arguments ignored, a
+  list read from an array or a comma-separated string, unreadable input an `invalid` request naming the tool) and runs
+  through `RunAgentRequestUseCase.execute` under the role's access. The result is the request's body, flagged as an
+  error when it failed. A tool the role was not given still runs and is refused by those checks; a name outside
+  `AGENT_TOOL_NAMES` is `unknown_tool`. `project_create` runs `CreateProjectFromTemplateUseCase` with `runSetup: false`
+  and returns the folder name, the template's `description` and a reminder to read the project's `AGENTS.md`.
+  `preview_show` waits up to `SHOW_PREVIEW_TIMEOUT_MS`, well under the time an agent CLI waits for a tool.
 - **Tools and instructions** (`AgentToolCatalogService`): each role gets the tools its `ArtifactAccess` allows, with
   schemas built from the catalog and that access, and its skill catalog in the `instructions`, whose first line stands
-  alone. The tools are fast: nothing that waits for a person is a tool, so questions, `<delegate>`, `<attachment>` and
-  the final response stay tags.
-- **Interface**: a session is on the tools interface exactly while its port holds an open tool session
-  (`AgentToolSessionsService.interfaceOf`), on the tags interface otherwise: no capability or nothing serving the tools. `AgentRoundService` writes the system prompt, the re-entry note and the `[SKILLS]`
-  catalog for it, and a skill is built for it whichever way it is read: a tool session's requester carries
-  `agentInterface: 'tools'`, and the CEO turn and each delegation pass the interface of their port with the requests of
-  a response (`AgentRequester.agentInterface`, `tags` when absent). Every message the server writes to an agent without
-  knowing its interface (a validator or status refusal, `[BOARD_CHECK]`, `[DELEGATION_ERROR]`) names no board or skill
-  tag; the notes after `<request_results>` go only to the tags path.
+  alone. The schemas document each argument and its rules; the prompts and skills say when and why a role calls a
+  tool. The tools are fast: nothing that waits for a person is a tool, so questions, `<delegate>`, `<attachment>`,
+  `<user_language>` and the final response stay tags of the response.
 
 The tool list per role, the schemas and the exact instructions are in
 [references/agent-tools.md](references/agent-tools.md). Read it before changing a tool, a schema or the instructions.
@@ -224,7 +223,7 @@ loop, and the conversation returns to the default state.
 
 ## A Failed Prompt Waits to Be Retried
 
-A prompt to the CEO that throws, or a response that stays `invalid` after its repair, does not end the turn: `RetryCeoRoundUseCase` shows the failure and waits, the way a question waits, inside the same `runOnCeo` and `ActiveTurn`, then sends the failed prompt again. The unit of retry is the prompt, never the round: every prompt `runCeoTurn` sends (the round prompt, the answers of the user, the results of agent requests, a repair) is wrapped by `execute`, so a retry repeats exactly that text, plus the user messages the inbox gave it or that were steered into it, and the answers and results already exchanged stay delivered. A response that stays invalid is handled by `pause`, which waits and returns the `RetryNote`; the repair prompt is then sent again with the note and the repair budget restarts. The wait is `TurnRetryService.wait`: a `Countdown` (`models/countdown.model.ts`, shared with the question queue) whose end retries, ended earlier by `retryNow` (the user's message goes into the retry prompt, after `ExecuteAgentTurnUseCase.prepareRetryMessage` transcribes its audio like any message, so `onTranscription` fires), by `stopRetrying` (the failure stands: the error is thrown, or the invalid response is the result, so the turn fails as it would have) or by `cancel` (`CancelAgentTurnUseCase` rejects it with `PromptCancelledError`, so the turn is cancelled). A cancellation is never retried, nor is a failure that declares itself permanent (`permanent: true`, which `PermanentAgentError` sets; `isPermanentFailure` asks the error): `AgentCliMissingError` and `AgentAuthRequiredError` extend it and fail the turn at once.
+A prompt to the CEO that throws, or a response that stays `invalid` after its repair, does not end the turn: `RetryCeoRoundUseCase` shows the failure and waits, the way a question waits, inside the same `runOnCeo` and `ActiveTurn`, then sends the failed prompt again. The unit of retry is the prompt, never the round: every prompt `runCeoTurn` sends (the round prompt, the answers of the user, a repair) is wrapped by `execute`, so a retry repeats exactly that text, plus the user messages the inbox gave it or that were steered into it, and the answers and results already exchanged stay delivered. A response that stays invalid is handled by `pause`, which waits and returns the `RetryNote`; the repair prompt is then sent again with the note and the repair budget restarts. The wait is `TurnRetryService.wait`: a `Countdown` (`models/countdown.model.ts`, shared with the question queue) whose end retries, ended earlier by `retryNow` (the user's message goes into the retry prompt, after `ExecuteAgentTurnUseCase.prepareRetryMessage` transcribes its audio like any message, so `onTranscription` fires), by `stopRetrying` (the failure stands: the error is thrown, or the invalid response is the result, so the turn fails as it would have) or by `cancel` (`CancelAgentTurnUseCase` rejects it with `PromptCancelledError`, so the turn is cancelled). A cancellation is never retried, nor is a failure that declares itself permanent (`permanent: true`, which `PermanentAgentError` sets; `isPermanentFailure` asks the error): `AgentCliMissingError`, `AgentAuthRequiredError` and `AgentHttpMcpUnsupportedError` extend it and fail the turn at once.
 
 - **Schedule**: `nextRetryDelay` (`utils/retry-delay.util.ts`) doubles the wait from `TURN_RETRY_BASE_DELAY_MS` (15 s) up to `TURN_RETRY_MAX_DELAY_MS` (2 h), and cuts the last wait to what is left of `TURN_RETRY_MAX_TOTAL_MS` (5 h) counted from the first failure, ending the retries when what is left is shorter than the base wait; `0` in any of them disables the retries. Each `RetryBudget` (`models/retry-budget.model.ts`) holds the attempts and the first failure of one stretch of failures: `execute` opens one per prompt, so a prompt that succeeds ends the failure and the next one starts again from the base, and `runCeoTurn` keeps one for the pauses of invalid responses.
 - **Events**: `TurnRequest.onRetry` gets `scheduled` (`RetryPrompt`: `roleName`, `errorMessage`, `attempt`, `timeout`) and `ended` (`elapsed`, `requested`, `stopped` or `cancelled`). A channel renders them and sends `retryNow` and `stopRetrying`; it runs no turn.

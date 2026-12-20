@@ -41,21 +41,20 @@ const reviewer = agent('REVIEWER', {
 
 const planner = agent('PLANNER', { delegation: { project: 'optional', artifact: 'optional', refines: 'technical' } });
 
-const CEO_SYSTEM_PROMPT = buildCeoSystemPrompt([developer], 'tags');
+const CEO_SYSTEM_PROMPT = buildCeoSystemPrompt([developer]);
 
 describe('ceo.prompt', () => {
-  it('should tell the user to fill keys waiting for values in Preview → Variables, for the agent that records previews, on both interfaces', () => {
+  it('should tell the user to fill keys waiting for values in Preview → Variables, for the agent that records previews', () => {
     const lead = agent('TECH_LEAD', { projects: { setPreview: true, showPreview: true } });
-    for (const agentInterface of ['tags', 'tools'] as const) {
-      const prompt = buildCeoSystemPrompt([lead, developer], agentInterface);
-      expect(prompt).toContain('When TECH_LEAD reports keys waiting for values');
-      expect(prompt).toContain('Preview → Variables');
-      expect(prompt).toContain('without delegating again');
-    }
+    const prompt = buildCeoSystemPrompt([lead, developer]);
+
+    expect(prompt).toContain('When TECH_LEAD reports keys waiting for values');
+    expect(prompt).toContain('Preview → Variables');
+    expect(prompt).toContain('without delegating again');
   });
 
   it('should have no rule on keys waiting for values without an agent that records previews', () => {
-    expect(buildCeoSystemPrompt([developer], 'tags')).not.toContain('Preview → Variables');
+    expect(buildCeoSystemPrompt([developer])).not.toContain('Preview → Variables');
   });
 
   it('should keep the permission to use the project\'s own `.env`', () => {
@@ -163,7 +162,7 @@ describe('ceo.prompt', () => {
     it('should keep the specification of a delegation with an artifact to a sentence naming the step', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('"Implement T-3", "Fix the review findings of T-3", "Review T-3"');
       expect(CEO_SYSTEM_PROMPT).toContain('a long specification is rejected');
-      expect(CEO_SYSTEM_PROMPT).toContain('goes on the task as an `<artifact_comment>`');
+      expect(CEO_SYSTEM_PROMPT).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
     });
 
     it('should make the specification self-contained when there is no artifact', () => {
@@ -191,14 +190,14 @@ describe('ceo.prompt', () => {
 
   describe('team', () => {
     it('should list each team member with its role, summary and what a delegation to it names', () => {
-      const prompt = buildCeoSystemPrompt([developer, reviewer], 'tags');
+      const prompt = buildCeoSystemPrompt([developer, reviewer]);
 
       expect(prompt).toContain('- DEVELOPER: Summary of DEVELOPER. Delegated with `artifact` (a task).\n');
       expect(prompt).toContain('- REVIEWER: Summary of REVIEWER. Delegated with `project`.');
     });
 
     it('should leave the display name, the description and the tag forms to the agent-team skill', () => {
-      const prompt = buildCeoSystemPrompt([developer, reviewer], 'tags');
+      const prompt = buildCeoSystemPrompt([developer, reviewer]);
 
       expect(prompt).toContain(`The \`${SKILL_NAMES.agentTeam}\` skill describes each agent in full, with its \`<delegate>\` forms.`);
       expect(prompt).not.toContain('DEVELOPER Agent');
@@ -207,7 +206,7 @@ describe('ceo.prompt', () => {
     });
 
     it('should state that no agent is available when the team is empty', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('No agents are available for delegation.');
+      expect(buildCeoSystemPrompt([])).toContain('No agents are available for delegation.');
     });
   });
 
@@ -216,14 +215,13 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('### The Board');
       expect(CEO_SYSTEM_PROMPT).toContain('Everything that builds something goes through the board');
       expect(CEO_SYSTEM_PROMPT).toContain('an initiative across several projects is one feature, never one per project');
-      expect(CEO_SYSTEM_PROMPT).toContain(`The \`${SKILL_NAMES.artifactBoard}\` skill has every attribute`);
+      expect(CEO_SYSTEM_PROMPT).toContain(`The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`);
     });
 
     it('should add a new request to an open artifact that still allows it and otherwise create one', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('A new request joins an open artifact that still allows it (`backlog`, `ready`, or `changes_requested` for a correction)');
       expect(CEO_SYSTEM_PROMPT).toContain('Otherwise decide the structure: a request that one task resolves becomes a standalone task (no parent feature — a direct change in the app, previewed, saved, and undoable), and a request that needs planning or several tasks becomes a feature with tasks (the full flow).');
       expect(CEO_SYSTEM_PROMPT).toContain('`business_refinement="pending"` when what to build or why is open, `design_refinement="pending"` when it has screens or interactions whose look and flow are not settled, `technical_refinement="pending"` when how to build it needs planning, every refinement `skipped`');
-      expect(CEO_SYSTEM_PROMPT).toContain('project="my-app" business_refinement="skipped" design_refinement="skipped" technical_refinement="skipped">');
     });
 
     it('should explain when to create a standalone task vs a feature with tasks', () => {
@@ -241,15 +239,13 @@ describe('ceo.prompt', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('You set a status only for what is a decision: `done`, `blocked`');
     });
 
-    it.each(['tags', 'tools'] as const)('should never recommend an option on a question that asks for consent (%s)', (agentInterface) => {
-      const prompt = buildCeoSystemPrompt([developer], agentInterface);
-
-      expect(prompt).toContain('Shall I save this version?") with no `recommended` option');
-      expect(prompt).toContain('consent is never assumed');
+    it('should never recommend an option on a question that asks for consent', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('Shall I save this version?") with no `recommended` option');
+      expect(CEO_SYSTEM_PROMPT).toContain('consent is never assumed');
     });
 
     it('should show the preview when a task passes QA, route only errors to fix, and merge on go-ahead or directly with a standing go-ahead', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
+      expect(CEO_SYSTEM_PROMPT).toContain('When a task inside a feature becomes `tested`, call `preview_show` for that task first.');
       expect(CEO_SYSTEM_PROMPT).toContain('An error goes as the ARC section says before telling the user');
       expect(CEO_SYSTEM_PROMPT).toContain('if the preview is still starting, go ahead and tell the user it will appear beside the chat in a moment');
       expect(CEO_SYSTEM_PROMPT).toContain('Your app is open beside the chat. Shall I save this version?');
@@ -259,45 +255,45 @@ describe('ceo.prompt', () => {
     });
 
     it('should handle direct-change task DONE, TOO_BIG, INCOMPLETE and undo requests', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `<preview_show project="my-app"/>` for that project');
+      expect(CEO_SYSTEM_PROMPT).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `preview_show` with that project');
       expect(CEO_SYSTEM_PROMPT).toContain('never ask "may I save"');
-      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, turn the request into a feature (create the feature and move the task into it with `<artifact_update id="T-1" parent="F-1"/>` once its claim is released, or cancel it and plan the feature)');
+      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, turn the request into a feature (create the feature and move the task into it by setting its `parent` once its claim is released, or cancel it and plan the feature)');
       expect(CEO_SYSTEM_PROMPT).toContain('If a standalone task ends `INCOMPLETE` (including when uncommitted changes or a branch mismatch left it incomplete)');
-      expect(CEO_SYSTEM_PROMPT).toContain('When the user asks to undo a direct change (done or unfinished), call `<task_undo task="T-1"/>`');
-      expect(CEO_SYSTEM_PROMPT).toContain('If `<task_undo task="T-1"/>` fails, explain why in plain words, send the same task back to the Developer to repair it');
+      expect(CEO_SYSTEM_PROMPT).toContain('When the user asks to undo a direct change (done or unfinished), call `task_undo`');
+      expect(CEO_SYSTEM_PROMPT).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
       expect(CEO_SYSTEM_PROMPT).toContain('tell the user they can also cancel it from the board');
     });
 
-    it('should give the artifact requests the CEO uses', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('`<artifact_list/>`');
-      expect(CEO_SYSTEM_PROMPT).toContain('`<artifact_read id="T-1"/>`');
-      expect(CEO_SYSTEM_PROMPT).toContain('`<artifact_create type="task"');
-      expect(CEO_SYSTEM_PROMPT).toContain('`<artifact_update id="T-1" status="done"/>`');
-      expect(CEO_SYSTEM_PROMPT).toContain('`<artifact_comment id="T-1">text</artifact_comment>`');
+    it('should work on the board with the tools of the arc server, called before the response, leaving their arguments to the schemas', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('- You work on the board with the tools of the `arc` MCP server, called while you work, before your response.');
+      expect(CEO_SYSTEM_PROMPT).toContain(`The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`);
+      expect(CEO_SYSTEM_PROMPT).not.toContain('`artifact_list` lists');
+      expect(CEO_SYSTEM_PROMPT).not.toContain('chose last');
+    });
+
+    it('should let it create a task and delegate it in the same response', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('Each call answers at once: you can create a task and delegate it in the same response, and a refused call tells you why before you go on.');
+    });
+
+    it('should create a project only when the user asks to start a new app', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('Create a project with `project_create` only when the user asks to start a new app.');
+    });
+
+    it('should write no request tag', () => {
+      expect(CEO_SYSTEM_PROMPT).not.toMatch(/<(artifact_|skill_|project_|preview_show|task_undo|section|request_result)/);
     });
   });
 
   describe('status routing', () => {
     it('should always say that the server keeps a task ready exactly while no refinement is pending', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('  - The server keeps a task `ready` exactly while no refinement is pending, moving it between `backlog` and `ready`, and a feature follows its tasks.');
+      expect(buildCeoSystemPrompt([])).toContain('  - The server keeps a task `ready` exactly while no refinement is pending, moving it between `backlog` and `ready`, and a feature follows its tasks.');
     });
 
-    it('should show the preview of a tested task before asking the user to save', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain('When a task inside a feature becomes `tested`, call `<preview_show task="T-1"/>` for that task first.');
-    });
+    it('should show previews and leave recording them to the team', () => {
+      const prompt = buildCeoSystemPrompt([]);
 
-    it('should show previews and leave recording them to the team, with the tags', () => {
-      const prompt = buildCeoSystemPrompt([], 'tags');
-
-      expect(prompt).toContain('`<preview_show task="T-1" service="admin"/>`');
+      expect(prompt).toContain('When a task inside a feature becomes `tested`, call `preview_show` for that task first.');
       expect(prompt).not.toContain('project_set_preview');
-    });
-
-    it('should say which web service preview_show shows, with the tags and with the tool', () => {
-      const choice = '`service` is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user\'s choice as it is; named, it shows that web service and makes it the user\'s choice, for when a specific preview must be shown, as when fixing a service that failed.';
-
-      expect(buildCeoSystemPrompt([], 'tags')).toContain(`Pass \`project\` or \`task\`, one of them. ${choice}`);
-      expect(buildCeoSystemPrompt([], 'tools')).toContain(`Pass \`project\` or \`task\`, one of them. ${choice}`);
     });
 
     it('should send a project without a preview, or a failing one, to the agents the CEO may call that record and show previews', () => {
@@ -305,22 +301,16 @@ describe('ceo.prompt', () => {
       const support = agent('IT_SUPPORT', { projects: { setPreview: true, showPreview: true }, delegation: { userInitiatedOnly: true } });
       const recorder = agent('GIT_OPS', { projects: { setPreview: true } });
 
-      const prompt = buildCeoSystemPrompt([lead, support, recorder], 'tags');
+      const prompt = buildCeoSystemPrompt([lead, support, recorder]);
 
       expect(prompt).toContain('You run inside ARC (Agent Remote Control)');
       expect(prompt).toContain('- A preview is recorded only when the user asks to set it up or change it, or when showing it fails (a project without one fails too): such a request or failure goes to TECH_LEAD without an artifact, naming the project or the task folder, the preview and what failed');
       expect(prompt).toContain('the fix of a task folder\'s preview that the task\'s own work broke goes to that task.');
-      expect(buildCeoSystemPrompt([recorder], 'tags')).toContain('such a request or failure is something no agent of the team can fix: tell the user.');
-    });
-
-    it('should say that a response that creates gets its results back before it delegates or answers', () => {
-      expect(buildCeoSystemPrompt([], 'tags')).toContain(
-        'A response that reads or creates gets its results right away, with the id of each artifact created, and is not your answer: delegate or answer in the next one. A response whose requests only update or comment can be your answer to the user.',
-      );
+      expect(buildCeoSystemPrompt([recorder])).toContain('such a request or failure is something no agent of the team can fix: tell the user.');
     });
 
     it('should route each pending refinement to the agent that settles it, in the order of the kinds', () => {
-      const prompt = buildCeoSystemPrompt([planner, agent('ANALYST', { delegation: { refines: 'business' } }), agent('DESIGNER', { delegation: { refines: 'design' } })], 'tags');
+      const prompt = buildCeoSystemPrompt([planner, agent('ANALYST', { delegation: { refines: 'business' } }), agent('DESIGNER', { delegation: { refines: 'design' } })]);
 
       expect(prompt).toContain([
         '  - `backlog` with the business refinement pending: delegate ANALYST, which settles it.',
@@ -331,79 +321,33 @@ describe('ceo.prompt', () => {
     });
 
     it('should give no refinement order with a single agent that refines', () => {
-      expect(buildCeoSystemPrompt([planner], 'tags')).not.toContain('goes through them in the order above');
+      expect(buildCeoSystemPrompt([planner])).not.toContain('goes through them in the order above');
     });
 
     it('should route the statuses an agent accepts, the status the task takes on start and each verdict', () => {
-      const prompt = buildCeoSystemPrompt([developer], 'tags');
+      const prompt = buildCeoSystemPrompt([developer]);
 
       expect(prompt).toContain('  - `ready`, `in_progress`: delegate DEVELOPER (the task becomes `in_progress`). DONE leaves it `in_review`, INCOMPLETE leaves it `in_progress`.');
     });
 
     it('should leave out the start status of an agent that does not change it', () => {
-      const prompt = buildCeoSystemPrompt([reviewer], 'tags');
+      const prompt = buildCeoSystemPrompt([reviewer]);
 
       expect(prompt).toContain('  - `in_review`: delegate REVIEWER. APPROVED leaves it `approved`.');
       expect(prompt).not.toContain('REVIEWER (the task becomes');
     });
 
     it('should route nothing for an agent that declares neither a refinement nor a status flow', () => {
-      const prompt = buildCeoSystemPrompt([agent('PLAIN')], 'tags');
+      const prompt = buildCeoSystemPrompt([agent('PLAIN')]);
 
       expect(prompt).not.toContain('delegate PLAIN');
     });
 
     it('should list the refinements before the flows', () => {
-      const prompt = buildCeoSystemPrompt([developer, planner], 'tags');
+      const prompt = buildCeoSystemPrompt([developer, planner]);
 
       expect(prompt.indexOf('delegate PLANNER, which settles it')).toBeLessThan(prompt.indexOf('The server keeps a task `ready`'));
       expect(prompt.indexOf('The server keeps a task `ready`')).toBeLessThan(prompt.indexOf('delegate DEVELOPER'));
-    });
-  });
-
-  describe('on the tools interface', () => {
-    const prompt = buildCeoSystemPrompt([developer, reviewer], 'tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### Your Job');
-      expect(prompt).toContain('You set a status only for what is a decision: `done`, `blocked`');
-      expect(prompt).toContain('- DEVELOPER: ');
-      expect(prompt).toContain('`<delegate role="ROLE" summary="what the user reads" artifact="T-3">what to do with it now</delegate>`');
-      expect(prompt).toContain('`<question rationale="why it matters">');
-      expect(prompt).toContain('`<attachment path="/absolute/path">description</attachment>`');
-      expect(prompt).toContain(FINAL_RESPONSE_INSTRUCTIONS);
-    });
-
-    it('should work on the board with the tools of the arc server, called before the response', () => {
-      expect(prompt).toContain('- You work on the board with the tools of the `arc` MCP server, which you call while you work, before your response:');
-      expect(prompt).toContain('  - `artifact_list` lists the open artifacts, and `artifact_read` reads one in full.');
-      expect(prompt).toContain('  - `artifact_create` creates one and returns its id.');
-      expect(prompt).toContain('`artifact_comment` comments on it.');
-      expect(prompt).toContain(`The \`${SKILL_NAMES.artifactBoard}\` skill has dependencies, features and the rules of each field.`);
-    });
-
-    it('should let it create a task and delegate it in the same response', () => {
-      expect(prompt).toContain('Each call answers at once: you can create a task and delegate it in the same response, and a refused call tells you why before you go on.');
-      expect(prompt).not.toContain('is not your answer: delegate or answer in the next one');
-    });
-
-    it('should put a fact the task lacks on it with artifact_comment before delegating and call preview_show on tested tasks', () => {
-      expect(prompt).toContain('goes on the task with `artifact_comment` before you delegate, where every later agent finds it too');
-      expect(prompt).toContain('When a task inside a feature becomes `tested`, call `preview_show` for that task first.');
-      expect(prompt).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `preview_show` with that project');
-      expect(prompt).toContain('create the feature and move the task into it with `artifact_update` with `parent: "F-1"`');
-      expect(prompt).toContain('When the user asks to undo a direct change (done or unfinished), call `task_undo`');
-      expect(prompt).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');
-    });
-
-    it('should show previews and leave recording them to the team, with the tool', () => {
-      expect(prompt).toContain('  - `preview_show` starts the dev preview of a web service');
-      expect(prompt).not.toContain('project_set_preview');
-    });
-
-    it('should write no board request tag', () => {
-      expect(prompt).not.toContain('<artifact_');
-      expect(prompt).not.toContain('<section');
     });
   });
 });

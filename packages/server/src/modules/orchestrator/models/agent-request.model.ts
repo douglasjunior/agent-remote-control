@@ -9,12 +9,10 @@ import type {
 } from '../../artifacts/models/artifact.model.js';
 import type { ProjectPreview } from '../../projects/models/project-preview.model.js';
 
-import type { AgentInterface } from './agent-interface.model.js';
-
 
 /**
- * What an agent asked the orchestrator for in one response: reading or changing the board, or reading and writing skills. A `parent` or `dependsOn` value is an artifact id or the
- * `ref` of an artifact created earlier in the same response; `null` clears it.
+ * What an agent asked the orchestrator for in one tool call: reading or changing the board, reading and writing skills,
+ * and the projects, previews and undo of its role. A `parent` value of `null` clears it.
  */
 export type AgentRequest =
   | {
@@ -27,7 +25,6 @@ export type AgentRequest =
   | { readonly kind: 'read'; readonly ids: readonly string[]; readonly tree: boolean }
   | {
     readonly kind: 'create';
-    readonly ref?: string;
     readonly type: ArtifactType;
     readonly title: string;
     readonly parent?: string | null;
@@ -85,16 +82,14 @@ export type AgentRequest =
     readonly kind: 'task_undo';
     readonly task: string;
   }
-  /** A tag that could not be read; its reason goes back to the agent among the results. */
-  | { readonly kind: 'invalid'; readonly tag: string; readonly reason: string };
+  /** A tool call whose arguments could not be read; its reason goes back to the agent as the result. */
+  | { readonly kind: 'invalid'; readonly tool: string; readonly reason: string };
 
-/** The agent whose response carried the requests, with the delegation and artifact it works on, if any. */
+/** The agent that made the request, with the delegation and artifact it works on, if any. */
 export type AgentRequester = {
   readonly role: string;
   readonly roleName: string;
   readonly conversationId: string;
   readonly delegationId?: string;
   readonly artifactId?: string;
-  /** The interface of the agent's session, which the skills it reads are written for; `tags` when absent. */
-  readonly agentInterface?: AgentInterface;
 };

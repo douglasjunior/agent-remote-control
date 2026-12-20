@@ -120,6 +120,14 @@ export class AgentAuthRequiredError extends PermanentAgentError {
   }
 }
 
+/** The agent's CLI takes no MCP server over HTTP, through which every session gets its agent tools. */
+export class AgentHttpMcpUnsupportedError extends PermanentAgentError {
+  constructor(displayName: string) {
+    super(messageOf('agent.httpMcpUnsupported', { name: displayName }));
+    this.name = 'AgentHttpMcpUnsupportedError';
+  }
+}
+
 /** The agent's CLI does not resolve on this machine, so nothing was spawned. */
 export class AgentCliMissingError extends PermanentAgentError {
   constructor(displayName: string) {
@@ -133,15 +141,13 @@ export interface IAgentPort {
   readonly lastAgentMessage: string;
   readonly currentSessionId?: string;
   readonly supportsSteering: boolean;
-  /** Whether the agent advertised HTTP MCP servers in `initialize`; `false` before `connect()`. */
-  readonly supportsHttpMcp: boolean;
   /** `loadSession` keeps the directory the session was created in and ignores the one it is given. */
   readonly keepsSessionDirectory: boolean;
   getLastRoundUsage(): Promise<AgentUsage | undefined>;
   /** Resolves `undefined` when the agent does not expose quota or the query fails. */
   getQuota(): Promise<AgentQuota | undefined>;
   connect(): Promise<void>;
-  /** An agent without `supportsHttpMcp` gets none of `options.mcpServers`. */
+  /** `options.mcpServers` given to an agent that advertised no HTTP MCP servers in `initialize` fail with `AgentHttpMcpUnsupportedError`. */
   createSession(cwd: string, options?: AgentSessionOptions): Promise<void>;
   /** The agent process forgets the MCP servers of the session it loads, so the caller sends them again. */
   loadSession(cwd: string, sessionId: string, options?: AgentSessionOptions): Promise<boolean>;

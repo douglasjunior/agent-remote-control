@@ -11,8 +11,8 @@ import { PROJECT_ORIENTATION_INSTRUCTIONS } from './project-orientation.prompt.j
 import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
-const PRODUCT_OWNER_SYSTEM_PROMPT = buildProductOwnerSystemPrompt('tags');
-const PRODUCT_OWNER_REENTRY_NOTE = buildProductOwnerReentryNote('tags');
+const PRODUCT_OWNER_SYSTEM_PROMPT = buildProductOwnerSystemPrompt();
+const PRODUCT_OWNER_REENTRY_NOTE = buildProductOwnerReentryNote();
 
 describe('product-owner.prompt', () => {
   it('should extract the intent from a non-technical user without solving or estimating it', () => {
@@ -63,7 +63,7 @@ describe('product-owner.prompt', () => {
   });
 
   it('should keep the board and the files apart', () => {
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('**Read-only on files.** Everything you write goes to the board through artifact requests');
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('**Read-only on files.** Everything you write goes to the board through its tools');
   });
 
   it('should keep open questions as a last resort and check the board before writing to it', () => {
@@ -77,7 +77,7 @@ describe('product-owner.prompt', () => {
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('- `acceptance_criteria`: observable behavior');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Set `business_refinement="done"`');
     expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('the ids of the artifacts you created or changed');
-    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(PRODUCT_OWNER_ARTIFACT_ACCESS, 'tags'));
+    expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(PRODUCT_OWNER_ARTIFACT_ACCESS));
   });
 
   it('should include the shared orientation, boundaries, question and final response instructions', () => {
@@ -91,7 +91,7 @@ describe('product-owner.prompt', () => {
     it('should send the product owner back to its role guide', () => {
       expect(PRODUCT_OWNER_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('a session you started as the Product Owner Agent');
-      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the one-round limit, recorded assumptions, technical boundary and deliverable', () => {
@@ -102,30 +102,18 @@ describe('product-owner.prompt', () => {
     });
   });
 
-  describe('on the tools interface', () => {
-    const prompt = buildProductOwnerSystemPrompt('tools');
-    const note = buildProductOwnerReentryNote('tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### Hunt for What Was Not Said');
-      expect(prompt).toContain('### Before Writing to the Board');
-      expect(prompt).toContain('at most one round of 3 to 5 questions');
-      expect(prompt).toContain('Write the board directly after the user answers your round');
-      expect(prompt).toContain(buildArtifactProtocolBrief(PRODUCT_OWNER_ARTIFACT_ACCESS, 'tools'));
-      expect(prompt).toContain(USER_QUESTIONS_BRIEF);
-    });
-
+  describe('recording on the board', () => {
     it('should write to the board through its tools, creating the feature before its tasks', () => {
-      expect(prompt).toContain('Everything you write goes to the board through its tools.');
-      expect(prompt).toContain('Create the feature before its tasks: a creation returns the new id, for the `parent` and `depends_on` of the next ones.');
-      expect(prompt).not.toContain('artifact requests');
-      expect(prompt).not.toContain('<artifact_');
+      expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Everything you write goes to the board through its tools.');
+      expect(PRODUCT_OWNER_SYSTEM_PROMPT).toContain('Create the feature before its tasks: a creation returns the new id, for the `parent` and `depends_on` of the next ones.');
+      expect(PRODUCT_OWNER_SYSTEM_PROMPT).not.toContain('artifact requests');
+      expect(PRODUCT_OWNER_SYSTEM_PROMPT).not.toContain('<artifact_');
     });
 
     it('should keep the one-round rule in the re-entry note and name the tools', () => {
-      expect(note).toContain('at most one round of 3 to 5 `<question>` tags');
-      expect(note).toContain('record it as an assumption the user can change later');
-      expect(note).toContain('the tools of the `arc` MCP server');
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('at most one round of 3 to 5 `<question>` tags');
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('record it as an assumption the user can change later');
+      expect(PRODUCT_OWNER_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
     });
   });
 });

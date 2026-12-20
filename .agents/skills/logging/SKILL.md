@@ -40,7 +40,7 @@ Compare it with the entries the client received, kept in the database:
 sqlite3 "$DATA_DIR/arc.sqlite" "SELECT payload FROM conversation_entry WHERE conversation_id = '<id>' ORDER BY position"
 ```
 
-Useful markers: `[Command]`, `[Command Rejected]`, `[Conversation State]`, `[Delegation Started]`, `[Delegation Finished]` (prompts, prompt characters and tokens of the delegation), `[Delegation Restarted]`, `[Agent Prompt]`, `[Agent Usage]`, `[Agent Response]`, `[Agent Response Text]`, `[Stream Trace]`, `[Stream Chunk Shapes]`, `[Agent Requests]`, `[Agent Request Failed]`, `[Stray Requests]`, `[Protocol Repair]`, `[Board Check]`, `[Questions Queued]`, `[Questions Answered]`, `[Questions Discarded]`.
+Useful markers: `[Command]`, `[Command Rejected]`, `[Conversation State]`, `[Delegation Started]`, `[Delegation Finished]` (prompts, prompt characters and tokens of the delegation), `[Delegation Restarted]`, `[Agent Prompt]`, `[Agent Usage]`, `[Agent Response]`, `[Agent Response Text]`, `[Stream Trace]`, `[Stream Chunk Shapes]`, `[Agent Tool Call]`, `[Agent Request Failed]`, `[Protocol Repair]`, `[Board Check]`, `[Questions Queued]`, `[Questions Answered]`, `[Questions Discarded]`.
 
 ## Agent stream lines
 

@@ -38,16 +38,23 @@ describe('AgentToolCatalogService', () => {
     expect(names('IT_SUPPORT')).toEqual(['artifact_list', 'artifact_read', 'artifact_comment', 'skill_read']);
   });
 
-  it('should say what preview_show shows when the service is left out and when it is named', () => {
+  it('should say in the preview_show schema which target to pass, what the service choice does and how to keep waiting', () => {
     const { catalog } = setup();
     const tool = toolOf(catalog, 'CEO', 'preview_show');
-    const { service } = (tool?.inputSchema as { properties: { service: { description: string } } }).properties;
+    const { project, task, service } = (tool?.inputSchema as { properties: Record<'project' | 'task' | 'service', { description: string }> }).properties;
 
-    expect(tool?.description).toContain('Pass either project or task, one of them.');
-    expect(tool?.description).toContain('left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user\'s choice as it is');
-    expect(tool?.description).toContain('named, it shows that web service and makes it the user\'s choice');
+    expect(project.description).toContain('Pass exactly one of project and task.');
+    expect(task.description).toContain('Pass exactly one of project and task.');
     expect(service.description).toContain('Left out: the preview the user chose last in this conversation');
     expect(service.description).toContain('Named: that web service, which becomes the user\'s choice');
+    expect(tool?.description).toContain('call again to keep waiting');
+    expect(tool?.description).not.toContain('chose last');
+  });
+
+  it('should say task_undo undoes a standalone direct-change task', () => {
+    const { catalog } = setup();
+
+    expect(toolOf(catalog, 'CEO', 'task_undo')?.description).toContain('standalone task worked as a direct change');
   });
 
   it('should give the variable tools only keys and no way to set, read or remove a value', () => {

@@ -31,7 +31,8 @@ describe('delegation-protocol skill', () => {
   describe('the specification', () => {
     it('should name the step with an artifact and put what the task lacks on the task as a comment', () => {
       expect(skill).toContain('With `artifact`, name the step in a sentence or two');
-      expect(skill).toContain('goes on it as an `<artifact_comment>` in the same response');
+      expect(skill).toContain('what it lacks goes on it with `artifact_comment` before you delegate:');
+      expect(skill).not.toContain('<artifact_');
     });
 
     it('should make the specification self-contained without an artifact', () => {
@@ -181,16 +182,6 @@ describe('delegation-protocol skill', () => {
       expect(skill).toContain('suggest it with a `<question>`');
       expect(skill).toContain('Such a delegation is rejected in a turn that follows an agent result.');
       expect(skill).toContain('do not relay or answer that question for the user');
-    });
-  });
-
-  describe('on the tools interface', () => {
-    it('should put a fact the task lacks on it with artifact_comment before delegating, and keep the delegate tag', () => {
-      const tools = DELEGATION_PROTOCOL_SKILL.buildContent(skillContext({ workspaceDir: WORKSPACE_DIR, agentInterface: 'tools' }));
-
-      expect(tools).toContain('what it lacks goes on it with `artifact_comment` before you delegate:');
-      expect(tools).toContain('`<delegate role="ROLE" summary="what the user reads" artifact="T-3"');
-      expect(tools).not.toContain('<artifact_');
     });
   });
 });

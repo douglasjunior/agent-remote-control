@@ -1,4 +1,3 @@
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import type { ArtifactAccess, DelegationContract, ProjectAccess } from '../../orchestrator/ports/agent-registry.port.js';
 
 import type { AgentRole } from './agent-role.type.js';
@@ -17,10 +16,10 @@ export interface AgentDefinition {
   readonly delegation: DelegationContract;
   readonly artifacts: ArtifactAccess;
   readonly projects?: ProjectAccess;
-  /** Lists every skill with its roles and writes the user's skills through skill requests. */
+  /** Lists every skill with its roles and writes the user's skills with the skill tools. */
   readonly writesSkills?: true;
   /** What the agent reads with a prompt that reaches a session it already has. */
-  buildReentryNote?(agentInterface: AgentInterface): string;
+  buildReentryNote?(): string;
   readonly systemPromptEveryTurn?: boolean;
-  buildSystemPrompt(team: readonly AgentDefinition[], agentInterface: AgentInterface): string;
+  buildSystemPrompt(team: readonly AgentDefinition[]): string;
 }

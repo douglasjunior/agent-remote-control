@@ -10,8 +10,8 @@ import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 import { PROJECT_ORIENTATION_INSTRUCTIONS } from './project-orientation.prompt.js';
 
 
-const CODE_REVIEWER_SYSTEM_PROMPT = buildCodeReviewerSystemPrompt('tags');
-const CODE_REVIEWER_REENTRY_NOTE = buildCodeReviewerReentryNote('tags');
+const CODE_REVIEWER_SYSTEM_PROMPT = buildCodeReviewerSystemPrompt();
+const CODE_REVIEWER_REENTRY_NOTE = buildCodeReviewerReentryNote();
 
 describe('code-reviewer.prompt', () => {
   describe('what it reviews', () => {
@@ -82,8 +82,7 @@ describe('code-reviewer.prompt', () => {
       expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('`CHANGES_REQUESTED`: anything that must change');
     });
 
-    it('should replace the review findings of the task in the same response as the answer', () => {
-      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('<artifact_update id="T-3"><section name="review_findings">Markdown</section></artifact_update>');
+    it('should open the answer with the verdict, in English', () => {
       expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('starting with the verdict on a line of its own');
       expect(CODE_REVIEWER_SYSTEM_PROMPT).toMatch(/starting with the verdict on a line of its own, written exactly as shown (here|above), in English whatever the language of the rest/);
     });
@@ -99,7 +98,7 @@ describe('code-reviewer.prompt', () => {
   });
 
   it('should include the board brief of its access and the shared blocks', () => {
-    expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(CODE_REVIEWER_ARTIFACT_ACCESS, 'tags'));
+    expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(CODE_REVIEWER_ARTIFACT_ACCESS));
     expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(PROJECT_ORIENTATION_INSTRUCTIONS);
     expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(CWD_BOUNDARY_INSTRUCTIONS);
     expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain(FINAL_RESPONSE_INSTRUCTIONS);
@@ -109,7 +108,7 @@ describe('code-reviewer.prompt', () => {
     it('should send the reviewer back to its role guide', () => {
       expect(CODE_REVIEWER_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(CODE_REVIEWER_REENTRY_NOTE).toContain('a session you started as the Code Reviewer Agent');
-      expect(CODE_REVIEWER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(CODE_REVIEWER_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the read-only rule, the findings record and the verdict words', () => {
@@ -119,26 +118,17 @@ describe('code-reviewer.prompt', () => {
     });
   });
 
-  describe('on the tools interface', () => {
-    const prompt = buildCodeReviewerSystemPrompt('tools');
-    const note = buildCodeReviewerReentryNote('tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### What Counts as a Finding');
-      expect(prompt).toContain('### Reviewer Boundaries');
-      expect(prompt).toContain(buildArtifactProtocolBrief(CODE_REVIEWER_ARTIFACT_ACCESS, 'tools'));
-    });
-
+  describe('recording on the board', () => {
     it('should replace review_findings with artifact_update before the answer that opens with the verdict', () => {
-      expect(prompt).toContain('- Record the review on the task with `artifact_update` before you answer, replacing its `review_findings` section with the verdict; what you reviewed');
-      expect(prompt).toContain('- Then write your answer to the coordinator, starting with the verdict on a line of its own');
-      expect(prompt).not.toContain('<artifact_');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('- Record the review on the task with `artifact_update` before you answer, replacing its `review_findings` section with the verdict; what you reviewed');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).toContain('- Then write your answer to the coordinator, starting with the verdict on a line of its own');
+      expect(CODE_REVIEWER_SYSTEM_PROMPT).not.toContain('<artifact_');
     });
 
     it('should name the tools in the re-entry note with the verdict words', () => {
-      expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('Replace the `review_findings` section of the task with `artifact_update`, then write your answer');
-      expect(note).toContain('written exactly as shown, in English: APPROVED or CHANGES_REQUESTED');
+      expect(CODE_REVIEWER_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
+      expect(CODE_REVIEWER_REENTRY_NOTE).toContain('Replace the `review_findings` section of the task with `artifact_update`, then write your answer');
+      expect(CODE_REVIEWER_REENTRY_NOTE).toContain('written exactly as shown, in English: APPROVED or CHANGES_REQUESTED');
     });
   });
 });

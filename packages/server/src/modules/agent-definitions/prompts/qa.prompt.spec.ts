@@ -10,8 +10,8 @@ import { PROJECT_ORIENTATION_INSTRUCTIONS } from './project-orientation.prompt.j
 import { buildQaReentryNote, buildQaSystemPrompt } from './qa.prompt.js';
 
 
-const QA_SYSTEM_PROMPT = buildQaSystemPrompt('tags');
-const QA_REENTRY_NOTE = buildQaReentryNote('tags');
+const QA_SYSTEM_PROMPT = buildQaSystemPrompt();
+const QA_REENTRY_NOTE = buildQaReentryNote();
 
 describe('qa.prompt', () => {
   describe('testing', () => {
@@ -80,15 +80,14 @@ describe('qa.prompt', () => {
       expect(QA_SYSTEM_PROMPT).toContain('A criterion you could not verify is never a pass.');
     });
 
-    it('should replace the test report of the task in the same response as the answer', () => {
-      expect(QA_SYSTEM_PROMPT).toContain('<artifact_update id="T-3"><section name="test_report">Markdown</section></artifact_update>');
+    it('should open the answer with the verdict, in English', () => {
       expect(QA_SYSTEM_PROMPT).toContain('starting with the verdict on a line of its own');
       expect(QA_SYSTEM_PROMPT).toMatch(/starting with the verdict on a line of its own, written exactly as shown (here|above), in English whatever the language of the rest/);
     });
   });
 
   it('should include the board brief of its access and the shared blocks', () => {
-    expect(QA_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(QA_ARTIFACT_ACCESS, 'tags'));
+    expect(QA_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(QA_ARTIFACT_ACCESS));
     expect(QA_SYSTEM_PROMPT).toContain(PROJECT_ORIENTATION_INSTRUCTIONS);
     expect(QA_SYSTEM_PROMPT).toContain(CWD_BOUNDARY_INSTRUCTIONS);
     expect(QA_SYSTEM_PROMPT).toContain(FINAL_RESPONSE_INSTRUCTIONS);
@@ -98,7 +97,7 @@ describe('qa.prompt', () => {
     it('should send the tester back to its role guide', () => {
       expect(QA_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(QA_REENTRY_NOTE).toContain('a session you started as the QA Agent');
-      expect(QA_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(QA_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the clean-up rule, the test report and the verdict words', () => {
@@ -108,26 +107,17 @@ describe('qa.prompt', () => {
     });
   });
 
-  describe('on the tools interface', () => {
-    const prompt = buildQaSystemPrompt('tools');
-    const note = buildQaReentryNote('tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### Preparing the Environment');
-      expect(prompt).toContain('A criterion you could not verify is never a pass.');
-      expect(prompt).toContain(buildArtifactProtocolBrief(QA_ARTIFACT_ACCESS, 'tools'));
-    });
-
+  describe('recording on the board', () => {
     it('should replace test_report with artifact_update before the answer that opens with the verdict', () => {
-      expect(prompt).toContain('- Record the test on the task with `artifact_update` before you answer, replacing its `test_report` section with the verdict; what you tested');
-      expect(prompt).toContain('- Then write your answer to the coordinator, starting with the verdict on a line of its own');
-      expect(prompt).not.toContain('<artifact_');
+      expect(QA_SYSTEM_PROMPT).toContain('- Record the test on the task with `artifact_update` before you answer, replacing its `test_report` section with the verdict; what you tested');
+      expect(QA_SYSTEM_PROMPT).toContain('- Then write your answer to the coordinator, starting with the verdict on a line of its own');
+      expect(QA_SYSTEM_PROMPT).not.toContain('<artifact_');
     });
 
     it('should name the tools in the re-entry note with the verdict words', () => {
-      expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('Replace the `test_report` section of the task with `artifact_update`, then write your answer');
-      expect(note).toContain('written exactly as shown, in English: PASSED, FAILED or BLOCKED');
+      expect(QA_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
+      expect(QA_REENTRY_NOTE).toContain('Replace the `test_report` section of the task with `artifact_update`, then write your answer');
+      expect(QA_REENTRY_NOTE).toContain('written exactly as shown, in English: PASSED, FAILED or BLOCKED');
     });
   });
 });

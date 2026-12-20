@@ -32,7 +32,8 @@ export class RetryCeoRoundUseCase {
 
   /**
    * `run` sends the prompt, with the note of the failure it follows on a retry. A thrown error is retried; a
-   * cancellation never is, nor a failure that declares itself permanent (the agent CLI is missing or needs a login).
+   * cancellation never is, nor a failure that declares itself permanent (the agent CLI is missing, needs a login or
+   * takes no HTTP MCP servers).
    */
   async execute<T>(
     request: TurnRequest,

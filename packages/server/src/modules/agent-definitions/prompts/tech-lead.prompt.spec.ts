@@ -11,8 +11,8 @@ import { buildTechLeadReentryNote, buildTechLeadSystemPrompt } from './tech-lead
 import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
-const TECH_LEAD_SYSTEM_PROMPT = buildTechLeadSystemPrompt('tags');
-const TECH_LEAD_REENTRY_NOTE = buildTechLeadReentryNote('tags');
+const TECH_LEAD_SYSTEM_PROMPT = buildTechLeadSystemPrompt();
+const TECH_LEAD_REENTRY_NOTE = buildTechLeadReentryNote();
 
 describe('tech-lead.prompt', () => {
   it('should define the tech lead as the agent that plans before implementation and writes the plan on the board', () => {
@@ -24,19 +24,16 @@ describe('tech-lead.prompt', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('### Making a Preview Run\n- A coordinator also calls you to set up the preview of a project or to fix one that failed, naming the project or the task folder, the preview and what failed.');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain(`Follow the \`${SKILL_NAMES.projectPreview}\` skill: check that the project can run as a preview and find the cause.`);
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('You are the only agent that records a preview, and only then: when the user asked for it, or when it failed.');
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Read what is recorded first with `<project_get_preview project="..."/>`: the user may have edited its commands, and its answer is the request that records it unchanged, with its revision. Record it with `<project_set_preview project="..." revision="...">...</project_set_preview>` from that answer, revision included, changing only what the failure needs');
-    expect(buildTechLeadSystemPrompt('tools')).toContain('Record it with `project_set_preview` from that answer, revision included');
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('add their keys with `<project_add_variables project="..." service="..." keys="..."/>`, name the keys waiting for a value in your answer by service and key, for the user to fill in Preview → Variables, and end your turn.');
-    expect(buildTechLeadSystemPrompt('tools')).toContain('add their keys with `project_add_variables`, name the keys waiting');
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A recording answers the new revision, which the next one uses; a preview changed since you read it records nothing and answers what it holds now: start again from that.');
-    expect(buildTechLeadSystemPrompt('tools')).toContain('show it with `preview_show` until it runs');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Read what is recorded first with `project_get_preview`: the user may have edited its commands. Record it with `project_set_preview` from that answer, revision included, changing only what the failure needs');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('add their keys with `project_add_variables`, name the keys waiting for a value in your answer by service and key, for the user to fill in Preview → Variables, and end your turn.');
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A preview changed since you read it records nothing: start again from what it holds now.');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('is not yours to change: answer with what fails and the smallest change to the project that fixes it, which becomes a task once the user agrees.');
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('For a preview, it is whether the preview runs, or what keeps it from running and the change to the project it needs.');
   });
 
-  it('should name the web service that failed when showing a preview again', () => {
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('show it with `<preview_show project="..." service="..."/>` (or `task="T-1"` in place of `project`) until it runs, naming in `service` the web service that failed');
-    expect(buildTechLeadSystemPrompt('tools')).toContain('show it with `preview_show` until it runs, naming in `service` the web service that failed: left out, `preview_show` shows the preview the user chose last, and naming one makes it the user\'s choice.');
+  it('should name the web service that failed when showing a preview again, leaving what the service choice does to the tool', () => {
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('show it with `preview_show` until it runs, naming in `service` the web service that failed.');
+    expect(TECH_LEAD_SYSTEM_PROMPT).not.toContain('chose last');
   });
 
   it('should write for a developer with no memory of this session', () => {
@@ -45,7 +42,7 @@ describe('tech-lead.prompt', () => {
 
   describe('planning', () => {
     it('should read the artifact, its business sections and pending decisions, then the code', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('a feature with `tree="true"` to see all its tasks');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('a feature read as a tree to see all its tasks');
       expect(TECH_LEAD_SYSTEM_PROMPT).toContain('its `pending_decisions`');
     });
 
@@ -94,8 +91,10 @@ describe('tech-lead.prompt', () => {
       expect(TECH_LEAD_SYSTEM_PROMPT).toContain('keep what still holds so earlier references stay valid');
     });
 
-    it('should send one request of a batch first and read its result', () => {
-      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Before a batch of creations or updates, send one first and read its result');
+    it('should use the id each creation returns and fix a refused call before the next one', () => {
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A creation returns the new id, for the `parent` and `depends_on` of the next ones.');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A call the board refuses says why: fix the cause before the next call');
+      expect(TECH_LEAD_SYSTEM_PROMPT).not.toContain('<artifact_');
     });
 
     it('should answer with the ids and what the caller must decide, without repeating the content', () => {
@@ -105,17 +104,18 @@ describe('tech-lead.prompt', () => {
   });
 
   it('should include the board brief of its access and the shared blocks', () => {
-    expect(TECH_LEAD_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(TECH_LEAD_ARTIFACT_ACCESS, 'tags'));
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(TECH_LEAD_ARTIFACT_ACCESS));
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain(PROJECT_ORIENTATION_INSTRUCTIONS);
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain(CWD_BOUNDARY_INSTRUCTIONS);
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain(FINAL_RESPONSE_INSTRUCTIONS);
   });
 
   describe('re-entry note', () => {
-    it('should send the tech lead back to its role guide', () => {
+    it('should send the tech lead back to its role guide through the tools', () => {
       expect(TECH_LEAD_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(TECH_LEAD_REENTRY_NOTE).toContain('a session you started as the Tech Lead Agent');
-      expect(TECH_LEAD_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(TECH_LEAD_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
+      expect(TECH_LEAD_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the no-change rule, self-made technical decisions, and one-round outcome-only questions', () => {
@@ -123,32 +123,6 @@ describe('tech-lead.prompt', () => {
       expect(TECH_LEAD_REENTRY_NOTE).toContain('You decide technology yourself');
       expect(TECH_LEAD_REENTRY_NOTE).toContain('never asking the user to choose technology');
       expect(TECH_LEAD_REENTRY_NOTE).toContain('only about outcomes they can judge, in plain language without jargon, at most one short round');
-    });
-  });
-
-  describe('on the tools interface', () => {
-    const prompt = buildTechLeadSystemPrompt('tools');
-    const note = buildTechLeadReentryNote('tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### Technical Decisions');
-      expect(prompt).toContain('the command that checks a single changed file');
-      expect(prompt).toContain('Set `technical_refinement="done"` on every artifact you refined.');
-      expect(prompt).toContain(buildArtifactProtocolBrief(TECH_LEAD_ARTIFACT_ACCESS, 'tools'));
-      expect(prompt).toContain(USER_QUESTIONS_BRIEF);
-    });
-
-    it('should use the id each creation returns and fix a refused call before the next one', () => {
-      expect(prompt).toContain('A creation returns the new id, for the `parent` and `depends_on` of the next ones.');
-      expect(prompt).toContain('A call the board refuses says why: fix the cause before the next call');
-      expect(prompt).not.toContain('send one first and read its result');
-      expect(prompt).not.toContain('<artifact_');
-    });
-
-    it('should keep the technical-decision rules in the re-entry note and name the tools', () => {
-      expect(note).toContain('You decide technology yourself');
-      expect(note).toContain('at most one short round');
-      expect(note).toContain('the tools of the `arc` MCP server');
     });
   });
 });

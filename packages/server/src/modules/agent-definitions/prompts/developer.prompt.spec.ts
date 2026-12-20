@@ -10,8 +10,8 @@ import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 import { PROJECT_ORIENTATION_INSTRUCTIONS } from './project-orientation.prompt.js';
 
 
-const DEVELOPER_SYSTEM_PROMPT = buildDeveloperSystemPrompt('tags');
-const DEVELOPER_REENTRY_NOTE = buildDeveloperReentryNote('tags');
+const DEVELOPER_SYSTEM_PROMPT = buildDeveloperSystemPrompt();
+const DEVELOPER_REENTRY_NOTE = buildDeveloperReentryNote();
 
 describe('developer.prompt', () => {
   it('should define the developer as the agent that takes one task to work ready for review', () => {
@@ -26,7 +26,7 @@ describe('developer.prompt', () => {
 
   it('should fix the findings of the review or the test report when the task comes back', () => {
     expect(DEVELOPER_SYSTEM_PROMPT).toContain('fix findings in `review_findings` or `test_report`');
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain('append what you fixed and how (`mode="append"`)');
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain('append what you fixed and how rather than replacing the notes');
   });
 
   describe('checks', () => {
@@ -40,7 +40,7 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('**Before your first edit, find the checks, once per task.**');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('already have a `Checks:` line, use it and skip this step');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('the CI workflows (`.github/workflows`), which show what a pull request must pass');
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('know its command for one file and for one package, and write them in a `Checks:` line of the notes you record with your answer');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('know its command for one file and for one package, and record them at once in a `Checks:` line of the task\'s `implementation_notes` with `artifact_update`');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain(`The \`${SKILL_NAMES.runningChecks}\` skill has the commands of each ecosystem.`);
     });
 
@@ -111,10 +111,6 @@ describe('developer.prompt', () => {
   });
 
   describe('verdict', () => {
-    it('should record the branch, the notes and the pull request on the task together with the answer', () => {
-      expect(DEVELOPER_SYSTEM_PROMPT).toContain('<artifact_update id="T-3" branch="feat/t-3-login-api"><section name="implementation_notes">Markdown</section><pull_request url="https://..." title="T-3: Login API" state="open"/></artifact_update>');
-    });
-
     it('should keep the verdict DONE when only the pull request cannot be opened', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('A pull request that cannot be opened (no hosting provider, no tooling for it) does not make the work incomplete');
     });
@@ -133,7 +129,7 @@ describe('developer.prompt', () => {
   });
 
   it('should include the board brief of its access and the shared blocks', () => {
-    expect(DEVELOPER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(DEVELOPER_ARTIFACT_ACCESS, 'tags'));
+    expect(DEVELOPER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(DEVELOPER_ARTIFACT_ACCESS));
     expect(DEVELOPER_SYSTEM_PROMPT).toContain(PROJECT_ORIENTATION_INSTRUCTIONS);
     expect(DEVELOPER_SYSTEM_PROMPT).toContain(CWD_BOUNDARY_INSTRUCTIONS);
     expect(DEVELOPER_SYSTEM_PROMPT).toContain(FINAL_RESPONSE_INSTRUCTIONS);
@@ -143,14 +139,14 @@ describe('developer.prompt', () => {
     it('should send the developer back to its role guide', () => {
       expect(DEVELOPER_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(DEVELOPER_REENTRY_NOTE).toContain('a session you started as the Developer Agent');
-      expect(DEVELOPER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(DEVELOPER_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the Full Flow and Direct Change rules with the verdict words', () => {
       expect(DEVELOPER_REENTRY_NOTE).toContain('Full Flow (`Flow: full`, task inside a feature): finish on its branch in the task folder');
       expect(DEVELOPER_REENTRY_NOTE).toContain('Direct Change (`Flow: direct change`, standalone task): work directly in the project folder on its default branch');
       expect(DEVELOPER_REENTRY_NOTE).toContain('run scoped checks while working and full checks of affected packages before the verdict (commands in `Checks:`)');
-      expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task in the same final response as your answer');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task with `artifact_update`, then write your answer');
       expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
     });
 
@@ -164,43 +160,32 @@ describe('developer.prompt', () => {
     });
   });
 
-  describe('on the tools interface', () => {
-    const prompt = buildDeveloperSystemPrompt('tools');
-    const note = buildDeveloperReentryNote('tools');
-
-    it('should keep every passage that does not depend on the interface', () => {
-      expect(prompt).toContain('### How Your Work Is Used');
-      expect(prompt).toContain('Work whose checks you did not see pass is not done.');
-      expect(prompt).toContain('In each repository the branch of the task is the only one you change.');
-      expect(prompt).toContain(buildArtifactProtocolBrief(DEVELOPER_ARTIFACT_ACCESS, 'tools'));
-      expect(prompt).toContain(FINAL_RESPONSE_INSTRUCTIONS);
-    });
-
+  describe('recording on the board', () => {
     it('should record the branch, the pull request and the notes with artifact_update before the answer', () => {
-      expect(prompt).toContain('Record on the task with `artifact_update` before you answer: the branch, the pull request');
-      expect(prompt).toContain('the `implementation_notes` section. The notes say what you changed and why');
-      expect(prompt).toContain('append what you fixed and how rather than replacing the notes');
-      expect(prompt).not.toContain('<artifact_');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Record on the task with `artifact_update` before you answer: the branch, the pull request');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('the `implementation_notes` section. The notes say what you changed and why');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('append what you fixed and how rather than replacing the notes');
+      expect(DEVELOPER_SYSTEM_PROMPT).not.toContain('<artifact_');
     });
 
     it('should open the answer with the verdict in the Finishing section', () => {
-      expect(prompt).toContain('### Finishing\nStart your answer with the verdict on a line of its own, written exactly as shown here, in English');
-      expect(prompt).toContain('`DONE`: everything the task asks is committed');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Finishing\nStart your answer with the verdict on a line of its own, written exactly as shown here, in English');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed');
     });
 
     it('should record the checks at once with artifact_update and keep them in the final notes', () => {
-      expect(prompt).toContain('### Checks');
-      expect(prompt).toContain('record them at once in a `Checks:` line of the task\'s `implementation_notes` with `artifact_update`');
-      expect(prompt).toContain('keep that line in the notes you record at the end.');
-      expect(prompt).toContain('**Before your verdict, run the full checks of each affected package, once.**');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Checks');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('record them at once in a `Checks:` line of the task\'s `implementation_notes` with `artifact_update`');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('keep that line in the notes you record at the end.');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('**Before your verdict, run the full checks of each affected package, once.**');
     });
 
     it('should name the tools in the re-entry note with the verdict words', () => {
-      expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('Record your work on the task with `artifact_update`, then write your answer');
-      expect(note).toContain('(commands in `Checks:`)');
-      expect(note).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
-      expect(note).not.toContain('<skill_read');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('Record your work on the task with `artifact_update`, then write your answer');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('(commands in `Checks:`)');
+      expect(DEVELOPER_REENTRY_NOTE).toContain('written exactly as shown, in English: DONE, INCOMPLETE, or (for Direct Change) TOO_BIG');
+      expect(DEVELOPER_REENTRY_NOTE).not.toContain('<skill_read');
     });
   });
 });

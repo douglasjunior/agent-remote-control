@@ -28,8 +28,8 @@ type Args = Readonly<Record<string, unknown>>;
 class InvalidArgument extends Error {}
 
 /**
- * Turns the arguments of a tool call into the request its tag would make, so both run through the same code under the
- * same access. Arguments the tool does not take are ignored; a list is read from an array or a comma-separated string.
+ * Turns the arguments of a tool call into the request `RunAgentRequestUseCase` carries out under the agent's access.
+ * Arguments the tool does not take are ignored; a list is read from an array or a comma-separated string.
  */
 @Injectable()
 export class AgentToolRequestService {
@@ -37,7 +37,7 @@ export class AgentToolRequestService {
     try {
       return this.read(name, args);
     } catch (error) {
-      return { kind: 'invalid', tag: name, reason: (error as InvalidArgument).message };
+      return { kind: 'invalid', tool: name, reason: (error as Error).message };
     }
   }
 
@@ -167,13 +167,7 @@ export class AgentToolRequestService {
 
   private projectSetPreview(args: Args): AgentRequest {
     const project = this.required(args, 'project').trim();
-    const preview = readProjectPreview(
-      this.entries(args, 'setup', PREVIEW_SETUP_KEYS).map(item => (key: string) => item[key]),
-      this.entries(args, 'services', PREVIEW_SERVICE_KEYS).map(item => (key: string) => item[key]),
-    );
-    if ('fail' in preview) {
-      throw new InvalidArgument(preview.fail);
-    }
+    const preview = readProjectPreview(this.entries(args, 'setup', PREVIEW_SETUP_KEYS), this.entries(args, 'services', PREVIEW_SERVICE_KEYS));
     const revision = this.optional(args, 'revision')?.trim() || null;
     return { kind: 'project_set_preview', project, revision: revision === null || isNoneValue(revision) ? null : revision, preview };
   }
@@ -293,7 +287,7 @@ export class AgentToolRequestService {
     return value as Args[];
   }
 
-  /** The objects of a list whose fields are all among `allowed`, as the tag of the same request requires of its attributes. */
+  /** The objects of a list whose fields are all among `allowed`. */
   private entries(args: Args, key: string, allowed: readonly string[]): Args[] {
     const items = this.objects(args, key);
     const unknown = items.flatMap(item => Object.keys(item)).find(field => !allowed.includes(field));

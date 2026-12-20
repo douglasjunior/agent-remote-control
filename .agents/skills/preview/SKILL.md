@@ -55,13 +55,12 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`{ released: boolean }`) and decides the outcome once the block ends: the stopped runs are published again as
   `stopped` with `released` when the folder was removed, and as `idle` when it stayed (uncommitted work, a git refusal,
   a missing repository) or the work failed, which makes their panels open the previews again. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
-- `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, timeoutMs?, signal? })` resolves the target,
+- `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, signal? })` resolves the target,
   starts the dev preview of `service` (left out, the conversation's stored choice for the project while the project still offers it, else the first web service; a named one the project does not offer is refused
   with the list; a named one becomes the conversation's stored choice once validated, before the preview starts, so a start that fails still leaves it chosen; a stored choice the recorded preview does not offer stays stored, unused, until it is offered again) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
-  `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out; a setup step that is not done counts as starting even under
-  a service that runs, so a setup run again is waited for, or until `signal` aborts; an agent on the tools interface
-  passes `SHOW_PREVIEW_TOOL_TIMEOUT_MS`, 30 s, well under the 60 s an agent CLI waits for a tool; both live in
-  `constants/preview-limits.constant.ts`), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
+  `SHOW_PREVIEW_TIMEOUT_MS`, 30 s in `constants/preview-limits.constant.ts`, well under the 60 s an agent CLI waits for
+  a tool; a setup step that is not done counts as starting even under a service that runs, so a setup run again is
+  waited for, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
   service })` when running or still starting after the timeout, so open web pages of that conversation open the panel
   on that preview. Still starting answers `starting: { progress }`: the setup step that is not done, else the first
   dependency of the service that does not run yet, else the service itself, with its phase; the agent shows it again to

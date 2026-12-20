@@ -11,8 +11,8 @@ import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 import { buildUxDesignerReentryNote, buildUxDesignerSystemPrompt } from './ux-designer.prompt.js';
 
 
-const UX_DESIGNER_SYSTEM_PROMPT = buildUxDesignerSystemPrompt('tags');
-const UX_DESIGNER_REENTRY_NOTE = buildUxDesignerReentryNote('tags');
+const UX_DESIGNER_SYSTEM_PROMPT = buildUxDesignerSystemPrompt();
+const UX_DESIGNER_REENTRY_NOTE = buildUxDesignerReentryNote();
 
 describe('ux-designer.prompt', () => {
   it('should define the designer as specification-only without writing code or changing files', () => {
@@ -81,13 +81,12 @@ describe('ux-designer.prompt', () => {
   it('should record the design in ux_design and settle the design refinement', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The `ux_design` section of each artifact you designed holds');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('every state of every screen');
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('<artifact_update id="T-3" design_refinement="done"><section name="ux_design">Markdown</section></artifact_update>');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Leave the other refinements as they are.');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Your final answer gives the regime you chose');
   });
 
   it('should include the board brief of its access and the shared blocks', () => {
-    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(UX_DESIGNER_ARTIFACT_ACCESS, 'tags'));
+    expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(buildArtifactProtocolBrief(UX_DESIGNER_ARTIFACT_ACCESS));
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(PROJECT_ORIENTATION_INSTRUCTIONS);
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(CWD_BOUNDARY_INSTRUCTIONS);
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain(USER_QUESTIONS_BRIEF);
@@ -98,24 +97,15 @@ describe('ux-designer.prompt', () => {
     it('should send the designer back to its role guide with the specification-only and board rules', () => {
       expect(UX_DESIGNER_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(UX_DESIGNER_REENTRY_NOTE).toContain('a session you started as the UX/UI Designer Agent');
-      expect(UX_DESIGNER_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(UX_DESIGNER_REENTRY_NOTE).toContain(`the \`${SKILL_NAMES.roleGuide}\` skill`);
       expect(UX_DESIGNER_REENTRY_NOTE).toContain('You deliver design specifications only: you write no code and change no files in the project.');
       expect(UX_DESIGNER_REENTRY_NOTE).toContain('set `design_refinement="done"`');
     });
   });
 
-  describe('on the tools interface', () => {
-    const prompt = buildUxDesignerSystemPrompt('tools');
-
-    it('should keep every passage that does not depend on the interface and record with the tool', () => {
-      expect(prompt).toContain('### Pick a Regime, and Say Which');
-      expect(prompt).toContain('Write the `ux_design` section and set `design_refinement="done"` with one `artifact_update` per artifact you designed, before your final answer.');
-      expect(prompt).toContain(buildArtifactProtocolBrief(UX_DESIGNER_ARTIFACT_ACCESS, 'tools'));
-      expect(prompt).not.toContain('<artifact_');
-    });
-
+  describe('recording on the board', () => {
     it('should name the tools in the re-entry note', () => {
-      expect(buildUxDesignerReentryNote('tools')).toContain('the tools of the `arc` MCP server');
+      expect(UX_DESIGNER_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
     });
   });
 });

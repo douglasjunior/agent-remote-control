@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { createHash } from 'node:crypto';
 
-import { type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
+import { AgentHttpMcpUnsupportedError, type AgentUpdate, PromptCancelledError } from '../../agent/ports/agent.port.js';
 import type { ArtifactsService } from '../../artifacts/services/artifacts.service.js';
 import { TaskFlowService } from '../../artifacts/services/task-flow.service.js';
 import { buildArtifact } from '../../artifacts/testing/artifact.fixture.js';
@@ -49,7 +49,6 @@ import {
 } from '../prompts/user-language.prompt.js';
 import { buildUserMessagePrompt } from '../prompts/user-message.prompt.js';
 import { AgentProtocolService } from '../services/agent-protocol.service.js';
-import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { AgentRoundService } from '../services/agent-round.service.js';
 import type { AgentToolSessionsService } from '../services/agent-tool-sessions.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
@@ -86,7 +85,7 @@ import { AnswerAgentQuestionsUseCase } from './answer-agent-questions.use-case.j
 import { ExecuteAgentTurnUseCase } from './execute-agent-turn.use-case.js';
 import { RestoreOpenWorkUseCase } from './restore-open-work.use-case.js';
 import { RetryCeoRoundUseCase } from './retry-ceo-round.use-case.js';
-import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
+import { RunAgentRequestUseCase } from './run-agent-request.use-case.js';
 import { RunDelegationUseCase } from './run-delegation.use-case.js';
 import { StopArtifactWorkUseCase } from './stop-artifact-work.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './transcribe-audio-attachments.use-case.js';
@@ -138,6 +137,8 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 const toAgent = (prompt: string) => `${prompt}\n\n${buildAgentLanguagePrompt('English')}`;
+/** A response with two final response blocks, which gets a repair prompt in the same session. */
+const TWO_ANSWERS = '<final_response>One.</final_response>\n<final_response>Two.</final_response>';
 const control = (summary = 'Summary') => new DelegationControl({ runId: 'd-1', summary, contextSince: '2026-01-01T00:00:00.000Z' });
 
 function textChunk(text: string): AgentUpdate {
@@ -171,10 +172,20 @@ describe('ExecuteAgentTurnUseCase', () => {
   let artifactStore: InMemoryArtifactStoreFake;
   let agentSkills: StubAgentSkillsPort;
   let toolSessions: AgentToolSessionsService;
+  let runAgentRequest: RunAgentRequestUseCase;
   let taskFolders: StubTaskFoldersPort;
   let projectGit: StubProjectGitPort;
   let parallelDevelopers: boolean;
   let steeringSupport: SteeringSupportService;
+  const toolsOf = (port: StubAgentPort, call = 0) => toolSessions.find(credentialOf(port.mcpServersSent[call]));
+  /** Runs `inspect` when the port is prompted, while the session it opened is live. */
+  const onPrompt = (port: StubAgentPort, inspect: () => void) => {
+    const prompt = port.prompt.bind(port);
+    port.prompt = async function* (text: string) {
+      inspect();
+      yield* prompt(text);
+    };
+  };
 
   beforeEach(() => {
     retryPolicy = { baseDelayMs: 0, maxDelayMs: 0, maxTotalMs: 0 };
@@ -221,10 +232,10 @@ describe('ExecuteAgentTurnUseCase', () => {
     const directChange = new DirectChangeService(artifacts, projectGit, agentRegistry, previewKit.reloadNotifier);
     const undoDirectChange = new UndoDirectChangeUseCase(artifacts, projectGit, runtime);
     const taskFlow = new TaskFlowService(taskFolders);
-    const runAgentRequests = new RunAgentRequestsUseCase(artifacts, agentRegistry, formatter, agentSkills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspacePort, projectPreviews), new RecordProjectPreviewUseCase(workspacePort, projectPreviews), previewKit.show, undoDirectChange, taskFlow, new ListVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)));
+    runAgentRequest = new RunAgentRequestUseCase(artifacts, agentRegistry, formatter, agentSkills, projects, new ReadProjectPreviewUseCase(workspacePort, projectPreviews), new RecordProjectPreviewUseCase(workspacePort, projectPreviews), previewKit.show, undoDirectChange, taskFlow, new ListVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspacePort, new StubProjectVariablesPort(projectPreviews)));
     const questionParser = new QuestionParserService();
     const audioTranscription = new TranscribeAudioAttachmentsUseCase(speechToText, fileSystem);
-    const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, new AgentRequestParserService(), toolSessions, steeringSupport);
+    const agentRound = new AgentRoundService(factory, sessionStore, agentRegistry, workspacePort, settingsStore, preferencesStore, new AgentProtocolService(), openWork, agentSkills, toolSessions, steeringSupport);
     const agentQuestions = new AnswerAgentQuestionsUseCase(agentRegistry, artifacts, questionParser, questionQueue, openWork, audioTranscription);
     const delegationStatus = new DelegationStatusService(artifacts, agentRegistry);
     const limits = new DelegationLimitsConfigService(new StubRuntimeSettings(() => ({ DELEGATION_SPEC_MAX_CHARS: maxSpecChars, AGENT_RESULT_MAX_CHARS: maxResultChars, PARALLEL_DEVELOPERS: parallelDevelopers })));
@@ -234,7 +245,6 @@ describe('ExecuteAgentTurnUseCase', () => {
       agentRegistry,
       preferencesStore,
       fileSystem,
-      delegationDetector,
       new DelegationValidatorService(delegationDetector, agentRegistry, artifacts, workspacePort, runtime, delegationStatus, limits, steeringSupport, new TaskFolderPlannerService(agentRegistry, artifacts, taskFolders, taskFlow), slots, directChange, taskFlow),
       runtime,
       new AgentProtocolService(),
@@ -245,8 +255,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       logContext,
       audioTranscription,
       agentQuestions,
-      runAgentRequests,
-      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, questionParser, openWork, formatter, agentRound, agentQuestions, runAgentRequests, delegationStatus, limits, toolSessions, taskFolders, slots, directChange, taskFlow),
+      new RunDelegationUseCase(factory, agentRegistry, artifacts, runtime, questionQueue, openWork, formatter, agentRound, agentQuestions, delegationStatus, limits, toolSessions, taskFolders, slots, directChange, taskFlow),
       new RetryCeoRoundUseCase(agentRegistry, turnRetry, new TurnRetryConfigService(new StubRuntimeSettings(() => ({ TURN_RETRY_BASE_DELAY_MS: retryPolicy.baseDelayMs, TURN_RETRY_MAX_DELAY_MS: retryPolicy.maxDelayMs, TURN_RETRY_MAX_TOTAL_MS: retryPolicy.maxTotalMs })))),
     );
   };
@@ -431,7 +440,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         agentSessions: [{ role: 'DEVELOPER', agentId: 'stub', sessionId: 'dev-old', projectName: 'my-app', artifactId: null, ...promptHashOf('DEVELOPER prompt') }],
       }));
       stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['<artifact_list/>', 'Fixed.'];
+      delegateStubPort.mockResponses = [TWO_ANSWERS, 'Fixed.'];
       const log = rs.spyOn(Logger.prototype, 'log');
 
       await useCase.execute(turnRequest());
@@ -441,8 +450,8 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(delegateStubPort.promptCalls[0]).toBe(toAgent('[RE-ENTRY] DEVELOPER\n\nFix it.'));
       expect(delegateStubPort.promptCalls[1]).not.toContain('[RE-ENTRY]');
       expect(stubAgentPort.promptCalls[1]).not.toContain('[RE-ENTRY]');
-      expect(messages).toContain(`[Agent Prompt] Role=DEVELOPER, Session=resumed, Interface=tags, SystemPrompt=no, Chars=${delegateStubPort.promptCalls[0]!.length}`);
-      expect(messages).toContain(`[Agent Prompt] Role=DEVELOPER, Session=live, Interface=tags, SystemPrompt=no, Chars=${delegateStubPort.promptCalls[1]!.length}`);
+      expect(messages).toContain(`[Agent Prompt] Role=DEVELOPER, Session=resumed, SystemPrompt=no, Chars=${delegateStubPort.promptCalls[0]!.length}`);
+      expect(messages).toContain(`[Agent Prompt] Role=CEO, Session=live, SystemPrompt=no, Chars=${stubAgentPort.promptCalls[1]!.length}`);
     });
 
     it('should put the note of a resumed CEO after its system prompt and before the prompt', async () => {
@@ -479,7 +488,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(delegateStubPort.loadSessionCalls).toEqual([{ cwd: '/mock/workspace/my-app', sessionId: 'dev-old' }]);
         expect(delegateStubPort.createSessionCalls).toEqual([]);
         expect(delegateStubPort.promptCalls).toEqual([toAgent('DEVELOPER prompt\n\n[RE-ENTRY] DEVELOPER\n\nFix it.')]);
-        expect(lines).toEqual([`[Agent Prompt] Role=DEVELOPER, Session=resumed, Interface=tags, SystemPrompt=yes (changed), Chars=${delegateStubPort.promptCalls[0]!.length}`]);
+        expect(lines).toEqual([`[Agent Prompt] Role=DEVELOPER, Session=resumed, SystemPrompt=yes (changed), Chars=${delegateStubPort.promptCalls[0]!.length}`]);
         expect(await storedDeveloper()).toEqual(developer(promptHashOf('DEVELOPER prompt').promptHash));
       });
 
@@ -508,8 +517,8 @@ describe('ExecuteAgentTurnUseCase', () => {
 
         const lines = await promptLines(() => useCase.execute(turnRequest()));
 
-        const catalog = buildSkillCatalogPrompt([{ name: 'testing', description: 'How to test.' }], 'tags');
-        expect(lines[0]).toContain('Session=new, Interface=tags, SystemPrompt=yes,');
+        const catalog = buildSkillCatalogPrompt([{ name: 'testing', description: 'How to test.' }]);
+        expect(lines[0]).toContain('Session=new, SystemPrompt=yes,');
         expect(await storedDeveloper()).toMatchObject({ sessionId: 'session-1', ...promptHashOf(`DEVELOPER prompt\n\n${catalog}`) });
       });
 
@@ -533,14 +542,14 @@ describe('ExecuteAgentTurnUseCase', () => {
         log.mockRestore();
 
         expect(stubAgentPort.promptCalls[0]).toContain('CEO prompt\n\n[RE-ENTRY] CEO');
-        expect(messages).toContain(`[Agent Prompt] Role=CEO, Session=resumed, Interface=tags, SystemPrompt=yes, Chars=${stubAgentPort.promptCalls[0]!.length}`);
+        expect(messages).toContain(`[Agent Prompt] Role=CEO, Session=resumed, SystemPrompt=yes, Chars=${stubAgentPort.promptCalls[0]!.length}`);
         expect((await sessionStore.findSession('conv-1'))?.agentSessions).toEqual([{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null, ...promptHashOf('CEO prompt') }]);
       });
     });
 
     describe('skill catalog', () => {
       const testing = { name: 'testing', description: 'How to test.', content: 'Test it.' };
-      const catalogOf = (...skills: { name: string; description: string }[]) => buildSkillCatalogPrompt(skills.map(({ name, description }) => ({ name, description })), 'tags');
+      const catalogOf = (...skills: { name: string; description: string }[]) => buildSkillCatalogPrompt(skills.map(({ name, description }) => ({ name, description })));
       const seedDeveloper = (systemPrompt = 'DEVELOPER prompt') => sessionStore.seed(buildSessionContext({
         agentSessions: [{ role: 'DEVELOPER', agentId: 'stub', sessionId: 'dev-old', projectName: 'my-app', artifactId: null, ...promptHashOf(systemPrompt) }],
       }));
@@ -549,7 +558,7 @@ describe('ExecuteAgentTurnUseCase', () => {
         agentSkills.skills = { DEVELOPER: [testing] };
         seedDeveloper(`DEVELOPER prompt\n\n${catalogOf(testing)}`);
         stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-        delegateStubPort.mockResponses = ['<artifact_list/>', 'Fixed.'];
+        delegateStubPort.mockResponses = [TWO_ANSWERS, 'Fixed.'];
 
         await useCase.execute(turnRequest());
 
@@ -560,7 +569,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       it('should send the catalog of a new session once, with its system prompt', async () => {
         agentSkills.skills = { DEVELOPER: [testing] };
         stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-        delegateStubPort.mockResponses = ['<artifact_list/>', 'Fixed.'];
+        delegateStubPort.mockResponses = [TWO_ANSWERS, 'Fixed.'];
 
         await useCase.execute(turnRequest());
 
@@ -580,13 +589,13 @@ describe('ExecuteAgentTurnUseCase', () => {
 
       it('should tell a resumed role that writes skills how it manages them, even before it has any', async () => {
         agentSkills.writers = ['DEVELOPER'];
-        seedDeveloper(`DEVELOPER prompt\n\n${buildSkillCatalogPrompt([], 'tags', true)}`);
+        seedDeveloper(`DEVELOPER prompt\n\n${buildSkillCatalogPrompt([], true)}`);
         stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
         delegateStubPort.mockResponses = ['Fixed.'];
 
         await useCase.execute(turnRequest());
 
-        expect(delegateStubPort.promptCalls[0]).toBe(toAgent(`[RE-ENTRY] DEVELOPER\n\n${buildSkillCatalogPrompt([], 'tags', true)}\n\nFix it.`));
+        expect(delegateStubPort.promptCalls[0]).toBe(toAgent(`[RE-ENTRY] DEVELOPER\n\n${buildSkillCatalogPrompt([], true)}\n\nFix it.`));
       });
 
       it('should send the system prompt again, with the catalog that lists a skill created since, to a resumed session of the role', async () => {
@@ -654,7 +663,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
   it('should add up the prompts and token usage of a delegation in its finished event and log', async () => {
     stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Go.</delegate>', 'Ok.'];
-    delegateStubPort.mockResponses = ['<artifact_list/>', 'Done.'];
+    delegateStubPort.mockResponses = [TWO_ANSWERS, 'Done.'];
     delegateStubPort.getLastRoundUsage = rs.fn()
       .mockResolvedValueOnce({ totalTokens: 40, inputTokens: 30, outputTokens: 10, cachedReadTokens: 5, cachedWriteTokens: 7 })
       .mockResolvedValueOnce({ totalTokens: 20, inputTokens: 15, outputTokens: 5 });
@@ -671,7 +680,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     expect(messages).toContainEqual(expect.stringMatching(new RegExp(`^\\[Delegation Finished\\] .*, Prompts=2, PromptChars=${promptChars}, InputTokens=45, OutputTokens=15, TotalTokens=60$`)));
     expect(messages).toContain('[Agent Usage] Role=DEVELOPER, Input=30, Output=10, CachedRead=5, CachedWrite=7, Total=40');
     expect(messages).toContain('[Agent Usage] Role=DEVELOPER, Input=15, Output=5, CachedRead=0, CachedWrite=0, Total=20');
-    expect(messages).toContain(`[Agent Prompt] Role=DEVELOPER, Session=new, Interface=tags, SystemPrompt=yes, Chars=${delegateStubPort.promptCalls[0]!.length}`);
+    expect(messages).toContain(`[Agent Prompt] Role=DEVELOPER, Session=new, SystemPrompt=yes, Chars=${delegateStubPort.promptCalls[0]!.length}`);
   });
 
   it('should give each delegation its own id, shared by every phase of it', async () => {
@@ -1036,6 +1045,33 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(stubAgentPort.promptCalls[1]).toContain('Hi');
     });
 
+    it('should retry a CEO round whose session could not start while the agent tools were not reachable yet', async () => {
+      toolSessions.serveAt({ connection: () => undefined });
+      answerRetry = (event) => {
+        if (event.kind === 'scheduled') {
+          toolSessions.serveAt({ connection: credential => ({ url: TOOLS_URL, headers: { authorization: `Bearer ${credential}` } }) });
+          queueMicrotask(() => turnRetry.retryNow('conv-1'));
+        }
+      };
+      stubAgentPort.mockResponses = ['Recovered.'];
+
+      const result = await useCase.execute(request());
+
+      expect(result).toMatchObject({ status: 'completed', response: 'Recovered.' });
+      expect(retryEvents[0]).toMatchObject({ kind: 'scheduled', prompt: { errorMessage: 'The agent tools are not reachable yet, so the agent session cannot start.', attempt: 1 } });
+      expect(stubAgentPort.createSessionCalls).toHaveLength(1);
+      expect(toolsOf(stubAgentPort)?.requester.role).toBe('CEO');
+    });
+
+    it('should fail the turn at once, without a retry, when the agent CLI takes no HTTP MCP servers', async () => {
+      stubAgentPort.errorToThrowOnCreateSession = new AgentHttpMcpUnsupportedError('Stub Agent');
+
+      const result = await useCase.execute(request());
+
+      expect(result).toMatchObject({ status: 'failed', errorMessage: expect.stringContaining('Stub Agent cannot work here: its CLI does not take MCP servers over HTTP') });
+      expect(retryEvents).toEqual([]);
+    });
+
     it('should hand the CEO what the user wrote to ask for the retry', async () => {
       answerRetry = event => event.kind === 'scheduled' && queueMicrotask(() => turnRetry.retryNow('conv-1', { text: 'I renewed the login.' }));
       stubAgentPort.promptErrorsToThrow = [new Error('token expired')];
@@ -1172,7 +1208,7 @@ describe('ExecuteAgentTurnUseCase', () => {
     await useCase.execute(turnRequest());
     await useCase.execute(turnRequest({ prompt: 'Again' }));
 
-    expect(stubAgentPort.promptCalls[0]).toContain(`Mock system prompt.\n\n${buildSkillCatalogPrompt([{ name: 'board', description: 'Routing the board.' }], 'tags')}\n\n`);
+    expect(stubAgentPort.promptCalls[0]).toContain(`Mock system prompt.\n\n${buildSkillCatalogPrompt([{ name: 'board', description: 'Routing the board.' }])}\n\n`);
     expect(stubAgentPort.promptCalls[1]).not.toContain('[SKILLS]');
   });
 
@@ -1182,31 +1218,7 @@ describe('ExecuteAgentTurnUseCase', () => {
 
     await useCase.execute(turnRequest());
 
-    expect(stubAgentPort.promptCalls[0]).toContain(`Mock system prompt.\n\n${buildSkillCatalogPrompt([], 'tags', true)}\n\n`);
-  });
-
-  it('should report the skills a delegated agent reads with its role', async () => {
-    agentSkills.skills = { DEVELOPER: [{ name: 'testing', description: 'How to test.', content: 'Test it.' }] };
-    stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" project="my-app">Build it.</delegate>', 'Done.'];
-    delegateStubPort.mockResponses = ['<final_response><skill_read name="testing"/></final_response>', 'Built.'];
-    const onActivity = rs.fn();
-
-    await useCase.execute(turnRequest({ onActivity }));
-
-    expect(delegateStubPort.promptCalls[1]).toContain('Test it.');
-    expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: 'skill', action: 'read', names: ['testing'], status: 'completed' }), 'DEVELOPER');
-  });
-
-  it('should answer a skill request with the skill content in the next prompt', async () => {
-    agentSkills.skills = { CEO: [{ name: 'board', description: 'Routing the board.', content: 'Route it.' }] };
-    stubAgentPort.mockResponses = ['<final_response><skill_read name="board"/></final_response>', 'Done.'];
-    const onActivity = rs.fn();
-
-    const result = await useCase.execute(turnRequest({ onActivity }));
-
-    expect(result.response).toBe('Done.');
-    expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: 'skill', action: 'read', names: ['board'], status: 'completed' }), 'CEO');
-    expect(stubAgentPort.promptCalls[1]).toContain('<request_result request="skill_read" name="board" status="ok">\n# Skill: board\n\nRoute it.\n</request_result>');
+    expect(stubAgentPort.promptCalls[0]).toContain(`Mock system prompt.\n\n${buildSkillCatalogPrompt([], true)}\n\n`);
   });
 
   it('should send the system prompt only when the CEO ACP session is created', async () => {
@@ -1525,33 +1537,21 @@ describe('ExecuteAgentTurnUseCase', () => {
   });
 
   describe('agent tools', () => {
-    const toolsOf = (port: StubAgentPort, call = 0) => toolSessions.find(credentialOf(port.mcpServersSent[call]));
-    /** Runs `inspect` when the port is prompted, while the session it opened is live. */
-    const onPrompt = (port: StubAgentPort, inspect: () => void) => {
-      const prompt = port.prompt.bind(port);
-      port.prompt = async function* (text: string) {
-        inspect();
-        yield* prompt(text);
-      };
-    };
-
     afterEach(() => {
       rs.unstubAllEnvs();
     });
 
     it('should attach the tools to the CEO session it creates, acting for the CEO, and keep them while its port lives', async () => {
-      stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.mockResponses = ['Hi.'];
 
       await useCase.execute(turnRequest());
 
       expect(stubAgentPort.mcpServersSent).toEqual([[{ name: 'arc', url: TOOLS_URL, headers: { authorization: expect.stringMatching(/^Bearer [\w-]{43}$/) } }]]);
-      expect(toolsOf(stubAgentPort)?.requester).toEqual({ role: 'CEO', roleName: 'CEO', conversationId: 'conv-1', agentInterface: 'tools' });
+      expect(toolsOf(stubAgentPort)?.requester).toEqual({ role: 'CEO', roleName: 'CEO', conversationId: 'conv-1' });
     });
 
     it('should attach the tools again to a session it loads', async () => {
       await sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null }] }));
-      stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.mockResponses = ['Hi.'];
 
       await useCase.execute(turnRequest());
@@ -1562,7 +1562,6 @@ describe('ExecuteAgentTurnUseCase', () => {
 
     it('should open one tool session for both the failed load and the session created in its place', async () => {
       await sessionStore.seed(buildSessionContext({ agentSessions: [{ role: 'CEO', agentId: 'stub', sessionId: 'conv-old', projectName: null, artifactId: null }] }));
-      stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.loadSessionResult = false;
       stubAgentPort.mockResponses = ['Hi.'];
 
@@ -1572,16 +1571,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(stubAgentPort.mcpServersSent[1]).toEqual(stubAgentPort.mcpServersSent[0]);
     });
 
-    it('should attach nothing to an agent that does not take HTTP MCP servers', async () => {
-      stubAgentPort.mockResponses = ['Hi.'];
-
-      await useCase.execute(turnRequest());
-
-      expect(stubAgentPort.mcpServersSent).toEqual([[]]);
-    });
-
     it('should send the skill activity of the CEO tools to the turn running now', async () => {
-      stubAgentPort.supportsHttpMcp = true;
       stubAgentPort.mockResponses = ['Hi.', 'Again.'];
       const first = rs.fn();
       const second = rs.fn();
@@ -1596,93 +1586,22 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(second).toHaveBeenCalledWith(activity, 'CEO');
     });
 
-    it('should give a delegated agent tools that act for its delegation and close them when its work ends', async () => {
-      delegateStubPort.supportsHttpMcp = true;
+    it('should give a delegated agent tools that act for its delegation, report its skill activity, and close them when its work ends', async () => {
       stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Implement login.</delegate>', 'Done.'];
       delegateStubPort.mockResponses = ['Login implemented.'];
+      const activity = { kind: 'skill' as const, id: 's-1', action: 'read' as const, names: ['testing'], status: 'completed' as const };
+      const onActivity = rs.fn();
       let whileWorking: ReturnType<typeof toolsOf>;
       onPrompt(delegateStubPort, () => {
         whileWorking = toolsOf(delegateStubPort);
+        whileWorking?.onSkill?.(activity);
       });
 
-      await useCase.execute(turnRequest());
+      await useCase.execute(turnRequest({ onActivity }));
 
-      expect(whileWorking!.requester).toEqual({ role: 'DEVELOPER', roleName: 'DEVELOPER', conversationId: 'conv-1', delegationId: expect.any(String), agentInterface: 'tools' });
+      expect(whileWorking!.requester).toEqual({ role: 'DEVELOPER', roleName: 'DEVELOPER', conversationId: 'conv-1', delegationId: expect.any(String) });
+      expect(onActivity).toHaveBeenCalledWith(activity, 'DEVELOPER');
       expect(toolsOf(delegateStubPort)).toBeUndefined();
-    });
-
-    describe('the interface of the session', () => {
-      const testing = { name: 'testing', description: 'How to test.', content: 'Test it.' };
-      const seedDeveloper = (agentInterface: 'tags' | 'tools') => sessionStore.seed(buildSessionContext({
-        agentSessions: [
-          {
-            role: 'DEVELOPER',
-            agentId: 'stub',
-            sessionId: 'dev-old',
-            projectName: 'my-app',
-            artifactId: null,
-            ...promptHashOf(`DEVELOPER ${agentInterface} prompt\n\n${buildSkillCatalogPrompt([testing], agentInterface)}`),
-          },
-        ],
-      }));
-
-      beforeEach(() => {
-        agentRegistry.getSystemPrompt.mockImplementation((role: string, agentInterface: string) => `${role} ${agentInterface} prompt`);
-        agentRegistry.getReentryNote.mockImplementation((role: string, agentInterface: string) => `[RE-ENTRY] ${role} ${agentInterface}`);
-        agentSkills.skills = { CEO: [testing], DEVELOPER: [testing] };
-      });
-
-      it('should write the system prompt and the skill catalog of a session with tools for the tools interface', async () => {
-        stubAgentPort.supportsHttpMcp = true;
-        stubAgentPort.mockResponses = ['Hi.'];
-
-        await useCase.execute(turnRequest());
-
-        expect(stubAgentPort.promptCalls[0]).toBe(toCeo(`CEO tools prompt\n\n${buildSkillCatalogPrompt([testing], 'tools')}\n\n${idleTeam}${emptyBoard}Hi`));
-      });
-
-      it('should write the re-entry note and the catalog of a resumed session with tools for the tools interface', async () => {
-        seedDeveloper('tools');
-        delegateStubPort.supportsHttpMcp = true;
-        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-        delegateStubPort.mockResponses = ['Fixed.'];
-
-        await useCase.execute(turnRequest());
-
-        expect(delegateStubPort.promptCalls[0]).toBe(toAgent(`[RE-ENTRY] DEVELOPER tools\n\n${buildSkillCatalogPrompt([testing], 'tools')}\n\nFix it.`));
-      });
-
-      it('should keep the tags interface for an agent that does not take HTTP MCP servers', async () => {
-        seedDeveloper('tags');
-        stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-        delegateStubPort.mockResponses = ['Fixed.'];
-
-        await useCase.execute(turnRequest());
-
-        expect(stubAgentPort.promptCalls[0]).toBe(toCeo(`CEO tags prompt\n\n${buildSkillCatalogPrompt([testing], 'tags')}\n\n${idleTeam}${emptyBoard}Hi`));
-        expect(delegateStubPort.promptCalls[0]).toBe(toAgent(`[RE-ENTRY] DEVELOPER tags\n\n${buildSkillCatalogPrompt([testing], 'tags')}\n\nFix it.`));
-      });
-
-      it('should write the system prompt of a live CEO session with tools for the tools interface on every message', async () => {
-        stubAgentPort.supportsHttpMcp = true;
-        agentRegistry.isSystemPromptEveryTurn.mockReturnValue(true);
-        stubAgentPort.mockResponses = ['Hi.', 'Again.'];
-
-        await useCase.execute(turnRequest());
-        await useCase.execute(turnRequest({ prompt: 'Again' }));
-
-        expect(stubAgentPort.promptCalls[1]).toContain('CEO tools prompt');
-      });
-
-      it('should read a skill requested with a tag in the variant of the session that requested it', async () => {
-        delegateStubPort.supportsHttpMcp = true;
-        stubAgentPort.mockResponses = ['<skill_read name="testing"/>', '<delegate role="DEVELOPER" summary="Working on it" project="my-app">Fix it.</delegate>', 'Done.'];
-        delegateStubPort.mockResponses = ['<skill_read name="testing"/>', 'Fixed.'];
-
-        await useCase.execute(turnRequest());
-
-        expect(agentSkills.readInterfaces).toEqual(['tags', 'tools']);
-      });
     });
   });
 
@@ -5084,12 +5003,13 @@ describe('ExecuteAgentTurnUseCase', () => {
         const developer = scriptedDelegate(true);
         ceoAnswers([
           ['FIRST', onTask('T-1', 'Build T-1.')],
-          ['SECOND', `Noted. <artifact_comment id="T-1">The user wants JWT.</artifact_comment>\n${onTask('T-1', 'Use JWT.')}`],
+          ['SECOND', `Noted.\n${onTask('T-1', 'Use JWT.')}`],
           ['RESULT-ONE', 'Done.'],
         ]);
 
         const first = useCase.execute(turnRequest({ prompt: 'FIRST' }));
         await rs.waitFor(() => expect(developer.port.promptCalls).toHaveLength(1));
+        await artifacts.comment('conv-1', 'T-1', 'The user wants JWT.', { kind: 'agent', role: 'CEO', roleName: 'CEO' });
         await sendDuringTurn('SECOND');
         await developer.respond('RESULT-ONE', 1);
         await first;
@@ -5845,138 +5765,23 @@ describe('ExecuteAgentTurnUseCase', () => {
       agentRegistry.hasRole.mockImplementation((role: string) => ['CEO', 'DEVELOPER', 'CODE_REVIEWER', 'TECH_LEAD', 'UX_DESIGNER', 'GIT_OPS'].includes(role));
     });
 
-    it('should answer the artifact requests of the CEO in the same turn, discarding the draft, before it decides', async () => {
-      stubAgentPort.mockResponses = ['Checking the board. <artifact_list/>', 'The board is empty.'];
-      const onDraft = rs.fn();
-
-      const result = await useCase.execute(turnRequest({ onDraft }));
-
-      expect(result).toMatchObject({ status: 'completed', response: 'The board is empty.' });
-      expect(stubAgentPort.promptCalls[1]).toContain('No artifact matches.');
-      expect(onDraft).toHaveBeenCalledWith('');
-    });
-
-    it('should deliver the answer of the CEO in the same round as the updates and comments that go with it', async () => {
-      seed({ id: 'T-1', title: 'Login' });
-      stubAgentPort.mockResponses = ['Noted on the login task. <artifact_comment id="T-1">Use JWT.</artifact_comment>'];
-      const onDraft = rs.fn();
-
-      const result = await useCase.execute(turnRequest({ onDraft }));
-
-      expect(result).toMatchObject({ status: 'completed', response: 'Noted on the login task.' });
-      expect(stubAgentPort.promptCalls).toHaveLength(1);
-      expect(onDraft).not.toHaveBeenCalledWith('');
-      expect((await artifacts.get('conv-1', 'T-1'))?.history).toMatchObject([{ kind: 'commented', actor: { kind: 'agent', role: 'CEO' } }]);
-    });
-
-    it('should hand the CEO the id of what it created before taking an answer, so it can still delegate it', async () => {
-      seed({ id: 'F-1', type: 'feature', title: 'Checkout' });
-      stubAgentPort.mockResponses = [
-        'I will hand it to the developer. <artifact_create type="task" title="Login" parent="F-1" business_refinement="skipped" technical_refinement="skipped"/>',
-        '<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>',
-        'T-1 is built.',
-      ];
-      delegateStubPort.mockResponses = ['Built.'];
-      const onDraft = rs.fn();
-
-      const result = await useCase.execute(turnRequest({ onDraft }));
-
-      expect(result).toMatchObject({ status: 'completed', response: 'T-1 is built.' });
-      expect(stubAgentPort.promptCalls[1]).toContain('<request_result request="create" id="T-1" status="ok">');
-      expect(stubAgentPort.promptCalls[1]).toContain('Your last response created artifacts, whose ids are in these results, so it was not taken as your final answer.');
-      expect(onDraft).toHaveBeenCalledWith('');
-      expect(delegateStubPort.promptCalls[0]).toContain('[DELEGATED_ARTIFACT]\nYou hold T-1');
-    });
-
-    it('should hand a delegate the id of what it created before taking its final answer', async () => {
-      seed({ id: 'F-1', type: 'feature', title: 'Checkout' });
-      stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="F-1">Break F-1 into tasks.</delegate>', 'Planned.'];
-      delegateStubPort.mockResponses = [
-        'Created the task. <artifact_create type="task" title="Login" parent="F-1"/>',
-        'Created T-1 under F-1.',
-      ];
-
-      await useCase.execute(turnRequest());
-
-      expect(delegateStubPort.promptCalls[1]).toContain('<request_result request="create" id="T-1" status="ok">');
-      expect(delegateStubPort.promptCalls[1]).toContain('then write your whole final answer again, opened the way your instructions say.');
-      expect(stubAgentPort.promptCalls[1]).toContain('>\nCreated T-1 under F-1.\n</agent_result>');
-    });
-
-    it('should run the requests that go with a delegation and hand their results over with the agent results', async () => {
-      seed({ id: 'T-1', title: 'Login', status: 'ready' });
-      stubAgentPort.mockResponses = ['<artifact_update id="T-1" status="in_progress"/>\n<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['Built.'];
-
-      const result = await useCase.execute(turnRequest());
-
-      expect(result).toMatchObject({ status: 'completed', response: 'Done.' });
-      expect(delegateStubPort.promptCalls[0]).toContain('- Status: in_progress');
-      expect(stubAgentPort.promptCalls[1]).toMatch(/^<request_results>\n<request_result request="update" id="T-1" status="ok">[\s\S]*<\/request_results>\n\n<agent_result role="DEVELOPER"/);
-      expect(stubAgentPort.promptCalls[1]).not.toContain('was not taken as your final answer');
-    });
-
-    it('should hand the results of requests that go with questions over with the answers', async () => {
-      stubAgentPort.mockResponses = ['<artifact_list/>\n<question>Which project?<option>demo</option></question>', 'Ok.'];
-      const onQuestion = rs.fn();
-
-      const turn = useCase.execute(turnRequest({ onQuestion }));
-      await rs.waitFor(() => expect(onQuestion).toHaveBeenCalled());
-      questionQueue.submit('conv-1', { kind: 'option', optionIndex: 1 });
-
-      expect(await turn).toMatchObject({ status: 'completed', response: 'Ok.' });
-      expect(stubAgentPort.promptCalls[1]).toMatch(/^<request_results>[\s\S]*No artifact matches\.[\s\S]*<\/request_results>\n\n<user_answers>/);
-    });
-
-    it('should hand a delegate the results of requests that go with its questions over with the answers', async () => {
-      seed({ id: 'T-1' });
-      stubAgentPort.mockResponses = ['<delegate role="TECH_LEAD" summary="Planning" artifact="T-1">Plan T-1.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['<artifact_comment id="T-1">Starting.</artifact_comment><question>Which name?</question>', 'Planned.'];
-      const onQuestion = rs.fn();
-
-      const turn = useCase.execute(turnRequest({ onQuestion }));
-      await rs.waitFor(() => expect(onQuestion).toHaveBeenCalled());
-      questionQueue.submit('conv-1', { kind: 'text', text: 'multiply' });
-
-      expect((await turn).status).toBe('completed');
-      expect(delegateStubPort.promptCalls[1]).toMatch(/^<request_results>[\s\S]*Commented on T-1[\s\S]*<\/request_results>\n\n<user_answers>/);
-    });
-
-    it('should carry out the requests written outside the final response envelope, without asking again', async () => {
-      seed({ id: 'T-1', status: 'ready' });
-      stubAgentPort.mockResponses = ['<artifact_update id="T-1" status="in_progress"/>\nNo need for `<artifact_list/>` now.\n<final_response>Starting T-1.</final_response>'];
-      const log = rs.spyOn(Logger.prototype, 'log');
-
-      const result = await useCase.execute(turnRequest());
-      const messages = log.mock.calls.map(([message]) => message);
-      log.mockRestore();
-
-      expect(result).toMatchObject({ status: 'completed', response: 'Starting T-1.' });
-      expect(stubAgentPort.promptCalls).toHaveLength(1);
-      expect(await artifacts.get('conv-1', 'T-1')).toMatchObject({ status: 'in_progress' });
-      expect(messages).toContain('[Stray Requests] Role=CEO: artifact_update outside the final response, carried out');
-    });
-
     it('should ask again when other protocol tags were written outside the final response envelope', async () => {
       stubAgentPort.mockResponses = [
-        '<artifact_list status="all"/>\n<question>Which board?</question>\n<final_response>Vou conferir o quadro.</final_response>',
-        '<final_response><artifact_list status="all"/></final_response>',
-        'Nothing on the board yet.',
+        '<attachment path="/tmp/board.png">Board</attachment>\n<question>Which board?</question>\n<final_response>Vou conferir o quadro.</final_response>',
+        '<final_response>Nothing on the board yet.</final_response>',
       ];
       const onDraft = rs.fn();
 
       const result = await useCase.execute(turnRequest({ onDraft }));
 
-      expect(stubAgentPort.promptCalls[1]).toBe('[PROTOCOL_ERROR]\nYour previous response wrote <artifact_list>, <question> outside the <final_response> block, where text is only progress narration, so nothing was done with it.\nAnswer again with every protocol tag, and the text that goes with it, inside a single <final_response>...</final_response> block.');
-      expect(stubAgentPort.promptCalls[2]).toContain('No artifact matches.');
+      expect(stubAgentPort.promptCalls[1]).toBe('[PROTOCOL_ERROR]\nYour previous response wrote <attachment>, <question> outside the <final_response> block, where text is only progress narration, so nothing was done with it.\nAnswer again with every protocol tag, and the text that goes with it, inside a single <final_response>...</final_response> block.');
       expect(result).toMatchObject({ status: 'completed', response: 'Nothing on the board yet.' });
       expect(onDraft).toHaveBeenCalledWith('');
     });
 
     it('should ask the CEO again when its response has more than one final response block, and use the single block it answers with', async () => {
       stubAgentPort.mockResponses = [
-        '<final_response>Checking.<artifact_list status="all"/></final_response>\nInvented continuation.\n<final_response>Checking again.<artifact_list status="all"/></final_response>',
-        '<final_response><artifact_list status="all"/></final_response>',
+        '<final_response>Checking.</final_response>\nInvented continuation.\n<final_response>Checking again.</final_response>',
         '<final_response>Nothing on the board yet.</final_response>',
       ];
       const onDraft = rs.fn();
@@ -5987,7 +5792,6 @@ describe('ExecuteAgentTurnUseCase', () => {
       warn.mockRestore();
 
       expect(stubAgentPort.promptCalls[1]).toBe('[PROTOCOL_ERROR]\nYour previous response had 2 <final_response> blocks, but a turn has exactly one, so nothing was done with it.\nAnswer again with the whole answer, every protocol tag included, in a single <final_response>...</final_response> block at the end of the turn.');
-      expect(stubAgentPort.promptCalls[2]).toContain('No artifact matches.');
       expect(result).toMatchObject({ status: 'completed', response: 'Nothing on the board yet.' });
       expect(onDraft).toHaveBeenCalledWith('');
       expect(messages).toContain('[Protocol Repair] Role=CEO: 2 final response blocks');
@@ -6024,34 +5828,10 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(result).toMatchObject({ status: 'completed', response: 'Just an answer.' });
     });
 
-    it('should carry out the requests a delegate wrote outside its final response along with that response', async () => {
-      seed({ id: 'T-1' });
-      stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['<artifact_comment id="T-1">Built it.</artifact_comment><final_response>Built.</final_response>'];
-
-      await useCase.execute(turnRequest());
-
-      expect(delegateStubPort.promptCalls).toHaveLength(1);
-      expect(stubAgentPort.promptCalls[1]).toContain('>\nBuilt.\n</agent_result>');
-      expect((await artifacts.get('conv-1', 'T-1'))?.history).toContainEqual(expect.objectContaining({ kind: 'commented', text: 'Built it.' }));
-    });
-
-    it('should carry out once a request written both outside and inside the final response', async () => {
-      seed({ id: 'T-1' });
-      const comment = '<artifact_comment id="T-1">Noted.</artifact_comment>';
-      stubAgentPort.mockResponses = [`${comment}\n<artifact_update id="T-1" title="Login"/>\n<final_response>Done.\n${comment}</final_response>`];
-
-      const result = await useCase.execute(turnRequest());
-
-      expect(result).toMatchObject({ status: 'completed', response: 'Done.' });
-      expect((await artifacts.get('conv-1', 'T-1'))?.history.filter(event => event.kind === 'commented')).toHaveLength(1);
-      expect(await artifacts.get('conv-1', 'T-1')).toMatchObject({ title: 'Login' });
-    });
-
     it('should repair a delegate that wrote other protocol tags outside its final response, without touching the draft of the CEO', async () => {
       seed({ id: 'T-1' });
       stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building" artifact="T-1">Implement T-1.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['<artifact_comment id="T-1">x</artifact_comment><attachment>a.png</attachment><final_response>Built.</final_response>', 'Built.'];
+      delegateStubPort.mockResponses = ['<attachment>a.png</attachment><final_response>Built.</final_response>', 'Built.'];
       const onDraft = rs.fn();
 
       await useCase.execute(turnRequest({ onDraft }));
@@ -6060,19 +5840,14 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(onDraft).not.toHaveBeenCalledWith('');
     });
 
-    it('should take the last response as it is when the requests never stop', async () => {
-      stubAgentPort.mockResponses = Array.from({ length: 31 }, () => '<artifact_list/>');
-
-      const result = await useCase.execute(turnRequest());
-
-      expect(stubAgentPort.promptCalls).toHaveLength(31);
-      expect(result.status).toBe('completed');
-    });
-
     it('should run the delegate in the artifact project with its content, holding it until it finishes', async () => {
       seed({ id: 'T-1', title: 'Login', sections: { technical_solution: 'Use JWT.' } });
       stubAgentPort.mockResponses = ['<delegate role="DEVELOPER" summary="Building the login" artifact="t-1">Implement T-1.</delegate>', 'Done.'];
-      delegateStubPort.mockResponses = ['<artifact_update id="T-1" branch="feat/t-1"/>', 'Built on feat/t-1.'];
+      delegateStubPort.mockResponses = ['Built on feat/t-1.'];
+      let branchCall: ReturnType<RunAgentRequestUseCase['execute']> | undefined;
+      onPrompt(delegateStubPort, () => {
+        branchCall = runAgentRequest.execute({ kind: 'update', id: 'T-1', branch: 'feat/t-1', sections: [], pullRequests: [] }, toolsOf(delegateStubPort)!.requester);
+      });
       const onDelegation = rs.fn();
 
       const result = await useCase.execute(turnRequest({ onDelegation }));
@@ -6081,7 +5856,7 @@ describe('ExecuteAgentTurnUseCase', () => {
       expect(workspacePort.resolveRepositoryPath).toHaveBeenCalledWith('my-app');
       expect(delegateStubPort.promptCalls[0]).toContain('[DELEGATED_ARTIFACT]\nYou hold T-1 while you work on it.\n\n# T-1 · Login');
       expect(delegateStubPort.promptCalls[0]).toContain('## Technical solution\nUse JWT.\n[/DELEGATED_ARTIFACT]\n\nImplement T-1.');
-      expect(delegateStubPort.promptCalls[1]).toContain('<request_result request="update" id="T-1" status="ok">');
+      expect(await branchCall).toMatchObject({ failed: false });
       expect(stubAgentPort.promptCalls[1]).toContain('<agent_result role="DEVELOPER" project="my-app" artifact="T-1" artifact_status="ready"');
       expect(onDelegation).toHaveBeenCalledWith(expect.objectContaining({ phase: 'started', artifactId: 'T-1' }));
       expect(await artifacts.get('conv-1', 'T-1')).toMatchObject({
@@ -7259,14 +7034,14 @@ describe('ExecuteAgentTurnUseCase', () => {
         expect(stubAgentPort.promptCalls[1]).toContain('artifact="T-1" verdict="DONE" artifact_status="blocked" agent="stub"');
       });
 
-      it('should apply the verdict of the whole final answer an agent writes again once its answer was sent back', async () => {
+      it('should apply the verdict of the whole final answer an agent writes again after a repair', async () => {
         seed({ id: 'T-1', status: 'ready' });
         stubAgentPort.mockResponses = [develop, 'Done.'];
-        delegateStubPort.mockResponses = ['DONE\n<artifact_read id="T-1"/>', 'DONE\nBuilt on feat/t-1.'];
+        delegateStubPort.mockResponses = [`DONE\n${TWO_ANSWERS}`, 'DONE\nBuilt on feat/t-1.'];
 
         await useCase.execute(turnRequest());
 
-        expect(delegateStubPort.promptCalls[1]).toContain('Go on with your work with these results, then write your whole final answer again, opened the way your instructions say.');
+        expect(delegateStubPort.promptCalls[1]).toContain('[PROTOCOL_ERROR]');
         expect(await statusOf()).toBe('in_review');
         expect(stubAgentPort.promptCalls[1]).toContain('verdict="DONE" artifact_status="in_review"');
       });
@@ -7441,15 +7216,6 @@ describe('ExecuteAgentTurnUseCase', () => {
           expect(result).toMatchObject({ status: 'completed', response: 'T-1 waits for your review.', attachments: ['/mock/workspace/my-app/report.pdf'] });
         });
 
-        it('should hand the CEO the results of the board writes of the answer along with the check', async () => {
-          developed();
-          stubAgentPort.mockResponses = [develop, 'All done. <artifact_comment id="T-1">Built.</artifact_comment>', 'Nothing else to do.'];
-
-          await useCase.execute(turnRequest());
-
-          expect(stubAgentPort.promptCalls[2]).toMatch(/^<request_results>[\s\S]*<\/request_results>\n\n\[BOARD_CHECK\]/);
-        });
-
         it('should run what the CEO delegates in answer to the check, and check no more in the turn', async () => {
           developed();
           seed({ id: 'T-1', title: 'Login', status: 'ready', branch: 'feat/t-1' });
@@ -7489,17 +7255,6 @@ describe('ExecuteAgentTurnUseCase', () => {
           expect(stubAgentPort.promptCalls).toHaveLength(1);
         });
       });
-    });
-
-    it('should not take a response with only the language tag besides its board writes as the answer', async () => {
-      preferencesStore.preferences = {};
-      seed({ id: 'T-1' });
-      stubAgentPort.mockResponses = ['<user_language>Portuguese</user_language>\n<artifact_comment id="T-1">Noted.</artifact_comment>', 'Anotado.'];
-
-      const result = await useCase.execute(turnRequest());
-
-      expect(result).toMatchObject({ status: 'completed', response: 'Anotado.' });
-      expect(stubAgentPort.promptCalls[1]).toContain('Your last response had only requests');
     });
 
     describe('direct change', () => {

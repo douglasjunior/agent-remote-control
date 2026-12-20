@@ -1,4 +1,4 @@
-import { SHOW_PREVIEW_TIMEOUT_MS, SHOW_PREVIEW_TOOL_TIMEOUT_MS, START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
+import { SHOW_PREVIEW_TIMEOUT_MS, START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
 import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS } from '../../projects/utils/project-preview.util.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
@@ -6,7 +6,7 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 type ExampleEntry = Readonly<Record<string, string | boolean | readonly string[]>>;
 
-/** One monorepo preview, written as the tag on the tags interface and as the tool input on the tools one. */
+/** One monorepo preview, as the input of `project_set_preview`. */
 const EXAMPLE = {
   project: 'shop',
   revision: '3f2a9c1e0b7d4a65',
@@ -18,18 +18,6 @@ const EXAMPLE = {
     { name: 'admin', directory: 'apps/admin', command: 'pnpm dev --host 127.0.0.1 --port {port} --strictPort', web: true, depends_on: ['api'] },
   ],
 } as const satisfies { project: string; revision: string; setup: readonly ExampleEntry[]; services: readonly ExampleEntry[] };
-
-function tagOf(name: string, entry: ExampleEntry): string {
-  const attributes = Object.entries(entry).map(([key, value]) => `${key}="${Array.isArray(value) ? value.join(',') : String(value)}"`);
-  return `  <${name} ${attributes.join(' ')}/>`;
-}
-
-const TAG_EXAMPLE = [
-  `<project_set_preview project="${EXAMPLE.project}" revision="${EXAMPLE.revision}">`,
-  ...EXAMPLE.setup.map(step => tagOf('setup', step)),
-  ...EXAMPLE.services.map(service => tagOf('service', service)),
-  '</project_set_preview>',
-].join('\n');
 
 const TOOL_EXAMPLE = [
   '{',
@@ -44,13 +32,13 @@ const TOOL_EXAMPLE = [
 
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,
-  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, cleanups of what a crashed run left, preparations (migrations, seeds) and builds, the credentials of a service as variables (adding their keys, never their values), and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
+  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, cleanups of what a crashed run left, preparations (migrations, seeds) and builds, the credentials of a service as variables (adding their keys, never their values), and an example of a whole preview. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
   roles: ['TECH_LEAD'],
-  buildContent: ({ agentInterface }) => `# Project Preview
+  buildContent: () => `# Project Preview
 
 A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened.
 
-The user may edit its commands from the preview panel, so a preview is recorded from what \`project_get_preview\` reads: the request that records it unchanged, with its \`revision\`. Change only what must change and keep the revision; a recording answers the new one, which the next recording uses. A preview recorded or edited after that read records nothing and answers what it holds now, to start again from; a project with no preview recorded is recorded without a revision.
+The user may edit its commands from the preview panel, so record a preview from what \`project_get_preview\` reads, changing only what must change; a preview changed since that read records nothing, and you start again from what it holds.
 
 The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name) travels in the recorded commands, and the credentials of a service are variables ARC keeps for it. Making a preview run changes no file the project versions.
 
@@ -103,17 +91,19 @@ A front reaches its backend through its own dev server: point its proxy at \`{po
 
 ## Variables
 Credentials of homologation or stage environments (reCAPTCHA, Firebase, Stripe test keys and the like) are variables of the service that reads them: ARC stores their values, passes them to every process of that service and masks them in every output. You never see a value.
-- Add the keys the service reads with ${agentInterface === 'tools' ? '`project_add_variables` (`project`, `service`, `keys`)' : '`<project_add_variables project="shop" service="api" keys="RECAPTCHA_SECRET,FIREBASE_KEY"/>`'}, on the service that reads them. A key that exists changes nothing. Read which keys each service has, and whether each has a value, with ${agentInterface === 'tools' ? '`project_get_variables` (`project`)' : '`<project_get_variables project="shop"/>`'}.
+- Add the keys of the credentials a service reads with \`project_add_variables\`, on that service; \`project_get_variables\` shows which keys still wait for a value.
 - When keys wait for values, name them in your answer by service and key, for the person to fill in Preview → Variables, and end your turn: the form is theirs. A key without a value is not passed, so the preview runs with that integration off or with the app's own default.
 - Add the key of every credential a service reads, even when the project's ignored \`.env\` holds a value for it: the person fills it in Preview → Variables, and the form's value wins over the \`.env\`.
 - Never ask for a credential value in the chat, and never put one in a file you write or a command you record. A preparation that writes variables to a file writes only a file the project ignores.
 
-## Grammar
-${agentInterface === 'tools'
-  ? `Call \`project_set_preview\` with the whole preview:\n\n\`\`\`json\n${TOOL_EXAMPLE}\n\`\`\``
-  : `Write the whole preview in one request; \`depends_on\` is a comma-separated list:\n\n\`\`\`xml\n${TAG_EXAMPLE}\n\`\`\``}
+## Recording and Showing
+Call \`project_set_preview\` with the whole preview, such as:
 
-A request that does not hold together is refused with every reason. \`preview_show\` takes \`project\` or \`task\`, one of them, and an optional \`service\`: left out, it shows the preview the user chose last (the first web service when they never chose one) and leaves their choice as it is; named, it shows that web service and makes it the user's choice, as when showing the one that failed, and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again with \`preview_show\`, which starts what failed again. A preview still starting after ${(agentInterface === 'tools' ? SHOW_PREVIEW_TOOL_TIMEOUT_MS : SHOW_PREVIEW_TIMEOUT_MS) / 1_000} seconds answers with what it is doing (the setup step that runs, or the service and its phase); show it again to keep waiting, rather than reading its processes, ports or logs from the shell. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.
+\`\`\`json
+${TOOL_EXAMPLE}
+\`\`\`
+
+A preview that does not hold together is refused with every reason. Show it with \`preview_show\`, naming in \`service\` the web service that failed; a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again, which starts what failed again. A preview still starting after ${SHOW_PREVIEW_TIMEOUT_MS / 1_000} seconds answers with what it is doing (the setup step that runs, or the service and its phase); show it again to keep waiting, rather than reading its processes, ports or logs from the shell. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.
 
 Setup steps and services run only through the preview. To learn why one fails, read the output \`preview_show\` answers with; never run a step or a service yourself, which leaves processes, containers and files the preview does not know of.
 

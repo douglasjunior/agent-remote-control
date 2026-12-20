@@ -20,7 +20,6 @@ export type ShowPreviewInput = {
   readonly taskId?: string;
   /** The web service to show, which becomes the conversation's choice; left out, the one chosen last, else the project's first. */
   readonly service?: string;
-  readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
 
@@ -76,7 +75,7 @@ export class ShowPreviewUseCase {
       return outcome;
     }
     const needed = startOrder(target.preview, service).map(definition => definition.name);
-    const settled = await this.waitForSettlement(target.folder, target.project, target.task, service, needed, input.timeoutMs ?? SHOW_PREVIEW_TIMEOUT_MS, input.signal);
+    const settled = await this.waitForSettlement(target.folder, target.project, target.task, service, needed, SHOW_PREVIEW_TIMEOUT_MS, input.signal);
     const shown = { project: target.project, ...(target.task !== undefined && { task: target.task }), service };
     const answer = { ok: true as const, targetLabel: target.task ? `${target.project} (${target.task.taskId})` : target.project, ...shown };
     switch (settled.kind) {

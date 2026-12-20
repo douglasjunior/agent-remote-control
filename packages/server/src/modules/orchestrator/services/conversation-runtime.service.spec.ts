@@ -344,7 +344,6 @@ describe('ConversationRuntimeService', () => {
   describe('tool sessions', () => {
     const requester = { role: 'CEO', roleName: 'CEO', conversationId: 'a' };
     const openTools = (port: StubAgentPort): string => {
-      port.supportsHttpMcp = true;
       return credentialOf(toolSessions.open(port, { requester }));
     };
     const delegationOn = (agentPort: StubAgentPort): ActiveDelegation => ({

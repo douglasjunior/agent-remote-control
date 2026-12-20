@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import {
   AgentAuthRequiredError,
   AgentCliMissingError,
+  AgentHttpMcpUnsupportedError,
   PromptCancelledError,
   type AgentActivity,
   type AgentConfig,
@@ -40,7 +41,7 @@ rs.mock('node:stream', () => streamMockModule());
 rs.mock('@agentclientprotocol/sdk', () => acpSdkMockModule());
 
 class TestAcpAdapter extends AbstractAcpAdapter {
-  readonly agentName = 'test';
+  readonly agentName: string = 'test';
 
   constructor(config: AgentConfig = {}) {
     super(new StubAgentCliResolver(), config);
@@ -2097,15 +2098,6 @@ describe('AbstractAcpAdapter', () => {
   });
 
   describe('MCP servers', () => {
-    it('should report no HTTP MCP support before connect() and when initialize does not advertise it', async () => {
-      const adapter = new TestAcpAdapter();
-      expect(adapter.supportsHttpMcp).toBe(false);
-
-      await adapter.connect();
-
-      expect(adapter.supportsHttpMcp).toBe(false);
-    });
-
     it('should pass the HTTP MCP servers to session/new and session/load when the agent advertises them', async () => {
       advertiseHttpMcp();
       const adapter = new TestAcpAdapter();
@@ -2114,23 +2106,31 @@ describe('AbstractAcpAdapter', () => {
       await adapter.createSession('/repo', { mcpServers: [HTTP_MCP_SERVER] });
       await adapter.loadSession('/repo', 'conv-1', { mcpServers: [HTTP_MCP_SERVER] });
 
-      expect(adapter.supportsHttpMcp).toBe(true);
       expect(acpHarness.connectionInstance?.newSession).toHaveBeenLastCalledWith({ cwd: '/repo', mcpServers: [ACP_HTTP_MCP_SERVER] });
       expect(acpHarness.connectionInstance?.loadSession).toHaveBeenCalledWith({ sessionId: 'conv-1', cwd: '/repo', mcpServers: [ACP_HTTP_MCP_SERVER] });
     });
 
-    it('should leave the servers out for an agent that does not advertise HTTP MCP servers', async () => {
+    it('should refuse to start or load a session with MCP servers when the agent does not advertise HTTP MCP servers, naming the agent', async () => {
+      class ClaudeLikeAdapter extends TestAcpAdapter {
+        override readonly agentName = 'claude';
+      }
       acpHarness.pendingConnectionOverrides = {
         initialize: rs.fn().mockResolvedValue({ agentCapabilities: { loadSession: true, mcpCapabilities: { sse: true } } }),
       };
-      const adapter = new TestAcpAdapter();
+      const adapter = new ClaudeLikeAdapter();
       await adapter.connect();
+      const newSessionsBefore = acpHarness.connectionInstance?.newSession.mock.calls.length;
 
-      await adapter.createSession('/repo', { mcpServers: [HTTP_MCP_SERVER] });
-      await adapter.loadSession('/repo', 'conv-1', { mcpServers: [HTTP_MCP_SERVER] });
+      const created = await adapter.createSession('/repo', { mcpServers: [HTTP_MCP_SERVER] }).then(() => undefined, (error: unknown) => error);
+      const loaded = await adapter.loadSession('/repo', 'conv-1', { mcpServers: [HTTP_MCP_SERVER] }).then(() => undefined, (error: unknown) => error);
 
-      expect(acpHarness.connectionInstance?.newSession).toHaveBeenLastCalledWith({ cwd: '/repo', mcpServers: [] });
-      expect(acpHarness.connectionInstance?.loadSession).toHaveBeenCalledWith({ sessionId: 'conv-1', cwd: '/repo', mcpServers: [] });
+      expect(created).toBeInstanceOf(AgentHttpMcpUnsupportedError);
+      expect(loaded).toBeInstanceOf(AgentHttpMcpUnsupportedError);
+      expect((created as AgentHttpMcpUnsupportedError).permanent).toBe(true);
+      expect((created as Error).message).toBe('Claude Code cannot work here: its CLI does not take MCP servers over HTTP, which agents need to reach the board, the skills and the previews. Update Claude Code or choose another agent.');
+      expect(acpHarness.connectionInstance?.newSession.mock.calls.length).toBe(newSessionsBefore);
+      expect(acpHarness.connectionInstance?.loadSession).not.toHaveBeenCalled();
+      await expect(adapter.createSession('/repo')).resolves.toBeUndefined();
     });
 
     it('should attach nothing to the discovery and effort probing sessions', async () => {
