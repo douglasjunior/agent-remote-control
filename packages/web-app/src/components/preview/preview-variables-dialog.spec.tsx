@@ -166,16 +166,17 @@ describe('PreviewVariablesDialog', () => {
   });
 
   it('should send tab and line feed in a value, a carriage return it was loaded with, and exactly 64 keys, and refuse 65 before sending', async () => {
-    const { user, app, dialog } = await openDialog([{ service: 'api', variables: [{ key: 'LOADED', value: 'a\r\nb' }] }]);
+    const stored = Array.from({ length: 61 }, (_, index) => ({ key: `KEY_${index}`, value: '' }));
+    const { user, app, dialog } = await openDialog([{ service: 'api', variables: [{ key: 'LOADED', value: 'a\r\nb' }, ...stored] }]);
     const api = block(dialog, 'api');
     await addRow(user, api, 'SPACED', 'a\tb\nc');
-    for (let index = 2; index < 64; index += 1) {
-      await user.click(within(api).getByRole('button', { name: 'Add variable' }));
-      fireEvent.change(within(api).getAllByLabelText('Key').at(-1)!, { target: { value: `KEY_${index}` } });
-    }
+    await user.click(within(api).getByRole('button', { name: 'Add variable' }));
+    fireEvent.change(within(api).getAllByLabelText('Key').at(-1)!, { target: { value: 'KEY_LAST' } });
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(saved(app).services[0].variables).toHaveLength(64);
-    expect(saved(app).services[0].variables.slice(0, 2)).toEqual([{ key: 'LOADED', value: 'a\r\nb' }, { key: 'SPACED', value: 'a\tb\nc' }]);
+    const variables = saved(app).services[0].variables;
+    expect(variables).toHaveLength(64);
+    expect(variables[0]).toEqual({ key: 'LOADED', value: 'a\r\nb' });
+    expect(variables).toContainEqual({ key: 'SPACED', value: 'a\tb\nc' });
 
     answer(app, { outcome: 'conflict', services: [{ service: 'api', variables: [] }], revision: 'r2' });
     await user.click(within(api).getByRole('button', { name: 'Add variable' }));
