@@ -36,7 +36,7 @@ describe('WebPreviewService', () => {
     registry.register(other);
     await kit.projectPreviews.save('shop', PREVIEW);
     folderChanges = new TaskFoldersChangeNotifierService();
-    previews = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.runs, kit.projectPreviews, registry, kit.focusNotifier, kit.reloadNotifier, folderChanges);
+    previews = new WebPreviewService(kit.open, kit.start, kit.listTasks, kit.issueTicket, kit.choose, kit.listChoices, kit.runs, kit.projectPreviews, registry, kit.focusNotifier, kit.reloadNotifier, kit.choices, folderChanges);
     previews.onModuleInit();
   });
 
@@ -135,6 +135,61 @@ describe('WebPreviewService', () => {
     await previews.handle(requester, { type: 'preview.targets', conversationId: PREVIEW_CONVERSATION });
 
     expect(requester.sent).toEqual([{ type: 'preview.targets', conversationId: PREVIEW_CONVERSATION, taskIds: ['T-1'] }]);
+  });
+
+  it('should answer the previews the conversation chose to the requester only', async () => {
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'admin');
+    await kit.choices.save('web-2', 'shop', 'store');
+    other.sent.length = 0;
+    requester.sent.length = 0;
+
+    await previews.handle(requester, { type: 'preview.choices', conversationId: PREVIEW_CONVERSATION });
+
+    expect(requester.sent).toEqual([{ type: 'preview.choices', conversationId: PREVIEW_CONVERSATION, choices: { shop: 'admin' } }]);
+    expect(other.sent).toEqual([]);
+  });
+
+  it('should keep the preview a person chose and tell every connection the choices of the conversation', async () => {
+    await previews.handle(requester, { type: 'preview.choose', conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'admin' });
+
+    expect(await kit.choices.all(PREVIEW_CONVERSATION)).toEqual({ shop: 'admin' });
+    await rs.waitFor(() => expect(other.sent).toEqual([{ type: 'preview.choices', conversationId: PREVIEW_CONVERSATION, choices: { shop: 'admin' } }]));
+    expect(requester.sent).toEqual([{ type: 'preview.choices', conversationId: PREVIEW_CONVERSATION, choices: { shop: 'admin' } }]);
+  });
+
+  it('should tell every connection the choice an agent makes by showing a preview', async () => {
+    kit.network.listening.add(5200);
+    kit.network.listening.add(5201);
+
+    await kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'admin' });
+
+    await rs.waitFor(() => expect(other.sent).toContainEqual({ type: 'preview.choices', conversationId: PREVIEW_CONVERSATION, choices: { shop: 'admin' } }));
+  });
+
+  it('should refuse a choice of an unknown project or of a preview the project does not have, to the requester only', async () => {
+    await previews.handle(requester, { type: 'preview.choose', conversationId: PREVIEW_CONVERSATION, project: 'missing', service: 'admin' });
+    await previews.handle(requester, { type: 'preview.choose', conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'api' });
+
+    expect(requester.sent).toEqual([
+      expect.objectContaining({ type: 'preview.refused', project: 'missing', service: 'admin', code: 'preview.unknownProject' }),
+      expect.objectContaining({ type: 'preview.refused', project: 'shop', service: 'api', code: 'preview.unknownService' }),
+    ]);
+    expect(other.sent).toEqual([]);
+    expect(await kit.choices.all(PREVIEW_CONVERSATION)).toEqual({});
+  });
+
+  it('should log choices it cannot read and go on, and stop telling them once destroyed', async () => {
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    rs.spyOn(kit.choices, 'all').mockRejectedValueOnce(new Error('database is locked')).mockRejectedValueOnce('locked');
+
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'admin');
+    await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_choices_broadcast_failed: database is locked'));
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'store');
+    await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_choices_broadcast_failed: locked'));
+
+    previews.onModuleDestroy();
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'admin');
+    expect(other.sent).toEqual([]);
   });
 
   it('should issue a ticket for a running web service to the requester only, and refuse one that does not run', async () => {

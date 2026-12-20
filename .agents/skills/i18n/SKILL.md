@@ -142,7 +142,7 @@ the `pt` and `es` files are typed as the English shape, so a missing key fails t
   `body` it also carries are the English text for a kind the app does not know.
 - Prose the server writes for the person to read carries a `code` and `params` next to its English text: the `error`
   of `artifact.result`, `skill.result`, `settings.result`, `settings.discord.test.result` and
-  `push.result`, the `reason` of `upload.failed`, `preview.refused`, the failed `agent-auth` login and a failed speech
+  `push.result`, the `reason` of `upload.failed`, `preview.refused`, the `issues` and `reason` of `project.variables.result`, the failed `agent-auth` login and a failed speech
   setup, the `error` of a failed setup step or service of `preview.state` and of `requirements.install`, the `hint` of `requirements`, the `message` of `error` and
   `question.rejected` events, the `errorMessage` of entries (`errorCode`, `errorParams`), the `text` of notices and the
   `summary` of history events (stored in `summary_code` and `summary_params`). The English text is what agents, Discord
@@ -153,6 +153,11 @@ the `pt` and `es` files are typed as the English shape, so a missing key fails t
   `messageOf` (and throws `CodedError` for an error that reaches a person); a placeholder missing from the call fails the
   type check. A `detail` parameter that names what went wrong may carry a `detailCode` with the parameters of that
   message beside it. A schema message is written with `schemaMessage` and read with `describeIssue`.
+- The `projectVariables.*` codes (`invalidKey`, `reservedKey`, `duplicateKey`, `valueTooLong`, `controlCharacter`,
+  `tooManyKeys`, `saveTooLarge`, `unknownService`, `noRecordedPreview`) are in `project-messages.ts` (`invalidKey` fills `{{key}}`, cut to 128 characters, and `{{max}}`); the issue and
+  refusal texts of the variables form are in the `messages` namespace (`PROJECT_TEXTS` of
+  `i18n/server-messages/project.ts`) and its own words (title, button, columns, marker, rows, conflict notice) in the
+  `preview` namespace, in the three locales.
 - The web app maps each code in one file per area, `packages/web-app/src/i18n/server-messages/<area>.ts`, from the
   `messages` namespace (nested by code: `artifact.unknown` is `artifact: { unknown }`). `serverText(english, event)`
   translates, falling back to the English text; `words.ts` puts board ids (types, statuses, fields) in the language.

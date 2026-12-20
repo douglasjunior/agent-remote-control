@@ -9,6 +9,7 @@ import type { IPreviewProcess, IPreviewProcessPort } from '../ports/preview-proc
 import { directoryIn } from '../utils/preview-run.util.js';
 
 import type { OutputLog, OutputLogEvent } from './output-log.js';
+import type { OutputMasker } from './output-masker.js';
 import { runToEnd } from './run-to-end.js';
 import { SetupProgress } from './setup-progress.js';
 
@@ -33,6 +34,8 @@ type PreviewSetupOptions = {
   readonly folder: string;
   readonly mode: PreviewMode;
   readonly steps: readonly PreviewSetupStep[];
+  /** Hides the project's variable values in the output of the steps. */
+  readonly masker: OutputMasker;
   /** Nothing runs before it: the end of the run the preview replaces in the folder and mode. */
   readonly previousEnded?: Promise<void>;
 };
@@ -66,7 +69,7 @@ export class PreviewSetup {
   private fingerprintDone?: string;
 
   constructor(private readonly options: PreviewSetupOptions, private readonly deps: PreviewSetupDependencies) {
-    this.progress = new SetupProgress(options.steps);
+    this.progress = new SetupProgress(options.steps, options.masker);
   }
 
   snapshot(): PreviewSetupStepState[] {
@@ -80,6 +83,11 @@ export class PreviewSetup {
   /** The output of a step of the run the setup follows. */
   output(step: string): OutputLog | undefined {
     return this.progress.output(step);
+  }
+
+  /** Masks the output kept of the steps again. */
+  remask(): void {
+    this.progress.remask();
   }
 
   /** Whether the setup ended well, once it ended; `false` too when it stopped. */
@@ -106,7 +114,7 @@ export class PreviewSetup {
   restart(): void {
     this.started = false;
     this.fingerprintDone = undefined;
-    this.follow(new SetupProgress(this.options.steps));
+    this.follow(new SetupProgress(this.options.steps, this.options.masker));
     this.start();
   }
 
@@ -164,7 +172,7 @@ export class PreviewSetup {
         return false;
       }
       if (outcome.kind === 'stopped') {
-        this.follow(new SetupProgress(this.options.steps));
+        this.follow(new SetupProgress(this.options.steps, this.options.masker));
         continue;
       }
       const after = fingerprints ? await this.fingerprint() : undefined;
@@ -173,7 +181,7 @@ export class PreviewSetup {
       }
       if (before !== after && reruns < SETUP_RERUNS_FOR_CHANGES) {
         reruns += 1;
-        this.follow(new SetupProgress(this.options.steps));
+        this.follow(new SetupProgress(this.options.steps, this.options.masker));
         continue;
       }
       this.fingerprintDone = after;
@@ -219,6 +227,7 @@ export class PreviewSetup {
       folder: this.options.folder,
       directory: directoryIn(this.options.folder, step.directory),
       command: step.command,
+      variables: {},
       started: (process) => {
         this.process = process;
       },

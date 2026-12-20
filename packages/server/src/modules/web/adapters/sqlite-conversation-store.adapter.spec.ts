@@ -104,6 +104,7 @@ describe('SqliteConversationStoreAdapter', () => {
     ['a session', 'INSERT INTO "session" ("conversation_id") VALUES (?)'],
     ['a board', 'INSERT INTO "artifact" ("conversation_id", "id", "position", "type", "title", "status", "created_at", "updated_at") VALUES (?, \'T-1\', 0, \'task\', \'t\', \'ready\', \'2026-01-01\', \'2026-01-01\')'],
     ['open work', 'INSERT INTO "open_work" ("conversation_id", "id", "position", "role", "role_name", "summary", "task_spec", "cwd", "round", "root") VALUES (?, \'w\', 0, \'CEO\', \'CEO\', \'s\', \'t\', \'.\', 0, 1)'],
+    ['a preview choice', 'INSERT INTO "preview_choice" ("conversation_id", "project", "service") VALUES (?, \'shop\', \'site\')'],
   ])('should keep a flagged draft that already has %s', async (_name, insert) => {
     const { id } = await store.create(true);
     await dataSource.query(insert, [id]);

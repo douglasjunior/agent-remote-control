@@ -4,6 +4,7 @@ description: >
   Live preview of a project or of one of its task folders: the preview module (PreviewRunsService and PreviewRun, the
   IPreviewProcessPort, IPreviewNetworkPort and IPreviewBundlePort adapters, the open, start, show and list use cases),
   the project's preview (setup steps and services, several web services as several previews, dependencies, ports),
+  the variables each service's processes receive and the masking of their values in every output,
   the dev and bundled modes, readiness polling, one run per folder and mode, keeping a set-up preview open, stopping on
   idle, on a new recording and on shutdown, the preview.* commands and events of the web channel, and the web preview
   panel with its target and preview selects and iframe. Use when working with the dev servers or the builds of a
@@ -15,7 +16,7 @@ description: >
 > **Maintaining this skill**
 >
 > Update this document whenever a rule described here changes: how a setup step, a service or a build starts or stops,
-> the states, the commands and events, the idle rule or the panel. A refactor that keeps the described behaviour leaves it
+> the variables its processes receive and their masking, the states, the commands and events, the idle rule or the panel. A refactor that keeps the described behaviour leaves it
 > alone.
 
 `packages/server/src/modules/preview/` runs the services or the builds of a folder on this machine so the web app can
@@ -43,6 +44,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   task" or "has no folder yet". A task folder mirrors its project, so the project's preview runs in it unchanged.
 - `PreviewTargetService.resolveTask(conversationId, taskId)` resolves a task of the conversation to its project and task folder without requiring the caller to name the project.
 - `ListPreviewTasksUseCase` answers `preview.targets` with the ids of the conversation's tasks whose folder exists.
+- The preview the person looks at is kept per conversation and project (task folders share the project's) by `IPreviewChoicePort` (`all`, `get`, `save`, `onChange`; `SqlitePreviewChoiceAdapter` over the `preview_choice` table, which has no foreign key to `conversation`, as the other per-conversation tables of the orchestrator, because a conversation of any channel keeps choices). `save` tells the listeners only when the stored service changes. `ChoosePreviewUseCase` keeps what the person picked in the panel when the project exists and offers the service in dev (`preview.unknownProject`, `preview.unknownService` otherwise); `ListPreviewChoicesUseCase` reads a conversation's choices.
 - The workspace module owns the news of task folders: `GitTaskFoldersAdapter` calls `ITaskFoldersChangeNotifierPort.notify({ conversationId, taskId, change })`
   with `created` when a folder appears (not when an existing one is completed) and `released` when a release removed one
   that existed (not when it kept it). `ReleaseTaskFoldersUseCase` runs `ITaskFoldersPort.release` inside
@@ -53,13 +55,12 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`{ released: boolean }`) and decides the outcome once the block ends: the stopped runs are published again as
   `stopped` with `released` when the folder was removed, and as `idle` when it stayed (uncommitted work, a git refusal,
   a missing repository) or the work failed, which makes their panels open the previews again. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
-- `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, timeoutMs?, signal? })` resolves the target,
-  starts the dev preview of `service` (the first web service when left out; one the project does not offer is refused
-  with the list) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
-  `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out; a setup step that is not done counts as starting even under
-  a service that runs, so a setup run again is waited for, or until `signal` aborts; an agent on the tools interface
-  passes `SHOW_PREVIEW_TOOL_TIMEOUT_MS`, 30 s, well under the 60 s an agent CLI waits for a tool; both live in
-  `constants/preview-limits.constant.ts`), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
+- `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, signal? })` resolves the target,
+  starts the dev preview of `service` (left out, the conversation's stored choice for the project while the project still offers it, else the first web service; a named one the project does not offer is refused
+  with the list; a named one becomes the conversation's stored choice once validated, before the preview starts, so a start that fails still leaves it chosen; a stored choice the recorded preview does not offer stays stored, unused, until it is offered again) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
+  `SHOW_PREVIEW_TIMEOUT_MS`, 30 s in `constants/preview-limits.constant.ts`, well under the 60 s an agent CLI waits for
+  a tool; a setup step that is not done counts as starting even under a service that runs, so a setup run again is
+  waited for, or until `signal` aborts), and emits `IPreviewFocusNotifierPort.notify({ conversationId, project, task?,
   service })` when running or still starting after the timeout, so open web pages of that conversation open the panel
   on that preview. Still starting answers `starting: { progress }`: the setup step that is not done, else the first
   dependency of the service that does not run yet, else the service itself, with its phase; the agent shows it again to
@@ -91,6 +92,16 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   build included, gets it (`PreviewProcessOptions.folder`). A service without `{port}` gets no `PORT`. A service is reached only on `127.0.0.1`
   (`PREVIEW_HOST`): one that binds another interface times out. A front reaches its backend through its own dev server
   proxy pointed at `{port:api}`.
+- The variables of the project's services (see the `projects` skill) reach every process a service runs: `cleanupCommand`,
+  `prepareCommand`, `command` and, in `bundled`, `buildCommand`. They are `PreviewProcessOptions.variables`, required (a setup
+  step passes `{}`, so setup steps get none), and `ShellPreviewProcessAdapter` merges them into the child environment
+  over the user's shell environment and under ARC's own variables, which a key can never take (reserved keys). A key
+  without a value is not in the set. A task folder uses the values of its project. An assignment written in the command
+  itself still wins (shell semantics). A process that cannot start fails with only its error code (`code` when it is a
+  string, `UNKNOWN` otherwise), never the error text: in `preview.startFailed` and everything derived from it (the
+  `[Preview Failed]` line, the state error `ShowPreviewUseCase` answers, `[Agent Request Failed]`), in the `errorText` that
+  `runToEnd` writes to the log and in the output of the adapter's `error` event. The port allocation use of
+  `preview.startFailed` involves no variables and keeps its detail.
 - `bundled` runs only the opened web service's `buildCommand` (its dependencies are not started) and serves the files
   it writes in `outputDir`, relative to its `directory` (`dist` when none is set). The build is `buildBundle`
   (`bundle-build.ts`); a bundled service without a `buildCommand` fails in `build` with `preview.noBuildCommand`.
@@ -99,7 +110,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 
 - One `PreviewRun` per folder and mode, created by the first `start` and kept until it stops; a `start` whose recorded
   preview differs from a run of the folder (`isDeepStrictEqual`) stops the runs of both modes as `changed` and creates
-  another, so the runs that share a setup share a definition. A run that replaces a stopped one waits for its end
+  another, so the runs that share a setup share a definition (the variables are never part of that definition, so a
+  change of variables never stops a run as `changed`). A run that replaces a stopped one waits for its end
   (`previousEnded`, from the `endings` of `PreviewRunsService`, where each end includes the end it followed and always
   resolves, a failure to end being logged) before
   its setup and services start, so the old processes have let go of the ports; `duringRelease` waits for those ends
@@ -113,6 +125,22 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   and the coded fields. An active state also carries `dependenciesChanged: true` once the manifests or lockfiles differ
   from what its finished setup read. `setupProgress(run)` (protocol) says whether the setup runs, failed or is done. No state carries
   output: it is read through `PreviewOutputService` (below).
+- Variables: `PreviewVariablesService` owns them per project: the in-memory snapshot of every stored value, hidden
+  services included (loaded once from `IProjectVariablesPort`, the starts that arrive meanwhile sharing the read:
+  `load`), the numbered reads (`refresh`: a stale read never overwrites a newer snapshot), the project's `OutputMasker`
+  (`maskerOf`) and the variables a service's processes receive (`of`: only values that `hasValue`). `refresh` tells
+  whether the masked texts changed. `PreviewRunsService` only asks it: `start` loads the project before its first
+  start and hands each run `of` and `maskerOf`.
+  `PreviewVariablesChangesService` (mirroring `PreviewChangesService`) listens to `IProjectVariablesPort.onChange`, which
+  carries the project and never values, and calls `PreviewRunsService.applyVariables(project)`: it refreshes the
+  snapshot and the masker, then, on every run of the project (the project folder and its task folders), masks the kept
+  output again when the refresh says the masked texts changed and calls `PreviewRun.applyVariables`. Each `ServiceRun` records the variables its current start passed, and only a service
+  whose passed set (the keys with a value) differs from that record relaunches, through the path of a retry: a service
+  `waiting`, `starting` in any phase or `running` relaunches, a `failed` one stays failed until a retry, the others keep
+  running. In `bundled` a service that is building or running is built again and a failed one stays failed. A service run with no record yet
+  (not started) is left alone, since it reads the fresh values when it starts. Adding a key without a value changes
+  nothing passed and restarts nothing. `PreviewVariablesChangesService` logs a failed apply as
+  `preview_variables_apply_failed: <project>` with the error code only, never a value.
 - Setup (`PreviewSetup`, which a `PreviewRun` owns, while the run keeps the services): the steps of a folder run once
   per run, before any service, each through `runToEnd` (`run-to-end.ts`, which a build uses too). Each run of the steps
   is a `SetupProgress` (`setup-progress.ts`): the status, the failure and the `OutputLog` of each step, with listeners
@@ -150,7 +178,14 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   dropped; a single line over the cap keeps its end by bytes, on a character boundary. A line is kept once its newline
   arrives, the process ends (`end`, which `runToEnd` and a service's exit call) or it passes `PENDING_LINE_BYTES` (4 KiB),
   so a line that arrives in pieces stays whole, and of a line a carriage return rewrote only what was written last.
-  `onEvent` hears `append` with the kept lines and `reset` on `clear`. Starting a service again clears every phase; a
+  `onEvent` hears `append` with the kept lines and `reset` on `clear`. The project's `OutputMasker`, which `PreviewRunsService` passes
+  through `PreviewRunDependencies.masker`, the `PreviewSetup` options and the `ServiceRun` constructor to each log, masks in `keep()`, after `cleanLine` and before
+  the per-line byte cap, every stored value of the project, those of hidden services included, as a substring, longest
+  value first, with `•••`. A value, or each trimmed line of a multi-line value, is masked when its trimmed text has more
+  than 4 characters (UTF-16 code units), so `1`, `on` or `true` stay readable; the masked text is the trimmed value or
+  line. When the masked texts change the kept lines are masked again and readers get a `reset`. A value split by the 4 KiB
+  pending-line flush may escape the mask. The web log, `preview_show` failure output and "Request a fix" all carry masked
+  text. Starting a service again clears every phase; a
   build clears `build`.
 - Output readers: `PreviewOutputService` (`preview-output.service.ts`) keeps, by folder and mode, the run that holds
   the output and its readers by source. `PreviewRunsService` attaches each run as it creates it (every reader starts
@@ -205,15 +240,15 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   its own, so the bundler would outlive a package manager killed with `SIGKILL`), then `SIGKILL` after the grace period
   (`taskkill /T /F` on Windows). The registry also ends it when the application shuts down, after the sessions stopped,
   and when the server exits without running its shutdown hooks. A setup step and a build run through it too, with
-  `port: null`.
+  `port: null`. It merges `PreviewProcessOptions.variables` into the child environment under ARC's own variables.
 
 ## Web channel
 
 - Commands: `preview.open` and `preview.retry`, each `{ project, task?, mode?, service? }`, `preview.rebuild { project,
-  task?, service }`, `preview.targets { conversationId }` and `preview.ticket { requestId, project, task?, service, host }`
+  task?, service }`, `preview.targets { conversationId }`, `preview.choose { conversationId, project, service }`, `preview.choices { conversationId }` and `preview.ticket { requestId, project, task?, service, host }`
   (`host` is the hostname the page used to reach the server, with brackets for IPv6). They answer the requester with
   `preview.state`, `preview.refused { requestId?, project, task?, mode?, service?, reason, code?, params? }`,
-  `preview.targets { conversationId, taskIds }` or `preview.ticket { requestId, project, task?, service, port, ticket }`
+  `preview.targets { conversationId, taskIds }`, `preview.choices { conversationId, choices }` (the previews chosen by project) or `preview.ticket { requestId, project, task?, service, port, ticket }`
   (the answer echoes the command's `requestId`). `preview.output.watch { watchId, project, task?, mode, source }` starts a
   reading of output for the connection and `preview.output.unwatch { watchId }` ends it (`WebPreviewOutputService`, which
   the handler also closes with the connection): at most `MAX_PREVIEW_OUTPUT_WATCHES` (4) per connection, a repeated
@@ -222,7 +257,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `PREVIEW_OUTPUT_FLUSH_MS` (250 ms) and goes out as one `preview.output { watchId, reset, lines, cut }`; past
   `PREVIEW_OUTPUT_EVENT_BYTES` (32 KiB) the event becomes a `reset` with the end of it and `cut`. `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, configured, previews, state }` to every connection on each change, so a second browser and the idle stop stay in
-  sync; `previews` and `configured` come from the recorded preview (`previewChoices`). It subscribes to
+  sync; `previews` and `configured` come from the recorded preview (`previewChoices`). A `preview.choose` is refused to the requester with `preview.refused` and is otherwise stored (an unknown conversation is answered by the handler's `error`); the new `preview.choices` goes to every connection whenever a choice of that conversation changes, whoever made it. It subscribes to
   `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target, service }` when a preview is shown
   for a conversation, to `IPreviewReloadNotifierPort` and broadcasts `preview.reload { project, task? }` when a
   direct-change run settles cleanly as `DONE`, and to `IProjectPreviewPort.onChange` and broadcasts `preview.changed {
@@ -258,10 +293,10 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   every minute (`PREVIEW_POLL_MS`); its event listener sends one more when its own target is reported `stopped` with
   reason `idle` or `changed` while configured, and when a `preview.changed` names its project; `shutdown` waits for
   the reconnection and `released` is not opened again. Which preview it asks for is `usePreviewChoice`
-  (`use-preview-choice.ts`): the one the person picked (`selectService`) or a `preview.focus` named, remembered per
-  conversation and project (`arc.previewService.<conversationId>.<project>`), asked for while the project offers it
-  (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
-  mode (the panel then opens the first) and, in `dev`, where every web service is a preview, forgets it; picking it
+  (`use-preview-choice.ts`): the one the server keeps for the conversation and project: it sends `preview.choices` when the connection opens (a
+  reconnection included) and takes each `preview.choices` of its conversation (the server sends one whenever a choice changes, a `preview_show` of an agent included, so a `preview.focus` needs no handling here); `selectService` sends
+  `preview.choose`. It is asked for while the project offers it (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
+  mode (the panel then opens the first); picking it
   again, or a state of that target and mode that offers it again (as after an agent records it back and focuses it),
   asks for it again. The commands carry it only when there is one, so the server opens the first otherwise.
   `service` is what the panel shows: the requested preview, else the first one offered. The target and state helpers
@@ -301,9 +336,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
 - The commands of the recorded preview: both panels' headers show a "Preview commands" button
   (`PreviewCommandsButton`, `preview-commands-dialog.tsx`) once the target's project is `configured`. Its dialog reads
-  the commands with `project.preview.get` (`usePreviewCommands`, over the `editorReducer` of
-  `preview-commands-editor.ts`, which holds the commands read, the draft, whether it was edited and newer commands
-  read over edits, `latest`) and shows each setup step's command and, per service (a
+  the commands with `project.preview.get` (`usePreviewCommands`, which runs `useRecordedDocument`
+  (`use-recorded-document.ts`: the read, the save and its answers, the read again on a change, the connection lost
+  mid-save) over the `editorReducer` of `preview-commands-editor.ts`, itself built on the shared `documentReducer` of
+  `recorded-document-editor.ts`, which holds the document read (`base`), the draft, whether it was edited and newer
+  content read over edits, `latest`; `DocumentNotices` of `recorded-document-notices.tsx` shows the alerts every such dialog has) and shows each setup step's command and, per service (a
   `fieldset` named after it), its command, cleanup, preparation and, for a page, build, in monospace text areas; which steps and
   services there are stays as recorded. "Save" (enabled once something changed) sends `project.preview.save` with the
   revision read; `saved` closes it with a toast, `invalid` shows each issue under its field (`aria-invalid`,
@@ -312,6 +349,18 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   they become the draft; over edits, at another revision, they wait as `latest`, like the commands a `conflict`
   answers, and "Load the latest" takes them, dropping the edits. A
   refusal, a failure to read and a connection that closes before the answer show as alerts.
+- The variables of the services: both panels' headers also show a "Variables" button (`PreviewVariablesButton`,
+  `preview-variables-dialog.tsx`) beside "Preview commands", under the same condition (the target's project is
+  `configured`, for the project folder and its task folders alike). Its dialog reads and saves through `usePreviewVariables`, which runs the same `useRecordedDocument` over the
+  `editorReducer` of `preview-variables-editor.ts` (also built on `documentReducer`, with the same `DocumentNotices`), and is
+  a form with one block per service of the
+  recorded preview and two columns, key and value, in plain text, with add and delete row and multi-line values; the
+  form checks the rules of `packages/protocol/src/project-variables.ts` before sending `project.variables.save`. The
+  button shows an attention marker while any key of the shown project's services has no value, computed from the
+  value-free `project.variables.keys` read and the `missing` flag of `project.variables.changed`; in the form the keys
+  without a value are highlighted. Values live only in the dialog's memory, never in `localStorage` or `sessionStorage`,
+  are dropped when it closes, and value fields set `spellcheck="false"` and `autocomplete="off"`. A change broadcast
+  reloads a form with no edits and leaves one with edits.
 - Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
   cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and

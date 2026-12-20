@@ -53,8 +53,8 @@ describe('ShowPreviewUseCase', () => {
     await expect(first).resolves.toEqual({ ok: true, targetLabel: 'shop', project: 'shop', service: 'store' });
 
     kit.fingerprints.defaultFingerprint = 'fp-changed';
-    const second = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
-    await rs.advanceTimersByTimeAsync(1_000);
+    const second = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.advanceTimersByTimeAsync(SHOW_PREVIEW_TIMEOUT_MS);
 
     await expect(second).resolves.toMatchObject({ ok: true, starting: { progress: 'setup step "install" is running' } });
   });
@@ -66,6 +66,45 @@ describe('ShowPreviewUseCase', () => {
 
     expect(outcome).toEqual({ ok: true, targetLabel: 'shop (T-1)', project: 'shop', task: TASK, service: 'admin' });
     expect(kit.focusNotifier.events).toEqual([{ conversationId: PREVIEW_CONVERSATION, project: 'shop', task: TASK, service: 'admin' }]);
+  });
+
+  it('should show the preview the conversation chose when none is named, for a project and for a task folder alike', async () => {
+    [5200, 5201, 5202, 5203, 5204, 5205].forEach(port => kit.network.listening.add(port));
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'admin');
+
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' })).resolves.toMatchObject({ ok: true, service: 'admin' });
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, taskId: 'T-1' })).resolves.toMatchObject({ ok: true, service: 'admin', task: TASK });
+
+    expect(kit.focusNotifier.events.map(event => event.service)).toEqual(['admin', 'admin']);
+    await expect(kit.choices.all(PREVIEW_CONVERSATION)).resolves.toEqual({ shop: 'admin' });
+  });
+
+  it('should make the named preview the choice of the conversation, and leave the other conversations alone', async () => {
+    listen();
+    await kit.choices.save('web-2', 'shop', 'store');
+
+    await kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'admin' });
+
+    await expect(kit.choices.all(PREVIEW_CONVERSATION)).resolves.toEqual({ shop: 'admin' });
+    await expect(kit.choices.all('web-2')).resolves.toEqual({ shop: 'store' });
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' })).resolves.toMatchObject({ service: 'admin' });
+  });
+
+  it('should show the first preview while the chosen one is not offered, and keep that choice', async () => {
+    listen();
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'retired');
+
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' })).resolves.toMatchObject({ ok: true, service: 'store' });
+
+    await expect(kit.choices.get(PREVIEW_CONVERSATION, 'shop')).resolves.toBe('retired');
+  });
+
+  it('should keep the choice when the named preview does not exist', async () => {
+    await kit.choices.save(PREVIEW_CONVERSATION, 'shop', 'store');
+
+    await expect(kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', service: 'nope' })).resolves.toMatchObject({ ok: false });
+
+    await expect(kit.choices.get(PREVIEW_CONVERSATION, 'shop')).resolves.toBe('store');
   });
 
   it('should answer with the failure of a service the preview needs, and its logs', async () => {
@@ -81,6 +120,33 @@ describe('ShowPreviewUseCase', () => {
       logs: ['Error: DATABASE_URL is not set'],
     });
     expect(kit.focusNotifier.events).toEqual([]);
+  });
+
+  it('should answer with the logs of a failing service without the values stored for the project', async () => {
+    await kit.variablesPort.update('shop', () => ({
+      change: { services: ['api'], rows: [{ service: 'api', key: 'DATABASE_URL', value: 's3cret-value' }] },
+      result: undefined,
+    }));
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+    await rs.waitFor(() => expect(kit.processes.started).toHaveLength(1));
+
+    kit.processes.started[0].print('connect failed: s3cret-value');
+    kit.processes.started[0].exit(1);
+
+    const outcome = await pending;
+    expect(outcome).toMatchObject({ ok: false, logs: ['connect failed: •••'] });
+    expect(JSON.stringify(outcome)).not.toContain('s3cret-value');
+  });
+
+  it('should answer with only the error code of a service whose process cannot start', async () => {
+    rs.spyOn(kit.processes, 'start').mockImplementation(() => {
+      throw Object.assign(new Error('spawn E2BIG with s3cret-value'), { code: 'E2BIG' });
+    });
+
+    const outcome = await kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
+
+    expect(outcome).toMatchObject({ ok: false, error: 'Service "api": The preview could not start: E2BIG' });
+    expect(JSON.stringify(outcome)).not.toContain('s3cret-value');
   });
 
   it('should answer with the failure of a setup step', async () => {
@@ -152,9 +218,9 @@ describe('ShowPreviewUseCase', () => {
 
   it('should name the first service it needs that does not run yet, the shown one last', async () => {
     kit.network.listening.add(5200);
-    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop', timeoutMs: 1_000 });
+    const pending = kit.show.execute({ conversationId: PREVIEW_CONVERSATION, project: 'shop' });
     await rs.waitFor(() => expect(kit.processes.started).toHaveLength(2));
-    await rs.advanceTimersByTimeAsync(1_000);
+    await rs.advanceTimersByTimeAsync(SHOW_PREVIEW_TIMEOUT_MS);
 
     await expect(pending).resolves.toMatchObject({ starting: { progress: 'service "store" is in its start phase' } });
   });

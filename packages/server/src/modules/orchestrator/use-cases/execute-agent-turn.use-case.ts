@@ -15,7 +15,6 @@ import type { AgentReceipt } from '../models/agent-receipt.model.js';
 import type { AgentRequester } from '../models/agent-request.model.js';
 import { type ConversationTurn, type JoinOutcome, PendingMessage } from '../models/conversation-turn.model.js';
 import type { OpenWork } from '../models/open-work.model.js';
-import { PendingRequestResults } from '../models/pending-request-results.model.js';
 import { RetryBudget } from '../models/retry-budget.model.js';
 import { RunningDelegations } from '../models/running-delegations.model.js';
 import type { SessionContext } from '../models/session-context.model.js';
@@ -39,7 +38,6 @@ import { AgentProtocolService } from '../services/agent-protocol.service.js';
 import { AgentRoundService } from '../services/agent-round.service.js';
 import { CeoBoardService } from '../services/ceo-board.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
-import { DelegationDetectorService } from '../services/delegation-detector.service.js';
 import { DelegationValidatorService } from '../services/delegation-validator.service.js';
 import { OpenWorkService } from '../services/open-work.service.js';
 import { TeamProfilesService } from '../services/team-profiles.service.js';
@@ -49,7 +47,6 @@ import { extractUserLanguage } from '../utils/user-language.util.js';
 
 import { AnswerAgentQuestionsUseCase } from './answer-agent-questions.use-case.js';
 import { type PrepareRetryMessage, RetryCeoRoundUseCase } from './retry-ceo-round.use-case.js';
-import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
 import { RunDelegationUseCase } from './run-delegation.use-case.js';
 import { TranscribeAudioAttachmentsUseCase } from './transcribe-audio-attachments.use-case.js';
 
@@ -81,7 +78,6 @@ export class ExecuteAgentTurnUseCase {
     @Inject(IAgentRegistryPort) private readonly agentRegistry: IAgentRegistryPort,
     @Inject(IPreferencesStorePort) private readonly preferencesStore: IPreferencesStorePort,
     @Inject(IFileSystemPort) private readonly fileSystem: IFileSystemPort,
-    private readonly delegationDetector: DelegationDetectorService,
     private readonly delegationValidator: DelegationValidatorService,
     private readonly conversationRuntime: ConversationRuntimeService,
     private readonly agentProtocol: AgentProtocolService,
@@ -92,7 +88,6 @@ export class ExecuteAgentTurnUseCase {
     private readonly logContext: ConversationLogContextService,
     private readonly audioTranscription: TranscribeAudioAttachmentsUseCase,
     private readonly agentQuestions: AnswerAgentQuestionsUseCase,
-    private readonly runAgentRequests: RunAgentRequestsUseCase,
     private readonly runDelegation: RunDelegationUseCase,
     private readonly retryCeoRound: RetryCeoRoundUseCase,
   ) {}
@@ -379,7 +374,7 @@ export class ExecuteAgentTurnUseCase {
       }
       for (let round = 1; ; round++) {
         let deliveredNotices = 0;
-        const { response, decision, requestResults } = await this.conversationRuntime.runOnCeo(
+        const { response, decision } = await this.conversationRuntime.runOnCeo(
           conversationKey,
           turn,
           agentId,
@@ -429,8 +424,7 @@ export class ExecuteAgentTurnUseCase {
           boardChecked = true;
           this.logger.log(`[Board Check] Conversation=${request.conversationId}, Tasks=${stranded.map(task => task.id).join(',')}`);
           request.onDraft?.('');
-          const check = buildBoardCheckPrompt(stranded);
-          prompt = requestResults ? `${requestResults}\n\n${check}` : check;
+          prompt = buildBoardCheckPrompt(stranded);
           continue;
         }
 
@@ -447,8 +441,7 @@ export class ExecuteAgentTurnUseCase {
         if (decision.message) {
           request.onInterimMessage?.(decision.message);
         }
-        const results = await this.awaitResults(running, turn);
-        prompt = [requestResults, results].filter(Boolean).join('\n\n');
+        prompt = await this.awaitResults(running, turn);
       }
     } finally {
       await this.runDelegation.stopRunning(running);
@@ -539,7 +532,7 @@ export class ExecuteAgentTurnUseCase {
     isUserMessage: boolean,
     workId: string | undefined,
     answerDelivery: AnswerDelivery | undefined,
-  ): Promise<{ response: string; decision: CeoRoundDecision; requestResults?: string }> {
+  ): Promise<{ response: string; decision: CeoRoundDecision }> {
     const prepareRetryMessage: PrepareRetryMessage = message => this.prepareRetryMessage(request, message);
     const requester: AgentRequester = {
       role: request.agentRole,
@@ -592,17 +585,6 @@ export class ExecuteAgentTurnUseCase {
         prepareRetryMessage,
       );
     };
-    const pending = new PendingRequestResults();
-    const runCeo = async (text: string, isUserText = false, delivery?: AnswerDelivery) => pending.keep(await this.runAgentRequests.resolve(
-      await runRound(pending.before(text), isUserText, delivery),
-      (results) => {
-        request.onDraft?.('');
-        return runRound(results);
-      },
-      { ...requester, agentInterface: this.agentRound.interfaceOf(ceoPort) },
-      rest => this.delegationDetector.detect(rest).kind !== 'reply',
-      activity => request.onActivity?.(activity, requester.role),
-    ));
 
     const repairPauses = new RetryBudget();
 
@@ -626,22 +608,21 @@ export class ExecuteAgentTurnUseCase {
         `[Delegation Repair] Conversation=${session.conversationId}, Attempt=${attempt}: ${decision.reason}`,
       );
       request.onDraft?.('');
-      return decide(await runCeo(repair), nextAttempt);
+      return decide(await runRound(repair), nextAttempt);
     };
 
-    const settle = async (response: string): Promise<{ response: string; decision: CeoRoundDecision; requestResults?: string }> => {
+    const settle = async (response: string): Promise<{ response: string; decision: CeoRoundDecision }> => {
       const settled = await decide(response);
       if (settled.decision.kind !== 'ask') {
-        const requestResults = pending.take();
-        return { response: settled.response, decision: settled.decision, ...(requestResults ? { requestResults } : {}) };
+        return { response: settled.response, decision: settled.decision };
       }
 
       const answers = await this.agentQuestions.ask(request, this.agentQuestions.askerFor(request.agentRole, undefined), settled.decision.questions, { workId, message: settled.decision.message });
       userInitiated = true;
-      return settle(await runCeo(buildUserAnswersPrompt(answers), true));
+      return settle(await runRound(buildUserAnswersPrompt(answers), true));
     };
 
-    return settle(await runCeo(prompt, isUserMessage, answerDelivery));
+    return settle(await runRound(prompt, isUserMessage, answerDelivery));
   }
 
   private withUserMessages(prompt: string, messages: readonly string[]): string {

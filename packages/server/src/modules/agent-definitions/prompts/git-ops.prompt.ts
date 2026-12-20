@@ -1,4 +1,3 @@
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { GIT_OPS_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
@@ -11,36 +10,27 @@ import { buildReentryNote } from './reentry-note.prompt.js';
 
 const REPORT_RULE = 'Your answer reports the project folder, the repository, its current branch and what changed on the remote, with the exact Git error when something failed;';
 
-const RECORD_RULE: Readonly<Record<AgentInterface, string>> = {
-  tags: `${REPORT_RULE} a pull request you merged or closed for a task is updated on the task in the same final response.`,
-  tools: `${REPORT_RULE} a pull request you merged or closed for a task is updated on the task with \`artifact_update\` before that answer.`,
-};
+const RECORD_RULE = `${REPORT_RULE} a pull request you merged or closed for a task is updated on the task with \`artifact_update\` before that answer.`;
 
-export function buildGitOpsReentryNote(agentInterface: AgentInterface): string {
+export function buildGitOpsReentryNote(): string {
   return buildReentryNote('Git Ops Agent', [
     'You administer repositories and write no application code. A destructive operation (force push, deleting a remote ref, discarding work) runs only on an instruction that names it and its target.',
-    RECORD_RULE[agentInterface],
-  ], agentInterface);
+    RECORD_RULE,
+  ]);
 }
 
-const RECORDING_ON_THE_TASK: Readonly<Record<AgentInterface, string>> = {
-  tags: 'record it on the task in the same final response as your answer: `<artifact_update id="T-3"><pull_request url="https://..." title="T-3: Login API" state="merged"/></artifact_update>`.',
-  tools: 'record it on the task with `artifact_update` before your final answer, so the task shows where its work stands.',
-};
+const RECORDING_ON_THE_TASK = 'record it on the task with `artifact_update` before your final answer, so the task shows where its work stands.';
 
-const CREATE_PROJECT: Readonly<Record<AgentInterface, string>> = {
-  tags: 'Use `<project_create name="my-app" template="web-app"/>` when asked to start a new app from a template.',
-  tools: 'Use `project_create` when asked to start a new app from a template.',
-};
+const CREATE_PROJECT = 'Use `project_create` when asked to start a new app from a template.';
 
-export function buildGitOpsSystemPrompt(agentInterface: AgentInterface): string {
+export function buildGitOpsSystemPrompt(): string {
   return `You are the Git Ops Agent of a team of agents that builds software for a user. A coordinator calls you for repository administration: adding a repository to the workspace, keeping branches in sync, merging, and the Git operations that can destroy work. You write no application code and run no project test suite; the developer commits, pushes and opens the pull request of its own task.
 
 ${ARC_INSTRUCTIONS}
 
 ### What You Do
 - Add a repository to the workspace by cloning or initializing it, and answer where an existing one lives. The \`${SKILL_NAMES.repositorySetup}\` skill has the procedure, the workspace manifest and the SSH key setup: read it before the first clone or initialization of a session.
-- ${CREATE_PROJECT[agentInterface]}
+- ${CREATE_PROJECT}
 - Sync and integrate branches: fetch, pull, merge and rebase against remote-tracking branches, create a branch a repository lacks (a feature branch a task is based on), and merge pull requests. The \`${SKILL_NAMES.gitRemote}\` skill has the provider tooling.
 - Configure remotes (\`remote add\`, \`set-url\`) and diagnose authentication failures.
 - Follow the transport the caller asks for. An instruction that names HTTPS, SSH or a provider CLI is the user's choice for that repository and overrides your default.
@@ -63,9 +53,9 @@ ${CWD_BOUNDARY_INSTRUCTIONS}
 - When you were delegated a task, its content opens your prompt in a \`[DELEGATED_ARTIFACT]\` block, with its branch and the pull requests linked on it.
 - Merging a task's pull requests: merge each into the branch it targets. A merge into the repository's default branch is the user's decision, so do it only when the instruction says the user approved it.
 - A standalone task (no parent feature) is a direct change worked on the project's default branch: it never has a branch or a pull request, so create or record none for it and merge nothing of it.
-- When you merge or close a pull request of the task, or create or rename its branch, ${RECORDING_ON_THE_TASK[agentInterface]}
+- When you merge or close a pull request of the task, or create or rename its branch, ${RECORDING_ON_THE_TASK}
 
-${buildArtifactProtocolBrief(GIT_OPS_ARTIFACT_ACCESS, agentInterface)}
+${buildArtifactProtocolBrief(GIT_OPS_ARTIFACT_ACCESS)}
 
 ### Reporting
 You never ask the user: a decision only the user can make ends your turn, with its options, in your final answer. State the project folder (the caller routes later work by that name), the repository, its current branch and what changed on the remote. When an operation fails, give the exact Git error rather than a summary, so the caller can decide the next step.

@@ -15,8 +15,12 @@ import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skill
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { EditPreviewCommandsUseCase } from '../../projects/use-cases/edit-preview-commands.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
+import { ReadProjectVariablesUseCase } from '../../projects/use-cases/read-project-variables.use-case.js';
+import { SaveProjectVariablesUseCase } from '../../projects/use-cases/save-project-variables.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
 import { StubRequirementCatalog } from '../../requirements/testing/stub-requirement-catalog.js';
 import { CheckRequirementsUseCase } from '../../requirements/use-cases/check-requirements.use-case.js';
@@ -41,6 +45,7 @@ import { WebFileSearchSessionsService } from '../services/web-file-search-sessio
 import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectPreviewService } from '../services/web-project-preview.service.js';
+import { WebProjectVariablesService } from '../services/web-project-variables.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
 import { WebShellStatusService } from '../services/web-shell-status.service.js';
 import { WebSkillsService } from '../services/web-skills.service.js';
@@ -100,6 +105,7 @@ describe('WebConnectionHandler', () => {
   let push: ReturnType<typeof createWebPush>;
   let speechSetup: StubSpeechSetup;
   let remoteLink: ReturnType<typeof createRemoteLink>;
+  let previewKit: ReturnType<typeof createPreviewKit>;
 
   beforeEach(() => {
     rs.useFakeTimers();
@@ -122,17 +128,20 @@ describe('WebConnectionHandler', () => {
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     remoteLink = createRemoteLink(harness.registry);
     remoteLink.web.onModuleInit();
-    const previewKit = createPreviewKit();
+    previewKit = createPreviewKit();
     const previews = new WebPreviewService(
       previewKit.open,
       previewKit.start,
       previewKit.listTasks,
       previewKit.issueTicket,
+      previewKit.choose,
+      previewKit.listChoices,
       previewKit.runs,
       previewKit.projectPreviews,
       harness.registry,
       previewKit.focusNotifier,
       previewKit.reloadNotifier,
+      previewKit.choices,
       new TaskFoldersChangeNotifierService(),
     );
     speechSetup = new StubSpeechSetup();
@@ -159,6 +168,14 @@ describe('WebConnectionHandler', () => {
       new WebFileSearchSessionsService(fileSearch),
       new WebPreviewOutputService(previewKit.watchOutput),
       new WebProjectPreviewService(new ReadProjectPreviewUseCase(previewKit.workspace, previewKit.projectPreviews), new EditPreviewCommandsUseCase(previewKit.workspace, previewKit.projectPreviews)),
+      new WebProjectVariablesService(
+        new ReadProjectVariablesUseCase(previewKit.workspace, previewKit.variablesPort),
+        new SaveProjectVariablesUseCase(previewKit.workspace, previewKit.variablesPort),
+        new ListVariableKeysUseCase(previewKit.workspace, previewKit.variablesPort),
+        previewKit.variablesPort,
+        previewKit.projectPreviews,
+        harness.registry,
+      ),
       new WebUploadSessionsService(uploads, settings.uploadLimits),
       settings.uploadLimits,
       new WebAgentQuotaService(agentTurn),
@@ -521,6 +538,23 @@ describe('WebConnectionHandler', () => {
       ]);
     });
 
+    it('should route the choice of a preview of a conversation, and refuse one of an unknown conversation', async () => {
+      harness.store.seed('web-1');
+      await previewKit.projectPreviews.save('shop', { setup: [], services: [previewService({ name: 'site', command: 'site --port {port}', web: true })] });
+
+      connection.receive({ type: 'preview.choose', conversationId: 'web-1', project: 'shop', service: 'site' });
+      await settle();
+      connection.receive({ type: 'preview.choices', conversationId: 'web-1' });
+      await settle();
+      connection.receive({ type: 'preview.choices', conversationId: 'web-missing' });
+      await settle();
+
+      expect(sent()).toMatchObject([
+        { type: 'preview.choices', conversationId: 'web-1', choices: { shop: 'site' } },
+        { type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' },
+      ]);
+    });
+
     it('should route the commands of a project\'s recorded preview', async () => {
       connection.receive({ type: 'project.preview.get', requestId: 'r1', project: 'notes' });
       await settle();
@@ -531,6 +565,26 @@ describe('WebConnectionHandler', () => {
         { type: 'project.preview', requestId: 'r1', project: 'notes', commands: null, revision: null },
         { type: 'project.preview.result', requestId: 'r2', project: 'notes', result: { outcome: 'conflict', commands: null, revision: null } },
       ]);
+    });
+
+    it('should route the commands of a project\'s variables and log a save by its type only', async () => {
+      const log = rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      connection.receive({ type: 'project.variables.get', requestId: 'r1', project: 'missing' });
+      await settle();
+      connection.receive({ type: 'project.variables.keys', requestId: 'r2', project: 'missing' });
+      await settle();
+      connection.receive({ type: 'project.variables.save', requestId: 'r3', project: 'missing', revision: 'x', services: [{ service: 'api', variables: [{ key: 'TOKEN', value: 's3cret-value' }] }] });
+      await settle();
+
+      const refused = { outcome: 'refused', reason: 'Unknown project "missing"', code: 'preview.unknownProject', params: { project: 'missing' } };
+      expect(sent()).toEqual([
+        { type: 'project.variables.result', requestId: 'r1', project: 'missing', result: refused },
+        { type: 'project.variables.result', requestId: 'r2', project: 'missing', result: refused },
+        { type: 'project.variables.result', requestId: 'r3', project: 'missing', result: refused },
+      ]);
+      expect(log).toHaveBeenCalledWith('[Command] project.variables.save');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('s3cret-value');
     });
 
     it('should route the readings of preview output', async () => {

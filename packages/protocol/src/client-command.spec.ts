@@ -35,11 +35,16 @@ describe('parseClientCommand', () => {
     { type: 'preview.open', project: 'shop', service: 'admin' },
     { type: 'preview.rebuild', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, service: 'store' },
     { type: 'preview.targets', conversationId: 'web-1' },
+    { type: 'preview.choose', conversationId: 'web-1', project: 'shop', service: 'admin' },
+    { type: 'preview.choices', conversationId: 'web-1' },
     { type: 'preview.output.watch', watchId: 'w1', project: 'shop', mode: 'dev', source: { kind: 'setup', step: 'install' } },
     { type: 'preview.output.watch', watchId: 'w2', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, mode: 'bundled', source: { kind: 'service', service: 'store', phase: 'build' } },
     { type: 'preview.output.unwatch', watchId: 'w1' },
     { type: 'preview.ticket', requestId: 'r', project: 'shop', service: 'store', host: '192.168.0.10' },
     { type: 'preview.ticket', requestId: 'r', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, service: 'store', host: '[::1]' },
+    { type: 'project.variables.get', requestId: 'r', project: 'shop' },
+    { type: 'project.variables.keys', requestId: 'r', project: 'shop' },
+    { type: 'project.variables.save', requestId: 'r', project: 'shop', revision: '3', services: [{ service: 'api', variables: [{ key: 'API_KEY', value: 's3cret' }, { key: 'EMPTY', value: '' }] }] },
     { type: 'skills.list' },
     { type: 'skill.get', name: 'api-testing' },
     { type: 'settings.get' },
@@ -97,6 +102,18 @@ describe('parseClientCommand', () => {
     { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'option', optionIndex: 2 } },
     { type: 'question.answer', conversationId: 'c', questionId: 'q1', answer: { kind: 'text', text: 'my answer' } },
   ])('should accept $type', (command) => {
+    expect(parseClientCommand(command)).toEqual({ ok: true, value: command });
+  });
+
+  it('should accept a variables save that breaks the key and value rules, so the server answers with the issues', () => {
+    const command = {
+      type: 'project.variables.save',
+      requestId: 'r',
+      project: 'shop',
+      revision: '1',
+      services: [{ service: 'api', variables: Array.from({ length: 65 }, (_unused, index) => ({ key: `bad key ${index}`, value: 'x'.repeat(20_000) })) }],
+    };
+
     expect(parseClientCommand(command)).toEqual({ ok: true, value: command });
   });
 
@@ -168,6 +185,16 @@ describe('parseClientCommand', () => {
     ['a preview with a name too long', { type: 'preview.open', project: 'shop', service: 'x'.repeat(33) }],
     ['preview.ticket without a request id', { type: 'preview.ticket', project: 'shop', service: 'store', host: 'arc.local' }],
     ['preview.ticket with a host that carries a port', { type: 'preview.ticket', requestId: 'r', project: 'shop', service: 'store', host: 'arc.local:5173' }],
+    ['preview.choose without a project', { type: 'preview.choose', conversationId: 'web-1', service: 'admin' }],
+    ['preview.choose with a service name too long', { type: 'preview.choose', conversationId: 'web-1', project: 'shop', service: 'x'.repeat(33) }],
+    ['preview.choices without a conversation', { type: 'preview.choices' }],
+    ['project.variables.get without a request id', { type: 'project.variables.get', project: 'shop' }],
+    ['project.variables.keys without a request id', { type: 'project.variables.keys', project: 'shop' }],
+    ['project.variables.save without a request id', { type: 'project.variables.save', project: 'shop', revision: '1', services: [] }],
+    ['project.variables.save without a revision', { type: 'project.variables.save', requestId: 'r', project: 'shop', services: [] }],
+    ['project.variables.save with a service name that is not a preview name', { type: 'project.variables.save', requestId: 'r', project: 'shop', revision: '1', services: [{ service: 'x'.repeat(33), variables: [] }] }],
+    ['project.variables.save with an empty service name', { type: 'project.variables.save', requestId: 'r', project: 'shop', revision: '1', services: [{ service: '', variables: [] }] }],
+    ['project.variables.save with more than 16 services', { type: 'project.variables.save', requestId: 'r', project: 'shop', revision: '1', services: Array.from({ length: 17 }, (_unused, index) => ({ service: `s${index}`, variables: [] })) }],
     ['null', null],
     ['string', 'auth'],
   ])('should reject %s', (_label, data) => {

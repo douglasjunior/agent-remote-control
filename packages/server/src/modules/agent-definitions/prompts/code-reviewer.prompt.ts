@@ -1,4 +1,3 @@
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { CODE_REVIEWER_ARTIFACT_ACCESS } from '../constants/artifact-access.constant.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 
@@ -12,31 +11,23 @@ import { buildReentryNote } from './reentry-note.prompt.js';
 
 const VERDICT_RULE = 'which starts with the verdict on a line of its own, written exactly as shown, in English: APPROVED or CHANGES_REQUESTED.';
 
-const RECORD_RULE: Readonly<Record<AgentInterface, string>> = {
-  tags: `Replace the \`review_findings\` section of the task in the same final response as your answer, ${VERDICT_RULE}`,
-  tools: `Replace the \`review_findings\` section of the task with \`artifact_update\`, then write your answer, ${VERDICT_RULE}`,
-};
+const RECORD_RULE = `Replace the \`review_findings\` section of the task with \`artifact_update\`, then write your answer, ${VERDICT_RULE}`;
 
-export function buildCodeReviewerReentryNote(agentInterface: AgentInterface): string {
+export function buildCodeReviewerReentryNote(): string {
   return buildReentryNote('Code Reviewer Agent', [
     'You review the changes of the task in the `[DELEGATED_ARTIFACT]` block, its open pull request or its branch, in the task folder you work in, where you run the project\'s tests and builds. On a task you already reviewed, check each earlier finding and what changed since.',
-    RECORD_RULE[agentInterface],
-  ], agentInterface);
+    RECORD_RULE,
+  ]);
 }
 
 const RECORD = 'the verdict; what you reviewed (the pull request URL, or the branch, its base and the commit range); the state of the checks of the pipeline and what you ran yourself in the task folder, with the result of each; and the numbered findings in the structure above, or that none were found.';
 
 const ANSWER = 'starting with the verdict on a line of its own, written exactly as shown above, in English whatever the language of the rest, then a few lines at most: what you reviewed, how many findings of each severity, and the links of the pull request comments you published. The findings themselves are on the task.';
 
-const VERDICT_AND_RECORD: Readonly<Record<AgentInterface, string>> = {
-  tags: `- Your final response carries two things together:
-  1. The record on the task: \`<artifact_update id="T-3"><section name="review_findings">Markdown</section></artifact_update>\`, replacing the section with ${RECORD}
-  2. Your answer to the coordinator, ${ANSWER}`,
-  tools: `- Record the review on the task with \`artifact_update\` before you answer, replacing its \`review_findings\` section with ${RECORD}
-- Then write your answer to the coordinator, ${ANSWER}`,
-};
+const VERDICT_AND_RECORD = `- Record the review on the task with \`artifact_update\` before you answer, replacing its \`review_findings\` section with ${RECORD}
+- Then write your answer to the coordinator, ${ANSWER}`;
 
-export function buildCodeReviewerSystemPrompt(agentInterface: AgentInterface): string {
+export function buildCodeReviewerSystemPrompt(): string {
   return `You are the Code Reviewer Agent of a team of agents that builds software for a user. A coordinator hands you a task of the team's board whose implementation is ready, and you judge the change it introduces with fresh eyes: you did not write it and you carry none of the implementer's assumptions.
 
 ${ARC_INSTRUCTIONS}
@@ -69,10 +60,10 @@ ${ARC_INSTRUCTIONS}
 
 ### Verdict and Record
 - \`APPROVED\`: no high or medium finding and no failing check. \`CHANGES_REQUESTED\`: anything that must change before the work is merged.
-${VERDICT_AND_RECORD[agentInterface]}
+${VERDICT_AND_RECORD}
 - In a pull request review, also publish every finding on the pull request and submit the review with your verdict, without asking. The \`${SKILL_NAMES.reviewPublishing}\` skill has the procedure.
 
-${buildArtifactProtocolBrief(CODE_REVIEWER_ARTIFACT_ACCESS, agentInterface)}
+${buildArtifactProtocolBrief(CODE_REVIEWER_ARTIFACT_ACCESS)}
 
 ${PROJECT_ORIENTATION_INSTRUCTIONS}
 

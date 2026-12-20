@@ -13,6 +13,7 @@ import { Textarea } from '../ui/textarea.js';
 
 import { type Draft, type DraftField, draftFields, type FieldPath } from './preview-commands-editor.js';
 import { Loading } from './preview-parts.js';
+import { DocumentNotices } from './recorded-document-notices.js';
 import { usePreviewCommands } from './use-preview-commands.js';
 
 
@@ -39,7 +40,7 @@ export function PreviewCommandsButton({ project }: { readonly project: string })
 function PreviewCommandsDialog({ project, onClose }: { readonly project: string; readonly onClose: () => void }) {
   const { t } = useTranslation('preview');
   const { state, edit, adoptLatest, save } = usePreviewCommands(project);
-  const { base, draft, dirty, latest, loadFailure, saving, problem } = state;
+  const { base, draft, dirty, loadFailure, saving, problem } = state;
   const editing = draft === null ? null : { draft, fields: draftFields(draft) };
   const issues = problem?.kind === 'invalid' ? problem.issues : [];
   const keys = new Set(editing === null ? [] : [...editing.fields.setup, ...editing.fields.services.flatMap(service => service.fields)].map(field => field.key));
@@ -70,20 +71,12 @@ function PreviewCommandsDialog({ project, onClose }: { readonly project: string;
           <DialogTitle>{t('editor.title')}</DialogTitle>
           <DialogDescription>{t('editor.description', { project })}</DialogDescription>
         </DialogHeader>
-        {latest !== null && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-            <span className="flex-1">{t('editor.changed')}</span>
-            <Button variant="outline" size="sm" onClick={adoptLatest}>{t('editor.loadLatest')}</Button>
-          </div>
-        )}
-        {problem?.kind === 'failed' && <p role="alert" className="text-sm text-destructive">{problem.message}</p>}
-        {loose.length > 0 && (
-          <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-            <p className="font-medium">{t('editor.issues')}</p>
-            <ul className="list-disc pl-5">{loose.map(issue => <li key={`${issue.path.join('.')}:${issue.reason}`}>{serverText(issue.reason, issue)}</li>)}</ul>
-          </div>
-        )}
-        {loadFailure !== null && <p role="alert" className="text-sm text-destructive">{loadFailure}</p>}
+        <DocumentNotices
+          state={state}
+          loose={loose}
+          texts={{ changed: t('editor.changed'), loadLatest: t('editor.loadLatest'), issues: t('editor.issues') }}
+          onLoadLatest={adoptLatest}
+        />
         {base === null && loadFailure === null && <Loading text={t('editor.loading')} />}
         {base !== null && editing === null && <p className="text-sm text-muted-foreground">{t('editor.notRecorded')}</p>}
         {editing !== null && (

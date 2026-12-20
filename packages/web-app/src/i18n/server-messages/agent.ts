@@ -8,6 +8,7 @@ import { i18n } from '../i18n.js';
 export const AGENT_TEXTS: Readonly<Record<keyof typeof AGENT_MESSAGES, (params: MessageParams) => string>> = {
   'agent.cliMissing': params => i18n.t('agent.cliMissing', { ...params, ns: 'messages' }),
   'agent.authRequired': params => i18n.t('agent.authRequired', { ...params, ns: 'messages' }),
+  'agent.httpMcpUnsupported': params => i18n.t('agent.httpMcpUnsupported', { ...params, ns: 'messages' }),
   'agent.binaryNotFound': params => i18n.t('agent.binaryNotFound', { ...params, ns: 'messages' }),
   'agent.noInterruptedWork': params => i18n.t('agent.noInterruptedWork', { ...params, ns: 'messages' }),
   'agentAuth.noLogin': params => i18n.t('agentAuth.noLogin', { ...params, ns: 'messages' }),

@@ -11,6 +11,7 @@ import { IconButton } from '../icon-button.js';
 
 import { PreviewCommandsButton } from './preview-commands-dialog.js';
 import { Loading, Notice, NoticePanel, PreviewBody, RefusalAlert, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
+import { PreviewVariablesButton } from './preview-variables-dialog.js';
 import { type PreviewTarget, serviceStateOf } from './preview-view.js';
 import { usePreviewTicket } from './use-preview-ticket.js';
 import { usePreview } from './use-preview.js';
@@ -77,6 +78,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
         <ServiceSelect previews={view?.previews ?? []} service={service} onChange={selectService} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {choice !== null && view?.configured === true && <PreviewCommandsButton project={choice.target.project} />}
+          {choice !== null && view?.configured === true && <PreviewVariablesButton project={choice.target.project} />}
           {choice !== null && service !== null && proxyPort !== undefined && (
             <>
               <IconButton variant="ghost" size="icon" label={t('proxy.reload')} onClick={() => setFrame(current => current + 1)}>

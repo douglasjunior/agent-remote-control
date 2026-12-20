@@ -159,6 +159,13 @@ ports published in host mode arrive. The log shows it as `Relay address to use`.
 public addresses only, and never to `TURN_EXTERNAL_IP`, so nobody reaches the network of its machine, nor the services
 its firewall hides, through it.
 
+**Known limitation:** a network that lets traffic out only on ports 80 and 443, as many office, hotel and café networks
+do, reaches the signaling server but neither the host directly nor the relay on 3478, so a browser on it never
+connects, and the web app keeps retrying with the host shown as connecting. Covering those networks takes the relay
+over TLS on 443 (`turns:<relay>:443?transport=tcp`). On a CapRover machine, 443 belongs to its nginx, whose HTTP proxy
+cannot carry TURN, so that relay needs an address or machine of its own, or nginx's `stream` module routing by SNI in
+CapRover's base configuration.
+
 ## Deploying with CapRover
 
 Each app points at its own definition in its **Deployment** tab (**Captain Definition Path**). Both definitions sit

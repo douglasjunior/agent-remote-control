@@ -25,6 +25,12 @@ versions left in `DATA_DIR`. Every module whose adapters read or write the datab
   `DATA_DIR/arc.sqlite` (from `DataDirectoryService`), `enableWAL: true`, `synchronize: false` and
   `migrationsRun: true`. TypeORM turns `foreign_keys` on. The module exports `TypeOrmModule`, so adapters inject
   `DataSource` by its class.
+- The factory of `DatabaseModule` makes the data private before TypeORM opens the database (so `migrate-legacy` is
+  covered too): through `IFileSystemPort.restrictToOwner` (the `storage` skill) it creates or tightens `DATA_DIR` to
+  `0700`, creates an empty `arc.sqlite` with `0600` or tightens the existing one, and tightens an existing
+  `arc.sqlite-wal` and `arc.sqlite-shm` to `0600`. SQLite's unix VFS gives the `-wal` and `-shm` files it creates later
+  the permissions of the database file. `EPERM` and `EROFS` log a warning and go on; on Windows no mode is changed.
+  Secret settings saved from the web (the Discord bot token) and the variables of the previews live in this file.
 - Migrations run when the `DataSource` initializes, before the legacy import reads any JSON file, so on the
   first boot after an upgrade a migration that rewrites data sees empty tables: the importer of that data applies the
   same rule to the rows it writes.
@@ -64,7 +70,7 @@ versions left in `DATA_DIR`. Every module whose adapters read or write the datab
 ## Entities
 
 - An entity lives in `entities/<name>.entity.ts` of the module that owns the data (`web/entities/`,
-  `settings/entities/`, `orchestrator/entities/`, `artifacts/entities/`, `push/entities/`), and only that module's adapters use it. Ports and use cases keep their domain types; the adapter maps rows to them.
+  `settings/entities/`, `orchestrator/entities/`, `artifacts/entities/`, `push/entities/`, `projects/entities/`), and only that module's adapters use it. Ports and use cases keep their domain types; the adapter maps rows to them.
 - The database module owns `LegacyImportEntity` (`legacy_import`) only, and `LegacyJsonFilesService`, which the importers read through.
 
 ## Store adapters
@@ -114,6 +120,8 @@ transaction on the connection TypeORM holds, commits and returns its result, or 
 | `SqlitePushSubscriptionStoreAdapter` (push) | `push_subscription` (one row per endpoint, with `failure_count` and `failing_since`); `save` upserts and clears the failures in one `SqliteTransactionService.run`, `recordFailure` counts in one |
 | `SqliteSessionStoreAdapter` (orchestrator) | `session` (one row per conversation, kept while it has no bindings), `agent_session` (one row per binding, by position; `unanswered` is `1` or `NULL`; `prompt_hash` is `NULL` while the system prompt the session received is unknown, as for imported legacy sessions; `cwd` is `NULL` except for the sessions of an agent that keeps the directory a session was created in); `updateSession(id, change)` reads, changes and replaces the conversation's rows in one `SqliteTransactionService.run` |
 | `SqliteProjectPreviewAdapter` (projects) | `project_preview` (one row per project folder with its preview as JSON, `ProjectPreview`) and `project_preview_port` (one row per project and service with the port it had last); `save` upserts the preview and deletes the ports of services it no longer has in one `SqliteTransactionService.run`; a stored preview that no longer reads is `null` and logged |
+| `SqlitePreviewChoiceAdapter` (preview) | `preview_choice` (one row per conversation and project with the service chosen, primary key `(conversation_id, project)`, no foreign key to `conversation`, and counted by the conversation store among the rows that keep a draft from being deleted); `save` upserts and tells its listeners only when the service changes |
+| `SqliteProjectVariablesAdapter` (projects) | `project_service_variable` (one row per project, service and key, the key `COLLATE NOCASE`, primary key `(project, service, key)`; no foreign key to `project_preview`, so recording a preview again leaves the rows); `update(project, decide)` reads `project_preview` and the project's rows, calls `decide` and replaces the rows of the services its `change` names in one `SqliteTransactionService.run`, then tells the `onChange` listeners the project (never a value) |
 | `SqliteOpenWorkStoreAdapter` (orchestrator) | `open_work` (one row per record, by position in its conversation; `questions` and `updates` as JSON, `updates` `NULL` while there are none, validated with `openWorkSchema` on read); `update(change)` reads every conversation, changes and rewrites only the conversations whose records changed in one `SqliteTransactionService.run` |
 
 ## Legacy JSON import

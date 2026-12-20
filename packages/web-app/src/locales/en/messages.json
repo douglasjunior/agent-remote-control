@@ -2,6 +2,7 @@
   "agent": {
     "cliMissing": "{{name}} is not installed on this computer. Install it, then press Check again in Settings › Agents.",
     "authRequired": "The {{agentId}} agent is not logged in. Authenticate it from the web interface or with /agent-auth in Discord.\n{{detail}}",
+    "httpMcpUnsupported": "{{name}} cannot work here: its CLI does not take MCP servers over HTTP, which agents need to reach the board, the skills and the previews. Update {{name}} or choose another agent.",
     "binaryNotFound": "The {{agentId}} agent CLI was not found in PATH ({{detail}}).",
     "noInterruptedWork": "No interrupted work: {{workId}}"
   },
@@ -272,5 +273,16 @@
     "unknownDependency": "Service \"{{service}}\" depends on \"{{dependency}}\", which is not a service",
     "badPortReference": "Service \"{{service}}\" names {port:{{reference}}}, which must be a dependency that listens on {port}",
     "cycle": "Service \"{{service}}\" depends on itself through its dependencies"
+  },
+  "projectVariables": {
+    "invalidKey": "The key \"{{key}}\" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most {{max}} characters",
+    "reservedKey": "The key \"{{key}}\" is reserved by ARC",
+    "duplicateKey": "The key \"{{key}}\" is already in this service, ignoring case",
+    "valueTooLong": "A value has at most {{max}} bytes",
+    "controlCharacter": "A value cannot hold control characters other than tab and line breaks",
+    "tooManyKeys": "A service has at most {{max}} keys",
+    "saveTooLarge": "The variables take more than {{max}} KiB, which is the most a save holds",
+    "unknownService": "Project \"{{project}}\" has no service named \"{{service}}\"",
+    "noRecordedPreview": "Project \"{{project}}\" has no recorded preview"
   }
 }

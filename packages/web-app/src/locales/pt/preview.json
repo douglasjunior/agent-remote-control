@@ -119,5 +119,23 @@
     "loadLatest": "Carregar os mais recentes",
     "saved": "Salvo. As prévias deste projeto reiniciam com estes comandos.",
     "connectionClosed": "A conexão caiu antes de o servidor responder. Tente de novo."
+  },
+  "variables": {
+    "open": "Variáveis",
+    "openMissing": "Variáveis (uma chave está sem valor)",
+    "title": "Variáveis",
+    "description": "As variáveis de ambiente com que os serviços de \"{{project}}\" iniciam, mostradas aqui em texto puro. Salvar reinicia apenas os serviços cujas variáveis mudaram, nas prévias em execução e nas pastas de tarefa; os demais continuam rodando, e uma chave sem valor não reinicia nada.",
+    "loading": "Carregando as variáveis…",
+    "noRows": "Nenhuma variável ainda.",
+    "key": "Chave",
+    "value": "Valor",
+    "empty": "Esta chave ainda não tem valor. Preencha-a ou exclua a linha.",
+    "addRow": "Adicionar variável",
+    "deleteRow": "Excluir variável",
+    "issues": "Corrija estes itens antes de salvar:",
+    "changed": "Estas variáveis mudaram desde que você as abriu.",
+    "loadLatest": "Carregar as mais recentes",
+    "saved": "Salvo. Apenas os serviços cujas variáveis mudaram reiniciam.",
+    "connectionClosed": "A conexão fechou antes de o servidor responder. Tente novamente."
   }
 }

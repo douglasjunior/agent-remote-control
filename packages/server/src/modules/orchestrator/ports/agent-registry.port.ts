@@ -1,5 +1,4 @@
 import type { ArtifactSection, ArtifactStatus, RefinementKind } from '../../artifacts/models/artifact.model.js';
-import type { AgentInterface } from '../models/agent-interface.model.js';
 
 
 /** How a delegation of a role moves the status of the task it works on. */
@@ -69,7 +68,7 @@ export interface ProjectAccess {
 }
 
 export interface IAgentRegistryPort {
-  getSystemPrompt(agentRole: string, agentInterface: AgentInterface): string;
+  getSystemPrompt(agentRole: string): string;
   getDefaultModel(agentRole: string): string | undefined;
   getDisplayName(agentRole: string): string;
   hasRole(agentRole: string): boolean;
@@ -81,7 +80,7 @@ export interface IAgentRegistryPort {
   getArtifactAccess(agentRole: string): ArtifactAccess;
   getProjectAccess(agentRole: string): ProjectAccess;
   /** What the agent reads first in a prompt to a session it resumes, whose instructions may have been compacted away; empty for none. */
-  getReentryNote(agentRole: string, agentInterface: AgentInterface): string;
+  getReentryNote(agentRole: string): string;
   isSystemPromptEveryTurn(agentRole: string): boolean;
 }
 

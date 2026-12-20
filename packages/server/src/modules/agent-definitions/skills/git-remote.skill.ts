@@ -1,18 +1,12 @@
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
 
-
-const RECORDING_THE_PULL_REQUEST: Readonly<Record<AgentInterface, string>> = {
-  tags: '`<pull_request url="https://..." title="T-3: Login API" state="open" repository="repositories/api"/>` inside the `<artifact_update>` of the task.',
-  tools: 'its URL, title, repository and state `open` in the `pull_requests` of an `artifact_update` of the task.',
-};
 
 export const GIT_REMOTE_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.gitRemote,
   description: 'Working with a Git hosting provider - choosing between the provider\'s MCP tools and its official CLI, pushing a branch, opening, updating and merging a pull request, and what to do when authentication fails. Read before the first push, pull request or merge of a session.',
   roles: ['DEVELOPER', 'GIT_OPS'],
-  buildContent: ({ agentInterface }) => `# Git Remote
+  buildContent: () => `# Git Remote
 
 ## Provider and Tooling
 - Find the provider with \`git remote -v\`: GitHub, GitLab, Azure DevOps or Bitbucket.
@@ -28,11 +22,11 @@ export const GIT_REMOTE_SKILL: AgentSkillDefinition = {
 - Target the branch the task or the team's workflow names; without one, the repository's default branch.
 - Title it with the task id and title (\`T-3: Login API\`), unless the project or the team's workflow sets another convention.
 - Describe it from the task: what it delivers (overview), how to verify it (acceptance criteria and your implementation notes), and anything the reviewer should look at first.
-- Record each on the task with its \`repository\`, the path of the repository inside your project folder (\`.\` for the folder itself): ${RECORDING_THE_PULL_REQUEST[agentInterface]}
+- Record each on the task with \`artifact_update\`, in state \`open\`, with the repository it belongs to.
 
 ## Merging a Pull Request
 - Merge only on an instruction to merge that pull request, into the branch it targets, with the merge method the project or the team's workflow sets (the provider's default without one).
 - Checks still running or failing, or a merge conflict, stop the merge: report the state from the provider's own output.
-- After a merge, record the new state on the task (\`state="merged"\`) and report the merge commit.
+- After a merge, record the new state on the task (\`merged\`) and report the merge commit.
 `,
 };

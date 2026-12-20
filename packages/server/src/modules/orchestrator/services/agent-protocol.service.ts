@@ -11,15 +11,6 @@ const PROTOCOL_TAGS = [
   'question',
   'attachment',
   'user_language',
-  'artifact_list',
-  'artifact_read',
-  'artifact_create',
-  'artifact_update',
-  'artifact_comment',
-  'skill_read',
-  'skill_list',
-  'skill_write',
-  'task_undo',
 ] as const;
 const OPENING_TAG = new RegExp(String.raw`<(${PROTOCOL_TAGS.join('|')})\b[^>]*>`, 'gi');
 
@@ -104,7 +95,7 @@ export class AgentProtocolService {
 
   /**
    * The text of a CEO response that the user reads, from a response that may still be streaming: the protocol
-   * tags (`<delegate>`, `<question>`, `<attachment>`, `<user_language>`, the artifact and skill requests) and their bodies are left out, and so is
+   * tags (`<delegate>`, `<question>`, `<attachment>`, `<user_language>`) and their bodies are left out, and so is
    * a tag still being typed, which stays out until it is complete. Tags inside Markdown code are quoted markup
    * and stay.
    */

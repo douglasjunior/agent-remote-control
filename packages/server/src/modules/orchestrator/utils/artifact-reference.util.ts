@@ -1,7 +1,7 @@
 const ARTIFACT_ID = /^[a-z]-\d+$/i;
 const NONE = 'none';
 
-/** Ids are written as `T-1`; any other value, such as the ref of an artifact created in the same response, keeps its spelling. */
+/** Ids are written as `T-1`; any other value keeps its spelling. */
 export function normalizeArtifactId(value: string): string {
   return ARTIFACT_ID.test(value) ? value.toUpperCase() : value;
 }

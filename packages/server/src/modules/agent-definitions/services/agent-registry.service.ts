@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
 import type {
   ArtifactAccess,
   DelegationContract,
@@ -24,12 +23,12 @@ export class AgentRegistryService implements IAgentRegistryPort {
     }
   }
 
-  getSystemPrompt(agentRole: string, agentInterface: AgentInterface): string {
+  getSystemPrompt(agentRole: string): string {
     const definition = this.getDefinition(agentRole);
     if (!definition) {
       return `You are an AI assistant acting in the role of ${agentRole}.`;
     }
-    return definition.buildSystemPrompt(this.getTeam(agentRole), agentInterface);
+    return definition.buildSystemPrompt(this.getTeam(agentRole));
   }
 
   getDefaultModel(agentRole: string): string | undefined {
@@ -64,12 +63,12 @@ export class AgentRegistryService implements IAgentRegistryPort {
     return this.getDefinition(agentRole)?.projects ?? {};
   }
 
-  getReentryNote(agentRole: string, agentInterface: AgentInterface): string {
+  getReentryNote(agentRole: string): string {
     const definition = this.getDefinition(agentRole);
     if (!definition) {
       return `You are an AI assistant acting in the role of ${agentRole}. Always provide your final response inside the <final_response> block.`;
     }
-    return definition.buildReentryNote?.(agentInterface) ?? '';
+    return definition.buildReentryNote?.() ?? '';
   }
 
   isSystemPromptEveryTurn(agentRole: string): boolean {

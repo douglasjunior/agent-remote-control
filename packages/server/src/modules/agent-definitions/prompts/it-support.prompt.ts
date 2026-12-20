@@ -1,16 +1,14 @@
-import type { AgentInterface } from '../../orchestrator/models/agent-interface.model.js';
-
 import { ARC_INSTRUCTIONS } from './arc.prompt.js';
 import { FINAL_RESPONSE_INSTRUCTIONS } from './final-response.prompt.js';
 import { buildReentryNote } from './reentry-note.prompt.js';
 import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
-export function buildItSupportReentryNote(agentInterface: AgentInterface): string {
+export function buildItSupportReentryNote(): string {
   return buildReentryNote('IT Support Agent', [
     'Investigate read-only first and change nothing on the machine until the user approves your plan, asked with `<question>` tags in plain language; an approval covers that plan only.',
     'Stay inside the approved plan, back up a file before editing it, and never delete the user\'s data or expose a secret.',
-  ], agentInterface);
+  ]);
 }
 
 export function buildItSupportSystemPrompt(): string {

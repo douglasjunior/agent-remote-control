@@ -35,24 +35,14 @@ describe('git-remote skill', () => {
     expect(skill).toContain('pushing the branch updates it: do not open another');
   });
 
-  it('should record each pull request on the task with its repository', () => {
-    expect(skill).toContain('Record each on the task with its `repository`, the path of the repository inside your project folder (`.` for the folder itself)');
-    expect(skill).toContain('<pull_request url="https://..." title="T-3: Login API" state="open" repository="repositories/api"/>');
+  it('should record each pull request on the task with artifact_update, open, with its repository', () => {
+    expect(skill).toContain('- Record each on the task with `artifact_update`, in state `open`, with the repository it belongs to.');
+    expect(skill).not.toMatch(/<(pull_request|artifact_)/);
   });
 
   it('should merge only on an instruction, stopping on running or failing checks and conflicts, and record the merge', () => {
     expect(skill).toContain('Merge only on an instruction to merge that pull request');
     expect(skill).toContain('Checks still running or failing, or a merge conflict, stop the merge');
-    expect(skill).toContain('`state="merged"`');
-  });
-
-  describe('on the tools interface', () => {
-    it('should record the pull request in the pull_requests of artifact_update', () => {
-      const tools = GIT_REMOTE_SKILL.buildContent(skillContext({ agentInterface: 'tools' }));
-
-      expect(tools).toContain('- Record each on the task with its `repository`, the path of the repository inside your project folder (`.` for the folder itself): its URL, title, repository and state `open` in the `pull_requests` of an `artifact_update` of the task.');
-      expect(tools).not.toContain('<pull_request');
-      expect(tools).not.toContain('<artifact_');
-    });
+    expect(skill).toContain('record the new state on the task (`merged`)');
   });
 });

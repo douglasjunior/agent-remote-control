@@ -6,7 +6,7 @@ import { ProjectPreviewPortEntity } from '../entities/project-preview-port.entit
 import { ProjectPreviewEntity } from '../entities/project-preview.entity.js';
 import type { ProjectPreview } from '../models/project-preview.model.js';
 import type { IProjectPreviewPort, ProjectPreviewDecision } from '../ports/project-preview.port.js';
-import { projectPreviewSchema } from '../utils/project-preview.util.js';
+import { parseStoredPreview } from '../utils/stored-preview.util.js';
 
 
 const SELECT_PREVIEW = 'SELECT "preview" FROM "project_preview" WHERE "project" = ?';
@@ -77,20 +77,10 @@ export class SqliteProjectPreviewAdapter implements IProjectPreviewPort {
   }
 
   private parse(project: string, stored: string): ProjectPreview | null {
-    const parsed = projectPreviewSchema.safeParse(parseJson(stored));
-    if (!parsed.success) {
+    const preview = parseStoredPreview(stored);
+    if (preview === null) {
       this.logger.warn(`project_preview_unreadable: ${project}`);
-      return null;
     }
-    return parsed.data;
-  }
-}
-
-/** The value of `text`, or `undefined` when it is not JSON. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
+    return preview;
   }
 }

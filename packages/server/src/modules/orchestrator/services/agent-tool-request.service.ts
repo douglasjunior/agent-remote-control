@@ -28,8 +28,8 @@ type Args = Readonly<Record<string, unknown>>;
 class InvalidArgument extends Error {}
 
 /**
- * Turns the arguments of a tool call into the request its tag would make, so both run through the same code under the
- * same access. Arguments the tool does not take are ignored; a list is read from an array or a comma-separated string.
+ * Turns the arguments of a tool call into the request `RunAgentRequestUseCase` carries out under the agent's access.
+ * Arguments the tool does not take are ignored; a list is read from an array or a comma-separated string.
  */
 @Injectable()
 export class AgentToolRequestService {
@@ -37,7 +37,7 @@ export class AgentToolRequestService {
     try {
       return this.read(name, args);
     } catch (error) {
-      return { kind: 'invalid', tag: name, reason: (error as InvalidArgument).message };
+      return { kind: 'invalid', tool: name, reason: (error as Error).message };
     }
   }
 
@@ -63,6 +63,10 @@ export class AgentToolRequestService {
         return { kind: 'project_get_preview', project: this.required(args, 'project').trim() };
       case 'project_set_preview':
         return this.projectSetPreview(args);
+      case 'project_get_variables':
+        return { kind: 'project_get_variables', project: this.required(args, 'project').trim() };
+      case 'project_add_variables':
+        return this.projectAddVariables(args);
       case 'preview_show':
         return this.previewShow(args);
       case 'task_undo':
@@ -70,6 +74,14 @@ export class AgentToolRequestService {
       default:
         return this.skillWrite(args);
     }
+  }
+
+  private projectAddVariables(args: Args): AgentRequest {
+    const keys = this.strings(args, 'keys');
+    if (!keys?.length) {
+      throw new InvalidArgument('Name the keys to add in keys, as in ["STRIPE_KEY"].');
+    }
+    return { kind: 'project_add_variables', project: this.required(args, 'project').trim(), service: this.required(args, 'service').trim(), keys };
   }
 
   private list(args: Args): AgentRequest {
@@ -155,13 +167,7 @@ export class AgentToolRequestService {
 
   private projectSetPreview(args: Args): AgentRequest {
     const project = this.required(args, 'project').trim();
-    const preview = readProjectPreview(
-      this.entries(args, 'setup', PREVIEW_SETUP_KEYS).map(item => (key: string) => item[key]),
-      this.entries(args, 'services', PREVIEW_SERVICE_KEYS).map(item => (key: string) => item[key]),
-    );
-    if ('fail' in preview) {
-      throw new InvalidArgument(preview.fail);
-    }
+    const preview = readProjectPreview(this.entries(args, 'setup', PREVIEW_SETUP_KEYS), this.entries(args, 'services', PREVIEW_SERVICE_KEYS));
     const revision = this.optional(args, 'revision')?.trim() || null;
     return { kind: 'project_set_preview', project, revision: revision === null || isNoneValue(revision) ? null : revision, preview };
   }
@@ -281,7 +287,7 @@ export class AgentToolRequestService {
     return value as Args[];
   }
 
-  /** The objects of a list whose fields are all among `allowed`, as the tag of the same request requires of its attributes. */
+  /** The objects of a list whose fields are all among `allowed`. */
   private entries(args: Args, key: string, allowed: readonly string[]): Args[] {
     const items = this.objects(args, key);
     const unknown = items.flatMap(item => Object.keys(item)).find(field => !allowed.includes(field));

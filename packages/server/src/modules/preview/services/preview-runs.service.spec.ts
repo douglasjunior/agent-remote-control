@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import type { PreviewService, ProjectPreview } from '../../projects/models/project-preview.model.js';
+import { StubProjectPreviewPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
 import { StubFileFingerprintPort } from '../../workspace/testing/stub-file-fingerprint.port.js';
 import type { PreviewOutputChange } from '../models/preview-output.model.js';
@@ -10,6 +11,7 @@ import { StubPreviewProxyPort } from '../testing/stub-preview-proxy.js';
 
 import { PreviewOutputService } from './preview-output.service.js';
 import { type PreviewStartRequest, PreviewRunsService } from './preview-runs.service.js';
+import { PreviewVariablesService } from './preview-variables.service.js';
 
 
 const FOLDER = '/workspaces/shop';
@@ -42,6 +44,7 @@ describe('PreviewRunsService', () => {
   let bundles: StubPreviewBundlePort;
   let settings: StubRuntimeSettings;
   let fingerprints: StubFileFingerprintPort;
+  let variablesPort: StubProjectVariablesPort;
   let outputs: PreviewOutputService;
   let runs: PreviewRunsService;
   let changes: PreviewState[];
@@ -56,7 +59,8 @@ describe('PreviewRunsService', () => {
     settings = new StubRuntimeSettings({ PREVIEW_IDLE_TIMEOUT_MS: IDLE_MS });
     fingerprints = new StubFileFingerprintPort();
     outputs = new PreviewOutputService();
-    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, fingerprints, outputs);
+    variablesPort = new StubProjectVariablesPort(new StubProjectPreviewPort());
+    runs = new PreviewRunsService(processes, network, proxies, bundles, settings, fingerprints, outputs, new PreviewVariablesService(variablesPort));
     changes = [];
     runs.onChange(state => changes.push(state));
   });
@@ -76,6 +80,218 @@ describe('PreviewRunsService', () => {
     processes.started.filter(process => process.options.command === 'pnpm install').at(-1)?.exit(0);
     await settle();
   }
+
+  async function store(project: string, service: string, values: Record<string, string>): Promise<void> {
+    await variablesPort.update(project, () => ({
+      change: { services: [service], rows: Object.entries(values).map(([key, value]) => ({ service, key, value })) },
+      result: undefined,
+    }));
+  }
+
+  describe('variables', () => {
+    it('should give a service the variables that have a value', async () => {
+      await store('shop', 'web', { STRIPE_KEY: 'sk_test', EMPTY: '' });
+
+      await running();
+
+      expect(processes.started.find(process => process.options.command === 'vite --port 5200')!.options.variables).toEqual({ STRIPE_KEY: 'sk_test' });
+    });
+
+    it('should give the run of a task folder the values of its project', async () => {
+      await store('shop', 'web', { STRIPE_KEY: 'sk_test' });
+      const task = { conversationId: 'web-1', taskId: 'T-1' };
+
+      await running({ folder: TASK_FOLDER, task });
+
+      expect(processes.started.find(process => process.options.command === 'vite --port 5200')!.options).toMatchObject({ folder: TASK_FOLDER, variables: { STRIPE_KEY: 'sk_test' } });
+    });
+
+    it('should pass no variables when the project has none stored', async () => {
+      await running();
+
+      expect(processes.started.find(process => process.options.command === 'vite --port 5200')!.options.variables).toEqual({});
+    });
+
+    describe('masked', () => {
+      const WEB_LOG = { kind: 'service', service: 'web', phase: 'start' } as const;
+      const INSTALL = { kind: 'setup', step: 'install' } as const;
+      const printed = () => processes.started.find(process => process.options.command === 'vite --port 5200')!;
+
+      it('should mask a printed value in what a reader snapshots, hears and in the setup output, the value of a hidden service included', async () => {
+        await store('shop', 'web', { API_KEY: 's3cret-value', FLAG: 'on', COUNT: '1', FLAG2: 'true', SHORT: 'abc', FIVE: 'abcde' });
+        await store('shop', 'mysql', { PASSWORD: 'hidden-password' });
+        const heard: PreviewOutputChange[] = [];
+        outputs.watch(FOLDER, 'dev', WEB_LOG, change => heard.push(change));
+
+        await runs.start(request());
+        await settle();
+        processes.started[0].print('installing with hidden-password\n');
+        processes.started[0].exit(0);
+        await settle();
+        printed().print('s3cret-value hidden-password FLAG=on N=1 T=true SHORT=abc FIVE=abcde\n');
+
+        const expected = ['••• ••• FLAG=on N=1 T=true SHORT=abc FIVE=•••'];
+        expect(outputs.snapshot(FOLDER, 'dev', WEB_LOG)).toEqual({ kind: 'reset', lines: expected, cut: false });
+        expect(heard.at(-1)).toEqual({ kind: 'append', lines: expected });
+        expect(outputs.snapshot(FOLDER, 'dev', INSTALL)).toMatchObject({ lines: ['installing with •••'] });
+      });
+
+      it('should mask only the lines of a multi-line value that are over 4 characters', async () => {
+        await store('shop', 'web', { CREDENTIALS: '{\n  "key": "abcdef123456"\n}' });
+
+        await running();
+        printed().print('{\n  "key": "abcdef123456"\n}\n');
+
+        expect(outputs.snapshot(FOLDER, 'dev', WEB_LOG)).toMatchObject({ lines: ['{', '  •••', '}'] });
+      });
+
+      it('should send no reset for a save that changes no masked text, and one for a save that does', async () => {
+        await store('shop', 'web', { API_KEY: 's3cret-value' });
+        const heard: PreviewOutputChange[] = [];
+        outputs.watch(FOLDER, 'dev', WEB_LOG, change => heard.push(change));
+        await running();
+        printed().print('s3cret-value\n');
+        heard.length = 0;
+
+        await store('shop', 'web', { API_KEY: 's3cret-value', NEW_KEY: '' });
+        await store('shop', 'hidden', { SHORT: 'abc' });
+        await runs.applyVariables('shop');
+        await settle();
+        expect(heard.filter(change => change.kind === 'reset')).toEqual([]);
+
+        await store('shop', 'hidden', { SHORT: 'abc', OTHER: 'other-secret' });
+        await runs.applyVariables('shop');
+        await settle();
+        expect(heard.filter(change => change.kind === 'reset')).toHaveLength(1);
+      });
+
+      it('should mask again with a reset when a value changes, and mask a later print as the stored set says', async () => {
+        await store('shop', 'web', { API_KEY: 's3cret-value' });
+        const heard: PreviewOutputChange[] = [];
+        outputs.watch(FOLDER, 'dev', WEB_LOG, change => heard.push(change));
+        await running();
+        printed().print('s3cret-value\nother-secret\n');
+        heard.length = 0;
+
+        await store('shop', 'web', { API_KEY: 'other-secret' });
+        await runs.applyVariables('shop');
+        await settle();
+
+        expect(heard[0]).toEqual({ kind: 'reset', lines: ['•••', '•••'], cut: false });
+        processes.started.filter(process => process.options.command === 'vite --port 5200').at(-1)!.print('s3cret-value other-secret\n');
+        expect(outputs.snapshot(FOLDER, 'dev', WEB_LOG)).toMatchObject({ lines: ['s3cret-value •••'] });
+      });
+    });
+
+    describe('applied', () => {
+      const API: PreviewService = { ...WEB, name: 'api', web: false, command: 'node api.js', buildCommand: null };
+      const TWO: ProjectPreview = { setup: [], services: [WEB, API] };
+      const task = { conversationId: 'web-1', taskId: 'T-1' };
+      const startsOf = (command: string) => processes.started.filter(process => process.options.command === command);
+
+      async function openBoth(fields: Partial<PreviewStartRequest> = {}): Promise<void> {
+        await runs.start(request({ preview: TWO, service: 'web', ...fields }));
+        await runs.start(request({ preview: TWO, service: 'api', ...fields }));
+        await settle();
+      }
+
+      it('should start again only the service whose passed variables changed, in every run of the project', async () => {
+        network.listening.add(5201);
+        await store('shop', 'api', { API_SECRET: 'one' });
+        await openBoth();
+        await openBoth({ folder: TASK_FOLDER, task });
+        const web = startsOf('vite --port 5200');
+        expect(startsOf('node api.js')).toHaveLength(2);
+
+        await store('shop', 'api', { API_SECRET: 'two' });
+        await runs.applyVariables('shop');
+        await settle();
+
+        expect(startsOf('node api.js')).toHaveLength(4);
+        expect(startsOf('node api.js').map(process => process.stopped)).toEqual([true, true, false, false]);
+        expect(startsOf('node api.js').slice(2).map(process => process.options.variables)).toEqual([{ API_SECRET: 'two' }, { API_SECRET: 'two' }]);
+        expect(startsOf('vite --port 5200')).toEqual(web);
+        expect(web.every(process => !process.stopped)).toBe(true);
+      });
+
+      it('should start nothing again for a save that changes nothing that is passed', async () => {
+        await store('shop', 'api', { API_SECRET: 'one' });
+        await openBoth();
+        const startedBefore = processes.started.length;
+
+        await store('shop', 'api', { API_SECRET: 'one', NEW_KEY: '' });
+        await runs.applyVariables('shop');
+        await store('shop', 'hidden', { OTHER: 'x' });
+        await runs.applyVariables('shop');
+        await settle();
+
+        expect(processes.started).toHaveLength(startedBefore);
+      });
+
+      it('should start the service again for every change of a value, empty included, and when an empty key is filled', async () => {
+        await store('shop', 'api', { API_SECRET: 'one' });
+        await openBoth();
+
+        await store('shop', 'api', { API_SECRET: '' });
+        await runs.applyVariables('shop');
+        await settle();
+        expect(startsOf('node api.js').at(-1)!.options.variables).toEqual({});
+
+        await store('shop', 'api', { API_SECRET: 'one' });
+        await runs.applyVariables('shop');
+        await settle();
+        expect(startsOf('node api.js')).toHaveLength(3);
+        expect(startsOf('node api.js').at(-1)!.options.variables).toEqual({ API_SECRET: 'one' });
+      });
+
+      it('should keep the same run and report no stop when the preview is started again after a change', async () => {
+        await store('shop', 'api', { API_SECRET: 'one' });
+        await openBoth();
+        const startedBefore = processes.started.length;
+
+        await store('shop', 'api', { API_SECRET: 'two' });
+        await runs.applyVariables('shop');
+        await runs.start(request({ preview: TWO, service: 'api' }));
+        await settle();
+
+        expect(changes.filter(state => state.run.status === 'stopped')).toEqual([]);
+        expect(runs.state(FOLDER, 'shop', 'dev').run.status).toBe('active');
+        expect(processes.started.length - startedBefore).toBe(1);
+      });
+
+      it('should build a bundled run again and start a dev run of the same project again without a build', async () => {
+        bundles.entries.add(`${FOLDER}/dist`);
+        await store('shop', 'web', { VITE_KEY: 'a' });
+        await running({ mode: 'bundled' });
+        processes.started.at(-1)!.exit(0);
+        await settle();
+        await running();
+        const builds = startsOf('pnpm build').length;
+
+        await store('shop', 'web', { VITE_KEY: 'b' });
+        await runs.applyVariables('shop');
+        await settle();
+
+        expect(startsOf('pnpm build')).toHaveLength(builds + 1);
+        expect(startsOf('pnpm build').at(-1)!.options.variables).toEqual({ VITE_KEY: 'b' });
+        expect(startsOf('vite --port 5200')).toHaveLength(2);
+        expect(startsOf('vite --port 5200').at(-1)!.options.variables).toEqual({ VITE_KEY: 'b' });
+      });
+
+      it('should leave the runs of another project alone', async () => {
+        await running();
+        await store('other', 'web', { K: 'v' });
+        const read = rs.spyOn(variablesPort, 'all');
+        const startedBefore = processes.started.length;
+
+        await runs.applyVariables('other');
+        await settle();
+
+        expect(read).not.toHaveBeenCalled();
+        expect(processes.started).toHaveLength(startedBefore);
+      });
+    });
+  });
 
   it('should answer why a preview stopped while a retry read its manifests', async () => {
     await running();

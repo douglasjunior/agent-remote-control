@@ -100,6 +100,16 @@ describe('PreviewPanel', () => {
     expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('should offer the variables only once the project has a recorded preview', async () => {
+    const { app, panel } = await openPanel();
+    act(() => app.connection.emitEvent(state({ configured: false })));
+    expect(within(panel).queryByRole('button', { name: 'Variables' })).not.toBeInTheDocument();
+
+    act(() => app.connection.emitEvent(state()));
+
+    expect(within(panel).getByRole('button', { name: 'Variables' })).toBeInTheDocument();
+  });
+
   it('should ask the CEO to set up a project that has recorded no preview, through the composer', async () => {
     const { user, app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ configured: false })));
@@ -524,7 +534,7 @@ describe('PreviewPanel', () => {
   describe('a project with several previews', () => {
     const SEVERAL = { previews: ['store', 'admin'] };
 
-    it('should show the first preview, and open the one the person picks, remembered per project', async () => {
+    it('should show the first preview, and open the one the person picks, which the server keeps', async () => {
       const { user, app, panel } = await openPanel();
       act(() => app.connection.emitEvent(state({ ...SEVERAL, run: services({ name: 'api', web: false, dependsOn: ['db'], phases: ['start'], status: 'running', revision: 0 }, running(PROXY_PORT, 'store')) })));
       expect(sentOf(app, 'preview.ticket').at(-1)).toMatchObject({ service: 'store' });
@@ -533,53 +543,79 @@ describe('PreviewPanel', () => {
       await user.click(await screen.findByRole('option', { name: 'admin' }));
 
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
-      expect(localStorage.getItem('arc.previewService.c1.shop')).toBe('admin');
+      expect(sentOf(app, 'preview.choose')).toEqual([{ type: 'preview.choose', conversationId: 'c1', project: 'shop', service: 'admin' }]);
       expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
       act(() => app.connection.emitEvent(state({ ...SEVERAL, run: services(running(PROXY_PORT, 'store'), running(5301, 'admin')) })));
       await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 'a1', 5301)));
       expect(within(panel).getByTitle('Preview of shop · admin')).toHaveAttribute('src', `http://${location.hostname}:5301/?__arc_ticket=a1`);
     });
 
-    it('should open the preview a focus names, and forget a remembered one the project no longer offers', async () => {
-      const user = userEvent.setup();
-      const app = openConversation();
-      localStorage.setItem('arc.previewService.c1.shop', 'old');
-      act(() => {
-        app.connection.emitEvent({ type: 'projects.list', projects: ['shop'] });
-        app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-1', projectName: 'shop' })] });
-      });
-      await user.click(await screen.findByRole('button', { name: 'Show preview' }));
-      const panel = await screen.findByRole('complementary', { name: 'Preview' });
+    it('should ask the server for the choices of the conversation when the panel opens, and open the one it answers', async () => {
+      const { app, panel } = await openPanel();
+      expect(sentOf(app, 'preview.choices')).toEqual([{ type: 'preview.choices', conversationId: 'c1' }]);
+
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
+      act(() => app.connection.emitEvent(state({ ...SEVERAL })));
+
+      expect(within(panel).getByRole('combobox', { name: 'Preview app' })).toHaveTextContent('admin');
+    });
+
+    it('should ignore the choices of another conversation', async () => {
+      const { app } = await openPanel();
+
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c2', choices: { shop: 'admin' } }));
+
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev' });
+    });
+
+    it('should ask for the choices again when the connection comes back', async () => {
+      const { app } = await openPanel();
+
+      act(() => app.connection.emitStatus('closed'));
+      act(() => app.connection.emitStatus('open'));
+
+      expect(sentOf(app, 'preview.choices')).toHaveLength(2);
+    });
+
+    it('should open the preview the server says was chosen, and the first one when the chosen one is not offered', async () => {
+      const { app, panel } = await openPanel();
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'old' } }));
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'old' });
 
       act(() => app.connection.emitEvent(state({ ...SEVERAL })));
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev' });
       expect(within(panel).getByRole('combobox', { name: 'Preview app' })).toHaveTextContent('store');
 
-      act(() => app.connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' }, service: 'admin' }));
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
 
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
-      expect(localStorage.getItem('arc.previewService.c1.shop')).toBe('admin');
     });
 
-    it('should forget a remembered preview the server says the project no longer has, and open the first one', async () => {
-      const user = userEvent.setup();
-      const app = openConversation();
-      localStorage.setItem('arc.previewService.c1.shop', 'admin');
-      act(() => {
-        app.connection.emitEvent({ type: 'projects.list', projects: ['shop'] });
-        app.connection.emitEvent({ type: 'artifacts.list', conversationId: 'c1', artifacts: [summary({ id: 'T-1', projectName: 'shop' })] });
-      });
-      await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+    it('should stop asking for a preview the server says the project does not have, and open the first one', async () => {
+      const { app } = await openPanel();
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
 
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'dev', service: 'admin', reason: 'Project "shop" has no preview named "admin"', code: 'preview.unknownService', params: { project: 'shop', service: 'admin' } }));
 
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev' });
-      expect(localStorage.getItem('arc.previewService.c1.shop')).toBeNull();
     });
 
-    it('should ask for a refused preview again once the project offers it again, as after a focus', async () => {
+    it('should stop asking for a preview the server refuses to choose, and show the first one', async () => {
+      const { user, app, panel } = await openPanel();
+      act(() => app.connection.emitEvent(state({ ...SEVERAL })));
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));
+      await user.click(await screen.findByRole('option', { name: 'admin' }));
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
+
+      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', service: 'admin', reason: 'Project "shop" has no preview named "admin"', code: 'preview.unknownService', params: { project: 'shop', service: 'admin' } }));
+
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev' });
+      expect(within(panel).getByRole('combobox', { name: 'Preview app' })).toHaveTextContent('store');
+    });
+
+    it('should ask for a refused preview again once the project offers it again', async () => {
       const { user, app, panel } = await openPanel();
       act(() => app.connection.emitEvent(state({ ...SEVERAL })));
       await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));
@@ -587,7 +623,7 @@ describe('PreviewPanel', () => {
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'dev', service: 'admin', reason: 'gone', code: 'preview.unknownService' }));
       act(() => app.connection.emitEvent(state({ previews: ['store'] })));
 
-      act(() => app.connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' }, service: 'admin' }));
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
       act(() => app.connection.emitEvent(state({ ...SEVERAL })));
 
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });

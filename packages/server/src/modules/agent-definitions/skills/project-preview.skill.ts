@@ -1,4 +1,4 @@
-import { SHOW_PREVIEW_TIMEOUT_MS, SHOW_PREVIEW_TOOL_TIMEOUT_MS, START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
+import { SHOW_PREVIEW_TIMEOUT_MS, START_TIMEOUT_MS, STEP_TIMEOUT_MS } from '../../preview/constants/preview-limits.constant.js';
 import { MAX_PREVIEW_SERVICES, MAX_SETUP_STEPS } from '../../projects/utils/project-preview.util.js';
 import { SKILL_NAMES } from '../constants/skill-names.constant.js';
 import type { AgentSkillDefinition } from '../models/agent-skill-definition.model.js';
@@ -6,7 +6,7 @@ import type { AgentSkillDefinition } from '../models/agent-skill-definition.mode
 
 type ExampleEntry = Readonly<Record<string, string | boolean | readonly string[]>>;
 
-/** One monorepo preview, written as the tag on the tags interface and as the tool input on the tools one. */
+/** One monorepo preview, as the input of `project_set_preview`. */
 const EXAMPLE = {
   project: 'shop',
   revision: '3f2a9c1e0b7d4a65',
@@ -18,18 +18,6 @@ const EXAMPLE = {
     { name: 'admin', directory: 'apps/admin', command: 'pnpm dev --host 127.0.0.1 --port {port} --strictPort', web: true, depends_on: ['api'] },
   ],
 } as const satisfies { project: string; revision: string; setup: readonly ExampleEntry[]; services: readonly ExampleEntry[] };
-
-function tagOf(name: string, entry: ExampleEntry): string {
-  const attributes = Object.entries(entry).map(([key, value]) => `${key}="${Array.isArray(value) ? value.join(',') : String(value)}"`);
-  return `  <${name} ${attributes.join(' ')}/>`;
-}
-
-const TAG_EXAMPLE = [
-  `<project_set_preview project="${EXAMPLE.project}" revision="${EXAMPLE.revision}">`,
-  ...EXAMPLE.setup.map(step => tagOf('setup', step)),
-  ...EXAMPLE.services.map(service => tagOf('service', service)),
-  '</project_set_preview>',
-].join('\n');
 
 const TOOL_EXAMPLE = [
   '{',
@@ -44,15 +32,15 @@ const TOOL_EXAMPLE = [
 
 export const PROJECT_PREVIEW_SKILL: AgentSkillDefinition = {
   name: SKILL_NAMES.projectPreview,
-  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, cleanups of what a crashed run left, preparations (migrations, seeds) and builds, and the project_set_preview grammar. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
+  description: 'Recording how a project runs its previews - checking the project can run as one without changing it, finding every app, backend and backing service of the repository (monorepo workspaces, compose files), the shell the commands run in, the setup steps, the services with their ports, dependencies, cleanups of what a crashed run left, preparations (migrations, seeds) and builds, the credentials of a service as variables (adding their keys, never their values), and an example of a whole preview. Read before recording, changing or planning a project\'s preview, or the scripts it runs.',
   roles: ['TECH_LEAD'],
-  buildContent: ({ agentInterface }) => `# Project Preview
+  buildContent: () => `# Project Preview
 
 A project's preview is its setup steps and its services. Recording it replaces what was recorded, and the running previews of the project stop, to start again with it when opened.
 
-The user may edit its commands from the preview panel, so a preview is recorded from what \`project_get_preview\` reads: the request that records it unchanged, with its \`revision\`. Change only what must change and keep the revision; a recording answers the new one, which the next recording uses. A preview recorded or edited after that read records nothing and answers what it holds now, to start again from; a project with no preview recorded is recorded without a revision.
+The user may edit its commands from the preview panel, so record a preview from what \`project_get_preview\` reads, changing only what must change; a preview changed since that read records nothing, and you start again from what it holds.
 
-The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name, a configuration file the project already ignores) travels in the recorded commands. Making a preview run changes no file the project versions.
+The preview belongs to ARC, not to the project: what a run needs (ports, addresses, a name) travels in the recorded commands, and the credentials of a service are variables ARC keeps for it. Making a preview run changes no file the project versions.
 
 ## Check the Project Can Run as a Preview
 Before recording, check that the project as it is meets each of these:
@@ -66,11 +54,10 @@ Before recording, check that the project as it is meets each of these:
 When one is not met, record nothing that works around it. Report which one in your answer, with the smallest change to the project that meets it, written as any developer of the project would accept it, with no mention of ARC or the preview: a port the compose file reads from a variable, a \`PORT\` the server reads, a dev server proxy whose target a variable sets. Such a change is a task of the board once the user agrees to it. A change that would not belong in the project's README for every developer is a workaround: opening CORS to any origin, a second environment file or a variable that chooses one, a versioned file of made-up credentials, an exception in \`.gitignore\`, a variable named after ARC.
 
 ## Values of One Run
-- A value that differs between runs goes on the command line as a variable (\`DATABASE_PORT={port:db} pnpm dev\`; \`set "DATABASE_PORT={port:db}" && pnpm dev\` in \`cmd.exe\`): a variable already set wins over what dotenv, Vite, Next.js and compose read from \`.env\`.
+- A preview command sets no environment variable unless the app needs it and cannot get it from its own configuration or from what ARC sets. The usual exception is a dependency's port the app reads under its own name (\`DB_PORT={port:mysql} pnpm dev\`; \`set "DB_PORT={port:mysql}" && pnpm dev\` in \`cmd.exe\`), a variable already set winning over what dotenv, Vite, Next.js and compose read from \`.env\`. Port markers (\`{port}\`, \`{port:<name>}\`) stay in commands. App defaults stay in the app's own configuration.
 - An install uses the lockfile as it is, in the mode of its manager that never rewrites it (\`npm ci\`, \`pnpm install --frozen-lockfile\`, \`yarn install --frozen-lockfile\`, \`bun install --frozen-lockfile\`, \`uv sync --locked\`, \`poetry install\`, \`BUNDLE_FROZEN=true bundle install\`). A lockfile that does not match the manifests fails the step: updating it is a change of the project, or of the task whose folder it is.
-- A missing \`.env\` that the project ignores is a setup step that copies the project's template, only when the file is missing: \`[ -f .env ] || cp .env.example .env\` (\`if not exist .env copy .env.example .env\` in \`cmd.exe\`).
+- A missing \`.env\` that the project ignores is a setup step that copies the project's template, only when the file is missing: \`[ -f .env ] || cp .env.example .env\` (\`if not exist .env copy .env.example .env\` in \`cmd.exe\`), which keeps the app's defaults in the app's own configuration.
 - \`ARC_PREVIEW_NAME\` is set in every command: a name of the folder the preview runs in, the same on every run and different for each task folder, made of lower case letters, digits and dashes. Name with it whatever a tool keeps by name, so a task folder's preview keeps its own: a compose project (\`docker compose -p $ARC_PREVIEW_NAME\`, \`%ARC_PREVIEW_NAME%\` in \`cmd.exe\`), a container, a database (with underscores for the dashes where its name must be an identifier).
-- Credentials of homologation or stage environments (reCAPTCHA, Firebase, Stripe test keys and the like) belong in a preview: they go in the file the project ignores and its template names (\`.env\`), which the commands already read, never in a recorded command, the chat or a versioned file. A credential the user already put there is used as it is. Ask the user for the ones missing, in one round of questions without options, each saying which integration it enables and from which environment it comes; the user types it or attaches its file (a Firebase service account JSON, say). Write what they answer into that ignored file and nowhere else, and never repeat it in your answer, the board or a log. A credential left unanswered blocks nothing else: the preview runs with that integration off, or with the test value the project itself ships, and your answer names it with its variable and file. Fetching one from elsewhere (a stage server, a secrets manager) needs the user's consent, asked as a question with no recommended option.
 
 ## Find What the Repository Runs
 - Read the README, AGENTS.md, the root manifest and lockfile, the workspace file (\`pnpm-workspace.yaml\`, the \`workspaces\` of \`package.json\`, \`turbo.json\`, \`nx.json\`), the manifest of each app or package, and the compose files.
@@ -92,22 +79,31 @@ At most ${MAX_SETUP_STEPS}, run in order, each to its end, before any service st
 ## Services
 At most ${MAX_PREVIEW_SERVICES}. Each runs in the foreground while the preview lives; a command that starts something in the background and exits is a failure.
 - \`name\`: lower case letters, digits and dashes.
-- \`command\`: \`{port}\` is the port it must listen on, on \`127.0.0.1\`; pass it the way the tool takes it (\`--port {port}\`, \`PORT={port}\`, a dev server's \`--strictPort\`). A service that listens, a database included, takes \`{port}\`: it is ready once that port answers, and a service without one is ready once it starts. \`{port:<name>}\` is the port of a service it depends on, also in the \`ARC_PORT_<NAME>\` variable (\`ARC_PORT_API\` for \`api\`).
+- \`command\`: \`{port}\` is the port it must listen on, on \`127.0.0.1\`; keep \`{port}\` where its tool takes it (\`--port {port}\`, or \`PORT={port}\` when the app reads only \`PORT\`, a dev server's \`--strictPort\`), which is what gives the service a port and sets \`PORT\`; a \`HOST=\` assignment is redundant. A service that listens, a database included, takes \`{port}\`: it is ready once that port answers, and a service without one is ready once it starts. \`{port:<name>}\` is the port of a service it depends on, also in the \`ARC_PORT_<NAME>\` variable (\`ARC_PORT_API\` for \`api\`).
 - \`directory\`: the folder inside the project it runs in; the project folder when left out.
 - \`web\`: it shows a page, so it is a preview the user opens; its command takes \`{port}\`.
 - \`depends_on\`: the services that must be ready before it starts. Opening a preview starts it with what it depends on; a service two previews depend on runs once.
 - \`cleanup_command\`: runs to its end in a dev preview before every start, before the services it depends on are awaited, with at most ${STEP_TIMEOUT_MS / 60_000} minutes and no port: it clears what a run that ended without its own cleanup left, such as the container of a crashed run that still holds a port or a data folder. A service whose process outlives a killed command (a container started with \`docker compose run\`, a daemon) has one. \`docker compose run\` names its container at random, so give it a name of the run (\`--name $ARC_PREVIEW_NAME-db\`) and remove that name (\`docker rm -f $ARC_PREVIEW_NAME-db\`), which succeeds when there is nothing to remove; \`docker compose rm\` and \`down\` leave such a container running. A cleanup clears only its own service's leftovers: it runs again when that service alone is retried, while the services it depends on keep running, so a cleanup that stops them (\`docker compose down\`) breaks the services that need them.
-- \`prepare_command\`: runs to its end in a dev preview, on every start, once the services it depends on are ready and before \`command\`, with at most ${STEP_TIMEOUT_MS / 60_000} minutes; it takes \`{port:<name>}\` but no \`{port}\`. A database container answers on its port before it accepts connections, so a preparation against a fresh one waits until it does (the tool's own retry, a \`pg_isready\` loop). A command that runs it before the service in one line (\`migrate && dev\`) gives the migrations the ${START_TIMEOUT_MS / 1_000} seconds the service has to listen.
+- \`prepare_command\`: runs to its end in a dev preview, on every start, once the services it depends on are ready and before \`command\`, with at most ${STEP_TIMEOUT_MS / 60_000} minutes; it takes \`{port:<name>}\` but no \`{port}\`. A file it generates from variables is one the project ignores (\`git check-ignore\`), never versioned. A database container answers on its port before it accepts connections, so a preparation against a fresh one waits until it does (the tool's own retry, a \`pg_isready\` loop). A command that runs it before the service in one line (\`migrate && dev\`) gives the migrations the ${START_TIMEOUT_MS / 1_000} seconds the service has to listen.
 - \`build_command\` and \`output_dir\`: a web service's production build and where it writes its files, relative to its \`directory\`, for the bundled preview.
 
 A front reaches its backend through its own dev server: point its proxy at \`{port:api}\` (a variable its config reads, such as \`VITE_API_PORT={port:api}\`) rather than at a fixed port, so a task folder's preview reaches its own backend.
 
-## Grammar
-${agentInterface === 'tools'
-  ? `Call \`project_set_preview\` with the whole preview:\n\n\`\`\`json\n${TOOL_EXAMPLE}\n\`\`\``
-  : `Write the whole preview in one request; \`depends_on\` is a comma-separated list:\n\n\`\`\`xml\n${TAG_EXAMPLE}\n\`\`\``}
+## Variables
+Credentials of homologation or stage environments (reCAPTCHA, Firebase, Stripe test keys and the like) are variables of the service that reads them: ARC stores their values, passes them to every process of that service and masks them in every output. You never see a value.
+- Add the keys of the credentials a service reads with \`project_add_variables\`, on that service; \`project_get_variables\` shows which keys still wait for a value.
+- When keys wait for values, name them in your answer by service and key, for the person to fill in Preview → Variables, and end your turn: the form is theirs. A key without a value is not passed, so the preview runs with that integration off or with the app's own default.
+- Add the key of every credential a service reads, even when the project's ignored \`.env\` holds a value for it: the person fills it in Preview → Variables, and the form's value wins over the \`.env\`.
+- Never ask for a credential value in the chat, and never put one in a file you write or a command you record. A preparation that writes variables to a file writes only a file the project ignores.
 
-A request that does not hold together is refused with every reason. \`preview_show\` names the web service to show (\`service\`; the first one when left out), and a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again with \`preview_show\`, which starts what failed again. A preview still starting after ${(agentInterface === 'tools' ? SHOW_PREVIEW_TOOL_TIMEOUT_MS : SHOW_PREVIEW_TIMEOUT_MS) / 1_000} seconds answers with what it is doing (the setup step that runs, or the service and its phase); show it again to keep waiting, rather than reading its processes, ports or logs from the shell. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.
+## Recording and Showing
+Call \`project_set_preview\` with the whole preview, such as:
+
+\`\`\`json
+${TOOL_EXAMPLE}
+\`\`\`
+
+A preview that does not hold together is refused with every reason. Show it with \`preview_show\`, naming in \`service\` the web service that failed; a service that fails answers with the end of its output. Fix the recorded preview (a command, a setup step, a dependency) and show it again, which starts what failed again. A preview still starting after ${SHOW_PREVIEW_TIMEOUT_MS / 1_000} seconds answers with what it is doing (the setup step that runs, or the service and its phase); show it again to keep waiting, rather than reading its processes, ports or logs from the shell. A cause in the project's files, or a requirement above the project does not meet, goes to the user with the change it needs.
 
 Setup steps and services run only through the preview. To learn why one fails, read the output \`preview_show\` answers with; never run a step or a service yourself, which leaves processes, containers and files the preview does not know of.
 

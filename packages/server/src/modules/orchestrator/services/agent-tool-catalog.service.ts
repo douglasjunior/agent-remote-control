@@ -63,7 +63,7 @@ export class AgentToolCatalogService {
       this.skillReadTool(),
       ...(writesSkills ? [this.skillListTool(), this.skillWriteTool()] : []),
       ...(projectAccess.create ? [this.projectCreateTool()] : []),
-      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool()] : []),
+      ...(projectAccess.setPreview ? [this.projectGetPreviewTool(), this.projectSetPreviewTool(), this.projectGetVariablesTool(), this.projectAddVariablesTool()] : []),
       ...(projectAccess.showPreview ? [this.previewShowTool()] : []),
       ...(access.undo ? [this.taskUndoTool()] : []),
     ];
@@ -113,7 +113,7 @@ export class AgentToolCatalogService {
         title: string(),
         parent: string('The feature a task belongs to.'),
         project: string('The project folder a task works in; one of its feature\'s, and left out only when the feature has a single project.'),
-        projects: stringList('The project folders a feature links, at least one.'),
+        projects: stringList('The project folders a feature links, at least one. Required for a feature.'),
         depends_on: stringList('Ids of the artifacts this one waits on.'),
         ...this.refinementProperties(access, kind => `Left out: ${DEFAULT_REFINEMENT_STATES[kind]}.`),
         sections: this.sectionsSchema(sections, false),
@@ -199,6 +199,26 @@ export class AgentToolCatalogService {
     };
   }
 
+  private projectGetVariablesTool(): AgentToolDefinition {
+    return {
+      name: 'project_get_variables',
+      description: 'Lists, for each service of a project\'s recorded preview, the keys of its environment variables and whether each has a value. Values are never shown.',
+      inputSchema: object({ project: string('Project folder name in the workspace.') }, ['project']),
+    };
+  }
+
+  private projectAddVariablesTool(): AgentToolDefinition {
+    return {
+      name: 'project_add_variables',
+      description: 'Adds keys, with no value, to the environment variables of a service of a project\'s recorded preview, for credentials the service reads; keys it already has stay as they are. The person fills the values in Preview → Variables: never ask for them or write them anywhere.',
+      inputSchema: object({
+        project: string('Project folder name in the workspace.'),
+        service: string('The service that reads the variables, as recorded in the preview.'),
+        keys: stringList('The keys to add, such as STRIPE_KEY.'),
+      }, ['project', 'service', 'keys']),
+    };
+  }
+
   private projectSetPreviewTool(): AgentToolDefinition {
     const directory = string('Folder inside the project where it runs; the project folder when left out.');
     return {
@@ -236,13 +256,14 @@ export class AgentToolCatalogService {
   }
 
   private previewShowTool(): AgentToolDefinition {
+    const oneOf = 'Pass exactly one of project and task.';
     return {
       name: 'preview_show',
-      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
+      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. A failed service answers with the end of its output; a preview still starting answers with what it is doing: call again to keep waiting.',
       inputSchema: object({
-        project: string('Project folder name in the workspace.'),
-        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
-        service: string('The web service to show; the first one recorded when left out.'),
+        project: string(`Project folder name in the workspace. ${oneOf}`),
+        task: string(`Task id on the conversation board (e.g. "T-1") to preview its task folder. ${oneOf}`),
+        service: string('Left out: the preview the user chose last in this conversation (the first recorded web service when they never chose one), and the user\'s choice stays as it is. Named: that web service, which becomes the user\'s choice, as when showing a service that failed.'),
       }),
     };
   }
@@ -250,7 +271,7 @@ export class AgentToolCatalogService {
   private taskUndoTool(): AgentToolDefinition {
     return {
       name: 'task_undo',
-      description: 'Undoes a direct change, done or unfinished, by reverting its recorded commits, discarding any uncommitted changes left in the folder, releasing the project folder, and marking the task cancelled.',
+      description: 'Undoes a standalone task worked as a direct change, done or unfinished: reverts its recorded commits, discards any uncommitted changes left in its folder, releases the project folder and marks the task cancelled.',
       inputSchema: object({
         task: string('Task id on the conversation board (e.g. "T-1").'),
       }, ['task']),

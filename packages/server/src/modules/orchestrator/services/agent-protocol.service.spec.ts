@@ -173,19 +173,23 @@ describe('AgentProtocolService', () => {
 
   describe('strayTags', () => {
     it('should name the protocol tags written outside the final response envelope, once each', () => {
-      expect(service.strayTags('<artifact_list status="all"/>\nChecking.\n<artifact_list/><DELEGATE role="X">\n<final_response>On it.</final_response>')).toEqual(['artifact_list', 'delegate']);
+      expect(service.strayTags('<question>Which?</question>\nChecking.\n<question>Again?</question><DELEGATE role="X">\n<final_response>On it.</final_response>')).toEqual(['question', 'delegate']);
     });
 
     it('should find nothing without an envelope, inside it or in Markdown code', () => {
-      expect(service.strayTags('<artifact_list/> On it.')).toEqual([]);
-      expect(service.strayTags('Use `<delegate>` like this.\n<final_response><artifact_read id="T-1"/></final_response>')).toEqual([]);
+      expect(service.strayTags('<question>Which?</question> On it.')).toEqual([]);
+      expect(service.strayTags('Use `<delegate>` like this.\n<final_response><question>Which?</question></final_response>')).toEqual([]);
     });
   });
 
   describe('visibleReply', () => {
-    it('should leave out artifact requests and their bodies', () => {
-      expect(service.visibleReply('Checking the board.\n<artifact_list/>\n<artifact_create type="task" title="x"><section name="overview">Why</section></artifact_create>')).toBe('Checking the board.');
-      expect(service.visibleReply('Checking.\n<artifact_upd')).toBe('Checking.');
+    it('should leave out attachments and their bodies, and a protocol tag still being typed', () => {
+      expect(service.visibleReply('Here it is.\n<attachment path="/tmp/a.png"/>\n<attachment path="/tmp/b.png">Why</attachment>')).toBe('Here it is.');
+      expect(service.visibleReply('Checking.\n<attach')).toBe('Checking.');
+    });
+
+    it('should keep a tag that is not part of the protocol', () => {
+      expect(service.visibleReply('Use <artifact_list/> here.')).toBe('Use <artifact_list/> here.');
     });
 
     it('should keep a plain reply', () => {

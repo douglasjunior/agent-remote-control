@@ -1,13 +1,14 @@
 import type { PreviewOutputChange } from '../models/preview-output.model.js';
 
 import { OutputLog } from './output-log.js';
+import { OutputMasker } from './output-masker.js';
 import { type PreviewOutputOwner, PreviewOutputService } from './preview-output.service.js';
 
 
 const SOURCE = { kind: 'setup', step: 'install' } as const;
 
 function ownerWith(...lines: string[]): PreviewOutputOwner & { readonly log: OutputLog } {
-  const log = new OutputLog();
+  const log = new OutputLog(new OutputMasker());
   log.append(lines.map(line => `${line}\n`).join(''));
   return { log, output: source => (source.kind === 'setup' && source.step === 'install' ? log : undefined) };
 }

@@ -73,8 +73,8 @@ Integrates the OpenCode CLI through its native ACP mode:
 
 ## MCP servers
 
-`createSession` and `loadSession` attach `AgentMcpServer` entries as ACP `mcpServers` of type `http`, and only for an
-agent that advertises `agentCapabilities.mcpCapabilities.http`. The port has no stdio variant: Copilot drops a stdio
+`createSession` and `loadSession` attach `AgentMcpServer` entries as ACP `mcpServers` of type `http`; an agent that does
+not advertise `agentCapabilities.mcpCapabilities.http` fails them with `AgentHttpMcpUnsupportedError`. The port has no stdio variant: Copilot drops a stdio
 server sent over ACP, logging only `Rejecting non-http/sse MCP server "<name>" from client` in `~/.copilot/logs`, so
 the session would start without its tools. What each CLI does with an HTTP server, measured on real sessions:
 

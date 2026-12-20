@@ -8,7 +8,7 @@ import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
 const IT_SUPPORT_SYSTEM_PROMPT = buildItSupportSystemPrompt();
-const IT_SUPPORT_REENTRY_NOTE = buildItSupportReentryNote('tags');
+const IT_SUPPORT_REENTRY_NOTE = buildItSupportReentryNote();
 
 describe('it-support.prompt', () => {
   it('should investigate read-only before asking the user to approve a plan', () => {
@@ -34,10 +34,11 @@ describe('it-support.prompt', () => {
   });
 
   describe('re-entry note', () => {
-    it('should send the agent back to its role guide', () => {
+    it('should send the agent back to its role guide through the tools', () => {
       expect(IT_SUPPORT_REENTRY_NOTE.startsWith('[RE-ENTRY]')).toBe(true);
       expect(IT_SUPPORT_REENTRY_NOTE).toContain('a session you started as the IT Support Agent');
-      expect(IT_SUPPORT_REENTRY_NOTE).toContain(`<skill_read name="${SKILL_NAMES.roleGuide}"/>`);
+      expect(IT_SUPPORT_REENTRY_NOTE).toContain('the tools of the `arc` MCP server');
+      expect(IT_SUPPORT_REENTRY_NOTE).toContain(`read them again with \`skill_read\` and the \`${SKILL_NAMES.roleGuide}\` skill`);
     });
 
     it('should carry the approval rule and the data and secret protections', () => {
@@ -47,14 +48,7 @@ describe('it-support.prompt', () => {
     });
   });
 
-  describe('on the tools interface', () => {
-    it('should name the tools in the re-entry note, and no preview tool in the system prompt', () => {
-      const note = buildItSupportReentryNote('tools');
-
-      expect(IT_SUPPORT_SYSTEM_PROMPT).not.toContain('project_set_preview');
-      expect(note).toContain('the tools of the `arc` MCP server');
-      expect(note).toContain('read them again with `skill_read` and the `role-guide` skill');
-      expect(note).toContain('change nothing on the machine until the user approves your plan');
-    });
+  it('should give no preview tool to the system prompt', () => {
+    expect(IT_SUPPORT_SYSTEM_PROMPT).not.toContain('project_set_preview');
   });
 });

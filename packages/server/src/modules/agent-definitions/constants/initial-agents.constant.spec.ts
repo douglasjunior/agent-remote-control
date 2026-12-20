@@ -35,10 +35,7 @@ describe('initial-agents.constant', () => {
 
   it('should tell every executor it runs inside ARC, right after the paragraph that says who it is', () => {
     for (const definition of executors) {
-      for (const agentInterface of ['tags', 'tools'] as const) {
-        const prompt = definition.buildSystemPrompt([], agentInterface);
-        expect(prompt.split('\n\n')[1]).toBe(ARC_INSTRUCTIONS);
-      }
+      expect(definition.buildSystemPrompt([]).split('\n\n')[1]).toBe(ARC_INSTRUCTIONS);
     }
   });
 
@@ -52,8 +49,7 @@ describe('initial-agents.constant', () => {
       for (const definition of INITIAL_AGENT_DEFINITIONS) {
         expect(definition.name).toBeTruthy();
         expect(definition.description).toBeTruthy();
-        expect(definition.buildSystemPrompt([], 'tags')).toBeTruthy();
-        expect(definition.buildSystemPrompt([], 'tools')).toBeTruthy();
+        expect(definition.buildSystemPrompt([])).toBeTruthy();
       }
     });
 
@@ -67,10 +63,8 @@ describe('initial-agents.constant', () => {
 
     it('should give every executor a re-entry note that opens the way the note builder does, and the CEO none', () => {
       for (const definition of executors) {
-        for (const agentInterface of ['tags', 'tools'] as const) {
-          expect(definition.buildReentryNote?.(agentInterface).startsWith('[RE-ENTRY]\n')).toBe(true);
-          expect(definition.buildReentryNote?.(agentInterface)).toContain(`as the ${definition.name}`);
-        }
+        expect(definition.buildReentryNote?.().startsWith('[RE-ENTRY]\n')).toBe(true);
+        expect(definition.buildReentryNote?.()).toContain(`as the ${definition.name}`);
         expect(definition.systemPromptEveryTurn).toBeUndefined();
       }
       expect(definitionOf('CEO').buildReentryNote).toBeUndefined();
@@ -224,13 +218,11 @@ describe('initial-agents.constant', () => {
       expect(Object.keys(flowOf('CODE_REVIEWER').verdicts).sort()).toEqual(['APPROVED', 'CHANGES_REQUESTED']);
       expect(Object.keys(flowOf('QA').verdicts).sort()).toEqual(['BLOCKED', 'FAILED', 'PASSED']);
       for (const role of ['DEVELOPER', 'CODE_REVIEWER', 'QA']) {
-        for (const agentInterface of ['tags', 'tools'] as const) {
-          const prompt = definitionOf(role).buildSystemPrompt([], agentInterface);
+        const prompt = definitionOf(role).buildSystemPrompt([]);
 
-          for (const verdict of Object.keys(flowOf(role).verdicts)) {
-            expect(prompt).toContain(`\`${verdict}\``);
-            expect(definitionOf(role).buildReentryNote?.(agentInterface)).toContain(verdict);
-          }
+        for (const verdict of Object.keys(flowOf(role).verdicts)) {
+          expect(prompt).toContain(`\`${verdict}\``);
+          expect(definitionOf(role).buildReentryNote?.()).toContain(verdict);
         }
       }
     });
@@ -299,12 +291,12 @@ describe('initial-agents.constant', () => {
     });
   });
 
-  describe('on the tools interface', () => {
+  describe('tools', () => {
     /** Each CLI shows a tool under its own prefixed name, so the texts name the bare tool and the server. */
-    const FORBIDDEN = ['<artifact_', '<skill_', '<section', '<pull_request', 'request_result', 'mcp__', 'mcp.arc', 'arc-artifact', 'arc-skill', 'arc: '];
+    const FORBIDDEN = ['<artifact_', '<skill_', '<project_', '<preview_show', '<task_undo', '<section', '<pull_request', 'request_result', 'mcp__', 'mcp.arc', 'arc-artifact', 'arc-skill', 'arc: '];
     const textsOf = (definition: AgentDefinition) => [
-      definition.buildSystemPrompt(INITIAL_AGENT_DEFINITIONS.filter(other => other !== definition), 'tools'),
-      ...(definition.buildReentryNote ? [definition.buildReentryNote('tools')] : []),
+      definition.buildSystemPrompt(INITIAL_AGENT_DEFINITIONS.filter(other => other !== definition)),
+      ...(definition.buildReentryNote ? [definition.buildReentryNote()] : []),
     ];
 
     it.each(INITIAL_AGENT_DEFINITIONS.map(definition => [definition.role, definition] as const))('should write no request tag and no prefixed tool name for %s', (_role, definition) => {
@@ -316,25 +308,19 @@ describe('initial-agents.constant', () => {
     });
 
     it.each(INITIAL_AGENT_DEFINITIONS.filter(definition => definition.role !== 'IT_SUPPORT').map(definition => [definition.role, definition] as const))('should introduce the arc server in the prompt of %s, which works on the board', (_role, definition) => {
-      expect(definition.buildSystemPrompt([], 'tools')).toContain('the tools of the `arc` MCP server');
+      expect(definition.buildSystemPrompt([])).toContain('the tools of the `arc` MCP server');
     });
 
     it('should keep the question grammar for the agents that ask the user, and the delegate tag for the CEO', () => {
       for (const role of ['PRODUCT_OWNER', 'UX_DESIGNER', 'TECH_LEAD', 'IT_SUPPORT', 'CEO']) {
-        expect(definitionOf(role).buildSystemPrompt([], 'tools')).toContain('<question rationale=');
+        expect(definitionOf(role).buildSystemPrompt([])).toContain('<question rationale=');
       }
-      expect(definitionOf('CEO').buildSystemPrompt([], 'tools')).toContain('<delegate role="ROLE"');
+      expect(definitionOf('CEO').buildSystemPrompt([])).toContain('<delegate role="ROLE"');
     });
 
     it('should keep the final response envelope for every agent', () => {
       for (const definition of INITIAL_AGENT_DEFINITIONS) {
-        expect(definition.buildSystemPrompt([], 'tools')).toContain('### Final Response');
-      }
-    });
-
-    it('should keep every prompt at most as long as on the tags interface, since the schemas carry the grammar', () => {
-      for (const definition of INITIAL_AGENT_DEFINITIONS) {
-        expect(definition.buildSystemPrompt([], 'tools').length).toBeLessThanOrEqual(definition.buildSystemPrompt([], 'tags').length);
+        expect(definition.buildSystemPrompt([])).toContain('### Final Response');
       }
     });
   });

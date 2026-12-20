@@ -119,5 +119,23 @@
     "loadLatest": "Load the latest",
     "saved": "Saved. The previews of this project start again with these commands.",
     "connectionClosed": "The connection closed before the server answered. Try again."
+  },
+  "variables": {
+    "open": "Variables",
+    "openMissing": "Variables (a key has no value)",
+    "title": "Variables",
+    "description": "The environment variables the services of \"{{project}}\" start with, shown here in plain text. Saving starts again only the services whose variables changed, in its running previews and task folders; the others keep running, and a key without a value restarts nothing.",
+    "loading": "Loading the variables…",
+    "noRows": "No variables yet.",
+    "key": "Key",
+    "value": "Value",
+    "empty": "This key has no value yet. Fill it or delete the row.",
+    "addRow": "Add variable",
+    "deleteRow": "Delete variable",
+    "issues": "Fix these before saving:",
+    "changed": "These variables changed since you opened them.",
+    "loadLatest": "Load the latest",
+    "saved": "Saved. Only the services whose variables changed start again.",
+    "connectionClosed": "The connection closed before the server answered. Try again."
   }
 }

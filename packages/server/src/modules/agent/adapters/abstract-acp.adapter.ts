@@ -26,6 +26,7 @@ import type { IAgentCliResolverPort } from '../ports/agent-cli-resolver.port.js'
 import {
   AgentAuthRequiredError,
   AgentCliMissingError,
+  AgentHttpMcpUnsupportedError,
   PromptCancelledError,
   type AgentActivity,
   type AgentConfig,
@@ -106,10 +107,6 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
 
   get supportsSteering(): boolean {
     return this.steeringSupported;
-  }
-
-  get supportsHttpMcp(): boolean {
-    return this.httpMcpSupported;
   }
 
   readonly keepsSessionDirectory: boolean = false;
@@ -316,8 +313,8 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       return [];
     }
     if (!this.httpMcpSupported) {
-      this.logger.debug(`http_mcp_unsupported: ${servers.map(server => server.name).join(', ')} left out`);
-      return [];
+      this.logger.warn(`http_mcp_unsupported: ${servers.map(server => server.name).join(', ')}`);
+      throw new AgentHttpMcpUnsupportedError(AGENT_CLIS[this.agentName]!.displayName);
     }
     return servers.map(server => ({
       type: 'http',
@@ -371,12 +368,13 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       throw new Error('Not connected. Call connect() first.');
     }
 
+    const mcpServers = this.toAcpMcpServers(options?.mcpServers);
     this.stderrBuffer = '';
 
     let configOptions: SessionConfigOption[] | null | undefined;
     try {
       const session = await this.connection.agent
-        .buildSession({ cwd, mcpServers: this.toAcpMcpServers(options?.mcpServers) })
+        .buildSession({ cwd, mcpServers })
         .start();
       this.activeSession = session;
       this.currentSessionId = session.sessionId;
@@ -393,6 +391,7 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       throw new Error('Not connected. Call connect() first.');
     }
 
+    const mcpServers = this.toAcpMcpServers(options?.mcpServers);
     if (!this.loadSessionSupported) {
       this.logger.debug(`load_session_unsupported: ${sessionId}`);
       return false;
@@ -406,7 +405,7 @@ export abstract class AbstractAcpAdapter implements IAgentPort {
       const response = await connection.agent.request('session/load', {
         sessionId,
         cwd,
-        mcpServers: this.toAcpMcpServers(options?.mcpServers),
+        mcpServers,
       });
       this.activeSession?.dispose();
       this.activeSession = new ResumedSession(sessionId, connection);

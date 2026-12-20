@@ -2,6 +2,7 @@
   "agent": {
     "cliMissing": "{{name}} não está instalado neste computador. Instale-o e depois clique em Verificar de novo em Configurações › Agentes.",
     "authRequired": "O agente {{agentId}} não está conectado. Faça o login pela interface web ou com /agent-auth no Discord.\n{{detail}}",
+    "httpMcpUnsupported": "{{name}} não funciona aqui: a CLI dele não aceita servidores MCP por HTTP, que os agentes precisam para acessar o quadro, as skills e as prévias. Atualize o {{name}} ou escolha outro agente.",
     "binaryNotFound": "A CLI do agente {{agentId}} não foi encontrada no PATH ({{detail}}).",
     "noInterruptedWork": "Nenhum trabalho interrompido: {{workId}}"
   },
@@ -272,5 +273,16 @@
     "unknownDependency": "O serviço \"{{service}}\" depende de \"{{dependency}}\", que não é um serviço",
     "badPortReference": "O serviço \"{{service}}\" cita {port:{{reference}}}, que precisa ser uma dependência que escuta em {port}",
     "cycle": "O serviço \"{{service}}\" depende de si mesmo pelas dependências"
+  },
+  "projectVariables": {
+    "invalidKey": "A chave \"{{key}}\" não é válida: uma chave começa com uma letra ou um sublinhado, tem apenas letras, dígitos e sublinhados, e no máximo {{max}} caracteres",
+    "reservedKey": "A chave \"{{key}}\" é reservada pelo ARC",
+    "duplicateKey": "A chave \"{{key}}\" já existe neste serviço, sem diferenciar maiúsculas de minúsculas",
+    "valueTooLong": "Um valor tem no máximo {{max}} bytes",
+    "controlCharacter": "Um valor não pode ter caracteres de controle além de tabulação e quebras de linha",
+    "tooManyKeys": "Um serviço tem no máximo {{max}} chaves",
+    "saveTooLarge": "As variáveis ocupam mais de {{max}} KiB, que é o máximo de um salvamento",
+    "unknownService": "O projeto \"{{project}}\" não tem um serviço chamado \"{{service}}\"",
+    "noRecordedPreview": "O projeto \"{{project}}\" não tem uma prévia gravada"
   }
 }

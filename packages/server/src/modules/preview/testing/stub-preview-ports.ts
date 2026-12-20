@@ -1,4 +1,5 @@
 import type { IPreviewBundlePort, PreviewBundleFile } from '../ports/preview-bundle.port.js';
+import type { IPreviewChoicePort, PreviewChoices } from '../ports/preview-choice.port.js';
 import type { IPreviewFocusNotifierPort, PreviewFocusEvent, PreviewFocusListener } from '../ports/preview-focus-notifier.port.js';
 import type { IPreviewNetworkPort } from '../ports/preview-network.port.js';
 import type { IPreviewProcess, IPreviewProcessPort, PreviewProcessOptions } from '../ports/preview-process.port.js';
@@ -127,5 +128,32 @@ export class StubPreviewReleasePort implements IPreviewReleasePort {
     this.folders.push(folder);
     await this.beforeWork?.(folder);
     return work();
+  }
+}
+
+export class StubPreviewChoicePort implements IPreviewChoicePort {
+  readonly stored = new Map<string, string>();
+  private readonly listeners = new Set<(conversationId: string) => void>();
+
+  async all(conversationId: string): Promise<PreviewChoices> {
+    const prefix = `${conversationId}\u0000`;
+    return Object.fromEntries([...this.stored].filter(([key]) => key.startsWith(prefix)).map(([key, service]) => [key.slice(prefix.length), service]));
+  }
+
+  async get(conversationId: string, project: string): Promise<string | null> {
+    return this.stored.get(`${conversationId}\u0000${project}`) ?? null;
+  }
+
+  async save(conversationId: string, project: string, service: string): Promise<void> {
+    const key = `${conversationId}\u0000${project}`;
+    if (this.stored.get(key) !== service) {
+      this.stored.set(key, service);
+      this.listeners.forEach(listener => listener(conversationId));
+    }
+  }
+
+  onChange(listener: (conversationId: string) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 }

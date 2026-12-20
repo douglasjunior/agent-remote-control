@@ -5,10 +5,13 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 
 import type { PreviewState } from '../../preview/models/preview-state.model.js';
 import type { PreviewOutcome, PreviewView } from '../../preview/models/preview-view.model.js';
+import { IPreviewChoicePort } from '../../preview/ports/preview-choice.port.js';
 import { IPreviewFocusNotifierPort, type PreviewFocusEvent } from '../../preview/ports/preview-focus-notifier.port.js';
 import { IPreviewReloadNotifierPort, type PreviewReloadEvent } from '../../preview/ports/preview-reload-notifier.port.js';
 import { PreviewRunsService } from '../../preview/services/preview-runs.service.js';
+import { ChoosePreviewUseCase } from '../../preview/use-cases/choose-preview.use-case.js';
 import { IssuePreviewTicketUseCase } from '../../preview/use-cases/issue-preview-ticket.use-case.js';
+import { ListPreviewChoicesUseCase } from '../../preview/use-cases/list-preview-choices.use-case.js';
 import { ListPreviewTasksUseCase } from '../../preview/use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from '../../preview/use-cases/open-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
@@ -20,12 +23,13 @@ import type { IClientConnection } from '../ports/client-transport.port.js';
 import { WebConnectionRegistryService } from './web-connection-registry.service.js';
 
 
-type PreviewCommand = Extract<ClientCommand, { type: 'preview.open' | 'preview.retry' | 'preview.rebuild' | 'preview.targets' | 'preview.ticket' }>;
-type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' | 'preview.ticket' }>;
+type PreviewCommand = Extract<ClientCommand, { type: 'preview.open' | 'preview.retry' | 'preview.rebuild' | 'preview.targets' | 'preview.ticket' | 'preview.choose' | 'preview.choices' }>;
+type TargetCommand = Exclude<PreviewCommand, { type: 'preview.targets' | 'preview.ticket' | 'preview.choose' | 'preview.choices' }>;
 
 /**
  * The previews of the projects and their task folders for the web channel: the requester gets the answer to its
- * command, and every connection hears each change of state, whoever caused it (a stop for being idle included).
+ * command, and every connection hears each change of state, whoever caused it (a stop for being idle included), and each
+ * change of the previews a conversation chose, whether the person or an agent made it.
  */
 @Injectable()
 export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
@@ -35,17 +39,21 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
   private unsubscribeReload?: () => void;
   private unsubscribeChanges?: () => void;
   private unsubscribeFolders?: () => void;
+  private unsubscribeChoices?: () => void;
 
   constructor(
     private readonly openPreview: OpenPreviewUseCase,
     private readonly startPreview: StartPreviewUseCase,
     private readonly listTasks: ListPreviewTasksUseCase,
     private readonly issueTicket: IssuePreviewTicketUseCase,
+    private readonly chooseUseCase: ChoosePreviewUseCase,
+    private readonly listChoices: ListPreviewChoicesUseCase,
     private readonly runs: PreviewRunsService,
     @Inject(IProjectPreviewPort) private readonly previews: IProjectPreviewPort,
     private readonly registry: WebConnectionRegistryService,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
     @Inject(IPreviewReloadNotifierPort) private readonly reloadNotifier: IPreviewReloadNotifierPort,
+    @Inject(IPreviewChoicePort) private readonly choices: IPreviewChoicePort,
     @Inject(ITaskFoldersChangeNotifierPort) private readonly folderChanges: ITaskFoldersChangeNotifierPort,
   ) {}
 
@@ -54,6 +62,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     this.unsubscribeFocus = this.focusNotifier.onFocus(event => this.broadcastFocus(event));
     this.unsubscribeReload = this.reloadNotifier.onReload(event => this.broadcastReload(event));
     this.unsubscribeFolders = this.folderChanges.onChange(({ conversationId }) => this.broadcastTargets(conversationId));
+    this.unsubscribeChoices = this.choices.onChange(conversationId => void this.broadcastChoices(conversationId));
     this.unsubscribeChanges = this.previews.onChange(project => this.registry.broadcast({ type: 'preview.changed', project }));
   }
 
@@ -63,11 +72,23 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     this.unsubscribeReload?.();
     this.unsubscribeChanges?.();
     this.unsubscribeFolders?.();
+    this.unsubscribeChoices?.();
   }
 
   async handle(connection: IClientConnection, command: PreviewCommand): Promise<void> {
     if (command.type === 'preview.targets') {
       connection.send({ type: 'preview.targets', conversationId: command.conversationId, taskIds: [...await this.listTasks.execute(command.conversationId)] });
+      return;
+    }
+    if (command.type === 'preview.choices') {
+      connection.send({ type: 'preview.choices', conversationId: command.conversationId, choices: { ...await this.listChoices.execute(command.conversationId) } });
+      return;
+    }
+    if (command.type === 'preview.choose') {
+      const outcome = await this.chooseUseCase.execute(command);
+      if (!outcome.ok) {
+        connection.send({ type: 'preview.refused', project: command.project, service: command.service, ...reasonFrom(outcome) });
+      }
       return;
     }
     if (command.type === 'preview.ticket') {
@@ -95,6 +116,14 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
 
   private async broadcastTargets(conversationId: string): Promise<void> {
     this.registry.broadcast({ type: 'preview.targets', conversationId, taskIds: [...await this.listTasks.execute(conversationId)] });
+  }
+
+  private async broadcastChoices(conversationId: string): Promise<void> {
+    try {
+      this.registry.broadcast({ type: 'preview.choices', conversationId, choices: { ...await this.listChoices.execute(conversationId) } });
+    } catch (error) {
+      this.logger.error(`preview_choices_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private broadcastFocus(event: PreviewFocusEvent): void {

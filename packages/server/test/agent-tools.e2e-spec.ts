@@ -24,7 +24,6 @@ class McpClientAgent extends StubAgentPort {
 
   constructor() {
     super();
-    this.supportsHttpMcp = true;
   }
 
   get server() {

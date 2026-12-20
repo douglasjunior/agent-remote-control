@@ -7,8 +7,11 @@ import { ARTIFACT_AT, buildArtifact } from '../../artifacts/testing/artifact.fix
 import { createArtifactsService } from '../../artifacts/testing/artifacts-service.fixture.js';
 import { ConversationLogContextService } from '../../logging/services/conversation-log-context.service.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
-import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort } from '../../projects/testing/stub-project-ports.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
+import { StubProjectPreviewPort, StubProjectRepositoryPort, StubProjectSetupPort, StubProjectTemplatesPort, StubProjectVariablesPort } from '../../projects/testing/stub-project-ports.js';
+import { AddVariableKeysUseCase } from '../../projects/use-cases/add-variable-keys.use-case.js';
 import { CreateProjectFromTemplateUseCase } from '../../projects/use-cases/create-project-from-template.use-case.js';
+import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
 import { RecordProjectPreviewUseCase } from '../../projects/use-cases/record-project-preview.use-case.js';
 import { StubGitAvailability } from '../../requirements/testing/stub-git-availability.js';
@@ -16,9 +19,8 @@ import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-setting
 import { StubProjectGitPort } from '../../workspace/testing/project-git.stub.js';
 import { StubTaskFoldersPort } from '../../workspace/testing/stub-task-folders.port.js';
 import { StubWorkspacePort } from '../../workspace/testing/stub-workspace.port.js';
-import type { AgentRequester } from '../models/agent-request.model.js';
+import type { AgentRequest, AgentRequester } from '../models/agent-request.model.js';
 import type { SkillActivity } from '../models/turn-activity.model.js';
-import { AgentRequestParserService } from '../services/agent-request-parser.service.js';
 import { AgentToolRequestService } from '../services/agent-tool-request.service.js';
 import { ArtifactPromptFormatterService } from '../services/artifact-prompt-formatter.service.js';
 import { ConversationRuntimeService } from '../services/conversation-runtime.service.js';
@@ -27,7 +29,7 @@ import { StubAgentPortFactory } from '../testing/stub-agent-port-factory.js';
 import { StubAgentSkillsPort } from '../testing/stub-agent-skills.port.js';
 import { StubAgentPort } from '../testing/stub-agent.port.js';
 
-import { RunAgentRequestsUseCase } from './run-agent-requests.use-case.js';
+import { RunAgentRequestUseCase } from './run-agent-request.use-case.js';
 import { RunAgentToolUseCase } from './run-agent-tool.use-case.js';
 import { UndoDirectChangeUseCase } from './undo-direct-change.use-case.js';
 
@@ -52,30 +54,31 @@ function setup() {
   const workspace = new StubWorkspacePort(['my-app']);
   const projectPreviews = new StubProjectPreviewPort();
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
+  const projectVariables = new StubProjectVariablesPort(projectPreviews);
   const previewKit = createPreviewKit(['my-app']);
   const toolSessions = createServedToolSessions();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), toolSessions, new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
-  const requests = new RunAgentRequestsUseCase(
+  const requests = new RunAgentRequestUseCase(
     artifacts.service,
     new AgentRegistryService(),
     new ArtifactPromptFormatterService(),
     skills,
-    new AgentRequestParserService(),
     projects,
     new ReadProjectPreviewUseCase(workspace, projectPreviews),
     new RecordProjectPreviewUseCase(workspace, projectPreviews),
     previewKit.show,
     new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime),
     new TaskFlowService(new StubTaskFoldersPort()),
+    new ListVariableKeysUseCase(workspace, projectVariables),
+    new AddVariableKeysUseCase(workspace, projectVariables),
   );
   const useCase = new RunAgentToolUseCase(toolSessions, new AgentToolRequestService(), requests, new ConversationLogContextService());
   const open = (requester: AgentRequester, onSkill?: (activity: SkillActivity) => void) => {
     const port = new StubAgentPort();
-    port.supportsHttpMcp = true;
     return { port, credential: credentialOf(toolSessions.open(port, { requester, ...(onSkill ? { onSkill } : {}) })) };
   };
-  return { useCase, requests, artifacts, skills, toolSessions, open };
+  return { useCase, requests, artifacts, skills, toolSessions, open, projectPreviews, projectVariables };
 }
 
 /** The board without the times and ids each write stamps, which differ between two runs of the same change. */
@@ -89,33 +92,35 @@ const as = (role: string, extra: Partial<AgentRequester> = {}): AgentRequester =
 const developer = as('DEVELOPER', { delegationId: 'dev-1', artifactId: 'T-3' });
 const reviewer = as('CODE_REVIEWER', { delegationId: 'rev-1', artifactId: 'T-3' });
 
+const update = (id: string, changes: Partial<Extract<AgentRequest, { kind: 'update' }>> = {}): AgentRequest => ({ kind: 'update', id, sections: [], pullRequests: [], ...changes });
+
 describe('RunAgentToolUseCase', () => {
-  it.each([
-    ['the open artifacts', as('CEO'), 'artifact_list', {}, '<artifact_list/>', false],
-    ['every task in any status', as('CEO'), 'artifact_list', { type: ['task'], status: ['all'] }, '<artifact_list type="task" status="all"/>', false],
-    ['the roots of a project', as('CEO'), 'artifact_list', { parent: 'none', project: 'shop', status: 'ready,done' }, '<artifact_list parent="none" project="shop" status="ready,done"/>', false],
-    ['tasks only, for a role that works on tasks', developer, 'artifact_list', { type: ['feature'] }, '<artifact_list type="feature"/>', false],
-    ['an artifact in full', developer, 'artifact_read', { ids: ['t-3'] }, '<artifact_read id="T-3"/>', false],
-    ['a feature with its tasks', as('PRODUCT_OWNER'), 'artifact_read', { ids: 'F-1', tree: true }, '<artifact_read id="F-1" tree="true"/>', false],
-    ['a feature, refused to a role that works on tasks', developer, 'artifact_read', { ids: ['F-1'] }, '<artifact_read id="F-1"/>', true],
-    ['a tree, refused to a role that reads one artifact at a time', as('CEO'), 'artifact_read', { ids: ['F-1'], tree: 'true' }, '<artifact_read id="F-1" tree="true"/>', true],
+  it.each<[string, AgentRequester, string, Record<string, unknown>, AgentRequest, boolean]>([
+    ['the open artifacts', as('CEO'), 'artifact_list', {}, { kind: 'list' }, false],
+    ['every task in any status', as('CEO'), 'artifact_list', { type: ['task'], status: ['all'] }, { kind: 'list', types: ['task'], statuses: 'all' }, false],
+    ['the roots of a project', as('CEO'), 'artifact_list', { parent: 'none', project: 'shop', status: 'ready,done' }, { kind: 'list', parent: null, project: 'shop', statuses: ['ready', 'done'] }, false],
+    ['tasks only, for a role that works on tasks', developer, 'artifact_list', { type: ['feature'] }, { kind: 'list', types: ['feature'] }, false],
+    ['an artifact in full', developer, 'artifact_read', { ids: ['t-3'] }, { kind: 'read', ids: ['T-3'], tree: false }, false],
+    ['a feature with its tasks', as('PRODUCT_OWNER'), 'artifact_read', { ids: 'F-1', tree: true }, { kind: 'read', ids: ['F-1'], tree: true }, false],
+    ['a feature, refused to a role that works on tasks', developer, 'artifact_read', { ids: ['F-1'] }, { kind: 'read', ids: ['F-1'], tree: false }, true],
+    ['a tree, refused to a role that reads one artifact at a time', as('CEO'), 'artifact_read', { ids: ['F-1'], tree: 'true' }, { kind: 'read', ids: ['F-1'], tree: true }, true],
     [
       'a creation with its overview and refinement',
       as('CEO'),
       'artifact_create',
       { type: 'Task', title: 'Login', parent: 'f-1', depends_on: ['T-1'], business_refinement: 'done', design_refinement: 'pending', sections: [{ name: 'overview', content: 'Sign in.' }] },
-      '<artifact_create type="task" title="Login" parent="F-1" depends_on="T-1" business_refinement="done" design_refinement="pending"><section name="overview">Sign in.</section></artifact_create>',
+      { kind: 'create', type: 'task', title: 'Login', parent: 'F-1', dependsOn: ['T-1'], refinement: { business: 'done', design: 'pending' }, sections: [{ section: 'overview', content: 'Sign in.', mode: 'replace' }] },
       false,
     ],
-    ['a feature with its projects', as('CEO'), 'artifact_create', { type: 'feature', title: 'Checkout', projects: ['shop', ' web '] }, '<artifact_create type="feature" title="Checkout" projects="shop,web"/>', false],
-    ['a creation, refused to a role that does not create', developer, 'artifact_create', { type: 'task', title: 'Login', project: 'shop' }, '<artifact_create type="task" title="Login" project="shop"/>', true],
-    ['a creation in a section the role does not write', as('CEO'), 'artifact_create', { type: 'task', title: 'Login', project: 'shop', sections: [{ name: 'scope', content: 'x' }] }, '<artifact_create type="task" title="Login" project="shop"><section name="scope">x</section></artifact_create>', true],
+    ['a feature with its projects', as('CEO'), 'artifact_create', { type: 'feature', title: 'Checkout', projects: ['shop', ' web '] }, { kind: 'create', type: 'feature', title: 'Checkout', projects: ['shop', 'web'], sections: [] }, false],
+    ['a creation, refused to a role that does not create', developer, 'artifact_create', { type: 'task', title: 'Login', project: 'shop' }, { kind: 'create', type: 'task', title: 'Login', project: 'shop', sections: [] }, true],
+    ['a creation in a section the role does not write', as('CEO'), 'artifact_create', { type: 'task', title: 'Login', project: 'shop', sections: [{ name: 'scope', content: 'x' }] }, { kind: 'create', type: 'task', title: 'Login', project: 'shop', sections: [{ section: 'scope', content: 'x', mode: 'replace' }] }, true],
     [
       'an update of the delegated task',
       developer,
       'artifact_update',
       { id: 'T-3', branch: 'feat/docs', note: 'Started.', sections: [{ name: 'implementation_notes', content: 'Done.', mode: 'append' }], pull_requests: [{ url: 'https://example.test/pr/1', state: 'open' }] },
-      '<artifact_update id="T-3" branch="feat/docs" note="Started."><section name="implementation_notes" mode="append">Done.</section><pull_request url="https://example.test/pr/1" state="open"/></artifact_update>',
+      update('T-3', { branch: 'feat/docs', note: 'Started.', sections: [{ section: 'implementation_notes', content: 'Done.', mode: 'append' }], pullRequests: [{ url: 'https://example.test/pr/1', state: 'open' }] }),
       false,
     ],
     [
@@ -123,49 +128,57 @@ describe('RunAgentToolUseCase', () => {
       developer,
       'artifact_update',
       { id: 'T-3', pull_requests: [{ url: 'https://example.test/pr/2', repository: 'repositories/api', state: 'open' }] },
-      '<artifact_update id="T-3"><pull_request url="https://example.test/pr/2" repository="repositories/api" state="open"/></artifact_update>',
+      update('T-3', { pullRequests: [{ url: 'https://example.test/pr/2', repository: 'repositories/api', state: 'open' }] }),
       false,
     ],
-    ['a section the reviewer does not write', reviewer, 'artifact_update', { id: 'T-3', sections: [{ name: 'implementation_notes', content: 'x' }] }, '<artifact_update id="T-3"><section name="implementation_notes">x</section></artifact_update>', true],
-    ['a field the reviewer does not change', reviewer, 'artifact_update', { id: 'T-3', branch: 'none' }, '<artifact_update id="T-3" branch="none"/>', true],
-    ['another task than the delegated one', developer, 'artifact_update', { id: 'T-2', branch: 'x' }, '<artifact_update id="T-2" branch="x"/>', true],
-    ['a task another agent holds', as('CEO'), 'artifact_update', { id: 'T-1', title: 'New' }, '<artifact_update id="T-1" title="New"/>', true],
-    ['the frozen status', as('CEO'), 'artifact_update', { id: 'T-3', status: 'frozen' }, '<artifact_update id="T-3" status="frozen"/>', true],
-    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], technical_refinement: 'pending' }, '<artifact_update id="T-3" status="blocked" depends_on="none" technical_refinement="pending"/>', false],
-    ['a comment', reviewer, 'artifact_comment', { id: 't-1', text: ' Looks fine. ' }, '<artifact_comment id="T-1">Looks fine.</artifact_comment>', false],
-    ['a comment on an unknown artifact', reviewer, 'artifact_comment', { id: 'T-9', text: 'x' }, '<artifact_comment id="T-9">x</artifact_comment>', true],
-    ['a skill of the role', developer, 'skill_read', { names: ['git-flow'] }, '<skill_read name="git-flow"/>', false],
-    ['an unknown skill', developer, 'skill_read', { names: 'git-flow, other' }, '<skill_read name="git-flow,other"/>', true],
-    ['the skills of every role', as('CEO'), 'skill_list', {}, '<skill_list/>', false],
-    ['the skill list, refused to a role that does not write skills', developer, 'skill_list', {}, '<skill_list/>', true],
-    ['a skill write', as('CEO'), 'skill_write', { name: 'deploy', description: 'Deploys.', roles: ['qa', 'developer'], content: ' Run it. ' }, '<skill_write name="deploy" roles="QA,DEVELOPER" description="Deploys.">Run it.</skill_write>', false],
-  ])('should carry out %s exactly as the tag does', async (_label, requester, tool, args, tag, fails) => {
-    const viaTag = setup();
+    ['a section the reviewer does not write', reviewer, 'artifact_update', { id: 'T-3', sections: [{ name: 'implementation_notes', content: 'x' }] }, update('T-3', { sections: [{ section: 'implementation_notes', content: 'x', mode: 'replace' }] }), true],
+    ['a field the reviewer does not change', reviewer, 'artifact_update', { id: 'T-3', branch: 'none' }, update('T-3', { branch: null }), true],
+    ['another task than the delegated one', developer, 'artifact_update', { id: 'T-2', branch: 'x' }, update('T-2', { branch: 'x' }), true],
+    ['a task another agent holds', as('CEO'), 'artifact_update', { id: 'T-1', title: 'New' }, update('T-1', { title: 'New' }), true],
+    ['the frozen status', as('CEO'), 'artifact_update', { id: 'T-3', status: 'frozen' }, update('T-3', { status: 'frozen' }), true],
+    ['a status and a cleared dependency list', as('CEO'), 'artifact_update', { id: 'T-3', status: 'BLOCKED', depends_on: [], technical_refinement: 'pending' }, update('T-3', { status: 'blocked', dependsOn: [], refinement: { technical: 'pending' } }), false],
+    ['a comment', reviewer, 'artifact_comment', { id: 't-1', text: ' Looks fine. ' }, { kind: 'comment', id: 'T-1', text: 'Looks fine.' }, false],
+    ['a comment on an unknown artifact', reviewer, 'artifact_comment', { id: 'T-9', text: 'x' }, { kind: 'comment', id: 'T-9', text: 'x' }, true],
+    ['a skill of the role', developer, 'skill_read', { names: ['git-flow'] }, { kind: 'skill_read', names: ['git-flow'] }, false],
+    ['an unknown skill', developer, 'skill_read', { names: 'git-flow, other' }, { kind: 'skill_read', names: ['git-flow', 'other'] }, true],
+    ['the skills of every role', as('CEO'), 'skill_list', {}, { kind: 'skill_list' }, false],
+    ['the skill list, refused to a role that does not write skills', developer, 'skill_list', {}, { kind: 'skill_list' }, true],
+    ['a skill write', as('CEO'), 'skill_write', { name: 'deploy', description: 'Deploys.', roles: ['qa', 'developer'], content: ' Run it. ' }, { kind: 'skill_write', name: 'deploy', description: 'Deploys.', roles: ['QA', 'DEVELOPER'], content: 'Run it.' }, false],
+    ['a variables read with no recorded preview', as('TECH_LEAD'), 'project_get_variables', { project: 'my-app' }, { kind: 'project_get_variables', project: 'my-app' }, true],
+    ['a variables read of an unknown project', as('TECH_LEAD'), 'project_get_variables', { project: 'nope' }, { kind: 'project_get_variables', project: 'nope' }, true],
+    ['a variables read, refused to a role that does not record previews', developer, 'project_get_variables', { project: 'my-app' }, { kind: 'project_get_variables', project: 'my-app' }, true],
+    ['a key addition with no recorded preview', as('TECH_LEAD'), 'project_add_variables', { project: 'my-app', service: 'api', keys: ['STRIPE_KEY'] }, { kind: 'project_add_variables', project: 'my-app', service: 'api', keys: ['STRIPE_KEY'] }, true],
+    ['a key addition of a comma-separated list', as('TECH_LEAD'), 'project_add_variables', { project: 'my-app', service: 'api', keys: 'A, B' }, { kind: 'project_add_variables', project: 'my-app', service: 'api', keys: ['A', 'B'] }, true],
+    ['a key addition, refused to a role that does not record previews', developer, 'project_add_variables', { project: 'my-app', service: 'api', keys: ['A'] }, { kind: 'project_add_variables', project: 'my-app', service: 'api', keys: ['A'] }, true],
+  ])('should carry out %s as the request its arguments make', async (_label, requester, tool, args, request, fails) => {
+    const viaRequest = setup();
     const viaTool = setup();
-    const parsed = new AgentRequestParserService().parse(tag);
-    if (parsed.kind !== 'requests') {
-      throw new Error(`Not a request: ${tag}`);
-    }
 
-    const expected = await viaTag.requests.executeOne(parsed.requests[0]!, requester);
+    const expected = await viaRequest.requests.execute(request, requester);
     const result = await viaTool.useCase.execute(viaTool.open(requester).credential, tool, args);
 
     expect(expected.failed).toBe(fails);
     expect(result).toEqual({ status: 'done', text: expected.body, isError: fails });
-    expect(await boardOf(viaTool)).toEqual(await boardOf(viaTag));
-    expect(viaTool.skills.written).toEqual(viaTag.skills.written);
+    expect(await boardOf(viaTool)).toEqual(await boardOf(viaRequest));
+    expect(viaTool.skills.written).toEqual(viaRequest.skills.written);
   });
 
-  it('should read a skill in the variant of the tools interface, which a tag reads on the tags interface', async () => {
-    const viaTool = setup();
-    const viaTag = setup();
-    const parsed = new AgentRequestParserService().parse('<skill_read name="git-flow"/>');
+  it('should read and add the keys of a service through the tools without any value in the answers', async () => {
+    const { useCase, open, projectPreviews, projectVariables } = setup();
+    await projectPreviews.save('my-app', { setup: [], services: [previewService({ name: 'api', command: 'api --port {port}' }), previewService({ name: 'admin', command: 'vite', web: true })] });
+    await projectVariables.update('my-app', () => ({ change: { services: ['api'], rows: [{ service: 'api', key: 'A', value: 's3cret-value' }, { service: 'api', key: 'B', value: '' }] }, result: null }));
+    const { credential } = open(as('TECH_LEAD'));
 
-    await viaTool.useCase.execute(viaTool.open(developer).credential, 'skill_read', { names: ['git-flow'] });
-    await viaTag.requests.executeOne(parsed.kind === 'requests' ? parsed.requests[0]! : { kind: 'skill_list' }, developer);
+    const listed = await useCase.execute(credential, 'project_get_variables', { project: 'my-app' });
+    expect(listed).toMatchObject({ isError: false, text: expect.stringContaining('- api: A (has a value), B (no value)\n- admin: no keys') });
+    expect(JSON.stringify(listed)).not.toContain('s3cret-value');
 
-    expect(viaTool.skills.readInterfaces).toEqual(['tools']);
-    expect(viaTag.skills.readInterfaces).toEqual(['tags']);
+    const added = await useCase.execute(credential, 'project_add_variables', { project: 'my-app', service: 'api', keys: ['a', 'Token', 'TOKEN'] });
+    expect(added).toMatchObject({ isError: false, text: expect.stringContaining('- api: A (has a value), B (no value), Token (no value)') });
+    expect(JSON.stringify(added)).not.toContain('s3cret-value');
+    expect(projectVariables.rows('my-app').find(row => row.key === 'A')).toEqual({ service: 'api', key: 'A', value: 's3cret-value' });
+
+    await expect(useCase.execute(credential, 'project_add_variables', { project: 'my-app', service: 'api', keys: [] })).resolves.toMatchObject({ isError: true, text: 'Name the keys to add in keys, as in ["STRIPE_KEY"]. (in project_add_variables)' });
   });
 
   it('should refuse a skill write to a role that does not write skills', async () => {
@@ -302,6 +315,9 @@ describe('RunAgentToolUseCase', () => {
     });
     await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 4 }] })).resolves.toMatchObject({
       text: 'The command of the service "web" is a string. (in project_set_preview)',
+    });
+    await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'web', command: 'vite --port {port}', web: 'yes' }] })).resolves.toMatchObject({
+      text: 'The web of the service "web" is true or false. (in project_set_preview)',
     });
     await expect(useCase.execute(techLead, 'project_set_preview', { project: 'my-app', services: [{ name: 'db', command: 'x', ready_port: 5432 }] })).resolves.toMatchObject({
       text: 'Unknown field "ready_port" in services. Use only name, command, directory, web, depends_on, cleanup_command, prepare_command, build_command, output_dir. (in project_set_preview)',

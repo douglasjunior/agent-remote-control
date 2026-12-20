@@ -2,6 +2,7 @@
 export const AGENT_MESSAGES = {
   'agent.cliMissing': '{{name}} is not installed on this computer. Install it, then press Check again in Settings › Agents.',
   'agent.authRequired': 'The {{agentId}} agent is not logged in. Authenticate it from the web interface or with /agent-auth in Discord.\n{{detail}}',
+  'agent.httpMcpUnsupported': '{{name}} cannot work here: its CLI does not take MCP servers over HTTP, which agents need to reach the board, the skills and the previews. Update {{name}} or choose another agent.',
   'agent.binaryNotFound': 'The {{agentId}} agent CLI was not found in PATH ({{detail}}).',
   'agent.noInterruptedWork': 'No interrupted work: {{workId}}',
   'agentAuth.noLogin': 'Agent "{{agentId}}" has no CLI login.',

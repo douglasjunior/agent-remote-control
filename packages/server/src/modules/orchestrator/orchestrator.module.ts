@@ -35,7 +35,6 @@ import { AgentConfigurationService } from './services/agent-configuration.servic
 import { AgentProfileResolverService } from './services/agent-profile-resolver.service.js';
 import { AgentProfilesService } from './services/agent-profiles.service.js';
 import { AgentProtocolService } from './services/agent-protocol.service.js';
-import { AgentRequestParserService } from './services/agent-request-parser.service.js';
 import { AgentRoundService } from './services/agent-round.service.js';
 import { AgentToolCatalogService } from './services/agent-tool-catalog.service.js';
 import { AgentToolRequestService } from './services/agent-tool-request.service.js';
@@ -74,7 +73,7 @@ import { ListSquadsUseCase } from './use-cases/list-squads.use-case.js';
 import { ReleaseTaskFoldersUseCase } from './use-cases/release-task-folders.use-case.js';
 import { RestoreOpenWorkUseCase } from './use-cases/restore-open-work.use-case.js';
 import { RetryCeoRoundUseCase } from './use-cases/retry-ceo-round.use-case.js';
-import { RunAgentRequestsUseCase } from './use-cases/run-agent-requests.use-case.js';
+import { RunAgentRequestUseCase } from './use-cases/run-agent-request.use-case.js';
 import { RunAgentToolUseCase } from './use-cases/run-agent-tool.use-case.js';
 import { RunDelegationUseCase } from './use-cases/run-delegation.use-case.js';
 import { RunShellCommandUseCase } from './use-cases/run-shell-command.use-case.js';
@@ -131,7 +130,6 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     DelegationStatusService,
     AgentProtocolService,
     ArtifactPromptFormatterService,
-    AgentRequestParserService,
     QuestionParserService,
     QuestionTimeoutConfigService,
     DirectChangeService,
@@ -153,7 +151,7 @@ import { UndoDirectChangeUseCase } from './use-cases/undo-direct-change.use-case
     RunDelegationUseCase,
     RetryCeoRoundUseCase,
     ExecuteAgentTurnUseCase,
-    RunAgentRequestsUseCase,
+    RunAgentRequestUseCase,
     CancelAgentTurnUseCase,
     StopArtifactWorkUseCase,
     ReleaseTaskFoldersUseCase,

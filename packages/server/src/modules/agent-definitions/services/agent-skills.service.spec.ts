@@ -58,8 +58,8 @@ describe('AgentSkillsService', () => {
   it('should build the content of a skill with the team of the reader and the workspaces root', async () => {
     const { service } = setup();
 
-    const team = await service.read('CEO', 'agent-team', 'tags');
-    const delegation = await service.read('ceo', 'Delegation-Protocol', 'tags');
+    const team = await service.read('CEO', 'agent-team');
+    const delegation = await service.read('ceo', 'Delegation-Protocol');
 
     expect(team?.content).toContain('### QA — QA Agent');
     expect(team?.content).not.toContain('### CEO');
@@ -70,24 +70,21 @@ describe('AgentSkillsService', () => {
     const { service } = setup();
     const registry = new AgentRegistryService();
 
-    expect((await service.read('QA', 'role-guide', 'tags'))?.content).toBe(registry.getSystemPrompt('QA', 'tags'));
-    expect((await service.read('developer', 'role-guide', 'tags'))?.content).toBe(registry.getSystemPrompt('DEVELOPER', 'tags'));
-    expect((await service.read('CEO', 'role-guide', 'tags'))?.content).toBe(registry.getSystemPrompt('CEO', 'tags'));
+    expect((await service.read('QA', 'role-guide'))?.content).toBe(registry.getSystemPrompt('QA'));
+    expect((await service.read('developer', 'role-guide'))?.content).toBe(registry.getSystemPrompt('DEVELOPER'));
+    expect((await service.read('CEO', 'role-guide'))?.content).toBe(registry.getSystemPrompt('CEO'));
   });
 
-  it('should build a skill for the interface of the session reading it, the role guide included', async () => {
+  it('should build a skill for the tools of the arc server', async () => {
     const { service } = setup();
-    const registry = new AgentRegistryService();
 
-    expect((await service.read('QA', 'role-guide', 'tools'))?.content).toBe(registry.getSystemPrompt('QA', 'tools'));
-    expect((await service.read('DEVELOPER', 'board-requests', 'tools'))?.content).toContain('the tools of the `arc` MCP server');
-    expect((await service.read('DEVELOPER', 'board-requests', 'tags'))?.content).toContain('<artifact_update');
+    expect((await service.read('DEVELOPER', 'board-requests'))?.content).toContain('the tools of the `arc` MCP server');
   });
 
   it('should build the workspace manifest path of a skill from the workspaces root', async () => {
     const { service } = setup();
 
-    expect((await service.read('GIT_OPS', 'repository-setup', 'tags'))?.content).toContain('`/ws/workspace-manifest.json`');
+    expect((await service.read('GIT_OPS', 'repository-setup'))?.content).toContain('`/ws/workspace-manifest.json`');
   });
 
   it('should let a user skill replace a built-in one, roles included', async () => {
@@ -96,7 +93,7 @@ describe('AgentSkillsService', () => {
 
     expect((await service.list('QA')).map(skill => skill.name)).not.toContain('api-testing');
     expect((await service.list('DEVELOPER')).map(skill => skill.name)).toContain('API-TESTING');
-    expect(await service.read('DEVELOPER', 'api-testing', 'tags')).toEqual({ name: 'API-TESTING', description: 'API-TESTING skill.', content: 'My way.' });
+    expect(await service.read('DEVELOPER', 'api-testing')).toEqual({ name: 'API-TESTING', description: 'API-TESTING skill.', content: 'My way.' });
   });
 
   it('should let any role read any skill by name, built for the reader, listed for its role or not', async () => {
@@ -104,10 +101,10 @@ describe('AgentSkillsService', () => {
     userSkills.skills = [userSkill('cypress', ['QA'])];
 
     expect((await service.list('QA')).map(skill => skill.name)).not.toContain('project-preview');
-    expect(await service.read('QA', 'project-preview', 'tools')).toMatchObject({ name: 'project-preview', content: expect.stringContaining('Call `project_set_preview`') });
-    expect(await service.read('CEO', 'cypress', 'tags')).toMatchObject({ content: 'Run it.' });
-    expect((await service.read('QA', 'agent-team', 'tags'))?.content).toContain('### CEO');
-    expect(await service.read('QA', 'missing', 'tags')).toBeUndefined();
+    expect(await service.read('QA', 'project-preview')).toMatchObject({ name: 'project-preview', content: expect.stringContaining('Call `project_set_preview`') });
+    expect(await service.read('CEO', 'cypress')).toMatchObject({ content: 'Run it.' });
+    expect((await service.read('QA', 'agent-team'))?.content).toContain('### CEO');
+    expect(await service.read('QA', 'missing')).toBeUndefined();
   });
 
   it('should let a role that writes skills list every skill with its roles, and no other role', async () => {
@@ -125,7 +122,7 @@ describe('AgentSkillsService', () => {
     const { service, userSkills } = setup();
     userSkills.skills = [userSkill('cypress', ['QA'])];
 
-    expect((await service.readAny('role-guide'))?.content).toBe(new AgentRegistryService().getSystemPrompt('GIT_OPS', 'tags'));
+    expect((await service.readAny('role-guide'))?.content).toBe(new AgentRegistryService().getSystemPrompt('GIT_OPS'));
     expect(await service.readAny('Agent-Team')).toMatchObject({ name: 'agent-team', roles: ['CEO'], builtIn: true });
     expect((await service.readAny('agent-team'))?.content).not.toContain('### CEO');
     expect(await service.readAny('cypress')).toEqual({ name: 'cypress', description: 'cypress skill.', roles: ['QA'], builtIn: false, content: 'Run it.' });

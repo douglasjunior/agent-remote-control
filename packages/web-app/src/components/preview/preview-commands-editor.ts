@@ -1,5 +1,7 @@
 import type { PreviewCommands, ProjectPreviewIssue, RecordedPreviewCommands } from '@agent-remote-control/protocol/project-preview';
 
+import { type DocumentAction, type DocumentState, documentReducer, initialDocument } from './recorded-document-editor.js';
+
 
 /** The commands of a project's recorded preview at a revision, both `null` while none is recorded. */
 export type RecordedCommands = { readonly commands: RecordedPreviewCommands | null; readonly revision: string | null };
@@ -28,74 +30,20 @@ export type DraftFields = {
   readonly services: readonly { readonly name: string; readonly fields: readonly DraftField[] }[];
 };
 
-/**
- * The editor of a project's preview commands: the recorded commands the draft started from (`base`, `null` while they
- * load), the draft and whether it was edited, newer recorded commands the edits keep from being loaded (`latest`), and
- * how loading or the last save went.
- */
-export type EditorState = {
-  readonly base: RecordedCommands | null;
-  readonly draft: Draft | null;
-  readonly dirty: boolean;
-  readonly latest: RecordedCommands | null;
-  readonly loadFailure: string | null;
-  readonly saving: boolean;
-  readonly problem: { readonly kind: 'invalid'; readonly issues: readonly ProjectPreviewIssue[] } | { readonly kind: 'failed'; readonly message: string } | null;
-};
+/** The editor of a project's preview commands: see `DocumentState`. */
+export type EditorState = DocumentState<RecordedCommands, Draft, ProjectPreviewIssue>;
 
 export type EditorAction =
-  | { readonly type: 'loaded'; readonly recorded: RecordedCommands }
-  | { readonly type: 'loadFailed'; readonly message: string }
-  | { readonly type: 'edited'; readonly path: FieldPath; readonly value: string }
-  | { readonly type: 'saving' }
-  | { readonly type: 'saved' }
-  | { readonly type: 'invalid'; readonly issues: readonly ProjectPreviewIssue[] }
-  | { readonly type: 'conflict'; readonly latest: RecordedCommands }
-  | { readonly type: 'failed'; readonly message: string }
-  | { readonly type: 'adoptLatest' };
+  | DocumentAction<RecordedCommands, ProjectPreviewIssue>
+  | { readonly type: 'edited'; readonly path: FieldPath; readonly value: string };
 
-export const INITIAL_EDITOR: EditorState = { base: null, draft: null, dirty: false, latest: null, loadFailure: null, saving: false, problem: null };
+export const INITIAL_EDITOR: EditorState = initialDocument();
 
-/**
- * Commands read while nothing was edited become the draft; read over edits at another revision, they wait as `latest`
- * until the person loads them, which drops the edits. A conflict answers newer commands the same way.
- */
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
-  switch (action.type) {
-    case 'loaded':
-      if (!state.dirty) {
-        return adopt(state, action.recorded);
-      }
-      return { ...state, loadFailure: null, latest: action.recorded.revision === state.base?.revision ? null : action.recorded };
-    case 'loadFailed':
-      return { ...state, loadFailure: action.message };
-    case 'edited':
-      return state.draft === null ? state : { ...state, draft: withValue(state.draft, action.path, action.value), dirty: true };
-    case 'saving':
-      return { ...state, saving: true, problem: null };
-    case 'saved':
-      return { ...state, saving: false };
-    case 'invalid':
-      return { ...state, saving: false, problem: { kind: 'invalid', issues: action.issues } };
-    case 'conflict':
-      return { ...state, saving: false, latest: action.latest };
-    case 'failed':
-      return { ...state, saving: false, problem: { kind: 'failed', message: action.message } };
-    case 'adoptLatest':
-      return state.latest === null ? state : adopt(state, state.latest);
+  if (action.type === 'edited') {
+    return state.draft === null ? state : { ...state, draft: withValue(state.draft, action.path, action.value), dirty: true };
   }
-}
-
-function adopt(state: EditorState, recorded: RecordedCommands): EditorState {
-  return {
-    ...state,
-    base: recorded,
-    draft: recorded.commands === null || recorded.revision === null ? null : draftOf(recorded.commands, recorded.revision),
-    dirty: false,
-    latest: null,
-    loadFailure: null,
-    problem: null,
-  };
+  return documentReducer(state, action, recorded => (recorded.commands === null || recorded.revision === null ? null : draftOf(recorded.commands, recorded.revision)));
 }
 
 function draftOf(commands: RecordedPreviewCommands, revision: string): Draft {

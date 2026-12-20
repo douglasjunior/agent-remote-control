@@ -18,7 +18,7 @@ description: >
 - To change the provider, bind another `LoggerService` to `IAppLoggerPort` in `logging.module.ts`. Nothing else changes.
 - `ConversationLogContextService.run(conversationId, work)` (`logging/services/conversation-log-context.service.ts`, exported by `LoggingModule`) tags everything logged inside `work`, across awaits, through `AsyncLocalStorage`. It wraps `ExecuteAgentTurnUseCase.execute` for every channel and each web command with a `conversationId`. A provider reads the tag with `current()`. Do not repeat the id by hand in new log messages.
 - What the user wrote stays out of log messages: log the command type or a short preview at most. Commands are logged by type.
-- A secret never goes through the logger, because log files get shared. The startup access token and the remote link, which carries it, are announced by `WayInService` (`way-in` module): straight to the terminal (`ITerminalPort`), or over the IPC channel to the app that supervises the server, whose captured output must not hold them.
+- A secret never goes through the logger, because log files get shared. The values of a project's preview variables are secrets: `project.variables.save` is logged by type, and no log message, failure text or command output carries a value (the `preview` skill masks them in every output). The startup access token and the remote link, which carries it, are announced by `WayInService` (`way-in` module): straight to the terminal (`ITerminalPort`), or over the IPC channel to the app that supervises the server, whose captured output must not hold them.
 
 ## Files
 
@@ -40,7 +40,7 @@ Compare it with the entries the client received, kept in the database:
 sqlite3 "$DATA_DIR/arc.sqlite" "SELECT payload FROM conversation_entry WHERE conversation_id = '<id>' ORDER BY position"
 ```
 
-Useful markers: `[Command]`, `[Command Rejected]`, `[Conversation State]`, `[Delegation Started]`, `[Delegation Finished]` (prompts, prompt characters and tokens of the delegation), `[Delegation Restarted]`, `[Agent Prompt]`, `[Agent Usage]`, `[Agent Response]`, `[Agent Response Text]`, `[Stream Trace]`, `[Stream Chunk Shapes]`, `[Agent Requests]`, `[Agent Request Failed]`, `[Stray Requests]`, `[Protocol Repair]`, `[Board Check]`, `[Questions Queued]`, `[Questions Answered]`, `[Questions Discarded]`.
+Useful markers: `[Command]`, `[Command Rejected]`, `[Conversation State]`, `[Delegation Started]`, `[Delegation Finished]` (prompts, prompt characters and tokens of the delegation), `[Delegation Restarted]`, `[Agent Prompt]`, `[Agent Usage]`, `[Agent Response]`, `[Agent Response Text]`, `[Stream Trace]`, `[Stream Chunk Shapes]`, `[Agent Tool Call]`, `[Agent Request Failed]`, `[Protocol Repair]`, `[Board Check]`, `[Questions Queued]`, `[Questions Answered]`, `[Questions Discarded]`.
 
 ## Agent stream lines
 

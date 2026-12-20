@@ -52,6 +52,15 @@ describe('StubFileSystem', () => {
     expect(fs.deletedFiles).toEqual(['/tmp/old']);
   });
 
+  it('should record each restrictToOwner call', async () => {
+    const fs = new StubFileSystem();
+    const entries = [{ path: '/data', kind: 'directory' as const, create: true }];
+
+    await fs.restrictToOwner(entries);
+
+    expect(fs.restricted).toEqual([entries]);
+  });
+
   it('should join paths without touching the disk', () => {
     expect(new StubFileSystem().joinPath('a', 'b', 'c')).toBe('a/b/c');
   });

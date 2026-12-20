@@ -21,6 +21,7 @@ import { WebFileSearchSessionsService } from '../services/web-file-search-sessio
 import { WebPreviewOutputService } from '../services/web-preview-output.service.js';
 import { WebPreviewService } from '../services/web-preview.service.js';
 import { WebProjectPreviewService } from '../services/web-project-preview.service.js';
+import { WebProjectVariablesService } from '../services/web-project-variables.service.js';
 import { WebPushService } from '../services/web-push.service.js';
 import { WebRemoteLinkService } from '../services/web-remote-link.service.js';
 import { WebRequirementsService } from '../services/web-requirements.service.js';
@@ -82,6 +83,7 @@ const LOGGED_COMMANDS: ReadonlySet<ClientCommand['type']> = new Set([
   'preview.retry',
   'preview.rebuild',
   'project.preview.save',
+  'project.variables.save',
 ]);
 
 @Injectable()
@@ -111,6 +113,7 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly fileSearch: WebFileSearchSessionsService,
     private readonly previewOutput: WebPreviewOutputService,
     private readonly projectPreview: WebProjectPreviewService,
+    private readonly projectVariables: WebProjectVariablesService,
     private readonly uploads: WebUploadSessionsService,
     private readonly uploadLimits: WebUploadLimitsService,
     private readonly quota: WebAgentQuotaService,
@@ -250,6 +253,10 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
       case 'project.preview.get':
       case 'project.preview.save':
         return this.projectPreview.handle(connection, command);
+      case 'project.variables.get':
+      case 'project.variables.keys':
+      case 'project.variables.save':
+        return this.projectVariables.handle(connection, command);
       case 'skills.list':
         connection.send({ type: 'skills.list', skills: await this.skills.list() });
         return;
@@ -385,6 +392,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         connection.send({ type: 'conversation.entries', conversationId: command.conversationId, entries: [...entries], start });
         return;
       }
+      case 'preview.choose':
+      case 'preview.choices':
+        return this.previews.handle(connection, command);
       case 'conversation.rename':
         return this.renameConversation.execute(command.conversationId, command.title);
       case 'conversation.archive':

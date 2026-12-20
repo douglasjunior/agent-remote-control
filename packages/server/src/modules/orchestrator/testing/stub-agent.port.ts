@@ -18,7 +18,6 @@ export class StubAgentPort implements IAgentPort {
   lastAgentMessage = '';
   currentSessionId?: string = undefined;
   supportsSteering = false;
-  supportsHttpMcp = false;
   keepsSessionDirectory = false;
   connected = false;
   connectCalls = 0;
