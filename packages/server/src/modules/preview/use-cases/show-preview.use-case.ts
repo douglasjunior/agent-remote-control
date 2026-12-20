@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { startOrder } from '../../projects/utils/project-preview.util.js';
 import { SHOW_PREVIEW_TIMEOUT_MS } from '../constants/preview-limits.constant.js';
 import type { PreviewState } from '../models/preview-state.model.js';
+import { IPreviewChoicePort } from '../ports/preview-choice.port.js';
 import { IPreviewFocusNotifierPort } from '../ports/preview-focus-notifier.port.js';
 import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewRunsService } from '../services/preview-runs.service.js';
@@ -17,7 +18,7 @@ export type ShowPreviewInput = {
   readonly conversationId: string;
   readonly project?: string;
   readonly taskId?: string;
-  /** The web service to show; the project's first one when left out. */
+  /** The web service to show, which becomes the conversation's choice; left out, the one chosen last, else the project's first. */
   readonly service?: string;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
@@ -36,7 +37,8 @@ type Settlement =
 /**
  * Starts the dev preview of a web service of a project or task folder, with the services it needs (again for what
  * failed), waits until it is running or something on its way failed (up to `SHOW_PREVIEW_TIMEOUT_MS`), and tells open web pages of the
- * conversation to open the preview panel on it.
+ * conversation to open the preview panel on it. Which web service it shows is the conversation's choice for the
+ * project (`IPreviewChoicePort`) when the project still offers it, and naming one makes it the choice.
  */
 @Injectable()
 export class ShowPreviewUseCase {
@@ -45,6 +47,7 @@ export class ShowPreviewUseCase {
     private readonly runs: PreviewRunsService,
     private readonly startPreview: StartPreviewUseCase,
     @Inject(IPreviewFocusNotifierPort) private readonly focusNotifier: IPreviewFocusNotifierPort,
+    @Inject(IPreviewChoicePort) private readonly choices: IPreviewChoicePort,
     private readonly outputs: PreviewOutputService,
   ) {}
 
@@ -60,9 +63,12 @@ export class ShowPreviewUseCase {
     if (target.preview === null || previews.length === 0) {
       return { ok: false, error: `Project "${target.project}" has no preview recorded: its setup steps and services are recorded with \`project_set_preview\` before it can be shown.` };
     }
-    const service = input.service ?? previews[0];
+    const service = input.service ?? await this.chosenService(input.conversationId, target.project, previews);
     if (!previews.includes(service)) {
       return { ok: false, error: `Project "${target.project}" has no web service "${service}". Its previews are: ${previews.join(', ')}.` };
+    }
+    if (input.service !== undefined) {
+      await this.choices.save(input.conversationId, target.project, service);
     }
     // An agent shows a preview after fixing what failed in it, so what failed starts again.
     const outcome = await this.startPreview.execute({ project: target.project, task: target.task, mode: 'dev', service, action: 'retry' });
@@ -87,6 +93,11 @@ export class ShowPreviewUseCase {
       case 'stopped':
         return { ok: false, error: 'The preview stopped before it was ready.' };
     }
+  }
+
+  private async chosenService(conversationId: string, project: string, previews: readonly string[]): Promise<string> {
+    const chosen = await this.choices.get(conversationId, project);
+    return chosen !== null && previews.includes(chosen) ? chosen : previews[0];
   }
 
   private waitForSettlement(

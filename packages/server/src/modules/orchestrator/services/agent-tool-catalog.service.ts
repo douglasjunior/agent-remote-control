@@ -258,11 +258,11 @@ export class AgentToolCatalogService {
   private previewShowTool(): AgentToolDefinition {
     return {
       name: 'preview_show',
-      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task.',
+      description: 'Starts the dev preview of a web service of a project or task folder, with the services it depends on, waits until it is ready or fails, and opens the preview panel for the user. Pass either project or task, one of them. service is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user\'s choice as it is; named, it shows that web service and makes it the user\'s choice, for when a specific preview must be shown, as when fixing a service that failed.',
       inputSchema: object({
-        project: string('Project folder name in the workspace.'),
-        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder.'),
-        service: string('The web service to show; the first one recorded when left out.'),
+        project: string('Project folder name in the workspace. Pass exactly one of project and task.'),
+        task: string('Task id on the conversation board (e.g. "T-1") to preview its task folder. Pass exactly one of project and task.'),
+        service: string('Optional. Left out: the preview the user chose last in this conversation (the first recorded web service when they never chose one), and the user\'s choice stays as it is. Named: that web service, which becomes the user\'s choice; use it when a specific preview must be shown, as when fixing a service that failed.'),
       }),
     };
   }

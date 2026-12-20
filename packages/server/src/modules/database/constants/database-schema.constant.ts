@@ -15,6 +15,7 @@ import { PreferencesEntity } from '../../orchestrator/entities/preferences.entit
 import { SessionEntity } from '../../orchestrator/entities/session.entity.js';
 import { SquadProfileEntity } from '../../orchestrator/entities/squad-profile.entity.js';
 import { SquadEntity } from '../../orchestrator/entities/squad.entity.js';
+import { PreviewChoiceEntity } from '../../preview/entities/preview-choice.entity.js';
 import { ProjectPreviewPortEntity } from '../../projects/entities/project-preview-port.entity.js';
 import { ProjectPreviewEntity } from '../../projects/entities/project-preview.entity.js';
 import { ProjectServiceVariableEntity } from '../../projects/entities/project-service-variable.entity.js';
@@ -52,14 +53,15 @@ import { DropRetiredSettings1795370000000 } from '../migrations/1795370000000-dr
 import { AddPreviewPrepareCommand1795380000000 } from '../migrations/1795380000000-add-preview-prepare-command.migration.js';
 import { AddPreviewCleanupCommand1795390000000 } from '../migrations/1795390000000-add-preview-cleanup-command.migration.js';
 import { CreateProjectServiceVariable1795400000000 } from '../migrations/1795400000000-create-project-service-variable.migration.js';
+import { CreatePreviewChoice1795410000000 } from '../migrations/1795410000000-create-preview-choice.migration.js';
 
 
 /** Every entity of the database, whichever module owns it. */
 export const DATABASE_ENTITIES = [
   LegacyImportEntity, ConversationEntity, ConversationEntryEntity, PromptHistoryEntity, SettingEntity, PreferencesEntity, AgentSettingsEntity, AgentProfileEntity, SquadEntity, SquadProfileEntity,
   ArtifactEntity, ArtifactRefinementEntity, ArtifactSectionEntity, ArtifactDependencyEntity, ArtifactProjectEntity, ArtifactPullRequestEntity, ArtifactHistoryEntity,
-  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity, PushSubscriptionEntity, ProjectPreviewEntity, ProjectPreviewPortEntity, ProjectServiceVariableEntity,
+  ArtifactHistoryChangeEntity, ArtifactCounterEntity, SessionEntity, AgentSessionEntity, OpenWorkEntity, PushSubscriptionEntity, ProjectPreviewEntity, ProjectPreviewPortEntity, ProjectServiceVariableEntity, PreviewChoiceEntity,
 ];
 
 /** Every migration, oldest first. A migration once released is never edited: a schema change is a new migration. */
-export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000, AddConversationDraft1795340000000, AddArtifactHistoryCodes1795350000000, CreateProjectPreview1795360000000, DropRetiredSettings1795370000000, AddPreviewPrepareCommand1795380000000, AddPreviewCleanupCommand1795390000000, CreateProjectServiceVariable1795400000000];
+export const DATABASE_MIGRATIONS = [CreateLegacyImport1795150000000, CreateWebHistory1795150145081, CreateSettings1795160000000, CreateAgentSettings1795170000000, CreateSquads1795180000000, CreateArtifacts1795190000000, CreateSessions1795200000000, CreateOpenWork1795210000000, AddOpenWorkUpdates1795220000000, AddAgentSessionPromptHash1795230000000, AddArtifactProjects1795240000000, KeyFeatureSessionsToRoot1795250000000, CreatePushSubscriptions1795260000000, CreateProjectSettings1795263000000, AddAgentSessionCwd1795270000000, AddProjectBuildSettings1795280000000, AddProjectCommandMetadata1795290000000, AddProjectPreviewPort1795300000000, DropProjectRecordedBy1795310000000, AddArtifactQuickLane1795320000000, DropArtifactLane1795330000000, AddConversationDraft1795340000000, AddArtifactHistoryCodes1795350000000, CreateProjectPreview1795360000000, DropRetiredSettings1795370000000, AddPreviewPrepareCommand1795380000000, AddPreviewCleanupCommand1795390000000, CreateProjectServiceVariable1795400000000, CreatePreviewChoice1795410000000];

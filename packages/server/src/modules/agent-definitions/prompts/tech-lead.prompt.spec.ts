@@ -34,6 +34,11 @@ describe('tech-lead.prompt', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('For a preview, it is whether the preview runs, or what keeps it from running and the change to the project it needs.');
   });
 
+  it('should name the web service that failed when showing a preview again', () => {
+    expect(TECH_LEAD_SYSTEM_PROMPT).toContain('show it with `<preview_show project="..." service="..."/>` (or `task="T-1"` in place of `project`) until it runs, naming in `service` the web service that failed');
+    expect(buildTechLeadSystemPrompt('tools')).toContain('show it with `preview_show` until it runs, naming in `service` the web service that failed: left out, `preview_show` shows the preview the user chose last, and naming one makes it the user\'s choice.');
+  });
+
   it('should write for a developer with no memory of this session', () => {
     expect(TECH_LEAD_SYSTEM_PROMPT).toContain('A developer with no memory of this session implements each task from the task alone');
   });

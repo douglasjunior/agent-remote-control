@@ -63,6 +63,7 @@ describe('parseServerEvent', () => {
     { type: 'preview.refused', requestId: 'r', project: 'shop', mode: 'dev', reason: 'This preview is not running' },
     { type: 'preview.refused', project: 'shop', task: { conversationId: 'web-1', taskId: 'T-3' }, mode: 'bundled', reason: 'The task has no folder yet' },
     { type: 'preview.targets', conversationId: 'web-1', taskIds: ['T-3'] },
+    { type: 'preview.choices', conversationId: 'web-1', choices: { shop: 'admin' } },
     { type: 'project.variables', requestId: 'r', project: 'shop', services: [{ service: 'api', variables: [{ key: 'API_KEY', value: 's3cret' }] }], revision: '2' },
     { type: 'project.variables.keyList', requestId: 'r', project: 'shop', services: [{ service: 'api', keys: [{ key: 'API_KEY', hasValue: true }, { key: 'EMPTY', hasValue: false }] }], missing: true },
     { type: 'project.variables.result', requestId: 'r', project: 'shop', result: { outcome: 'saved', revision: '3' } },

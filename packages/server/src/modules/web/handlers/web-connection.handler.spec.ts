@@ -15,6 +15,7 @@ import { StubAgentSkillsPort } from '../../orchestrator/testing/stub-agent-skill
 import { dataDirectoryAt, serverEnvironmentOf } from '../../paths/testing/fixed-directories.js';
 import { createPreviewKit } from '../../preview/testing/create-preview-kit.js';
 import { PREVIEW_NOT_CONFIGURED_ERROR } from '../../preview/use-cases/start-preview.use-case.js';
+import { previewService } from '../../projects/testing/project-preview.fixture.js';
 import { EditPreviewCommandsUseCase } from '../../projects/use-cases/edit-preview-commands.use-case.js';
 import { ListVariableKeysUseCase } from '../../projects/use-cases/list-variable-keys.use-case.js';
 import { ReadProjectPreviewUseCase } from '../../projects/use-cases/read-project-preview.use-case.js';
@@ -104,6 +105,7 @@ describe('WebConnectionHandler', () => {
   let push: ReturnType<typeof createWebPush>;
   let speechSetup: StubSpeechSetup;
   let remoteLink: ReturnType<typeof createRemoteLink>;
+  let previewKit: ReturnType<typeof createPreviewKit>;
 
   beforeEach(() => {
     rs.useFakeTimers();
@@ -126,17 +128,20 @@ describe('WebConnectionHandler', () => {
     const accessToken = new AccessTokenService(dataDirectoryAt('/unused'), new InMemoryLockedFilesFake(), new RuntimeSettingsService());
     remoteLink = createRemoteLink(harness.registry);
     remoteLink.web.onModuleInit();
-    const previewKit = createPreviewKit();
+    previewKit = createPreviewKit();
     const previews = new WebPreviewService(
       previewKit.open,
       previewKit.start,
       previewKit.listTasks,
       previewKit.issueTicket,
+      previewKit.choose,
+      previewKit.listChoices,
       previewKit.runs,
       previewKit.projectPreviews,
       harness.registry,
       previewKit.focusNotifier,
       previewKit.reloadNotifier,
+      previewKit.choices,
       new TaskFoldersChangeNotifierService(),
     );
     speechSetup = new StubSpeechSetup();
@@ -530,6 +535,23 @@ describe('WebConnectionHandler', () => {
         { type: 'preview.state', project: 'shop', mode: 'dev', configured: false, previews: [], state: { status: 'stopped', reason: 'not-started' } },
         { type: 'preview.refused', project: 'missing', reason: 'Unknown project "missing"' },
         { type: 'preview.refused', project: 'shop', reason: PREVIEW_NOT_CONFIGURED_ERROR.error, code: 'preview.notConfigured' },
+      ]);
+    });
+
+    it('should route the choice of a preview of a conversation, and refuse one of an unknown conversation', async () => {
+      harness.store.seed('web-1');
+      await previewKit.projectPreviews.save('shop', { setup: [], services: [previewService({ name: 'site', command: 'site --port {port}', web: true })] });
+
+      connection.receive({ type: 'preview.choose', conversationId: 'web-1', project: 'shop', service: 'site' });
+      await settle();
+      connection.receive({ type: 'preview.choices', conversationId: 'web-1' });
+      await settle();
+      connection.receive({ type: 'preview.choices', conversationId: 'web-missing' });
+      await settle();
+
+      expect(sent()).toMatchObject([
+        { type: 'preview.choices', conversationId: 'web-1', choices: { shop: 'site' } },
+        { type: 'error', message: 'Unknown conversation', conversationId: 'web-missing' },
       ]);
     });
 

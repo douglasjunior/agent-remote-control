@@ -22,8 +22,8 @@ const UPSERT_ENTRY = `
   ON CONFLICT ("conversation_id", "entry_id") DO UPDATE SET "at" = excluded."at", "type" = excluded."type", "payload" = excluded."payload"
   RETURNING "position"`;
 
-/** A conversation that settings, sessions, work or a board belong to is a conversation, whatever its flag says. */
-const HAS_OWNED_ROWS = ['agent_settings', 'session', 'artifact', 'open_work']
+/** A conversation that settings, sessions, work, a board or preview choices belong to is a conversation, whatever its flag says. */
+const HAS_OWNED_ROWS = ['agent_settings', 'session', 'artifact', 'open_work', 'preview_choice']
   .map(table => `EXISTS (SELECT 1 FROM "${table}" WHERE "${table}"."conversation_id" = "conversation"."id")`)
   .join(' OR ');
 

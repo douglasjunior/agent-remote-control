@@ -9,7 +9,9 @@ import { PreviewOutputService } from '../services/preview-output.service.js';
 import { PreviewRunsService } from '../services/preview-runs.service.js';
 import { PreviewTargetService } from '../services/preview-target.service.js';
 import { PreviewVariablesService } from '../services/preview-variables.service.js';
+import { ChoosePreviewUseCase } from '../use-cases/choose-preview.use-case.js';
 import { IssuePreviewTicketUseCase } from '../use-cases/issue-preview-ticket.use-case.js';
+import { ListPreviewChoicesUseCase } from '../use-cases/list-preview-choices.use-case.js';
 import { ListPreviewTasksUseCase } from '../use-cases/list-preview-tasks.use-case.js';
 import { OpenPreviewUseCase } from '../use-cases/open-preview.use-case.js';
 import { ShowPreviewUseCase } from '../use-cases/show-preview.use-case.js';
@@ -18,6 +20,7 @@ import { WatchPreviewOutputUseCase } from '../use-cases/watch-preview-output.use
 
 import {
   StubPreviewBundlePort,
+  StubPreviewChoicePort,
   StubPreviewFocusNotifierPort,
   StubPreviewNetworkPort,
   StubPreviewProcessPort,
@@ -45,6 +48,7 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
   const fingerprints = new StubFileFingerprintPort();
   const focusNotifier = new StubPreviewFocusNotifierPort();
   const reloadNotifier = new StubPreviewReloadNotifierPort();
+  const choices = new StubPreviewChoicePort();
   const { service: artifacts } = createArtifactsService({
     conversationId: PREVIEW_CONVERSATION,
     initial: [
@@ -71,13 +75,16 @@ export function createPreviewKit(folders: readonly string[] = ['shop', 'notes'])
     fingerprints,
     focusNotifier,
     reloadNotifier,
+    choices,
     outputs,
     runs,
     targets,
     start,
-    show: new ShowPreviewUseCase(targets, runs, start, focusNotifier, outputs),
+    show: new ShowPreviewUseCase(targets, runs, start, focusNotifier, choices, outputs),
     open: new OpenPreviewUseCase(targets, runs, start),
     listTasks: new ListPreviewTasksUseCase(targets),
+    listChoices: new ListPreviewChoicesUseCase(choices),
+    choose: new ChoosePreviewUseCase(targets, choices),
     issueTicket: new IssuePreviewTicketUseCase(targets, runs),
     watchOutput: new WatchPreviewOutputUseCase(targets, outputs),
   };

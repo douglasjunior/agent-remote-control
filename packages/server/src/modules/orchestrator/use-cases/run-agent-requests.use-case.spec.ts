@@ -11,7 +11,7 @@ import { PreviewOutputService } from '../../preview/services/preview-output.serv
 import { PreviewRunsService } from '../../preview/services/preview-runs.service.js';
 import { PreviewTargetService } from '../../preview/services/preview-target.service.js';
 import { PreviewVariablesService } from '../../preview/services/preview-variables.service.js';
-import { StubPreviewBundlePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
+import { StubPreviewBundlePort, StubPreviewChoicePort, StubPreviewNetworkPort, StubPreviewProcessPort } from '../../preview/testing/stub-preview-ports.js';
 import { StubPreviewProxyPort } from '../../preview/testing/stub-preview-proxy.js';
 import { ShowPreviewUseCase } from '../../preview/use-cases/show-preview.use-case.js';
 import { StartPreviewUseCase } from '../../preview/use-cases/start-preview.use-case.js';
@@ -66,7 +66,7 @@ function setup(initialProjects: string[] = ['shop']) {
   const taskFolders = new StubTaskFoldersPort();
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, taskFolders);
   const previewFocus = new PreviewFocusNotifierService();
-  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), previewFocus, previewOutputs);
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), previewFocus, new StubPreviewChoicePort(), previewOutputs);
   const projectGit = new StubProjectGitPort();
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const undoDirectChange = new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime);
@@ -82,7 +82,7 @@ function setupSkills() {
   const projects = new CreateProjectFromTemplateUseCase(workspace, new StubProjectTemplatesPort(), new StubProjectRepositoryPort(), projectPreviews, new StubProjectSetupPort(), new StubGitAvailability());
   const previewRuns = new PreviewRunsService(new StubPreviewProcessPort(), new StubPreviewNetworkPort(), new StubPreviewProxyPort(), new StubPreviewBundlePort(), new StubRuntimeSettings(), new StubFileFingerprintPort(), new PreviewOutputService(), new PreviewVariablesService(new StubProjectVariablesPort(projectPreviews)));
   const previewTargets = new PreviewTargetService(workspace, projectPreviews, artifacts.service, new StubTaskFoldersPort());
-  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService(), new PreviewOutputService());
+  const showPreview = new ShowPreviewUseCase(previewTargets, previewRuns, new StartPreviewUseCase(previewTargets, previewRuns), new PreviewFocusNotifierService(), new StubPreviewChoicePort(), new PreviewOutputService());
   const runtime = new ConversationRuntimeService(new StubAgentPortFactory(), new AgentToolSessionsService(), new StubRuntimeSettings());
   const projectGit = new StubProjectGitPort();
   const useCase = new RunAgentRequestsUseCase(artifacts.service, new AgentRegistryService(), new ArtifactPromptFormatterService(), skills, new AgentRequestParserService(), projects, new ReadProjectPreviewUseCase(workspace, projectPreviews), new RecordProjectPreviewUseCase(workspace, projectPreviews), showPreview, new UndoDirectChangeUseCase(artifacts.service, projectGit, runtime), new TaskFlowService(new StubTaskFoldersPort()), new ListVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)), new AddVariableKeysUseCase(workspace, new StubProjectVariablesPort(projectPreviews)));

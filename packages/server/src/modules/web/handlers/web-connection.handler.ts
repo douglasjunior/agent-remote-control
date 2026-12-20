@@ -392,6 +392,9 @@ export class WebConnectionHandler implements OnModuleInit, OnModuleDestroy {
         connection.send({ type: 'conversation.entries', conversationId: command.conversationId, entries: [...entries], start });
         return;
       }
+      case 'preview.choose':
+      case 'preview.choices':
+        return this.previews.handle(connection, command);
       case 'conversation.rename':
         return this.renameConversation.execute(command.conversationId, command.title);
       case 'conversation.archive':

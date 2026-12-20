@@ -293,6 +293,13 @@ describe('ceo.prompt', () => {
       expect(prompt).not.toContain('project_set_preview');
     });
 
+    it('should say which web service preview_show shows, with the tags and with the tool', () => {
+      const choice = '`service` is optional: left out, it shows the preview the user chose last in this conversation (the first recorded web service when they never chose one) and leaves the user\'s choice as it is; named, it shows that web service and makes it the user\'s choice, for when a specific preview must be shown, as when fixing a service that failed.';
+
+      expect(buildCeoSystemPrompt([], 'tags')).toContain(`Pass \`project\` or \`task\`, one of them. ${choice}`);
+      expect(buildCeoSystemPrompt([], 'tools')).toContain(`Pass \`project\` or \`task\`, one of them. ${choice}`);
+    });
+
     it('should send a project without a preview, or a failing one, to the agents the CEO may call that record and show previews', () => {
       const lead = agent('TECH_LEAD', { projects: { setPreview: true, showPreview: true } });
       const support = agent('IT_SUPPORT', { projects: { setPreview: true, showPreview: true }, delegation: { userInitiatedOnly: true } });

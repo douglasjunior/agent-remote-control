@@ -28,6 +28,10 @@ describe('project-preview skill', () => {
       expect(content).toContain('a `HOST=` assignment is redundant');
     });
 
+    it('should say which web service preview_show shows when the service is left out and when it is named', () => {
+      expect(content).toContain('`preview_show` takes `project` or `task`, one of them, and an optional `service`: left out, it shows the preview the user chose last (the first web service when they never chose one) and leaves their choice as it is; named, it shows that web service and makes it the user\'s choice, as when showing the one that failed');
+    });
+
     it('should ignore a file generated from variables in a preparation', () => {
       expect(content).toContain('`git check-ignore`');
       expect(content).toContain('never versioned');

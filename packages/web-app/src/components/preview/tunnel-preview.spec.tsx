@@ -178,12 +178,11 @@ describe('TunnelPreview', () => {
 
     it('should keep the preview chosen for live reload when the bundled preview cannot build it', async () => {
       const { user, app, panel } = await openRemote();
-      act(() => app.connection.emitEvent({ type: 'preview.focus', conversationId: 'c1', target: { project: 'shop' }, service: 'admin' }));
+      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
       await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'admin' }));
 
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', reason: 'not built', code: 'preview.unknownService' }));
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' });
-      expect(localStorage.getItem('arc.previewService.c1.shop')).toBe('admin');
 
       await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
       await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' }));

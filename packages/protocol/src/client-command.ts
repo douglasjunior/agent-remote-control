@@ -120,6 +120,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   /** Asks which tasks of the conversation have a folder to preview. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string().min(1) }),
   /**
+   * The person picked `service` as the preview of `project` for the conversation. The server keeps it and tells every
+   * connection with `preview.choices`; a project or service that does not exist is answered by `preview.refused`.
+   */
+  z.object({ type: z.literal('preview.choose'), conversationId: z.string().min(1), project: z.string().min(1), service: previewNameSchema }),
+  /** Asks for the previews the person chose in the conversation, answered by `preview.choices`. */
+  z.object({ type: z.literal('preview.choices'), conversationId: z.string().min(1) }),
+  /**
    * Issues a short-lived ticket to open the authenticated preview proxy for a running dev preview. `host` is the
    * hostname the page used to reach this server; the proxy answers only requests addressed to it.
    */

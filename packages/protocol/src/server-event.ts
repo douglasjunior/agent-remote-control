@@ -203,6 +203,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('project.variables.changed'), project: z.string(), missing: z.boolean() }),
   /** Answers `preview.targets` with the ids of the tasks whose folder exists. */
   z.object({ type: z.literal('preview.targets'), conversationId: z.string(), taskIds: z.array(z.string()) }),
+  /**
+   * The preview (a web service) the person chose for each project of the conversation. Answers `preview.choices` and is
+   * sent to every connection when a choice of the conversation changes, whether the person or an agent made it.
+   */
+  z.object({ type: z.literal('preview.choices'), conversationId: z.string(), choices: z.record(z.string(), z.string()) }),
   /** Sent when the server wants open web pages of a conversation to open the preview panel on a target and, when given, one of its previews. */
   z.object({ type: z.literal('preview.focus'), conversationId: z.string().min(1), target: previewTargetSchema, service: previewNameSchema.optional() }),
   /** Sent when the server wants open panels showing this preview target to reload their page. */

@@ -44,6 +44,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   task" or "has no folder yet". A task folder mirrors its project, so the project's preview runs in it unchanged.
 - `PreviewTargetService.resolveTask(conversationId, taskId)` resolves a task of the conversation to its project and task folder without requiring the caller to name the project.
 - `ListPreviewTasksUseCase` answers `preview.targets` with the ids of the conversation's tasks whose folder exists.
+- The preview the person looks at is kept per conversation and project (task folders share the project's) by `IPreviewChoicePort` (`all`, `get`, `save`, `onChange`; `SqlitePreviewChoiceAdapter` over the `preview_choice` table, which has no foreign key to `conversation`, as the other per-conversation tables of the orchestrator, because a conversation of any channel keeps choices). `save` tells the listeners only when the stored service changes. `ChoosePreviewUseCase` keeps what the person picked in the panel when the project exists and offers the service in dev (`preview.unknownProject`, `preview.unknownService` otherwise); `ListPreviewChoicesUseCase` reads a conversation's choices.
 - The workspace module owns the news of task folders: `GitTaskFoldersAdapter` calls `ITaskFoldersChangeNotifierPort.notify({ conversationId, taskId, change })`
   with `created` when a folder appears (not when an existing one is completed) and `released` when a release removed one
   that existed (not when it kept it). `ReleaseTaskFoldersUseCase` runs `ITaskFoldersPort.release` inside
@@ -55,8 +56,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `stopped` with `released` when the folder was removed, and as `idle` when it stayed (uncommitted work, a git refusal,
   a missing repository) or the work failed, which makes their panels open the previews again. `WebPreviewService` broadcasts `preview.targets` for the conversation on either change.
 - `ShowPreviewUseCase.execute({ conversationId, project?, taskId?, service?, timeoutMs?, signal? })` resolves the target,
-  starts the dev preview of `service` (the first web service when left out; one the project does not offer is refused
-  with the list) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
+  starts the dev preview of `service` (left out, the conversation's stored choice for the project while the project still offers it, else the first web service; a named one the project does not offer is refused
+  with the list; a named one becomes the conversation's stored choice once validated, before the preview starts, so a start that fails still leaves it chosen; a stored choice the recorded preview does not offer stays stored, unused, until it is offered again) as a retry, so what failed starts again after the agent fixed it, waits until that service runs or a setup step or a service it needs fails (up to
   `timeoutMs`, `SHOW_PREVIEW_TIMEOUT_MS` (90 s) when left out; a setup step that is not done counts as starting even under
   a service that runs, so a setup run again is waited for, or until `signal` aborts; an agent on the tools interface
   passes `SHOW_PREVIEW_TOOL_TIMEOUT_MS`, 30 s, well under the 60 s an agent CLI waits for a tool; both live in
@@ -245,10 +246,10 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 ## Web channel
 
 - Commands: `preview.open` and `preview.retry`, each `{ project, task?, mode?, service? }`, `preview.rebuild { project,
-  task?, service }`, `preview.targets { conversationId }` and `preview.ticket { requestId, project, task?, service, host }`
+  task?, service }`, `preview.targets { conversationId }`, `preview.choose { conversationId, project, service }`, `preview.choices { conversationId }` and `preview.ticket { requestId, project, task?, service, host }`
   (`host` is the hostname the page used to reach the server, with brackets for IPv6). They answer the requester with
   `preview.state`, `preview.refused { requestId?, project, task?, mode?, service?, reason, code?, params? }`,
-  `preview.targets { conversationId, taskIds }` or `preview.ticket { requestId, project, task?, service, port, ticket }`
+  `preview.targets { conversationId, taskIds }`, `preview.choices { conversationId, choices }` (the previews chosen by project) or `preview.ticket { requestId, project, task?, service, port, ticket }`
   (the answer echoes the command's `requestId`). `preview.output.watch { watchId, project, task?, mode, source }` starts a
   reading of output for the connection and `preview.output.unwatch { watchId }` ends it (`WebPreviewOutputService`, which
   the handler also closes with the connection): at most `MAX_PREVIEW_OUTPUT_WATCHES` (4) per connection, a repeated
@@ -257,7 +258,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `PREVIEW_OUTPUT_FLUSH_MS` (250 ms) and goes out as one `preview.output { watchId, reset, lines, cut }`; past
   `PREVIEW_OUTPUT_EVENT_BYTES` (32 KiB) the event becomes a `reset` with the end of it and `cut`. `WebPreviewService` also broadcasts `preview.state { project, task?,
   mode, configured, previews, state }` to every connection on each change, so a second browser and the idle stop stay in
-  sync; `previews` and `configured` come from the recorded preview (`previewChoices`). It subscribes to
+  sync; `previews` and `configured` come from the recorded preview (`previewChoices`). A `preview.choose` is refused to the requester with `preview.refused` and is otherwise stored (an unknown conversation is answered by the handler's `error`); the new `preview.choices` goes to every connection whenever a choice of that conversation changes, whoever made it. It subscribes to
   `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target, service }` when a preview is shown
   for a conversation, to `IPreviewReloadNotifierPort` and broadcasts `preview.reload { project, task? }` when a
   direct-change run settles cleanly as `DONE`, and to `IProjectPreviewPort.onChange` and broadcasts `preview.changed {
@@ -293,10 +294,10 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   every minute (`PREVIEW_POLL_MS`); its event listener sends one more when its own target is reported `stopped` with
   reason `idle` or `changed` while configured, and when a `preview.changed` names its project; `shutdown` waits for
   the reconnection and `released` is not opened again. Which preview it asks for is `usePreviewChoice`
-  (`use-preview-choice.ts`): the one the person picked (`selectService`) or a `preview.focus` named, remembered per
-  conversation and project (`arc.previewService.<conversationId>.<project>`), asked for while the project offers it
-  (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
-  mode (the panel then opens the first) and, in `dev`, where every web service is a preview, forgets it; picking it
+  (`use-preview-choice.ts`): the one the server keeps for the conversation and project: it sends `preview.choices` when the connection opens (a
+  reconnection included) and takes each `preview.choices` of its conversation (the server sends one whenever a choice changes, a `preview_show` of an agent included, so a `preview.focus` needs no handling here); `selectService` sends
+  `preview.choose`. It is asked for while the project offers it (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
+  mode (the panel then opens the first); picking it
   again, or a state of that target and mode that offers it again (as after an agent records it back and focuses it),
   asks for it again. The commands carry it only when there is one, so the server opens the first otherwise.
   `service` is what the panel shows: the requested preview, else the first one offered. The target and state helpers

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useConnection } from '../../connection/connection-context.js';
 
-import { forgetPreviewService, readPreviewService, rememberPreviewService } from './preview-service-memory.js';
 import { previewKey, type PreviewTarget, type PreviewView, sameTarget } from './preview-view.js';
 
+
+const NO_CHOICES: Readonly<Record<string, string>> = {};
 
 /**
  * The preview to ask for: the one `wanted` (picked or focused), unless the server refused it here, and while the
@@ -19,54 +20,56 @@ export function requestedPreview(wanted: string | undefined, refused: string | u
 }
 
 /**
- * Which preview (web service) of `target` the panel asks for and shows in `mode`. The one the person picked
- * (`select`) or a `preview.focus` named is remembered per conversation and project, across reloads. A
+ * Which preview (web service) of `target` the panel asks for and shows in `mode`. The server keeps the one the person
+ * picked (`select`) or an agent showed per conversation and project: the panel asks for the conversation's choices when
+ * the connection opens and takes each `preview.choices` of the conversation, which the server sends whenever a choice changes, an agent's `preview_show` included. A
  * `preview.unknownService` refusal stops asking for it in that target and mode, until a state of theirs offers it
- * again or the person picks it; in `dev`, where every web service is a preview, it is also forgotten. `service` is what
- * the panel shows: the requested preview, else the first one offered.
+ * again or the person picks it. `service` is what the panel shows: the requested preview, else the first one offered.
  */
 export function usePreviewChoice(conversationId: string, target: PreviewTarget | null, mode: PreviewMode, view: PreviewView | null) {
-  const { connection } = useConnection();
-  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
+  const { connection, status } = useConnection();
+  const [known, setKnown] = useState<{ readonly conversationId: string; readonly choices: Readonly<Record<string, string>> }>({ conversationId, choices: {} });
   const [refused, setRefused] = useState<Readonly<Record<string, string>>>({});
   const key = target === null ? null : previewKey(target, mode);
-  const wanted = target === null ? undefined : chosen[target.project] ?? readPreviewService(conversationId, target.project);
+  const chosen = known.conversationId === conversationId ? known.choices : NO_CHOICES;
+  const wanted = target === null ? undefined : chosen[target.project];
   const requested = requestedPreview(wanted, key === null ? undefined : refused[key], view);
 
+  useEffect(() => {
+    if (status === 'open') {
+      connection.send({ type: 'preview.choices', conversationId });
+    }
+  }, [connection, status, conversationId]);
+
   useEffect(() => connection.onEvent((event) => {
-    if (event.type === 'preview.state') {
+    if (event.type === 'preview.choices' && event.conversationId === conversationId) {
+      setKnown({ conversationId, choices: event.choices });
+    } else if (event.type === 'preview.state') {
       const stateKey = previewKey(event, event.mode);
-      setRefused((known) => {
-        const refusedHere = known[stateKey];
+      setRefused((current) => {
+        const refusedHere = current[stateKey];
         if (refusedHere === undefined || !event.previews.includes(refusedHere)) {
-          return known;
+          return current;
         }
-        const { [stateKey]: _offered, ...others } = known;
+        const { [stateKey]: _offered, ...others } = current;
         return others;
       });
-    } else if (event.type === 'preview.focus' && event.conversationId === conversationId && event.service !== undefined) {
-      const { service: focused } = event;
-      setChosen(known => ({ ...known, [event.target.project]: focused }));
     } else if (
       event.type === 'preview.refused' && event.code === 'preview.unknownService' && event.service !== undefined
       && event.service === requested && target !== null && sameTarget(event, target) && (event.mode ?? 'dev') === mode
     ) {
       const { service: unknown } = event;
-      setRefused(known => ({ ...known, [previewKey(target, mode)]: unknown }));
-      if (mode === 'dev') {
-        forgetPreviewService(conversationId, target.project);
-        setChosen(({ [target.project]: _forgotten, ...known }) => known);
-      }
+      setRefused(current => ({ ...current, [previewKey(target, mode)]: unknown }));
     }
   }), [connection, conversationId, target, mode, requested]);
 
   const select = useCallback((next: string) => {
     if (target !== null) {
-      rememberPreviewService(conversationId, target.project, next);
-      setChosen(known => ({ ...known, [target.project]: next }));
-      setRefused(({ [previewKey(target, mode)]: _picked, ...known }) => known);
+      connection.send({ type: 'preview.choose', conversationId, project: target.project, service: next });
+      setKnown(current => ({ conversationId, choices: { ...(current.conversationId === conversationId ? current.choices : NO_CHOICES), [target.project]: next } }));
+      setRefused(({ [previewKey(target, mode)]: _picked, ...others }) => others);
     }
-  }, [conversationId, target, mode]);
+  }, [connection, conversationId, target, mode]);
 
   return { requested, service: requested ?? view?.previews[0] ?? null, select };
 }
