@@ -1,3 +1,4 @@
+import { PREVIEW_PAGE_SCRIPT_PATH } from '@agent-remote-control/protocol/preview';
 import {
   decodePreviewAck,
   decodePreviewFrame,
@@ -21,7 +22,7 @@ import {
   type PreviewResponseFrame,
 } from '@agent-remote-control/protocol/preview-frames';
 import { Logger } from '@nestjs/common';
-import { Readable } from 'node:stream';
+import { pipeline, Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 
 import type { IPreviewBundlePort } from '../ports/preview-bundle.port.js';
@@ -36,8 +37,10 @@ import {
   MIN_COMPRESSED_BYTES,
   upstreamRequestHeaders,
 } from '../utils/preview-http.util.js';
+import { insertPageScript, PREVIEW_PAGE_SCRIPT, takesPageScript } from '../utils/preview-page-script.util.js';
 import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
+import { PreviewPageScriptTransform } from './preview-page-script-transform.js';
 import type { PreviewRunsService } from './preview-runs.service.js';
 import type { PreviewTargetService } from './preview-target.service.js';
 
@@ -229,6 +232,10 @@ export class PreviewTunnelSession {
         await this.respond(requestId, { status: 200, statusText: 'OK', headers: [['content-type', 'application/octet-stream']], encoding: 'identity' }, new Uint8Array(PREVIEW_PROBE_BYTES), controller);
         return;
       }
+      if (head.path === PREVIEW_PAGE_SCRIPT_PATH) {
+        await this.respond(requestId, { status: 200, statusText: 'OK', headers: [['content-type', 'text/javascript; charset=utf-8'], ['cache-control', 'no-cache']], encoding: 'identity' }, new TextEncoder().encode(PREVIEW_PAGE_SCRIPT), controller);
+        return;
+      }
       const served = this.servedFrom(target);
       if (served === undefined) {
         this.fail(requestId, 'The preview is not running', 503);
@@ -249,7 +256,10 @@ export class PreviewTunnelSession {
       this.fail(requestId, 'A bundled preview serves files only', 405);
       return;
     }
-    const file = await this.dependencies.bundles.read(directory, head.path);
+    const { bundles } = this.dependencies;
+    // A page the build has no file for is a route of the app, which its entry page draws, as a static host of apps does.
+    const isPage = isDocumentRequest(head.method, headerValue(head.headers, 'sec-fetch-dest'), headerValue(head.headers, 'accept'));
+    const file = await bundles.read(directory, head.path) ?? (isPage ? await bundles.read(directory, '/') : null);
     if (file === null) {
       await this.respond(requestId, { status: 404, statusText: 'Not Found', headers: [['content-type', 'text/plain; charset=utf-8']], encoding: 'identity' }, new TextEncoder().encode('Not found'), controller);
       return;
@@ -259,8 +269,9 @@ export class PreviewTunnelSession {
       await this.respond(requestId, { status: 304, statusText: 'Not Modified', headers, encoding: 'identity' }, new Uint8Array(), controller);
       return;
     }
-    const compress = isCompressible(file.contentType) && file.bytes.length >= MIN_COMPRESSED_BYTES;
-    const body = head.method === 'HEAD' ? new Uint8Array() : compress ? await gzipBytes(file.bytes) : file.bytes;
+    const bytes = takesPageScript(pageRequest(head, 200, file.contentType)) ? insertPageScript(Buffer.from(file.bytes), true)! : file.bytes;
+    const compress = isCompressible(file.contentType) && bytes.length >= MIN_COMPRESSED_BYTES;
+    const body = head.method === 'HEAD' ? new Uint8Array() : compress ? await gzipBytes(bytes) : bytes;
     await this.respond(requestId, { status: 200, statusText: 'OK', headers, encoding: compress && head.method !== 'HEAD' ? 'gzip' : 'identity' }, body, controller);
   }
 
@@ -284,10 +295,12 @@ export class PreviewTunnelSession {
     }
     const contentType = headerValue(response.headers, 'content-type');
     const compress = isCompressible(contentType) && response.status !== 204 && response.status !== 304 && head.method !== 'HEAD';
+    const inject = takesPageScript({ ...pageRequest(head, response.status, contentType), contentEncoding: headerValue(response.headers, 'content-encoding') });
+    const headers = downstreamResponseHeaders(response.headers, port).filter(([name]) => !inject || name.toLowerCase() !== 'accept-ranges');
     await this.respond(
       requestId,
-      { status: response.status, statusText: response.statusText, headers: downstreamResponseHeaders(response.headers, port), encoding: compress ? 'gzip' : 'identity' },
-      compress ? Readable.from(response.body).pipe(createGzip()) : response.body,
+      { status: response.status, statusText: response.statusText, headers, encoding: compress ? 'gzip' : 'identity' },
+      encodedBody(response.body, inject, compress),
       controller,
     );
   }
@@ -379,6 +392,16 @@ export class PreviewTunnelSession {
     this.sockets.forEach(socket => socket.close(1001, 'preview closed'));
     this.pending.clear();
   }
+}
+
+function pageRequest(head: PreviewRequestFrame, status: number, contentType: string | undefined) {
+  return { method: head.method, secFetchDest: headerValue(head.headers, 'sec-fetch-dest'), accept: headerValue(head.headers, 'accept'), status, contentType };
+}
+
+/** The dev server's body with the page script, gzipped, or both; a stream that fails ends the whole chain. */
+function encodedBody(body: AsyncIterable<Uint8Array>, inject: boolean, compress: boolean): AsyncIterable<Uint8Array> {
+  const stages = [...(inject ? [new PreviewPageScriptTransform()] : []), ...(compress ? [createGzip()] : [])];
+  return stages.reduce<AsyncIterable<Uint8Array>>((source, stage) => pipeline(Readable.from(source), stage, () => undefined), body);
 }
 
 function joinBytes(chunks: readonly Uint8Array[]): Uint8Array {

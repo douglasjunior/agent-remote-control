@@ -1,6 +1,6 @@
 import type { ProjectVariableIssue } from '@agent-remote-control/protocol/project-variables';
-import { KeyRound, Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -15,24 +15,7 @@ import { Loading } from './preview-parts.js';
 import { type Draft, type DraftRow, lacksValue, sentRowIds } from './preview-variables-editor.js';
 import { DocumentNotices } from './recorded-document-notices.js';
 import { usePreviewVariables } from './use-preview-variables.js';
-import { useVariablesMissing } from './use-variables-missing.js';
 
-
-/** The button of the panel's header that opens the variables of the project's services; a dot marks a key without a value. */
-export function PreviewVariablesButton({ project }: { readonly project: string }) {
-  const { t } = useTranslation('preview');
-  const [open, setOpen] = useState(false);
-  const missing = useVariablesMissing(project);
-  return (
-    <>
-      <IconButton variant="ghost" size="icon" className="relative" label={missing ? t('variables.openMissing') : t('variables.open')} onClick={() => setOpen(true)}>
-        <KeyRound />
-        {missing && <span data-testid="variables-attention" aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-amber-500" />}
-      </IconButton>
-      {open && <PreviewVariablesDialog project={project} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
 
 type FieldIssues = {
   readonly byRow: ReadonlyMap<string, ProjectVariableIssue>;
@@ -66,7 +49,7 @@ function placeIssues(draft: Draft, issues: readonly ProjectVariableIssue[]): Fie
  * service with a key and a value on each row. Saving restarts the running previews that use them; a broken rule shows
  * under its field, and variables changed elsewhere over the edits offer to load them, the edits dropped.
  */
-function PreviewVariablesDialog({ project, onClose }: { readonly project: string; readonly onClose: () => void }) {
+export function PreviewVariablesDialog({ project, onClose }: { readonly project: string; readonly onClose: () => void }) {
   const { t } = useTranslation('preview');
   const { state, edit, addRow, removeRow, adoptLatest, save } = usePreviewVariables(project);
   const { base, draft, dirty, loadFailure, saving, problem } = state;

@@ -1,4 +1,4 @@
-import { PREVIEW_TICKET_QUERY_PARAM } from '@agent-remote-control/protocol/preview';
+import { PREVIEW_PAGE_SCRIPT_PATH, PREVIEW_TICKET_QUERY_PARAM, withoutQueryParam } from '@agent-remote-control/protocol/preview';
 import { Injectable } from '@nestjs/common';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect, type Socket } from 'node:net';
@@ -6,7 +6,9 @@ import { type Duplex, pipeline } from 'node:stream';
 
 import { PREVIEW_HOST } from '../ports/preview-network.port.js';
 import type { IPreviewProxy, IPreviewProxyPort, PreviewProxyStartOptions } from '../ports/preview-proxy.port.js';
+import { PreviewPageScriptTransform } from '../services/preview-page-script-transform.js';
 import { PREVIEW_SESSION_COOKIE_PREFIX, PreviewProxyAccess } from '../services/preview-proxy-access.js';
+import { PREVIEW_PAGE_SCRIPT, takesPageScript } from '../utils/preview-page-script.util.js';
 import { isDocumentRequest, RESTARTING_PAGE_HTML, RESTARTING_PAGE_STATUS } from '../utils/preview-restarting-page.util.js';
 
 
@@ -47,8 +49,9 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
   }
 
   private handleRequest(request: IncomingMessage, response: ServerResponse, { options, access }: ProxyContext): void {
-    const parsed = new URL(request.url ?? '/', 'http://localhost');
-    const ticket = parsed.searchParams.get(PREVIEW_TICKET_QUERY_PARAM);
+    const address = request.url ?? '/';
+    const queryStart = address.indexOf('?');
+    const ticket = queryStart === -1 ? null : new URLSearchParams(address.slice(queryStart)).get(PREVIEW_TICKET_QUERY_PARAM);
     if (ticket !== null) {
       const grant = access.redeem(ticket, request.headers.host, headerText(request.headers['sec-fetch-site']));
       if (grant === undefined) {
@@ -56,9 +59,8 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         return;
       }
       options.onActivity();
-      parsed.searchParams.delete(PREVIEW_TICKET_QUERY_PARAM);
       response.writeHead(302, {
-        Location: `${parsed.pathname}${parsed.search}`,
+        Location: sameOriginPath(withoutQueryParam(address, PREVIEW_TICKET_QUERY_PARAM)),
         'Set-Cookie': grant.setCookie,
         'Cache-Control': 'no-store',
       });
@@ -73,6 +75,11 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
     }
 
     options.onActivity();
+    if (address === PREVIEW_PAGE_SCRIPT_PATH) {
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Set-Cookie': session.setCookie });
+      response.end(PREVIEW_PAGE_SCRIPT);
+      return;
+    }
     this.forward(request, response, options.targetPort, session.setCookie);
   }
 
@@ -80,13 +87,24 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
   private forward(request: IncomingMessage, response: ServerResponse, targetPort: number, setCookie: string): void {
     const exchange = new AbortController();
     response.once('close', () => exchange.abort());
+    const method = request.method ?? 'GET';
+    const secFetchDest = headerText(request.headers['sec-fetch-dest']);
+    const accept = headerText(request.headers.accept);
+    const isDocument = isDocumentRequest(method, secFetchDest, accept);
+    const forwarded = forwardHeaders(request.headers, targetPort);
+    if (isDocument) {
+      forwarded['accept-encoding'] = 'identity';
+      // The dev server's validators ignore the script tag: a 304 would show a copy cached without it.
+      delete forwarded['if-none-match'];
+      delete forwarded['if-modified-since'];
+    }
     const upstream = httpRequest(
       {
         host: PREVIEW_HOST,
         port: targetPort,
         path: request.url ?? '/',
         method: request.method,
-        headers: forwardHeaders(request.headers, targetPort),
+        headers: forwarded,
         signal: exchange.signal,
       },
       (upstreamResponse) => {
@@ -95,8 +113,25 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
           headers.location = rewriteLocation(headers.location, targetPort);
         }
         headers['set-cookie'] = [...upstreamResponse.headers['set-cookie'] ?? [], setCookie];
-        response.writeHead(upstreamResponse.statusCode ?? 502, headers);
-        pipeline(upstreamResponse, response, ignoreError);
+        const status = upstreamResponse.statusCode ?? 502;
+        const inject = takesPageScript({
+          method,
+          secFetchDest,
+          accept,
+          status,
+          contentType: upstreamResponse.headers['content-type'],
+          contentEncoding: upstreamResponse.headers['content-encoding'],
+        });
+        if (inject) {
+          delete headers['content-length'];
+          delete headers['accept-ranges'];
+        }
+        response.writeHead(status, headers);
+        if (inject) {
+          pipeline(upstreamResponse, new PreviewPageScriptTransform(), response, ignoreError);
+        } else {
+          pipeline(upstreamResponse, response, ignoreError);
+        }
       },
     );
 
@@ -108,7 +143,7 @@ export class NodePreviewProxyAdapter implements IPreviewProxyPort {
         response.destroy();
         return;
       }
-      if (isDocumentRequest(request.method ?? 'GET', headerText(request.headers['sec-fetch-dest']), headerText(request.headers.accept))) {
+      if (isDocument) {
         response.writeHead(RESTARTING_PAGE_STATUS, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(RESTARTING_PAGE_HTML);
         return;
@@ -210,6 +245,14 @@ function rewriteLocation(location: string, targetPort: number): string {
     }
   }
   return location;
+}
+
+/**
+ * A redirect target that stays on this origin: it starts with a single `/`. A browser reads `//host` and `/\host` as
+ * another host, and drops tabs and line breaks before reading.
+ */
+function sameOriginPath(address: string): string {
+  return `/${address.replace(/[\t\n\r]/g, '').replace(/^[/\\]+/, '')}`;
 }
 
 function buildUpgradeHead(request: IncomingMessage, targetPort: number): string {

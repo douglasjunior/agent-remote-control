@@ -266,7 +266,10 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   and `preview.rebuild` is the type only.
 - `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the proxy of a running dev
   web service, bound to the `host` of the command. The proxy exchanges the `__arc_ticket` query parameter once (`PREVIEW_TICKET_QUERY_PARAM` and `previewTicketUrl` in `packages/protocol/src/preview.ts`, used by the proxy and the web app alike) for an `HttpOnly` cookie named
-  `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the ticket.
+  `__arc_preview_<proxy port>` (cookies ignore ports, so each proxy has its own name) and redirects without the
+  ticket, to the rest of the address as written (`withoutQueryParam`), always a path of its own origin (a single leading
+  `/`, so no `//host` or `/\host`). `previewTicketUrl(origin, ticket, path)` appends the ticket as the last query
+  parameter of `path`, before its hash.
   It serves a request or upgrade only when its `Host` header is `<host>:<proxy port>` for the host the ticket or the
   cookie was granted for (a rebound DNS name gets `401`). The cookie carries `Max-Age` equal to the preview's idle
   timeout (a day when the idle stop is off), is chosen from the request that redeems the ticket, never from the client: `Sec-Fetch-Site: cross-site` (the iframe of the desktop app's `app://arc` page, whose cookies `Lax` would withhold) gives `SameSite=None; Secure; Partitioned` (the desktop host is `127.0.0.1`, where Chromium accepts `Secure` over plain HTTP; `Partitioned` keys the cookie to the top-level site `app://arc`), and any other value or no header, a top-level navigation included, gives `SameSite=Lax`. The session keeps its attributes when the cookie is re-issued. The cookie slides on every authenticated response, and a proxy keeps at most 32
@@ -284,10 +287,25 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `<project>` or `<project>#<task id>`), and a remembered task folder that the server's list no longer has resolves to its project, which is remembered in its place (`resolveChoice`: the choice, else its project, else the conversation's own project, else "No app yet"; a task folder is judged only after the first list has arrived, which is what a reload with a folder released while the page was closed needs); without a remembered choice, it picks the conversation's own project from its
   board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
   project yet. On `preview.focus` for the active conversation, it selects the target and the preview it names
-  (`rememberPreviewService`) and opens the panel (navigating to `previewPath` on a narrow window, or setting
-  `previewOpen` on a wide window). Beside the target select, `ServiceSelect` (`Preview app`) lists the previews of a
-  project that offers more than one. The panel is
-  fixed between 320 and 640 px (`clamp(320px, 38vw, 640px)`) by the wrapper `ConversationView` gives it on a wide window; `Shell` fills whatever its parent gives it.
+  (`rememberPreviewService`) and opens the panel (navigating to `previewPath` on a narrow window, or `open` of
+  `useSidePanels` on a wide window). Beside the target select, `ServiceSelect` (`Preview app`) lists the previews of a
+  project that offers more than one. The width of the panel is the wrapper's that `ConversationView` gives it on a wide
+  window (`references/team-presentation.md` of the `web-app` skill); `Shell` fills whatever its parent gives it.
+- `PreviewBar` (`preview-bar.tsx`) is the header of both transports, laid out by its own width (`@container`): the
+  selects and, while the shown service runs, Back, "Reload the page" and the editable "Page address" (Enter loads the
+  typed path, Escape and leaving the field drop it; of a whole address only the path counts, `typedPath`), on a row of
+  their own in a narrow panel; then `PreviewMenu` ("More preview options"), with
+  "Preview commands" and "Variables" once the target's project is `configured`, and the items of the transport
+  (`menuItems`), which "Live reload" needs before the server answers for the other mode.
+- `usePreviewPage(preview, origin)` holds the page the frame shows: its `path`, `canGoBack` and `loads`, a count that
+  changes when the frame must load `path` again (`goTo`, `reload`). It hears `page.at` of the page script (see
+  "Preview connection") from the frame's window and the preview's `origin` alone, and asks for `back` with
+  `PREVIEW_PAGE_BACK_MESSAGE`. `preview` names the target and service: another one starts at `/`, and the same one keeps
+  its address through a reload, a new ticket, a new revision and a change of mode. `PageFrame` loads the address it is mounted with and
+  ignores later ones, since the page moves by itself and a changed `src` would load it again. Reload and a typed address
+  mount a new frame, which works whatever the page is, so they start its history over and Back is disabled. A page that
+  does not run the script (a JSON or PDF answer, a policy that blocks it) reports nothing: the bar keeps the address
+  before it, which is what reload and the new tab open.
 - `usePreview(conversationId, target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the
   mode, the requested preview or the connection changes (a reconnection after a restart of the server included), and
   every minute (`PREVIEW_POLL_MS`); its event listener sends one more when its own target is reported `stopped` with
@@ -334,8 +352,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `preview.retry`. A service the shown one does
   not need failing shows only in the timeline. A `refusal` shows above them as "The preview can't be shown right now."
   with the reason, and "Try again" when no state has arrived yet. The running state is the panel's own content.
-- The commands of the recorded preview: both panels' headers show a "Preview commands" button
-  (`PreviewCommandsButton`, `preview-commands-dialog.tsx`) once the target's project is `configured`. Its dialog reads
+- The commands of the recorded preview: "Preview commands" of `PreviewMenu` opens `PreviewCommandsDialog` (`preview-commands-dialog.tsx`), which reads
   the commands with `project.preview.get` (`usePreviewCommands`, which runs `useRecordedDocument`
   (`use-recorded-document.ts`: the read, the save and its answers, the read again on a change, the connection lost
   mid-save) over the `editorReducer` of `preview-commands-editor.ts`, itself built on the shared `documentReducer` of
@@ -349,25 +366,24 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   they become the draft; over edits, at another revision, they wait as `latest`, like the commands a `conflict`
   answers, and "Load the latest" takes them, dropping the edits. A
   refusal, a failure to read and a connection that closes before the answer show as alerts.
-- The variables of the services: both panels' headers also show a "Variables" button (`PreviewVariablesButton`,
-  `preview-variables-dialog.tsx`) beside "Preview commands", under the same condition (the target's project is
-  `configured`, for the project folder and its task folders alike). Its dialog reads and saves through `usePreviewVariables`, which runs the same `useRecordedDocument` over the
+- The variables of the services: "Variables" of `PreviewMenu` opens `PreviewVariablesDialog`
+  (`preview-variables-dialog.tsx`), for the project folder and its task folders alike. It reads and saves through `usePreviewVariables`, which runs the same `useRecordedDocument` over the
   `editorReducer` of `preview-variables-editor.ts` (also built on `documentReducer`, with the same `DocumentNotices`), and is
   a form with one block per service of the
   recorded preview and two columns, key and value, in plain text, with add and delete row and multi-line values; the
   form checks the rules of `packages/protocol/src/project-variables.ts` before sending `project.variables.save`. The
-  button shows an attention marker while any key of the shown project's services has no value, computed from the
+  menu shows an attention marker while any key of the shown project's services has no value, computed from the
   value-free `project.variables.keys` read and the `missing` flag of `project.variables.changed`; in the form the keys
   without a value are highlighted. Values live only in the dialog's memory, never in `localStorage` or `sessionStorage`,
   are dropped when it closes, and value fields set `spellcheck="false"` and `autocomplete="off"`. A change broadcast
   reloads a form with no edits and leaves one with edits.
-- Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort>/?__arc_ticket=<ticket>` (`previewTicketAddress`) with
+- Running (`ProxyPreview`): an iframe of `http://<page hostname>:<proxyPort><path>?__arc_ticket=<ticket>` (`previewTicketAddress`, with the path of `usePreviewPage`) with
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (the proxy is another origin by port, so it
-  cannot reach the app, and the access token stays on the app origin), a reload button (requests a fresh ticket and
-  remounts the iframe) and an "Open preview in a new tab" button (disabled only while its own opening is in flight), which on a phone is the way to see the app full screen.
+  cannot reach the app, and the access token stays on the app origin); reloading requests a fresh ticket and remounts the
+  iframe. Its menu item "Open preview in a new tab" (disabled only while its own opening is in flight) opens the current page, which on a phone is the way to see the app full screen.
   The ticket of the frame comes from `usePreviewTicket({ target, service, host, port, refresh, active })`, which asks again when the target, the service, the proxy port or `refresh` (the reload count and the `preview.reload` count) changes, drops the ticket while the preview does not run, and returns `{ ticket, error, retry }`. A refusal or a timeout is `error`, which the panel shows as the refusal alert with "Try again" (`retry` asks again); an answer for an earlier target is ignored because each answer is keyed by the request it belongs to.
   `requestPreviewTicket` (`src/preview/request-preview-ticket.ts`, beside the tunnel client) sends the `preview.ticket` command with its own `requestId` and takes the answer that echoes it, so two callers never share a ticket; it gives up after 10 s, within the 60 s ticket life, or when its `AbortSignal` aborts. A refusal is answered at once: the `preview.refused` of a ticket request carries the command's `requestId` and the call rejects with `PreviewTicketRefusedError` holding the translated reason; a missing answer rejects with `PreviewTicketTimeoutError`, translated too.
-  The new-tab button calls `openPreviewInNewTab` (`src/preview/open-preview-in-new-tab.ts`): it opens a blank window synchronously in the click (what popup blockers allow), asks for a fresh single-use ticket, and sets the window to the ticket address, so the opening browser redeems the ticket and gets its own session cookie (`Lax`, a top-level navigation). On a failure it closes the blank window and rejects, and the panel shows the reason as a toast. The desktop app denies the blank window (`window.open` returns `null`), so the helper opens the ticket address on its own and the navigation guard sends it to the system browser, which redeems it the same way. The access token is never in the address. The tunnel has no such button: its frame is relayed by the page, so the full-height Preview section is its full-screen view.
+  That item calls `openPreviewInNewTab` (`src/preview/open-preview-in-new-tab.ts`): it opens a blank window synchronously in the click (what popup blockers allow), asks for a fresh single-use ticket, and sets the window to the ticket address, so the opening browser redeems the ticket and gets its own session cookie (`Lax`, a top-level navigation). On a failure it closes the blank window and rejects, and the panel shows the reason as a toast. The desktop app denies the blank window (`window.open` returns `null`), so the helper opens the ticket address on its own and the navigation guard sends it to the system browser, which redeems it the same way. The access token is never in the address. The tunnel has no such item: its frame is relayed by the page, so the full-height Preview section is its full-screen view.
 - The panel picks strictly by connection transport: `websocket` shows `ProxyPreview` (authenticated proxy iframe);
   `webrtc` shows `TunnelPreview`; `turn` shows "Preview needs a direct connection" and opens no preview channel.
 - The proxy is plain HTTP, and a browser blocks an http iframe inside a page served over https (mixed content). Only for
@@ -378,15 +394,16 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 ## Remote preview (web app)
 
 - `TunnelPreview` asks `GET /preview-config` (`usePreviewOrigin`) which static preview origin shows previews; `null` or a
-  failure shows why. It works in bundled mode and in dev mode behind the "Live reload" switch, each with its own state
-  and `PreviewBody`, for the shown preview. "Refresh preview" sends `preview.rebuild` of it; a new `revision` remounts
-  the frame.
+  failure shows why. It works in bundled mode and in dev mode with "Live reload" checked in the menu, each with its own state
+  and `PreviewBody`, for the shown preview. "Build again", in the menu of the bundled mode, sends `preview.rebuild` of it;
+  a new `revision` remounts the frame.
 - A running preview mounts `TunnelFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
   has it: an `arc-preview` data channel on the active `RTCPeerConnection`), builds a `PreviewTunnelClient` over it
   (`useTunnelPreview`) and shows two iframes of the dedicated preview origin (`origin`) with a per-mount `sessionId`:
   `/__arc/relay.html?parent=<app origin>&session=<sessionId>` (hidden) and, once it reports `relay.ready`,
-  `/?__arc_session=<sessionId>` with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`.
-- `PreviewBridge` is the only listener of the preview's messages: it accepts a message only from the preview origin and
+  `<path>?__arc_session=<sessionId>` (`previewSessionAddress`; `pageAddress` takes the parameter out of the address the
+  page reports) with `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`.
+- `PreviewBridge` is the only way from the preview's messages to the tunnel: it accepts a message only from the preview origin and
   from the relay frame (`relay.ready`, `request`, `cancel`) or the visible frame (`socket.*`), checks every field, and
   forwards to the tunnel. A preview cannot send web channel commands.
 - The relay check: `classifyPath(stats)` in `webrtc-server-connection.ts` says `relay` when either end of the selected pair
@@ -429,7 +446,8 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
 - Flow control: each side bounds the body bytes it has sent and not seen acknowledged to `PREVIEW_WINDOW_BYTES` (256 KB)
   for the whole connection (`PreviewSendWindow`), and acknowledges what it consumes in steps of 32 KB
   (`PreviewAckCounter`, `ack` frames with request id 0).
-- Bundled mode serves the files of `IPreviewBundlePort.read` (`/` is `index.html`), `GET` and `HEAD` only, with an
+- Bundled mode serves the files of `IPreviewBundlePort.read` (`/` is `index.html`), `GET` and `HEAD` only (a document
+  request for a path without a file gets `index.html`, since it is a route the app draws; any other gets `404`), with an
   `etag` (an `If-None-Match` that matches gets 304) and gzip for text of 1 KB or more. Dev mode forwards each request
   of the tunnel through `IPreviewUpstreamPort` (`NodePreviewUpstreamAdapter`: `node:http` to `127.0.0.1:<port>`, `ws`
   for sockets) with its own `Host` and an uncompressed answer, and gzips text answers; a redirect to the dev server's
@@ -451,6 +469,20 @@ A remote browser loads a preview through an `arc-preview` binary data channel on
   page). Its inline script asks for its own address every second and reloads it once something other than `502`
   answers; after `RESTARTING_PAGE_LIMIT_MS` (60 s) it stops with "The app isn't answering. Check the preview panel."
   Every other request keeps a plain `502`.
+- The app page cannot read the address of the preview frame, so the host puts `<script src="/@arc/page.js">`
+  (`PREVIEW_PAGE_SCRIPT_PATH`) in the documents of a preview, in the proxy and in the tunnel session (dev and bundled).
+  `utils/preview-page-script.util.ts` owns the script, which answers take it (`takesPageScript`: a document request,
+  `text/html`, not `204`, `206` or `304`, not compressed) and where the tag goes (`insertPageScript`: after `<head>`,
+  else after the doctype, else at the start). `PreviewPageScriptTransform` holds at most `PAGE_SCRIPT_SEARCH_BYTES`
+  (64 KiB) of a streamed document. The proxy asks the dev server for a document with `accept-encoding: identity` and
+  without `if-none-match` and `if-modified-since` (a `304` would show a copy cached without the script), and
+  drops `content-length` and `accept-ranges` of what it changes; the tunnel injects before it gzips, and a bundled file
+  keeps its `etag`. Both serve the script themselves, the proxy only to an authenticated request.
+- The script removes its own tag, and runs further only in a frame whose parent is the top window. It posts
+  `page.at` (`previewPageReportSchema`: `path` with search and hash, `canGoBack`) to the parent on load, on a page
+  restored from the back cache and on each navigation, and goes back on `PREVIEW_PAGE_BACK_MESSAGE` from the parent
+  through the Navigation API, which only counts the frame's own entries. Without that API it follows `hashchange` and
+  `popstate` and reports `canGoBack: false`.
 - `/__arc/probe` answers 1 MiB of zeros from the host, which the web app times to tell a direct connection from a relay
   it could not detect.
 - Dev-mode WebSockets (`socketOpen`, `socketOpened`, `socketMessage` with a text or binary byte first, `socketClose`),

@@ -5,6 +5,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
+import { chooseFromPreviewMenu } from '../../test/preview-menu.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 
@@ -33,9 +34,9 @@ async function openDialog(commands: RecordedPreviewCommands | null = COMMANDS) {
   });
   await user.click(await screen.findByRole('button', { name: 'Show preview' }));
   const panel = await screen.findByRole('complementary', { name: 'Preview' });
-  expect(within(panel).queryByRole('button', { name: 'Preview commands' })).not.toBeInTheDocument();
+  expect(within(panel).queryByRole('button', { name: 'More preview options' })).not.toBeInTheDocument();
   act(() => app.connection.emitEvent(configured()));
-  await user.click(within(panel).getByRole('button', { name: 'Preview commands' }));
+  await chooseFromPreviewMenu(user, panel, 'Preview commands');
   const [get] = sent(app, 'project.preview.get');
   act(() => app.connection.emitEvent({ type: 'project.preview', requestId: get.requestId, project: 'shop', commands, revision: commands === null ? null : 'r1' }));
   return { user, app, dialog: screen.getByRole('dialog', { name: 'Preview commands' }) };
@@ -165,7 +166,7 @@ describe('PreviewCommandsDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Preview commands' }));
+    await chooseFromPreviewMenu(user, document.body, 'Preview commands');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -179,7 +180,7 @@ describe('PreviewCommandsDialog', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
     act(() => app.connection.emitEvent(configured()));
-    await user.click(screen.getByRole('button', { name: 'Preview commands' }));
+    await chooseFromPreviewMenu(user, document.body, 'Preview commands');
     const [get] = sent(app, 'project.preview.get');
 
     act(() => app.connection.emitEvent({ type: 'project.preview.result', requestId: get.requestId, project: 'shop', result: { outcome: 'refused', reason: 'Unknown project "shop"', code: 'preview.unknownProject', params: { project: 'shop' } } }));

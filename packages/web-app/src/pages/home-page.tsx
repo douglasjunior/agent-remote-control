@@ -23,7 +23,7 @@ export function HomePage() {
   const { t } = useTranslation('access');
   const { status } = useConnection();
   const { sendInNewConversation, createDraftConversation, discardDraftConversation } = useConversations();
-  const { conversationListVisible, showConversations } = useAppOutlet();
+  const { conversationListWidth, showConversations } = useAppOutlet();
   const location = useLocation();
   const squads = useSquads();
   const [choice, setChoice] = useState<string | null>(null);
@@ -118,7 +118,7 @@ export function HomePage() {
           </div>
           {squads !== null && squads.length > 0 && <SquadPicker squads={squads} value={squadId} onChange={setChoice} />}
         </div>
-        <RecentConversations onSeeAll={conversationListVisible ? undefined : showConversations} />
+        <RecentConversations onSeeAll={conversationListWidth > 0 ? undefined : showConversations} />
       </div>
     </div>
   );

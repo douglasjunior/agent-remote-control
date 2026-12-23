@@ -44,7 +44,7 @@ describe('ConversationView squad', () => {
     expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual(['Show preview', 'Hide squad panel']);
     expect(toggles[0]).toHaveAttribute('aria-controls', 'preview-panel');
     expect(toggles[1]).toHaveAttribute('aria-controls', 'squad-panel');
-    expect(topBar.lastElementChild?.lastElementChild?.lastElementChild).toBe(toggles[1]);
+    expect(topBar.firstElementChild?.lastElementChild?.lastElementChild?.lastElementChild).toBe(toggles[1]);
     expect(within(conversationNav().parentElement!).queryByRole('button', { name: /squad panel|preview/ })).not.toBeInTheDocument();
   });
 

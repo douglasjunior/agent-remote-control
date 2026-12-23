@@ -124,7 +124,64 @@ export type PreviewTargetRef = z.infer<typeof previewTargetSchema>;
 /** The query parameter that carries a single-use preview ticket in the address the proxy redeems. */
 export const PREVIEW_TICKET_QUERY_PARAM = '__arc_ticket';
 
-/** The address that makes the proxy at `proxyOrigin` redeem `ticket` for a session cookie of whoever loads it. */
-export function previewTicketUrl(proxyOrigin: string, ticket: string): string {
-  return `${proxyOrigin}/?${PREVIEW_TICKET_QUERY_PARAM}=${encodeURIComponent(ticket)}`;
+/**
+ * The address that makes the proxy at `proxyOrigin` redeem `ticket` for a session cookie of whoever loads it, and then
+ * show `path`: the ticket is the last query parameter, before the hash, and the rest of the path stays as written.
+ */
+export function previewTicketUrl(proxyOrigin: string, ticket: string, path = '/'): string {
+  return `${proxyOrigin}${withQueryParam(path, PREVIEW_TICKET_QUERY_PARAM, ticket)}`;
 }
+
+/** `address`, a path with its query and hash, with the query parameter `name` after the ones it has, which stay as written. */
+export function withQueryParam(address: string, name: string, value: string): string {
+  const [beforeHash, hash] = splitHash(address);
+  const separator = !beforeHash.includes('?') ? '?' : beforeHash.endsWith('?') ? '' : '&';
+  return `${beforeHash}${separator}${name}=${encodeURIComponent(value)}${hash}`;
+}
+
+/**
+ * `address`, a path with its query and hash, without the query parameter `name`. The other characters stay as written,
+ * which `URLSearchParams` would not keep: it writes `?flag` as `?flag=` and `%20` as `+`.
+ */
+export function withoutQueryParam(address: string, name: string): string {
+  const [beforeHash, hash] = splitHash(address);
+  const queryStart = beforeHash.indexOf('?');
+  if (queryStart === -1) {
+    return address;
+  }
+  const parameters = beforeHash.slice(queryStart + 1).split('&');
+  // The leading `&` keeps `URLSearchParams` from dropping a `?` that belongs to the name.
+  const kept = parameters.filter(parameter => !new URLSearchParams(`&${parameter}`).has(name));
+  if (kept.length === parameters.length) {
+    return address;
+  }
+  const query = kept.join('&');
+  return `${beforeHash.slice(0, queryStart)}${query === '' ? '' : `?${query}`}${hash}`;
+}
+
+/** An address cut before its `#`; the second part is empty without one. */
+function splitHash(address: string): [string, string] {
+  const hashStart = address.indexOf('#');
+  return hashStart === -1 ? [address, ''] : [address.slice(0, hashStart), address.slice(hashStart)];
+}
+
+/**
+ * The path, on a preview's origin, of the script the host puts in the pages of a preview, which tells the app page where
+ * the frame is. It stays outside `/__arc/`, which the service worker of a remote preview never asks the host for.
+ */
+export const PREVIEW_PAGE_SCRIPT_PATH = '/@arc/page.js';
+
+/**
+ * What the page inside the preview frame posts to the app page, which cannot read the address of another origin:
+ * `path` is its pathname, search and hash, and `canGoBack` whether the frame has an earlier entry of its own.
+ */
+export const previewPageReportSchema = z.object({
+  arcPreview: z.literal(1),
+  type: z.literal('page.at'),
+  path: z.string().startsWith('/').max(8192),
+  canGoBack: z.boolean(),
+});
+export type PreviewPageReport = z.infer<typeof previewPageReportSchema>;
+
+/** What the app page posts to the preview frame to take it back one entry of its own history. */
+export const PREVIEW_PAGE_BACK_MESSAGE = { arcPreview: 1, type: 'page.back' } as const;

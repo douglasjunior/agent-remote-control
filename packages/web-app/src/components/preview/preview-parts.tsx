@@ -60,7 +60,7 @@ export function TargetSelect({ choices, choice, onChange }: {
       onValueChange={next => next !== null && onChange(next)}
       items={choices.map(({ value, name }) => ({ value, label: name }))}
     >
-      <SelectTrigger aria-label={t('targetSelect.label')} size="sm" title={choice?.label} className="max-w-56 min-w-0">
+      <SelectTrigger aria-label={t('targetSelect.label')} size="sm" title={choice?.label} className="min-w-0 flex-1 @2xl:max-w-56 pointer-coarse:data-[size=sm]:h-9">
         <SelectValue placeholder={t('targetSelect.placeholder')} />
       </SelectTrigger>
       <SelectContent>
@@ -96,7 +96,7 @@ export function ServiceSelect({ previews, service, onChange }: {
   }
   return (
     <Select value={service ?? ''} onValueChange={next => next !== null && onChange(next)} items={previews.map(name => ({ value: name, label: name }))}>
-      <SelectTrigger aria-label={t('serviceSelect.label')} size="sm" className="max-w-40 min-w-0">
+      <SelectTrigger aria-label={t('serviceSelect.label')} size="sm" title={service ?? undefined} className="min-w-0 flex-1 @2xl:max-w-40 pointer-coarse:data-[size=sm]:h-9">
         <SelectValue placeholder={t('serviceSelect.placeholder')} />
       </SelectTrigger>
       <SelectContent>

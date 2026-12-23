@@ -3,8 +3,8 @@ import { useOutletContext } from 'react-router';
 
 /** What `AppLayout` offers the page it renders. */
 export type AppOutletContext = {
-  /** Whether the conversation list is on screen beside the page: docked and open. */
-  readonly conversationListVisible: boolean;
+  /** The width in px the conversation list takes beside the page while it is docked and open, else 0. */
+  readonly conversationListWidth: number;
   /** Opens the conversation list: the docked panel or the drawer. */
   readonly showConversations: () => void;
   /** The end of the top bar, where a page places its own actions with `HeaderActions`; `null` until the bar is on screen. */

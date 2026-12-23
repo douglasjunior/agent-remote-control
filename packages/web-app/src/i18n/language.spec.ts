@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
-import { browserLanguageStore, LANGUAGE_STORAGE_KEY, localeOf, localizedLanguageName, resolveActiveLanguage } from './language.js';
+import { browserLanguageStore, LANGUAGE_STORAGE_KEY, localeOf, localizedLanguageName, resolveActiveLanguage, supportedLanguageNamed } from './language.js';
 
 
 describe('language', () => {
@@ -14,6 +14,20 @@ describe('language', () => {
 
   it('should leave the name of a language it does not know as written', () => {
     expect(localizedLanguageName('Klingon', 'pt')).toBe('Klingon');
+  });
+
+  it.each([
+    ['Brazilian Portuguese', 'pt'],
+    [' portuguese ', 'pt'],
+    ['Português (Brasil)', 'pt'],
+    ['Português', 'pt'],
+    ['ES', 'es'],
+    ['inglês', 'en'],
+    ['American English', 'en'],
+    ['Klingon', null],
+    ['', null],
+  ])('should recognize %s as %s', (name, language) => {
+    expect(supportedLanguageNamed(name)).toBe(language);
   });
 
   afterEach(() => {

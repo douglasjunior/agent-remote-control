@@ -193,6 +193,11 @@
     "showSquad": "Mostrar panel del squad",
     "showSquadWithStatus": "Mostrar panel del squad ({{status}})"
   },
+  "panelResizer": {
+    "conversations": "Cambiar el ancho de la lista de conversaciones",
+    "preview": "Cambiar el ancho de la vista previa",
+    "squad": "Cambiar el ancho del panel del squad"
+  },
   "settingsSheet": {
     "title": "Ajustes",
     "description": "El agente de código, el modelo y el esfuerzo con que se ejecuta cada rol en esta conversación.",

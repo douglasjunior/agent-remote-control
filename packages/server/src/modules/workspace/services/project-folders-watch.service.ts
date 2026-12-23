@@ -12,9 +12,11 @@ export const WATCH_RETRY_MAX_MS = 60_000;
  * Watches the entries of the workspace directory and, after each burst of changes, lists its project folders again;
  * listeners hear the list whenever it differs from the last one, the first listing included. Watching starts before the
  * first listing, so a folder made while the server starts is not missed, and listings run one at a time, so a slow one
- * never overwrites a newer list. A workspace directory that goes away or is replaced is made again and watched anew;
- * one that cannot be watched is tried again after `WATCH_RETRY_FIRST_MS`, doubling up to `WATCH_RETRY_MAX_MS`, and
- * listed each time it is watched again. A failure is logged and never stops the server.
+ * never overwrites a newer list. A watch that is lost, or a directory that cannot be watched, is tried again after a
+ * delay: the directory is made again if it is gone, watched and listed. The delay starts at `WATCH_RETRY_FIRST_MS` and
+ * doubles up to `WATCH_RETRY_MAX_MS`, starting over only after a watch that lived at least `WATCH_RETRY_MAX_MS`,
+ * because a system that refuses a watch may report it only after arming it. A failure is logged and never stops the
+ * server.
  */
 @Injectable()
 export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifierPort, OnModuleInit, OnModuleDestroy {
@@ -49,9 +51,6 @@ export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifier
   }
 
   private async watch(): Promise<void> {
-    if (this.destroyed) {
-      return;
-    }
     const directory = this.workspace.getBaseDirectory();
     try {
       await this.workspace.ensureDirectory(directory);
@@ -61,13 +60,13 @@ export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifier
     if (this.destroyed) {
       return;
     }
-    const stop = this.folders.watchEntries(directory, { onChange: () => this.refresh(), onLost: () => this.watchAgain() });
+    const armedAt = Date.now();
+    const stop = this.folders.watchEntries(directory, { onChange: () => this.refresh(), onLost: () => this.watchAgain(armedAt) });
     if (stop === null) {
       this.scheduleRetry();
       return;
     }
     this.stopWatching = stop;
-    this.retryDelayMs = WATCH_RETRY_FIRST_MS;
     this.refresh();
   }
 
@@ -81,9 +80,15 @@ export class ProjectFoldersWatchService implements IProjectFoldersChangeNotifier
     this.retryDelayMs = Math.min(this.retryDelayMs * 2, WATCH_RETRY_MAX_MS);
   }
 
-  private watchAgain(): void {
-    this.logger.warn('project_folders_watch_lost: watching the workspace directory again');
-    void this.watch();
+  private watchAgain(armedAt: number): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.stopWatching = undefined;
+    if (Date.now() - armedAt >= WATCH_RETRY_MAX_MS) {
+      this.retryDelayMs = WATCH_RETRY_FIRST_MS;
+    }
+    this.scheduleRetry();
   }
 
   private refresh(): void {

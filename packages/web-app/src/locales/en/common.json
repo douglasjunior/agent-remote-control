@@ -193,6 +193,11 @@
     "showSquad": "Show squad panel",
     "showSquadWithStatus": "Show squad panel ({{status}})"
   },
+  "panelResizer": {
+    "conversations": "Resize the conversation list",
+    "preview": "Resize the preview",
+    "squad": "Resize the squad panel"
+  },
   "settingsSheet": {
     "title": "Settings",
     "description": "The coding agent, model and effort each role runs on in this conversation.",

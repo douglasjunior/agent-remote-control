@@ -16,13 +16,13 @@ describe('openPreviewInNewTab', () => {
     const open = rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     const connection = new FakeServerConnection();
 
-    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' });
+    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' }, '/orders?page=2#top');
 
     expect(open).toHaveBeenCalledWith('', '_blank');
     expect(popup.opener).toBeNull();
     connection.emitEvent(ticketAnswer(connection, 'fresh', 5201));
     await opening;
-    expect(popup.location.href).toBe('http://arc.local:5201/?__arc_ticket=fresh');
+    expect(popup.location.href).toBe('http://arc.local:5201/orders?page=2&__arc_ticket=fresh#top');
     expect(popup.close).not.toHaveBeenCalled();
   });
 
@@ -30,7 +30,7 @@ describe('openPreviewInNewTab', () => {
     const open = rs.spyOn(window, 'open').mockReturnValue(null);
     const connection = new FakeServerConnection();
 
-    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: '127.0.0.1' });
+    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: '127.0.0.1' }, '/');
     connection.emitEvent(ticketAnswer(connection, 'fresh', 5201));
     await opening;
 
@@ -42,7 +42,7 @@ describe('openPreviewInNewTab', () => {
     rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     const connection = new FakeServerConnection();
 
-    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' });
+    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' }, '/');
     const [request] = ticketRequests(connection);
     connection.emitEvent({ type: 'preview.refused', requestId: request!.requestId, project: 'shop', mode: 'dev', reason: 'This preview is not running' });
 
@@ -55,7 +55,7 @@ describe('openPreviewInNewTab', () => {
     rs.spyOn(window, 'open').mockReturnValue(null);
     const connection = new FakeServerConnection();
 
-    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' });
+    const opening = openPreviewInNewTab(connection, { project: 'shop', service: 'web', host: 'arc.local' }, '/');
     const [request] = ticketRequests(connection);
     connection.emitEvent({ type: 'preview.refused', requestId: request!.requestId, project: 'shop', mode: 'dev', reason: 'This preview is not running' });
 

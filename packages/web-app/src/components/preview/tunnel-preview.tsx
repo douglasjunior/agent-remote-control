@@ -1,17 +1,15 @@
-import { Hammer } from 'lucide-react';
+import { Hammer, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { IconButton } from '../icon-button.js';
-import { Label } from '../ui/label.js';
-import { Switch } from '../ui/switch.js';
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from '../ui/dropdown-menu.js';
 
-import { PreviewCommandsButton } from './preview-commands-dialog.js';
-import { Loading, Notice, PreviewBody, ServiceSelect, Shell, TargetSelect } from './preview-parts.js';
-import { PreviewVariablesButton } from './preview-variables-dialog.js';
+import { PreviewBar } from './preview-bar.js';
+import { Loading, Notice, PreviewBody, Shell } from './preview-parts.js';
 import { serviceStateOf } from './preview-view.js';
 import { TunnelFrame } from './tunnel-frame.js';
 import { usePreviewOrigin } from './use-preview-origin.js';
+import { usePreviewPage } from './use-preview-page.js';
 import { usePreview } from './use-preview.js';
 import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.js';
 
@@ -37,27 +35,35 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   const mode = live ? 'dev' : 'bundled';
   const { view, service, selectService, refusal, reloadCount, retry, rebuild } = usePreview(conversationId, choice?.target ?? null, mode, active && host.status === 'ready' && host.origin !== null);
   const shown = serviceStateOf(view, service);
+  const running = shown?.status === 'running';
+  const page = usePreviewPage(choice === null || service === null ? null : `${choice.value}|${service}`, host.status === 'ready' ? host.origin : null);
 
   return (
     <Shell id={id}>
-      <div className="flex min-h-[52px] items-center gap-2 border-b px-3 py-2">
-        <h2 className="shrink-0 font-heading text-sm font-semibold">{t('panel.title')}</h2>
-        <TargetSelect choices={choices} choice={choice} onChange={select} />
-        <ServiceSelect previews={view?.previews ?? []} service={service} onChange={selectService} />
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {choice !== null && view?.configured === true && <PreviewCommandsButton project={choice.target.project} />}
-          {choice !== null && view?.configured === true && <PreviewVariablesButton project={choice.target.project} />}
-          <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
-            {t('tunnel.liveReload')}
-            <Switch size="sm" checked={live} onCheckedChange={setLive} aria-label={t('tunnel.liveReload')} />
-          </Label>
-          {shown?.status === 'running' && mode === 'bundled' && (
-            <IconButton variant="ghost" size="icon-sm" label={t('tunnel.refresh')} onClick={rebuild}>
-              <Hammer />
-            </IconButton>
-          )}
-        </div>
-      </div>
+      <PreviewBar
+        choices={choices}
+        choice={choice}
+        onSelect={select}
+        view={view}
+        service={service}
+        onSelectService={selectService}
+        page={page}
+        running={running}
+        menuItems={(
+          <>
+            <DropdownMenuCheckboxItem checked={live} onCheckedChange={setLive}>
+              <Zap aria-hidden />
+              {t('tunnel.liveReload')}
+            </DropdownMenuCheckboxItem>
+            {running && !live && (
+              <DropdownMenuItem onClick={rebuild}>
+                <Hammer aria-hidden />
+                {t('tunnel.rebuild')}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      />
       {host.status === 'loading' && <Loading text={t('tunnel.checkingServer')} />}
       {host.status === 'failed' && <Notice>{t('notices.hostFailed')}</Notice>}
       {host.status === 'ready' && host.origin === null && <Notice>{t('notices.notSetUp')}</Notice>}
@@ -85,6 +91,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
                 service={shown.name}
                 revision={shown.revision}
                 reloadCount={reloadCount}
+                page={page}
                 label={`${choice.label} · ${shown.name}`}
               />
             )}

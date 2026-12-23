@@ -74,8 +74,14 @@
   "frame": {
     "previewOf": "Vista previa de {{label}}"
   },
+  "bar": {
+    "back": "Volver",
+    "reload": "Recargar la página",
+    "address": "Dirección de la página",
+    "more": "Más opciones de la vista previa",
+    "moreMissing": "Más opciones de la vista previa (una variable no tiene valor)"
+  },
   "proxy": {
-    "reload": "Recargar vista previa",
     "openInNewTab": "Abrir vista previa en una pestaña nueva",
     "openInBrowser": "Abrir vista previa en el navegador",
     "loading": "Cargando vista previa…",
@@ -86,7 +92,7 @@
     "relay": "Relay de la vista previa",
     "loading": "Cargando la vista previa…",
     "liveReload": "Recarga automática",
-    "refresh": "Actualizar vista previa",
+    "rebuild": "Compilar de nuevo",
     "checkingServer": "Comprobando el servidor…",
     "closed": "Se cerró la conexión de la vista previa.",
     "failed": "La vista previa falló."

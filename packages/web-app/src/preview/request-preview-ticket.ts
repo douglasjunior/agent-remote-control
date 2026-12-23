@@ -64,7 +64,7 @@ export function previewProxyOrigin(host: string, port: number): string {
   return `http://${host}:${port}`;
 }
 
-/** The address that makes the proxy redeem `ticket`, which was issued for `host`. */
-export function previewTicketAddress(host: string, { port, ticket }: IssuedPreviewTicket): string {
-  return previewTicketUrl(previewProxyOrigin(host, port), ticket);
+/** The address that makes the proxy redeem `ticket`, which was issued for `host`, and then show `path`. */
+export function previewTicketAddress(host: string, { port, ticket }: IssuedPreviewTicket, path: string): string {
+  return previewTicketUrl(previewProxyOrigin(host, port), ticket, path);
 }

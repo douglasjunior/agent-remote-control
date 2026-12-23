@@ -3,14 +3,16 @@ import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { previewSessionAddress } from '../../preview/preview-address.js';
 import { PreviewBridge } from '../../preview/preview-bridge.js';
 import { Button } from '../ui/button.js';
 
+import { PageFrame } from './page-frame.js';
 import { Notice } from './preview-parts.js';
+import type { PreviewPage } from './use-preview-page.js';
 import { useTunnelPreview } from './use-tunnel-preview.js';
 
 
-const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups';
 const RELAY_SANDBOX = 'allow-scripts allow-same-origin';
 
 function newSessionId(): string {
@@ -22,7 +24,7 @@ function newSessionId(): string {
  * that relays the requests of the service worker for this session, and the visible one, which loads the page. Both talk
  * only to this page, through `PreviewBridge`, which sends their requests over the preview connection.
  */
-export function TunnelFrame({ origin, project, task, mode, service, revision, reloadCount = 0, label }: {
+export function TunnelFrame({ origin, project, task, mode, service, revision, reloadCount, page, label }: {
   readonly origin: string;
   readonly project: string;
   readonly task?: PreviewTask;
@@ -30,7 +32,9 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
   /** The web service the frame shows. */
   readonly service: string;
   readonly revision: number;
-  readonly reloadCount?: number;
+  readonly reloadCount: number;
+  /** The page the visible frame shows. */
+  readonly page: PreviewPage;
   readonly label: string;
 }) {
   const { t } = useTranslation('preview');
@@ -38,7 +42,7 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
   const { state, retry } = useTunnelPreview({ project, task }, mode, service, true);
   const [relayReady, setRelayReady] = useState(false);
   const relay = useRef<HTMLIFrameElement>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
+  const { frame } = page;
 
   useEffect(() => {
     if (state.kind !== 'ready') {
@@ -58,7 +62,7 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
       bridge.dispose();
       setRelayReady(false);
     };
-  }, [state, origin]);
+  }, [state, origin, frame]);
 
   if (state.kind === 'direct') {
     return <Notice>{t('notices.direct')}</Notice>;
@@ -92,13 +96,11 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
       />
       {relayReady
         ? (
-          <iframe
-            key={`${revision}:${reloadCount}`}
-            ref={frame}
-            src={`${origin}/?__arc_session=${encodeURIComponent(sessionId)}`}
-            title={t('frame.previewOf', { label })}
-            sandbox={FRAME_SANDBOX}
-            className="min-h-0 flex-1 bg-white"
+          <PageFrame
+            key={`${revision}:${reloadCount}:${page.loads}`}
+            frame={frame}
+            address={previewSessionAddress(origin, sessionId, page.path)}
+            label={label}
           />
         )
         : (

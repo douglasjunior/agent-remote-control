@@ -50,6 +50,17 @@ describe('UiLanguageField', () => {
     expect(screen.queryByRole('button', { name: /Write to me in/ })).not.toBeInTheDocument();
   });
 
+  it.each(['Brazilian Portuguese', 'Portuguese', 'pt', 'português'])('should not offer it when the agents write in %s under a Portuguese interface', async (name) => {
+    const user = userEvent.setup();
+    openGeneral([agentLanguage(name)]);
+
+    await user.click(screen.getByRole('combobox', { name: 'Interface language' }));
+    await user.click(await screen.findByRole('option', { name: 'Português (Brasil)' }));
+
+    expect(screen.getByRole('combobox', { name: 'Idioma da interface' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /português/i })).not.toBeInTheDocument();
+  });
+
   it('should offer it without a hint while the agent language is empty', () => {
     openGeneral([agentLanguage('')]);
     expect(screen.getByRole('button', { name: 'Write to me in English too' })).toBeInTheDocument();

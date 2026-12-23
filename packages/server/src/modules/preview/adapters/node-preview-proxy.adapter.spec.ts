@@ -1,7 +1,9 @@
+import { PREVIEW_PAGE_SCRIPT_PATH } from '@agent-remote-control/protocol/preview';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
 import { createServer as createNetServer, Server as NetServer, type AddressInfo, type Socket as NetSocket } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 
+import { PREVIEW_PAGE_SCRIPT } from '../utils/preview-page-script.util.js';
 import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
 
 import { NodePreviewProxyAdapter } from './node-preview-proxy.adapter.js';
@@ -119,6 +121,111 @@ describe('NodePreviewProxyAdapter', () => {
     } finally {
       listen.mockRestore();
     }
+  });
+
+  describe('page script', () => {
+    const TAG = `<script src="${PREVIEW_PAGE_SCRIPT_PATH}"></script>`;
+    const DOCUMENT = '<!doctype html><html><head></head><body>olá</body></html>';
+    const NAVIGATION = { 'Sec-Fetch-Dest': 'iframe', 'Accept-Encoding': 'gzip, br' };
+
+    async function startPages() {
+      const encodings: (string | undefined)[] = [];
+      const server = createServer((req, res) => {
+        encodings.push(req.headers['accept-encoding']);
+        if (req.headers['if-none-match'] === '"v1"' || req.headers['if-modified-since'] !== undefined) {
+          res.writeHead(304).end();
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': Buffer.byteLength(DOCUMENT),
+          'Accept-Ranges': 'bytes',
+          ETag: '"v1"',
+          ...(req.url === '/compressed' ? { 'Content-Encoding': 'br' } : {}),
+        });
+        res.end(DOCUMENT);
+      });
+      await new Promise<void>(resolve => server.listen(0, LOOPBACK, resolve));
+      cleanups.push(() => new Promise<void>(resolve => server.close(() => resolve())));
+      const proxy = await adapter.start({ host: LOOPBACK, targetPort: (server.address() as AddressInfo).port, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+      cleanups.push(() => proxy.close());
+      const exchange = await httpGet(proxy.port, `/?__arc_ticket=${proxy.issueTicket(LOOPBACK)}`);
+      const cookie = exchange.headers['set-cookie']![0]!.split(';')[0]!;
+      return { proxy, cookie, encodings };
+    }
+
+    it('should put the script tag in a document and ask the dev server for it uncompressed', async () => {
+      const { proxy, cookie, encodings } = await startPages();
+
+      const page = await httpGet(proxy.port, '/', { Cookie: cookie, ...NAVIGATION });
+
+      expect(page.body).toBe(DOCUMENT.replace('<head>', `<head>${TAG}`));
+      expect(page.headers['content-length']).toBeUndefined();
+      expect(page.headers['accept-ranges']).toBeUndefined();
+      expect(page.headers.etag).toBe('"v1"');
+      expect(encodings).toEqual(['identity']);
+    });
+
+    it('should fetch a document whole when the browser holds a copy, and let other files revalidate', async () => {
+      const { proxy, cookie } = await startPages();
+      const validators = { 'If-None-Match': '"v1"', 'If-Modified-Since': 'Wed, 23 Dec 2026 10:00:00 GMT' };
+
+      const page = await httpGet(proxy.port, '/', { Cookie: cookie, ...NAVIGATION, ...validators });
+      const file = await httpGet(proxy.port, '/app.js', { Cookie: cookie, 'Sec-Fetch-Dest': 'script', ...validators });
+
+      expect(page.status).toBe(200);
+      expect(page.body).toContain(TAG);
+      expect(file.status).toBe(304);
+    });
+
+    it.each([
+      ['a fetched fragment', '/', { 'Sec-Fetch-Dest': 'empty', 'Accept-Encoding': 'gzip, br' }, 'GET', 'gzip, br'],
+      ['a HEAD', '/', NAVIGATION, 'HEAD', 'gzip, br'],
+      ['a document that comes compressed anyway', '/compressed', NAVIGATION, 'GET', 'identity'],
+    ])('should leave %s as it is', async (_name, path, headers, method, encoding) => {
+      const { proxy, cookie, encodings } = await startPages();
+
+      const answer = await httpGet(proxy.port, path, { Cookie: cookie, ...headers }, method);
+
+      expect(answer.body).toBe(method === 'HEAD' ? '' : DOCUMENT);
+      expect(answer.headers['content-length']).toBe(String(Buffer.byteLength(DOCUMENT)));
+      expect(encodings).toEqual([encoding]);
+    });
+
+    it('should serve the script itself, to an authenticated browser only', async () => {
+      const { proxy, cookie, encodings } = await startPages();
+
+      const script = await httpGet(proxy.port, PREVIEW_PAGE_SCRIPT_PATH, { Cookie: cookie });
+      const anonymous = await httpGet(proxy.port, PREVIEW_PAGE_SCRIPT_PATH);
+
+      expect(script).toMatchObject({ status: 200, body: PREVIEW_PAGE_SCRIPT });
+      expect(script.headers['content-type']).toBe('text/javascript; charset=utf-8');
+      expect(script.headers['cache-control']).toBe('no-cache');
+      expect(script.headers['set-cookie']?.[0]).toContain('__arc_preview_');
+      expect(anonymous.status).toBe(401);
+      expect(encodings).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['/a?flag&q=%20x+y&__arc_ticket=T', '/a?flag&q=%20x+y'],
+    ['/a?__arc_ticket=T&b=1', '/a?b=1'],
+    ['//evil.example/x?__arc_ticket=T', '/evil.example/x'],
+    ['/\\evil.example?__arc_ticket=T', '/evil.example'],
+    ['/.//evil.example?__arc_ticket=T', '/.//evil.example'],
+    ['/%2E%2e//evil.example?__arc_ticket=T', '/%2E%2e//evil.example'],
+    ['///\\/evil.example?__arc_ticket=T', '/evil.example'],
+    ['//[?__arc_ticket=T', '/['],
+    ['/.well-known/x?__arc_ticket=T', '/.well-known/x'],
+  ])('should redirect the ticket of %s to %s on the same origin', async (path, location) => {
+    const proxy = await adapter.start({ host: LOOPBACK, targetPort: 9999, sessionTtlMs: TTL_MS, onActivity: rs.fn() });
+    cleanups.push(() => proxy.close());
+
+    const exchange = await httpGet(proxy.port, path.replace('=T', `=${proxy.issueTicket(LOOPBACK)}`));
+
+    expect(exchange.status).toBe(302);
+    expect(exchange.headers.location).toBe(location);
+    expect(new URL(location, `http://${LOOPBACK}:${proxy.port}`).host).toBe(`${LOOPBACK}:${proxy.port}`);
   });
 
   it('should exchange a single-use ticket for an HttpOnly cookie, proxy HTTP requests and reject unauthenticated ones', async () => {
