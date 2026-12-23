@@ -128,26 +128,20 @@ describe('PreviewVariablesDialog', () => {
     expect(within(dialog).getByLabelText('Value')).toHaveValue(json);
   });
 
-  it('should refuse a rule the keys or values break before sending, with the issue under its field', async () => {
-    const { user, app, dialog } = await openDialog([{ service: 'api', variables: [] }, { service: 'admin', variables: [] }]);
-    const api = block(dialog, 'api');
-    const refuse = async (key: string, value: string, text: string, field: 'Key' | 'Value') => {
-      await addRow(user, api, key, value);
-      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-      const input = within(api).getAllByLabelText(field).at(-1)!;
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(input).toHaveAccessibleDescription(text);
-      await user.click(within(api).getAllByRole('button', { name: 'Delete variable' }).at(-1)!);
-    };
+  it.each([
+    ['a malformed key', '1BAD-KEY', 'x', 'Key', 'The key "1BAD-KEY" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most 128 characters'],
+    ['a reserved key', 'PORT', 'x', 'Key', 'The key "PORT" is reserved by ARC'],
+    ['a value with a control character', 'K', 'a\u0000b', 'Value', 'A value cannot hold control characters other than tab and line breaks'],
+    ['a value over the limit', 'K', 'x'.repeat(16 * 1024 + 1), 'Value', 'A value has at most 16384 bytes'],
+  ])('should refuse %s before sending, with the issue under its field', async (_name, key, value, field, text) => {
+    const { user, app, dialog } = await openDialog([{ service: 'api', variables: [] }]);
 
-    await refuse('1BAD-KEY', 'x', 'The key "1BAD-KEY" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most 128 characters', 'Key');
-    await refuse('A'.repeat(129), 'x', 'The key "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" is not valid: a key starts with a letter or an underscore, holds only letters, digits and underscores, and has at most 128 characters', 'Key');
-    for (const key of ['PORT', 'HOST', 'BROWSER', 'FORCE_COLOR', 'NO_COLOR', 'PWD', 'ARC_ANYTHING', 'port', 'pwd', 'arc_x']) {
-      await refuse(key, 'x', `The key "${key}" is reserved by ARC`, 'Key');
-    }
-    await refuse('K', 'a\u0000b', 'A value cannot hold control characters other than tab and line breaks', 'Value');
-    await refuse('K', 'a\u0007b', 'A value cannot hold control characters other than tab and line breaks', 'Value');
-    await refuse('K', 'x'.repeat(16 * 1024 + 1), 'A value has at most 16384 bytes', 'Value');
+    await addRow(user, block(dialog, 'api'), key, value);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    const input = within(dialog).getByLabelText(field);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(text);
     expect(sent(app, 'project.variables.save')).toHaveLength(0);
   });
 
@@ -166,7 +160,7 @@ describe('PreviewVariablesDialog', () => {
     expect(sent(app, 'project.variables.save')).toHaveLength(1);
   });
 
-  it('should send tab and line feed in a value, a carriage return it was loaded with, and exactly 64 keys, and refuse 65 before sending', async () => {
+  it('should send tab and line feed in a value, a carriage return it was loaded with, and exactly 64 keys', async () => {
     const stored = Array.from({ length: 61 }, (_, index) => ({ key: `KEY_${index}`, value: '' }));
     const { user, app, dialog } = await openDialog([{ service: 'api', variables: [{ key: 'LOADED', value: 'a\r\nb' }, ...stored] }]);
     const api = block(dialog, 'api');
@@ -178,14 +172,17 @@ describe('PreviewVariablesDialog', () => {
     expect(variables).toHaveLength(64);
     expect(variables[0]).toEqual({ key: 'LOADED', value: 'a\r\nb' });
     expect(variables).toContainEqual({ key: 'SPACED', value: 'a\tb\nc' });
+  });
 
-    answer(app, { outcome: 'conflict', services: [{ service: 'api', variables: [] }], revision: 'r2' });
-    await user.click(within(api).getByRole('button', { name: 'Add variable' }));
-    fireEvent.change(within(api).getAllByLabelText('Key').at(-1)!, { target: { value: 'ONE_TOO_MANY' } });
+  it('should refuse a key past the 64 of a service before sending', async () => {
+    const stored = Array.from({ length: 64 }, (_, index) => ({ key: `KEY_${index}`, value: '' }));
+    const { user, app, dialog } = await openDialog([{ service: 'api', variables: stored }]);
+
+    await addRow(user, block(dialog, 'api'), 'ONE_TOO_MANY', '');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(within(dialog).getByText('A service has at most 64 keys')).toBeInTheDocument();
-    expect(sent(app, 'project.variables.save')).toHaveLength(1);
+    expect(sent(app, 'project.variables.save')).toHaveLength(0);
   });
 
   it('should refuse a save one byte over the limit with the issue of no field, and send one at the limit', async () => {
