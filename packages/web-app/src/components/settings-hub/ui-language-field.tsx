@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useHost } from '../../host/host-context.js';
 import { setUiLanguage } from '../../i18n/i18n.js';
-import { LANGUAGE_NATIVE_NAMES, localizedLanguageName } from '../../i18n/language.js';
+import { LANGUAGE_NATIVE_NAMES, localizedLanguageName, supportedLanguageNamed } from '../../i18n/language.js';
 import { Button } from '../ui/button.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js';
 
@@ -26,7 +26,7 @@ export function UiLanguageField() {
   const agentLanguage = views?.find(view => view.key === USER_LANGUAGE_KEY);
   const current = String(drafts[USER_LANGUAGE_KEY] ?? agentLanguage?.value ?? '').trim();
   const wanted = LANGUAGE_NATIVE_NAMES[language];
-  const offerAlign = agentLanguage !== undefined && current !== wanted;
+  const offerAlign = agentLanguage !== undefined && supportedLanguageNamed(current) !== language;
 
   return (
     <section className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">

@@ -60,6 +60,7 @@ describe('requestPreviewTicket', () => {
 describe('preview proxy addresses', () => {
   it('should address the proxy over plain HTTP on the host of the page', () => {
     expect(previewProxyOrigin('arc.local', 5201)).toBe('http://arc.local:5201');
-    expect(previewTicketAddress('[::1]', { port: 5201, ticket: 'a b' })).toBe('http://[::1]:5201/?__arc_ticket=a%20b');
+    expect(previewTicketAddress('[::1]', { port: 5201, ticket: 'a b' }, '/')).toBe('http://[::1]:5201/?__arc_ticket=a%20b');
+    expect(previewTicketAddress('arc.local', { port: 5201, ticket: 't' }, '/a?q=1#top')).toBe('http://arc.local:5201/a?q=1&__arc_ticket=t#top');
   });
 });

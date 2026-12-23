@@ -74,8 +74,14 @@
   "frame": {
     "previewOf": "Preview of {{label}}"
   },
+  "bar": {
+    "back": "Back",
+    "reload": "Reload the page",
+    "address": "Page address",
+    "more": "More preview options",
+    "moreMissing": "More preview options (a variable has no value)"
+  },
   "proxy": {
-    "reload": "Reload preview",
     "openInNewTab": "Open preview in a new tab",
     "openInBrowser": "Open preview in your browser",
     "loading": "Loading preview…",
@@ -86,7 +92,7 @@
     "relay": "Preview relay",
     "loading": "Loading the preview…",
     "liveReload": "Live reload",
-    "refresh": "Refresh preview",
+    "rebuild": "Build again",
     "checkingServer": "Checking the server…",
     "closed": "The preview connection closed.",
     "failed": "The preview failed."

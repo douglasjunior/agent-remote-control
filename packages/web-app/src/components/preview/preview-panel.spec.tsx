@@ -8,6 +8,7 @@ import type { AppHost } from '../../host/app-host.js';
 import { summary } from '../../test/artifact-fixtures.js';
 import { stubClipboard } from '../../test/clipboard.js';
 import { fakeDesktopApi } from '../../test/fake-desktop-api.js';
+import { chooseFromPreviewMenu, openPreviewMenu } from '../../test/preview-menu.js';
 import { ticketAnswer } from '../../test/preview-ticket.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 import { desktopHost } from '../../test/test-host.js';
@@ -100,14 +101,15 @@ describe('PreviewPanel', () => {
     expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('should offer the variables only once the project has a recorded preview', async () => {
-    const { app, panel } = await openPanel();
+  it('should offer the commands and the variables only once the project has a recorded preview', async () => {
+    const { user, app, panel } = await openPanel();
     act(() => app.connection.emitEvent(state({ configured: false })));
-    expect(within(panel).queryByRole('button', { name: 'Variables' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'More preview options' })).not.toBeInTheDocument();
 
     act(() => app.connection.emitEvent(state()));
+    await openPreviewMenu(user, panel);
 
-    expect(within(panel).getByRole('button', { name: 'Variables' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Preview commands', 'Variables']);
   });
 
   it('should ask the CEO to set up a project that has recorded no preview, through the composer', async () => {
@@ -193,11 +195,12 @@ describe('PreviewPanel', () => {
   });
 
   it('should reach the proxy on the host of the server address in the desktop app, and open it in the browser', async () => {
-    const { app, panel } = await openPanel(['shop'], true, desktopHost(fakeDesktopApi({ address: { url: 'ws://127.0.0.1:4317', token: 't' } })));
+    const { user, app, panel } = await openPanel(['shop'], true, desktopHost(fakeDesktopApi({ address: { url: 'ws://127.0.0.1:4317', token: 't' } })));
     act(() => app.connection.emitEvent(state({ run: services(running()) })));
 
     expect(sentOf(app, 'preview.ticket')).toEqual([{ type: 'preview.ticket', requestId: expect.any(String), project: 'shop', service: 'web', host: '127.0.0.1' }]);
-    expect(within(panel).getByRole('button', { name: 'Open preview in your browser' })).toBeInTheDocument();
+    await openPreviewMenu(user, panel);
+    expect(screen.getByRole('menuitem', { name: 'Open preview in your browser' })).toBeInTheDocument();
   });
 
   it('should show the running dev server in a sandboxed frame via a proxy ticket and reload it', async () => {
@@ -212,7 +215,7 @@ describe('PreviewPanel', () => {
     const frame = within(panel).getByTitle('Preview of shop · web');
     expect(frame).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t1`);
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
-    await user.click(within(panel).getByRole('button', { name: 'Reload preview' }));
+    await user.click(within(panel).getByRole('button', { name: 'Reload the page' }));
     expect(sentOf(app, 'preview.ticket')).toHaveLength(2);
     await act(async () => app.connection.emitEvent(ticketAnswer(app.connection, 't2', PROXY_PORT)));
     expect(within(panel).getByTitle('Preview of shop · web')).toHaveAttribute('src', `http://${location.hostname}:${PROXY_PORT}/?__arc_ticket=t2`);
@@ -238,12 +241,14 @@ describe('PreviewPanel', () => {
       const { user, app, panel } = await openRunning();
       const [frameRequest] = requests(app);
 
-      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      await chooseFromPreviewMenu(user, panel, NEW_TAB);
       expect(open).toHaveBeenCalledWith('', '_blank');
       expect(popup.opener).toBeNull();
       const [, newTabRequest] = requests(app);
       expect(newTabRequest!.requestId).not.toBe(frameRequest!.requestId);
-      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeDisabled();
+      await openPreviewMenu(user, panel);
+      expect(screen.getByRole('menuitem', { name: NEW_TAB })).toHaveAttribute('aria-disabled', 'true');
+      await user.keyboard('{Escape}');
 
       await answer(app, 'fresh', newTabRequest);
       await waitFor(() => expect(popup.location.href).toBe(ticketedUrl('fresh')));
@@ -251,7 +256,8 @@ describe('PreviewPanel', () => {
       await answer(app, 't1', frameRequest);
 
       expect(within(panel).getByTitle('Preview of shop · web')).toHaveAttribute('src', ticketedUrl('t1'));
-      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+      await openPreviewMenu(user, panel);
+      expect(screen.getByRole('menuitem', { name: NEW_TAB })).not.toHaveAttribute('aria-disabled', 'true');
       expect(popup.close).not.toHaveBeenCalled();
     });
 
@@ -260,7 +266,7 @@ describe('PreviewPanel', () => {
       const { user, app, panel } = await openRunning();
       await answer(app, 't1');
 
-      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      await chooseFromPreviewMenu(user, panel, NEW_TAB);
       await answer(app, 'fresh');
 
       await waitFor(() => expect(open).toHaveBeenCalledWith(ticketedUrl('fresh'), '_blank', 'noopener'));
@@ -271,24 +277,27 @@ describe('PreviewPanel', () => {
       rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
       const { user, app, panel } = await openRunning();
 
-      await user.click(within(panel).getByRole('button', { name: NEW_TAB }));
+      await chooseFromPreviewMenu(user, panel, NEW_TAB);
       const request = requests(app).at(-1)!;
       await act(async () => app.connection.emitEvent({ type: 'preview.refused', requestId: request.requestId, project: 'shop', mode: 'dev', reason: 'This preview is not running' }));
 
       expect(popup.close).toHaveBeenCalled();
       expect(popup.location.href).toBe('');
       expect(await screen.findByText('This preview is not running', { selector: '[data-sonner-toast] *' })).toBeInTheDocument();
-      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+      await openPreviewMenu(user, panel);
+      expect(screen.getByRole('menuitem', { name: NEW_TAB })).not.toHaveAttribute('aria-disabled', 'true');
     });
 
     it('should close the blank window when no ticket arrives', async () => {
       const popup = fakePopup();
       rs.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-      const { app, panel } = await openRunning();
+      const { user, app, panel } = await openRunning();
       await answer(app, 't1');
+      await openPreviewMenu(user, panel);
+      const item = screen.getByRole('menuitem', { name: NEW_TAB });
       rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
-        act(() => within(panel).getByRole('button', { name: NEW_TAB }).click());
+        act(() => item.click());
 
         await act(() => rs.advanceTimersByTimeAsync(10_000));
       } finally {
@@ -297,7 +306,86 @@ describe('PreviewPanel', () => {
 
       expect(popup.close).toHaveBeenCalled();
       expect(popup.location.href).toBe('');
-      expect(within(panel).getByRole('button', { name: NEW_TAB })).toBeEnabled();
+      await openPreviewMenu(user, panel);
+      expect(screen.getByRole('menuitem', { name: NEW_TAB })).not.toHaveAttribute('aria-disabled', 'true');
+    });
+  });
+
+  describe('the page of the frame', () => {
+    const origin = `http://${location.hostname}:${PROXY_PORT}`;
+    const ticketedUrl = (path: string) => `${origin}${path}`;
+
+    async function openFrame(previews?: string[]) {
+      const opened = await openPanel();
+      act(() => opened.app.connection.emitEvent(state({ previews, run: services(running(PROXY_PORT, previews?.[0] ?? 'web'), ...(previews === undefined ? [] : [running(5301, previews[1])])) })));
+      await act(async () => opened.app.connection.emitEvent(ticketAnswer(opened.app.connection, 't1', PROXY_PORT)));
+      return opened;
+    }
+    const frameOf = (panel: HTMLElement, name = 'web') => within(panel).getByTitle(`Preview of shop · ${name}`) as HTMLIFrameElement;
+    const report = (frame: HTMLIFrameElement, path: string, canGoBack = true) =>
+      act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: frame.contentWindow, data: { arcPreview: 1, type: 'page.at', path, canGoBack } })));
+    const address = (panel: HTMLElement) => within(panel).getByRole('textbox', { name: 'Page address' });
+    const answer = (app: AppHarness, ticket: string, port = PROXY_PORT) => act(async () => app.connection.emitEvent(ticketAnswer(app.connection, ticket, port)));
+
+    it('should show the address the page reports and ask the page to go back', async () => {
+      const { user, panel } = await openFrame();
+      const frame = frameOf(panel);
+      const post = rs.spyOn(frame.contentWindow!, 'postMessage');
+      expect(within(panel).getByRole('button', { name: 'Back' })).toBeDisabled();
+
+      report(frame, '/cart?step=2');
+      await user.click(within(panel).getByRole('button', { name: 'Back' }));
+
+      expect(address(panel)).toHaveValue('/cart?step=2');
+      expect(post).toHaveBeenCalledWith({ arcPreview: 1, type: 'page.back' }, origin);
+      expect(frameOf(panel)).toBe(frame);
+    });
+
+    it('should keep the page when it is reloaded and when the server asks for a reload', async () => {
+      const { user, app, panel } = await openFrame();
+      report(frameOf(panel), '/cart');
+
+      await user.click(within(panel).getByRole('button', { name: 'Reload the page' }));
+      await answer(app, 't2');
+      expect(frameOf(panel)).toHaveAttribute('src', ticketedUrl('/cart?__arc_ticket=t2'));
+
+      act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
+      await answer(app, 't3');
+      expect(frameOf(panel)).toHaveAttribute('src', ticketedUrl('/cart?__arc_ticket=t3'));
+    });
+
+    it('should load the address the person types', async () => {
+      const { user, app, panel } = await openFrame();
+
+      await user.clear(address(panel));
+      await user.type(address(panel), 'orders/7{Enter}');
+      await answer(app, 't2');
+
+      expect(frameOf(panel)).toHaveAttribute('src', ticketedUrl('/orders/7?__arc_ticket=t2'));
+      expect(address(panel)).toHaveValue('/orders/7');
+    });
+
+    it('should open the page shown in a new tab', async () => {
+      const open = rs.spyOn(window, 'open').mockReturnValue(null);
+      const { user, app, panel } = await openFrame();
+      report(frameOf(panel), '/cart');
+
+      await chooseFromPreviewMenu(user, panel, 'Open preview in a new tab');
+      await answer(app, 'fresh');
+
+      await waitFor(() => expect(open).toHaveBeenCalledWith(ticketedUrl('/cart?__arc_ticket=fresh'), '_blank', 'noopener'));
+    });
+
+    it('should start another preview at its root', async () => {
+      const { user, app, panel } = await openFrame(['store', 'admin']);
+      report(frameOf(panel, 'store'), '/cart');
+
+      await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));
+      await user.click(await screen.findByRole('option', { name: 'admin' }));
+      await answer(app, 'a1', 5301);
+
+      expect(frameOf(panel, 'admin')).toHaveAttribute('src', `http://${location.hostname}:5301/?__arc_ticket=a1`);
+      expect(address(panel)).toHaveValue('/');
     });
   });
 

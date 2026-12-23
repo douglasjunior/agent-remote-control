@@ -1,11 +1,9 @@
 import type { ProjectPreviewIssue } from '@agent-remote-control/protocol/project-preview';
-import { SquareTerminal } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { serverText } from '../../i18n/server-message.js';
-import { IconButton } from '../icon-button.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 import { Label } from '../ui/label.js';
@@ -17,27 +15,13 @@ import { DocumentNotices } from './recorded-document-notices.js';
 import { usePreviewCommands } from './use-preview-commands.js';
 
 
-/** The button of the panel's header that opens the commands of the project's recorded preview. */
-export function PreviewCommandsButton({ project }: { readonly project: string }) {
-  const { t } = useTranslation('preview');
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton variant="ghost" size="icon" label={t('editor.open')} onClick={() => setOpen(true)}>
-        <SquareTerminal />
-      </IconButton>
-      {open && <PreviewCommandsDialog project={project} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 /**
  * The commands of the recorded preview of a project, to read and change: each setup step's, and each service's own,
  * preparation and, for a page, build. Which steps and services there are stays as the agents recorded it. Saving
  * restarts the running previews of the project; a rule the commands break shows under its field, and a preview
  * recorded again over the edits offers to load it, the edits dropped.
  */
-function PreviewCommandsDialog({ project, onClose }: { readonly project: string; readonly onClose: () => void }) {
+export function PreviewCommandsDialog({ project, onClose }: { readonly project: string; readonly onClose: () => void }) {
   const { t } = useTranslation('preview');
   const { state, edit, adoptLatest, save } = usePreviewCommands(project);
   const { base, draft, dirty, loadFailure, saving, problem } = state;

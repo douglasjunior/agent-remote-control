@@ -16,9 +16,9 @@ import { useDelivery } from '../conversations/use-delivery.js';
 import { useEarlierEntries } from '../conversations/use-earlier-entries.js';
 import { usePresence } from '../conversations/use-presence.js';
 import { agentIdentity } from '../lib/agent-identity.js';
-import { CHAT_MIN_WIDTH, PREVIEW_PANEL_WIDTH, sidePanelQueries, SQUAD_PANEL_WIDTH } from '../lib/side-panel-room.js';
+import { CHAT_MIN_WIDTH, type SidePanelPlacement } from '../lib/side-panel-room.js';
 import { useMediaQuery } from '../lib/use-media-query.js';
-import { useStoredFlag } from '../lib/use-stored-flag.js';
+import { useSidePanels } from '../lib/use-side-panels.js';
 import { cn } from '../lib/utils.js';
 
 import { AgentMark } from './agent/agent-mark.js';
@@ -33,6 +33,7 @@ import type { QuestionAnswer } from './entries/question-card.js';
 import { HeaderActions } from './header-actions.js';
 import { HeldMessageNotice } from './held-message-notice.js';
 import { IconButton } from './icon-button.js';
+import { PanelResizer } from './panel-resizer.js';
 import { PreviewPanel } from './preview/preview-panel.js';
 import { defaultConversationProject, previewTargetValue, rememberPreviewTarget } from './preview/use-target-choices.js';
 import { SettingsSheet } from './settings-sheet.js';
@@ -44,12 +45,13 @@ import { TitleInput } from './title-input.js';
 
 /** Below this width the conversation shows one section at a time (chat, tasks, preview or squad) and the preview and squad have no side panel. */
 const COMPACT_QUERY = '(max-width: 819px)';
-/** The width of the docked conversation list (`w-72` in `AppLayout`), which the side panels share the viewport with. */
-const CONVERSATION_LIST_WIDTH = 288;
 const SQUAD_PANEL_ID = 'squad-panel';
-const SQUAD_OPEN_KEY = 'arc.squadPanelOpen';
 const PREVIEW_PANEL_ID = 'preview-panel';
-const PREVIEW_OPEN_KEY = 'arc.previewPanelOpen';
+
+/** A side panel of a wide window: beside the chat, or over its far end. */
+function sidePanelClass({ mode }: SidePanelPlacement): string {
+  return mode === 'overlay' ? 'absolute inset-y-0 right-0 z-30 border-l bg-background shadow-xl' : 'relative shrink-0 border-l';
+}
 
 /**
  * The section of the conversation the route asks for: the chat, the mission board, one of its artifacts, the preview or the
@@ -92,19 +94,13 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   const questionPending = useRef(false);
   const navigate = useNavigate();
   const compact = useMediaQuery(COMPACT_QUERY);
-  const [panelOpen, setPanelOpen] = useStoredFlag(SQUAD_OPEN_KEY, true);
-  const [previewOpen, setPreviewOpen] = useStoredFlag(PREVIEW_OPEN_KEY, false);
-  const { conversationListVisible } = useAppOutlet();
-  const queries = sidePanelQueries(conversationListVisible ? CONVERSATION_LIST_WIDTH : 0);
-  const squadTight = useMediaQuery(queries.squadAlone);
-  const previewTight = useMediaQuery(queries.previewAlone);
-  const bothTight = useMediaQuery(queries.both);
-  // A panel the window has no room for stays closed while the window is narrow, whatever the person chose; the preview wins the room.
-  const previewDocked = previewOpen && !previewTight;
-  const squadDocked = panelOpen && (previewDocked ? !bothTight : !squadTight);
+  const { conversationListWidth } = useAppOutlet();
+  const { preview: previewSide, squad: squadSide } = useSidePanels(conversationListWidth);
+  const { open: openPreview } = previewSide;
+  const { open: openSquad } = squadSide;
   const squadPane = pane.kind === 'squad' && compact;
   const previewPane = pane.kind === 'preview' && compact;
-  const previewVisible = compact ? previewPane : previewDocked;
+  const previewVisible = compact ? previewPane : previewSide.shown;
   const [previewMounted, setPreviewMounted] = useState(previewVisible);
   if (previewVisible && !previewMounted) {
     setPreviewMounted(true);
@@ -144,18 +140,18 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
       if (compact) {
         void navigate(previewPath(conversationId));
       } else {
-        setPreviewOpen(true);
+        openPreview();
       }
     }
-  }), [connection, conversationId, compact, navigate, setPreviewOpen]);
+  }), [connection, conversationId, compact, navigate, openPreview]);
 
   useEffect(() => {
     if (compact || (pane.kind !== 'squad' && pane.kind !== 'preview')) {
       return;
     }
-    (pane.kind === 'squad' ? setPanelOpen : setPreviewOpen)(true);
+    (pane.kind === 'preview' ? openPreview : openSquad)();
     void navigate(conversationPath(conversationId), { replace: true });
-  }, [pane.kind, compact, setPanelOpen, setPreviewOpen, navigate, conversationId]);
+  }, [pane.kind, compact, openPreview, openSquad, navigate, conversationId]);
 
   // The feed can only scroll to the question once the chat it lives in is shown.
   useEffect(() => {
@@ -339,56 +335,40 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
   );
   const squad = <SquadPanel members={team} profiles={view.profiles} focus={focus} highlight={hovered} delivery={delivery} onSelect={selectStation} onContinue={handleContinue} onSettings={() => setSettingsRequested(true)} />;
 
-  // Opening a panel the window cannot hold beside the other closes the other.
-  const togglePreview = () => {
-    setPreviewOpen(!previewDocked);
-    if (!previewDocked && bothTight) {
-      setPanelOpen(false);
-    }
-  };
-  const toggleSquad = () => {
-    setPanelOpen(!squadDocked);
-    if (!squadDocked && bothTight) {
-      setPreviewOpen(false);
-    }
-  };
-
   return (
     <div className="h-full">
       {!compact && (
         <HeaderActions>
           <IconButton
             variant="ghost"
-            label={previewDocked ? t('conversationView.hidePreview') : t('conversationView.showPreview')}
-            aria-expanded={previewDocked}
+            label={previewSide.shown ? t('conversationView.hidePreview') : t('conversationView.showPreview')}
+            aria-expanded={previewSide.shown}
             aria-controls={PREVIEW_PANEL_ID}
-            disabled={previewTight}
-            onClick={togglePreview}
+            onClick={previewSide.toggle}
           >
             <MonitorPlay />
           </IconButton>
           <IconButton
             variant="ghost"
-            label={squadDocked ? t('conversationView.hideSquad') : attention ? t('conversationView.showSquadWithStatus', { status: tallyText }) : t('conversationView.showSquad')}
-            aria-expanded={squadDocked}
+            label={squadSide.shown ? t('conversationView.hideSquad') : attention ? t('conversationView.showSquadWithStatus', { status: tallyText }) : t('conversationView.showSquad')}
+            aria-expanded={squadSide.shown}
             aria-controls={SQUAD_PANEL_ID}
             className="relative"
-            disabled={squadTight}
-            onClick={toggleSquad}
+            onClick={squadSide.toggle}
           >
-            {squadDocked ? <PanelRightClose /> : <PanelRightOpen />}
-            {!squadDocked && attention && (
+            {squadSide.shown ? <PanelRightClose /> : <PanelRightOpen />}
+            {!squadSide.shown && attention && (
               <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-attention motion-safe:animate-pulse" />
             )}
           </IconButton>
         </HeaderActions>
       )}
-      <div className={cn('flex h-full', compact && 'min-w-0 flex-col')}>
+      <div className={cn('relative flex h-full', compact && 'min-w-0 flex-col')}>
         <div
           className={cn('flex min-w-0 flex-col', compact ? (previewVisible || squadPane ? 'shrink-0' : 'min-h-0 flex-1') : 'h-full flex-1')}
           style={compact ? undefined : { minWidth: CHAT_MIN_WIDTH }}
         >
-          {header}
+          {!previewPane && header}
           {compact && (
             <div className="border-b px-3 py-2">
               <ConversationNav
@@ -406,19 +386,21 @@ export function ConversationView({ conversationId, pane = { kind: 'chat' }, init
         {previewMounted && (
           <div
             hidden={!previewVisible}
-            className={compact ? 'flex min-h-0 flex-1' : 'flex shrink-0 border-l'}
-            style={compact ? undefined : { width: PREVIEW_PANEL_WIDTH }}
+            className={cn('flex', compact ? 'min-h-0 flex-1' : sidePanelClass(previewSide.placement))}
+            style={compact ? undefined : { width: previewSide.placement.width }}
           >
             {preview}
+            {!compact && <PanelResizer edge="left" label={t('panelResizer.preview')} controls={PREVIEW_PANEL_ID} placement={previewSide.placement} onResize={previewSide.resize} />}
           </div>
         )}
         <aside
           id={SQUAD_PANEL_ID}
-          hidden={compact ? !squadPane : !squadDocked}
-          className={compact ? 'min-h-0 flex-1' : 'shrink-0 border-l'}
-          style={compact ? undefined : { width: SQUAD_PANEL_WIDTH }}
+          hidden={compact ? !squadPane : !squadSide.shown}
+          className={compact ? 'min-h-0 flex-1' : sidePanelClass(squadSide.placement)}
+          style={compact ? undefined : { width: squadSide.placement.width }}
         >
           {squad}
+          {!compact && <PanelResizer edge="left" label={t('panelResizer.squad')} controls={SQUAD_PANEL_ID} placement={squadSide.placement} onResize={squadSide.resize} />}
         </aside>
       </div>
       <SettingsSheet conversationId={conversationId} open={settingsRequested || needsSettings} onOpenChange={handleSettingsOpenChange} />

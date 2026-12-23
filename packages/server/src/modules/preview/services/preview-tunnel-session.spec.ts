@@ -1,3 +1,4 @@
+import { PREVIEW_PAGE_SCRIPT_PATH } from '@agent-remote-control/protocol/preview';
 import {
   encodePreviewAck,
   encodePreviewFrame,
@@ -12,12 +13,15 @@ import { gunzipSync } from 'node:zlib';
 
 import { createPreviewKit } from '../testing/create-preview-kit.js';
 import { bytesOf, StubPreviewConnection, StubPreviewUpstream } from '../testing/stub-preview-tunnel.js';
+import { PREVIEW_PAGE_SCRIPT } from '../utils/preview-page-script.util.js';
 import { RESTARTING_PAGE_HTML } from '../utils/preview-restarting-page.util.js';
 
 import { MAX_CONCURRENT_REQUESTS, MAX_REQUEST_BODY_BYTES, MAX_SOCKETS, PreviewTunnelSession } from './preview-tunnel-session.js';
 
 
 const DIST = '/workspaces/shop/dist';
+const TAG = `<script src="${PREVIEW_PAGE_SCRIPT_PATH}"></script>`;
+const NAVIGATION: [string, string][] = [['accept', 'text/html']];
 const PREVIEW = {
   setup: [],
   services: [{ name: 'web', command: 'pnpm dev --port {port}', directory: null, web: true, dependsOn: [], cleanupCommand: null, prepareCommand: null, buildCommand: 'pnpm build', outputDir: null }],
@@ -228,12 +232,62 @@ describe('PreviewTunnelSession', () => {
       expect(connection.types(1)).toEqual([FRAME.response, FRAME.responseEnd]);
     });
 
+    it('should put the page script tag in a document and keep its etag', async () => {
+      kit.bundles.files.set(`${DIST}/`, file('text/html; charset=utf-8', '<head></head>'));
+
+      request(1, '/', { headers: NAVIGATION });
+      await answered(1);
+      request(2, '/', { headers: [...NAVIGATION, ['if-none-match', '"v1"']] });
+      await answered(2);
+      request(3, '/', { headers: [['accept', '*/*']] });
+      await answered(3);
+
+      expect(connection.body(FRAME.responseBody, 1).toString()).toBe(`<head>${TAG}</head>`);
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ headers: expect.arrayContaining([['etag', '"v1"']]) })]);
+      expect(connection.json(FRAME.response, 2)).toEqual([expect.objectContaining({ status: 304 })]);
+      expect(connection.body(FRAME.responseBody, 3).toString()).toBe('<head></head>');
+    });
+
+    it('should serve the page script from the host', async () => {
+      request(1, PREVIEW_PAGE_SCRIPT_PATH);
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 200, headers: [['content-type', 'text/javascript; charset=utf-8'], ['cache-control', 'no-cache']] })]);
+      expect(connection.body(FRAME.responseBody, 1).toString()).toBe(PREVIEW_PAGE_SCRIPT);
+    });
+
     it('should answer 404 for a file the build did not write', async () => {
       request(1, '/missing.js');
       await answered(1);
 
       expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 404 })]);
       expect(connection.body(FRAME.responseBody, 1).toString()).toBe('Not found');
+    });
+
+    it('should answer a route of the app with the entry page of the build', async () => {
+      kit.bundles.files.set(`${DIST}/`, file('text/html; charset=utf-8', '<head></head>'));
+
+      request(1, '/orders/7', { headers: NAVIGATION });
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 200 })]);
+      expect(connection.body(FRAME.responseBody, 1).toString()).toBe(`<head>${TAG}</head>`);
+    });
+
+    it('should answer 404 for a missing file that is not a page, though the build has an entry page', async () => {
+      kit.bundles.files.set(`${DIST}/`, file('text/html; charset=utf-8', '<head></head>'));
+
+      request(1, '/missing.js', { headers: [['accept', '*/*']] });
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 404 })]);
+    });
+
+    it('should answer 404 for a page when the build has no entry page', async () => {
+      request(1, '/orders/7', { headers: NAVIGATION });
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ status: 404 })]);
     });
 
     it('should serve files only', async () => {
@@ -357,6 +411,40 @@ describe('PreviewTunnelSession', () => {
 
       expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ encoding: 'identity', headers: [['content-type', 'text/plain'], ['location', '/']] })]);
       expect([...connection.body(FRAME.responseBody, 2)]).toEqual([1, 2, 3]);
+    });
+
+    it('should put the page script tag in a document before compressing it', async () => {
+      upstream.response = async () => ({ status: 200, statusText: 'OK', headers: [['content-type', 'text/html'], ['accept-ranges', 'bytes']], body: bytesOf(text('<he'), text('ad></head>')) });
+
+      request(1, '/', { headers: NAVIGATION });
+      await answered(1);
+
+      expect(connection.json(FRAME.response, 1)).toEqual([expect.objectContaining({ encoding: 'gzip', headers: [['content-type', 'text/html']] })]);
+      expect(gunzipSync(connection.body(FRAME.responseBody, 1)).toString()).toBe(`<head>${TAG}</head>`);
+    });
+
+    it('should serve the page script without asking the dev server', async () => {
+      request(1, PREVIEW_PAGE_SCRIPT_PATH);
+      await answered(1);
+
+      expect(connection.body(FRAME.responseBody, 1).toString()).toBe(PREVIEW_PAGE_SCRIPT);
+      expect(upstream.requests).toHaveLength(0);
+    });
+
+    it('should fail a request whose body breaks on the way', async () => {
+      upstream.response = async () => ({
+        status: 200,
+        statusText: 'OK',
+        headers: [['content-type', 'text/html']],
+        body: (async function* () {
+          yield text('<head>');
+          throw new Error('cut');
+        })(),
+      });
+
+      request(1, '/', { headers: NAVIGATION });
+
+      await rs.waitFor(() => expect(connection.json(FRAME.error, 1)).toEqual([{ message: 'cut', status: 502 }]));
     });
 
     it('should not compress the answer to a HEAD', async () => {

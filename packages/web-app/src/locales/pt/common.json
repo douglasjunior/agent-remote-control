@@ -193,6 +193,11 @@
     "showSquad": "Mostrar painel do squad",
     "showSquadWithStatus": "Mostrar painel do squad ({{status}})"
   },
+  "panelResizer": {
+    "conversations": "Redimensionar a lista de conversas",
+    "preview": "Redimensionar a prévia",
+    "squad": "Redimensionar o painel do squad"
+  },
   "settingsSheet": {
     "title": "Configurações",
     "description": "O agente de código, o modelo e o esforço com que cada papel roda nesta conversa.",

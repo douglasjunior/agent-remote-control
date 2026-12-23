@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { initializeI18n } from '../../i18n/i18n.js';
 import { summary } from '../../test/artifact-fixtures.js';
+import { chooseFromPreviewMenu, openPreviewMenu } from '../../test/preview-menu.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 
@@ -23,7 +24,7 @@ function sent<Type extends ClientCommand['type']>(app: AppHarness, type: Type): 
   return app.connection.sent.filter((command): command is Extract<ClientCommand, { type: Type }> => command.type === type);
 }
 
-async function openPanel(names = { show: 'Show preview', panel: 'Preview', variables: /^Variables/ }) {
+async function openPanel(names = { show: 'Show preview', panel: 'Preview', more: /^More preview options/ }) {
   const user = userEvent.setup();
   const app = openConversation();
   act(() => {
@@ -32,14 +33,14 @@ async function openPanel(names = { show: 'Show preview', panel: 'Preview', varia
   });
   await user.click(await screen.findByRole('button', { name: names.show }));
   const panel = await screen.findByRole('complementary', { name: names.panel });
-  expect(within(panel).queryByRole('button', { name: names.variables })).not.toBeInTheDocument();
+  expect(within(panel).queryByRole('button', { name: names.more })).not.toBeInTheDocument();
   act(() => app.connection.emitEvent(configured()));
   return { user, app, panel };
 }
 
 async function openDialog(services: ServiceVariables[] | null = SERVICES) {
   const { user, app, panel } = await openPanel();
-  await user.click(within(panel).getByRole('button', { name: /^Variables/ }));
+  await chooseFromPreviewMenu(user, panel, /^Variables/);
   const [get] = sent(app, 'project.variables.get');
   act(() => app.connection.emitEvent({ type: 'project.variables', requestId: get.requestId, project: 'shop', services: services ?? [], revision: 'r1' }));
   return { user, app, panel, dialog: screen.getByRole('dialog', { name: 'Variables' }) };
@@ -257,13 +258,14 @@ describe('PreviewVariablesDialog', () => {
   });
 
   it.each([
-    ['en', ['Show preview', 'Preview'], 'Variables', 'Add variable', 'Save', 'The key "PORT" is reserved by ARC', 'The variables take more than 192 KiB, which is the most a save holds'],
-    ['pt', ['Mostrar prévia', 'Prévia'], 'Variáveis', 'Adicionar variável', 'Salvar', 'A chave "PORT" é reservada pelo ARC', 'As variáveis ocupam mais de 192 KiB, que é o máximo de um salvamento'],
-    ['es', ['Mostrar vista previa', 'Vista previa'], 'Variables', 'Añadir variable', 'Guardar', 'La clave "PORT" está reservada por ARC', 'Las variables ocupan más de 192 KiB, que es el máximo de un guardado'],
-  ] as const)('should show the issues the server answers in the language of the interface (%s), the one of no field above the form', async (language, [show, panelName], title, add, save, reserved, tooLarge) => {
+    ['en', ['Show preview', 'Preview', 'More preview options'], 'Variables', 'Add variable', 'Save', 'The key "PORT" is reserved by ARC', 'The variables take more than 192 KiB, which is the most a save holds'],
+    ['pt', ['Mostrar prévia', 'Prévia', 'Mais opções da prévia'], 'Variáveis', 'Adicionar variável', 'Salvar', 'A chave "PORT" é reservada pelo ARC', 'As variáveis ocupam mais de 192 KiB, que é o máximo de um salvamento'],
+    ['es', ['Mostrar vista previa', 'Vista previa', 'Más opciones de la vista previa'], 'Variables', 'Añadir variable', 'Guardar', 'La clave "PORT" está reservada por ARC', 'Las variables ocupan más de 192 KiB, que es el máximo de un guardado'],
+  ] as const)('should show the issues the server answers in the language of the interface (%s), the one of no field above the form', async (language, [show, panelName, more], title, add, save, reserved, tooLarge) => {
     initializeI18n(language);
-    const { user, app, panel } = await openPanel({ show, panel: panelName, variables: new RegExp(`^${title}`) });
-    await user.click(within(panel).getByRole('button', { name: new RegExp(`^${title}`) }));
+    const { user, app, panel } = await openPanel({ show, panel: panelName, more: new RegExp(`^${more}`) });
+    await user.click(within(panel).getByRole('button', { name: new RegExp(`^${more}`) }));
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(`^${title}`) }));
     act(() => app.connection.emitEvent({ type: 'project.variables', requestId: sent(app, 'project.variables.get')[0].requestId, project: 'shop', services: [{ service: 'api', variables: [] }], revision: 'r1' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: add }));
@@ -296,7 +298,7 @@ describe('PreviewVariablesDialog', () => {
 
   it('should say when the project has no recorded preview, and close on cancel and on escape', async () => {
     const { user, app, panel } = await openPanel();
-    await user.click(within(panel).getByRole('button', { name: 'Variables' }));
+    await chooseFromPreviewMenu(user, panel, 'Variables');
     act(() => app.connection.emitEvent({ type: 'project.variables.result', requestId: sent(app, 'project.variables.get')[0].requestId, project: 'shop', result: { outcome: 'refused', reason: 'Project "shop" has no recorded preview', code: 'projectVariables.noRecordedPreview', params: { project: 'shop' } } }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Project "shop" has no recorded preview');
@@ -305,14 +307,14 @@ describe('PreviewVariablesDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(within(panel).getByRole('button', { name: 'Variables' }));
+    await chooseFromPreviewMenu(user, panel, 'Variables');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('should show why the server would not read the variables, and say it is loading until it answers', async () => {
     const { user, app, panel } = await openPanel();
-    await user.click(within(panel).getByRole('button', { name: 'Variables' }));
+    await chooseFromPreviewMenu(user, panel, 'Variables');
     expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Loading the variables…');
     const [get] = sent(app, 'project.variables.get');
 
@@ -321,15 +323,15 @@ describe('PreviewVariablesDialog', () => {
     expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Unknown project "shop"');
   });
 
-  it('should mark the button while a key has no value, highlight the key in the form, and drop both once it has one', async () => {
+  it('should mark the menu while a key has no value, highlight the key in the form, and drop both once it has one', async () => {
     const { user, app, panel } = await openPanel();
     const [keys] = sent(app, 'project.variables.keys');
-    expect(screen.queryByTestId('variables-attention')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'More preview options' })).toBeInTheDocument();
     act(() => app.connection.emitEvent({ type: 'project.variables.keyList', requestId: keys.requestId, project: 'shop', services: [{ service: 'api', keys: [{ key: 'EMPTY_KEY', hasValue: false }] }], missing: true }));
-    expect(within(panel).getByRole('button', { name: 'Variables (a key has no value)' })).toBeInTheDocument();
-    expect(screen.getByTestId('variables-attention')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'More preview options (a variable has no value)' })).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole('button', { name: /^Variables/ }));
+    await openPreviewMenu(user, panel);
+    await user.click(screen.getByRole('menuitem', { name: 'Variables (a key has no value)' }));
     const [get] = sent(app, 'project.variables.get');
     act(() => app.connection.emitEvent({ type: 'project.variables', requestId: get.requestId, project: 'shop', services: [{ service: 'api', variables: [{ key: 'EMPTY_KEY', value: '' }, { key: 'FILLED', value: 'x' }] }], revision: 'r1' }));
     const dialog = screen.getByRole('dialog');
@@ -339,18 +341,19 @@ describe('PreviewVariablesDialog', () => {
 
     fireEvent.change(within(dialog).getAllByLabelText('Value')[0], { target: { value: 'x' } });
     expect(within(dialog).queryByTestId('variable-empty')).not.toBeInTheDocument();
+    const trigger = () => screen.getByRole('button', { name: /^More preview options/, hidden: true });
     act(() => app.connection.emitEvent({ type: 'project.variables.changed', project: 'other', missing: false }));
-    expect(screen.getByTestId('variables-attention')).toBeInTheDocument();
+    expect(trigger()).toHaveAccessibleName('More preview options (a variable has no value)');
     act(() => app.connection.emitEvent({ type: 'project.variables.changed', project: 'shop', missing: false }));
 
-    expect(screen.queryByTestId('variables-attention')).not.toBeInTheDocument();
+    expect(trigger()).toHaveAccessibleName('More preview options');
     expect(JSON.stringify(sent(app, 'project.variables.keys'))).not.toContain('x"');
   });
 
   it('should ask for the keys again when the connection reopens, and ignore an answer it did not ask for', async () => {
-    const { app } = await openPanel();
+    const { app, panel } = await openPanel();
     act(() => app.connection.emitEvent({ type: 'project.variables.keyList', requestId: 'unasked', project: 'shop', services: [], missing: true }));
-    expect(screen.queryByTestId('variables-attention')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'More preview options' })).toBeInTheDocument();
     expect(sent(app, 'project.variables.keys')).toHaveLength(1);
   });
 
@@ -372,7 +375,7 @@ describe('PreviewVariablesDialog', () => {
     expect(screen.queryByDisplayValue('s3cret-value')).not.toBeInTheDocument();
     expect(JSON.stringify(sent(app, 'project.variables.keys'))).not.toContain('s3cret-value');
 
-    await user.click(within(panel).getByRole('button', { name: 'Variables' }));
+    await chooseFromPreviewMenu(user, panel, 'Variables');
     expect(sent(app, 'project.variables.get')).toHaveLength(2);
     expect(screen.queryByDisplayValue('s3cret-value')).not.toBeInTheDocument();
   });

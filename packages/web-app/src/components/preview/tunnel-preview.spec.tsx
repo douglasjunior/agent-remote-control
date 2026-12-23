@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
 import type { FakePreviewChannel } from '../../test/fake-server-connection.js';
+import { chooseFromPreviewMenu, openPreviewMenu } from '../../test/preview-menu.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
 import { PROBE_LIMIT_MS } from './use-tunnel-preview.js';
@@ -121,14 +122,18 @@ describe('TunnelPreview', () => {
       expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
     });
 
-    it('should offer the variables only once the project has a recorded preview', async () => {
-      const { app, panel } = await openRemote();
+    it('should offer the commands and variables only once the project has a recorded preview', async () => {
+      const { user, app, panel } = await openRemote();
+      await waitFor(() => expect(sentOf(app, 'preview.open')).toHaveLength(1));
       act(() => app.connection.emitEvent(state({ configured: false })));
-      expect(within(panel).queryByRole('button', { name: 'Variables' })).not.toBeInTheDocument();
+      await openPreviewMenu(user, panel);
+      expect(screen.queryByRole('menuitem', { name: 'Variables' })).not.toBeInTheDocument();
 
       act(() => app.connection.emitEvent(state()));
 
-      expect(await within(panel).findByRole('button', { name: 'Variables' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Variables' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Live reload' })).not.toBeChecked();
+      expect(screen.queryByRole('menuitem', { name: 'Build again' })).not.toBeInTheDocument();
     });
 
     it('should ask to set up a project that has no build command, in the chat', async () => {
@@ -184,14 +189,30 @@ describe('TunnelPreview', () => {
       act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', reason: 'not built', code: 'preview.unknownService' }));
       expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' });
 
-      await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
+      act(() => app.connection.emitEvent(state()));
+      await chooseFromPreviewMenu(user, panel, 'Live reload', 'menuitemcheckbox');
       await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' }));
+    });
+
+    it('should let the person leave live reload when the server refuses it', async () => {
+      const { user, app, panel } = await openRemote();
+      await waitFor(() => expect(sentOf(app, 'preview.open')).toHaveLength(1));
+      act(() => app.connection.emitEvent(state()));
+      await chooseFromPreviewMenu(user, panel, 'Live reload', 'menuitemcheckbox');
+      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'dev', reason: 'busy' }));
+
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Live reload', checked: true }));
+
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Live reload', checked: false })).toBeInTheDocument();
+      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' });
     });
 
     it('should switch to the dev server with live reload', async () => {
       const { user, app, panel } = await openRemote();
 
-      await user.click(within(panel).getByRole('switch', { name: 'Live reload' }));
+      await waitFor(() => expect(sentOf(app, 'preview.open')).toHaveLength(1));
+      act(() => app.connection.emitEvent(state()));
+      await chooseFromPreviewMenu(user, panel, 'Live reload', 'menuitemcheckbox');
       await waitFor(() => expect(sentOf(app, 'preview.open')).toContainEqual({ type: 'preview.open', project: 'shop', mode: 'dev' }));
       act(() => app.connection.emitEvent(state({ mode: 'dev' })));
       act(() => app.connection.emitEvent(state({ mode: 'dev', run: web({ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'starting', phase: 'start' }) })));
@@ -248,7 +269,7 @@ describe('TunnelPreview', () => {
       act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
       const frame = await within(panel).findByTitle('Preview of shop · web');
 
-      await user.click(within(panel).getByRole('button', { name: 'Refresh preview' }));
+      await chooseFromPreviewMenu(user, panel, 'Build again');
       act(() => app.connection.emitEvent(state({ run: builtRevision(2) })));
 
       expect(sentOf(app, 'preview.rebuild')).toEqual([{ type: 'preview.rebuild', project: 'shop', service: 'web' }]);
@@ -306,6 +327,50 @@ describe('TunnelPreview', () => {
       act(() => channelOf(app).handlers.onOpen());
 
       expect(JSON.parse(new TextDecoder().decode(decodePreviewFrame(channelOf(app).sent[0])!.payload))).toEqual({ project: 'shop', task, mode: 'bundled', service: 'web' });
+    });
+  });
+
+  describe('the page of the preview', () => {
+    async function openFrames() {
+      const opened = await openRemote();
+      await connect(opened.app);
+      const relay = await within(opened.panel).findByTitle('Preview relay') as HTMLIFrameElement;
+      const sessionId = new URL(relay.src).searchParams.get('session')!;
+      act(() => window.dispatchEvent(new MessageEvent('message', { origin: ORIGIN, source: relay.contentWindow, data: { arcPreview: 1, type: 'relay.ready' } })));
+      await within(opened.panel).findByTitle('Preview of shop · web');
+      return { ...opened, sessionId };
+    }
+    const frameOf = (panel: HTMLElement) => within(panel).getByTitle('Preview of shop · web') as HTMLIFrameElement;
+    const report = (panel: HTMLElement, path: string, origin = ORIGIN) =>
+      act(() => window.dispatchEvent(new MessageEvent('message', { origin, source: frameOf(panel).contentWindow, data: { arcPreview: 1, type: 'page.at', path, canGoBack: true } })));
+    const address = (panel: HTMLElement) => within(panel).getByRole('textbox', { name: 'Page address' });
+
+    it('should show the address without the session and keep the page on reload and on a new build', async () => {
+      const { user, app, panel, sessionId } = await openFrames();
+      report(panel, `/cart?__arc_session=${sessionId}`);
+      expect(address(panel)).toHaveValue('/cart');
+
+      await user.click(within(panel).getByRole('button', { name: 'Reload the page' }));
+      expect(frameOf(panel)).toHaveAttribute('src', `${ORIGIN}/cart?__arc_session=${sessionId}`);
+
+      report(panel, '/cart/pay');
+      act(() => app.connection.emitEvent(state({ run: builtRevision(2) })));
+      expect(frameOf(panel)).toHaveAttribute('src', `${ORIGIN}/cart/pay?__arc_session=${sessionId}`);
+
+      act(() => app.connection.emitEvent({ type: 'preview.reload', project: 'shop' }));
+      expect(frameOf(panel)).toHaveAttribute('src', `${ORIGIN}/cart/pay?__arc_session=${sessionId}`);
+    });
+
+    it('should ask the page to go back and ignore the report of another origin', async () => {
+      const { user, panel } = await openFrames();
+      report(panel, '/evil', 'https://evil.example.com');
+      expect(address(panel)).toHaveValue('/');
+
+      report(panel, '/cart');
+      const post = rs.spyOn(frameOf(panel).contentWindow!, 'postMessage');
+      await user.click(within(panel).getByRole('button', { name: 'Back' }));
+
+      expect(post).toHaveBeenCalledWith({ arcPreview: 1, type: 'page.back' }, ORIGIN);
     });
   });
 

@@ -36,7 +36,8 @@ A button that shows only an icon names itself with a tooltip, never with `aria-l
 `variant`, `size` (default `icon`), `className` and `disabled` pass through. As the `render` target of a
 trigger (`<DropdownMenuTrigger render={<IconButton label="Theme" variant="outline" />}>`) it keeps both
 the menu and the tooltip. A disabled button does not receive pointer events, so its tooltip only shows
-while it is enabled. Buttons with visible text do not need one.
+while it is enabled. On a touch screen its tappable area is larger than the button it draws. Buttons with visible
+text do not need one.
 
 ## Setup
 

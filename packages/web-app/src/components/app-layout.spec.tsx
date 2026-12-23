@@ -170,6 +170,26 @@ describe('AppLayout', () => {
       expect(dock()).not.toBeVisible();
     });
 
+    it('should resize the docked list from its divider and keep the width', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(screen.getByRole('button', { name: 'Show conversations' }));
+      const divider = screen.getByRole('separator', { name: 'Resize the conversation list' });
+      expect(divider).toHaveAttribute('aria-controls', 'conversation-list');
+      expect(dock()).toHaveStyle({ width: '288px' });
+
+      divider.focus();
+      await user.keyboard('{ArrowRight}');
+
+      expect(dock()).toHaveStyle({ width: '304px' });
+      expect(localStorage.getItem('arc.conversationListWidth')).toBe('304');
+
+      await user.dblClick(divider);
+
+      expect(dock()).toHaveStyle({ width: '288px' });
+      expect(localStorage.getItem('arc.conversationListWidth')).toBeNull();
+    });
+
     it('should open the docked list from See all', async () => {
       const user = userEvent.setup();
       const { connection } = renderApp();
@@ -278,7 +298,7 @@ describe('AppLayout', () => {
     renderApp('/settings/general');
 
     const topBar = document.querySelector('header')!;
-    const slot = topBar.lastElementChild!.lastElementChild!;
+    const slot = topBar.firstElementChild!.lastElementChild!.lastElementChild!;
     expect(slot).toBeEmptyDOMElement();
     expect(within(topBar).getAllByRole('button').at(-1)).toHaveAccessibleName('Open on another device');
   });

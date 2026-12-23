@@ -2,6 +2,7 @@ import {
   DEFAULT_LANGUAGE,
   languageFromPreferences,
   localeOf as localeOfLanguage,
+  SUPPORTED_LANGUAGES,
   supportedLanguageOf,
   type UiLanguage,
 } from '@agent-remote-control/protocol/ui-language';
@@ -17,20 +18,28 @@ export const LANGUAGE_NATIVE_NAMES: Readonly<Record<UiLanguage, string>> = {
 };
 
 /**
- * A language named in the language the person reads. `name` is whatever the agent language setting holds: a code or
- * the name of a supported language in any of the interface languages; any other text is returned untouched.
+ * The supported language that `name` names: its code, or its name with or without the region ("Portuguese", "Brazilian
+ * Portuguese") in any of the interface languages. `null` for any other text.
+ */
+export function supportedLanguageNamed(name: string): UiLanguage | null {
+  const wanted = name.trim().toLowerCase();
+  return SUPPORTED_LANGUAGES.find((language) => {
+    const native = LANGUAGE_NATIVE_NAMES[language];
+    const viewed = SUPPORTED_LANGUAGES.flatMap((viewer) => {
+      const names = new Intl.DisplayNames(localeOfLanguage(viewer), { type: 'language' });
+      return [names.of(language), names.of(localeOfLanguage(language))];
+    });
+    return [language, native, native.split(' (')[0], ...viewed].some(candidate => candidate?.toLowerCase() === wanted);
+  }) ?? null;
+}
+
+/**
+ * A language named in the language the person reads. `name` is whatever the agent language setting holds; text that names
+ * no supported language is returned untouched.
  */
 export function localizedLanguageName(name: string, uiLanguage: UiLanguage): string {
-  const wanted = name.trim().toLowerCase();
-  const code = (Object.keys(LANGUAGE_NATIVE_NAMES) as UiLanguage[]).find((language) => {
-    const names = [
-      language, LANGUAGE_NATIVE_NAMES[language], LANGUAGE_NATIVE_NAMES[language].split(' (')[0], ...Object.keys(LANGUAGE_NATIVE_NAMES).map(viewer => (
-        new Intl.DisplayNames(localeOfLanguage(viewer), { type: 'language' }).of(language) ?? language
-      )),
-    ];
-    return names.some(candidate => candidate.toLowerCase() === wanted);
-  });
-  return code ? new Intl.DisplayNames(localeOfLanguage(uiLanguage), { type: 'language' }).of(code) ?? name : name;
+  const language = supportedLanguageNamed(name);
+  return language === null ? name : new Intl.DisplayNames(localeOfLanguage(uiLanguage), { type: 'language' }).of(language) ?? name;
 }
 
 export const LANGUAGE_STORAGE_KEY = 'arc.language';

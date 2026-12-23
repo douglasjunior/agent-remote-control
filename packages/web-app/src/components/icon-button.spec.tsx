@@ -17,6 +17,12 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('should keep the class of the caller beside its own', () => {
+    render(<IconButton label="Send" className="ml-2"><svg /></IconButton>);
+
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveClass('ml-2', 'pointer-coarse:after:absolute');
+  });
+
   it('should show the tooltip when focused by keyboard', async () => {
     const user = userEvent.setup();
     render(<IconButton label="Stop"><svg /></IconButton>);

@@ -74,8 +74,14 @@
   "frame": {
     "previewOf": "Prévia de {{label}}"
   },
+  "bar": {
+    "back": "Voltar",
+    "reload": "Recarregar a página",
+    "address": "Endereço da página",
+    "more": "Mais opções da prévia",
+    "moreMissing": "Mais opções da prévia (uma variável está sem valor)"
+  },
   "proxy": {
-    "reload": "Recarregar prévia",
     "openInNewTab": "Abrir prévia em uma nova aba",
     "openInBrowser": "Abrir prévia no navegador",
     "loading": "Carregando prévia…",
@@ -86,7 +92,7 @@
     "relay": "Relay da prévia",
     "loading": "Carregando a prévia…",
     "liveReload": "Recarga automática",
-    "refresh": "Atualizar prévia",
+    "rebuild": "Gerar o build de novo",
     "checkingServer": "Verificando o servidor…",
     "closed": "A conexão da prévia foi encerrada.",
     "failed": "A prévia falhou."

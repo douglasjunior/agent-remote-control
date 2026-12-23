@@ -68,6 +68,19 @@ describe('ConversationView preview', () => {
       expect(screen.queryByRole('button', { name: /preview$/i })).not.toBeInTheDocument();
     });
 
+    it('should leave the conversation title out of the Preview section only', async () => {
+      narrowWindow();
+      const user = userEvent.setup();
+      openConversation();
+      expect(screen.getByRole('heading', { name: 'My task' })).toBeInTheDocument();
+
+      await user.click(within(conversationNav()).getByRole('link', { name: 'Preview' }));
+      expect(screen.queryByRole('heading', { name: 'My task' })).not.toBeInTheDocument();
+
+      await user.click(within(conversationNav()).getByRole('link', { name: 'Chat' }));
+      expect(screen.getByRole('heading', { name: 'My task' })).toBeInTheDocument();
+    });
+
     it('should keep the preview mounted and hidden while stopping polling in Chat, then resume without remounting the iframe', async () => {
       rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       narrowWindow();
