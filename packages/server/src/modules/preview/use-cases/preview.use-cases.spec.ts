@@ -56,7 +56,7 @@ describe('the preview use cases', () => {
           project: 'shop',
           mode: 'dev',
           configured: true,
-          previews: ['store', 'admin'],
+          previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }],
           run: { status: 'active', setup: [], services: [{ name: 'api', web: false, dependsOn: [], phases: ['start'], status: 'waiting' }, { name: 'store', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' }] },
         },
       });
@@ -106,13 +106,33 @@ describe('the preview use cases', () => {
         error: 'Project "shop" has no preview named "api"',
         code: 'preview.unknownService',
       });
-      await expect(kit.start.execute({ project: 'shop', mode: 'bundled', service: 'admin', action: 'open' })).resolves.toMatchObject({ ok: false, code: 'preview.unknownService' });
     });
 
-    it('should refuse a project that has recorded no preview, or none with a page in the mode', async () => {
+    it.each(['open', 'retry'] as const)('should answer the %s of a preview without a build in bundled mode with what the project offers, and start nothing', async (action) => {
+      await kit.projectPreviews.save('shop', PREVIEW);
+
+      await expect(kit.start.execute({ project: 'shop', mode: 'bundled', service: 'admin', action })).resolves.toEqual({
+        ok: true,
+        view: { folder: '/workspaces/shop', project: 'shop', mode: 'bundled', configured: true, previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }], run: { status: 'stopped', reason: 'not-started' } },
+      });
+      expect(kit.processes.started).toHaveLength(0);
+    });
+
+    it('should refuse the rebuild of a preview without a build', async () => {
+      await kit.projectPreviews.save('shop', PREVIEW);
+
+      await expect(kit.start.execute({ project: 'shop', mode: 'bundled', service: 'admin', action: 'rebuild' })).resolves.toMatchObject({
+        ok: false,
+        error: 'Service "admin" has no build command, so it has no bundled preview',
+        code: 'preview.noBuildCommand',
+      });
+      expect(kit.processes.started).toHaveLength(0);
+    });
+
+    it('should refuse a project that has recorded no preview, or none with a page', async () => {
       await expect(kit.start.execute({ project: 'notes', action: 'open' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
-      await kit.projectPreviews.save('notes', { setup: [], services: [previewService({ name: 'web', command: 'serve --port {port}', web: true })] });
-      await expect(kit.start.execute({ project: 'notes', mode: 'bundled', action: 'open' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
+      await kit.projectPreviews.save('notes', { setup: [], services: [previewService({ name: 'api', command: 'serve --port {port}' })] });
+      await expect(kit.start.execute({ project: 'notes', action: 'open' })).resolves.toMatchObject({ ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR });
       expect(kit.processes.started).toHaveLength(0);
     });
 
@@ -127,7 +147,7 @@ describe('the preview use cases', () => {
       await kit.start.execute({ project: 'shop', mode: 'bundled', service: 'store', action: 'rebuild' });
       await settle();
 
-      expect(outcome).toMatchObject({ ok: true, view: { mode: 'bundled', previews: ['store'] } });
+      expect(outcome).toMatchObject({ ok: true, view: { mode: 'bundled', previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }] } });
       expect(commands()).toEqual(['pnpm build', 'pnpm build']);
     });
 

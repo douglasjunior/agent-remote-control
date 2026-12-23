@@ -1,5 +1,5 @@
 import { Hammer, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '../ui/dropdown-menu.js';
@@ -16,7 +16,8 @@ import { useTargetChoices, type PreviewTaskOption } from './use-target-choices.j
 
 /**
  * A project or task preview over the direct connection to the host. The host builds the project and serves what the build
- * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network.
+ * wrote, which loads in a few requests; the switch turns on the dev server with hot reload, which suits a fast network
+ * and is the only way to show a web service without a build.
  */
 export function TunnelPreview({ id, conversationId, projects, tasks, defaultProject, active = true, onDraft }: {
   readonly id: string;
@@ -32,10 +33,11 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
   const host = usePreviewOrigin(active);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
   const [live, setLive] = useState(false);
-  const mode = live ? 'dev' : 'bundled';
-  const { view, service, selectService, refusal, reloadCount, retry, rebuild } = usePreview(conversationId, choice?.target ?? null, mode, active && host.status === 'ready' && host.origin !== null);
+  const liveOnlyId = useId();
+  const { mode, liveOnly, view, previews, service, selectService, refusal, reloadCount, retry, rebuild } = usePreview(conversationId, choice?.target ?? null, live ? 'dev' : 'bundled', active && host.status === 'ready' && host.origin !== null);
   const shown = serviceStateOf(view, service);
   const running = shown?.status === 'running';
+  const note = liveOnly ? t('tunnel.liveOnlyNote', { name: service }) : undefined;
   const page = usePreviewPage(choice === null || service === null ? null : `${choice.value}|${service}`, host.status === 'ready' ? host.origin : null);
 
   return (
@@ -44,18 +46,22 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
         choices={choices}
         choice={choice}
         onSelect={select}
-        view={view}
+        previews={previews}
         service={service}
+        marksLive
         onSelectService={selectService}
         page={page}
         running={running}
         menuItems={(
           <>
-            <DropdownMenuCheckboxItem checked={live} onCheckedChange={setLive}>
+            <DropdownMenuCheckboxItem checked={mode === 'dev'} disabled={liveOnly} onCheckedChange={setLive} aria-label={t('tunnel.liveReload')} aria-describedby={liveOnly ? liveOnlyId : undefined}>
               <Zap aria-hidden />
-              {t('tunnel.liveReload')}
+              <span className="flex flex-col">
+                {t('tunnel.liveReload')}
+                {liveOnly && <span id={liveOnlyId} className="text-xs">{t('tunnel.liveOnly')}</span>}
+              </span>
             </DropdownMenuCheckboxItem>
-            {running && !live && (
+            {running && mode === 'bundled' && (
               <DropdownMenuItem onClick={rebuild}>
                 <Hammer aria-hidden />
                 {t('tunnel.rebuild')}
@@ -77,6 +83,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
             project={choice.target.project}
             task={choice.target.task}
             mode={mode}
+            note={note}
             active={active}
             onRetry={retry}
             onDraft={onDraft}
@@ -92,6 +99,7 @@ export function TunnelPreview({ id, conversationId, projects, tasks, defaultProj
                 revision={shown.revision}
                 reloadCount={reloadCount}
                 page={page}
+                note={note}
                 label={`${choice.label} · ${shown.name}`}
               />
             )}

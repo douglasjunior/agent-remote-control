@@ -1,5 +1,4 @@
 import type { PreviewMode, PreviewTask } from '@agent-remote-control/protocol/preview';
-import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +7,7 @@ import { PreviewBridge } from '../../preview/preview-bridge.js';
 import { Button } from '../ui/button.js';
 
 import { PageFrame } from './page-frame.js';
-import { Notice } from './preview-parts.js';
+import { Loading, Notice } from './preview-parts.js';
 import type { PreviewPage } from './use-preview-page.js';
 import { useTunnelPreview } from './use-tunnel-preview.js';
 
@@ -24,7 +23,7 @@ function newSessionId(): string {
  * that relays the requests of the service worker for this session, and the visible one, which loads the page. Both talk
  * only to this page, through `PreviewBridge`, which sends their requests over the preview connection.
  */
-export function TunnelFrame({ origin, project, task, mode, service, revision, reloadCount, page, label }: {
+export function TunnelFrame({ origin, project, task, mode, service, revision, reloadCount, page, note, label }: {
   readonly origin: string;
   readonly project: string;
   readonly task?: PreviewTask;
@@ -35,6 +34,8 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
   readonly reloadCount: number;
   /** The page the visible frame shows. */
   readonly page: PreviewPage;
+  /** Said while the frame gets ready. */
+  readonly note?: string;
   readonly label: string;
 }) {
   const { t } = useTranslation('preview');
@@ -76,12 +77,7 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
     );
   }
   if (state.kind === 'connecting') {
-    return (
-      <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-        {t('tunnel.connecting')}
-      </div>
-    );
+    return <Loading text={t('tunnel.connecting')} note={note} />;
   }
   return (
     <>
@@ -103,12 +99,7 @@ export function TunnelFrame({ origin, project, task, mode, service, revision, re
             label={label}
           />
         )
-        : (
-          <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-            {t('tunnel.loading')}
-          </div>
-        )}
+        : <Loading text={t('tunnel.loading')} note={note} />}
     </>
   );
 }

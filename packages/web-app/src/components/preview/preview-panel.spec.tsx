@@ -28,7 +28,7 @@ function state({ project = 'shop', task, configured = true, previews = configure
   readonly previews?: string[];
   readonly run?: PreviewRunState;
 } = {}): ServerEvent {
-  return { type: 'preview.state', project, ...(task !== undefined && { task }), mode: 'dev', configured, previews, state: run };
+  return { type: 'preview.state', project, ...(task !== undefined && { task }), mode: 'dev', configured, previews: previews.map(name => ({ name, bundled: false })), state: run };
 }
 
 const stopped = (reason: Extract<PreviewRunState, { status: 'stopped' }>['reason']): PreviewRunState => ({ status: 'stopped', reason });
@@ -144,10 +144,10 @@ describe('PreviewPanel', () => {
     expect(within(panel).getByRole('button', { name: 'Ask to set up the preview' })).toBeInTheDocument();
     const opens = sentOf(app, 'preview.open').length;
 
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'blog' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'blog', previews: [{ name: 'web', bundled: true }] }));
     expect(sentOf(app, 'preview.open')).toHaveLength(opens);
 
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }] }));
     expect(sentOf(app, 'preview.open')).toHaveLength(opens + 1);
   });
 

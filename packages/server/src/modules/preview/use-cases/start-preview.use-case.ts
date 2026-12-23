@@ -27,7 +27,9 @@ export const PREVIEW_NOT_CONFIGURED_ERROR = failureOf('preview.notConfigured');
 /**
  * Opens a preview of a project folder or of a task folder with the preview the project has recorded: a template's, or
  * one an agent recorded. A package manager is never guessed. The project folder's dev preview keeps the port each
- * service was given, so its pages keep their address across restarts; a task folder takes free ports.
+ * service was given, so its pages keep their address across restarts; a task folder takes free ports. A web service
+ * without a build has nothing to run in `bundled`: opening or retrying it there answers the state, whose `previews`
+ * say so.
  */
 @Injectable()
 export class StartPreviewUseCase {
@@ -51,13 +53,19 @@ export class StartPreviewUseCase {
       return { ok: false, ...PREVIEW_RELEASING_ERROR };
     }
     const mode = input.mode ?? 'dev';
-    const previews = previewChoices(target.preview, mode);
+    const previews = previewChoices(target.preview);
     if (target.preview === null || previews.length === 0) {
       return { ok: false, ...PREVIEW_NOT_CONFIGURED_ERROR };
     }
-    const service = input.service ?? previews[0];
-    if (!previews.includes(service)) {
+    const service = input.service ?? previews[0].name;
+    const offered = previews.find(candidate => candidate.name === service);
+    if (offered === undefined) {
       return { ok: false, ...failureOf('preview.unknownService', { project: target.project, service }) };
+    }
+    if (mode === 'bundled' && !offered.bundled) {
+      return input.action === 'rebuild'
+        ? { ok: false, ...failureOf('preview.noBuildCommand', { service }) }
+        : { ok: true, view: { ...this.runs.state(target.folder, target.project, mode, target.task), configured: true, previews } };
     }
     const keepsPorts = mode === 'dev' && target.task === undefined;
     const state = await this.runs.start({

@@ -14,22 +14,27 @@ const NO_TASKS: readonly string[] = [];
 export const PREVIEW_POLL_MS = 60_000;
 
 /**
- * A preview of `target` in `mode` while `active`, of the conversation `conversationId`, showing the preview
- * `usePreviewChoice` picks (`service`, changed with `selectService`). It opens it, which makes the server start it and
- * the services it needs when they are not running, asks again every `PREVIEW_POLL_MS` to keep it from stopping as
- * idle, and opens it again on a reconnection, when the server stopped it as idle or as changed, or when an agent
- * recorded the project's preview again. A preview stopped with the server comes back with the reconnection, and one
- * stopped with its task folder is not opened again. It keeps the latest `preview.state` of every preview and offers
- * `retry` after a failure and `rebuild`. `refusal` holds why the server would not answer, until the next state arrives.
+ * The preview of `target` the panel shows while `active`, in the conversation `conversationId`: the `service` that
+ * `usePreviewChoice` picks among the `previews` of the project (`selectService` picks another), in the `preferred`
+ * mode. A service without a build is `liveOnly`: its `mode` is always `dev`. The hook opens the preview, which makes
+ * the server start it and the services it needs when they are not running, asks again every `PREVIEW_POLL_MS` to keep
+ * it from stopping as idle, and opens it again on a reconnection, when the server stopped it as idle or as changed, or
+ * when the project's preview is recorded again. A preview stopped with the server comes back with the reconnection,
+ * and one stopped with its task folder is not opened again. It keeps the latest `preview.state` of every preview and
+ * offers `retry` after a failure and `rebuild`. `refusal` holds why the server would not answer, until the next state
+ * arrives.
  */
-export function usePreview(conversationId: string, target: PreviewTarget | null, mode: PreviewMode, active: boolean) {
+export function usePreview(conversationId: string, target: PreviewTarget | null, preferred: PreviewMode, active: boolean) {
   const { connection, status } = useConnection();
   const [views, setViews] = useState<Readonly<Record<string, PreviewView>>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
+  const [reopenings, setReopenings] = useState(0);
   const current = useStablePreviewTarget(target);
+  const { previews, requested, service, select: selectService } = usePreviewChoice(conversationId, current);
+  const liveOnly = previews.some(({ name, bundled }) => name === service && !bundled);
+  const mode = liveOnly ? 'dev' : preferred;
   const view = current === null ? null : views[previewKey(current, mode)] ?? null;
-  const { requested, service, select: selectService } = usePreviewChoice(conversationId, current, mode, view);
   const watching = active && current !== null && status === 'open';
   const open = useCallback(() => {
     if (current !== null) {
@@ -39,21 +44,22 @@ export function usePreview(conversationId: string, target: PreviewTarget | null,
 
   useEffect(() => connection.onEvent((event) => {
     if (event.type === 'preview.state') {
-      const { type: _type, project: name, task, mode: stateMode, ...state } = event;
-      setViews(known => ({ ...known, [previewKey({ project: name, task }, stateMode)]: state }));
+      const { configured, state } = event;
+      setViews(known => ({ ...known, [previewKey(event, event.mode)]: { configured, state } }));
       setRefusal(null);
-      if (watching && event.state.status === 'stopped' && (event.state.reason === 'idle' || event.state.reason === 'changed') && event.configured && current !== null && sameTarget(event, current) && event.mode === mode) {
-        open();
+      if (event.state.status === 'stopped' && (event.state.reason === 'idle' || event.state.reason === 'changed') && event.configured && current !== null && sameTarget(event, current) && event.mode === mode) {
+        setReopenings(count => count + 1);
       }
-    } else if (event.type === 'preview.changed' && watching && current !== null && event.project === current.project) {
-      open();
+    } else if (event.type === 'preview.changed' && event.project === current?.project) {
+      setReopenings(count => count + 1);
     } else if (event.type === 'preview.reload' && current !== null && sameTarget(event, current)) {
       setReloadCount(count => count + 1);
     } else if (event.type === 'preview.refused' && current !== null && sameTarget(event, current) && (event.mode ?? 'dev') === mode) {
       setRefusal(serverText(event.reason, event));
     }
-  }), [connection, current, mode, watching, open]);
+  }), [connection, current, mode]);
 
+  // A reopening waits for the render its event causes, since the previews the event tells can change the mode.
   useEffect(() => {
     if (!watching) {
       return undefined;
@@ -61,7 +67,7 @@ export function usePreview(conversationId: string, target: PreviewTarget | null,
     open();
     const timer = setInterval(open, PREVIEW_POLL_MS);
     return () => clearInterval(timer);
-  }, [watching, open]);
+  }, [watching, open, reopenings]);
 
   const retry = useCallback(() => {
     if (current !== null) {
@@ -77,7 +83,7 @@ export function usePreview(conversationId: string, target: PreviewTarget | null,
     }
   }, [connection, current, service]);
 
-  return { view, service, selectService, refusal, reloadCount, retry, rebuild };
+  return { mode, liveOnly, view, previews, service, selectService, refusal, reloadCount, retry, rebuild };
 }
 
 /**

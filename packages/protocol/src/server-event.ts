@@ -12,7 +12,7 @@ import { conversationStateSchema, conversationSummarySchema } from './conversati
 import { lanAccessSchema } from './lan-access.js';
 import { codedFieldsShape } from './message-text.js';
 import { pendingQuestionSchema } from './pending-question.js';
-import { previewModeSchema, previewNameSchema, previewRunStateSchema, previewWatchIdSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
+import { offeredPreviewSchema, previewModeSchema, previewNameSchema, previewRunStateSchema, previewWatchIdSchema, previewTargetSchema, previewTaskSchema } from './preview.js';
 import { projectPreviewIssueSchema, recordedPreviewCommandsSchema } from './project-preview.js';
 import { projectVariableIssueSchema, serviceVariableKeysSchema, serviceVariablesSchema } from './project-variables.js';
 import { requirementInstallNameSchema, requirementsReportSchema } from './requirements.js';
@@ -116,8 +116,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('projects.list'), projects: z.array(z.string()) }),
   /**
    * The preview of a folder (`task` set for the folder of a task) in a `mode`, answering `preview.open`, `preview.retry`
-   * and `preview.rebuild` and broadcast on every change. `previews` names the web services a person can open in this
-   * mode (empty while the project has recorded none, which `configured` false says too); `state` is what it is doing.
+   * and `preview.rebuild` and broadcast on every change. `previews` holds the web services a person can open, the same
+   * in both modes (empty while the project has recorded none, which `configured` false says too); `state` is what it is
+   * doing. Opening or retrying a preview without a build in `bundled` answers the state and starts nothing.
    */
   z.object({
     type: z.literal('preview.state'),
@@ -125,11 +126,14 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     task: previewTaskSchema.optional(),
     mode: previewModeSchema,
     configured: z.boolean(),
-    previews: z.array(previewNameSchema),
+    previews: z.array(offeredPreviewSchema),
     state: previewRunStateSchema,
   }),
-  /** An agent recorded the preview of a project again: panels showing it (its folder or a task folder) open it again. */
-  z.object({ type: z.literal('preview.changed'), project: z.string() }),
+  /**
+   * The preview of a project was recorded again, by an agent or with the commands a person edited, and offers these
+   * `previews`: panels showing it (its folder or a task folder) open it again.
+   */
+  z.object({ type: z.literal('preview.changed'), project: z.string(), previews: z.array(offeredPreviewSchema) }),
   /** Answers `preview.ticket` (same `requestId`) with the proxy port and a single-use ticket for the requesting connection. */
   z.object({
     type: z.literal('preview.ticket'),

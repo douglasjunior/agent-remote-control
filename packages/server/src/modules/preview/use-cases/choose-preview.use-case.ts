@@ -6,7 +6,7 @@ import { PreviewTargetService } from '../services/preview-target.service.js';
 import { previewChoices } from '../utils/preview-choices.util.js';
 
 
-/** Keeps the preview the person picked in the panel for a project of a conversation, when the project offers it in dev. */
+/** Keeps the preview the person picked in the panel for a project of a conversation, when the project offers it. */
 @Injectable()
 export class ChoosePreviewUseCase {
   constructor(
@@ -19,7 +19,7 @@ export class ChoosePreviewUseCase {
     if (!resolved.ok) {
       return resolved;
     }
-    if (!previewChoices(resolved.target.preview, 'dev').includes(input.service)) {
+    if (!previewChoices(resolved.target.preview).some(offered => offered.name === input.service)) {
       return { ok: false, ...failureOf('preview.unknownService', { project: input.project, service: input.service }) };
     }
     await this.choices.save(input.conversationId, input.project, input.service);

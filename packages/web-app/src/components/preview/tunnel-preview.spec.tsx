@@ -1,4 +1,4 @@
-import type { PreviewMode, PreviewRunState, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { OfferedPreview, PreviewMode, PreviewRunState, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
 import {
   decodePreviewFrame,
   encodePreviewFrame,
@@ -23,13 +23,14 @@ const NOT_SET_UP_NOTICE = 'Remote preview is not set up on this server. Its admi
 const HOST_FAILED_NOTICE = 'Could not ask this server whether it shows previews.';
 
 /** A `preview.state` of a project whose one preview is `web`, bundled unless a test says otherwise. */
-function state({ task, mode = 'bundled', configured = true, run = { status: 'stopped', reason: 'not-started' } }: {
+function state({ task, mode = 'bundled', configured = true, previews = configured ? [{ name: 'web', bundled: true }] : [], run = { status: 'stopped', reason: 'not-started' } }: {
   readonly task?: PreviewTask;
   readonly mode?: PreviewMode;
   readonly configured?: boolean;
+  readonly previews?: OfferedPreview[];
   readonly run?: PreviewRunState;
 } = {}): ServerEvent {
-  return { type: 'preview.state', project: 'shop', ...(task !== undefined && { task }), mode, configured, previews: configured ? ['web'] : [], state: run };
+  return { type: 'preview.state', project: 'shop', ...(task !== undefined && { task }), mode, configured, previews, state: run };
 }
 
 const web = (service: PreviewServiceState): PreviewRunState => ({ status: 'active', setup: [], services: [service] });
@@ -136,7 +137,7 @@ describe('TunnelPreview', () => {
       expect(screen.queryByRole('menuitem', { name: 'Build again' })).not.toBeInTheDocument();
     });
 
-    it('should ask to set up a project that has no build command, in the chat', async () => {
+    it('should ask to set up a project that has no preview, in the chat', async () => {
       const { user, app, panel } = await openRemote();
       act(() => app.connection.emitEvent(state({ configured: false })));
 
@@ -181,17 +182,114 @@ describe('TunnelPreview', () => {
       expect(await screen.findByText('No app yet')).toBeInTheDocument();
     });
 
-    it('should keep the preview chosen for live reload when the bundled preview cannot build it', async () => {
-      const { user, app, panel } = await openRemote();
-      act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
-      await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'admin' }));
+    describe('a project with an app that has no build', () => {
+      const SHOP = [{ name: 'web', bundled: true }, { name: 'admin', bundled: false }];
+      const NOTE = '"admin" has no build, so it opens with live reload and may take longer to load.';
+      const running = (name: string): PreviewRunState => web({ name, web: true, dependsOn: [], phases: ['start'], status: 'running', revision: 1 });
 
-      act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', reason: 'not built', code: 'preview.unknownService' }));
-      expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled' });
+      it('should list it too, and open it with live reload when the person picks it, saying so', async () => {
+        const { user, app, panel } = await openRemote();
+        act(() => app.connection.emitEvent(state({ previews: SHOP })));
 
-      act(() => app.connection.emitEvent(state()));
-      await chooseFromPreviewMenu(user, panel, 'Live reload', 'menuitemcheckbox');
-      await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' }));
+        await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));
+        await user.click(await screen.findByRole('option', { name: /admin/ }));
+
+        expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
+        expect(within(panel).getByText(NOTE)).toBeInTheDocument();
+        await openPreviewMenu(user, panel);
+        expect(screen.getByRole('menuitem', { name: 'Preview commands' })).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        act(() => app.connection.emitEvent(state({ mode: 'dev', previews: SHOP })));
+        expect(within(panel).getByRole('status')).toHaveTextContent('Starting the preview…');
+        expect(within(panel).getByText(NOTE)).toBeInTheDocument();
+        act(() => app.connection.emitEvent(state({ mode: 'dev', previews: SHOP, run: running('admin') })));
+        expect(within(panel).getByRole('status')).toHaveTextContent('Connecting to the host…');
+        expect(within(panel).getByText(NOTE)).toBeInTheDocument();
+      });
+
+      it('should open the one chosen earlier with live reload once the server says it has no build', async () => {
+        const { app, panel } = await openRemote();
+        act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
+        await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'admin' }));
+
+        act(() => app.connection.emitEvent(state({ previews: SHOP })));
+
+        expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
+        expect(within(panel).getByRole('combobox', { name: 'Preview app' })).toHaveTextContent('admin');
+      });
+
+      it('should open it with live reload on Try again after the server refused the first opening', async () => {
+        const { user, app, panel } = await openRemote();
+        act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
+        await waitFor(() => expect(sentOf(app, 'preview.open').at(-1)).toMatchObject({ mode: 'bundled', service: 'admin' }));
+        act(() => app.connection.emitEvent({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', reason: 'The folder is being released', code: 'preview.releasing' }));
+
+        await user.click(within(panel).getByRole('button', { name: 'Try again' }));
+        expect(sentOf(app, 'preview.retry')).toEqual([{ type: 'preview.retry', project: 'shop', mode: 'bundled', service: 'admin' }]);
+        act(() => app.connection.emitEvent(state({ previews: SHOP })));
+
+        expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'dev', service: 'admin' });
+      });
+
+      it.each([
+        ['the news of the recording', { type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }, { name: 'admin', bundled: true }] }],
+        ['the stop of its run', state({ mode: 'dev', previews: [{ name: 'web', bundled: true }, { name: 'admin', bundled: true }], run: { status: 'stopped', reason: 'changed' } })],
+      ] as [string, ServerEvent][])('should open only the build once it gains one, from %s', async (_name, event) => {
+        const { app, panel } = await openRemote();
+        act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
+        act(() => app.connection.emitEvent(state({ previews: SHOP })));
+        act(() => app.connection.emitEvent(state({ mode: 'dev', previews: SHOP, run: running('admin') })));
+        const opens = sentOf(app, 'preview.open').length;
+
+        act(() => app.connection.emitEvent(event));
+
+        expect(sentOf(app, 'preview.open').slice(opens)).toEqual([{ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'admin' }]);
+        expect(within(panel).queryByText(NOTE)).not.toBeInTheDocument();
+      });
+
+      it('should open an app that loses its build with live reload only', async () => {
+        const { app } = await openRemote();
+        act(() => app.connection.emitEvent(state({ run: builtRevision(1) })));
+        const opens = sentOf(app, 'preview.open').length;
+
+        act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: false }] }));
+
+        expect(sentOf(app, 'preview.open').slice(opens)).toEqual([{ type: 'preview.open', project: 'shop', mode: 'dev' }]);
+      });
+
+      it('should open a project recorded while another was shown with what it offers now', async () => {
+        const { user, app, panel } = await openRemote();
+        await waitFor(() => expect(sentOf(app, 'preview.open')).toHaveLength(1));
+        act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'blog', previews: [{ name: 'admin', bundled: false }] }));
+        expect(sentOf(app, 'preview.open')).toHaveLength(1);
+
+        await user.click(within(panel).getByRole('combobox', { name: 'Preview project' }));
+        await user.click(await screen.findByRole('option', { name: 'blog' }));
+
+        expect(sentOf(app, 'preview.open').slice(1)).toEqual([{ type: 'preview.open', project: 'blog', mode: 'dev' }]);
+      });
+
+      it('should keep live reload on for it, and go back to the build with an app that has one', async () => {
+        const { user, app, panel } = await openRemote();
+        act(() => app.connection.emitEvent({ type: 'preview.choices', conversationId: 'c1', choices: { shop: 'admin' } }));
+        act(() => app.connection.emitEvent(state({ previews: SHOP })));
+        act(() => app.connection.emitEvent(state({ mode: 'dev', previews: SHOP, run: running('admin') })));
+
+        await openPreviewMenu(user, panel);
+        const live = screen.getByRole('menuitemcheckbox', { name: 'Live reload', checked: true });
+        expect(live).toHaveAttribute('aria-disabled', 'true');
+        expect(live).toHaveAccessibleDescription('This app has no build, so it stays on.');
+        expect(screen.queryByRole('menuitem', { name: 'Build again' })).not.toBeInTheDocument();
+        await user.keyboard('{Escape}');
+
+        await user.click(within(panel).getByRole('combobox', { name: 'Preview app' }));
+        await user.click(await screen.findByRole('option', { name: 'web' }));
+
+        expect(sentOf(app, 'preview.open').at(-1)).toEqual({ type: 'preview.open', project: 'shop', mode: 'bundled', service: 'web' });
+        expect(within(panel).queryByText(NOTE)).not.toBeInTheDocument();
+        await openPreviewMenu(user, panel);
+        expect(screen.getByRole('menuitemcheckbox', { name: 'Live reload', checked: false })).not.toHaveAttribute('aria-disabled', 'true');
+      });
     });
 
     it('should let the person leave live reload when the server refuses it', async () => {

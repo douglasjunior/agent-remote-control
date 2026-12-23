@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ConnectionProvider } from '../../connection/connection-context.js';
+import { closeDialogWithEscape } from '../../test/dialog.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
 import { chooseFromPreviewMenu, openPreviewMenu } from '../../test/preview-menu.js';
 
@@ -31,8 +32,7 @@ describe('PreviewMenu', () => {
 
     expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
     expect(connection.sent).toContainEqual(expect.objectContaining({ type: command, project: 'shop' }));
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await closeDialogWithEscape(user);
   });
 
   it('should say on the trigger and on the item that a variable has no value', async () => {
