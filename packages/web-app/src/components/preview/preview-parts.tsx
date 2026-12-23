@@ -1,6 +1,7 @@
-import type { PreviewMode, PreviewServicePhase, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import type { OfferedPreview, PreviewMode, PreviewServicePhase, PreviewServiceState, PreviewTask } from '@agent-remote-control/protocol/preview';
+import { cn } from 'cn';
 import type { TFunction } from 'i18next';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +16,11 @@ import type { TargetChoice } from './use-target-choices.js';
 
 
 const PHASE_TEXTS = { cleanup: 'cleaningUp', prepare: 'preparing', start: 'starting', build: 'building' } as const satisfies Record<PreviewServicePhase, string>;
+
+/** The lists of the bar's selects are as wide as their names need, however narrow the triggers are, within the window. */
+const LIST_WIDTH = 'w-auto min-w-(--anchor-width) max-w-(--available-width)';
+/** What a name has of a list as wide as the window, beside the paddings and the check mark. */
+const ITEM_WIDTH = 'max-w-[calc(var(--available-width)-3rem)]';
 
 
 export function Shell({ id, children }: { readonly id: string; readonly children: ReactNode }) {
@@ -43,7 +49,7 @@ export function NoticePanel({ id, children }: { readonly id: string; readonly ch
   );
 }
 
-/** The projects, then the task folders under "Changes in progress"; a long name is cut before the check mark and shown in full on hover. */
+/** The projects, then the task folders under "Changes in progress"; a name longer than the window is cut and shown in full on hover. */
 export function TargetSelect({ choices, choice, onChange }: {
   readonly choices: readonly TargetChoice[];
   readonly choice: TargetChoice | null;
@@ -58,12 +64,12 @@ export function TargetSelect({ choices, choice, onChange }: {
     <Select
       value={choice?.value ?? ''}
       onValueChange={next => next !== null && onChange(next)}
-      items={choices.map(({ value, name }) => ({ value, label: name }))}
+      items={choices.map(({ value, name }) => ({ value, label: <span className="truncate">{name}</span> }))}
     >
       <SelectTrigger aria-label={t('targetSelect.label')} size="sm" title={choice?.label} className="min-w-0 flex-1 @2xl:max-w-56 pointer-coarse:data-[size=sm]:h-9">
         <SelectValue placeholder={t('targetSelect.placeholder')} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent align="start" alignItemWithTrigger={false} className={LIST_WIDTH}>
         {(['project', 'task'] as const).map((group) => {
           const members = choices.filter(candidate => candidate.group === group);
           return members.length === 0
@@ -73,7 +79,7 @@ export function TargetSelect({ choices, choice, onChange }: {
                 <SelectLabel>{groupTitles[group]}</SelectLabel>
                 {members.map(member => (
                   <SelectItem key={member.value} value={member.value} title={member.label}>
-                    <span className="block max-w-[calc(var(--anchor-width)-3.5rem)] truncate">{member.name}</span>
+                    <span className={cn('block truncate', ITEM_WIDTH)}>{member.name}</span>
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -84,10 +90,14 @@ export function TargetSelect({ choices, choice, onChange }: {
   );
 }
 
-/** A select of the previews (the web services) of the project, shown when it has more than one. */
-export function ServiceSelect({ previews, service, onChange }: {
-  readonly previews: readonly string[];
+/**
+ * A select of the previews (the web services) of the project, shown when it has more than one. `marksLive` marks the
+ * ones without a build, for a panel that shows builds and opens those with live reload.
+ */
+export function ServiceSelect({ previews, service, marksLive, onChange }: {
+  readonly previews: readonly OfferedPreview[];
   readonly service: string | null;
+  readonly marksLive: boolean;
   readonly onChange: (service: string) => void;
 }) {
   const { t } = useTranslation('preview');
@@ -95,22 +105,38 @@ export function ServiceSelect({ previews, service, onChange }: {
     return null;
   }
   return (
-    <Select value={service ?? ''} onValueChange={next => next !== null && onChange(next)} items={previews.map(name => ({ value: name, label: name }))}>
+    <Select value={service ?? ''} onValueChange={next => next !== null && onChange(next)} items={previews.map(({ name }) => ({ value: name, label: <span className="truncate">{name}</span> }))}>
       <SelectTrigger aria-label={t('serviceSelect.label')} size="sm" title={service ?? undefined} className="min-w-0 flex-1 @2xl:max-w-40 pointer-coarse:data-[size=sm]:h-9">
         <SelectValue placeholder={t('serviceSelect.placeholder')} />
       </SelectTrigger>
-      <SelectContent>
-        {previews.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+      <SelectContent align="start" alignItemWithTrigger={false} className={LIST_WIDTH}>
+        {previews.map(({ name, bundled }) => (
+          <SelectItem key={name} value={name}>
+            <span className={cn('flex flex-col', ITEM_WIDTH)}>
+              <span className="truncate">{name}</span>
+              {marksLive && !bundled && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Zap aria-hidden className="size-3" />
+                  {t('tunnel.liveReload')}
+                </span>
+              )}
+            </span>
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
 }
 
-export function Loading({ text }: { readonly text: string }) {
+/** What the panel waits for, with a `note` about what it is opening. */
+export function Loading({ text, note }: { readonly text: string; readonly note?: string }) {
   return (
-    <div role="status" className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
-      {text}
+    <div className="m-auto flex max-w-xs flex-col items-center gap-2 px-6 text-center text-sm text-muted-foreground">
+      <p role="status" className="flex items-center gap-2">
+        <Loader2 aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+        {text}
+      </p>
+      {note !== undefined && <p className="text-xs">{note}</p>}
     </div>
   );
 }
@@ -133,15 +159,17 @@ export function RefusalAlert({ reason, onRetry }: { readonly reason: string; rea
  * runs, the setup step that runs again or a note that its dependencies changed. The server keeps a set-up preview
  * open, so there is no start button: the only action on a preview is to try again after a failure or a refusal, or
  * once its dependencies changed. While it starts or after it failed, a line says where it is above the timeline
- * of its setup steps and the phases of its services, the first failure the shown service suffers open.
+ * of its setup steps and the phases of its services, the first failure the shown service suffers open. `note` says
+ * something about the preview while it starts.
  */
-export function PreviewBody({ view, service, refusal, project, task, mode, active, onRetry, onDraft, children }: {
+export function PreviewBody({ view, service, refusal, project, task, mode, note: startNote, active, onRetry, onDraft, children }: {
   readonly view: PreviewView | null;
   readonly service: string | null;
   readonly refusal: string | null;
   readonly project: string;
   readonly task?: PreviewTask;
   readonly mode: PreviewMode;
+  readonly note?: string;
   readonly active: boolean;
   readonly onRetry: () => void;
   readonly onDraft: (draft: string) => void;
@@ -202,7 +230,7 @@ export function PreviewBody({ view, service, refusal, project, task, mode, activ
 
   let content: ReactNode = null;
   if (view === null) {
-    content = refusal === null ? <Loading text={t('body.checking')} /> : null;
+    content = refusal === null ? <Loading text={t('body.checking')} note={startNote} /> : null;
   } else if (!view.configured) {
     content = (
       <>
@@ -221,6 +249,7 @@ export function PreviewBody({ view, service, refusal, project, task, mode, activ
               {startingText(t, view, shown)}
             </p>
           )}
+        {failed.length === 0 && startNote !== undefined && <p className="text-xs text-muted-foreground">{startNote}</p>}
         {timeline(entries)}
         {failed.length > 0 && retryButton}
       </>

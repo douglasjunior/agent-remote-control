@@ -17,7 +17,7 @@ const failedState: ServerEvent = {
   project: 'shop',
   mode: 'dev',
   configured: true,
-  previews: ['web'],
+  previews: [{ name: 'web', bundled: true }],
   state: { status: 'active', setup: [], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'failed', phase: 'start', error: 'Port in use' }] },
 };
 const runningState: ServerEvent = {
@@ -25,7 +25,7 @@ const runningState: ServerEvent = {
   project: 'shop',
   mode: 'dev',
   configured: true,
-  previews: ['web'],
+  previews: [{ name: 'web', bundled: true }],
   state: { status: 'active', setup: [], services: [{ name: 'web', web: true, dependsOn: [], phases: ['start'], status: 'running', proxyPort: 5201, revision: 0 }] },
 };
 

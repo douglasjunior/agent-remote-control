@@ -5,12 +5,12 @@ import type { PreviewView } from './preview-view.js';
 
 
 const view = (services: PreviewServiceState[], setup: Extract<PreviewView['state'], { status: 'active' }>['setup'] = []): PreviewView =>
-  ({ configured: true, previews: ['web'], state: { status: 'active', setup, services } });
+  ({ configured: true, state: { status: 'active', setup, services } });
 
 describe('timelineOf', () => {
   it('should list nothing for a preview that is unknown or stopped', () => {
     expect(timelineOf(null, 'web')).toEqual([]);
-    expect(timelineOf({ configured: true, previews: ['web'], state: { status: 'stopped', reason: 'idle' } }, 'web')).toEqual([]);
+    expect(timelineOf({ configured: true, state: { status: 'stopped', reason: 'idle' } }, 'web')).toEqual([]);
   });
 
   it('should list the setup steps, then each phase of each service with the phases before the current one done', () => {

@@ -1,3 +1,4 @@
+import type { OfferedPreview } from '@agent-remote-control/protocol/preview';
 import { ArrowLeft, RotateCw } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import { Input } from '../ui/input.js';
 
 import { PreviewMenu } from './preview-menu.js';
 import { ServiceSelect, TargetSelect } from './preview-parts.js';
-import type { PreviewView } from './preview-view.js';
 import type { PreviewPage } from './use-preview-page.js';
 import type { TargetChoice } from './use-target-choices.js';
 
@@ -16,28 +16,29 @@ import type { TargetChoice } from './use-target-choices.js';
 /**
  * The bar above a preview, the same for every transport: what it shows, the page's address with its controls while the
  * preview runs, and the menu, whose last items are `menuItems`. A narrow panel gives the address a row of its own, so
- * the names in the selects stay readable.
+ * the names in the selects stay readable. `marksLive` marks the `previews` that have no build in their select.
  */
-export function PreviewBar({ choices, choice, onSelect, view, service, onSelectService, page, running, menuItems }: {
+export function PreviewBar({ choices, choice, onSelect, previews, service, marksLive = false, onSelectService, page, running, menuItems }: {
   readonly choices: readonly TargetChoice[];
   readonly choice: TargetChoice | null;
   readonly onSelect: (value: string) => void;
-  readonly view: PreviewView | null;
+  readonly previews: readonly OfferedPreview[];
   readonly service: string | null;
+  readonly marksLive?: boolean;
   readonly onSelectService: (service: string) => void;
   readonly page: PreviewPage;
   readonly running: boolean;
   readonly menuItems?: ReactNode;
 }) {
   const { t } = useTranslation('preview');
-  const configured = view?.configured === true;
+  const configured = previews.length > 0;
   return (
     <div className="@container border-b">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <h2 className="sr-only">{t('panel.title')}</h2>
         <div className="flex min-w-0 flex-1 items-center gap-2 @2xl:flex-none">
           <TargetSelect choices={choices} choice={choice} onChange={onSelect} />
-          <ServiceSelect previews={view?.previews ?? []} service={service} onChange={onSelectService} />
+          <ServiceSelect previews={previews} service={service} marksLive={marksLive} onChange={onSelectService} />
         </div>
         {running && (
           <div className="order-last flex w-full min-w-0 items-center gap-1 @2xl:order-none @2xl:w-auto @2xl:flex-1">

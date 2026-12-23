@@ -63,7 +63,7 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     this.unsubscribeReload = this.reloadNotifier.onReload(event => this.broadcastReload(event));
     this.unsubscribeFolders = this.folderChanges.onChange(({ conversationId }) => this.broadcastTargets(conversationId));
     this.unsubscribeChoices = this.choices.onChange(conversationId => void this.broadcastChoices(conversationId));
-    this.unsubscribeChanges = this.previews.onChange(project => this.registry.broadcast({ type: 'preview.changed', project }));
+    this.unsubscribeChanges = this.previews.onChange(project => void this.broadcastChange(project));
   }
 
   onModuleDestroy(): void {
@@ -143,9 +143,17 @@ export class WebPreviewService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async broadcastChange(project: string): Promise<void> {
+    try {
+      this.registry.broadcast({ type: 'preview.changed', project, previews: [...previewChoices(await this.previews.get(project))] });
+    } catch (error) {
+      this.logger.error(`preview_change_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   private async broadcast(state: PreviewState): Promise<void> {
     try {
-      const previews = previewChoices(await this.previews.get(state.project), state.mode);
+      const previews = previewChoices(await this.previews.get(state.project));
       this.registry.broadcast(toEvent({ ...state, configured: previews.length > 0, previews }));
     } catch (error) {
       this.logger.error(`preview_broadcast_failed: ${error instanceof Error ? error.message : String(error)}`);

@@ -58,7 +58,7 @@ export class ShowPreviewUseCase {
       return resolved;
     }
     const { target } = resolved;
-    const previews = previewChoices(target.preview, 'dev');
+    const previews = previewChoices(target.preview).map(offered => offered.name);
     if (target.preview === null || previews.length === 0) {
       return { ok: false, error: `Project "${target.project}" has no preview recorded: its setup steps and services are recorded with \`project_set_preview\` before it can be shown.` };
     }

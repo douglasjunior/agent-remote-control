@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { initializeI18n } from '../../i18n/i18n.js';
 import { summary } from '../../test/artifact-fixtures.js';
+import { closeDialogWithEscape } from '../../test/dialog.js';
 import { chooseFromPreviewMenu, openPreviewMenu } from '../../test/preview-menu.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
@@ -17,7 +18,7 @@ const SERVICES: ServiceVariables[] = [
 ];
 
 function configured(project = 'shop'): ServerEvent {
-  return { type: 'preview.state', project, mode: 'dev', configured: true, previews: ['web'], state: { status: 'stopped', reason: 'not-started' } };
+  return { type: 'preview.state', project, mode: 'dev', configured: true, previews: [{ name: 'web', bundled: true }], state: { status: 'stopped', reason: 'not-started' } };
 }
 
 function sent<Type extends ClientCommand['type']>(app: AppHarness, type: Type): Extract<ClientCommand, { type: Type }>[] {
@@ -305,8 +306,7 @@ describe('PreviewVariablesDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await chooseFromPreviewMenu(user, panel, 'Variables');
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await closeDialogWithEscape(user);
   });
 
   it('should show why the server would not read the variables, and say it is loading until it answers', async () => {

@@ -12,12 +12,11 @@ describe('previewChoices', () => {
     services: [page({ name: 'api', web: false }), page({ name: 'store', buildCommand: 'pnpm build' }), page({ name: 'admin' })],
   };
 
-  it('should offer the web services in dev, and only the ones with a build in bundled', () => {
-    expect(previewChoices(preview, 'dev')).toEqual(['store', 'admin']);
-    expect(previewChoices(preview, 'bundled')).toEqual(['store']);
+  it('should offer the web services, each with whether it has a build', () => {
+    expect(previewChoices(preview)).toEqual([{ name: 'store', bundled: true }, { name: 'admin', bundled: false }]);
   });
 
   it('should offer none while the project has recorded no preview', () => {
-    expect(previewChoices(null, 'dev')).toEqual([]);
+    expect(previewChoices(null)).toEqual([]);
   });
 });

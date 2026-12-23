@@ -92,6 +92,8 @@
     "relay": "Preview relay",
     "loading": "Loading the preview…",
     "liveReload": "Live reload",
+    "liveOnly": "This app has no build, so it stays on.",
+    "liveOnlyNote": "\"{{name}}\" has no build, so it opens with live reload and may take longer to load.",
     "rebuild": "Build again",
     "checkingServer": "Checking the server…",
     "closed": "The preview connection closed.",

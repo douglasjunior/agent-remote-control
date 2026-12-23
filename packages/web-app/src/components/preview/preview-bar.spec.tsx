@@ -6,11 +6,9 @@ import { ConnectionProvider } from '../../connection/connection-context.js';
 import { FakeServerConnection } from '../../test/fake-server-connection.js';
 
 import { PreviewBar } from './preview-bar.js';
-import type { PreviewView } from './preview-view.js';
 import type { PreviewPage } from './use-preview-page.js';
 
 
-const VIEW: PreviewView = { configured: true, previews: ['web'], state: { status: 'stopped', reason: 'not-started' } };
 const CHOICE = { value: 'shop', label: 'shop', name: 'shop', group: 'project', target: { project: 'shop' } } as const;
 
 function fakePage(overrides: Partial<PreviewPage> = {}): PreviewPage {
@@ -27,7 +25,7 @@ function setup(props: Partial<ComponentProps<typeof PreviewBar>> = {}) {
         choices={[CHOICE]}
         choice={CHOICE}
         onSelect={() => undefined}
-        view={VIEW}
+        previews={[{ name: 'web', bundled: true }]}
         service="web"
         onSelectService={() => undefined}
         page={page}
@@ -112,8 +110,7 @@ describe('PreviewBar', () => {
   });
 
   it.each([
-    ['the project has no recorded preview', { view: { ...VIEW, configured: false } }],
-    ['the server has not answered', { view: null }],
+    ['the project has no recorded preview', { previews: [] }],
     ['nothing is chosen', { choice: null }],
   ])('should offer no menu when %s', (_name, props) => {
     setup(props);
@@ -121,8 +118,19 @@ describe('PreviewBar', () => {
     expect(screen.queryByRole('button', { name: 'More preview options' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['marks', true, ['store', 'adminLive reload']],
+    ['does not mark', false, ['store', 'admin']],
+  ])('should list every app, and say which open with live reload when the panel %s them', async (_name, marksLive, options) => {
+    const { user } = setup({ marksLive, service: 'store', previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }] });
+
+    await user.click(screen.getByRole('combobox', { name: 'Preview app' }));
+
+    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(options);
+  });
+
   it('should offer only the items it is given until the project has a recorded preview', async () => {
-    const { user } = setup({ view: null, menuItems: <div role="menuitem">Extra</div> });
+    const { user } = setup({ previews: [], menuItems: <div role="menuitem">Extra</div> });
 
     await user.click(screen.getByRole('button', { name: 'More preview options' }));
 

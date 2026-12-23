@@ -18,6 +18,10 @@ export type PreviewServicePhase = z.infer<typeof previewServicePhaseSchema>;
 /** The name of a setup step or a service of a project's preview. */
 export const previewNameSchema = z.string().min(1).max(32);
 
+/** A web service a person can open: `bundled` when it has a build, so it opens in both modes, else in `dev` alone. */
+export const offeredPreviewSchema = z.object({ name: previewNameSchema, bundled: z.boolean() });
+export type OfferedPreview = z.infer<typeof offeredPreviewSchema>;
+
 /** Why a setup step or a service failed; its output is read with `preview.output.watch`. */
 const failureShape = {
   error: z.string(),

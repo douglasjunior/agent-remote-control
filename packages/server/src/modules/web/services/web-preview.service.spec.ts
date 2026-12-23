@@ -62,11 +62,11 @@ describe('WebPreviewService', () => {
       project: 'shop',
       mode: 'dev',
       configured: true,
-      previews: ['store', 'admin'],
+      previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }],
       state: { status: 'active', setup: [], services: [{ name: 'api', web: false, dependsOn: [], phases: ['start'], status: 'waiting' }, { name: 'admin', web: true, dependsOn: ['api'], phases: ['start'], status: 'waiting' }] },
     });
     await rs.waitFor(() => expect(states(other).length).toBeGreaterThan(0));
-    expect(states(other).at(-1)).toMatchObject({ project: 'shop', previews: ['store', 'admin'] });
+    expect(states(other).at(-1)).toMatchObject({ project: 'shop', previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }] });
   });
 
   it('should tell the services of a running preview, a stop and its reason', async () => {
@@ -92,22 +92,41 @@ describe('WebPreviewService', () => {
     expect(JSON.stringify(states(other))).not.toContain('boom');
   });
 
-  it('should rebuild a bundled service, and refuse a preview the project does not have', async () => {
+  it('should rebuild a bundled service, and refuse one that has no build', async () => {
     await previews.handle(requester, { type: 'preview.rebuild', project: 'shop', service: 'store' });
     await previews.handle(requester, { type: 'preview.rebuild', project: 'shop', service: 'admin' });
 
-    expect(requester.sent[0]).toMatchObject({ type: 'preview.state', mode: 'bundled', previews: ['store'] });
-    expect(requester.sent.at(-1)).toMatchObject({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', code: 'preview.unknownService' });
+    expect(requester.sent[0]).toMatchObject({ type: 'preview.state', mode: 'bundled', previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }] });
+    expect(requester.sent.at(-1)).toMatchObject({ type: 'preview.refused', project: 'shop', mode: 'bundled', service: 'admin', code: 'preview.noBuildCommand' });
   });
 
   it('should tell every connection when an agent records the preview of a project again', async () => {
     await kit.projectPreviews.save('notes', PREVIEW);
 
-    expect(other.sent).toEqual([{ type: 'preview.changed', project: 'notes' }]);
+    await rs.waitFor(() => expect(other.sent).toEqual([
+      {
+        type: 'preview.changed',
+        project: 'notes',
+        previews: [{ name: 'store', bundled: true }, { name: 'admin', bundled: false }],
+      },
+    ]));
 
     previews.onModuleDestroy();
     await kit.projectPreviews.save('notes', PREVIEW);
     expect(other.sent).toHaveLength(1);
+  });
+
+  it('should log a recorded preview it cannot read and go on', async () => {
+    const error = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const get = rs.spyOn(kit.projectPreviews, 'get');
+
+    get.mockRejectedValueOnce(new Error('database is locked'));
+    await kit.projectPreviews.save('notes', PREVIEW);
+    await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_change_broadcast_failed: database is locked'));
+
+    get.mockRejectedValueOnce('locked');
+    await kit.projectPreviews.save('notes', PREVIEW);
+    await rs.waitFor(() => expect(error).toHaveBeenCalledWith('preview_change_broadcast_failed: locked'));
   });
 
   it('should tell every connection the task folders of a conversation when one is created or released', async () => {

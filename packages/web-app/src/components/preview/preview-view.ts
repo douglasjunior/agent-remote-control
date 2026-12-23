@@ -5,8 +5,8 @@ import { useMemo } from 'react';
 
 type PreviewStateEvent = Extract<ServerEvent, { type: 'preview.state' }>;
 
-/** What the server last said about a preview: whether it is configured, the previews it offers and what it is doing. */
-export type PreviewView = Omit<PreviewStateEvent, 'type' | 'project' | 'task' | 'mode'>;
+/** What the server last said about a preview: whether it is configured and what it is doing. */
+export type PreviewView = Pick<PreviewStateEvent, 'configured' | 'state'>;
 
 /** What a preview shows: a project folder, or the folder of one task of a conversation. */
 export type PreviewTarget = { readonly project: string; readonly task?: PreviewTask };

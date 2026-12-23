@@ -27,7 +27,7 @@ show them in a browser beside the chat. The folder is a project folder, or the t
 What runs is the `ProjectPreview` the project recorded (`IProjectPreviewPort`, see the `projects` skill): `setup` steps
 (`{ name, command, directory }`) run in order, each to its end, and `services` (`{ name, command, directory, web,
 dependsOn, cleanupCommand, prepareCommand, buildCommand, outputDir }`) run in the foreground while the preview lives. Every `web` service is
-a preview a person can open (`previewChoices`: the web services, in `bundled` only those with a `buildCommand`); opening
+a preview a person can open (`previewChoices`: the web services as `{ name, bundled }`, `bundled` telling whether it has a `buildCommand`, the same list in both modes); opening
 one starts it with the services it depends on (`startOrder`), and a service two opened previews need runs once. The
 server never guesses a package manager: the Tech Lead (`project_set_preview`) and templates record a preview, and a
 person edits only its commands, from the panel. A monorepo with a backend, two fronts and a database in Docker is one preview with four
@@ -78,9 +78,11 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   (`touch`).
 - `StartPreviewUseCase.execute({ project, task?, mode?, service?, action })` resolves the target and calls
   `PreviewRunsService.start` with the recorded preview; `action` is `open` (start what is missing), `retry` (also start
-  again what failed) or `rebuild` (build a running bundled service again). A project with no web service for the mode
+  again what failed) or `rebuild` (build a running bundled service again). A project with no web service
   is refused with "This app isn't ready to preview yet. Ask in the chat to set up the preview." and a service the
-  project does not offer with `preview.unknownService`. `mode` is `dev` when left out. A project folder's dev preview
+  project does not offer with `preview.unknownService`. In `bundled`, a service without a `buildCommand` starts nothing:
+  `open` and `retry` answer the state with the `previews`, so a panel that asked before knowing them opens it in `dev`,
+  and `rebuild` is refused with `preview.noBuildCommand`. `mode` is `dev` when left out. A project folder's dev preview
   passes the ports its services had last (`IProjectPreviewPort.ports`) and saves the port of a service that got another
   (`savePort`, logged when it fails); a task folder takes free ports, so it never collides with the project folder.
 - Commands run through a shell in their `directory` (the folder when `null`). `{port}` is replaced by the port the
@@ -261,7 +263,7 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   `IPreviewFocusNotifierPort` and broadcasts `preview.focus { conversationId, target, service }` when a preview is shown
   for a conversation, to `IPreviewReloadNotifierPort` and broadcasts `preview.reload { project, task? }` when a
   direct-change run settles cleanly as `DONE`, and to `IProjectPreviewPort.onChange` and broadcasts `preview.changed {
-  project }` when an agent or a template records the preview of a project (a saved port does not count), so open panels
+  project, previews }` when an agent, a template or an edit of the commands records the preview of a project (a saved port does not count), so open panels
   of that project, its task folders included, open it again at once. The log line of `preview.open`, `preview.retry`
   and `preview.rebuild` is the type only.
 - `IssuePreviewTicketUseCase` issues a single-use ticket (valid 60 s, at most 64 pending) for the proxy of a running dev
@@ -286,17 +288,19 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   cuts a long name before the check mark and shows the full label (`<project> · <task id> <title>`) as the title. The choice is remembered per conversation (`arc.previewTarget.<conversationId>`,
   `<project>` or `<project>#<task id>`), and a remembered task folder that the server's list no longer has resolves to its project, which is remembered in its place (`resolveChoice`: the choice, else its project, else the conversation's own project, else "No app yet"; a task folder is judged only after the first list has arrived, which is what a reload with a folder released while the page was closed needs); without a remembered choice, it picks the conversation's own project from its
   board (a task's `projectName`, or a feature with a single project) or shows `"No app yet"` when the conversation has no
-  project yet. On `preview.focus` for the active conversation, it selects the target and the preview it names
-  (`rememberPreviewService`) and opens the panel (navigating to `previewPath` on a narrow window, or `open` of
+  project yet. On `preview.focus` for the active conversation, it selects the target (the preview it names
+  comes as a `preview.choices`) and opens the panel (navigating to `previewPath` on a narrow window, or `open` of
   `useSidePanels` on a wide window). Beside the target select, `ServiceSelect` (`Preview app`) lists the previews of a
-  project that offers more than one. The width of the panel is the wrapper's that `ConversationView` gives it on a wide
+  project that offers more than one, whatever the mode; `marksLive` writes "Live reload" under the ones without a build.
+  The lists of both selects open below the triggers and are as wide as their names need. The width of the panel is the wrapper's that `ConversationView` gives it on a wide
   window (`references/team-presentation.md` of the `web-app` skill); `Shell` fills whatever its parent gives it.
 - `PreviewBar` (`preview-bar.tsx`) is the header of both transports, laid out by its own width (`@container`): the
   selects and, while the shown service runs, Back, "Reload the page" and the editable "Page address" (Enter loads the
   typed path, Escape and leaving the field drop it; of a whole address only the path counts, `typedPath`), on a row of
   their own in a narrow panel; then `PreviewMenu` ("More preview options"), with
   "Preview commands" and "Variables" once the target's project is `configured`, and the items of the transport
-  (`menuItems`), which "Live reload" needs before the server answers for the other mode.
+  (`menuItems`), which "Live reload" needs before the server answers for the other mode. A project is configured when
+  it offers `previews`, which belong to the project and stay while the state of another mode is on its way.
 - `usePreviewPage(preview, origin)` holds the page the frame shows: its `path`, `canGoBack` and `loads`, a count that
   changes when the frame must load `path` again (`goTo`, `reload`). It hears `page.at` of the page script (see
   "Preview connection") from the frame's window and the preview's `origin` alone, and asks for `back` with
@@ -306,16 +310,19 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
   mount a new frame, which works whatever the page is, so they start its history over and Back is disabled. A page that
   does not run the script (a JSON or PDF answer, a policy that blocks it) reports nothing: the bar keeps the address
   before it, which is what reload and the new tab open.
-- `usePreview(conversationId, target, mode, active)` sends `preview.open` when the panel opens, whenever the target, the
+- `usePreview(conversationId, target, preferred, active)` shows the preview in the `preferred` mode, or in `dev` when the
+  shown one has no build (`liveOnly`, from which `mode` derives), and sends `preview.open` when the panel opens, whenever the target, the
   mode, the requested preview or the connection changes (a reconnection after a restart of the server included), and
   every minute (`PREVIEW_POLL_MS`); its event listener sends one more when its own target is reported `stopped` with
-  reason `idle` or `changed` while configured, and when a `preview.changed` names its project; `shutdown` waits for
+  reason `idle` or `changed` while configured, and when a `preview.changed` names its project, each after the
+  render the event causes, so a service that gained or lost its build opens in its new mode only; `shutdown` waits for
   the reconnection and `released` is not opened again. Which preview it asks for is `usePreviewChoice`
   (`use-preview-choice.ts`): the one the server keeps for the conversation and project: it sends `preview.choices` when the connection opens (a
   reconnection included) and takes each `preview.choices` of its conversation (the server sends one whenever a choice changes, a `preview_show` of an agent included, so a `preview.focus` needs no handling here); `selectService` sends
-  `preview.choose`. It is asked for while the project offers it (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that target and
-  mode (the panel then opens the first); picking it
-  again, or a state of that target and mode that offers it again (as after an agent records it back and focuses it),
+  `preview.choose`. It also holds the `previews` each project offers, from every `preview.state` and `preview.changed`
+  of it, selected or not. The choice is asked for while the project offers it (`requestedPreview`, a pure function). A `preview.unknownService` refusal stops asking for it in that project
+  (the panel then opens the first); picking it
+  again, or a state or a recording of that project that offers it again (as after an agent records it back and focuses it),
   asks for it again. The commands carry it only when there is one, so the server opens the first otherwise.
   `service` is what the panel shows: the requested preview, else the first one offered. The target and state helpers
   (`PreviewTarget`, `PreviewView`, `previewKey`, `sameTarget`, `useStablePreviewTarget`, `serviceStateOf`) live in
@@ -396,7 +403,8 @@ user's shell, with their functions and aliases (`IChildSpawnerPort`, see the `ch
 - `TunnelPreview` asks `GET /preview-config` (`usePreviewOrigin`) which static preview origin shows previews; `null` or a
   failure shows why. It works in bundled mode and in dev mode with "Live reload" checked in the menu, each with its own state
   and `PreviewBody`, for the shown preview. "Build again", in the menu of the bundled mode, sends `preview.rebuild` of it;
-  a new `revision` remounts the frame.
+  a new `revision` remounts the frame. A preview without a build always opens in dev mode: "Live reload" is checked and
+  disabled with the reason under it, and a `note` says so while it starts (`PreviewBody`) and connects (`TunnelFrame`).
 - A running preview mounts `TunnelFrame`, which calls `IServerConnection.openPreviewChannel` (only `WebRtcServerConnection`
   has it: an `arc-preview` data channel on the active `RTCPeerConnection`), builds a `PreviewTunnelClient` over it
   (`useTunnelPreview`) and shows two iframes of the dedicated preview origin (`origin`) with a per-mount `sessionId`:

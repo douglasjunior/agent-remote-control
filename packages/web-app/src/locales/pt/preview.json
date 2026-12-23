@@ -92,6 +92,8 @@
     "relay": "Relay da prévia",
     "loading": "Carregando a prévia…",
     "liveReload": "Recarga automática",
+    "liveOnly": "Este app não tem build, então ela fica ligada.",
+    "liveOnlyNote": "\"{{name}}\" não tem build, então abre com recarga automática e pode demorar mais para carregar.",
     "rebuild": "Gerar o build de novo",
     "checkingServer": "Verificando o servidor…",
     "closed": "A conexão da prévia foi encerrada.",

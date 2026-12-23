@@ -92,6 +92,8 @@
     "relay": "Relay de la vista previa",
     "loading": "Cargando la vista previa…",
     "liveReload": "Recarga automática",
+    "liveOnly": "Esta app no tiene compilación, así que queda activada.",
+    "liveOnlyNote": "\"{{name}}\" no tiene compilación, así que se abre con recarga automática y puede tardar más en cargar.",
     "rebuild": "Compilar de nuevo",
     "checkingServer": "Comprobando el servidor…",
     "closed": "Se cerró la conexión de la vista previa.",

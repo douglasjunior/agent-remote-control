@@ -5,6 +5,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { summary } from '../../test/artifact-fixtures.js';
+import { closeDialogWithEscape } from '../../test/dialog.js';
 import { chooseFromPreviewMenu } from '../../test/preview-menu.js';
 import { openConversation, type AppHarness } from '../../test/render-app.js';
 
@@ -18,7 +19,7 @@ const COMMANDS: RecordedPreviewCommands = {
 };
 
 function configured(project = 'shop'): ServerEvent {
-  return { type: 'preview.state', project, mode: 'dev', configured: true, previews: ['web'], state: { status: 'stopped', reason: 'not-started' } };
+  return { type: 'preview.state', project, mode: 'dev', configured: true, previews: [{ name: 'web', bundled: true }], state: { status: 'stopped', reason: 'not-started' } };
 }
 
 function sent<Type extends ClientCommand['type']>(app: AppHarness, type: Type): Extract<ClientCommand, { type: Type }>[] {
@@ -79,7 +80,7 @@ describe('PreviewCommandsDialog', () => {
       },
     ]);
     expect(within(dialog).getByRole('button', { name: 'Saving…' })).toBeDisabled();
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }] }));
     answer(app, { outcome: 'saved', revision: 'r2' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -125,18 +126,18 @@ describe('PreviewCommandsDialog', () => {
   it('should read the commands again when they change elsewhere, and over edits offer what it read', async () => {
     const { user, app, dialog } = await openDialog();
 
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }] }));
     expect(sent(app, 'project.preview.get')).toHaveLength(2);
     act(() => app.connection.emitEvent({ type: 'project.preview', requestId: sent(app, 'project.preview.get')[1].requestId, project: 'shop', commands: { ...COMMANDS, setup: [{ name: 'install', command: 'yarn' }] }, revision: 'r2' }));
     expect(within(dialog).getByLabelText('install')).toHaveValue('yarn');
 
     await user.type(within(dialog).getByLabelText('install'), ' --frozen-lockfile');
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }] }));
     act(() => app.connection.emitEvent({ type: 'project.preview', requestId: sent(app, 'project.preview.get')[2].requestId, project: 'shop', commands: { ...COMMANDS, setup: [{ name: 'install', command: 'yarn' }] }, revision: 'r2' }));
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('install')).toHaveValue('yarn --frozen-lockfile');
 
-    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop' }));
+    act(() => app.connection.emitEvent({ type: 'preview.changed', project: 'shop', previews: [{ name: 'web', bundled: true }] }));
     act(() => app.connection.emitEvent({ type: 'project.preview', requestId: sent(app, 'project.preview.get')[3].requestId, project: 'shop', commands: { ...COMMANDS, setup: [{ name: 'install', command: 'bun install' }] }, revision: 'r4' }));
     expect(within(dialog).getByLabelText('install')).toHaveValue('yarn --frozen-lockfile');
     await user.click(within(dialog).getByRole('button', { name: 'Load the latest' }));
@@ -167,8 +168,7 @@ describe('PreviewCommandsDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await chooseFromPreviewMenu(user, document.body, 'Preview commands');
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await closeDialogWithEscape(user);
   });
 
   it('should show why the server would not read the commands', async () => {

@@ -48,7 +48,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
   const { connection } = useConnection();
   const [opening, setOpening] = useState(false);
   const { choices, choice, select } = useTargetChoices(conversationId, projects, tasks, defaultProject, active);
-  const { view, service, selectService, refusal, reloadCount, retry } = usePreview(conversationId, choice?.target ?? null, 'dev', active);
+  const { view, previews, service, selectService, refusal, reloadCount, retry } = usePreview(conversationId, choice?.target ?? null, 'dev', active);
   const shown = serviceStateOf(view, service);
   const proxyPort = shown?.status === 'running' ? shown.proxyPort : undefined;
   const page = usePreviewPage(choice === null || service === null ? null : `${choice.value}|${service}`, proxyPort === undefined ? null : previewProxyOrigin(host, proxyPort));
@@ -77,7 +77,7 @@ function ProxyFrame({ id, conversationId, projects, tasks, defaultProject, activ
         choices={choices}
         choice={choice}
         onSelect={select}
-        view={view}
+        previews={previews}
         service={service}
         onSelectService={selectService}
         page={page}
