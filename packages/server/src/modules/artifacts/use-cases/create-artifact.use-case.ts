@@ -49,9 +49,7 @@ export class CreateArtifactUseCase {
         return { ok: false, ...failure };
       }
 
-      const refinement = Object.fromEntries(
-        REFINEMENT_KINDS.map(kind => [kind, input.refinement?.[kind] ?? DEFAULT_REFINEMENT_STATES[kind]]),
-      ) as ArtifactRefinement;
+      const refinement = this.refinement(transaction, input, parentId);
       const id = transaction.allocateId(input.type);
       const now = this.history.now();
       const artifact: Artifact = {
@@ -82,6 +80,15 @@ export class CreateArtifactUseCase {
     }
     this.events.publish([outcome.artifact, ...(outcome.derived ?? [])].map(artifact => ({ kind: 'saved', conversationId, artifact })));
     return { ok: true, artifact: outcome.artifact };
+  }
+
+  /** A state left out follows the feature while it is `pending` or `skipped` there; one the feature settled says nothing about the new task. */
+  private refinement(transaction: ArtifactTransaction, input: CreateArtifactInput, parentId: string | null): ArtifactRefinement {
+    const feature = parentId === null ? undefined : transaction.find(parentId);
+    return Object.fromEntries(REFINEMENT_KINDS.map((kind) => {
+      const inherited = feature && feature.refinement[kind] !== 'done' ? feature.refinement[kind] : DEFAULT_REFINEMENT_STATES[kind];
+      return [kind, input.refinement?.[kind] ?? inherited];
+    })) as ArtifactRefinement;
   }
 
   /** The projects the artifact is created with: a task's own, or its feature's only one when it names none; the list of a feature. */

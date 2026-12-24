@@ -48,6 +48,16 @@ describe('CreateArtifactUseCase', () => {
     expect(published).toEqual([{ kind: 'saved', conversationId: 'c1', artifact: outcome.ok && outcome.artifact }]);
   });
 
+  it('should give a task the refinements its feature still owes or skips when they are left out, and the defaults for the settled ones', async () => {
+    const feature = buildArtifact({ id: 'F-1', type: 'feature', projectNames: ['shop'], refinement: { business: 'done', design: 'pending', technical: 'skipped' } });
+    const { useCase } = setup([feature]);
+
+    expect(await useCase.execute('c1', { type: 'task', title: 'Cart', parentId: 'F-1' }, user))
+      .toMatchObject({ ok: true, artifact: { status: 'backlog', refinement: { business: 'pending', design: 'pending', technical: 'skipped' } } });
+    expect(await useCase.execute('c1', { type: 'task', title: 'Total', parentId: 'F-1', refinement: { business: 'done', design: 'skipped' } }, user))
+      .toMatchObject({ ok: true, artifact: { status: 'ready', refinement: { business: 'done', design: 'skipped', technical: 'skipped' } } });
+  });
+
   it('should make a task that owes no refinement ready for development', async () => {
     const { useCase } = setup();
 

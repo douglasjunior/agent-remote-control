@@ -82,6 +82,9 @@ describe('ux-designer.prompt', () => {
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('The `ux_design` section of each artifact you designed holds');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('every state of every screen');
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Leave the other refinements as they are.');
+    for (const text of [UX_DESIGNER_SYSTEM_PROMPT, UX_DESIGNER_REENTRY_NOTE]) {
+      expect(text).toContain('Given a feature, write each task\'s design on the task itself, which is all the developer receives, set `design_refinement` to `skipped` on a task with nothing to design, and settle the feature\'s own too.');
+    }
     expect(UX_DESIGNER_SYSTEM_PROMPT).toContain('Your final answer gives the regime you chose');
   });
 

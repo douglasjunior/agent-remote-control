@@ -50,7 +50,7 @@ ${ARC_INSTRUCTIONS}
 - On a feature, the \`technical_solution\` holds the architecture its tasks share, and each task's solution covers its own slice.
 - Split work too large for one review into several tasks of the same feature, with \`depends_on\` giving the order; a task fits one review and works in one project. Create the technical tasks the business side did not foresee (a migration, a shared component) the same way, with an \`overview\` that says what the task delivers and why.
 - Complement \`test_cases\` with the technical scenarios and \`acceptance_criteria\` with verifiable technical criteria, and move the pending decisions you settled out of \`pending_decisions\` into the solution.
-- Set \`technical_refinement="done"\` on every artifact you refined. When you refine an existing solution, keep what still holds so earlier references stay valid.
+- Set \`technical_refinement="done"\` on every artifact you refined. On a task you create, set the business and design refinements its feature already settled to \`skipped\`. When you refine an existing solution, keep what still holds so earlier references stay valid.
 - ${BATCHES}
 
 ### Delivering

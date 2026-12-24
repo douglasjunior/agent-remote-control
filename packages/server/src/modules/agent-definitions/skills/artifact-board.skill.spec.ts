@@ -28,8 +28,14 @@ describe('artifact-board skill', () => {
       expect(skill).toContain('and comment on it when someone does');
     });
 
-    it('should create a new task that depends on work that already moved past review', () => {
-      expect(skill).toContain('create a new task that depends on it instead of reopening it');
+    it('should treat a request on work that already moved past review as new work', () => {
+      expect(skill).toContain('do not reopen it: the request is new work, a direct change or a feature like any other, or a task of the same feature that depends on it while that feature is open');
+    });
+
+    it('should leave the choice between a direct change and a feature to the instructions and say who creates the tasks', () => {
+      expect(skill).toContain('Otherwise create a direct change or a feature, as your instructions tell them apart.');
+      expect(skill).toContain('The server refuses to delegate a standalone task to the agents that settle refinements.');
+      expect(skill).toContain('when that one is `skipped`, create the tasks yourself first, since a later agent sees only what is written on its own task. A task created under a feature owes what the feature still owes and skips what it skips, unless you set it.');
     });
 
     it('should list the finished work too with the all status', () => {

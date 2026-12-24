@@ -120,6 +120,7 @@ describe('developer.prompt', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`DONE`: everything the task asks is committed, its checks passed, and any required push is done.');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`TOO_BIG` (Direct Change only)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('`INCOMPLETE`: only when something outside your reach stops you');
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('(in a Direct Change, one about what the app does or how it looks is `TOO_BIG`)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('work you can still do yourself is not a reason to stop');
     });
 
@@ -153,6 +154,10 @@ describe('developer.prompt', () => {
     it('should include the Direct Change section in the system prompt', () => {
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('### Direct Change (Standalone Task)');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('revert your own edits so `git status` is clean, and answer `TOO_BIG`');
+      const criterion = 'or leaves open a choice about what the app does or how it looks that the user would expect to make, even when the task itself asks for that or the project is a fresh template';
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain(criterion);
+      expect(DEVELOPER_REENTRY_NOTE).toContain(criterion);
+      expect(DEVELOPER_SYSTEM_PROMPT).toContain('Settle minor details yourself and record them in the notes.');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('commit on the current branch with a message that names the task id');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('Never leave uncommitted changes');
       expect(DEVELOPER_SYSTEM_PROMPT).toContain('A standalone task never has a branch or pull request, so record none on the task either (the board refuses them).');

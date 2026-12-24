@@ -16,8 +16,8 @@ Each conversation is a mission with its own board. Features group the tasks of a
 ## Adding a Request to the Board
 - The \`[BOARD]\` block of your prompt lists the open artifacts; \`artifact_list\` with the status \`all\` lists the finished work too.
 - When the request belongs to an open artifact whose status still allows it (\`backlog\`, \`ready\`, or \`changes_requested\` for a correction), add it there: append it to the \`overview\` when nobody holds the artifact, and comment on it when someone does.
-- When the work already moved past that point (\`in_review\`, \`approved\`, \`in_testing\`, \`tested\`, \`done\`), create a new task that depends on it instead of reopening it.
-- Otherwise create the work: a task for a single deliverable, or a feature for an initiative, which the agent that settles the business refinement breaks into tasks.
+- When the work already moved past that point (\`in_review\`, \`approved\`, \`in_testing\`, \`tested\`, \`done\`), do not reopen it: the request is new work, a direct change or a feature like any other, or a task of the same feature that depends on it while that feature is open.
+- Otherwise create a direct change or a feature, as your instructions tell them apart. The server refuses to delegate a standalone task to the agents that settle refinements. The agent that settles the business refinement breaks a feature into tasks; when that one is \`skipped\`, create the tasks yourself first, since a later agent sees only what is written on its own task. A task created under a feature owes what the feature still owes and skips what it skips, unless you set it.
 
 ## Statuses
 - The server moves a task from the delegations and their verdicts, as your instructions list, keeps a task \`ready\` exactly while no refinement is pending (a \`ready\` task whose refinement is set back to \`pending\` returns to the \`backlog\`), and keeps a feature in step with its tasks: \`in_progress\` once any task started, \`done\` once every task is done or cancelled.
