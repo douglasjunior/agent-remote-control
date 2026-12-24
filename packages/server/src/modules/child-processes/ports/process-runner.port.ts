@@ -8,11 +8,16 @@ export type ProcessRunResult = {
   readonly output: string;
 };
 
+export type ProcessRunOptions = Pick<ChildSpawnOptions, 'signal' | 'cwd'> & {
+  /** Written to the child's stdin, which then ends. Left out, the child has no stdin. */
+  readonly input?: string;
+};
+
 export interface IProcessRunnerPort {
   run(
     command: string,
     args: readonly string[],
-    options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
+    options?: ProcessRunOptions,
   ): Promise<ProcessRunResult>;
   runInteractive(command: string, args: readonly string[]): Promise<number>;
   spawn(

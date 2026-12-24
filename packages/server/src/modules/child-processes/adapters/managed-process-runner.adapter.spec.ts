@@ -46,6 +46,26 @@ describe('ManagedProcessRunnerAdapter', () => {
       expect(spawner.spawned[0]!.options).toMatchObject({ cwd: '/work', signal });
     });
 
+    it('should write the input to the child and end its stdin', async () => {
+      const promise = runner.run('claude', [], { input: 'request\n' });
+
+      spawner.last.emit('close', 0);
+      await promise;
+
+      expect(spawner.spawned[0]!.options).toMatchObject({ stdio: ['pipe', 'pipe', 'pipe'] });
+      expect(spawner.last.stdin.input).toBe('request\n');
+    });
+
+    it('should report a child that ends without reading its input by its exit code', async () => {
+      const promise = runner.run('claude', [], { input: 'request\n' });
+
+      spawner.last.stdin.emit('error', new Error('write EPIPE'));
+      spawner.last.stderr.emit('data', Buffer.from('unknown option'));
+      spawner.last.emit('close', 1);
+
+      await expect(promise).resolves.toEqual({ exitCode: 1, output: 'unknown option' });
+    });
+
     it('should resolve with a non-zero exitCode when the process fails', async () => {
       const promise = runner.run('npm', ['i']);
 

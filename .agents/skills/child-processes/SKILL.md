@@ -127,7 +127,8 @@ platform's shell runs it.
 `IProcessRunnerPort` (`ManagedProcessRunnerAdapter`) is the port the other modules start their CLIs and commands with:
 
 - `spawn(command, args, options?)` hands the options to `IChildSpawnerPort.spawn` and returns the child.
-- `run(command, args, { cwd?, signal? })` pipes stdout and stderr into one `output` and resolves with
+- `run(command, args, { cwd?, signal?, input? })` writes `input` to the child's stdin and ends it (no stdin without one),
+  pipes stdout and stderr into one `output` and resolves with
   `{ exitCode, output }` when the child closes (`1` for a `null` code); an `error` the child emits resolves with `exitCode` `1` and
   its message after the output.
 - `runInteractive(command, args)` inherits the terminal and resolves with the exit code (`0` for `null`, `1` on error).

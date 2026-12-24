@@ -174,7 +174,7 @@ answers a permission request in a remote session. Per-CLI details: [references/a
 | Adapter | `agentName` | Runs | Quota source |
 |---|---|---|---|
 | `AntigravityAdapter` | `agy` | `agy acp --process-per-session --dangerously-skip-permissions` | `agy --output-format json --print /usage` |
-| `ClaudeCodeAdapter` | `claude` | the `@agentclientprotocol/claude-agent-acp` adapter | `claude -p /usage` |
+| `ClaudeCodeAdapter` | `claude` | the `@agentclientprotocol/claude-agent-acp` adapter | the `get_usage` control request of `claude`, else the text of `claude -p /usage` |
 | `CopilotAdapter` | `copilot` | `copilot --acp --stdio` with `COPILOT_ALLOW_ALL=true`, so the MCP servers of a project in a folder Copilot has not seen start | `gh api /copilot_internal/user` |
 | `CodexAdapter` | `codex` | the `@agentclientprotocol/codex-acp` bridge | `codex app-server` rate limits |
 | `CursorAdapter` | `cursor` | `cursor-agent` (or `agent`) with approval flags and `acp` | Cursor dashboard API |
@@ -223,7 +223,7 @@ runs the one it finds, never a binary that an npm dependency (the ACP bridges) b
   on unchanged, without the transport-error prefix, since the agent never ran.
 - `ClaudeCodeAdapter` sets `CLAUDE_CODE_EXECUTABLE` to the resolved path, replacing one inherited from the server's
   environment (a Claude Code session that started the server exports its own); `CodexAdapter` sets `CODEX_PATH`. The
-  quota probes run the resolved Codex path, and `claude -p /usage` by name.
+  quota probes run the resolved Codex path, and `claude` by name.
 - `ChildSpawnerService` spawns through `cross-spawn` on Windows, so an npm `.cmd` shim runs with its arguments
   quoted for `cmd.exe` (Node.js refuses a `.cmd` without a shell). This covers every CLI spawn, the login and probe
   spawns of `cli-agent-auth.adapter.ts` included. Quoting for `cmd.exe` cannot make arbitrary text safe, so **the
