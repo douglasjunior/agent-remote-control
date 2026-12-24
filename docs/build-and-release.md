@@ -50,6 +50,8 @@ the Actions tab:
 Each job runs `fetch-node.mjs`, `stage-resources.mjs`, `smoke-server.mjs` (starts the staged server with the
 bundled Node.js and waits for `/health`, so a native module or a dependency that does not load fails the job before
 the installer), the desktop build and `electron-builder`, so the native modules and the bundled Node.js match the runner.
+When macOS keeps the temporary disk of the `dmg` busy ("Unable to detach device cleanly"), the job packages again, up to
+three attempts in all; any other failure ends it at once.
 The icons are PNGs committed in `packages/desktop/build/`; after changing `packages/desktop/branding/arc.svg`, run
 `node packages/desktop/scripts/build-icons.mjs` and commit them. The release version is the tag without `v`. Linux ships
 only the AppImage, which updates itself.

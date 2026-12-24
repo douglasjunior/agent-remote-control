@@ -107,8 +107,21 @@ jobs:
             force=(-c.mac.forceCodeSigning=true)
           fi
           # Only a release build updates itself (isReleaseBuild); the others keep the feed their packaging is checked against.
-          pnpm --filter @agent-remote-control/desktop exec electron-builder ${{ matrix.args }} --publish never \
-            --config.extraMetadata.version="$VERSION" --config.extraMetadata.arcRelease=${{ github.event_name == 'release' }} "${force[@]}"
+          package() {
+            pnpm --filter @agent-remote-control/desktop exec electron-builder ${{ matrix.args }} --publish never \
+              --config.extraMetadata.version="$VERSION" --config.extraMetadata.arcRelease=${{ github.event_name == 'release' }} "${force[@]}"
+          }
+          # macOS at times keeps the temporary disk of the dmg busy past the retries of dmgbuild, which electron-builder gives
+          # no option to raise. Any other failure ends the step at once.
+          log="$RUNNER_TEMP/package.log"
+          attempt=1
+          until package 2>&1 | tee "$log"; do
+            if [ "$attempt" -ge 3 ] || ! grep -q 'Unable to detach device cleanly' "$log"; then
+              exit 1
+            fi
+            echo "::warning::macOS kept the disk of the dmg busy on attempt $attempt of 3; packaging again."
+            attempt=$((attempt + 1))
+          done
       - name: Check the AppImage update information, feed and .zsync
         if: runner.os == 'Linux'
         working-directory: packages/desktop
