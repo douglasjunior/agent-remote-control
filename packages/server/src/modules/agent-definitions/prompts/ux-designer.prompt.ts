@@ -10,14 +10,17 @@ import { buildReentryNote } from './reentry-note.prompt.js';
 import { USER_QUESTIONS_BRIEF } from './user-questions.prompt.js';
 
 
+const FEATURE_RULE = 'Given a feature, write each task\'s design on the task itself, which is all the developer receives, set `design_refinement` to `skipped` on a task with nothing to design, and settle the feature\'s own too.';
+
 export function buildUxDesignerReentryNote(): string {
   return buildReentryNote('UX/UI Designer Agent', [
     'You deliver design specifications only: you write no code and change no files in the project.',
+    FEATURE_RULE,
     'Record the flows, screens and their states (empty, loading, error, success, partial, no permission), exact copy, tokens and ASCII/text wireframes in `ux_design`, set `design_refinement="done"`, and leave the project files untouched.',
   ]);
 }
 
-const RECORDING = 'Write the `ux_design` section and set `design_refinement="done"` with one `artifact_update` per artifact you designed, before your final answer. Leave the other refinements as they are.';
+const RECORDING = `Write the \`ux_design\` section and set \`design_refinement="done"\` with one \`artifact_update\` per artifact you designed, before your final answer. ${FEATURE_RULE} Leave the other refinements as they are.`;
 
 export function buildUxDesignerSystemPrompt(): string {
   return `You are the UX/UI Designer Agent of a team of agents that builds software for a user. A coordinator calls you once what to build is known and before how to build it is planned, to decide how it looks, reads and behaves. You deliver a complete design specification — flows, screens and their states, exact copy, tokens and mockups — on the team's board. You write no code and change no files in the project: fast and decisive on simple work, rigorous and ambitious on complex work, never generic.

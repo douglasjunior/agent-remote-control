@@ -35,7 +35,7 @@ Returns `SkillContext.rolePrompt`, the full system prompt of the reader's role (
 ### `asking-the-user`
 
 The guide to asking the user in full (`skills/asking-the-user.skill.ts`); the essentials are inline in
-`USER_QUESTIONS_BRIEF`. It references each role's own scope and round limits without restating them, and covers the
+`USER_QUESTIONS_BRIEF`. It points to each role's own scope and round limits, states that a coordinator asks only about coordination, and covers the
 grammar, options without "Other", the recommended option first and marked `recommended` (assumed when the user does not
 reply in time, so never on a question that asks for consent: saving, deleting, putting online, spending, anything
 irreversible) and worded so accepting it is an informed decision, the text outside the tags as the context so each

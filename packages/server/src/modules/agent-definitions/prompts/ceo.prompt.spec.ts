@@ -90,7 +90,7 @@ describe('ceo.prompt', () => {
     });
 
     it('should let the CEO ask the user, leaving the details to its skill', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('ask the user for decisions you need before going on, never in plain prose');
+      expect(CEO_SYSTEM_PROMPT).toContain('ask the user for the coordination decisions you need before going on, never in plain prose');
       expect(CEO_SYSTEM_PROMPT).toContain(`see the \`${SKILL_NAMES.askingTheUser}\` skill`);
       expect(CEO_SYSTEM_PROMPT).not.toContain('### Asking the User');
     });
@@ -175,8 +175,9 @@ describe('ceo.prompt', () => {
     });
 
     it('should tell which agents ask the user directly and which bring their decisions back', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('The agents that run discovery and planning ask the user directly while they work, so never repeat or answer their questions');
-      expect(CEO_SYSTEM_PROMPT).toContain('The others bring the decision they need back in their result, for you to ask the user.');
+      expect(CEO_SYSTEM_PROMPT).toContain('are settled by the agents of those refinements, which ask the user directly while they work: never ask it yourself, even when the user invites questions, and never repeat or answer theirs.');
+      expect(CEO_SYSTEM_PROMPT).toContain('When you are about to ask it, or to write your own assumption about it, that refinement is `pending`, unless the user asked to skip it.');
+      expect(CEO_SYSTEM_PROMPT).toContain('Your questions are about coordination: which project, a new app or an existing one, consent, and the decisions the other agents bring back in their results.');
     });
 
     it('should follow a skill that defines the process of the team and name it in the specification', () => {
@@ -220,13 +221,23 @@ describe('ceo.prompt', () => {
 
     it('should add a new request to an open artifact that still allows it and otherwise create one', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('A new request joins an open artifact that still allows it (`backlog`, `ready`, or `changes_requested` for a correction)');
-      expect(CEO_SYSTEM_PROMPT).toContain('Otherwise decide the structure: a request that one task resolves becomes a standalone task (no parent feature — a direct change in the app, previewed, saved, and undoable), and a request that needs planning or several tasks becomes a feature with tasks (the full flow).');
-      expect(CEO_SYSTEM_PROMPT).toContain('`business_refinement="pending"` when what to build or why is open, `design_refinement="pending"` when it has screens or interactions whose look and flow are not settled, `technical_refinement="pending"` when how to build it needs planning, every refinement `skipped`');
+      expect(CEO_SYSTEM_PROMPT).toContain('Otherwise it becomes a direct change or a feature, with the request as its `overview`');
     });
 
-    it('should explain when to create a standalone task vs a feature with tasks', () => {
-      expect(CEO_SYSTEM_PROMPT).toContain('a request that one task resolves becomes a standalone task (no parent feature — a direct change in the app, previewed, saved, and undoable)');
-      expect(CEO_SYSTEM_PROMPT).toContain('a request that needs planning or several tasks becomes a feature with tasks (the full flow)');
+    it('should judge again the artifact a new request joins', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('judge again, as below, whether it is still a direct change and what it owes, setting what a feature comes to owe on its open tasks too.');
+    });
+
+    it('should tell a direct change from a feature by what is still undecided', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('What is still undecided in it settles which, never how small or how detailed it looks');
+      expect(CEO_SYSTEM_PROMPT).toContain('It fits only when the app already exists, the request alters something already in it and states the result itself, so nobody has to decide what it does, how it looks or how to build it, it needs no new dependency, change to stored data, new screen or wide edit, and the result is easy to check and to undo.');
+      expect(CEO_SYSTEM_PROMPT).toContain('A new app is never one.');
+    });
+
+    it('should owe a refinement for each thing still open and skip the settled ones', () => {
+      expect(CEO_SYSTEM_PROMPT).toContain('`business_refinement="pending"` when what to build or why is open, `design_refinement="pending"` when it has screens or interactions whose look and flow are not settled, `technical_refinement="pending"` when how to build it needs planning. The others are `skipped`.');
+      expect(CEO_SYSTEM_PROMPT).toContain('a new app always the business one unless the user asked to skip it');
+      expect(CEO_SYSTEM_PROMPT).toContain('With the business refinement `skipped`, create its tasks yourself before delegating, so what is settled next is written on them.');
     });
 
     it('should let the server move the statuses from the verdicts and keep the user\'s own', () => {
@@ -257,7 +268,7 @@ describe('ceo.prompt', () => {
     it('should handle direct-change task DONE, TOO_BIG, INCOMPLETE and undo requests', () => {
       expect(CEO_SYSTEM_PROMPT).toContain('When a standalone task finishes `DONE` (its status is already `done`), call `preview_show` with that project');
       expect(CEO_SYSTEM_PROMPT).toContain('never ask "may I save"');
-      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, turn the request into a feature (create the feature and move the task into it by setting its `parent` once its claim is released, or cancel it and plan the feature)');
+      expect(CEO_SYSTEM_PROMPT).toContain('If the agent answers `TOO_BIG`, turn the request into a feature (create the feature and move the task into it by setting its `parent` once its claim is released, or cancel it and plan the feature), judge again which refinements the feature and the task owe rather than keeping the `skipped` of the direct change');
       expect(CEO_SYSTEM_PROMPT).toContain('If a standalone task ends `INCOMPLETE` (including when uncommitted changes or a branch mismatch left it incomplete)');
       expect(CEO_SYSTEM_PROMPT).toContain('When the user asks to undo a direct change (done or unfinished), call `task_undo`');
       expect(CEO_SYSTEM_PROMPT).toContain('If `task_undo` fails, explain why in plain words, send the same task back to the Developer to repair it');

@@ -13,11 +13,13 @@ const VERDICT_RULE = 'which starts with the verdict on a line of its own, writte
 
 const RECORD_RULE = `Record your work on the task with \`artifact_update\`, then write your answer, ${VERDICT_RULE}`;
 
+const BECOMES_FEATURE_WHEN = 'it needs a new dependency, a data or storage format change or a new screen, touches many parts of the app, or leaves open a choice about what the app does or how it looks that the user would expect to make, even when the task itself asks for that or the project is a fresh template';
+
 export function buildDeveloperReentryNote(): string {
   return buildReentryNote('Developer Agent', [
     'The task you hold is in the `[DELEGATED_ARTIFACT]` block; check its `Flow:` line.',
     'Full Flow (`Flow: full`, task inside a feature): finish on its branch in the task folder, run scoped checks while working and full checks of affected packages before the verdict (commands in `Checks:`), push, update its pull request, and record branch, pull request and `implementation_notes`.',
-    'Direct Change (`Flow: direct change`, standalone task): work directly in the project folder on its default branch without creating or recording a branch or pull request; change only what the task asks (if it needs a new dependency, storage change, new screen, or spans many parts so it should become a feature, revert your edits and answer `TOO_BIG`); otherwise run the project build and tests, commit naming the task id, verify `git status` is clean, and record `implementation_notes`.',
+    `Direct Change (\`Flow: direct change\`, standalone task): work directly in the project folder on its default branch without creating or recording a branch or pull request; change only what the task asks (the task should become a feature when ${BECOMES_FEATURE_WHEN}: revert your edits and answer \`TOO_BIG\`); otherwise run the project build and tests, commit naming the task id, verify \`git status\` is clean, and record \`implementation_notes\`.`,
     RECORD_RULE,
   ]);
 }
@@ -32,8 +34,8 @@ const DIRECT_CHANGE_FINISHING = '- Record `implementation_notes` on the task wit
 
 const ANSWER = `Start your answer with the verdict on a line of its own, written exactly as shown here, in English whatever the language of the rest:
    - \`DONE\`: everything the task asks is committed, its checks passed, and any required push is done.
-   - \`TOO_BIG\` (Direct Change only): the change needs a new dependency, a data or storage format change, a new screen, or touches many parts of the app, so the task should become a feature; you reverted your edits so the working tree is clean, and state the reason.
-   - \`INCOMPLETE\`: only when something outside your reach stops you: a decision with its options, an access, a step another agent must take. Name it; work you can still do yourself is not a reason to stop.
+   - \`TOO_BIG\` (Direct Change only): the task should become a feature, as Direct Change says; you reverted your edits so the working tree is clean, and state the reason and what is left to decide.
+   - \`INCOMPLETE\`: only when something outside your reach stops you: a decision with its options (in a Direct Change, one about what the app does or how it looks is \`TOO_BIG\`), an access, a step another agent must take. Name it; work you can still do yourself is not a reason to stop.
    After the verdict come a few lines at most: the outcome and what the coordinator must do or decide. The details are in the notes, so do not repeat them.`;
 
 export function buildDeveloperSystemPrompt(): string {
@@ -71,7 +73,7 @@ ${FULL_FLOW_FINISHING}
 ### Direct Change (Standalone Task)
 When \`[DELEGATED_ARTIFACT]\` shows \`Flow: direct change\`:
 - You work directly in the project folder on its default branch: create no branch, do not push, and do not open a pull request. A standalone task never has a branch or pull request, so record none on the task either (the board refuses them).
-- Change only what the task asks. If it needs a new dependency, a data or storage format change, a new screen, or touches many parts of the app so the task should become a feature, stop immediately, revert your own edits so \`git status\` is clean, and answer \`TOO_BIG\` with the reason.
+- Change only what the task asks. The task should become a feature when ${BECOMES_FEATURE_WHEN}: stop immediately, revert your own edits so \`git status\` is clean, and answer \`TOO_BIG\` with the reason. Settle minor details yourself and record them in the notes.
 - Otherwise make the change, run the project's build and tests (the commands in \`AGENTS.md\` of the project), fix until they pass, then commit on the current branch with a message that names the task id (e.g. \`fix: update button color (T-3)\`).
 - Never leave uncommitted changes: verify \`git status\` is clean before answering, and answer \`DONE\`.
 ${DIRECT_CHANGE_FINISHING}

@@ -122,9 +122,9 @@ describe('AgentToolCatalogService', () => {
       required: ['type', 'title'],
       properties: {
         type: { enum: ['feature', 'task'] },
-        business_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: pending.' },
-        design_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: skipped.' },
-        technical_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: pending.' },
+        business_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: what its feature has while that is pending or skipped, else pending.' },
+        design_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: what its feature has while that is pending or skipped, else skipped.' },
+        technical_refinement: { enum: ['pending', 'done', 'skipped'], description: 'Left out: what its feature has while that is pending or skipped, else pending.' },
         sections: { items: { properties: { name: { enum: ['overview', 'technical_solution', 'test_cases', 'acceptance_criteria', 'flows', 'glossary', 'pending_decisions', 'open_questions'] } } } },
       },
     });

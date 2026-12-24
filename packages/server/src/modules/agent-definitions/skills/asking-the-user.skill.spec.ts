@@ -24,6 +24,7 @@ describe('asking-the-user skill', () => {
   it('should point to each role\'s own limits and forbid jargon and technology choices', () => {
     expect(skill).toContain('## Role Limits');
     expect(skill).toContain('Each role\'s system prompt sets its own scope and round limit');
+    expect(skill).toContain('A coordinator asks about coordination and leaves what the product does and how it looks to the agents that settle it.');
     expect(skill).toContain('keep every question in plain language without technical or internal jargon, and never ask the user to choose technology.');
   });
 

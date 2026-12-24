@@ -116,6 +116,12 @@ describe('ArtifactPromptFormatterService', () => {
       ]);
     });
 
+    it('should say on the line of a feature which refinements it still owes', () => {
+      const owing = buildArtifact({ id: 'F-3', type: 'feature', title: 'Timer', status: 'backlog', projectNames: ['timer'], refinement: { business: 'skipped', design: 'pending', technical: 'pending' } });
+
+      expect(formatter.digest([owing], full)).toBe('- F-3 [feature] "Timer" · status: backlog · projects: timer · owes design and technical refinement');
+    });
+
     it('should group the ready tasks by feature and the backlog tasks with what they owe', () => {
       const board = [
         buildArtifact({ id: 'F-2', type: 'feature', status: 'in_progress' }),

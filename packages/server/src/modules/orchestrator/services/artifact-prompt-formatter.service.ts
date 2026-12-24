@@ -173,7 +173,7 @@ export class ArtifactPromptFormatterService {
   }
 
   private featureDigestLine(feature: Artifact): string {
-    return `- ${feature.id} [feature] "${feature.title}" · status: ${feature.status} · ${this.projectLabel(feature, 'project')}`;
+    return [`- ${feature.id} [feature] "${feature.title}"`, `status: ${feature.status}`, this.projectLabel(feature, 'project'), ...this.owedNote(feature)].join(' · ');
   }
 
   /** A task names its feature, when it has one, and its own project. */
@@ -200,9 +200,13 @@ export class ArtifactPromptFormatterService {
   }
 
   private backlogEntry(task: Artifact): string {
-    const owed = REFINEMENT_KINDS.filter(kind => task.refinement[kind] === 'pending');
-    const notes = [...(task.parentId ? [task.parentId] : []), ...(owed.length > 0 ? [`owes ${formatWordList(owed)} refinement`] : [])];
+    const notes = [...(task.parentId ? [task.parentId] : []), ...this.owedNote(task)];
     return notes.length > 0 ? `${task.id} (${notes.join(', ')})` : task.id;
+  }
+
+  private owedNote(artifact: Artifact): string[] {
+    const owed = REFINEMENT_KINDS.filter(kind => artifact.refinement[kind] === 'pending');
+    return owed.length > 0 ? [`owes ${formatWordList(owed)} refinement`] : [];
   }
 
   private compareIds(a: { readonly id: string }, b: { readonly id: string }): number {

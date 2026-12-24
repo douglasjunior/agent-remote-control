@@ -115,7 +115,7 @@ export type CreateArtifactInput = {
   readonly projectNames?: readonly string[];
   readonly dependsOn?: readonly string[];
   readonly sections?: ArtifactSections;
-  /** Each refinement left out takes its `DEFAULT_REFINEMENT_STATES` entry. */
+  /** Each refinement left out follows the feature while it is `pending` or `skipped` there, else takes its `DEFAULT_REFINEMENT_STATES` entry. */
   readonly refinement?: Partial<ArtifactRefinement>;
 };
 

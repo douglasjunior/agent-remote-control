@@ -115,7 +115,7 @@ export class AgentToolCatalogService {
         project: string('The project folder a task works in; one of its feature\'s, and left out only when the feature has a single project.'),
         projects: stringList('The project folders a feature links, at least one. Required for a feature.'),
         depends_on: stringList('Ids of the artifacts this one waits on.'),
-        ...this.refinementProperties(access, kind => `Left out: ${DEFAULT_REFINEMENT_STATES[kind]}.`),
+        ...this.refinementProperties(access, kind => `Left out: what its feature has while that is pending or skipped, else ${DEFAULT_REFINEMENT_STATES[kind]}.`),
         sections: this.sectionsSchema(sections, false),
       }, ['type', 'title']),
     };

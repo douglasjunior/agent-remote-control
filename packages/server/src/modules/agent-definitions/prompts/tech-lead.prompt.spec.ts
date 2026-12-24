@@ -88,6 +88,7 @@ describe('tech-lead.prompt', () => {
 
     it('should set the technical refinement to done and keep what still holds when refining', () => {
       expect(TECH_LEAD_SYSTEM_PROMPT).toContain('Set `technical_refinement="done"` on every artifact you refined');
+      expect(TECH_LEAD_SYSTEM_PROMPT).toContain('On a task you create, set the business and design refinements its feature already settled to `skipped`.');
       expect(TECH_LEAD_SYSTEM_PROMPT).toContain('keep what still holds so earlier references stay valid');
     });
 

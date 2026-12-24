@@ -11,7 +11,7 @@ export const ASKING_THE_USER_SKILL: AgentSkillDefinition = {
 Ask when the work cannot go on without a decision only the user can make (an ambiguous requirement, a visible outcome, a trade-off only they can judge); never guess a core decision, and assume the recommended option for secondary details.
 
 ## Role Limits
-Each role's system prompt sets its own scope and round limit (for example, one round for discovery, design or visible technical outcomes, and plan approval for system changes). Follow your role's limit, keep every question in plain language without technical or internal jargon, and never ask the user to choose technology.
+Each role's system prompt sets its own scope and round limit (for example, one round for discovery, design or visible technical outcomes, and plan approval for system changes). A coordinator asks about coordination and leaves what the product does and how it looks to the agents that settle it. Follow your role's limit, keep every question in plain language without technical or internal jargon, and never ask the user to choose technology.
 
 ## The Question
 - Write each one inside your final response as \`<question rationale="why the answer matters">question text<option recommended>first choice</option><option>second choice</option></question>\`, as plain text without code fences: one \`<option>\` per plausible answer, none for an open question, and never an "Other" option, since the user can always type their own answer.
