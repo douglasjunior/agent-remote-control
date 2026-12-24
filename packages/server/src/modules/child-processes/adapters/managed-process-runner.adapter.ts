@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 
 import { type ChildSpawnOptions, IChildSpawnerPort } from '../ports/child-spawner.port.js';
-import type { IProcessRunnerPort, ProcessRunResult } from '../ports/process-runner.port.js';
+import type { IProcessRunnerPort, ProcessRunOptions, ProcessRunResult } from '../ports/process-runner.port.js';
 
 
 /**
@@ -21,12 +21,12 @@ export class ManagedProcessRunnerAdapter implements IProcessRunnerPort {
   run(
     command: string,
     args: readonly string[],
-    options?: Pick<ChildSpawnOptions, 'signal' | 'cwd'>,
+    options?: ProcessRunOptions,
   ): Promise<ProcessRunResult> {
     return new Promise((resolve) => {
       const child = this.spawn(command, args, {
         cwd: options?.cwd,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [options?.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         signal: options?.signal,
       });
 
@@ -46,6 +46,12 @@ export class ManagedProcessRunnerAdapter implements IProcessRunnerPort {
       child.on('close', (code) => {
         resolve({ exitCode: code ?? 1, output });
       });
+
+      if (options?.input !== undefined) {
+        // A child that ends without reading breaks the pipe; its exit code and output tell what happened.
+        child.stdin?.on('error', () => undefined);
+        child.stdin?.end(options.input);
+      }
     });
   }
 

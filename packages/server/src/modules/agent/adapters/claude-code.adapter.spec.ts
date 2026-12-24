@@ -208,17 +208,72 @@ describe('ClaudeCodeAdapter', () => {
   describe('getQuota', () => {
     const output = 'Current session: 9% used · resets Oct 30, 11:29pm (UTC)\n';
 
-    it('should run claude /usage and return the parsed quota', async () => {
-      const { adapter, runner } = buildAdapter();
-      rs.mocked(runner.run).mockResolvedValue({ exitCode: 0, output });
+    describe('usage response', () => {
+      const answerWith = (rateLimits: unknown) => `${JSON.stringify({
+        type: 'control_response',
+        response: { subtype: 'success', request_id: 'usage', response: { subscription_type: 'max', rate_limits_available: true, rate_limits: rateLimits } },
+      })}\n`;
 
-      const quota = await adapter.getQuota();
+      it('should ask the CLI for the structured usage and convert each limit of the plan', async () => {
+        const { adapter, runner } = buildAdapter();
+        rs.mocked(runner.run).mockResolvedValue({
+          exitCode: 0,
+          output: `a warning of the CLI\n${answerWith({
+            five_hour: { utilization: 20, resets_at: '2026-12-24T18:10:00+00:00' },
+            seven_day: { utilization: 120, resets_at: '2026-12-24T19:00:00-03:00' },
+            seven_day_opus: { utilization: null, resets_at: null },
+            seven_day_sonnet: { utilization: 50, resets_at: null },
+            model_scoped: [{ display_name: 'Fable', utilization: 0, resets_at: null }],
+            a_field_of_a_later_cli: { anything: true },
+          })}`,
+        });
 
-      expect(runner.run).toHaveBeenCalledWith('claude', ['-p', '/usage']);
-      expect(quota?.groups[0]?.buckets[0]).toMatchObject({
-        id: 'current-session',
-        window: '5h',
-        remainingFraction: 0.91,
+        expect(await adapter.getQuota()).toEqual({
+          groups: [
+            {
+              name: 'Claude Code',
+              buckets: [
+                { id: 'current-session', name: 'Current session', window: '5h', remainingFraction: 0.8, resetTime: '2026-12-24T18:10:00.000Z' },
+                { id: 'current-week-all-models', name: 'Current week (all models)', window: '7d', remainingFraction: 0, resetTime: '2026-12-24T22:00:00.000Z' },
+                { id: 'current-week-sonnet-only', name: 'Current week (Sonnet only)', window: '7d', remainingFraction: 0.5, resetTime: undefined },
+                { id: 'current-week-fable', name: 'Current week (Fable)', window: '7d', remainingFraction: 1, resetTime: undefined },
+              ],
+            },
+          ],
+        });
+        expect(runner.run).toHaveBeenCalledTimes(1);
+        const [command, args, options] = rs.mocked(runner.run).mock.calls[0]!;
+        expect(command).toBe('claude');
+        expect(args).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']);
+        expect(options?.input?.endsWith('\n')).toBe(true);
+        expect(JSON.parse(options!.input!)).toMatchObject({ type: 'control_request', request: { subtype: 'get_usage', skip_behaviors: true } });
+      });
+
+      it('should list once a model reported in its own field and among the scoped ones', async () => {
+        const { adapter, runner } = buildAdapter();
+        const opus = { utilization: 40, resets_at: null };
+        rs.mocked(runner.run).mockResolvedValue({
+          exitCode: 0,
+          output: answerWith({ seven_day_opus: opus, model_scoped: [{ ...opus, display_name: 'Opus' }] }),
+        });
+
+        expect((await adapter.getQuota())?.groups[0]?.buckets).toMatchObject([{ id: 'current-week-opus', remainingFraction: 0.6 }]);
+      });
+
+      it.each([
+        ['the CLI does not know the request', JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: 'usage', error: 'Unsupported control request subtype: get_usage' } })],
+        ['the CLI does not know the options', 'error: unknown option'],
+        ['a limit has another shape', answerWith({ five_hour: { utilization: '20%', resets_at: null } })],
+        ['no limit is reported', answerWith({ model_scoped: [] })],
+        ['the plan has no limits', answerWith(null)],
+      ])('should read the text of /usage when %s', async (_case, response) => {
+        const { adapter, runner } = buildAdapter();
+        rs.mocked(runner.run).mockResolvedValueOnce({ exitCode: 0, output: response }).mockResolvedValueOnce({ exitCode: 0, output });
+
+        const quota = await adapter.getQuota();
+
+        expect(runner.run).toHaveBeenLastCalledWith('claude', ['-p', '/usage']);
+        expect(quota?.groups[0]?.buckets).toMatchObject([{ id: 'current-session', window: '5h', remainingFraction: 0.91 }]);
       });
     });
 
@@ -295,6 +350,22 @@ What's contributing to your usage?
             remainingFraction: 0,
             resetTime: '2026-12-03T22:00:00.000Z',
           },
+        ]);
+      });
+
+      it('should ignore the segments it does not know around the reset', async () => {
+        const buckets = await bucketsOf(
+          [
+            'Current session: 19% used · 3h 30m of 5h · resets Dec 24, 3:10pm (America/Sao_Paulo)',
+            'Current week (all models): 82% used · resets Dec 24, 7pm (America/Sao_Paulo) · day 7 of 7',
+            'Current week (Fable): 0% used (new) · day 7 of 7',
+          ].join('\n'),
+        );
+
+        expect(buckets).toMatchObject([
+          { id: 'current-session', remainingFraction: 0.81, resetTime: '2026-12-24T18:10:00.000Z' },
+          { id: 'current-week-all-models', resetTime: '2026-12-24T22:00:00.000Z' },
+          { id: 'current-week-fable', remainingFraction: 1, resetTime: undefined },
         ]);
       });
 
