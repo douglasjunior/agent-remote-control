@@ -31,7 +31,9 @@ by the owner. The message contract is the `@agent-remote-control/protocol` packa
   only serializes `ServerEvent`; validating commands belongs to the handler through `parseClientCommand`.
 - `WsClientTransportAdapter` uses `ws` with `WebSocketServer({ noServer: true })` attached to the
   `upgrade` event of the Nest HTTP server. It accepts the path `/ws` only and destroys the socket of any
-  other upgrade. It enforces a 256 KiB payload limit and closes the server on module destroy.
+  other upgrade. The path is what comes before `?` in the request line: `new URL` throws on one such as `//`, and an
+  exception in the `upgrade` listener ends the process. Every socket gets an `error` listener for the same reason: `ws`
+  reports a frame it refuses that way. It enforces a 256 KiB payload limit and closes the server on module destroy.
 - A data channel carries no close code: a connection refused by the auth gate reads `auth.failed`, sent before the close.
 
 ## Origin check

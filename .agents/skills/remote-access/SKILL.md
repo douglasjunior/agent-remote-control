@@ -55,7 +55,8 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 
 - Module `signaling`: `ISignalingTransportPort` (`onHost`, `onClient`) bound to `WsSignalingTransportAdapter`, which
   upgrades `/signal/host` without an origin check and `/signal/client` only for the same origin or `P2P_ALLOWED_ORIGINS`,
-  pings every 25 s and terminates a socket that missed the previous ping. Every socket gets an `error` listener: `ws`
+  pings every 25 s and terminates a socket that missed the previous ping. The path is what comes before `?` in the
+  request line: `new URL` throws on one such as `//`, and an exception in the `upgrade` listener ends the process. Every socket gets an `error` listener: `ws`
   reports a frame it refuses that way, and without one the process ends. Limits: 2 000 sockets in all (`503`), 20 per
   address and 30 upgrades in a burst per address, back at one per 2 s (`429`), at most
   `P2P_CLIENT_SESSIONS_PER_WINDOW` (20) `/signal/client` sockets per address in any `P2P_CLIENT_SESSION_WINDOW_SECONDS`

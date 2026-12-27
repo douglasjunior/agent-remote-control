@@ -195,7 +195,8 @@ export class WsSignalingTransportAdapter implements ISignalingTransportPort, OnM
   }
 
   private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
-    const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+    // `new URL` throws on a request path such as `//`, and an exception in this listener ends the process.
+    const pathname = (request.url ?? '/').split('?', 1)[0];
     if (pathname !== SIGNALING_HOST_PATH && pathname !== SIGNALING_CLIENT_PATH) {
       socket.destroy();
       return;
