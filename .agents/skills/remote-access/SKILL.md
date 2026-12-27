@@ -197,12 +197,15 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 - coturn with `use-auth-secret` (secret `TURN_SECRET`, same as `P2P_TURN_SECRET`), relay ports 49160–49179, peers
   reached over UDP only, and denied: private, loopback, link-local, documentation, reserved and broadcast addresses,
   IPv4-mapped and NAT64 IPv6, and `TURN_EXTERNAL_IP` itself (required by the entrypoint), so the relay never reaches the
-  network of its machine nor the services its firewall hides.
+  network of its machine nor the services its firewall hides. coturn translates a peer at `TURN_EXTERNAL_IP` into the
+  relay address before it checks, so the entrypoint denies both and must pass `--external-ip` the public address alone:
+  the `<public>/<relay>` form allows the relay address ahead of every denied range.
 - The entrypoint relays from one address only, the IPv4 of the default route's interface read from `/proc/net/route`
   (`docker_gwbridge` under Swarm, where host-mode ports arrive), or `TURN_RELAY_IP`, and maps `TURN_EXTERNAL_IP` to it.
   coturn would otherwise also relay from the overlay address, unreachable from outside.
 - Limits come from the entrypoint: `TURN_MAX_BPS` (256 KiB/s per session), `TURN_BPS_CAPACITY` (2 MiB/s in all),
-  `TURN_USER_QUOTA` (8 allocations per credential, that is per instance) and `TURN_TOTAL_QUOTA` (20).
+  `TURN_USER_QUOTA` (8 allocations per credential, that is per instance) and `TURN_TOTAL_QUOTA` (20). coturn reserves
+  `TURN_MAX_BPS` of the capacity per allocation, so the defaults take 8 allocations at once in all.
 - CapRover reads `dockerfilePath` from the folder of the captain definition, so all three definitions sit at the
   repository root, which every Dockerfile copies from: `captain-definition-p2p-server` (`Dockerfile.p2p`),
   `captain-definition-coturn` (`deploy/coturn/Dockerfile`) and `captain-definition-preview` (`Dockerfile.preview`).
