@@ -2,7 +2,7 @@ import type { ToClientSignal, ToHostSignal } from '@agent-remote-control/protoco
 import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { WebSocket } from 'ws';
 
 import type { ISignalingSocket } from '../ports/signaling-transport.port.js';
@@ -30,6 +30,15 @@ describe('WsSignalingTransportAdapter', () => {
       socket.once('open', () => done('open'));
       socket.once('unexpected-response', (_req, res) => done(`http-${res.statusCode}`));
       socket.once('error', () => done('error'));
+    });
+  /** Sends the path as is, which the `ws` client would refuse or normalize, and resolves once the server drops the socket. */
+  const upgradeRaw = (path: string) =>
+    new Promise<void>((done) => {
+      const socket = connect(port, '127.0.0.1', () => {
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+      });
+      socket.once('close', () => done());
+      socket.resume();
     });
   const start = () => {
     adapter = new WsSignalingTransportAdapter({ httpAdapter: { getHttpServer: () => httpServer } } as HttpAdapterHost);
@@ -81,6 +90,21 @@ describe('WsSignalingTransportAdapter', () => {
 
   it('should destroy an upgrade to any other path', async () => {
     expect(await outcome(open('/other'))).toBe('error');
+  });
+
+  it.each(['//', '//?x=1', 'http://['])('should drop only the socket of an upgrade to the malformed path %s', async (path) => {
+    const connected = open('/signal/host');
+    await outcome(connected);
+
+    await upgradeRaw(path);
+
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200);
+    expect(await outcome(open('/signal/host'))).toBe('open');
+    expect(connected.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('should ignore the query of the path', async () => {
+    expect(await outcome(open('/signal/host?x=1'))).toBe('open');
   });
 
   it('should exchange JSON signals, hand raw text as is and report the close', async () => {

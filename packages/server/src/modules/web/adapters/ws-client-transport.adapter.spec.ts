@@ -1,6 +1,7 @@
+import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { WebSocket } from 'ws';
 
 import { StubRuntimeSettings } from '../../settings/testing/stub-runtime-settings.js';
@@ -29,6 +30,16 @@ describe('WsClientTransportAdapter', () => {
       client.once('error', () => done('error'));
     });
 
+  /** Sends the path as is, which the `ws` client would refuse or normalize, and resolves once the server drops the socket. */
+  const upgradeRaw = (path: string) =>
+    new Promise<void>((done) => {
+      const socket = connect(port, '127.0.0.1', () => {
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+      });
+      socket.once('close', () => done());
+      socket.resume();
+    });
+
   beforeEach(async () => {
     settings = new StubRuntimeSettings({ WEB_ALLOWED_ORIGINS: 'http://localhost:5173' });
     httpServer = createServer((_req, res) => res.end());
@@ -41,6 +52,7 @@ describe('WsClientTransportAdapter', () => {
   });
 
   afterEach(async () => {
+    rs.restoreAllMocks();
     for (const client of clients.splice(0)) {
       client.terminate();
     }
@@ -97,6 +109,34 @@ describe('WsClientTransportAdapter', () => {
   it('should not upgrade other paths', async () => {
     expect(await outcome(open('/other', `http://127.0.0.1:${port}`))).toBe('error');
     expect(connections).toHaveLength(0);
+  });
+
+  it.each(['//', '//?x=1', 'http://['])('should drop only the socket of an upgrade to the malformed path %s', async (path) => {
+    const connected = open('/ws', `http://127.0.0.1:${port}`);
+    await outcome(connected);
+
+    await upgradeRaw(path);
+
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200);
+    expect(await outcome(open('/ws', `http://127.0.0.1:${port}`))).toBe('open');
+    expect(connected.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('should ignore the query of the path', async () => {
+    expect(await outcome(open('/ws?x=1', `http://127.0.0.1:${port}`))).toBe('open');
+  });
+
+  it('should survive a frame over the payload limit, closing only that socket', async () => {
+    const warn = rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const offender = open('/ws', `http://127.0.0.1:${port}`);
+    await outcome(offender);
+    const closeCode = new Promise<number>(done => offender.once('close', done));
+
+    offender.send('x'.repeat(256 * 1024 + 1));
+
+    expect(await closeCode).toBe(1009);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ws_socket_error'));
+    expect(await outcome(open('/ws', `http://127.0.0.1:${port}`))).toBe('open');
   });
 
   it('should forward parsed JSON and raw text, send events and propagate close', async () => {
