@@ -149,7 +149,7 @@ remote access off, the dialog says how to turn it on.
 | `TURN_EXTERNAL_IP` | Public IP of the machine, which the relay never forwards to; coturn refuses to start without it | *(required)* |
 | `TURN_RELAY_IP` | Address coturn relays from, mapped to `TURN_EXTERNAL_IP` | The address of the default route's interface |
 | `TURN_MAX_BPS` | Bytes per second each session may relay | `262144` (256 KiB/s) |
-| `TURN_BPS_CAPACITY` | Bytes per second the whole relay may carry | `2097152` (2 MiB/s) |
+| `TURN_BPS_CAPACITY` | Bytes per second the whole relay may carry; each allocation reserves `TURN_MAX_BPS` of it | `2097152` (2 MiB/s) |
 | `TURN_USER_QUOTA` | Allocations at once per credential, that is per instance: about two per relayed browser | `8` |
 | `TURN_TOTAL_QUOTA` | Allocations at once on the relay | `20` |
 
@@ -158,6 +158,11 @@ single address: the one of the default route's interface, which under Docker Swa
 ports published in host mode arrive. The log shows it as `Relay address to use`. It relays to
 public addresses only, and never to `TURN_EXTERNAL_IP`, so nobody reaches the network of its machine, nor the services
 its firewall hides, through it.
+
+The relay takes at once the smaller of `TURN_TOTAL_QUOTA` and `TURN_BPS_CAPACITY` divided by `TURN_MAX_BPS`: 8
+allocations with the defaults, about four relayed browsers, whatever they really transfer. Any further one gets the
+error `486`. Raising `TURN_BPS_CAPACITY` to `5242880` (5 MiB/s) makes room for the 20 of `TURN_TOTAL_QUOTA`,
+of which a single instance still takes `TURN_USER_QUOTA` at most.
 
 **Known limitation:** a network that lets traffic out only on ports 80 and 443, as many office, hotel and café networks
 do, reaches the signaling server but neither the host directly nor the relay on 3478, so a browser on it never

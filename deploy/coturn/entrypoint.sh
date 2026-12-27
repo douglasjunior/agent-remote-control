@@ -34,12 +34,16 @@ default_route_ip() {
 
 RELAY_IP="${TURN_RELAY_IP:-$(default_route_ip)}"
 
+# coturn translates a peer at TURN_EXTERNAL_IP into the relay address before it checks the denied ranges, so both are
+# denied. --external-ip takes the public address alone: in its <public>/<relay> form coturn allows the relay address
+# as a peer, ahead of every denied range.
 exec turnserver -c /etc/coturn/turnserver.conf \
   --static-auth-secret="$TURN_SECRET" \
   --realm="$TURN_REALM" \
   ${RELAY_IP:+--relay-ip="$RELAY_IP"} \
-  --external-ip="$TURN_EXTERNAL_IP${RELAY_IP:+/$RELAY_IP}" \
+  --external-ip="$TURN_EXTERNAL_IP" \
   --denied-peer-ip="$TURN_EXTERNAL_IP" \
+  ${RELAY_IP:+--denied-peer-ip="$RELAY_IP"} \
   --max-bps="${TURN_MAX_BPS:-262144}" \
   --bps-capacity="${TURN_BPS_CAPACITY:-2097152}" \
   --user-quota="${TURN_USER_QUOTA:-8}" \
