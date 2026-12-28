@@ -98,12 +98,16 @@ export const toHostSignalSchema = z.discriminatedUnion('type', [
 ]);
 export type ToHostSignal = z.infer<typeof toHostSignalSchema>;
 
+const connectionPathSchema = z.enum(['direct', 'relay', 'unknown']);
+export type ConnectionPath = z.infer<typeof connectionPathSchema>;
+
 /** What a browser sends to the signaling server. */
 export const clientSignalSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('client.connect'), instanceId: instanceIdSchema, fingerprint: fingerprintSchema, proof: proofSchema }),
   /** Only after `client.accepted`, announcing the certificate of `client.connect`. */
   z.object({ type: z.literal('client.offer'), sdp: sdpSchema }),
   z.object({ type: z.literal('client.candidate'), ...candidateFields }),
+  z.object({ type: z.literal('client.connected'), path: connectionPathSchema }),
 ]);
 export type ClientSignal = z.infer<typeof clientSignalSchema>;
 

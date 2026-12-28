@@ -138,7 +138,7 @@ You can skip the wizard; the choice is remembered, and Settings has the same opt
 A phone on the same Wi-Fi can also open ARC without remote access: set **Listen on** to `0.0.0.0` in Settings › Network and, after the restart, the QR code and link of each network address of your computer show right below it, on that computer only. The desktop app keeps its port from one start to the next, so the link stays the same. A server run from a terminal or Docker also prints a QR code of its LAN address at startup.
 
 > [!IMPORTANT]
-> Remote access loads the page from a **signaling server** that only introduces your phone to your computer; your messages travel end to end encrypted and never go through it. Whoever operates that server could still serve a page that reads your access token, so use one you trust, or [host your own](docs/remote-access.md). [Web interface and remote access](docs/WEB.md) explains the details and the public server the author offers, at your own risk.
+> Remote access loads the page from a **signaling server** that introduces your phone to your computer and receives the connection path when it opens. Your messages travel end to end encrypted and never go through it. Whoever operates that server could still serve a page that reads your access token, so use one you trust, or [host your own](docs/remote-access.md). [Web interface and remote access](docs/WEB.md) explains the details and the public server the author offers, at your own risk.
 
 ## 💬 Discord
 

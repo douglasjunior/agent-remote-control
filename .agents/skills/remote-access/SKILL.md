@@ -28,13 +28,15 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   `host.reject`, `host.answer`, `host.candidate`, `host.close`), `toHostSignalSchema` (`host.challenge`,
   `host.registered`, `session.request` with the browser's `source`, fingerprint and proof, `session.offer` with the ICE
   servers, `session.candidate`, `session.closed`), `clientSignalSchema` (`client.connect` with the instance, fingerprint
-  and proof, `client.offer`, `client.candidate`) and `toClientSignalSchema` (`client.accepted` with the ICE servers and
-  the host's protocol version, `client.unavailable`, `client.rejected`, `session.answer`, `session.candidate`,
+  and proof, `client.offer`, `client.candidate`, `client.connected` with a `direct`, `relay` or `unknown` path) and
+  `toClientSignalSchema` (`client.accepted` with the ICE servers and the host's protocol version,
+  `client.unavailable`, `client.rejected`, `session.answer`, `session.candidate`,
   `session.closed`). Paths `/signal/host` and `/signal/client`, a 64 KiB payload limit, the data channel label `arc`,
   `MAX_CANDIDATES_PER_SESSION` (32), `registrationPayload(nonce)` and the close codes `4400` (invalid registration),
   `4403` (instance not allowed) and `4409` (replaced) live there too.
 - `protocol-version.ts`: `PROTOCOL_VERSION` must be raised by any client command or server event change the other
   side cannot read. The hosted web app talks to hosts of any release and refuses a host whose version differs.
+  `client.connected` ends at the signaling server and is outside the browser–host version check.
 - `remote-link.ts`: `deriveInstanceId(fingerprint)` (the first 10 bytes of the certificate fingerprint, in hex),
   `isFingerprintOf(instanceId, fingerprint)`, `buildRemoteLink` and `instanceIdFromPath`. The link is `<REMOTE_URL>/i/<instance id>#fp=<fingerprint>&token=<access token>`; the
   fingerprint and the token must stay in the fragment, which the browser never sends to the page's server.
@@ -65,7 +67,7 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   `P2P_TRUSTED_PROXY_HOPS` from the end of `X-Forwarded-For` behind that many proxies; every signaling socket
   exposes it as `address`.
 - `SignalingConnectionHandler` parses every message and closes with `1008` on an invalid signal, a signal out of order
-  or no first signal within 5 s. A browser socket lives at most 60 s: once connected it needs no signaling.
+  or no first signal within 5 s. A browser socket lives at most 60 s and closes after the browser's path report.
 - `RegisterHostUseCase.challenge` sends each host socket a random nonce (`host.challenge`). `execute` accepts the
   registration only when the DER certificate derives the instance id and its key signed `registrationPayload(nonce)`
   (`4400` otherwise), and when `P2P_ALLOWED_INSTANCES`, if set, lists the instance (`4403` otherwise). The host never
@@ -79,9 +81,15 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
   the ICE servers, so TURN credentials go only to browsers a host accepted; `host.reject` sends `client.rejected` and
   ends the session. It ignores signals about sessions of another instance.
 - `RelayClientSignalUseCase` takes one offer, only for an `accepted` session and announcing the fingerprint of the
-  proof, hands it to the host with the ICE servers, then at most 32 candidates. `CloseClientSessionUseCase` and
-  `DisconnectHostUseCase` tell the other side with `session.closed`. The registry indexes hosts by socket and
-  sessions by instance.
+  proof, hands it to the host with the ICE servers, then at most 32 candidates. It accepts `client.connected` once
+  after the offer while the host is registered and passes the path and SHA-256 hex of the session id to
+  `IHandshakeReporterPort`. `CloseClientSessionUseCase` and `DisconnectHostUseCase` tell the other side with
+  `session.closed`. The registry indexes hosts by socket and sessions by instance.
+- `HttpHandshakeReporterAdapter` posts the hash, path, project `arc` and UTC event time to `<P2P_DASHBOARD_URL>/events`
+  when `P2P_DASHBOARD_ENABLED` is exactly `true`. An enabled adapter with an invalid HTTP(S) address warns at startup.
+  Delivery runs in the background with an in-memory limit of 500 events, a 5 s request timeout and a retry after
+  30 s on network errors and 5xx responses. A 3xx or 4xx drops the event. Dashboard payloads contain no network
+  addresses, instance ids, raw session ids, tokens, SDP or ICE candidates.
 - `IceServersService`: `forHost()` gives STUN only, since a relay on the browser's side is enough, and
   `forBrowser(instanceId)` adds TURN. STUN comes from `P2P_STUN_URLS` (Google and Cloudflare by default); TURN when `P2P_TURN_URLS` and
   `P2P_TURN_SECRET` are set, with coturn REST credentials: username `<expiry>:<instance id>`, password base64
@@ -187,9 +195,12 @@ of `REMOTE_URL` (the project's server is only suggested in the interface, never 
 - `WebRtcServerConnection` negotiates through `/signal/client` of the page's origin with a fresh certificate per
   attempt and the proof of the token for it, treats `client.rejected` as `unauthorized`, refuses an answer whose
   fingerprint differs from the pinned one (`untrusted`) and a host of another protocol version (`incompatible`),
-  none retried, and reports `turn` when the selected candidate pair has a relayed end. Every frame of a message still
-  arriving reports progress, so a long message over a slow relay keeps the heartbeat of the connection alive. Attempts leave the TURN URLs
-  out until one fails to connect (its peer connection fails, or no channel 8 s after its offer); from then on, for
+  none retried. Authentication starts as the data channel opens. The browser ignores late signaling and reads the
+  selected candidate pair once for the transport badge and `client.connected`, then closes signaling. An unreadable
+  or slow stats result (1 s), or a channel that ends during the read, reports `unknown`. A successful read updates the
+  badge while the channel is live, even after the signaling deadline. Every frame of a message still
+  arriving reports progress, so a long message over a slow relay keeps the heartbeat of the connection alive.
+  Attempts leave the TURN URLs out until one fails to connect (its peer connection fails, or no channel 8 s after its offer); from then on, for
   the life of the page, they take the relay. A TURN allocation holds a relay port for as long as its connection lives,
   even a direct one.
 

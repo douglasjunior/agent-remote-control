@@ -134,7 +134,10 @@ packages/web-app/src/
   Attempts leave the TURN URLs out until one fails to connect (no channel 8 s after its offer, or a failed peer
   connection); from then on, for the life of the page, they take the relay.
   It refuses an answer whose certificate fingerprint is not the pinned one (`untrusted`) and a host of another
-  `PROTOCOL_VERSION` (`incompatible`), and turns its transport to `turn` when the selected candidate pair is relayed.
+  `PROTOCOL_VERSION` (`incompatible`). It starts authentication as the channel opens and reads the selected
+  candidate pair once for the transport badge and the signaling server's `client.connected` report. Signaling
+  closes after that report, which waits up to 1 s for stats. Successful stats can update the badge later while
+  the connection is open.
 - `main.tsx` picks the host from `import.meta.env.ARC_TARGET`: the `p2p` target (`--env-mode p2p`,
   `build:p2p` into `dist-p2p`) is the hosted web app (`createHostedApp`), which reads the remote link (`readRemoteLink`: instance id from
   `/i/<instance id>`, fingerprint from the `fp` fragment parameter, kept as `arc.remote.<id>.fingerprint`, and ignored,

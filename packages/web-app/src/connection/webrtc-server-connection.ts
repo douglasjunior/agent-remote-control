@@ -5,6 +5,7 @@ import { PROTOCOL_VERSION } from '@agent-remote-control/protocol/protocol-versio
 import { sessionProof } from '@agent-remote-control/protocol/session-proof';
 import {
   type ClientSignal,
+  type ConnectionPath,
   DATA_CHANNEL_LABEL,
   type IceServer,
   parseToClientSignal,
@@ -24,6 +25,7 @@ const MAX_EVENT_LENGTH = 64 * 1024 * 1024;
 const CERTIFICATE_ALGORITHM: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
 /** How long an attempt without the relay may take to open its channel, from its offer, before the relay is needed. */
 const DIRECT_TIMEOUT_MS = 8_000;
+const PATH_TIMEOUT_MS = 1_000;
 
 /**
  * Reaches a host from anywhere: the signaling server of the page introduces the browser to the host and a WebRTC
@@ -79,7 +81,7 @@ export class WebRtcServerConnection extends ChannelServerConnection {
 }
 
 /** What the selected candidate pair says about the path: through a relay, direct, or something the page cannot tell. */
-export type PathKind = 'relay' | 'direct' | 'unknown';
+export type PathKind = ConnectionPath;
 
 /** The servers without their TURN URLs. */
 function withoutRelay(servers: IceServer[]): IceServer[] {
@@ -100,6 +102,8 @@ class PeerChannel implements ServerChannel {
   private peer: RTCPeerConnection | null = null;
   private dataChannel: RTCDataChannel | null = null;
   private directTimer: ReturnType<typeof setTimeout> | null = null;
+  private announcementTimer: ReturnType<typeof setTimeout> | null = null;
+  private opened = false;
   private ended = false;
 
   constructor(
@@ -112,9 +116,13 @@ class PeerChannel implements ServerChannel {
     const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
     this.signaling = new WebSocket(`${protocol}://${location.host}${SIGNALING_CLIENT_PATH}`);
     this.signaling.onopen = () => this.connect().catch(() => this.fail('closed'));
-    this.signaling.onmessage = message => this.handleSignal(String(message.data)).catch(() => this.fail('closed'));
+    this.signaling.onmessage = message => this.handleSignal(String(message.data)).catch(() => {
+      if (!this.opened) {
+        this.fail('closed');
+      }
+    });
     this.signaling.onclose = () => {
-      if (!this.isOpen()) {
+      if (!this.opened) {
         this.fail('closed');
       }
     };
@@ -200,6 +208,9 @@ class PeerChannel implements ServerChannel {
   }
 
   private async handleSignal(text: string): Promise<void> {
+    if (this.opened || this.ended) {
+      return;
+    }
     let data: unknown;
     try {
       data = JSON.parse(text);
@@ -229,9 +240,7 @@ class PeerChannel implements ServerChannel {
         this.fail('unauthorized');
         return;
       default:
-        if (!this.isOpen()) {
-          this.fail('closed');
-        }
+        this.fail('closed');
     }
   }
 
@@ -246,7 +255,7 @@ class PeerChannel implements ServerChannel {
     this.peer = peer;
     this.dataChannel = channel;
     peer.onicecandidate = ({ candidate }) => {
-      if (candidate?.candidate) {
+      if (!this.opened && candidate?.candidate) {
         this.signal({ type: 'client.candidate', candidate: candidate.candidate, mid: candidate.sdpMid ?? '0' });
       }
     };
@@ -261,17 +270,23 @@ class PeerChannel implements ServerChannel {
       this.failToConnect();
     };
     channel.onopen = () => {
+      if (this.opened || this.ended) {
+        return;
+      }
+      this.opened = true;
       this.clearDirectTimer();
-      this.signaling.close();
+      this.announcementTimer = setTimeout(() => this.finishAnnouncement('unknown'), PATH_TIMEOUT_MS);
       this.handlers.onOpen();
-      void this.reportTransport(peer);
+      if (!this.ended) {
+        void this.readPath(peer);
+      }
     };
     channel.onmessage = message => this.receive(String(message.data));
     channel.onclose = () => this.fail('closed');
     const description = await peer.createOffer();
     await peer.setLocalDescription(description);
     this.signal({ type: 'client.offer', sdp: description.sdp ?? '' });
-    if (!this.relay) {
+    if (!this.relay && !this.opened && !this.ended) {
       this.directTimer = setTimeout(() => this.failToConnect(), DIRECT_TIMEOUT_MS);
     }
   }
@@ -314,10 +329,39 @@ class PeerChannel implements ServerChannel {
     }
   }
 
-  /** A relayed candidate on either end of the selected pair means a TURN server carries the traffic. */
-  private async reportTransport(peer: RTCPeerConnection): Promise<void> {
-    const path = classifyPath(await peer.getStats());
-    this.handlers.onTransport(path === 'relay' ? 'turn' : 'webrtc');
+  private async readPath(peer: RTCPeerConnection): Promise<void> {
+    let path: PathKind;
+    try {
+      path = classifyPath(await peer.getStats());
+    } catch {
+      this.finishAnnouncement('unknown');
+      return;
+    }
+    this.finishAnnouncement(path);
+    if (!this.ended) {
+      this.handlers.onTransport(path === 'relay' ? 'turn' : 'webrtc');
+    }
+  }
+
+  private finishAnnouncement(path: PathKind): void {
+    if (this.announcementTimer === null) {
+      return;
+    }
+    clearTimeout(this.announcementTimer);
+    this.announcementTimer = null;
+    try {
+      this.signal({ type: 'client.connected', path });
+    } catch {
+      // Delivery depends on the signaling socket, which can leave independently of the data channel.
+    } finally {
+      this.closeSignaling();
+    }
+  }
+
+  private closeSignaling(): void {
+    if (this.signaling.readyState < WebSocket.CLOSING) {
+      this.signaling.close();
+    }
   }
 
   private signal(signal: ClientSignal): void {
@@ -341,7 +385,8 @@ class PeerChannel implements ServerChannel {
 
   private release(): void {
     this.clearDirectTimer();
-    this.signaling.close();
+    this.finishAnnouncement('unknown');
+    this.closeSignaling();
     this.dataChannel?.close();
     this.peer?.close();
   }

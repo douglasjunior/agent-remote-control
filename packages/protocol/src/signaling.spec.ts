@@ -35,6 +35,9 @@ describe('signaling', () => {
     { type: 'client.connect', instanceId, fingerprint, proof },
     { type: 'client.offer', sdp: 'v=0' },
     { type: 'client.candidate', candidate: 'candidate:1', mid: '0' },
+    { type: 'client.connected', path: 'direct' },
+    { type: 'client.connected', path: 'relay' },
+    { type: 'client.connected', path: 'unknown' },
   ])('should accept the client signal $type', (signal) => {
     expect(parseClientSignal(signal)).toEqual({ ok: true, value: signal });
   });
@@ -57,6 +60,9 @@ describe('signaling', () => {
     ['a session request without a source', parseToHostSignal, { type: 'session.request', sessionId, fingerprint, proof }],
     ['a short nonce', parseToHostSignal, { type: 'host.challenge', nonce: 'n' }],
     ['a session id that is not a uuid', parseHostSignal, { type: 'host.close', sessionId: '1' }],
+    ['a connection report with an invalid path', parseClientSignal, { type: 'client.connected', path: 'turn' }],
+    ['a connection report without a path', parseClientSignal, { type: 'client.connected' }],
+    ['a connection report sent to a host', parseToHostSignal, { type: 'client.connected', path: 'direct' }],
     ['an unknown type', parseClientSignal, { type: 'client.other' }],
     ['an empty SDP', parseToClientSignal, { type: 'session.answer', sdp: '' }],
     ['an ICE server without urls', parseToHostSignal, { type: 'session.offer', sessionId, sdp: 'v=0', iceServers: [{ urls: [] }] }],

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 
+import { HttpHandshakeReporterAdapter } from './adapters/http-handshake-reporter.adapter.js';
 import { WsSignalingTransportAdapter } from './adapters/ws-signaling-transport.adapter.js';
 import { SignalingConnectionHandler } from './handlers/signaling-connection.handler.js';
+import { IHandshakeReporterPort } from './ports/handshake-reporter.port.js';
 import { ISignalingTransportPort } from './ports/signaling-transport.port.js';
 import { IceServersService } from './services/ice-servers.service.js';
 import { SignalingRegistryService } from './services/signaling-registry.service.js';
@@ -16,6 +18,7 @@ import { RelayHostSignalUseCase } from './use-cases/relay-host-signal.use-case.j
 @Module({
   providers: [
     { provide: ISignalingTransportPort, useClass: WsSignalingTransportAdapter },
+    { provide: IHandshakeReporterPort, useClass: HttpHandshakeReporterAdapter },
     SignalingRegistryService,
     IceServersService,
     RegisterHostUseCase,

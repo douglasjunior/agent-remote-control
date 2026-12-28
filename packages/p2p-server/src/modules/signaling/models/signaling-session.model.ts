@@ -9,9 +9,9 @@ export type RegisteredHost = {
 
 /**
  * `requested`: the host checks the browser's proof. `accepted`: the browser holds the ICE servers and may offer.
- * `offered`: the host has the offer, which it needs before any candidate.
+ * `offered`: the host has the offer. `connected`: the browser reported that the data channel opened.
  */
-export type SignalingSessionState = 'requested' | 'accepted' | 'offered';
+export type SignalingSessionState = 'requested' | 'accepted' | 'offered' | 'connected';
 
 /** One browser negotiating a connection to a host; it ends when the browser closes its signaling socket. */
 export type SignalingSession = {
