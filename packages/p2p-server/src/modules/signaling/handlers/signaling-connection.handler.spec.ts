@@ -1,7 +1,9 @@
 import { SIGNALING_CLOSE_CODES, type ToHostSignal } from '@agent-remote-control/protocol/signaling';
 import { Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 
 import { createTestingModule } from '../../../../test/testing-module.js';
+import { type Handshake, IHandshakeReporterPort } from '../ports/handshake-reporter.port.js';
 import { ISignalingTransportPort } from '../ports/signaling-transport.port.js';
 import { SignalingRegistryService } from '../services/signaling-registry.service.js';
 import { SignalingModule } from '../signaling.module.js';
@@ -20,6 +22,7 @@ const UNKNOWN_SESSION = '6f1c0f0e-1f53-4c1e-9d55-6bb1f6c2a1a7';
 describe('SignalingConnectionHandler', () => {
   let transport: FakeSignalingTransport;
   let registry: SignalingRegistryService;
+  let handshakes: Handshake[];
   let close: () => Promise<void>;
 
   const nonceOf = (host: FakeSignalingSocket<ToHostSignal>) => {
@@ -57,8 +60,15 @@ describe('SignalingConnectionHandler', () => {
     rs.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     transport = new FakeSignalingTransport();
+    handshakes = [];
+    const reporter: IHandshakeReporterPort = {
+      report: (handshake) => {
+        handshakes.push(handshake);
+      },
+    };
     const moduleRef = await createTestingModule({ imports: [SignalingModule] })
       .overrideProvider(ISignalingTransportPort).useValue(transport)
+      .overrideProvider(IHandshakeReporterPort).useValue(reporter)
       .compile();
     await moduleRef.init();
     registry = moduleRef.get(SignalingRegistryService);
@@ -236,6 +246,35 @@ describe('SignalingConnectionHandler', () => {
       ]);
     });
 
+    it('should report an open channel once and refuse a second announcement', () => {
+      const { host, client, sessionId } = acceptSession();
+      client.receive({ type: 'client.offer', sdp: OFFER });
+      const sent = host.sent.length;
+
+      client.receive({ type: 'client.connected', path: 'relay' });
+
+      expect(client.closed).toBeUndefined();
+      expect(host.sent).toHaveLength(sent);
+      expect(handshakes).toEqual([{ id: createHash('sha256').update(sessionId).digest('hex'), path: 'relay' }]);
+
+      client.receive({ type: 'client.connected', path: 'direct' });
+      expect(client.closed).toEqual({ code: 1008, reason: 'unexpected client.connected' });
+      expect(handshakes).toHaveLength(1);
+    });
+
+    it('should close the browser socket when the host leaves after the offer', () => {
+      const { host, client, sessionId } = acceptSession();
+      client.receive({ type: 'client.offer', sdp: OFFER });
+      expect(host.sent.at(-1)).toMatchObject({ type: 'session.offer', sessionId });
+
+      host.emitClose();
+
+      expect(client.sent.at(-1)).toEqual({ type: 'session.closed' });
+      expect(client.closed).toEqual({ code: undefined, reason: undefined });
+      expect(registry.session(sessionId)).toBeUndefined();
+      expect(handshakes).toEqual([]);
+    });
+
     it('should be closed past the candidates of a session', () => {
       const { client } = acceptSession();
       client.receive({ type: 'client.offer', sdp: OFFER });
@@ -277,6 +316,9 @@ describe('SignalingConnectionHandler', () => {
       ['an offer before connecting', [{ type: 'client.offer', sdp: OFFER }], 'unexpected client.offer'],
       ['an offer before the host accepts', ['connect', { type: 'client.offer', sdp: OFFER }], 'unexpected client.offer'],
       ['an offer of another certificate', ['connect', 'accept', { type: 'client.offer', sdp: 'v=0' }], 'unexpected client.offer'],
+      ['an announcement before connecting', [{ type: 'client.connected', path: 'direct' }], 'unexpected client.connected'],
+      ['an announcement before the host accepts', ['connect', { type: 'client.connected', path: 'direct' }], 'unexpected client.connected'],
+      ['an announcement before the offer', ['connect', 'accept', { type: 'client.connected', path: 'direct' }], 'unexpected client.connected'],
       ['a candidate before the offer', ['connect', 'accept', { type: 'client.candidate', candidate: 'c', mid: '0' }], 'unexpected client.candidate'],
       ['a second offer', ['connect', 'accept', { type: 'client.offer', sdp: OFFER }, { type: 'client.offer', sdp: OFFER }], 'unexpected client.offer'],
       ['connecting twice', ['connect', 'connect'], 'connected twice'],
@@ -295,6 +337,7 @@ describe('SignalingConnectionHandler', () => {
       }
 
       expect(client.closed).toEqual({ code: 1008, reason });
+      expect(handshakes).toEqual([]);
     });
 
     it('should be closed for a signal after its host went offline', () => {

@@ -22,8 +22,19 @@ const BROWSER_HEX = HEX.replace('00', 'AA');
 const OFFER_SDP = answerSdp(BROWSER_HEX);
 const CERTIFICATE = { kind: 'certificate' };
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
 class FakeSignalingSocket {
   static readonly OPEN = 1;
+  static readonly CLOSING = 2;
   static instances: FakeSignalingSocket[] = [];
   readyState = 0;
   onopen: (() => void) | null = null;
@@ -369,6 +380,162 @@ describe('WebRtcServerConnection', () => {
     expect(events).toEqual([{ type: 'conversation.list', conversations: [] }]);
   });
 
+  it('should authenticate immediately and announce the path once before closing signaling', async () => {
+    await negotiate();
+    const { promise, resolve } = deferred<Map<string, unknown>>();
+    const stats = rs.spyOn(peer(), 'getStats').mockReturnValue(promise);
+    const close = rs.spyOn(socket(), 'close').mockImplementation(() => {
+      expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'direct' });
+      socket().readyState = 3;
+    });
+    peer().channel!.open();
+    peer().channel!.open();
+
+    expect(peer().channel!.sent).toEqual(['0/1\n{"type":"auth","token":"secret"}']);
+    expect(socket().readyState).toBe(FakeSignalingSocket.OPEN);
+    expect(stats).toHaveBeenCalledTimes(1);
+
+    resolve(peer().stats);
+    await flush();
+    connection.disconnect();
+    await rs.advanceTimersByTimeAsync(1_000);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(socket().sent.filter(signal => (signal as { type: string }).type === 'client.connected')).toHaveLength(1);
+  });
+
+  it('should close signaling and keep the channel open if sending the announcement fails', async () => {
+    await negotiate();
+    rs.spyOn(socket(), 'send').mockImplementation(() => {
+      throw new Error('signaling went away');
+    });
+    peer().channel!.open();
+    peer().channel!.receive({ type: 'auth.ok' });
+    await flush();
+
+    expect(socket().readyState).toBe(3);
+    expect(statuses.at(-1)).toBe('open');
+  });
+
+  it('should announce an unknown path at the deadline when stats hang', async () => {
+    await negotiate();
+    const { promise, reject } = deferred<Map<string, unknown>>();
+    rs.spyOn(peer(), 'getStats').mockReturnValue(promise);
+    peer().channel!.open();
+    peer().channel!.receive({ type: 'auth.ok' });
+
+    await rs.advanceTimersByTimeAsync(999);
+    expect(socket().readyState).toBe(FakeSignalingSocket.OPEN);
+    await rs.advanceTimersByTimeAsync(1);
+    expect(socket().readyState).toBe(3);
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'unknown' });
+
+    const sent = socket().sent.length;
+    reject(new Error('late stats failure'));
+    await flush();
+    expect(socket().sent).toHaveLength(sent);
+    expect(statuses.at(-1)).toBe('open');
+  });
+
+  it('should report TURN when relay stats arrive after announcing an unknown path', async () => {
+    await negotiate();
+    const { promise, resolve } = deferred<Map<string, unknown>>();
+    const stats = rs.spyOn(peer(), 'getStats').mockReturnValue(promise);
+    const close = rs.spyOn(socket(), 'close');
+    peer().channel!.open();
+    await rs.advanceTimersByTimeAsync(1_000);
+
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'unknown' });
+    expect(socket().readyState).toBe(3);
+    expect(transports).toEqual([]);
+    const sent = socket().sent.length;
+
+    resolve(new Map<string, unknown>([
+      ['p', { type: 'candidate-pair', id: 'p', selected: true, localCandidateId: 'l' }],
+      ['l', { type: 'local-candidate', id: 'l', candidateType: 'relay' }],
+    ]));
+    await flush();
+
+    expect(connection.transport).toBe('turn');
+    expect(transports).toEqual(['turn']);
+    expect(stats).toHaveBeenCalledTimes(1);
+    expect(socket().sent).toHaveLength(sent);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('should announce an unknown path when stats fail and keep the channel open', async () => {
+    await negotiate();
+    peer().stats = new Map<string, unknown>([
+      ['p', { type: 'candidate-pair', id: 'p', selected: true, localCandidateId: 'l' }],
+      ['l', { type: 'local-candidate', id: 'l', candidateType: 'relay' }],
+    ]);
+    peer().channel!.open();
+    await flush();
+    expect(connection.transport).toBe('turn');
+    connection.disconnect();
+
+    await negotiate();
+    rs.spyOn(peer(), 'getStats').mockRejectedValue(new Error('stats failed'));
+    peer().channel!.open();
+    peer().channel!.receive({ type: 'auth.ok' });
+    await flush();
+
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'unknown' });
+    expect(socket().readyState).toBe(3);
+    expect(statuses.at(-1)).toBe('open');
+    expect(transports).toEqual(['turn']);
+  });
+
+  it('should announce once and clear the path deadline when the connection ends during the stats read', async () => {
+    await negotiate();
+    const { promise, resolve } = deferred<Map<string, unknown>>();
+    rs.spyOn(peer(), 'getStats').mockReturnValue(promise);
+    const close = rs.spyOn(socket(), 'close');
+    peer().channel!.open();
+    connection.disconnect();
+
+    expect(rs.getTimerCount()).toBe(0);
+    expect(socket().readyState).toBe(3);
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'unknown' });
+    const sent = socket().sent.length;
+
+    resolve(peer().stats);
+    await rs.advanceTimersByTimeAsync(1_000);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(socket().sent).toHaveLength(sent);
+    expect(transports).toEqual([]);
+  });
+
+  it('should ignore late signals and pending signaling errors while reading the path', async () => {
+    await negotiate();
+    const stats = deferred<Map<string, unknown>>();
+    const candidate = deferred<void>();
+    const addCandidate = rs.spyOn(peer(), 'addIceCandidate').mockReturnValue(candidate.promise);
+    rs.spyOn(peer(), 'getStats').mockReturnValue(stats.promise);
+    socket().receive({ type: 'session.candidate', candidate: 'in-flight', mid: '0' });
+    peer().channel!.open();
+    peer().channel!.receive({ type: 'auth.ok' });
+    expect(socket().readyState).toBe(FakeSignalingSocket.OPEN);
+
+    socket().receive({ type: 'session.answer', sdp: answerSdp(OTHER_HEX) });
+    socket().receive({ type: 'client.accepted', iceServers, protocolVersion: PROTOCOL_VERSION + 1 });
+    socket().receive({ type: 'client.rejected' });
+    socket().receive({ type: 'session.closed' });
+    socket().receive({ type: 'session.candidate', candidate: 'late', mid: '0' });
+    peer().onicecandidate!({ candidate: { candidate: 'local-late', sdpMid: '0' } });
+    candidate.reject(new Error('in-flight candidate failed'));
+    await flush();
+
+    expect(addCandidate).toHaveBeenCalledTimes(1);
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.offer', sdp: OFFER_SDP });
+    expect(statuses.at(-1)).toBe('open');
+    stats.resolve(peer().stats);
+    await flush();
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'direct' });
+    expect(socket().readyState).toBe(3);
+  });
+
   it('should report a direct connection', async () => {
     await openChannel();
 
@@ -388,6 +555,7 @@ describe('WebRtcServerConnection', () => {
     await flush();
 
     expect(transports).toEqual(['turn']);
+    expect(socket().sent.at(-1)).toEqual({ type: 'client.connected', path: 'relay' });
   });
 
   it('should report a relay on the pair flagged selected', async () => {

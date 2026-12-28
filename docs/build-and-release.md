@@ -372,6 +372,9 @@ from `git@github.com:douglasjunior/agent-remote-control.git` on `main` with a de
 | `coturn` | `./captain-definition-coturn` | `80` (ports published in host mode) | Off | `TURN_SECRET`, `TURN_REALM`, `TURN_EXTERNAL_IP` |
 | `arc-preview` | `./captain-definition-preview` | `8080` | Forced | None (`PREVIEW_FRAME_ANCESTORS` keeps the image default) |
 
+Operators who enable private handshake reporting set `P2P_DASHBOARD_ENABLED=true` and `P2P_DASHBOARD_URL` on the
+signaling server. See [p2p-server configuration](remote-access.md#p2p-server).
+
 What each variable means is in [remote-access.md](remote-access.md).
 
 ### Changing the apps from the command line

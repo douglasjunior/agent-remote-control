@@ -14,7 +14,9 @@ Server ◄════════ WebRTC data channel, DTLS ══════�
 Two pieces run on a machine with a public address:
 
 - **`packages/p2p-server`**: the NestJS signaling server. It serves the `p2p` build of `packages/web` and relays the
-  offer, the answer and the candidates. It keeps no data and sees no message after the data channel opens.
+  offer, the answer and the candidates. When the data channel opens, the browser reports the path before closing
+  its signaling socket. The server keeps signaling state and any pending dashboard events in memory. Dashboard
+  reporting is off by default. See [Privacy policy](../PRIVACY.md#remote-access).
 - **coturn** (`deploy/coturn`): the TURN relay for the networks where no direct path exists, such as a mobile carrier
   or a corporate firewall on both ends. Optional: without it those connections fail.
 
@@ -66,6 +68,10 @@ service worker of the page (`/push-sw.js`) is served by the same server as the p
 | `P2P_TRUSTED_PROXY_HOPS` | Proxies in front of the server, whose `X-Forwarded-For` entries give the client's address for the limits per address | `0` |
 | `P2P_CLIENT_SESSIONS_PER_WINDOW` | Browser sockets (`/signal/client`, one negotiation each) one address may open in a window | `20` |
 | `P2P_CLIENT_SESSION_WINDOW_SECONDS` | Length of that window | `60` |
+| `P2P_DASHBOARD_ENABLED` | Set to `true` to send handshake events to a private dashboard | `false` |
+| `P2P_DASHBOARD_URL` | Base HTTP(S) address of the dashboard, such as `http://webrtc-dashboard:3301`. The server posts to `/events` under this address. | *(unset)* |
+
+If reporting is enabled without a valid dashboard address, the server logs a startup warning and skips delivery.
 
 A browser gets the ICE servers, with a TURN credential, only once the host of its link accepted its proof of the
 access token; the host gets STUN only, since a relay on one side is enough. Each credential is
