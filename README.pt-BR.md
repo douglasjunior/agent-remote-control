@@ -37,6 +37,10 @@
 
 ## 💡 O que é o ARC?
 
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="ARC em ação: um pedido digitado no chat, um time de agentes de IA construindo o app, o app rodando ao vivo ao lado do chat e o board acompanhando cada tarefa." width="100%">
+</p>
+
 Agentes de IA para programação são ótimos, desde que você esteja na frente do terminal onde eles rodam. O **Agent Remote Control (ARC)** é um app de desktop que coloca as CLIs de agentes que você já usa (Claude Code, Codex, Copilot, Cursor, Antigravity, OpenCode) por trás de uma interface web e de um bot do Discord, e as organiza num time de agentes especializados. Peça uma funcionalidade pelo celular e o time entende o pedido, planeja, escreve o código, revisa e abre o pull request, na sua máquina, com os seus repositórios e os seus logins.
 
 **O que você ganha**
